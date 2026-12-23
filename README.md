@@ -20,6 +20,7 @@ An open-world browser game. A crew from Vadodara, Gujarat tries to make it throu
 | 1 2 3 | Choose a reply |
 | P | Phone |
 | Y / N | Answer or decline a call |
+| N | Nitro, in a car that has it |
 | ` | Admin panel |
 
 On a touch screen the buttons appear by themselves.
@@ -57,4 +58,6 @@ High uses 1024² normal maps baked from the Poly Haven scans with [FSRCNN ×2](h
 An original parody, not affiliated with any company, brand or public body shown in it. Names and logos belong to their owners. Prices, fees and job listings are invented.
 
 - Surfaces and trees use CC0 scans from [Poly Haven](https://polyhaven.com)
+- Exhaust sounds are cut from real recordings on Wikimedia Commons, all CC BY 3.0 (shortened, looped and pitched): BMW M5 F10 by 06GCars06; Mercedes-AMG C 63 and G 63 by Fi Exhaust and AMG GT by cabal_89 (used for the GT 63 and G 63); Audi RS 6 MTM by Hi_5; Porsche 911 Turbo S by ARMYTRIX; Lamborghini Huracán Performante by Auto-chippen.nl. The GT 63 has no recording of its own, so it uses the same V8 family
+- The tuning garages are real Regina businesses shown by name only. They have not endorsed this game, and its parts and prices are invented
 - People are avatars from the [Microsoft Rocketbox library](https://github.com/microsoft/Microsoft-Rocketbox) (MIT licence, see public/people/LICENSE.txt)

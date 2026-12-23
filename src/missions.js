@@ -20,7 +20,9 @@ export class Missions {
   // ----- lifecycle
   gig(m) { const G = this.G; if (this.cur) this.fail(); if (this.fare) this.fare = null; this.pin = null; this.cur = { m, i: -1 }; G.hud.big(m, '', false, 2.2); this.step(); }
   start(m) { const G = this.G; this.pin = null; const n = this.person(m.giver, m.placeAt); G.audioMood('calm'); this.talk(m.intro, n, () => { this.cur = { m, i: -1 }; G.hud.big(m, '', false, 2.6); G.sfx('bell'); this.step(); }); }
-  step() { const c = this.cur, G = this.G; if (!c) return; this.clean(); c.i++; if (c.i >= c.m.steps.length) return this.pass(); const s = c.s = { ...c.m.steps[c.i], n: 0, el: 0 }; const pl = s.place && G.places[s.place]; const road = p => ({ x: p.rx, z: p.rz }); this.pts = [];
+  // a friend's mission, picked up where they are
+  join(m, i) { if (this.fare) this.fare = null; this.pin = null; this.cur = { m, i: i - 1 }; this.G.waypoint = null; this.G.hud.big(m, '', false, 2.6); this.G.sfx('bell'); this.step(); }
+  step() { const c = this.cur, G = this.G; if (!c) return; this.clean(); c.i++; G.multi.stepped(c); if (c.i >= c.m.steps.length) return this.pass(); const s = c.s = { ...c.m.steps[c.i], n: 0, el: 0 }; const pl = s.place && G.places[s.place]; const road = p => ({ x: p.rx, z: p.rz }); this.pts = [];
     if (s.lines?.length) { const l = s.lines[0]; setTimeout(() => { const k = CAST[l.who]; G.hud.say(k ? k.gu : '', l, Math.max(6, G.voice(l.who, l.gu) + .4)); }, 900); }
     const need = (d, base) => Math.max(base || 0, Math.round(d / 9.5 + 25)); const me = G.player.car || G.player;
     if (s.type === 'goto' || s.type === 'honk') this.mark([road(pl)], s.type === 'honk' ? 16 : Math.min(s.radius || 10, 7));
@@ -40,6 +42,7 @@ export class Missions {
   goal() { const c = this.cur, s = c?.s, G = this.G; if (!s) { if (this.fare?.to) return this.fare.to; const m = this.target(); return m && !G.waypoint ? this.person(m.giver, m.placeAt) : null; } if (s.type === 'drive') return G.player.car?.id === s.vehicle ? s.at : s.car && !s.car.gone ? s.car : s.at; if (s.type === 'chase') return s.car; if (s.list) return s.list[s.type === 'collect' ? 0 : s.n]; if (s.type === 'warm') return s.w; return this.pts[0]; }
   talking(dt) { const G = this.G, T = G.talk; if (T.chat) return G.talks.tick(dt); T.t -= dt; T.age += dt; if (T.t < 0) this.advance(); if (T.person?.vendor?.v) T.person.vendor.v.talk = G.talk?.who === 'champakmasi' ? .2 : 0; }
   update(dt) {
+    if (this.G.race.on) { for (const k of this.marks) k.visible = false; return; }
     const G = this.G, P = G.player, me = P.car || P, c = this.cur, s = c?.s; this.beam.uniforms.t.value += dt; const near = (p, r) => p && Math.hypot(p.x - me.x, p.z - me.z) < r; let hud = s, n = '';
     // cast standing around
     const m = !c && this.target(); if (m && !G.talk) { const p = this.person(m.giver, m.placeAt); this.pts = [p]; this.r = 1.5; if (near(p, 3.4)) { if (P.car) G.hud.hint('F', UI.exitVehicle); else { G.hud.hint('E', { gu: `${CAST[m.giver].gu} સાથે વાત કરો`, en: `Talk to ${CAST[m.giver].en}` }); G.act = () => this.start(m); } } } else if (!c && !G.talk) this.pts = [];

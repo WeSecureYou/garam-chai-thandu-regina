@@ -9,6 +9,7 @@ import {
 import { Atlas, Builder, wheelGeometry } from './vehicles-geom.js';
 import { hatch, sedan, suv, police } from './vehicles-cars.js';
 import { rickshaw, scooter, bike, chakdo, tempo } from './vehicles-indian.js';
+import { m5, gt63, rs6, huracan, p911, g63 } from './vehicles-premium.js';
 import { truck, bus, citybus, plow } from './vehicles-heavy.js';
 
 const V = (id, gu, en, length, width, height, wheelbase, mass, topSpeed, accel, grip, seats, horn, engine, weight, driver, extra) =>
@@ -27,14 +28,21 @@ export const VEHICLES = Object.fromEntries([
   V('bus', 'એસ.ટી. બસ', 'Intercity state bus', 9.8, 2.55, 3.45, 5.4, 9500, 29, 3, 0.72, 50, 'bus', 'bus', 3, { x: -0.7, y: 1.55, z: 3.9 }),
   V('citybus', 'સિટી બસ', 'Regina city bus', 11.0, 2.6, 3.2, 6.0, 11000, 27, 3, 0.74, 40, 'bus', 'bus', 3, { x: 0.72, y: 1.3, z: 4.55 }),
   V('police', 'પોલીસ ગાડી', 'Police SUV', 4.9, 1.98, 2.0, 2.95, 2100, 57, 8.2, 0.86, 5, 'police', 'car', 1, { x: 0.45, y: 0.85, z: 0.2 }),
+  V('m5', 'BMW M5', 'BMW M5', 4.98, 1.9, 1.47, 2.98, 1970, 85, 13.6, 1.06, 5, 'car', 'm5', 0, { x: 0.38, y: 0.42, z: 0.1 }, { lux: 1, price: 139000 }),
+  V('gt63', 'મર્સિડીઝ-AMG GT 63', 'Mercedes-AMG GT 63 S', 5.05, 1.95, 1.45, 2.98, 2100, 88, 14.2, 1.08, 4, 'car', 'gt63', 0, { x: 0.38, y: 0.4, z: 0.1 }, { lux: 1, price: 219000 }),
+  V('g63', 'મર્સિડીઝ-AMG G 63', 'Mercedes-AMG G 63', 4.87, 1.98, 1.97, 2.89, 2560, 67, 10.6, 0.88, 5, 'car', 'g63', 0, { x: 0.4, y: 0.85, z: 0.1 }, { lux: 1, price: 239000 }),
+  V('rs6', 'ઓડી RS 6', 'Audi RS 6 Avant', 4.995, 1.95, 1.48, 2.93, 2075, 85, 13.4, 1.08, 5, 'car', 'rs6', 0, { x: 0.38, y: 0.42, z: 0.1 }, { lux: 1, price: 155000 }),
+  V('p911', 'પોર્શે 911 ટર્બો S', 'Porsche 911 Turbo S', 4.535, 1.9, 1.3, 2.45, 1640, 92, 16.2, 1.18, 4, 'car', 'p911', 0, { x: 0.36, y: 0.32, z: 0.05 }, { lux: 1, price: 269000 }),
+  V('huracan', 'લેમ્બોર્ગિની હુરાકાન', 'Lamborghini Huracán', 4.46, 1.93, 1.17, 2.62, 1420, 91, 15.6, 1.2, 2, 'car', 'huracan', 0, { x: 0.36, y: 0.22, z: 0.1 }, { lux: 1, price: 329000 }),
   V('plow', 'બરફ ગાડી', 'Snow plow', 8.0, 3.2, 3.4, 4.1, 11000, 22, 2.8, 0.9, 2, 'truck', 'truck', 1, { x: 0.6, y: 1.9, z: 0.75 }),
 ]);
 
-const BUILD = { rickshaw, hatch, sedan, suv, scooter, bike, chakdo, tempo, truck, bus, citybus, police, plow };
+const BUILD = { rickshaw, hatch, sedan, suv, scooter, bike, chakdo, tempo, truck, bus, citybus, police, plow, m5, gt63, g63, rs6, p911, huracan };
 const ATLAS = {
   truck: [2048, 0.65], rickshaw: [1024, 0.68], bus: [1024, 0.78], citybus: [1024, 0.75],
   chakdo: [1024, 0.75], tempo: [1024, 0.72], plow: [1024, 0.78], police: [1024, 0.78],
   suv: [1024, 0.68], hatch: [512, 0.8], sedan: [512, 0.8], scooter: [512, 0.7], bike: [512, 0.7],
+  m5: [512, 1], gt63: [512, 1], g63: [512, 1], rs6: [512, 1], p911: [512, 1], huracan: [512, 1],
 };
 
 const atlases = new Map();
@@ -62,7 +70,7 @@ export function createVehicle(id, { color, seed = 0 } = {}) {
   const s = Math.abs(Math.floor(seed));
   const palette = DEFAULT_COLOR[id];
   const rawCol = color === undefined || color === null ? palette[s % palette.length] : new THREE.Color(color).getHex();
-  const col = id === 'police' || id === 'rickshaw' || id === 'plow' ? rawCol : muteCarColor(rawCol);
+  const col = id === 'police' || id === 'rickshaw' || id === 'plow' || spec.lux ? rawCol : muteCarColor(rawCol);
   const { geo, info, atlas } = template(id, col, id === 'truck' || id === 'bus' ? s % 2 : s % 3);
 
   const group = new THREE.Group();

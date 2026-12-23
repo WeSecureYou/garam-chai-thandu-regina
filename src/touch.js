@@ -38,6 +38,6 @@ export class Touch {
     const G = this.G, c = G.player.car, mode = G.talk ? 'talk' : c ? 'car' : 'foot', B = document.body.classList; if (this.mode !== mode) { this.mode = mode; for (const m of ['talk', 'car', 'foot']) B.toggle('t-' + m, m === mode); this.reset(); }
     const l = G.set.lang === 'en' ? 'en' : 'gu'; if (this.l !== l) { this.l = l; for (const s of this.el.querySelectorAll('span[data-gu]')) s.textContent = s.dataset[l]; }
     if (mode === 'car') { this.set('out', Math.abs(c.speed) < 6, this.out); this.set('nos', !!G.tune?.nitro(c), this.nos); }
-    else if (mode === 'foot') { this.set('act', !!G.act, this.act); const near = !G.inside && !!(G.nearCar() || G.parkedCar()); this.set('car', near, this.car); }
+    else if (mode === 'foot') { this.set('act', !!G.act, this.act); const near = !G.inside && !!(G.player.ride || G.lift || G.nearCar() || G.parkedCar()); this.set('car', near, this.car); }
   }
 }

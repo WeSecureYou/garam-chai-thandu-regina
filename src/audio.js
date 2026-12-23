@@ -1,10 +1,11 @@
+import { Exhaust, SOUNDS } from './exhaust.js';
 // Garam Chai, Thandu Regina — fully synthesised WebAudio soundscape.
 // Everything here is generated live: no samples, no network, no known tunes.
 // All melodies / rhythms are original generative patterns.
 
 export const HORN_IDS = ['rickshaw', 'car', 'truck', 'bus', 'scooter', 'police'];
 export const ENGINE_IDS = ['rickshaw', 'scooter', 'bike', 'car', 'truck', 'bus'];
-export const SFX_NAMES = [
+export const SFX_NAMES = ['nos',
   'step_snow', 'step_soft', 'thunder', 'step_floor', 'door', 'crash', 'punch', 'coin', 'chai_pour', 'slurp', 'munch', 'sizzle', 'skid', 'splash',
   'siren_start', 'siren_stop', 'phone', 'mission_pass', 'mission_fail', 'bell',
 ];
@@ -736,6 +737,11 @@ function scheduleSfx(kit, out, t, name) {
       noise('bandpass', 2300, 1.6, 0.035, 0.12, 1.62);
       break;
     }
+    case 'nos': {
+      noise('highpass', 2600, 0.7, 0.2, 0.02, 0.5);
+      noise('bandpass', 900, 1.1, 0.16, 0.03, 0.42);
+      break;
+    }
     case 'skid': {
       const ns = reg(v, noiseSrc(kit)), bp = reg(v, bq(ctx, 'bandpass', 1250, 2.4)), g = reg(v, gn(ctx, 0));
       bp.frequency.setValueAtTime(1300, t);
@@ -1140,7 +1146,7 @@ export class GameAudio {
           this.ctx = null; this.master = null; this._unlocked = false; this._failed = true;
           return false;
         }
-        for (const h of this._engines) { this._startEngine(h); this._applyEngine(h); }
+        for (const h of this._engines) { if (h instanceof Exhaust) { h.start(); continue; } this._startEngine(h); this._applyEngine(h); }
         if (this._wantRadio >= 0) this._radioPlay(this._wantRadio);
         else if (this._wantScore && this._musicState) this._startScore();
       }
@@ -1195,7 +1201,7 @@ export class GameAudio {
     if (typeof z === 'number' && isFinite(z)) l.z = z;
     if (typeof yaw === 'number' && isFinite(yaw)) l.yaw = yaw;
     if (this.ready && this._engines.size) {
-      for (const h of this._engines) if (h._nodes) this._applyEngine(h);
+      for (const h of this._engines) if (h instanceof Exhaust) { if (h.buf) h.apply(); } else if (h._nodes) this._applyEngine(h);
     }
   }
 
@@ -1321,6 +1327,7 @@ export class GameAudio {
   /* ------------------------------------------------------------------ engines */
 
   engine(id) {
+    if (SOUNDS.includes(id)) { const e = new Exhaust(this, id, this.engine('car')); this._engines.add(e); const stop = e.stop.bind(e); e.stop = () => { this._engines.delete(e); stop(); }; return e; }
     const key = normalizeEngineId(id);
     const spec = ENGINE_SPEC[key];
     const self = this;
@@ -1330,6 +1337,8 @@ export class GameAudio {
       _p: { rpm: 0.12, throttle: 0, x: this._listener.x, z: this._listener.z },
       _nodes: null,
       _stopped: false,
+      mod(o) { h._mod = { ...h._mod, ...o }; },
+      crack() {},
       set(p) {
         if (h._stopped) return;
         p = p && typeof p === 'object' ? p : {};
@@ -1381,9 +1390,9 @@ export class GameAudio {
       const now = this.ctx.currentTime, n = h._nodes, q = h._p, spec = h._spec, tau = hard ? 0.01 : 0.045;
       const rpm = q.rpm, thr = q.throttle;
       const f = lerp(spec.f0, spec.f1, Math.pow(rpm, 1.15));
-      const cut = spec.cut * (0.6 + 0.62 * rpm + 0.36 * thr);
+      const cut = spec.cut * (h._mod?.loud ?? 1) * (0.6 + 0.62 * rpm + 0.36 * thr);
       const sp = this._spatial(q.x, q.z);
-      const vol = 0.55 * spec.gain * sp.gain * (0.055 + 0.09 * thr + 0.06 * rpm);
+      const vol = 0.55 * (h._mod?.loud ?? 1) * spec.gain * sp.gain * (0.055 + 0.09 * thr + 0.06 * rpm);
       n.o1.frequency.setTargetAtTime(f, now, tau);
       n.o2.frequency.setTargetAtTime(f * spec.r2, now, tau);
       n.flt.frequency.setTargetAtTime(cut, now, tau + 0.01);

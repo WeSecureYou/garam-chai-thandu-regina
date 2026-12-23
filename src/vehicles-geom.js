@@ -748,7 +748,7 @@ export function wheelGeometry(radius, width, style, side) {
   if (wheelCache.has(key)) return wheelCache.get(key);
   const b = new Builder(null, { saltBase: -0.1, saltHeight: radius * 1.15, saltAmount: 0.45, rustLevel: 0.08, snowLevel: 0 });
   const R = radius, w = width, bikeLike = style === 'spoke';
-  const rimR = R * (bikeLike ? 0.72 : style === 'alloy' ? 0.65 : 0.57);
+  const sport = style === 'sport', rimR = R * (bikeLike ? 0.72 : sport ? 0.76 : style === 'alloy' ? 0.65 : 0.57);
   const dual = style === 'dual';
 
   const tyre = (cx, tw) => {
@@ -769,7 +769,7 @@ export function wheelGeometry(radius, width, style, side) {
       [rimR + (R - rimR) * 0.30, tw * 0.50],
       [rimR, tw * 0.37],
     ];
-    const segs = bikeLike ? 20 : 20;
+    const segs = sport ? 34 : 20;
     const g = new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), segs);
     g.rotateZ(-Math.PI / 2);
     g.translate(cx, 0, 0);
@@ -800,7 +800,7 @@ export function wheelGeometry(radius, width, style, side) {
       );
     }
   } else {
-    const barrel = new THREE.CylinderGeometry(rimR, rimR, w * (dual ? 2.0 : 0.78), 16, 1, true);
+    const barrel = new THREE.CylinderGeometry(rimR, rimR, w * (dual ? 2.0 : 0.78), sport ? 34 : 16, 1, true);
     barrel.rotateZ(Math.PI / 2);
     b.add(barrel, 0x62676e, STEEL, { noWear: true, ao: 0.72 });
 
@@ -809,6 +809,21 @@ export function wheelGeometry(radius, width, style, side) {
       b.box(0.042, rimR * 0.34, rimR * 0.20, face - side * w * 0.2, rimR * 0.56, rimR * 0.16, style === 'alloy' ? 0x3b4048 : 0x565b62, CALIPER, { r: 0, seg: 0, noWear: true });
     }
 
+    if (sport) { // forged ten-spoke rim over a big drilled disc and a coloured six-pot caliper
+      const C = 0x202327, F = [0.26, 0.75, 0.6];
+      b.torus(rimR * 0.965, rimR * 0.05, face, 0, 0, C, F, { axis: 'x', seg: 36, rseg: 6, noWear: true });
+      b.cyl(rimR * 0.78, rimR * 0.78, 0.028, face - side * w * 0.34, 0, 0, 0x8d9298, BRAKE_DISC, { axis: 'x', seg: 28, noWear: true });
+      b.cyl(rimR * 0.40, rimR * 0.40, 0.034, face - side * w * 0.33, 0, 0, 0x2a2d31, STEEL, { axis: 'x', seg: 20, noWear: true });
+      for (let i = 0; i < 4; i++) { const a = -0.45 + i * 0.24; b.box(0.075, rimR * 0.26, rimR * 0.24, face - side * w * 0.31, Math.sin(a) * rimR * 0.70, Math.cos(a) * rimR * 0.70, 0xb8201a, CALIPER, { r: 0.012, seg: 1, rx: -a, noWear: true }); }
+      for (let i = 0; i < 10; i++) for (const o of [-0.075, 0.075]) {
+        const a = i / 10 * Math.PI * 2, q = (r, d) => [face - side * d, Math.cos(a + (r > 0.5 ? o : o * 1.6)) * rimR * r, Math.sin(a + (r > 0.5 ? o : o * 1.6)) * rimR * r];
+        b.bar(q(0.20, 0.034), q(0.95, 0.006), rimR * 0.034, C, F, { seg: 5, r2: rimR * 0.026, noWear: true });
+      }
+      b.cyl(rimR * 0.24, rimR * 0.26, w * 0.14, face - side * w * 0.13, 0, 0, C, F, { axis: 'x', seg: 18, noWear: true });
+      for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283; b.cyl(rimR * 0.03, rimR * 0.03, 0.012, face - side * 0.008, Math.cos(a) * rimR * 0.15, Math.sin(a) * rimR * 0.15, CHR, CHROME, { axis: 'x', seg: 6, noWear: true }); }
+      b.cyl(rimR * 0.085, rimR * 0.085, 0.014, face - side * 0.004, 0, 0, CHR, CHROME, { axis: 'x', seg: 14, noWear: true });
+      const out = mergeGeometries(b.b.body); wheelCache.set(key, out); return out;
+    }
     b.torus(rimR * 0.95, rimR * 0.08, face, 0, 0, style === 'alloy' ? ALUM : CHR, style === 'alloy' ? BRUSHED : CHROME, { axis: 'x', seg: 18, rseg: 4, noWear: true });
 
     if (style === 'alloy') {
@@ -941,6 +956,7 @@ export const SLOGANS = [
   ['ઉતાવળ ના કર, આગળ બરફ છે', 'જોજે ભાઈ, લપસી ના જતો'],
   ['સેવ ઉસળ મારી શક્તિ', 'હપ્તા ભરું છું, હૉર્ન ના મારો'],
 ];
+export const plateArt = seed => plate(false, NUMS[seed % NUMS.length]);
 export const plateBoth = (b, seed, commercial, fz, fy, rz, ry, w = 0.42) => {
   const num = NUMS[seed % NUMS.length], d = plate(commercial, num);
   // Dark thin backing frames behind plates
