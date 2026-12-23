@@ -44,7 +44,7 @@ export class Life {
   get online() { return !this.s.cut.phone || (this.G.inside?.kind === 'home' && !this.s.cut.wifi); }
   get worth() { const s = this.s; return this.G.save.cash + s.chq + s.sav - s.card + this.portfolio() + s.gpu.g * 500 + s.gpu.h * 9000 + s.gpu.r * 60000; }
   portfolio() { return Object.entries(this.s.inv).reduce((a, [k, q]) => a + q.n * this.s.mk[k].at(-1), 0); }
-  mates() { return this.home.mates.map(id => ({ id, ...ROOMMATES[id] })).filter(m => m.gu); }
+  mates() { return this.home.mates.map(id => ({ id, ...ROOMMATES[id], ...(this.G.friends?.by(id) ? { gu: this.G.friends.by(id).gu, en: this.G.friends.by(id).en } : {}) })).filter(m => m.gu); }
   // ----- money
   log(what, amt, acct) { this.s.tx.unshift({ d: this.date.en, gu: what.gu, en: what.en, a: Math.round(amt * 100) / 100, k: acct }); this.s.tx.length = Math.min(this.s.tx.length, 40); }
   earn(amt, what) { const s = this.s; amt = Math.round(amt * 100) / 100; if (this.bank) { s.chq += amt; this.log(what, amt, 'chq'); this.G.hud.gain(amt, this.bank.short); this.G.sfx('coin'); } else this.G.pay(amt); this.G.persist(); }

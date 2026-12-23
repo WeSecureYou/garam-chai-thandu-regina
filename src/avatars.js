@@ -16,7 +16,11 @@ const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t *
 /* ----------------------------------------------------------- caching */
 const loader = new GLTFLoader();
 // Dark hair and wool should not mirror the sky; add warm skin SSS wrap and winter cloth rim sheen.
-const matte = (sh) => {
+const matte = function (sh) {
+  const D = this.userData.dyes; if (D) { sh.uniforms.dyeTop = { value: D[0] }; sh.uniforms.dyeLeg = { value: D[1] }; sh.vertexShader = 'attribute float dyeZone; varying float vZone;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = dyeZone;'); sh.fragmentShader = 'uniform vec4 dyeTop; uniform vec4 dyeLeg; varying float vZone;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+{ vec3 q = diffuseColor.rgb; float l = dot(q, vec3(.3, .59, .11)), s = smoothstep(.05, .16, q.r - q.b) * smoothstep(.02, .07, q.r - q.g) * smoothstep(.09, .2, l) * step(q.g * .55, q.b);
+  float t = smoothstep(.55, .95, vZone) * (1. - smoothstep(1.05, 1.45, vZone)), b = smoothstep(1.55, 1.95, vZone); vec4 d = mix(dyeTop, dyeLeg, b);
+  diffuseColor.rgb = mix(q, d.rgb * (.22 + pow(l, .62) * 2.1), d.a * max(t, b) * (1. - s)); }`); }
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
 { float k = mix(.12, 1., smoothstep(.02, .16, dot(diffuseColor.rgb, vec3(.3, .59, .11)))); material.specularColor *= k; material.specularColorBlended *= k; }`)
@@ -31,6 +35,18 @@ const matte = (sh) => {
   reflectedLight.indirectDiffuse += diffuseColor.rgb * cloth * pow(1.0 - nv, 3.2) * .26;
 }`);
 };
+// Which part of the body each vertex belongs to, read from its strongest bone: 1 top, 2 trousers, 0 head, hands and shoes.
+const zones = (o) => {
+  const g = o.geometry; if (g.attributes.dyeZone) return; const I = g.attributes.skinIndex, W = g.attributes.skinWeight, B = o.skeleton.bones, a = new Float32Array(I.count);
+  const z = B.map((b) => (/Spine|Clavicle|UpperArm|Forearm|ForeTwist|Bicep|Pec|Breast/i.test(b.name) ? 1 : /Thigh|Calf|Pelvis/i.test(b.name) ? 2 : 0));
+  for (let i = 0; i < I.count; i++) { let m = -1, k = 0; for (let j = 0; j < 4; j++) { const w = W.getComponent(i, j); if (w > m) { m = w; k = I.getComponent(i, j); } } a[i] = z[k]; }
+  g.setAttribute('dyeZone', new THREE.BufferAttribute(a, 1));
+};
+const DYED = new Map();
+function dyed(m, id, top, leg) {
+  const k = id + m.name + m.uuid + top + leg; let q = DYED.get(k); if (q) return q; const v = (c) => { const h = new THREE.Color(c || '#000'); return new THREE.Vector4(h.r, h.g, h.b, c ? .92 : 0); };
+  q = m.clone(); q.userData = { ...m.userData, dyes: [v(top), v(leg)] }; q.onBeforeCompile = matte; q.customProgramCacheKey = () => 'matte2d'; DYED.set(k, q); return q;
+}
 let manifestP = null;
 let animsP = null;
 const avatarCache = new Map(); // id -> Promise<{ scene, meta }>
@@ -351,7 +367,7 @@ function attachAccessories(bones, restWorldQ, look, meta) {
 
   // Snug wool scarf ONLY on jackets/sweaters where the collar fits cleanly (skip suit lapels/hoodies)
   const scarfCol = look.muffler?.color || look.shawlScarf;
-  const skipScarf = !scarfCol || meta.cloth === 'suit' || meta.cloth === 'blazer' || meta.cloth === 'hoodie' || look.id === 'jigo' || look.id === 'kirtiseth' || look.id === 'champakmasi' || look.id === 'auntie_a';
+  const skipScarf = !scarfCol || look.gender === 'f' || meta.cloth === 'suit' || meta.cloth === 'blazer' || meta.cloth === 'hoodie' || look.id === 'jigo' || look.id === 'kirtiseth' || look.id === 'champakmasi' || look.id === 'auntie_a';
   if (neck && !skipScarf) {
     const g = buildAccessoryGroup(neck, restWorldQ.get('Bip01_Neck'));
     const m = new THREE.Mesh(getScarfGeo(), knitMat(scarfCol, 0.95));
@@ -450,7 +466,8 @@ export class RealisticAvatar {
         // Generous bounds so animations/seating never frustum-cull erroneously
         o.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.9);
         o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.9);
-        const nm = o.name || o.parent?.name || '';
+        const nm = o.name || o.parent?.name || '', dye = look.dye || (look.preset && meta.cloth !== 'suit' ? [look.top?.color, look.bottom?.type === 'jeans' ? look.bottom.color : null] : null);
+        if (dye && meta.id !== 'm_police' && !Array.isArray(o.material) && !o.material.name?.includes('hair')) { zones(o); o.material = dyed(o.material, meta.id, dye[0], dye[1]); }
         if (nm.includes('lod1')) {
           o.visible = false;
           this.lod1.push(o);
