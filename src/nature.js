@@ -1,43 +1,288 @@
-// Winter trees: photographed fir twigs and bark on grown skeletons, drawn as instances.
+// Winter trees, dead prairie grass, dormant shrubs, and distant treeline silhouettes (procedural + photographed twig/bark).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
 const rng = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 let tex = null;
+let extraTex = null;
+
 const img = u => fetch(import.meta.env.BASE_URL + 'scan/' + u).then(r => r.blob()).then(createImageBitmap);
-const mkTex = (c, w) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (w) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+const mkTex = (c, w, srgb = true) => {
+  const t = new THREE.CanvasTexture(c);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  if (w) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+};
+
 // sprigs in the twig photo: centre x, tip y, base y, width (pixels of 1024)
 const SPRIG = [[487, 412, 795, 345], [805, 458, 850, 340], [830, 40, 380, 300], [308, 40, 325, 245]];
+
 export async function loadNature() {
-  let tw, bk; try { [tw, bk] = await Promise.all([img('twig.webp'), img('bark.webp')]); } catch { return; }
-  const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, r = rng(77);
-  // one fir branch, seen from above: a stem carrying many real sprigs, with snow along the top
-  const F = cv(512, 1024), g = F.getContext('2d'); const put = (k, x, y, a, s) => { const [cx, t, b, w] = SPRIG[k]; g.save(); g.translate(x, y); g.rotate(a); g.scale(s, s); g.drawImage(tw, cx - w / 2, t, w, b - t, -w / 2, -(b - t), w, b - t); g.restore(); };
-  g.strokeStyle = '#3a2c20'; g.lineWidth = 9; g.beginPath(); g.moveTo(256, 1024); g.lineTo(256, 120); g.stroke();
-  for (let y = 1000; y > 130; y -= 27) { const t = 1 - y / 1024, s = (.62 - t * .28) * (.85 + r() * .3); for (const d of [-1, 1]) put(Math.floor(r() * 4), 256, y, d * (.95 + r() * .35 - t * .25), s); if (r() < .7) put(0, 256, y, (r() - .5) * .5, s * .7); } put(0, 256, 210, 0, .5);
-  const snow = (c, G, n, a) => { G.globalCompositeOperation = 'source-atop'; for (let i = 0; i < n; i++) { const x = r() * c.width, y = r() * c.height, q = 8 + r() * 34, k = G.createRadialGradient(x, y, 0, x, y, q); k.addColorStop(0, `rgba(238,243,250,${a})`); k.addColorStop(1, 'rgba(238,243,250,0)'); G.fillStyle = k; G.fillRect(x - q, y - q, q * 2, q * 2); } G.globalCompositeOperation = 'source-over'; };
-  g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(16,30,22,.34)'; g.fillRect(0, 0, 512, 1024); g.globalCompositeOperation = 'source-over'; snow(F, g, 150, .62);
-  // bare twigs of a leafless elm with rime on them
-  const E = cv(512, 512), e = E.getContext('2d'); const grow = (x, y, a, l, w, n) => { const X = x + Math.sin(a) * l, Y = y - Math.cos(a) * l; e.strokeStyle = n > 3 ? '#3d342c' : '#52473d'; e.lineWidth = w; e.lineCap = 'round'; e.beginPath(); e.moveTo(x, y); e.quadraticCurveTo((x + X) / 2 + (r() - .5) * l * .2, (y + Y) / 2, X, Y); e.stroke(); if (n <= 0) return; const m = 2; for (let i = 0; i < m; i++) grow(x + (X - x) * (.55 + .45 * i / m), y + (Y - y) * (.55 + .45 * i / m), a + (i % 2 ? 1 : -1) * (.24 + r() * .42), l * (.66 + r() * .16), Math.max(1.1, w * .62), n - 1); grow(X, Y, a + (r() - .5) * .3, l * .74, Math.max(1.1, w * .66), n - 1); };
-  grow(256, 512, 0, 150, 5, 4); snow(E, e, 70, .4);
-  const card = (c, cut) => { const m = new THREE.MeshStandardMaterial({ map: mkTex(c), alphaTest: cut, side: THREE.DoubleSide, roughness: .92 }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;').replace('#include <alphatest_fragment>', 'diffuseColor.a*=1.+min(1.2,.10*length(fwidth(vMapUv*vec2(512.)))); diffuseColor.a=min(1.,diffuseColor.a);\n#include <alphatest_fragment>'); }; m.customProgramCacheKey = () => 'card' + cut; return m; };
-  const bark = mkTex((() => { const c = cv(512, 512); c.getContext('2d').drawImage(bk, 0, 0); return c; })(), true);
-  tex = { fir: card(F, .42), twig: card(E, .34), far: card(E, .5), bark: new THREE.MeshStandardMaterial({ map: bark, color: '#b9aea6', roughness: 1 }), wood: new THREE.MeshStandardMaterial({ map: bark, color: '#8f857d', roughness: 1 }) };
+  let tw, bk;
+  try { [tw, bk] = await Promise.all([img('twig.webp'), img('bark.webp')]); } catch { /* fallback below */ }
+  const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const r = rng(77);
+
+  if (tw && bk) {
+    // one fir branch, seen from above: a stem carrying many real sprigs, with heavy snow along the top
+    const F = cv(512, 1024), g = F.getContext('2d');
+    const put = (k, x, y, a, s) => {
+      const [cx, t, b, w] = SPRIG[k];
+      g.save(); g.translate(x, y); g.rotate(a); g.scale(s, s);
+      g.drawImage(tw, cx - w / 2, t, w, b - t, -w / 2, -(b - t), w, b - t);
+      g.restore();
+    };
+    g.strokeStyle = '#3a2c20'; g.lineWidth = 9; g.beginPath(); g.moveTo(256, 1024); g.lineTo(256, 120); g.stroke();
+    for (let y = 1000; y > 130; y -= 26) {
+      const t = 1 - y / 1024, s = (.64 - t * .28) * (.85 + r() * .3);
+      for (const d of [-1, 1]) put(Math.floor(r() * 4), 256, y, d * (.95 + r() * .35 - t * .25), s);
+      if (r() < .72) put(0, 256, y, (r() - .5) * .5, s * .72);
+    }
+    put(0, 256, 210, 0, .52);
+    const snow = (c, G, n, a) => {
+      G.globalCompositeOperation = 'source-atop';
+      for (let i = 0; i < n; i++) {
+        const x = r() * c.width, y = r() * c.height, q = 8 + r() * 34;
+        const k = G.createRadialGradient(x, y, 0, x, y, q);
+        k.addColorStop(0, `rgba(238,243,250,${a})`);
+        k.addColorStop(1, 'rgba(238,243,250,0)');
+        G.fillStyle = k; G.fillRect(x - q, y - q, q * 2, q * 2);
+      }
+      G.globalCompositeOperation = 'source-over';
+    };
+    g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(16,30,22,.32)'; g.fillRect(0, 0, 512, 1024); g.globalCompositeOperation = 'source-over';
+    snow(F, g, 175, .66);
+
+    // bare twigs of a leafless elm with delicate hoarfrost/rime on them
+    const E = cv(512, 512), e = E.getContext('2d');
+    const grow = (x, y, a, l, w, n) => {
+      const X = x + Math.sin(a) * l, Y = y - Math.cos(a) * l;
+      e.strokeStyle = n > 3 ? '#3b322a' : '#53483f'; e.lineWidth = w; e.lineCap = 'round';
+      e.beginPath(); e.moveTo(x, y); e.quadraticCurveTo((x + X) / 2 + (r() - .5) * l * .2, (y + Y) / 2, X, Y); e.stroke();
+      if (n <= 0) return;
+      for (let i = 0; i < 2; i++) grow(x + (X - x) * (.55 + .45 * i / 2), y + (Y - y) * (.55 + .45 * i / 2), a + (i % 2 ? 1 : -1) * (.24 + r() * .42), l * (.66 + r() * .16), Math.max(1.1, w * .62), n - 1);
+      grow(X, Y, a + (r() - .5) * .3, l * .74, Math.max(1.1, w * .66), n - 1);
+    };
+    grow(256, 512, 0, 150, 5.2, 4);
+    snow(E, e, 90, .46);
+
+    const card = (c, cut) => {
+      const m = new THREE.MeshStandardMaterial({ map: mkTex(c), alphaTest: cut, side: THREE.DoubleSide, roughness: .92 });
+      m.onBeforeCompile = s => {
+        s.fragmentShader = s.fragmentShader
+          .replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;')
+          .replace('#include <alphatest_fragment>', 'diffuseColor.a*=1.+min(1.2,.10*length(fwidth(vMapUv*vec2(512.)))); diffuseColor.a=min(1.,diffuseColor.a);\n#include <alphatest_fragment>');
+      };
+      m.customProgramCacheKey = () => 'card' + cut;
+      return m;
+    };
+    const bark = mkTex((() => { const c = cv(512, 512); c.getContext('2d').drawImage(bk, 0, 0); return c; })(), true);
+    tex = {
+      fir: card(F, .42),
+      twig: card(E, .34),
+      far: card(E, .5),
+      bark: new THREE.MeshStandardMaterial({ map: bark, color: '#b9aea6', roughness: 1 }),
+      wood: new THREE.MeshStandardMaterial({ map: bark, color: '#8f857d', roughness: 1 }),
+    };
+  }
+
+  // Build procedural prairie dead-grass tuft texture (straw/tan blades dusted with frost)
+  const GC = cv(256, 256), gg = GC.getContext('2d'), rg = rng(311);
+  for (let i = 0; i < 48; i++) {
+    const x0 = 128 + (rg() - .5) * 140;
+    const h = 75 + rg() * 155;
+    const lean = (rg() - .5) * 95;
+    const w = 3.2 + rg() * 4.5;
+    const tone = rg();
+    const cr = Math.round(115 + tone * 65), cg = Math.round(92 + tone * 52), cb = Math.round(52 + tone * 34);
+    const grad = gg.createLinearGradient(x0, 256, x0 + lean, 256 - h);
+    grad.addColorStop(0, `rgb(${Math.round(cr * .5)},${Math.round(cg * .48)},${Math.round(cb * .46)})`);
+    grad.addColorStop(.55, `rgb(${cr},${cg},${cb})`);
+    grad.addColorStop(1, rg() > .62 ? `rgb(218,224,232)` : `rgb(${Math.min(255, cr + 25)},${Math.min(255, cg + 22)},${Math.min(255, cb + 16)})`);
+    gg.strokeStyle = grad;
+    gg.lineWidth = w;
+    gg.lineCap = 'round';
+    gg.beginPath();
+    gg.moveTo(x0, 256);
+    gg.quadraticCurveTo(x0 + lean * .42, 256 - h * .58, x0 + lean, 256 - h);
+    gg.stroke();
+    // Occasional dried seed head at tip
+    if (rg() < .24) {
+      gg.fillStyle = `rgb(${Math.round(cr * .8)},${Math.round(cg * .74)},${Math.round(cb * .62)})`;
+      gg.beginPath();
+      gg.ellipse(x0 + lean, 256 - h, 4.5, 11, lean * .006, 0, Math.PI * 2);
+      gg.fill();
+    }
+  }
+  const grassMat = new THREE.MeshStandardMaterial({
+    map: mkTex(GC, false),
+    alphaTest: .36,
+    side: THREE.DoubleSide,
+    roughness: .95,
+    metalness: 0,
+  });
+  grassMat.onBeforeCompile = s => {
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vec3(0.,1.,0.)); vec3 nonPerturbedNormal=normal;');
+  };
+  grassMat.customProgramCacheKey = () => 'pgrass';
+
+  // Dormant winter shrub card (tangled dark twigs with delicate rime frost dusting along branches)
+  const SC = cv(256, 256), sg = SC.getContext('2d'), rs = rng(513);
+  const drawTwig = (x, y, a, l, w, depth) => {
+    const X = x + Math.sin(a) * l, Y = y - Math.cos(a) * l;
+    sg.strokeStyle = depth > 2 ? '#3f342a' : depth > 1 ? '#4f4236' : '#5e5042';
+    sg.lineWidth = w; sg.lineCap = 'round';
+    sg.beginPath(); sg.moveTo(x, y); sg.lineTo(X, Y); sg.stroke();
+    // Delicate thin frost edge along top-facing twigs instead of big white dots
+    if (rs() < .55) {
+      sg.strokeStyle = 'rgba(218,228,240,.58)';
+      sg.lineWidth = Math.max(0.8, w * 0.42);
+      sg.beginPath(); sg.moveTo(x, y - w * 0.25); sg.lineTo(X, Y - w * 0.25); sg.stroke();
+    }
+    if (depth <= 0) return;
+    const kids = 2 + (rs() < .4 ? 1 : 0);
+    for (let i = 0; i < kids; i++) {
+      drawTwig(X, Y, a + (rs() - .5) * 1.15, l * (.62 + rs() * .18), Math.max(1.2, w * .68), depth - 1);
+    }
+  };
+  for (let i = 0; i < 7; i++) drawTwig(128 + (rs() - .5) * 56, 252, (rs() - .5) * 1.15, 64 + rs() * 24, 5.2, 3);
+  const shrubMat = new THREE.MeshStandardMaterial({
+    map: mkTex(SC, false), alphaTest: .35, side: THREE.DoubleSide, roughness: .94,
+  });
+
+  // Distant winter treeline silhouette strip (soft organic shelterbelt of snow-dusted spruce & low poplar crowns)
+  const TC = cv(512, 128), tg = TC.getContext('2d'), rt = rng(889);
+  // Continuous soft hedgerow base fading up from horizon
+  const bgG = tg.createLinearGradient(0, 72, 0, 128);
+  bgG.addColorStop(0, 'rgba(64,74,82,0)');
+  bgG.addColorStop(0.55, 'rgba(58,68,78,0.88)');
+  bgG.addColorStop(1, 'rgba(52,62,72,1)');
+  tg.fillStyle = bgG;
+  tg.fillRect(0, 72, 512, 56);
+  // Organic clustered conifer & poplar domes (NO sharp cartoon pyramids or diagonal sticks!)
+  for (let i = 0; i < 190; i++) {
+    const cx = (i / 190) * 512 + (rt() - .5) * 4;
+    const isSpruce = rt() < .42;
+    const h = isSpruce ? 28 + rt() * 44 : 18 + rt() * 34;
+    const w = isSpruce ? 4.5 + rt() * 5.5 : 7 + rt() * 11;
+    const sh = Math.round(44 + rt() * 30);
+    if (isSpruce) {
+      // Narrow organic stippled evergreen spire (soft layered puffs)
+      for (let t = 0; t < 7; t++) {
+        const f = t / 6;
+        const y = 128 - h * (0.12 + f * 0.85);
+        const rx = Math.max(1.2, w * (1 - f * 0.82) * (0.75 + rt() * 0.4));
+        const ry = Math.max(2, h * 0.14);
+        tg.fillStyle = `rgba(${sh - 4},${sh + 6},${sh + 10},${0.68 + rt() * 0.25})`;
+        tg.beginPath();
+        tg.ellipse(cx + (rt() - .5) * 1.4, y, rx, ry, 0, 0, Math.PI * 2);
+        tg.fill();
+      }
+      // Subtle frost highlight near crest
+      tg.fillStyle = 'rgba(202,216,232,0.18)';
+      tg.beginPath();
+      tg.ellipse(cx, 128 - h * 0.86, w * 0.35, h * 0.12, 0, 0, Math.PI * 2);
+      tg.fill();
+    } else {
+      // Soft misty bare poplar/willow crown cluster
+      const puffs = 3 + Math.floor(rt() * 3);
+      for (let p = 0; p < puffs; p++) {
+        const ox = (rt() - .5) * w * 0.8;
+        const oy = 128 - h * (0.42 + rt() * 0.52);
+        const rx = w * (0.32 + rt() * 0.32);
+        const ry = h * (0.20 + rt() * 0.20);
+        tg.fillStyle = `rgba(${sh + 10},${sh + 10},${sh + 14},${0.52 + rt() * 0.26})`;
+        tg.beginPath();
+        tg.ellipse(cx + ox, oy, rx, ry, 0, 0, Math.PI * 2);
+        tg.fill();
+      }
+    }
+  }
+  const treeLineTex = mkTex(TC, true);
+  treeLineTex.wrapT = THREE.ClampToEdgeWrapping;
+  extraTex = { grassMat, shrubMat, treeLineTex };
 }
+
 const V = THREE.Vector3;
-// a card from p along d, w wide, l long, sagging by `sag`; normals face away from the trunk so the crown shades as one mass
+
 function branch(P, N, UV, I, p, d, up, w, l, sag, seg = 2) {
-  const s = new V().crossVectors(d, up).normalize(), o = P.length / 3; for (let i = 0; i <= seg; i++) { const t = i / seg, q = p.clone().addScaledVector(d, l * t); q.y -= sag * t * t * l; for (const k of [-1, 1]) { const v = q.clone().addScaledVector(s, k * w / 2); v.y -= Math.abs(k) * w * .10; P.push(v.x, v.y, v.z); const n = new V(v.x, 0, v.z).normalize().multiplyScalar(.75); n.y = .75; n.normalize(); N.push(n.x, n.y, n.z); UV.push(k * .5 + .5, t); } if (i) { const b = o + i * 2; I.push(b - 2, b - 1, b, b, b - 1, b + 1); } }
+  const s = new V().crossVectors(d, up).normalize(), o = P.length / 3;
+  for (let i = 0; i <= seg; i++) {
+    const t = i / seg, q = p.clone().addScaledVector(d, l * t);
+    q.y -= sag * t * t * l;
+    for (const k of [-1, 1]) {
+      const v = q.clone().addScaledVector(s, k * w / 2);
+      v.y -= Math.abs(k) * w * .10;
+      P.push(v.x, v.y, v.z);
+      const n = new V(v.x, 0, v.z).normalize().multiplyScalar(.75);
+      n.y = .75; n.normalize();
+      N.push(n.x, n.y, n.z);
+      UV.push(k * .5 + .5, t);
+    }
+    if (i) { const b = o + i * 2; I.push(b - 2, b - 1, b, b, b - 1, b + 1); }
+  }
 }
-const geo = (P, N, UV, I) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I); return g; };
-function tube(a, b, r0, r1, n = 6) { const d = b.clone().sub(a), l = d.length(), g = new THREE.CylinderGeometry(r1, r0, l, n, 1, true).translate(0, l / 2, 0); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.max(1, Math.round(r0 * 5)), uv.getY(i) * l / 1.4); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), d.normalize())); return g.translate(a.x, a.y, a.z); }
+
+const geo = (P, N, UV, I) => {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
+  g.setIndex(I);
+  return g;
+};
+
+function tube(a, b, r0, r1, n = 6) {
+  const d = b.clone().sub(a), l = d.length(), g = new THREE.CylinderGeometry(r1, r0, l, n, 1, true).translate(0, l / 2, 0);
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.max(1, Math.round(r0 * 5)), uv.getY(i) * l / 1.4);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), d.normalize()));
+  return g.translate(a.x, a.y, a.z);
+}
+
 function spruce(far) {
-  const r = rng(far ? 31 : 29), H = 8.6, P = [], N = [], U = [], I = []; const rings = far ? 9 : 21; for (let i = 0; i < rings; i++) { const t = i / (rings - 1), y = .55 + t * (H - 1.1), R = (2.35 * Math.pow(1 - t, .82) + .28) * (.88 + r() * .24), n = Math.round(far ? 5 : 9 - t * 3.5); for (let k = 0; k < n; k++) { const a = (k + r() * .5) / n * 6.283 + i * 1.9, el = -.28 + t * .85 + (r() - .5) * .18, d = new V(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)); branch(P, N, U, I, new V(0, y, 0), d, new V(0, 1, 0), R * (far ? 1.35 : .8), R, .16, far ? 1 : 2); if (!far && k % 2) branch(P, N, U, I, new V(0, y - .1, 0), d, new V(Math.sin(a), .35, -Math.cos(a)).normalize(), R * .6, R * .86, .12, 1); } }
-  branch(P, N, U, I, new V(0, H - 1.1, 0), new V(0, 1, 0), new V(1, 0, 0), .6, 1.3, 0, 1); branch(P, N, U, I, new V(0, H - 1.1, 0), new V(0, 1, 0), new V(0, 0, 1), .6, 1.3, 0, 1);
-  return [{ geometry: geo(P, N, U, I), material: tex.fir }, { geometry: tube(new V(), new V(0, H - .6, 0), .17, .03, far ? 4 : 8), material: tex.bark }];
+  const r = rng(far ? 31 : 29), H = 8.9, P = [], N = [], U = [], I = [];
+  const rings = far ? 10 : 22;
+  for (let i = 0; i < rings; i++) {
+    const t = i / (rings - 1), y = .42 + t * (H - 1.0), R = (2.5 * Math.pow(1 - t, .8) + .28) * (.88 + r() * .24);
+    const n = Math.round(far ? 5 : 9 - t * 3.4);
+    for (let k = 0; k < n; k++) {
+      const a = (k + r() * .5) / n * 6.283 + i * 1.9, el = -.3 + t * .85 + (r() - .5) * .18;
+      const d = new V(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el));
+      branch(P, N, U, I, new V(0, y, 0), d, new V(0, 1, 0), R * (far ? 1.38 : .84), R, .17, far ? 1 : 2);
+      if (!far && k % 2) branch(P, N, U, I, new V(0, y - .1, 0), d, new V(Math.sin(a), .35, -Math.cos(a)).normalize(), R * .62, R * .88, .12, 1);
+    }
+  }
+  branch(P, N, U, I, new V(0, H - 1.05, 0), new V(0, 1, 0), new V(1, 0, 0), .62, 1.35, 0, 1);
+  branch(P, N, U, I, new V(0, H - 1.05, 0), new V(0, 1, 0), new V(0, 0, 1), .62, 1.35, 0, 1);
+  return [{ geometry: geo(P, N, U, I), material: tex.fir }, { geometry: tube(new V(), new V(0, H - .5, 0), .18, .03, far ? 4 : 8), material: tex.bark }];
 }
+
 function elm(far) {
-  const r = rng(91), T = [], P = [], N = [], U = [], I = [], up = new V(0, 1, 0); const grow = (a, d, l, w, n) => { const b = a.clone().addScaledVector(d, l); T.push(tube(a, b, w, w * .72, far ? 3 : n > 3 ? 9 : n > 1 ? 6 : 4)); if (n <= (far ? 2 : 1)) { const q = far ? 1 : 2; for (let i = 0; i < q; i++) { const c = d.clone().add(new V((r() - .5) * .9, .15 + r() * .3, (r() - .5) * .9)).normalize(), s = far ? 3.1 : 1.9; branch(P, N, U, I, b.clone().addScaledVector(d, -.15), c, new V(r() - .5, r() * .5, r() - .5).normalize(), s, s, .05, 1); } if (n <= (far ? 2 : 0)) return; }
-    const m = n > 3 ? 4 : r() < .45 ? 3 : 2, ph = r() * 6.28; for (let i = 0; i < m; i++) { const a2 = ph + i / m * 6.283, sp = n > 3 ? .42 : .55, s = new V(Math.cos(a2), 0, Math.sin(a2)), c = d.clone().addScaledVector(s, sp * (.7 + r() * .6)); c.y += .12; grow(b, c.normalize(), l * (n > 3 ? .86 : .74 + r() * .14), w * (.72 - m * .045), n - 1); } };
-  grow(new V(0, -.1, 0), up.clone(), 2.3, .2, 4); const g = mergeGeometries(T); T.forEach(t => t.dispose()); return [{ geometry: g, material: tex.wood }, { geometry: geo(P, N, U, I), material: far ? tex.far : tex.twig }];
+  const r = rng(91), T = [], P = [], N = [], U = [], I = [], up = new V(0, 1, 0);
+  const grow = (a, d, l, w, n) => {
+    const b = a.clone().addScaledVector(d, l);
+    T.push(tube(a, b, w, w * .72, far ? 3 : n > 3 ? 9 : n > 1 ? 6 : 4));
+    if (n <= (far ? 2 : 1)) {
+      const q = far ? 1 : 2;
+      for (let i = 0; i < q; i++) {
+        const c = d.clone().add(new V((r() - .5) * .9, .15 + r() * .3, (r() - .5) * .9)).normalize(), s = far ? 3.1 : 1.95;
+        branch(P, N, U, I, b.clone().addScaledVector(d, -.15), c, new V(r() - .5, r() * .5, r() - .5).normalize(), s, s, .05, 1);
+      }
+      if (n <= (far ? 2 : 0)) return;
+    }
+    const m = n > 3 ? 4 : r() < .45 ? 3 : 2, ph = r() * 6.28;
+    for (let i = 0; i < m; i++) {
+      const a2 = ph + i / m * 6.283, sp = n > 3 ? .42 : .55, s = new V(Math.cos(a2), 0, Math.sin(a2)), c = d.clone().addScaledVector(s, sp * (.7 + r() * .6));
+      c.y += .12;
+      grow(b, c.normalize(), l * (n > 3 ? .86 : .74 + r() * .14), w * (.72 - m * .045), n - 1);
+    }
+  };
+  grow(new V(0, -.1, 0), up.clone(), 2.3, .2, 4);
+  const g = mergeGeometries(T); T.forEach(t => t.dispose());
+  return [{ geometry: g, material: tex.wood }, { geometry: geo(P, N, U, I), material: far ? tex.far : tex.twig }];
 }
+
 export function treeParts(id, far) { return tex ? id === 'spruce' ? spruce(far) : elm(far) : null; }
+export function getNatureExtra() { return extraTex; }

@@ -5,7 +5,7 @@
 export const HORN_IDS = ['rickshaw', 'car', 'truck', 'bus', 'scooter', 'police'];
 export const ENGINE_IDS = ['rickshaw', 'scooter', 'bike', 'car', 'truck', 'bus'];
 export const SFX_NAMES = [
-  'step_snow', 'step_floor', 'door', 'crash', 'punch', 'coin', 'chai_pour', 'slurp', 'sizzle', 'skid', 'splash',
+  'step_snow', 'step_floor', 'door', 'crash', 'punch', 'coin', 'chai_pour', 'slurp', 'munch', 'sizzle', 'skid', 'splash',
   'siren_start', 'siren_stop', 'phone', 'mission_pass', 'mission_fail', 'bell',
 ];
 
@@ -692,6 +692,10 @@ function scheduleSfx(kit, out, t, name) {
       bub(300, 470, t + 1.12, 0.07, 0.045);
       break;
     }
+    case 'munch': {
+      for (let i = 0; i < 4; i++) { const w = V(), at = t + i * 0.27 + kit.rand() * 0.04, ns = reg(w, noiseSrc(kit)), bp = reg(w, bq(ctx, 'bandpass', 900 + kit.rand() * 900 - i * 120, 1.4)), g = reg(w, gn(ctx, 0)); perc(g.gain, at, i ? 0.13 : 0.24, 0.006, i ? 0.07 : 0.11); ns.connect(bp); bp.connect(g); g.connect(out); src(w, ns, at, at + 0.16, kit.rand() * 1.5); mergeVoice(v, w); }
+      break;
+    }
     case 'slurp': {
       const ns = reg(v, noiseSrc(kit)), bp = reg(v, bq(ctx, 'bandpass', 380, 5.5)), g = reg(v, gn(ctx, 0));
       bp.frequency.setValueAtTime(380, t);
@@ -1047,6 +1051,13 @@ const SCORE_SPECS = {
 
 /* ---------------------------------------------------------------- GameAudio */
 
+// voice colours the player can choose in Settings
+const TONE = { warm: [['lowshelf', 260, 5], ['highshelf', 3400, -4]], bright: [['lowshelf', 220, -4], ['peaking', 2900, 4, .9], ['highshelf', 5200, 4]], radio: [['highpass', 420, 0, .9], ['lowpass', 2900, 0, .9], ['peaking', 1500, 6, 1.1]] };
+// makes a recording longer (k > 1) or shorter without changing its pitch, by overlapping matching slices
+function stretch(ctx, b, k) {
+  if (Math.abs(k - 1) < .015) return b; const x = b.getChannelData(0), sr = b.sampleRate, F = Math.round(sr * .03), H = F >> 1, R = Math.round(sr * .009), n = Math.floor(x.length * k), o = ctx.createBuffer(1, Math.max(F, n), sr), y = o.getChannelData(0); let prev = 0;
+  for (let t = 0; t + F < n; t += H) { let p = Math.round(t / k); if (t) { const want = prev + H; let bs = -1e9, bp = p; for (let q = Math.max(0, p - R); q <= p + R && q + F < x.length; q += 6) { let c = 0, e = 1e-6; for (let i = 0; i < H; i += 9) { c += x[want + i] * x[q + i]; e += x[q + i] * x[q + i]; } c /= Math.sqrt(e); if (c > bs) { bs = c; bp = q; } } p = bp; } if (p + F >= x.length) break; prev = p; for (let i = 0; i < F; i++) y[t + i] += x[p + i] * (.5 - .5 * Math.cos(6.283185 * i / F)); } return o;
+}
 export class GameAudio {
   constructor() {
     this.ctx = null;
@@ -1154,9 +1165,9 @@ export class GameAudio {
   }
   preload(list) { for (const t of list) if (t) this._clip(t); }
   // Plays the recording of a line. Returns its length in seconds, or 0 when there is none.
-  say(text, { rate = 1, volume = 1 } = {}) {
-    this.hush(); const p = this._clip(text); if (!p) return 0; const id = this._sayId, len = this.clipTime(text) / rate; this._sayEnd = performance.now() + len * 1000 + 600;
-    p.then(b => { if (!b || id !== this._sayId || !this.ready) { if (id === this._sayId) this._sayEnd = 0; return; } const s = this.ctx.createBufferSource(), g = gn(this.ctx, volume * 1.25); s.buffer = b; s.playbackRate.value = rate; s.connect(g); g.connect(this.master.voice); s.start(); this._sayEnd = performance.now() + b.duration / rate * 1000 + 150; this._saySrc = s; s.onended = () => { g.disconnect(); if (this._saySrc === s) { this._saySrc = null; this._sayEnd = 0; } }; });
+  say(text, { rate = 1, volume = 1, speed = 1, pitch = 1, tone = 'natural' } = {}) {
+    this.hush(); const p = this._clip(text); if (!p) return 0; speed *= rate; rate *= pitch; const id = this._sayId, len = this.clipTime(text) / speed; this._sayEnd = performance.now() + len * 1000 + 600;
+    p.then(b => { if (!b || id !== this._sayId || !this.ready) { if (id === this._sayId) this._sayEnd = 0; return; } b = stretch(this.ctx, b, rate / speed); const s = this.ctx.createBufferSource(), g = gn(this.ctx, volume * 1.25); s.buffer = b; s.playbackRate.value = rate; let out = s; for (const [type, f, v, q] of TONE[tone] || []) { const n = this.ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.gain.value = v; if (q) n.Q.value = q; out.connect(n); out = n; } out.connect(g); g.connect(this.master.voice); s.start(); this._sayEnd = performance.now() + b.duration / rate * 1000 + 150; this._saySrc = s; s.onended = () => { g.disconnect(); if (this._saySrc === s) { this._saySrc = null; this._sayEnd = 0; } }; });
     return len;
   }
   get speaking() { return performance.now() < (this._sayEnd || 0) || !!this._speechUtter; }

@@ -279,6 +279,23 @@ function getCupGeo() {
   return (GEO_CACHE.cup = new THREE.LatheGeometry(pts, 14));
 }
 
+const IK = Array.from({ length: 8 }, () => new THREE.Vector3()), IQ = Array.from({ length: 5 }, () => new THREE.Quaternion());
+// small held props, built once and shared
+const FOOD = {}; const fm = (c, r = .6, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+function foodProp(kind) {
+  const P = FOOD[kind] ||= (() => {
+    const right = new THREE.Group(), add = (g, m, x = 0, y = 0, z = 0, p = right) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); q.castShadow = true; p.add(q); return q; }; let left = null;
+    const bite = new THREE.Group(); bite.name = 'bite';
+    if (kind === 'bun') { const crust = fm('#b8742f', .55), b = new THREE.SphereGeometry(.041, 18, 10); add(b.clone().scale(1, .55, 1), crust, 0, .012, 0, bite); add(new THREE.CylinderGeometry(.04, .04, .014, 18), fm('#7c3b17', .8), 0, -.004, 0, bite); add(b.clone().scale(1, .4, 1), fm('#d8a765', .7), 0, -.016, 0, bite); add(new THREE.BoxGeometry(.11, .002, .11), fm('#efe9dc', .9), 0, -.034, 0); bite.position.y = .008; }
+    else if (kind === 'bite') { add(new THREE.SphereGeometry(.027, 14, 10).scale(1.15, .85, 1), fm('#c98a35', .6), 0, 0, 0, bite); add(new THREE.SphereGeometry(.012, 8, 6), fm('#4f7d35', .7), .012, .017, .004, bite); }
+    else if (kind === 'stick') { add(new THREE.CylinderGeometry(.004, .004, .1, 8), fm('#d8bf94', .8), 0, -.02, 0); add(new THREE.CapsuleGeometry(.021, .07, 6, 14).scale(1, 1, .75), fm('#ecd9a4', .4), 0, .07, 0, bite); }
+    else if (kind === 'chai') { add(new THREE.LatheGeometry([[0, 0], [.021, 0], [.022, .012], [.027, .03], [.026, .05], [.029, .066]].map(p => new THREE.Vector2(...p)), 18), new THREE.MeshStandardMaterial({ color: '#e8f0ee', roughness: .06, transparent: true, opacity: .4, side: THREE.DoubleSide }), 0, -.02, 0); const f = add(new THREE.CylinderGeometry(.0245, .02, .046, 16), fm('#a9683a', .35), 0, .006, 0); f.name = 'fill'; f.userData.y0 = .006; }
+    else if (kind === 'glass' || kind === 'cup') { const cup = kind === 'cup', G = cup ? fm('#f3efe8', .7) : new THREE.MeshStandardMaterial({ color: '#dfeef0', roughness: .08, transparent: true, opacity: .38 }); add(new THREE.CylinderGeometry(.038, .029, .115, 20, 1, !cup), G, 0, .02, 0); if (cup) { add(new THREE.CylinderGeometry(.0385, .034, .05, 20, 1, true), fm('#8d2f22', .8), 0, .022, 0).scale.setScalar(1.02); add(new THREE.CylinderGeometry(.04, .04, .01, 20), fm('#23211f', .5), 0, .082, 0); } else { const f = add(new THREE.CylinderGeometry(.034, .029, .07, 18), fm('#efe6cf', .35), 0, .004, 0); f.name = 'fill'; f.userData.y0 = .004; } }
+    else if (kind === 'bowl') { const S = fm('#c9ccd0', .25, .9); add(new THREE.CylinderGeometry(.0035, .0035, .12, 6).rotateX(1.2), S, 0, .02, .03); add(new THREE.SphereGeometry(.017, 12, 8).scale(1, .35, 1.4), S, 0, .044, .092); add(new THREE.SphereGeometry(.013, 8, 6).scale(1, .6, 1.2), fm('#a5521c', .6), 0, .05, .092); left = new THREE.Group(); add(new THREE.LatheGeometry([[0, 0], [.035, 0], [.062, .02], [.074, .05], [.071, .05], [.058, .022], [0, .012]].map(p => new THREE.Vector2(...p)), 24), S, 0, 0, 0, left); const f = add(new THREE.CylinderGeometry(.066, .056, .02, 22), fm('#a4461a', .45), 0, .034, 0, left); f.name = 'fill'; f.userData.y0 = .034; for (let i = 0; i < 9; i++) add(new THREE.SphereGeometry(.007, 6, 5), fm(i % 3 ? '#e4b14a' : '#4d8a3a', .7), Math.cos(i * 2.4) * .008 * (i % 6), .047, Math.sin(i * 2.4) * .008 * (i % 6), left); left.position.set(0, .012, 0); }
+    right.add(bite); right.position.set(.012, kind === 'bowl' ? .02 : .015, .035); return { right, left };
+  })(); const right = P.right.clone(), left = P.left?.clone() || null; return { right, left, bite: right.getObjectByName('bite'), fill: (left || right).getObjectByName('fill') };
+}
+
 function buildAccessoryGroup(bone, boneRestWorldQ) {
   const orient = new THREE.Group();
   orient.quaternion.copy(boneRestWorldQ).invert();
@@ -496,7 +513,7 @@ export class RealisticAvatar {
     this.headY = _vA.y + 0.08 * this.scale;
   }
 
-  update(dt, { speed = 0, state = 'idle', talking = false, look } = {}, parentGroup) {
+  update(dt, { speed = 0, state = "idle", talking = false, look, prop, prog = 0, rag } = {}, parentGroup) {
     dt = min(dt, 0.1);
     this.t += dt;
     this.accDt += dt;
@@ -523,7 +540,7 @@ export class RealisticAvatar {
 
     // Target blend weights for clip-driven states
     const isSeated = SEATED.has(state);
-    const isLoco = state === 'idle' || state === 'walk' || state === 'run';
+    const isLoco = state === 'idle' || state === 'walk' || state === 'run' || state === 'eat' || state === 'drinkchai';
     let wIdle = 0, wWalk = 0, wRun = 0, wTalk = 0, wWave = 0, wSit = 0;
 
     if (isSeated) {
@@ -607,12 +624,34 @@ export class RealisticAvatar {
       applyCharEuler(B.get('Bip01_R_Forearm'),  root, -0.28, 0.15, 0);
       applyCharEuler(B.get('Bip01_L_Thigh'), root, 0, 0.22, 0);
       applyCharEuler(B.get('Bip01_R_Thigh'), root, 0, -0.22, 0);
-    } else if (state === 'drinkchai') {
-      const cyc = (st % 4.0) / 4.0;
-      const sip = smooth(0.18, 0.36, cyc) * (1 - smooth(0.62, 0.80, cyc));
-      applyCharEuler(B.get('Bip01_R_UpperArm'), root, -lerp(0.65, 1.05, sip), -0.15, -0.12);
-      applyCharEuler(B.get('Bip01_R_Forearm'),  root, -lerp(0.75, 1.35, sip), 0.25, 0);
-      applyCharEuler(B.get('Bip01_Head'), root, -sip * 0.10, 0, 0);
+    } else if (state === 'eat' || state === 'drinkchai') {
+      if (state === 'drinkchai') prop = 'chai';
+      // hand to mouth, bite, lower, chew; bowls sit in the left hand and the spoon does the travelling
+      const bowl = prop === 'bowl', glass = prop === 'glass' || prop === 'cup' || prop === 'chai', L = prop === 'chai' ? 4.2 : glass ? 3.4 : bowl ? 2.1 : 2.6, c = (st % L) / L, m = smooth(.06, .3, c) * (1 - smooth(glass ? .62 : .44, glass ? .82 : .66, c)), chew = !glass && c > .4 ? sin(st * 15) * (1 - smooth(.86, 1, c)) : 0;
+      applyCharEuler(B.get('Bip01_Spine2'), root, bowl ? .07 + m * .05 : .03, 0, 0);
+      applyCharEuler(B.get('Bip01_Head'), root, glass ? -m * .22 : .1 + m * .08 + chew * .012, 0, chew * .01);
+      this.chew = glass ? m * .05 : m > .7 && c < .42 ? .15 : max(0, chew) * .06;
+      this.reach = { m, bowl, kind: prop };
+    } else if (state === 'tumble' && rag) {
+      if (rag.soft) { // knocked off balance, arms out, two steps to recover
+        const k = exp(-rag.t * 2.6) * min(1, rag.t * 9);
+        root.rotation.x = rag.s * .34 * k * (.6 + rag.e); applyCharEuler(B.get('Bip01_Spine1'), root, rag.s * .3 * k, .12 * k, 0);
+        applyCharEuler(B.get('Bip01_L_UpperArm'), root, -.9 * k, 0, .7 * k); applyCharEuler(B.get('Bip01_R_UpperArm'), root, -.7 * k, 0, -.8 * k);
+        applyCharEuler(B.get('Bip01_L_Thigh'), root, sin(rag.t * 9) * .4 * k, 0, 0); applyCharEuler(B.get('Bip01_R_Thigh'), root, -sin(rag.t * 9) * .4 * k, 0, 0);
+      } else {
+        const u = rag.up, a = rag.a * (1 - smooth(.12, .72, u)), crouch = sin(PI * smooth(.05, 1, u)), h0 = .93 * this.scale, lie = abs(sin(a)), face = rag.a > 0 ? 1 : -1, n = q => sin(rag.t * (5.2 + q * 1.7) + q * 2.1) * rag.e * (1 - u), k = lie * (1 - u), hip = lerp(h0, .15, lie) * (1 - crouch * .42 * (1 - lie));
+        root.rotation.x = a; root.rotation.y = rag.roll * lie * (1 - u); root.position.set(0, hip - h0 * cos(a), -h0 * sin(a) * .55);
+        applyCharEuler(B.get('Bip01_Spine1'), root, n(1) * .3 + crouch * .55 - face * .05 * k, n(2) * .25, n(3) * .15);
+        applyCharEuler(B.get('Bip01_Head'), root, n(4) * .35 + crouch * .2 - (face > 0 ? .3 * k : 0), n(5) * .4 + .45 * k, 0);
+        applyCharEuler(B.get('Bip01_L_UpperArm'), root, n(6) * .9 - .7 * crouch - (face > 0 ? .5 : .1) * k, 0, .55 * k + n(7) * .5);
+        applyCharEuler(B.get('Bip01_L_Forearm'), root, -.35 * k - abs(n(8)) * .8 - .4 * crouch, 0, 0);
+        applyCharEuler(B.get('Bip01_R_UpperArm'), root, n(9) * .9 - .5 * crouch - (face > 0 ? .9 : .05) * k, 0, -.75 * k + n(2) * .5);
+        applyCharEuler(B.get('Bip01_R_Forearm'), root, -.7 * k - abs(n(3)) * .7 - .3 * crouch, 0, 0);
+        applyCharEuler(B.get('Bip01_L_Thigh'), root, n(5) * .55 - 1.25 * crouch - .12 * k, 0, .14 * k);
+        applyCharEuler(B.get('Bip01_L_Calf'), root, abs(n(6)) * .7 + 1.75 * crouch + .25 * k, 0, 0);
+        applyCharEuler(B.get('Bip01_R_Thigh'), root, -n(8) * .55 - .95 * crouch - .5 * k * (face < 0), 0, -.18 * k);
+        applyCharEuler(B.get('Bip01_R_Calf'), root, abs(n(1)) * .7 + 1.6 * crouch + .85 * k * (face < 0), 0, 0);
+      }
     } else if (state === 'cheer') {
       const p = sin(t * 6.5);
       applyCharEuler(B.get('Bip01_Spine2'), root, -0.08, sin(t * 3.25) * 0.12, 0);
@@ -669,12 +708,13 @@ export class RealisticAvatar {
       root.position.y += abs(sin(PI * beat)) * 0.035;
     }
 
+    if ((state === 'eat' || state === 'drinkchai') && this.reach && this.lodLevel < 2) this.feed(this.reach);
     // Toggle chai cup prop
-    if (this.acc.cup) this.acc.cup.visible = state === 'drinkchai';
+    this.holdFood(state === 'eat' || state === 'drinkchai' ? prop : null, prog);
 
     // Head look-at (smooth gaze toward world-space `look` Vector3)
     let yaw = 0, pitch = 0;
-    if (look && state !== 'fall' && parentGroup) {
+    if (look && state !== 'fall' && state !== 'tumble' && state !== 'eat' && parentGroup) {
       parentGroup.updateWorldMatrix(true, false);
       const localLook = _vA.copy(look);
       parentGroup.worldToLocal(localLook);
@@ -706,7 +746,7 @@ export class RealisticAvatar {
       if (jawBone && this.jawRestQ) {
         const target = isTalking
           ? clamp(abs(sin(t * 10.5) * 0.7 + sin(t * 6.3 + 1) * 0.5) - 0.1) * 0.16
-          : state === 'cheer' ? 0.08 : 0;
+          : state === 'cheer' ? 0.08 : state === 'eat' ? this.chew || 0 : 0;
         this.jaw += (target - this.jaw) * min(1, stepDt * 24);
         jawBone.quaternion.copy(this.jawRestQ);
         if (this.jaw > 0.003) applyCharEuler(jawBone, root, this.jaw, 0, 0);
@@ -719,7 +759,7 @@ export class RealisticAvatar {
       if (this.blinkT < 0) { this.blinkT = 2.0 + Math.random() * 3.8; this.blink = 0.15; }
       let lid = 0;
       if (this.blink > 0) { this.blink -= stepDt; lid = sin(PI * clamp(1 - this.blink / 0.15)); }
-      if (state === 'fall' && st > 0.4) lid = 1;
+      if (state === 'fall' && st > 0.4 || rag?.limp && !rag.up) lid = 1;
       const lidL = B.get('Bip01_LEyeBlinkTop'), lidR = B.get('Bip01_REyeBlinkTop');
       if (lidL && this.lidLRestQ) { lidL.quaternion.copy(this.lidLRestQ); if (lid > 0.01) applyCharEuler(lidL, root, lid * 0.35, 0, 0); }
       if (lidR && this.lidRRestQ) { lidR.quaternion.copy(this.lidRRestQ); if (lid > 0.01) applyCharEuler(lidR, root, lid * 0.35, 0, 0); }
@@ -727,6 +767,24 @@ export class RealisticAvatar {
 
     // Update cached headY for camera / face close-ups
     this.updateHeadY(parentGroup);
+  }
+
+  // two-bone reach: puts the hand of one arm at world point T with the elbow hanging down and out
+  ik(side, T, out) {
+    const B = this.bones, U = B.get(`Bip01_${side}_UpperArm`), F = B.get(`Bip01_${side}_Forearm`), H = B.get(`Bip01_${side}_Hand`); if (!U || !F || !H) return; U.updateWorldMatrix(true, true); const S = U.getWorldPosition(IK[0]), E = F.getWorldPosition(IK[1]), P = H.getWorldPosition(IK[2]), a = S.distanceTo(E), b = E.distanceTo(P), D = IK[3].copy(T).sub(S), d = clamp(D.length(), abs(a - b) + .01, (a + b) * .995); D.normalize(); const ca = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1), n = IK[4].copy(out).addScaledVector(D, -out.dot(D)).normalize(), E2 = IK[5].copy(S).addScaledVector(D, a * ca).addScaledVector(n, a * sqrt(1 - ca * ca)), T2 = IK[6].copy(S).addScaledVector(D, d);
+    const turn = (bone, from, to) => { IQ[0].setFromUnitVectors(from.normalize(), to.normalize()); bone.getWorldQuaternion(IQ[1]); bone.parent.getWorldQuaternion(IQ[2]).invert(); bone.quaternion.copy(IQ[2].multiply(IQ[0]).multiply(IQ[1])); bone.updateWorldMatrix(false, true); };
+    turn(U, E.sub(S), IK[7].copy(E2).sub(S)); F.getWorldPosition(E); H.getWorldPosition(P); turn(F, P.sub(E), IK[7].copy(T2).sub(E));
+  }
+  feed({ m, bowl, kind }) {
+    const R = this.root, hd = this.bones.get('Bip01_Head'); if (!hd) return; R.updateWorldMatrix(true, true); const q = R.getWorldQuaternion(IQ[3]), k = this.scale, at = (v, x, y, z) => v.set(x * k, y * k, z * k).applyQuaternion(q).add(this._mo), tall = kind === 'glass' || kind === 'cup' || kind === 'stick', low = kind === 'chai' ? -.075 : -.07; this._mo ||= new THREE.Vector3(); hd.getWorldPosition(this._mo); // from the head joint, in body directions
+    const L = this._ft ||= [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], e = m * m * (3 - 2 * m); at(L[0], -.1, -.3, .3); at(L[1], bowl ? -.085 : -.06, tall ? -.1 : low, bowl ? .2 : .175); L[0].lerp(L[1], e); L[2].set(-.55, -1, -.25).applyQuaternion(q); this.ik('R', L[0], L[2]); if (bowl) { at(L[3], .07, -.3, .27); L[2].set(.55, -1, -.25).applyQuaternion(q); this.ik('L', L[3], L[2]); }
+    this.tip = tall && kind !== 'stick' || kind === 'chai' ? e : 0;
+  }
+  // food and drink in the hands; it shrinks bite by bite as `prog` goes from 0 to 1
+  holdFood(kind, prog = 0) {
+    if (this.food && this.food.kind !== kind) { for (const g of this.food.g) g.removeFromParent(); this.food = null; } if (!kind) return;
+    if (!this.food) { const R = this.bones.get('Bip01_R_Hand'), L = this.bones.get('Bip01_L_Hand'); if (!R || !this.restWorldQ) return; const mk = (b, n) => { const o = new THREE.Group(); o.position.set(.085, 0, 0); b.add(o); return o; }, p = foodProp(kind), a = mk(R, 'Bip01_R_Hand'); a.add(p.right); const g = [a]; if (p.left && L) { const b = mk(L, 'Bip01_L_Hand'); b.add(p.left); g.push(b); } this.food = { kind, g, bite: p.bite, fill: p.fill }; }
+    const f = this.food, q = this.root.getWorldQuaternion(IQ[3]); for (const g of f.g) { g.parent.getWorldQuaternion(IQ[4]).invert(); g.quaternion.copy(IQ[4]).multiply(q); if (this.tip) g.rotateX(-this.tip * .75); } if (f.bite) f.bite.scale.setScalar(Math.max(.25, 1 - Math.floor(prog * 5) / 5 * .8)); if (f.fill) f.fill.position.y = f.fill.userData.y0 * (1 - prog * .7);
   }
 
   dispose() {

@@ -1975,7 +1975,7 @@ class Character {
       this.t += min(dt, 0.1);
       return;
     }
-    const { speed = 0, state = 'idle', talking = false, look } = opts;
+    const { speed = 0, talking = false, look } = opts, state = opts.state === 'eat' ? 'drinkchai' : opts.state === 'tumble' ? 'fall' : opts.state || 'idle';
     dt = min(dt, 0.1);
     const rig = this.rig, d = this.d, bones = rig.bones;
     const prevClass = LOCO.has(this.state) ? 'loco' : this.state;

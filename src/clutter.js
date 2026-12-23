@@ -1,0 +1,1054 @@
+// Streamed Regina winter clutter: lived-in streets, utility poles + sagging wires, yards, parking lots,
+// dead prairie grass, shrubs, rocks, fences, distant horizon treeline/grain elevators/silos/pylons,
+// festive string lights, steam/chimney/manhole plumes, and wheeling winter birds.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { hash, sampleEdge, TILE, pip } from './world.js';
+import { getNatureExtra } from './nature.js';
+import { parkedShapes, PAINT } from './parked.js';
+
+const M4 = new THREE.Matrix4();
+const Q = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0);
+const V = new THREE.Vector3();
+const S = new THREE.Vector3();
+const E = new THREE.Euler();
+const COL = new THREE.Color();
+
+// Normalize geometries before mergeGeometries (ensure position, normal, color, non-indexed)
+function normGeo(g, hex) {
+  const n = g.index ? g.toNonIndexed() : g.clone();
+  for (const k of Object.keys(n.attributes)) {
+    if (k !== 'position' && k !== 'normal') n.deleteAttribute(k);
+  }
+  if (!n.attributes.normal) n.computeVertexNormals();
+  const c = new THREE.Color(hex);
+  const cnt = n.attributes.position.count;
+  const col = new Float32Array(cnt * 3);
+  for (let i = 0; i < cnt; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+  n.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.dispose();
+  return n;
+}
+const bx = (w, h, d, x, y, z, col, rx = 0, ry = 0, rz = 0) => {
+  const g = new THREE.BoxGeometry(w, h, d);
+  if (rx || ry || rz) g.rotateX(rx), g.rotateY(ry), g.rotateZ(rz);
+  g.translate(x, y, z);
+  return normGeo(g, col);
+};
+const cy = (rt, rb, h, x, y, z, col, seg = 7, rx = 0, rz = 0) => {
+  const g = new THREE.CylinderGeometry(rt, rb, h, seg);
+  if (rx) g.rotateX(rx);
+  if (rz) g.rotateZ(rz);
+  g.translate(x, y, z);
+  return normGeo(g, col);
+};
+const merge = list => {
+  const g = mergeGeometries(list, false);
+  list.forEach(x => x.dispose());
+  g.computeBoundingSphere();
+  return g;
+};
+
+// Shared material helper
+const vMat = (rough = .85, metal = 0, extra = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal, ...extra });
+
+// ----- Low-poly procedural asset library (muted, realistic Saskatchewan winter palette)
+function buildAssets() {
+  const snow = '#eef3fa', wood = '#6a5643', woodD = '#4f3e30', iron = '#33383e', galv = '#9aa2a9', dark = '#2b2e33';
+  return {
+    utilPole: merge([
+      cy(.12, .16, 9.2, 0, 4.6, 0, '#5d4c3b', 7),
+      bx(2.4, .16, .14, 0, 8.65, 0, '#524234'),
+      bx(1.8, .12, .12, 0, 7.9, 0, '#524234'),
+      // Ceramic insulators
+      ...[-1.05, -.4, .4, 1.05].map(x => cy(.05, .06, .16, x, 8.81, 0, '#b5c2c8', 6)),
+      // Small transformer drum on some visual variety
+      cy(.26, .26, .72, .36, 6.8, 0, '#7c8288', 8),
+      bx(.32, .05, .14, .16, 7.05, 0, iron),
+    ]),
+    meter: merge([
+      cy(.04, .045, 1.15, 0, .575, 0, galv, 6),
+      bx(.18, .32, .13, 0, 1.25, 0, '#5a6168'),
+      bx(.14, .12, .14, 0, 1.29, .01, '#2d3742'),
+      bx(.19, .04, .14, 0, 1.43, 0, snow),
+    ]),
+    mailbox: merge([
+      bx(.58, 1.02, .48, 0, .51, 0, '#9c2d2d'),
+      bx(.62, .16, .52, 0, 1.06, 0, '#9c2d2d'),
+      bx(.60, .06, .50, 0, 1.16, 0, snow),
+      bx(.42, .12, .04, 0, .86, .24, '#e6e1d4'),
+    ]),
+    newsbox: merge([
+      bx(.52, .96, .42, 0, .48, 0, '#2c4c6e'),
+      bx(.38, .34, .04, 0, .72, .21, '#7a94a8'),
+      bx(.54, .05, .44, 0, .98, 0, snow),
+    ]),
+    elecBox: merge([
+      bx(1.15, .14, .95, 0, .07, 0, '#8d8c88'),
+      bx(.95, 1.15, .72, 0, .71, 0, '#6a746c'),
+      bx(.99, .06, .76, 0, 1.31, 0, snow),
+      bx(.08, .22, .04, .32, .85, .37, dark),
+    ]),
+    dumpster: merge([
+      bx(2.05, 1.25, 1.25, 0, .66, 0, '#364d3e'),
+      bx(2.12, .12, 1.32, 0, 1.32, 0, '#272b30', .08),
+      bx(2.06, .08, 1.22, 0, 1.41, 0, snow, .08),
+      bx(.12, .14, .12, -.85, .07, -.48, dark),
+      bx(.12, .14, .12, .85, .07, -.48, dark),
+    ]),
+    stopSign: merge([
+      cy(.035, .035, 2.55, 0, 1.275, 0, galv, 6),
+      cy(.38, .38, .04, 0, 2.38, .04, '#e8e4dc', 8, Math.PI / 2),
+      cy(.34, .34, .05, 0, 2.38, .044, '#a62626', 8, Math.PI / 2),
+      // Crisp white lettering hint band reading like "STOP" from street distance
+      bx(.46, .11, .058, 0, 2.38, .048, '#f0ece4'),
+      bx(.04, .11, .062, -.11, 2.38, .049, '#a62626'),
+      bx(.04, .11, .062, .01, 2.38, .049, '#a62626'),
+      bx(.04, .11, .062, .12, 2.38, .049, '#a62626'),
+    ]),
+    streetSign: merge([
+      cy(.035, .035, 2.8, 0, 1.4, 0, galv, 6),
+      bx(.86, .20, .03, .38, 2.72, 0, '#1e5238'),
+      bx(.80, .14, .036, .38, 2.72, 0, '#e8e6de'),
+      bx(.76, .11, .042, .38, 2.72, 0, '#1e5238'),
+      bx(.62, .055, .048, .38, 2.72, 0, '#ebe8df'),
+      bx(.86, .20, .03, 0, 2.50, .38, '#1e5238', 0, Math.PI / 2),
+      bx(.80, .14, .036, 0, 2.50, .38, '#e8e6de', 0, Math.PI / 2),
+      bx(.76, .11, .042, 0, 2.50, .38, '#1e5238', 0, Math.PI / 2),
+      bx(.62, .055, .048, 0, 2.50, .38, '#ebe8df', 0, Math.PI / 2),
+    ]),
+    aBoard: merge([
+      bx(.58, .88, .04, 0, .44, -.16, '#2d3136', .22),
+      bx(.58, .88, .04, 0, .44, .16, '#2d3136', -.22),
+      bx(.46, .58, .05, 0, .47, .17, '#dcd6c6', -.22),
+      bx(.46, .58, .05, 0, .47, -.17, '#dcd6c6', .22),
+    ]),
+    planter: merge([
+      bx(1.1, .68, 1.1, 0, .34, 0, '#8f8b84'),
+      bx(1.18, .10, 1.18, 0, .70, 0, '#a6a29a'),
+      bx(.98, .12, .98, 0, .74, 0, snow),
+      cy(.05, .07, .65, 0, 1.02, 0, '#4f3f30', 5),
+      cy(.03, .05, .45, .14, 1.12, .08, '#4f3f30', 5, .25, -.4),
+      cy(.03, .05, .42, -.12, 1.1, -.08, '#4f3f30', 5, -.2, .45),
+    ]),
+    bikeRack: merge([
+      cy(.025, .025, .85, -.38, .425, 0, galv, 6),
+      cy(.025, .025, .85, .38, .425, 0, galv, 6),
+      bx(.78, .05, .05, 0, .83, 0, galv),
+      bx(.78, .04, .04, 0, .48, 0, galv),
+    ]),
+    barricade: merge([
+      bx(1.8, .22, .05, 0, .85, 0, '#c76424'),
+      bx(.32, .225, .055, -.52, .85, 0, '#e6e4de'),
+      bx(.32, .225, .055, .16, .85, 0, '#e6e4de'),
+      bx(1.8, .16, .04, 0, .46, 0, '#c9c6be'),
+      bx(.06, 1.05, .06, -.78, .50, .18, galv, .28),
+      bx(.06, 1.05, .06, -.78, .50, -.18, galv, -.28),
+      bx(.06, 1.05, .06, .78, .50, .18, galv, .28),
+      bx(.06, 1.05, .06, .78, .50, -.18, galv, -.28),
+    ]),
+    flag: merge([
+      cy(.014, .014, 1.65, 0, .825, 0, '#c4beb2', 5),
+      bx(.28, .16, .016, .14, 1.56, 0, '#d4511e'),
+    ]),
+    manhole: merge([
+      cy(.44, .46, .025, 0, .014, 0, '#2a2826', 12),
+      cy(.37, .37, .028, 0, .015, 0, '#3a3633', 10),
+    ]),
+    wheelie: merge([
+      bx(.54, .92, .60, 0, .48, 0, '#31363c'),
+      bx(.58, .08, .64, 0, .96, 0, '#262b30'),
+      bx(.55, .06, .60, 0, 1.02, 0, snow),
+      cy(.09, .09, .06, -.28, .09, -.24, dark, 8, 0, Math.PI / 2),
+      cy(.09, .09, .06, .28, .09, -.24, dark, 8, 0, Math.PI / 2),
+    ]),
+    fence: merge([
+      bx(3.2, 1.38, .08, 0, .72, 0, wood),
+      bx(.12, 1.58, .12, -1.55, .79, 0, woodD),
+      bx(.12, 1.58, .12, 1.55, .79, 0, woodD),
+      bx(3.26, .08, .14, 0, 1.44, 0, snow),
+    ]),
+    shed: merge([
+      bx(2.6, 2.05, 2.1, 0, 1.025, 0, '#9fa5a8'),
+      bx(.82, 1.72, .08, 0, .86, 1.06, '#5c4b3c'),
+      bx(2.85, .16, 1.35, 0, 2.28, .54, snow, .34),
+      bx(2.85, .16, 1.35, 0, 2.28, -.54, snow, -.34),
+    ]),
+    hoop: merge([
+      cy(.055, .065, 3.05, 0, 1.525, 0, dark, 6),
+      bx(.08, .08, .75, 0, 2.95, .36, dark),
+      bx(1.18, .82, .05, 0, 3.05, .74, '#cfd6dc'),
+      bx(.38, .28, .06, 0, 2.86, .75, '#a8362a'),
+      cy(.24, .24, .035, 0, 2.75, .98, '#c25128', 10),
+    ]),
+    lotPole: merge([
+      cy(.28, .32, .85, 0, .425, 0, '#96928b', 8),
+      cy(.09, .12, 7.6, 0, 4.65, 0, '#444a50', 7),
+      bx(1.65, .09, .12, 0, 8.35, 0, '#444a50'),
+      bx(.58, .14, .34, -.65, 8.28, 0, '#30343a'),
+      bx(.58, .14, .34, .65, 8.28, 0, '#30343a'),
+      bx(.46, .04, .24, -.65, 8.20, 0, '#ffe3b2'),
+      bx(.46, .04, .24, .65, 8.20, 0, '#ffe3b2'),
+    ]),
+    cart: merge([
+      bx(.56, .42, .82, 0, .66, 0, galv),
+      bx(.58, .05, .05, 0, .94, -.44, '#9c362e'),
+      bx(.04, .55, .04, -.24, .28, -.32, galv),
+      bx(.04, .55, .04, .24, .28, -.32, galv),
+      bx(.04, .55, .04, -.24, .28, .32, galv),
+      bx(.04, .55, .04, .24, .28, .32, galv),
+    ]),
+    trailer: merge([
+      bx(2.55, 2.75, 11.8, 0, 2.48, 0, '#c8ccd0'),
+      bx(2.45, .14, 11.6, 0, 3.89, 0, snow),
+      bx(2.2, .18, 11.2, 0, 1.05, 0, dark),
+      ...[-1.08, 1.08].flatMap(x => [-4.4, -3.3].map(z => cy(.5, .5, .28, x, .5, z, '#222428', 8, 0, Math.PI / 2))),
+      bx(.12, 1.0, .12, -.9, .5, 4.6, dark),
+      bx(.12, 1.0, .12, .9, .5, 4.6, dark),
+    ]),
+    rock: merge([
+      (() => { const g = new THREE.DodecahedronGeometry(.62, 0); g.scale(1.25, .62, 1.0); g.translate(0, .24, 0); return normGeo(g, '#747270'); })(),
+      (() => { const g = new THREE.DodecahedronGeometry(.48, 0); g.scale(1.22, .32, .92); g.translate(0, .50, 0); return normGeo(g, snow); })(),
+    ]),
+    prairieFence: merge([
+      cy(.07, .08, 1.35, -1.9, .675, 0, woodD, 5),
+      cy(.07, .08, 1.35, 1.9, .675, 0, woodD, 5),
+      bx(3.85, .035, .035, 0, 1.05, 0, '#5a5e63'),
+      bx(3.85, .035, .035, 0, .68, 0, '#5a5e63'),
+      bx(3.85, .035, .035, 0, .38, 0, '#5a5e63'),
+    ]),
+    // Distant prairie grain elevator (classic wooden Saskatchewan crib + annex)
+    elevator: merge([
+      bx(10, 26, 11, 0, 13, 0, '#8d362d'),
+      bx(10.6, 4.2, 6.2, 0, 28, 0, '#782d26'),
+      bx(10.8, .3, 6.4, 0, 30.2, 0, snow),
+      bx(8.5, 18, 9, 9.5, 9, 0, '#969a9e'),
+      bx(8.7, .3, 9.2, 9.5, 18.1, 0, snow),
+      bx(4.5, 6.5, 7, -7.2, 3.25, 0, '#782d26'),
+      bx(4.8, .3, 7.2, -7.2, 6.6, 0, snow),
+    ]),
+    silo: merge([
+      cy(3.4, 3.4, 21, -3.5, 10.5, 0, '#b9b6ae', 10),
+      cy(3.4, 3.4, 21, 3.5, 10.5, 0, '#adaaa2', 10),
+      cy(3.55, .15, 3.2, -3.5, 22.6, 0, snow, 10),
+      cy(3.55, .15, 3.2, 3.5, 22.6, 0, snow, 10),
+      bx(10.5, 2.2, 2.2, 0, 22.1, 0, '#6e7278'),
+    ]),
+    pylon: merge([
+      // Tapered steel lattice silhouette (legs + crossarms)
+      cy(.22, .45, 28, -2.4, 14, -2.4, '#626b73', 4, 0, -.12),
+      cy(.22, .45, 28, 2.4, 14, -2.4, '#626b73', 4, 0, .12),
+      cy(.22, .45, 28, -2.4, 14, 2.4, '#626b73', 4, 0, -.12),
+      cy(.22, .45, 28, 2.4, 14, 2.4, '#626b73', 4, 0, .12),
+      bx(14.5, .45, .5, 0, 21, 0, '#5a636a'),
+      bx(11.2, .42, .45, 0, 26.5, 0, '#5a636a'),
+      bx(5.6, .36, 4.8, 0, 14, 0, '#5a636a'),
+      bx(3.8, .32, 3.4, 0, 21, 0, '#5a636a'),
+    ]),
+  };
+}
+
+// Crossed-quad helper for prairie grass tufts & shrubs
+function crossedQuads(w, h) {
+  const a = new THREE.PlaneGeometry(w, h); a.translate(0, h / 2 - .04, 0);
+  const b = a.clone(); b.rotateY(Math.PI / 3);
+  const c = a.clone(); c.rotateY(2 * Math.PI / 3);
+  const g = mergeGeometries([a, b, c], false);
+  a.dispose(); b.dispose(); c.dispose();
+  return g;
+}
+
+// Build a catenary sagging wire curve as a thin vertical ribbon quad strip (2 tris/seg)
+// so wires read crisply at 1280x720 on Metal/WebGL where GL_LINES is forced to 1px.
+function pushWireRibbon(pos, idx, x0, y0, z0, x1, y1, z1, sag = .45, seg = 4, hw = .028) {
+  const base = pos.length / 3;
+  for (let i = 0; i <= seg; i++) {
+    const t = i / seg;
+    const x = x0 + (x1 - x0) * t;
+    const z = z0 + (z1 - z0) * t;
+    const y = y0 + (y1 - y0) * t - Math.sin(t * Math.PI) * sag;
+    pos.push(x, y - hw, z, x, y + hw, z);
+    if (i > 0) {
+      const a = base + (i - 1) * 2;
+      idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+    }
+  }
+}
+
+// Keep line helper for ultra-distant transmission pylons
+function pushWire(pos, x0, y0, z0, x1, y1, z1, sag = .45, seg = 5) {
+  for (let i = 0; i < seg; i++) {
+    const t0 = i / seg, t1 = (i + 1) / seg;
+    const ax = x0 + (x1 - x0) * t0, az = z0 + (z1 - z0) * t0, ay = y0 + (y1 - y0) * t0 - Math.sin(t0 * Math.PI) * sag;
+    const bx = x0 + (x1 - x0) * t1, bz = z0 + (z1 - z0) * t1, by = y0 + (y1 - y0) * t1 - Math.sin(t1 * Math.PI) * sag;
+    pos.push(ax, ay, az, bx, by, bz);
+  }
+}
+
+// shovelled concrete: ragged snowy edges, scraped patches, two tyre lines
+function driveTex() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#82817f'; g.fillRect(7, 0, 114, 256); g.fillStyle = 'rgba(48,46,45,.3)'; g.fillRect(28, 0, 17, 256); g.fillRect(83, 0, 17, 256); g.fillStyle = 'rgba(40,40,42,.5)'; g.fillRect(7, 84, 114, 2); g.fillRect(7, 170, 114, 2);
+  const im = g.getImageData(0, 0, 128, 256), D = im.data, vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, f = (a, b) => hash(a, b, 41), k = t => t * t * (3 - 2 * t), a = f(i, j) + (f(i + 1, j) - f(i, j)) * k(u), b = f(i, j + 1) + (f(i + 1, j + 1) - f(i, j + 1)) * k(u); return a + (b - a) * k(v); };
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 128; x++) { const e = Math.abs(x - 64) / 64, n = vn(x / 17, y / 26) * .5 + vn(x / 6, y / 9) * .3 + hash(x, y) * .2, q = Math.min(1, Math.max(0, (n + e * e * .55 - .62) * 5)), o = (y * 128 + x) * 4; for (let c = 0; c < 3; c++) D[o + c] += ([232, 237, 245][c] - D[o + c]) * q * .92; } g.putImageData(im, 0, 0);
+  g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 260; i++) { const y = i, w = 3 + hash(i >> 2, 31) * 6 + hash(i, 33) * 3; g.fillRect(0, y, w, 1); g.fillRect(128 - w, y, w, 1); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+
+export class Clutter {
+  carAt(x, z, r) { const i = Math.floor(x / 8), j = Math.floor(z / 8); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const c of this.cars.get((i + a) + ',' + (j + b)) || []) if (Math.hypot(c.x - x, c.z - z) < r) return c; return null; }
+  putCar(items, x, z, ry) {
+    const h = hash(x, z, 61), id = h < .45 ? 'sedan' : h < .78 ? 'suv' : 'pickup', col = PAINT[Math.floor(hash(z, x, 29) * PAINT.length)], P = this.G.props, sn = Math.sin(ry), cs = Math.cos(ry);
+    const c = { x, y: 0, z, ry, s: 1, col, id, posts: [] }; for (const o of [-1.35, 0, 1.35]) { const q = P?.post?.(x + sn * o, z + cs * o, .92); if (q) c.posts.push(q); }
+    (items['car_' + id] ||= []).push(c); if (hash(x, z, 67) < .8) (items['snow_' + id] ||= []).push(c.top = { x, y: 0, z, ry, s: 1 });
+    const k = Math.floor(x / 8) + ',' + Math.floor(z / 8); let l = this.cars.get(k); if (!l) this.cars.set(k, l = []); l.push(c); c.items = items;
+  }
+  drop(c) { const cut = (a, v) => { const i = a?.indexOf(v) ?? -1; if (i >= 0) a.splice(i, 1); }; cut(this.cars.get(Math.floor(c.x / 8) + ',' + Math.floor(c.z / 8)), c); for (const q of c.posts) cut(q.home, q); }
+  // the player gets in: take the shape out of the street and hand back where it stood
+  take(c) { this.drop(c); for (const [k, v] of [['car_', c], ['snow_', c.top]]) { const a = c.items[k + c.id], i = a ? a.indexOf(v) : -1; if (i >= 0) a.splice(i, 1); } this.wireDirty = true; return c; }
+  constructor(G) {
+    this.G = G;
+    this.tier = (G.q.view || 700) > 800 ? 2 : (G.q.view || 700) > 550 ? 1 : 0; // 2=high, 1=med, 0=low
+    this.group = new THREE.Group();
+    G.scene.add(this.group);
+
+    this.tiles = new Map();
+    this.queue = [];
+    this.lx = 1e9; this.lz = 1e9;
+    this.wireDirty = false;
+    this.wireTime = 0;
+
+    const A = buildAssets();
+    const vm = vMat(.82, .08);
+    const vmMetal = vMat(.55, .45);
+    const vmCar = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .35, metalness: .38 });
+    const vmSnow = new THREE.MeshStandardMaterial({ color: '#eef3fa', roughness: .82, metalness: 0 });
+    const vmLot = vMat(.62, .35);
+
+    const cap = this.tier === 2 ? 1.0 : this.tier === 1 ? .62 : .16;
+    const lowSkip = this.tier === 0 ? new Set(['dumpster', 'aBoard', 'planter', 'wheelie', 'shed', 'hoop', 'cart', 'trailer', 'fence', 'hedge', 'bikeRack', 'barricade', 'newsbox', 'mailbox', 'elecBox', 'manhole', 'flag']) : null;
+    const mk = (geo, mat, max, sh = false, key = '') => {
+      const m = new THREE.InstancedMesh(geo, mat, lowSkip?.has(key) ? 0 : Math.max(4, Math.round(max * cap)));
+      m.count = 0; m.frustumCulled = false; m.castShadow = sh; m.receiveShadow = !sh;
+      if (!lowSkip?.has(key)) this.group.add(m);
+      return m;
+    };
+
+    this.meshes = {
+      utilPole: mk(A.utilPole, vm, 220, this.tier >= 1, 'utilPole'),
+      meter: mk(A.meter, vmMetal, 200, false, 'meter'),
+      mailbox: mk(A.mailbox, vm, 55, false, 'mailbox'),
+      newsbox: mk(A.newsbox, vm, 55, false, 'newsbox'),
+      elecBox: mk(A.elecBox, vm, 75, false, 'elecBox'),
+      dumpster: mk(A.dumpster, vm, 110, false, 'dumpster'),
+      stopSign: mk(A.stopSign, vmMetal, 110, false, 'stopSign'),
+      streetSign: mk(A.streetSign, vmMetal, 110, false, 'streetSign'),
+      aBoard: mk(A.aBoard, vm, 65, false, 'aBoard'),
+      planter: mk(A.planter, vm, 85, false, 'planter'),
+      bikeRack: mk(A.bikeRack, vmMetal, 55, false, 'bikeRack'),
+      barricade: mk(A.barricade, vm, 45, false, 'barricade'),
+      flag: mk(A.flag, vm, 90, false, 'flag'),
+      manhole: mk(A.manhole, vmMetal, 220, false, 'manhole'),
+      wheelie: mk(A.wheelie, vm, 260, false, 'wheelie'),
+      fence: mk(A.fence, vm, 480, false, 'fence'),
+      shed: mk(A.shed, vm, 150, false, 'shed'),
+      hoop: mk(A.hoop, vm, 60, false, 'hoop'),
+      lotPole: mk(A.lotPole, vmLot, 95, false, 'lotPole'),
+      cart: mk(A.cart, vmMetal, 85, false, 'cart'),
+      trailer: mk(A.trailer, vm, 28, this.tier >= 1, 'trailer'),
+      rock: mk(A.rock, vm, 180, false, 'rock'),
+      prairieFence: mk(A.prairieFence, vm, 240, false, 'prairieFence'),
+    };
+
+    const cars = parkedShapes(), snowMat = new THREE.MeshStandardMaterial({ color: '#eef3fa', roughness: .9 });
+    for (const id in cars) { const n = this.tier ? 100 : 200; this.meshes['car_' + id] = mk(cars[id].body, vmCar, n, this.tier === 2); this.meshes['snow_' + id] = mk(cars[id].snow, snowMat, n, false); }
+    this.cars = new Map(); // 8 m grid of the parked cars, so nothing else is put on top of them
+
+    // Dead prairie grass tufts & winter shrubs using procedural nature textures
+    const nat = getNatureExtra();
+    this.meshes.grass = nat
+      ? mk(crossedQuads(1.18, .78), nat.grassMat, 2600, false)
+      : mk(crossedQuads(1.0, .68), new THREE.MeshStandardMaterial({ color: '#9c865e', roughness: .95, side: THREE.DoubleSide }), 1200, false);
+    this.meshes.shrub = nat
+      ? mk(crossedQuads(1.72, 1.42), nat.shrubMat, 650, false)
+      : mk(crossedQuads(1.35, 1.05), new THREE.MeshStandardMaterial({ color: '#58493c', roughness: .95, side: THREE.DoubleSide }), 320, false);
+
+    // Flat shovelled driveway strips (subtle concrete rectangle slightly above ground)
+    const dGeo = new THREE.PlaneGeometry(3.2, 6.5).rotateX(-Math.PI / 2);
+    dGeo.translate(0, .022, 0);
+    this.meshes.driveway = mk(dGeo, new THREE.MeshStandardMaterial({ map: driveTex(), roughness: .9, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 240, false);
+
+    // Soft warm pool glow under parking lot poles at night
+    const pc = document.createElement('canvas'); pc.width = pc.height = 64;
+    const px = pc.getContext('2d'), gr = px.createRadialGradient(32, 32, 2, 32, 32, 31);
+    gr.addColorStop(0, 'rgba(255,214,150,.85)'); gr.addColorStop(.4, 'rgba(255,190,110,.35)'); gr.addColorStop(1, 'rgba(255,180,90,0)');
+    px.fillStyle = gr; px.fillRect(0, 0, 64, 64);
+    const pt = new THREE.CanvasTexture(pc); pt.colorSpace = THREE.SRGBColorSpace;
+    this.lotPool = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(24, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: pt, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }),
+      96
+    );
+    this.lotPool.count = 0; this.lotPool.frustumCulled = false; this.lotPool.renderOrder = 2;
+    this.group.add(this.lotPool);
+
+    // Sagging utility wires rendered as crisp double-sided ribbon mesh (1 draw call!)
+    this.wireMat = new THREE.MeshBasicMaterial({ color: '#1f2328', side: THREE.DoubleSide, transparent: true, opacity: .88 });
+    this.wireGeo = new THREE.BufferGeometry();
+    this.wireGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3));
+    this.wireMesh = new THREE.Mesh(this.wireGeo, this.wireMat);
+    this.wireMesh.frustumCulled = false;
+    this.group.add(this.wireMesh);
+
+    // Festive Christmas / Diwali house string lights (emissive instanced tiny bulbs!)
+    const bulbMax = this.tier === 2 ? 1200 : this.tier === 1 ? 650 : 250;
+    this.bulbMat = new THREE.MeshBasicMaterial({ toneMapped: false });
+    this.bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.075, 5, 4), this.bulbMat, bulbMax);
+    this.bulbs.count = 0; this.bulbs.frustumCulled = false;
+    this.group.add(this.bulbs);
+
+    // Steam & smoke plumes (chimneys, rooftop HVAC vents, street manholes)
+    this.buildSteam();
+
+    // Distant horizon skyline: treeline ring, grain elevators, silos, power pylons, gentle snow berms
+    this.buildHorizon(A, vm, nat);
+
+    // Wheeling winter birds (ravens & Canada geese)
+    this.buildBirds();
+  }
+
+  buildSteam() {
+    const N = this.tier === 2 ? 520 : this.tier === 1 ? 300 : 120;
+    this.sCount = N;
+    this.sPos = new Float32Array(N * 3);
+    this.sAttr = new Float32Array(N * 3); // size, alpha, phase
+    this.sAnchors = [];
+    this.sMeta = Array.from({ length: N }, (_, i) => ({ t: (i * 0.13) % 1, spd: .18 + (i % 7) * .025, ai: i, sx: 1 }));
+    const g = this.sGeo = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(this.sPos, 3));
+    g.setAttribute('aS', new THREE.BufferAttribute(this.sAttr, 3));
+    this.sUni = { uPx: { value: 450 }, uCol: { value: new THREE.Color('#dfe6f0') } };
+    const m = new THREE.ShaderMaterial({
+      uniforms: this.sUni, transparent: true, depthWrite: false,
+      vertexShader: `attribute vec3 aS; uniform float uPx; varying float vA; varying float vP;
+        void main(){ vP=aS.z; vec4 v=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*v;
+          gl_PointSize=clamp(uPx*aS.x/max(1.,-v.z), 0., 160.); vA=aS.y; }`,
+      fragmentShader: `uniform vec3 uCol; varying float vA; varying float vP;
+        void main(){ vec2 p=gl_PointCoord-.5; float a=vP*6.28; p=mat2(cos(a),-sin(a),sin(a),cos(a))*p; float d=length(p)*2.; float n=sin(p.x*11.+vP*40.)*sin(p.y*9.+vP*23.)*.5+sin(p.x*23.-p.y*17.+vP*61.)*.25; float s=smoothstep(1.,0.,d+n*.38); s*=s*smoothstep(1.,.8,d);
+          if(vA*s<.006)discard; gl_FragColor=vec4(uCol, vA*s);\n#include <colorspace_fragment>\n}`,
+    });
+    this.steam = new THREE.Points(g, m);
+    this.steam.frustumCulled = false; this.steam.renderOrder = 18;
+    this.group.add(this.steam);
+  }
+
+  buildHorizon(A, vm, nat) {
+    // Multi-ring distant hazy treeline silhouette so the horizon is NEVER bare white!
+    // Stored in horizonMats so update() dims smoothly into a dark silhouette at night.
+    this.horizonMats = [];
+    const treeTex = nat?.treeLineTex;
+    if (treeTex) {
+      for (const [R, H, rep, op, col] of [[2520, 42, 42, .88, '#8596a8'], [3180, 62, 34, .70, '#9db0c2']]) {
+        const tg = new THREE.CylinderGeometry(R, R, H, 64, 1, true);
+        const uv = tg.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * rep);
+        const tp = tg.attributes.position;
+        for (let i = 0; i < tp.count; i++) {
+          const y = tp.getY(i);
+          if (y > 0) {
+            const a = Math.atan2(tp.getZ(i), tp.getX(i));
+            tp.setY(i, y * (.78 + .32 * Math.sin(a * 7 + R) + .18 * Math.cos(a * 17)));
+          }
+        }
+        const tm = new THREE.MeshBasicMaterial({
+          map: treeTex, color: col, transparent: true, alphaTest: .18, side: THREE.BackSide, depthWrite: false, opacity: op,
+        });
+        tm.userData.base = new THREE.Color(col);
+        this.horizonMats.push(tm);
+        const ring = new THREE.Mesh(tg, tm);
+        ring.position.y = H * .42 - 1.5;
+        ring.renderOrder = -4;
+        this.group.add(ring);
+      }
+    }
+
+    // Subtle rolling prairie horizon snow ridge ring around the outer map bounds
+    const hg = new THREE.RingGeometry(2450, 4200, 64, 2);
+    hg.rotateX(-Math.PI / 2);
+    const hp = hg.attributes.position;
+    for (let i = 0; i < hp.count; i++) {
+      const x = hp.getX(i), z = hp.getZ(i), r = Math.hypot(x, z);
+      const a = Math.atan2(z, x);
+      const h = r > 2700 ? (10 + Math.sin(a * 5) * 9 + Math.cos(a * 11 + 1.2) * 5 + Math.sin(a * 19) * 3) * Math.min(1, (r - 2700) / 900) : 0;
+      hp.setY(i, h);
+    }
+    hg.computeVertexNormals();
+    const hm = new THREE.MeshStandardMaterial({ color: '#cfd9e6', roughness: .92 });
+    const hMesh = new THREE.Mesh(hg, hm);
+    hMesh.renderOrder = -7;
+    this.group.add(hMesh);
+
+    // Distant iconic Saskatchewan grain elevators & silos ringing outskirts
+    const elevPos = [];
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + .22;
+      const r = 1950 + hash(i, 7) * 750;
+      elevPos.push([Math.cos(a) * r, Math.sin(a) * r, a + Math.PI / 2]);
+    }
+    const em = new THREE.InstancedMesh(A.elevator, vm, elevPos.length);
+    const sm = new THREE.InstancedMesh(A.silo, vm, elevPos.length);
+    elevPos.forEach(([x, z, ry], i) => {
+      Q.setFromAxisAngle(UP, ry); M4.compose(V.set(x, 0, z), Q, S.setScalar(.85 + hash(x, z) * .45));
+      em.setMatrixAt(i, M4);
+      M4.compose(V.set(x + Math.cos(ry) * 26, 0, z - Math.sin(ry) * 26), Q, S.setScalar(.8 + hash(z, x) * .35));
+      sm.setMatrixAt(i, M4);
+    });
+    em.frustumCulled = sm.frustumCulled = false;
+    this.group.add(em, sm);
+
+    // High-voltage transmission steel pylons running along the outer prairie edge with sagging lines
+    const pylons = [];
+    const pWire = [];
+    for (let s = -2400; s <= 2400; s += 280) {
+      pylons.push([s, -1620, 0]);
+      if (s > -2400) {
+        for (const off of [-6.4, 0, 6.4]) {
+          pushWire(pWire, s - 280, 21, -1620 + off * .4, s, 21, -1620 + off * .4, 3.8, 6);
+        }
+      }
+    }
+    for (let s = -1500; s <= 2600; s += 300) {
+      pylons.push([2590, s, Math.PI / 2]);
+      if (s > -1500) {
+        for (const off of [-6.4, 0, 6.4]) {
+          pushWire(pWire, 2590 + off * .4, 21, s - 300, 2590 + off * .4, 21, s, 4.1, 6);
+        }
+      }
+    }
+    const pm = new THREE.InstancedMesh(A.pylon, vm, pylons.length);
+    pylons.forEach(([x, z, ry], i) => {
+      Q.setFromAxisAngle(UP, ry); M4.compose(V.set(x, 0, z), Q, S.setScalar(1));
+      pm.setMatrixAt(i, M4);
+    });
+    pm.frustumCulled = false;
+    this.group.add(pm);
+    const pwg = new THREE.BufferGeometry();
+    pwg.setAttribute('position', new THREE.Float32BufferAttribute(pWire, 3));
+    const pwm = new THREE.LineSegments(pwg, new THREE.LineBasicMaterial({ color: '#394048', transparent: true, opacity: .55 }));
+    pwm.frustumCulled = false;
+    this.group.add(pwm);
+  }
+
+  buildBirds() {
+    const N = this.tier === 2 ? 12 : this.tier === 1 ? 8 : 5;
+    // Simple sculpted raven/goose V-wing silhouette (2 angled triangles per wing + body)
+    const p = [
+      // Left wing
+      0, 0, .18, -.95, .08, -.1, 0, 0, -.25,
+      // Right wing
+      0, 0, .18, 0, 0, -.25, .95, .08, -.1,
+      // Tail
+      0, 0, -.18, -.16, 0, -.52, .16, 0, -.52,
+    ];
+    const bg = new THREE.BufferGeometry();
+    bg.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    bg.computeVertexNormals();
+    this.bUni = { uT: { value: 0 } };
+    const bm = new THREE.MeshBasicMaterial({ color: '#1b1d20', side: THREE.DoubleSide });
+    bm.onBeforeCompile = sh => {
+      sh.uniforms.uT = this.bUni.uT;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uT;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat ph = float(gl_InstanceID)*1.9; transformed.y += abs(transformed.x)*sin(uT*5.2+ph)*0.42;');
+    };
+    this.birds = new THREE.InstancedMesh(bg, bm, N);
+    this.birds.frustumCulled = false;
+    this.birdData = Array.from({ length: N }, (_, i) => ({
+      a: i * 1.15,
+      r: 35 + (i % 5) * 28,
+      y: 26 + (i % 4) * 11,
+      spd: .06 + (i % 3) * .025,
+      s: .85 + (i % 3) * .35,
+      ox: (i % 2 ? 1 : -1) * 20,
+      oz: (i % 3 - 1) * 25,
+    }));
+    this.group.add(this.birds);
+  }
+
+  genTile(k) {
+    const G = this.G;
+    const d = G.city.T.get(k);
+    // Pre-ensure parking lot bounding boxes once
+    for (const a of G.M.areas) {
+      if (a.k === 'k' && !a.bb) {
+        a.bb = a.p.reduce((b, v, n) => (n % 2 ? (b[1] = Math.min(b[1], v), b[3] = Math.max(b[3], v)) : (b[0] = Math.min(b[0], v), b[2] = Math.max(b[2], v)), b), [1e9, 1e9, -1e9, -1e9]);
+      }
+    }
+    const items = {};
+    const push = (type, x, z, ry = 0, s = 1, y = 0, col = null) => {
+      (items[type] ||= []).push({ x, y, z, ry, s, col });
+    };
+    const wirePos = [];
+    const wireIdx = [];
+    const manholes = [];
+    const okClear = (x, z, r, e) => {
+      if (G.occupied(x, z, r + .6)) return false;
+      const t = { x, z };
+      if (G.walls.push(t, r)) return false;
+      if (G.walls.inside(G.M, x, z)) return false;
+      const n = G.roads.near(x, z, null);
+      return !n || n.d > n.e.w / 2 + (n.e === e ? .2 : .9);
+    };
+
+    const [ti, tj] = k.split(',').map(Number);
+    const x0 = ti * TILE, z0 = tj * TILE;
+    const q = {};
+
+    // 1. Road-edge furniture, utility poles + sagging wires, dumpsters in back lanes, manholes
+    const edgesSeen = new Set();
+    if (d) {
+      for (const [e, s] of d.e) {
+        if (!edgesSeen.has(e.id)) {
+          edgesSeen.add(e.id);
+          // Utility poles with sagging wires running cleanly along residential & secondary streets
+          if ((e.c === 2 || e.c === 3 || e.c === 4) && e.len > 28 && hash(e.id, 41) < .65) {
+            const sd = hash(e.id, 52) < .5 ? 1 : -1;
+            const step = e.c === 4 ? 32 : 36;
+            const off = e.w / 2 + (e.c === 4 ? 1.1 : 3.0);
+            let prev = null;
+            for (let ps = 10; ps < e.len - 8; ps += step) {
+              sampleEdge(e, ps, q);
+              const nx = -q.dz * sd, nz = q.dx * sd;
+              const px = q.x + nx * off, pz = q.z + nz * off;
+              if (px < x0 - 4 || px > x0 + TILE + 4 || pz < z0 - 4 || pz > z0 + TILE + 4) { prev = null; continue; }
+              if (!okClear(px, pz, .45, e)) { prev = null; continue; }
+              const ry = Math.atan2(q.dx, q.dz);
+              push('utilPole', px, pz, ry, e.c === 4 ? .86 : 1);
+              G.props?.post?.(px, pz, .22);
+              const cur = { x: px, z: pz, tx: q.dx, tz: q.dz, nx, nz, h: e.c === 4 ? 7.45 : 8.65 };
+              if (prev && Math.hypot(cur.x - prev.x, cur.z - prev.z) < 48) {
+                for (const woff of [-.95, -.35, .45, .95]) {
+                  pushWireRibbon(
+                    wirePos, wireIdx,
+                    prev.x + prev.nx * woff, prev.h, prev.z + prev.nz * woff,
+                    cur.x + cur.nx * woff, cur.h, cur.z + cur.nz * woff,
+                    .56 + hash(e.id, ps) * .30, 4, .032
+                  );
+                }
+              }
+              prev = cur;
+            }
+          }
+          // Back lane dumpsters along service edges
+          if (e.c === 4 && e.len > 18) {
+            for (let ds = 8; ds < e.len - 8; ds += 24) {
+              if (hash(e.id, ds, 9) > .45) continue;
+              const sd = hash(ds, e.id) < .5 ? 1 : -1;
+              sampleEdge(e, ds, q);
+              const nx = -q.dz * sd, nz = q.dx * sd;
+              const px = q.x + nx * (e.w / 2 + 1.45), pz = q.z + nz * (e.w / 2 + 1.45);
+              if (px >= x0 && px < x0 + TILE && pz >= z0 && pz < z0 + TILE && okClear(px, pz, 1.1, e)) {
+                push('dumpster', px, pz, Math.atan2(nx, nz));
+                G.props?.post?.(px, pz, .85);
+              }
+            }
+          }
+        }
+
+        // Per-4m furniture pass
+        const i = Math.round(s / 4);
+        const r0 = (G.M.nr[e.a] || 3) + 5, r1 = (G.M.nr[e.b] || 3) + 5;
+        if (s < r0 || s > e.len - r1) continue;
+        sampleEdge(e, s, q);
+
+        // Cast-iron manhole covers flush in road lane (every ~28m, deterministic)
+        if (e.c <= 3 && i % 7 === 3 && hash(e.id, i, 77) < .6) {
+          const mx = q.x - q.dz * (hash(i, e.id) - .5) * (e.w * .45);
+          const mz = q.z + q.dx * (hash(i, e.id) - .5) * (e.w * .45);
+          push('manhole', mx, mz, 0, 1);
+          if (hash(mx, mz, 19) < .24) manholes.push({ x: mx, y: .12, z: mz, k: 'manhole' });
+        }
+
+        // Cars parked along the kerb
+        if (e.main && e.c >= 2 && e.c <= 3 && e.w >= 9 && e.w < 12 && !e.one && i % 2 === 0 && s > r0 + 5 && s < e.len - r1 - 5) for (const sd of [-1, 1]) {
+          if (hash(e.id * 1.9 + sd, i, 83) > (e.c === 2 ? .42 : .34)) continue;
+          const o = e.w / 2 + .02, px = q.x - q.dz * sd * o, pz = q.z + q.dx * sd * o; if (G.occupied(px, pz, 4) || this.carAt(px, pz, 6) || G.walls.push({ x: px, z: pz }, 1.2)) continue;
+          this.putCar(items, px, pz, Math.atan2(q.dx * sd, q.dz * sd) + (hash(px, pz) - .5) * .05);
+        }
+        for (const sd of [-1, 1]) {
+          const h = hash(e.id * 5.7 + sd, i);
+          const h2 = hash(i, e.id * 2.9 + sd);
+          const nx = -q.dz * sd, nz = q.dx * sd;
+          // Keep walking line (w/2 + 0.6 to +2.6) clear! Place on curb verge (~w/2 + 0.42) or building edge (~w/2 + 2.9..3.3)
+          let id = null, o = 0, rad = .35;
+          if (e.c <= 1 && i % 5 === 1 && h < .55) { id = 'meter'; o = .46; rad = .14; }
+          else if (e.c <= 2 && h > .968) { id = 'aBoard'; o = 3.05; rad = .38; }
+          else if (e.c <= 2 && h > .950) { id = 'planter'; o = 3.15; rad = .62; }
+          else if (e.c <= 2 && h > .939) { id = 'bikeRack'; o = .52; rad = .48; }
+          else if (e.c <= 2 && h > .929) { id = h2 < .5 ? 'mailbox' : 'newsbox'; o = 3.12; rad = .38; }
+          else if (e.c <= 3 && h > .918) { id = 'elecBox'; o = 4.1; rad = .68; }
+          else if (e.c <= 2 && h > .913) { id = 'barricade'; o = .48; rad = .85; }
+          else if (h > .985) { id = 'flag'; o = 1.9; rad = 0; } // hydrant snow-marker flag
+          if (!id) continue;
+          const px = q.x + nx * (e.w / 2 + o), pz = q.z + nz * (e.w / 2 + o);
+          if (rad > 0 && !okClear(px, pz, rad, e)) continue;
+          const ry = Math.atan2(-nx, -nz) + (id === 'aBoard' ? (h2 - .5) * .6 : 0);
+          push(id, px, pz, ry);
+          if (rad > .2) G.props?.post?.(px, pz, rad * .65);
+        }
+      }
+
+      // 2. Street signs & Stop signs at intersections inside this tile
+      for (const n of G.M.adj.keys ? [] : []) {}
+      // Scan edges endpoints in tile
+      const nodesDone = new Set();
+      for (const e of edgesSeen) {
+        const edgeObj = G.M.edges[e];
+        if (!edgeObj) continue;
+        for (const nid of [edgeObj.a, edgeObj.b]) {
+          if (nid < 0 || nodesDone.has(nid)) continue;
+          const nx0 = G.M.nodes[nid * 2], nz0 = G.M.nodes[nid * 2 + 1];
+          if (nx0 < x0 || nx0 >= x0 + TILE || nz0 < z0 || nz0 >= z0 + TILE) continue;
+          nodesDone.add(nid);
+          const adj = G.M.adj[nid];
+          if (!adj || adj.length < 3) continue;
+          const r = (G.M.nr[nid] || 4) + 1.3;
+          const sx = nx0 + r * .72, sz = nz0 + r * .72;
+          if (!G.walls.inside(G.M, sx, sz)) {
+            if (!G.M.signals.has(nid)) {
+              push('stopSign', sx, sz, Math.atan2(nx0 - sx, nz0 - sz));
+            }
+            push('streetSign', nx0 - r * .72, nz0 - r * .72, 0);
+          }
+        }
+      }
+
+      // 3. Residential yard clutter around houses (fences, hedges/shrubs, sheds, bins, hoops, shovelled driveways)
+      for (const b of d.b) {
+        if (b.k === 0) {
+          const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3);
+          const p = b.p, n = p.length / 2;
+          const f = b.f, j = (f + 1) % n;
+          const fx = p[f * 2], fz = p[f * 2 + 1], fdx = p[j * 2] - fx, fdz = p[j * 2 + 1] - fz;
+          const le = Math.hypot(fdx, fdz) || 1;
+          const nx = fdz / le, nz = -fdx / le;
+          const ry = Math.atan2(nx, nz);
+
+          // Shovelled driveway apron in front of garage side of house
+          if (r2 < .72 && le > 6) {
+            const side = r < .5 ? .2 : .8, ax = fx + fdx * side, az = fz + fdz * side; let L = 0;
+            for (let t = 4; t < 17; t += .5) { const n1 = G.roads.near(ax + nx * t, az + nz * t, null); if (n1 && n1.e.c <= 3 && n1.d < n1.e.w / 2 + .3) { L = t; break; } if (G.walls.inside(G.M, ax + nx * t, az + nz * t)) break; }
+            if (L > 6) {
+              push('driveway', ax + nx * L / 2, az + nz * L / 2, ry, 1); items.driveway.at(-1).sz = L / 6.5;
+              const cx = ax + nx * 3.1, cz = az + nz * 3.1; if (r2 < .5 && L > 8.6 && !this.carAt(cx, cz, 5) && !G.walls.push({ x: cx, z: cz }, 1)) this.putCar(items, cx, cz, ry + (r < .3 ? Math.PI : 0));
+              else if (r < .32) push('hoop', ax + nx * 1.2 + fdx / le * 1.9, az + nz * 1.2 + fdz / le * 1.9, ry);
+            }
+          }
+          // Wheelie bins beside house corner
+          if (r < .55) {
+            const bx0 = fx + fdx * .08 + nx * 1.2, bz0 = fz + fdz * .08 + nz * 1.2;
+            if (!G.walls.inside(G.M, bx0, bz0)) {
+              push('wheelie', bx0, bz0, ry);
+              if (r < .28) push('wheelie', bx0 + fdx / le * .72, bz0 + fdz / le * .72, ry + .1);
+            }
+          }
+          // Back/side wooden fence section
+          const backX = b.x - nx * (b.r + 3.8), backZ = b.z - nz * (b.r + 3.8);
+          if (r2 > .32 && !G.walls.inside(G.M, backX, backZ)) {
+            const rn = G.roads.near(backX, backZ, null);
+            if (!rn || rn.d > rn.e.w / 2 + 2.6) {
+              push('fence', backX, backZ, ry, 1);
+              if (r > .45 && !G.walls.inside(G.M, backX + fdx / le * 3.2, backZ + fdz / le * 3.2)) {
+                push('fence', backX + fdx / le * 3.2, backZ + fdz / le * 3.2, ry, 1);
+              }
+            }
+          }
+          // Dormant winter hedge/shrubs beside front walkway
+          if (r > .35) {
+            const hx = fx + fdx * .22 + nx * 1.5, hz = fz + fdz * .22 + nz * 1.5;
+            if (!G.walls.inside(G.M, hx, hz)) push('shrub', hx, hz, r * 6.28, .65 + r2 * .35);
+          }
+          // Small garden shed in backyard on ~22% of lots
+          if (r2 > .78) {
+            const sx = b.x - nx * (b.r + 5.6) + fdx / le * 2.5;
+            const sz = b.z - nz * (b.r + 5.6) + fdz / le * 2.5;
+            if (okClear(sx, sz, 1.8, null)) push('shed', sx, sz, ry);
+          }
+        } else if (b.k === 5) {
+          // Parked semi trailers next to warehouses / industrial buildings
+          for (let q2 = 0; q2 < 2; q2++) {
+            const a = hash(b.x, b.z, q2 + 3) * Math.PI * 2;
+            const tx = b.x + Math.cos(a) * (b.r + 7.5), tz = b.z + Math.sin(a) * (b.r + 7.5);
+            if (okClear(tx, tz, 4.2, null)) push('trailer', tx, tz, a + Math.PI / 2);
+          }
+        }
+      }
+    }
+
+    // 4. Big empty parking lots: light poles, snow-covered parked cars, shopping carts
+    for (const a of G.M.areas) {
+      if (a.k !== 'k') continue;
+      a.bb ||= a.p.reduce((b, v, n) => (n % 2 ? (b[1] = Math.min(b[1], v), b[3] = Math.max(b[3], v)) : (b[0] = Math.min(b[0], v), b[2] = Math.max(b[2], v)), b), [1e9, 1e9, -1e9, -1e9]);
+      const b = a.bb;
+      if (b[0] > x0 + TILE || b[2] < x0 || b[1] > z0 + TILE || b[3] < z0) continue;
+      const sx0 = Math.max(x0, Math.floor(b[0] / 17) * 17);
+      const sz0 = Math.max(z0, Math.floor(b[1] / 17) * 17);
+      for (let lx = sx0; lx < Math.min(x0 + TILE, b[2]); lx += 17) {
+        for (let lz = sz0; lz < Math.min(z0 + TILE, b[3]); lz += 17) {
+          const cx = lx + 8.5, cz = lz + 8.5;
+          if (!pip(cx, cz, a.p) || G.walls.inside(G.M, cx, cz)) continue;
+          // Light pole every other grid cell
+          if (Math.floor(lx / 17) % 2 === 0 && Math.floor(lz / 17) % 2 === 0) {
+            push('lotPole', cx, cz, 0);
+            G.props?.post?.(cx, cz, .3);
+          }
+          // Snow-covered parked cars aligned to painted stall spacing (2.8m wide)
+          for (let stall = 0; stall < 4; stall++) {
+            const px = lx + 1.4 + stall * 2.8;
+            const pz = lz + 3.2;
+            const ch = hash(px, pz, 13);
+            if (ch < .42 && pip(px, pz, a.p) && !G.walls.inside(G.M, px, pz)) {
+              this.putCar(items, px, pz, ch < .17 ? 0 : Math.PI);
+            }
+          }
+          // Occasional stray shopping cart in parking lot
+          if (hash(lx, lz, 44) < .24) {
+            const cx2 = lx + 4 + hash(lz, lx) * 8, cz2 = lz + 10 + hash(lx, lz) * 5;
+            if (pip(cx2, cz2, a.p)) push('cart', cx2, cz2, hash(cx2, cz2) * 6.28);
+          }
+        }
+      }
+    }
+
+    // 5. Empty prairie land & parks: clustered dead golden grass tufts, shrubs, field rocks, fence lines
+    const isOuter = Math.hypot(x0 + TILE * .5, z0 + TILE * .5) > 900;
+    const grassStep = isOuter ? 10 : 14;
+    for (let gx = x0; gx < x0 + TILE; gx += grassStep) {
+      for (let gz = z0; gz < z0 + TILE; gz += grassStep) {
+        const h = hash(gx, gz, 88);
+        if (h > (isOuter ? .78 : .52)) continue;
+        const X = gx + (hash(gz, gx, 31) - .5) * grassStep * .85;
+        const Z = gz + (hash(gx, gz, 37) - .5) * grassStep * .85;
+        if (G.onIce(X, Z) || G.walls.inside(G.M, X, Z)) continue;
+        const rn = G.roads.near(X, Z, null);
+        if (rn && rn.d < rn.e.w / 2 + 2.8) continue;
+        // Skip parking lots
+        let inLot = false;
+        for (const a of G.M.areas) {
+          if (a.k !== 'k') continue;
+          const b = a.bb;
+          if (b && X >= b[0] && X <= b[2] && Z >= b[1] && Z <= b[3] && pip(X, Z, a.p)) { inLot = true; break; }
+        }
+        if (inLot) continue;
+        const s = .82 + h * 1.15;
+        push('grass', X, Z, h * 40, s);
+        if (this.tier >= 1 && h < .42) push('grass', X + .85, Z - .55, h * 19, s * .78);
+        if (this.tier >= 2 && h < .24) push('grass', X - .7, Z + .95, h * 31, s * .68);
+        if (h < .14) push('shrub', X + 1.5, Z - .9, h * 29, .78 + hash(Z, X) * .85);
+        else if (h > .14 && h < .19 && isOuter) push('rock', X - 1.2, Z + 1.1, h * 17, .75 + hash(X, Z) * 1.2);
+      }
+    }
+    // Outer prairie post-and-wire fence lines
+    if (isOuter && (!d || d.b.length < 4)) {
+      const fz = z0 + 60;
+      for (let fx = x0; fx < x0 + TILE; fx += 3.85) {
+        if (!G.onIce(fx, fz) && !G.walls.inside(G.M, fx, fz)) {
+          const rn = G.roads.near(fx, fz, null);
+          if (!rn || rn.d > rn.e.w / 2 + 4) push('prairieFence', fx, fz, 0);
+        }
+      }
+    }
+
+    return { items, wirePos, wireIdx, manholes };
+  }
+
+  rebuildVisible(x, z) {
+    const cx = Math.floor(x / TILE), cz = Math.floor(z / TILE);
+    const R = this.tier === 2 ? 2 : 1;
+    const counters = {};
+    for (const k of Object.keys(this.meshes)) counters[k] = 0;
+    let poolCount = 0;
+    let bulbCount = 0;
+    const wirePosAll = [];
+    const wireIdxAll = [];
+    const plumes = [];
+    const bulbPalette = ['#ffe5a8', '#ffad38', '#e8685a', '#6eb8ff', '#5fd68c'];
+
+    // Sort visible tiles nearest-first so closest blocks ALWAYS win instance budget!
+    const order = [];
+    for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) {
+      order.push([Math.hypot(i, j), i, j]);
+    }
+    order.sort((a, b) => a[0] - b[0]);
+
+    // On low tier, skip minor micro-props so clutter costs ~10 draw calls while keeping big silhouettes
+    const lowSkip = this.tier === 0 ? new Set(['aBoard', 'barricade', 'bikeRack', 'newsbox', 'mailbox', 'hoop', 'cart', 'flag', 'manhole', 'meter', 'planter', 'rock', 'wheelie', 'elecBox']) : null;
+
+    for (const [, i, j] of order) {
+      const tk = (cx + i) + ',' + (cz + j);
+      const t = this.tiles.get(tk);
+      if (!t) continue;
+
+      for (const [type, list] of Object.entries(t.items)) {
+        if (lowSkip?.has(type)) continue;
+        const mesh = this.meshes[type];
+        if (!mesh) continue;
+        const max = mesh.instanceMatrix.count;
+        for (const it of list) {
+          const idx = counters[type];
+          if (idx >= max) break;
+          Q.setFromAxisAngle(UP, it.ry);
+          M4.compose(V.set(it.x, it.y, it.z), Q, S.set(it.s, it.s, it.s * (it.sz || 1)));
+          mesh.setMatrixAt(idx, M4);
+          if (it.col) {
+            COL.set(it.col);
+            mesh.setColorAt(idx, COL);
+          }
+          counters[type]++;
+          if (type === 'lotPole' && poolCount < 96) {
+            M4.makeTranslation(it.x, .06, it.z);
+            this.lotPool.setMatrixAt(poolCount++, M4);
+          }
+        }
+      }
+
+      if (Math.abs(i) <= 1 && Math.abs(j) <= 1 && t.wirePos.length && wirePosAll.length < 90000) {
+        const base = wirePosAll.length / 3;
+        for (let w = 0; w < t.wirePos.length; w++) wirePosAll.push(t.wirePos[w]);
+        for (let w = 0; w < t.wireIdx.length; w++) wireIdxAll.push(base + t.wireIdx[w]);
+      }
+
+      // Collect chimney/vent steam anchors + festive house string lights from City tileMeta
+      const meta = this.G.city.tileMeta?.get?.(tk);
+      if (meta) {
+        for (const p of meta.plumes) if (Math.hypot(p.x - x, p.z - z) < 220) plumes.push(p);
+        for (const b of meta.bulbs) {
+          if (bulbCount >= this.bulbs.instanceMatrix.count) break;
+          if (Math.hypot(b.x - x, b.z - z) > 130) continue;
+          M4.makeTranslation(b.x, b.y, b.z);
+          this.bulbs.setMatrixAt(bulbCount, M4);
+          const hex = b.p === 0 ? bulbPalette[0] : b.p === 1 ? bulbPalette[b.i % 2 ? 0 : 1] : bulbPalette[b.i % bulbPalette.length];
+          COL.set(hex).multiplyScalar(1.35);
+          this.bulbs.setColorAt(bulbCount, COL);
+          bulbCount++;
+        }
+      }
+      for (const mh of t.manholes) if (Math.hypot(mh.x - x, mh.z - z) < 160) plumes.push(mh);
+    }
+
+    for (const [type, mesh] of Object.entries(this.meshes)) {
+      mesh.count = counters[type];
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+    this.lotPool.count = poolCount;
+    this.lotPool.instanceMatrix.needsUpdate = true;
+
+    this.bulbs.count = bulbCount;
+    this.bulbs.instanceMatrix.needsUpdate = true;
+    if (this.bulbs.instanceColor) this.bulbs.instanceColor.needsUpdate = true;
+
+    // Update sagging utility wire ribbon mesh
+    const wg = new THREE.BufferGeometry();
+    if (wirePosAll.length) {
+      wg.setAttribute('position', new THREE.Float32BufferAttribute(wirePosAll, 3));
+      wg.setIndex(wireIdxAll);
+    } else {
+      wg.setAttribute('position', new THREE.Float32BufferAttribute([0, -100, 0, 0, -100, 0, 0, -100, 0], 3));
+    }
+    this.wireMesh.geometry.dispose();
+    this.wireMesh.geometry = wg;
+
+    this.sAnchors = plumes.slice(0, 64);
+  }
+
+  update(x, z, dt) {
+    const night = this.G.sky.U.night.value;
+    const day = this.G.sky.day;
+    this.wireTime += dt;
+
+    // Dim distant treeline silhouette cleanly at night & blend with winter haze by day
+    if (this.horizonMats?.length) {
+      const k = .16 + day * .84;
+      for (const m of this.horizonMats) m.color.copy(m.userData.base).multiplyScalar(k);
+    }
+    this.wireMat.color.setHex(0x1f2328).multiplyScalar(.35 + day * .65);
+
+    // Night emissive toggles
+    this.lotPool.material.opacity = night * .36;
+    this.lotPool.visible = night > .02;
+    this.bulbs.visible = night > .08;
+
+    // Animate birds wheeling slowly overhead
+    this.bUni.uT.value = this.wireTime;
+    const bx0 = x, bz0 = z;
+    for (let i = 0; i < this.birdData.length; i++) {
+      const b = this.birdData[i];
+      b.a += dt * b.spd;
+      const px = bx0 + b.ox + Math.cos(b.a) * b.r;
+      const pz = bz0 + b.oz + Math.sin(b.a) * b.r;
+      const py = b.y + Math.sin(b.a * 2.1 + i) * 2.4;
+      E.set(0, -b.a + Math.PI, Math.sin(b.a) * .22);
+      Q.setFromEuler(E);
+      M4.compose(V.set(px, py, pz), Q, S.setScalar(b.s));
+      this.birds.setMatrixAt(i, M4);
+    }
+    this.birds.instanceMatrix.needsUpdate = true;
+
+    // Animate steam / smoke plumes drifting downwind from chimneys, HVAC vents & manholes
+    const W = this.G.sky.U.uWind?.value || { x: 2, y: 1 };
+    const nAnc = this.sAnchors.length;
+    this.steam.visible = nAnc > 0 && this.G.sky.temp < 0;
+    if (this.steam.visible) {
+      this.sUni.uPx.value = this.G.r.domElement.height * .75;
+      this.sUni.uCol.value.set('#dce5f0').multiplyScalar(.32 + day * .68);
+      for (let i = 0; i < this.sCount; i++) {
+        const m = this.sMeta[i];
+        m.t = (m.t + dt * m.spd) % 1;
+        const anc = this.sAnchors[i % nAnc];
+        const life = m.t;
+        const rise = anc.k === 'manhole' ? life * 2.4 : life * (anc.k === 'chimney' ? 6.5 : 4.2);
+        const drift = life * life * (anc.k === 'manhole' ? 1.8 : 4.8);
+        const o = i * 3;
+        this.sPos[o] = anc.x + W.x * drift * .16 + Math.sin(this.wireTime * 1.1 + i) * .22;
+        this.sPos[o + 1] = anc.y + rise;
+        this.sPos[o + 2] = anc.z + W.y * drift * .16 + Math.cos(this.wireTime * .9 + i) * .22;
+        this.sAttr[o + 2] = (i * .377) % 1; this.sAttr[o] = (anc.k === 'manhole' ? .7 : 1) + life * (anc.k === 'chimney' ? 3.2 : 2.1);
+        this.sAttr[o + 1] = Math.sin(life * Math.PI) * (anc.k === 'manhole' ? .2 : .24);
+      }
+      this.sGeo.attributes.position.needsUpdate = true;
+      this.sGeo.attributes.aS.needsUpdate = true;
+    }
+
+    // Stream tile queue (at most 1 tile built per frame -> zero hitch > 12 ms!)
+    const cx = Math.floor(x / TILE), cz = Math.floor(z / TILE);
+    if (cx !== this.lx || cz !== this.lz) {
+      this.lx = cx; this.lz = cz;
+      const R = this.tier === 2 ? 2 : 1;
+      this.queue = [];
+      for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) {
+        const tk = (cx + i) + ',' + (cz + j);
+        if (!this.tiles.has(tk)) this.queue.push([Math.hypot(i, j), tk]);
+      }
+      this.queue.sort((a, b) => a[0] - b[0]);
+      // Evict far cached clutter tiles
+      for (const tk of this.tiles.keys()) {
+        const [ti, tj] = tk.split(',').map(Number);
+        if (Math.hypot(ti - cx, tj - cz) > R + 2) { for (const [k, a] of Object.entries(this.tiles.get(tk).items)) if (k.startsWith('car_')) for (const c of a) this.drop(c); this.tiles.delete(tk); }
+      }
+      this.wireDirty = true;
+    }
+
+    if (this.queue.length) {
+      const [, tk] = this.queue.shift();
+      this.tiles.set(tk, this.genTile(tk));
+      this.wireDirty = true;
+    }
+
+    if (this.wireDirty) {
+      this.wireDirty = false;
+      this.rebuildVisible(x, z);
+    }
+  }
+}

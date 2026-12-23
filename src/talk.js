@@ -16,7 +16,11 @@ export class Talk {
   constructor(G) { this.G = G; this.world = new WorldView(G); G.hud.choose.addEventListener('click', e => { const b = e.target.closest('button'); if (b) this.pick(+b.dataset.i); }); }
   get on() { return !!this.o; }
   // o: { person, name, nodes, start, hi, voice, view, done(bond) }
-  start(o) { const G = this.G; this.o = o; this.v = o.view || this.world; this.bond = 0; this.age = 0; if (this.v === this.world) { G.talk = { chat: 1, person: o.person, who: 'npc', age: 0, t: 0 }; G.player.vx = G.player.vz = 0; G.hud.hint(); } o.hi ? this.npc(o.hi, () => this.node(o.start)) : this.node(o.start); }
+  open(o) { const G = this.G; this.o = o; this.v = o.view || this.world; this.bond = 0; this.age = 0; if (this.v === this.world) { G.talk = { chat: 1, person: o.person, who: 'npc', age: 0, t: 0 }; G.player.vx = G.player.vz = 0; G.hud.hint(); } }
+  // a fixed exchange: L is [{ me, l, run }]
+  script(L, o) { this.open(o); this.G.audio.preload(L.map(q => q.l.gu)); let i = 0; const next = () => { const q = L[i++]; if (!q) return this.end(); q.run?.(); q.me ? this.me(q.l, next) : this.npc(q.l, next); }; next(); }
+  me(l, then) { const G = this.G; this.mode = 'me'; this.age = 0; this.t = dur(l) * .8; this.v.show(G.me_, l, true); const d = G.voice('jigo', l.gu); if (d) this.t = d + .3; this.then = then; }
+  start(o) { this.open(o); o.hi ? this.npc(o.hi, () => this.node(o.start)) : this.node(o.start); }
   npc(l, then) { this.mode = 'say'; this.then = then; this.line = l; this.t = dur(l); this.age = 0; this.v.show(this.o.name, l, false); const d = this.G.voice(this.o.voice || 'ped', l.gu); if (d) this.t = d + .45; this.o.speak?.(this.t); }
   node(k) { const n = typeof k === 'string' ? this.o.nodes[k] : k; if (!n) return this.end(); this.cur = n; this.npc(n.say, () => this.ask(n)); }
   ask(n) { this.G.audio.preload(n.a.map(a => a.t.gu)); this.mode = 'ask'; this.sel = 0; this.age = 0; this.v.ask(this.o.name, n.say, n.a, 0); }
