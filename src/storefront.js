@@ -172,9 +172,9 @@ export class Storefronts {
     G.scene.add(g);
     return { s, g, geos, walls, sheet, doors, open: 0 };
   }
-  // a tall sign at the kerb, only where there is room between the shop and the road
+  // a tall sign at the kerb, only on real streets (never among houses) with room between the shop and the road
   pylon(k, s, b, ox, oz, a, world, solid) {
-    const G = this.G, q = G.roads.near(ox, oz, e => e.main, 45); if (!q) return;
+    const G = this.G, q = G.roads.near(ox, oz, e => e.main && e.c < 3, 45); if (!q) return;
     const dx = q.x - ox, dz = q.z - oz, d = Math.hypot(dx, dz), back = q.e.w / 2 + 1.6; if (d - back < 6) return;
     const tx = -dz / d, tz = dx / d;
     for (const off of [6, -6, 9, -9]) {
