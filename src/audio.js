@@ -5,7 +5,7 @@
 export const HORN_IDS = ['rickshaw', 'car', 'truck', 'bus', 'scooter', 'police'];
 export const ENGINE_IDS = ['rickshaw', 'scooter', 'bike', 'car', 'truck', 'bus'];
 export const SFX_NAMES = [
-  'step_snow', 'step_floor', 'door', 'crash', 'punch', 'coin', 'chai_pour', 'slurp', 'munch', 'sizzle', 'skid', 'splash',
+  'step_snow', 'step_soft', 'thunder', 'step_floor', 'door', 'crash', 'punch', 'coin', 'chai_pour', 'slurp', 'munch', 'sizzle', 'skid', 'splash',
   'siren_start', 'siren_stop', 'phone', 'mission_pass', 'mission_fail', 'bell',
 ];
 
@@ -620,6 +620,20 @@ function scheduleSfx(kit, out, t, name) {
       ns.connect(lp); lp.connect(g); g.connect(out); src(v, ns, t, t + 0.11, kit.rand() * 1.5);
       break;
     }
+    case 'step_soft': {
+      noise('lowpass', 520 + kit.rand() * 180, 0.7, 0.2, 0.004, 0.06);
+      noise('bandpass', 2600, 0.6, 0.05, 0.004, 0.05);
+      break;
+    }
+    case 'thunder': {
+      noise('lowpass', 1900, 0.6, 0.5, 0.004, 0.16);
+      for (let i = 0; i < 4; i++) { // the crack, then the roll coming back off the prairie
+        const at = t + 0.08 + i * (0.32 + kit.rand() * 0.3), ns = reg(v, noiseSrc(kit)), lp = reg(v, bq(ctx, 'lowpass', 210 - i * 32, 0.8)), g = reg(v, gn(ctx, 0));
+        ns.playbackRate.value = 0.5; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.85 / (1 + i * 0.5), at + 0.09); g.gain.exponentialRampToValueAtTime(0.0001, at + 1.3);
+        ns.connect(lp); lp.connect(g); g.connect(out); src(v, ns, at, at + 1.35, kit.rand());
+      }
+      break;
+    }
     case 'step_snow': {
       const ns = reg(v, noiseSrc(kit));
       ns.playbackRate.value = 0.85 + kit.rand() * 0.35;
@@ -1068,7 +1082,7 @@ export class GameAudio {
     this._listener = { x: 0, z: 0, yaw: 0 };
     this._engines = new Set();
     this._voices = new Set();
-    this._amb = { wind: 0, traffic: 0, snow: 0, indoor: 0 };
+    this._amb = { wind: 0, traffic: 0, snow: 0, rain: 0, indoor: 0 };
     this._ambNodes = null;
     this._musicState = null;
     this._wantScore = false;
@@ -1402,7 +1416,7 @@ export class GameAudio {
 
   ambience(levels) {
     if (!levels || typeof levels !== 'object') return;
-    for (const k of ['wind', 'traffic', 'snow', 'indoor']) {
+    for (const k of ['wind', 'traffic', 'snow', 'rain', 'indoor']) {
       const v = levels[k];
       if (typeof v === 'number' && isFinite(v)) this._amb[k] = clamp(v, 0, 1);
     }
@@ -1427,7 +1441,7 @@ export class GameAudio {
     send(snSrc, hp, gS);
     const t0 = ctx.currentTime;
     windSrc.start(t0); lfo.start(t0); trSrc.start(t0); snSrc.start(t0, 0.4);
-    this._ambNodes = { windSrc, trSrc, snSrc, lfo, gW, gT, gS, bp, lp, dAmp, dFreq };
+    this._ambNodes = { windSrc, trSrc, snSrc, lfo, gW, gT, gS, bp, lp, hp, dAmp, dFreq };
     this._applyAmbience(0.02);
   }
 
@@ -1444,7 +1458,9 @@ export class GameAudio {
       st(n.bp.frequency, 340 + wind * 190 + (1 - a.indoor) * 40);
       st(n.gT.gain, traffic * 0.24);
       st(n.lp.frequency, 150 + traffic * 110 - a.indoor * 60);
-      st(n.gS.gain, snow * 0.035);
+      const rain = (a.rain || 0) * (1 - 0.6 * a.indoor);
+      st(n.gS.gain, Math.max(snow * 0.035, rain * 0.13));
+      st(n.hp.frequency, rain > 0.05 ? 1500 - a.indoor * 500 : 4200);
     } catch (_) {}
   }
 

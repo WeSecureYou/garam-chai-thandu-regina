@@ -1,5 +1,6 @@
 // Everyday life: calendar, bank accounts, bills, homes, room-mates, jobs, investing, computers and crime.
 // All prices, fees and market moves are made up for the game, even where the company name is real.
+import { calendar, YEAR, SEASON_DAYS } from './season.js';
 import { JOBS, HOMES, ROOMMATES, EVENTS, MESSAGES, NEWS } from './lifedata.js';
 import { hash } from './world.js';
 import { pick, rnd, clamp } from './actors.js';
@@ -33,8 +34,10 @@ export class Life {
   constructor(G) { this.G = G; this.load(); }
   load() { const d = NEW(), o = this.G.save.life; this.s = this.G.save.life = o ? { ...d, ...o, gpu: { ...d.gpu, ...o.gpu }, home: o.rel ? o.home : o.home === 'couch' ? 'ours' : o.home } : d; for (const [k, [, p]] of Object.entries(STOCKS)) if (!this.s.mk[k]) { const h = [p]; for (let i = 0; i < 40; i++) h.push(+(h.at(-1) * Math.exp(rnd(.02, -.0185))).toFixed(2)); this.s.mk[k] = h; } this.last = null; if (!o) { this.s.d = 0; this.msg('any'); this.makeBills(); } }
   // ----- calendar: every game month has seven days so rent day comes round often enough to matter
-  get dom() { return this.s.d % 7 + 1; }
-  get month() { return MONTHS[(11 + Math.floor(this.s.d / 7)) % 12]; }
+  // the date agrees with the season on the street, also when the player picked it by hand
+  get cal() { return calendar(Math.max(0, YEAR.indexOf(this.G.sky?.season)) * SEASON_DAYS + this.s.d % SEASON_DAYS); }
+  get dom() { return this.cal.dom; }
+  get month() { return MONTHS[this.cal.month]; }
   get date() { return { gu: `${this.dom} ${this.month[0]}`, en: `${this.month[1]} ${this.dom}` }; }
   get home() { return HOMES.find(h => h.id === this.s.home) || COUCH; }
   get bank() { return BANKS.find(b => b.id === this.s.bank); }
@@ -58,7 +61,7 @@ export class Life {
   owing() { return this.s.bills.reduce((a, b) => a + b.a + b.fee, 0); }
   newDay() {
     const s = this.s, G = this.G; s.d++; s.gpu.last = s.gpu.today; s.gpu.today = 0; s.hunger = Math.max(0, s.hunger - 4); this.makeBills(); if (s.auto) for (let i = s.bills.length - 1; i >= 0; i--) if (s.bills[i].due <= s.d && s.chq >= s.bills[i].a + s.bills[i].fee) this.payBill(i);
-    if (this.dom === 1 && this.bank) { const f = s.free > 0 ? (s.free--, 0) : this.bank.fee; if (f) { s.chq -= f; this.log({ gu: 'મહિનાની ફી', en: 'Monthly account fee' }, -f, 'chq'); } const it = Math.round(s.sav * this.bank.rate) / 100; if (it) { s.sav += it; this.log({ gu: 'વ્યાજ', en: 'Savings interest' }, it, 'sav'); } if (s.card) { const c = Math.round(s.card * 1.6) / 100; s.card += c; this.log({ gu: 'કાર્ડનું વ્યાજ', en: 'Card interest' }, -c, 'card'); } if (s.chq < 0) { s.score -= 10; } }
+    if (s.d % 7 === 0 && this.bank) { const f = s.free > 0 ? (s.free--, 0) : this.bank.fee; if (f) { s.chq -= f; this.log({ gu: 'મહિનાની ફી', en: 'Monthly account fee' }, -f, 'chq'); } const it = Math.round(s.sav * this.bank.rate) / 100; if (it) { s.sav += it; this.log({ gu: 'વ્યાજ', en: 'Savings interest' }, it, 'sav'); } if (s.card) { const c = Math.round(s.card * 1.6) / 100; s.card += c; this.log({ gu: 'કાર્ડનું વ્યાજ', en: 'Card interest' }, -c, 'card'); } if (s.chq < 0) { s.score -= 10; } }
     for (const b of s.bills) { const l = s.d - b.due; if (l === 0) { G.hud.note({ gu: `આજે ${BILL[b.k].gu} ભરવાનું છે: ${money(b.a)}`, en: `${BILL[b.k].en} is due today: ${money(b.a)}` }, 'warn'); if (b.k === 'rent') this.msg('rentdue'); } if (l > 0) { if (l === 1) { b.fee = Math.max(10, Math.round(b.a * .05)); if (b.k === 'rent') this.msg('late'); } s.score = Math.max(300, s.score - 9); if (l === 2 && b.k !== 'rent' && b.k !== 'card') { s.cut[b.k] = 1; G.hud.note({ gu: `${BILL[b.k].gu} કપાઈ ગયું!`, en: `${BILL[b.k].en} was cut off` }, 'bad'); } if (l >= 5 && b.k === 'rent') { this.evict(); break; } } }
     if (this.home.mates.length && s.evD !== s.d && Math.random() < .6) { s.ev = pick(EVENTS).id; s.evD = s.d; } for (const id of this.home.mates) s.bonds[id] = clamp((s.bonds[id] ?? 50) - 1, 0, 100); if (Math.random() < .45) this.msg(G.save.cash + s.chq < 40 ? 'broke' : this.worth > 20000 ? 'rich' : pick(['morning', 'any'])); s.news++; if (s.job && s.d - s.jobLast > 4) { s.job.perf -= 20; if (s.job.perf < 0) { G.hud.note({ gu: 'કામે ન જવાથી નોકરી ગઈ', en: 'You lost the job for not showing up' }, 'bad'); s.job = null; } } G.persist();
   }

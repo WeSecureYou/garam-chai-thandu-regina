@@ -1,6 +1,7 @@
 // Streamed Regina winter clutter: lived-in streets, utility poles + sagging wires, yards, parking lots,
 // dead prairie grass, shrubs, rocks, fences, distant horizon treeline/grain elevators/silos/pylons,
 // festive string lights, steam/chimney/manhole plumes, and wheeling winter birds.
+import { SZ, SEASONS, onSeason, bareCaps } from './season.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash, sampleEdge, TILE, pip } from './world.js';
@@ -51,7 +52,7 @@ const merge = list => {
 };
 
 // Shared material helper
-const vMat = (rough = .85, metal = 0, extra = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal, ...extra });
+const vMat = (rough = .85, metal = 0, extra = {}) => bareCaps(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal, ...extra }));
 
 // ----- Low-poly procedural asset library (muted, realistic Saskatchewan winter palette)
 function buildAssets() {
@@ -287,11 +288,11 @@ function pushWire(pos, x0, y0, z0, x1, y1, z1, sag = .45, seg = 5) {
 }
 
 // shovelled concrete: ragged snowy edges, scraped patches, two tyre lines
-function driveTex() {
+function driveTex(snowy = true) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d');
   g.fillStyle = '#82817f'; g.fillRect(7, 0, 114, 256); g.fillStyle = 'rgba(48,46,45,.3)'; g.fillRect(28, 0, 17, 256); g.fillRect(83, 0, 17, 256); g.fillStyle = 'rgba(40,40,42,.5)'; g.fillRect(7, 84, 114, 2); g.fillRect(7, 170, 114, 2);
   const im = g.getImageData(0, 0, 128, 256), D = im.data, vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, f = (a, b) => hash(a, b, 41), k = t => t * t * (3 - 2 * t), a = f(i, j) + (f(i + 1, j) - f(i, j)) * k(u), b = f(i, j + 1) + (f(i + 1, j + 1) - f(i, j + 1)) * k(u); return a + (b - a) * k(v); };
-  for (let y = 0; y < 256; y++) for (let x = 0; x < 128; x++) { const e = Math.abs(x - 64) / 64, n = vn(x / 17, y / 26) * .5 + vn(x / 6, y / 9) * .3 + hash(x, y) * .2, q = Math.min(1, Math.max(0, (n + e * e * .55 - .62) * 5)), o = (y * 128 + x) * 4; for (let c = 0; c < 3; c++) D[o + c] += ([232, 237, 245][c] - D[o + c]) * q * .92; } g.putImageData(im, 0, 0);
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 128; x++) { const e = Math.abs(x - 64) / 64, n = vn(x / 17, y / 26) * .5 + vn(x / 6, y / 9) * .3 + hash(x, y) * .2, q = Math.min(1, Math.max(0, (n + e * e * .55 - .62) * 5)) * (snowy ? 1 : 0), o = (y * 128 + x) * 4; for (let c = 0; c < 3; c++) D[o + c] += ([232, 237, 245][c] - D[o + c]) * q * .92; } g.putImageData(im, 0, 0);
   g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 260; i++) { const y = i, w = 3 + hash(i >> 2, 31) * 6 + hash(i, 33) * 3; g.fillRect(0, y, w, 1); g.fillRect(128 - w, y, w, 1); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
@@ -377,7 +378,9 @@ export class Clutter {
     // Flat shovelled driveway strips (subtle concrete rectangle slightly above ground)
     const dGeo = new THREE.PlaneGeometry(3.2, 6.5).rotateX(-Math.PI / 2);
     dGeo.translate(0, .022, 0);
-    this.meshes.driveway = mk(dGeo, new THREE.MeshStandardMaterial({ map: driveTex(), roughness: .9, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 240, false);
+    this.meshes.driveway = mk(dGeo, this.driveMat = new THREE.MeshStandardMaterial({ map: driveTex(), roughness: .9, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 240, false);
+    const driveM = [this.driveMat.map, driveTex(false)];
+    onSeason(({ snowy }) => { this.driveMat.map = driveM[snowy ? 0 : 1]; for (const id in cars) this.meshes['snow_' + id].visible = snowy; });
 
     // Soft warm pool glow under parking lot poles at night
     const pc = document.createElement('canvas'); pc.width = pc.height = 64;
@@ -464,7 +467,7 @@ export class Clutter {
         const tm = new THREE.MeshBasicMaterial({
           map: treeTex, color: col, transparent: true, alphaTest: .18, side: THREE.BackSide, depthWrite: false, opacity: op,
         });
-        tm.userData.base = new THREE.Color(col);
+        tm.userData.base = new THREE.Color(col); tm.userData.far = col;
         this.horizonMats.push(tm);
         const ring = new THREE.Mesh(tg, tm);
         ring.position.y = H * .42 - 1.5;
@@ -486,6 +489,7 @@ export class Clutter {
     hg.computeVertexNormals();
     const hm = new THREE.MeshStandardMaterial({ color: '#cfd9e6', roughness: .92 });
     const hMesh = new THREE.Mesh(hg, hm);
+    onSeason(({ id }) => { const s = SEASONS[id]; hm.color.set(s.ridge); for (const m of this.horizonMats) { m.userData.base.set(m.userData.far); if (s.far !== 1) m.userData.base.lerp(COL.set(s.far), .8); } });
     hMesh.renderOrder = -7;
     this.group.add(hMesh);
 

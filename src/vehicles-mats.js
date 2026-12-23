@@ -1,4 +1,5 @@
 // Shared PBR materials, quality detection, procedural winter-wear texture & shader, and muted real-world palettes.
+import { SZ } from './season.js';
 import * as THREE from 'three';
 
 function detectQuality() {
@@ -94,11 +95,13 @@ if (HIGH_PAINT) {
 
 export const BODY_MAT = patch(
   HIGH_PAINT ? new THREE.MeshPhysicalMaterial(bodyParams) : new THREE.MeshStandardMaterial(bodyParams),
-  HIGH_PAINT ? 'veh-body-phys-v4' : 'veh-body-std-v4',
+  HIGH_PAINT ? 'veh-body-phys-v5' : 'veh-body-std-v5',
   (s) => {
     s.uniforms.uWearTex = { value: WEAR_TEX };
+    s.uniforms.uSno = SZ.sno;
     s.vertexShader =
-      `attribute vec3 rm;
+      `uniform float uSno;
+attribute vec3 rm;
 attribute vec4 wear;
 varying vec3 vRm;
 varying vec4 vWear;
@@ -111,11 +114,13 @@ varying vec3 vObjNorm;
 vRm = rm;
 vWear = wear;
 vObjPos = position;
-vObjNorm = normalize(normal);`
+vObjNorm = normalize(normal);
+if (uSno < .5 && abs(rm.x - .89) < .0008 && rm.y < .01 && rm.z > .03) transformed = vec3(0., -60., 0.);`
       );
 
     s.fragmentShader =
-      `uniform sampler2D uWearTex;
+      `uniform float uSno;
+uniform sampler2D uWearTex;
 varying vec3 vRm;
 varying vec4 vWear;
 varying vec3 vObjPos;
@@ -128,11 +133,11 @@ varying vec3 vObjNorm;
 // Single procedural winter-wear lookup (fast on integrated GPUs & phones)
 vec2 wuv = vObjPos.zy * vec2(0.55, 0.85) + vec2(vObjPos.x * 0.42, 0.0);
 vec3 wNoise = texture2D(uWearTex, wuv).rgb;
-float wSalt = smoothstep(0.24, 0.82, vWear.x * (0.55 + 0.85 * wNoise.r));
+float wSalt = smoothstep(0.24, 0.82, vWear.x * (0.55 + 0.85 * wNoise.r)) * mix(.3, 1., uSno);
 float wSlush = smoothstep(0.54, 0.96, vWear.x * (0.4 + 0.9 * (1.0 - wNoise.r)));
 float wRust = smoothstep(0.45, 0.88, vWear.z * (0.42 + 0.95 * wNoise.b));
 float upFace = smoothstep(0.58, 0.94, vObjNorm.y);
-float wSnow = smoothstep(0.42, 0.86, upFace * vWear.y * (0.48 + 0.85 * wNoise.g));
+float wSnow = smoothstep(0.42, 0.86, upFace * vWear.y * (0.48 + 0.85 * wNoise.g)) * uSno;
 // Baked vertex ambient occlusion
 diffuseColor.rgb = max(vec3(0.0), mix(vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))), diffuseColor.rgb, 1.32)); diffuseColor.rgb *= vWear.w * mix(.62, 1., smoothstep(.0, .75, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)))); // deep enamel
 // Rust streaks & chipped paint (trucks, commercial rigs, plow, aged rickshaw)

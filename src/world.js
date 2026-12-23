@@ -1,4 +1,5 @@
 // Regina from OpenStreetMap: ground, roads, buildings, storefront signs, snow, streamed in tiles.
+import { SZ, SNOW_GLSL } from './season.js';
 import { buildLandmark } from './landmarks.js';
 import * as THREE from 'three';
 import { L, facadeMaterial } from './citytex.js';
@@ -57,7 +58,7 @@ function groundMesh(M, U, opt, gU) {
     scanUniforms(sh);
     Object.assign(sh.uniforms, {
       tN: { value: noise },
-      uSnow: U.snow,
+      uSnow: U.snow, uSno: SZ.sno, uGA: SZ.gA, uGB: SZ.gB, uLit: SZ.lit,
       uWet: U.wet,
       uTime: U.time || { value: 0 },
       uSun: U.sunDir || { value: new THREE.Vector3(0, 1, 0) },
@@ -74,7 +75,9 @@ function groundMesh(M, U, opt, gU) {
 ${base ? 'vec4 v1=vec4(-1.);vec4 v2=vec4(0.);' : 'varying vec4 v1,v2;'}
 varying vec2 vW;
 uniform sampler2D tN;
-uniform float uSnow,uWet,uTime,uNight,uQual;
+uniform float uSnow,uWet,uTime,uNight,uQual,uSno,uLit;
+uniform vec3 uGA,uGB;
+${SNOW_GLSL}
 uniform vec3 uSun;
 uniform vec4 uCarP[8],uCarC[8];
 ${SCAN_GLSL}
@@ -132,12 +135,13 @@ vec2 pudRip(vec2 p,float t,float hi){
         }
         // Anti-tiled Poly Haven snow_02 (0) & wind-packed snow_floor crust (1)
         vec2 sUv1=vW/3.8+warp*.24;
-        vec3 sd=scD(sUv1,0);
-        vec2 snN=sN(sUv1,0);
+        vec3 sd=vec3(1.); vec2 snN=vec2(0.);
+        bool lying=uSno>.004;
+        if(lying){ sd=scD(sUv1,0); snN=sN(sUv1,0); }
         float crustMask=smoothstep(.42,.74,n1.b*.58+n2.g*.42);
         vec3 crust=vec3(1.);
         float cl=1.;
-        if(hi>.25 && gFar<.92){
+        if(lying && hi>.25 && gFar<.92){
           float sMix=smoothstep(.24,.76,n1.g*.62+n2.r*.38)*blendFade;
           vec2 sUv2=ROT1*(vW/9.7)+vec2(.37,.71);
           sd=mix(sd,scD(sUv2,0),sMix);
@@ -146,7 +150,7 @@ vec2 pudRip(vec2 p,float t,float hi){
           crust=mix(vec3(1.),scD(cUv,1),blendFade);
           cl=dot(crust,vec3(.333));
           snN=mix(snN,ROT1T*sN(cUv,1)*.75,crustMask*.42*blendFade);
-        } else if(gFar<.85){
+        } else if(lying && gFar<.85){
           float cf=1.-smoothstep(.65,.85,gFar);
           crust=mix(vec3(1.),scD(vW/3.1+vec2(.21,.53),1),cf);
           cl=dot(crust,vec3(.333));
@@ -160,6 +164,27 @@ vec2 pudRip(vec2 p,float t,float hi){
         snowCol*=mix(1.,.90+.12*cl,crustMask*(1.-gFar*.65));
         float snowR=mix(.89,.58,crustMask*(.65+.35*n3.r));
         snowR=clamp(snowR+(n3.g-.5)*.08,.50,.96);
+        // Whatever the season left on the ground: grass, straw or fallen leaves
+        float sm=snowAt(clamp(big*.85+(n3.g-.5)*.35+.06,0.,1.),uSno), verge=0.;
+        vec3 gc=vec3(.1); vec2 gcN=vec2(0.);
+        if(uSno<.999&&(l<1.5||l==5.)){
+          vec2 gU=vW/2.6+warp*.3;
+          vec3 gd=scD(gU,10); gcN=sN(gU,10);
+          if(hi>.25&&gFar<.92){
+            float gq=smoothstep(.3,.7,n1.b*.6+n2.r*.4)*blendFade; vec2 gV=ROT1*(vW/6.1)+vec2(.31,.77);
+            gd=mix(gd,scD(gV,10),gq); gcN=mix(gcN,ROT1T*sN(gV,10),gq);
+          }
+          float tone=clamp(n1.g*.55+n2.b*.55+(n3.r-.5)*.42-.05,0.,1.);
+          if(l==1.) tone=mix(tone,step(.5,fract(vW.x/9.)),.42);
+          gc=mix(uGA,uGB,tone)*(.78+.44*n1.b)*mix(clamp(gd,vec3(.32),vec3(1.75)),vec3(1.),gFar*.55);
+          if(uLit>.01){
+            vec3 ld=scD(vW/1.7+warp*.2,11);
+            float lm=uLit*smoothstep(.44,.66,n2.g*.62+n3.b*.38+(n1.r-.5)*.5)*(l==1.?.35:1.);
+            gc=mix(gc,vec3(.225,.118,.036)*clamp(ld,vec3(.12),vec3(3.2)),lm*mix(.92,.5,gFar));
+            gcN=mix(gcN,sN(vW/1.7+warp*.2,11),lm*.8);
+          }
+          gcN*=1.-gFar*.82;
+        }
         vec3 c=snowCol; gR=snowR; gN=snN+driftN*1.65;
         if(l==0.){
           // Park: subtle dry prairie winter grass peeking through wind-scoured patches
@@ -192,6 +217,13 @@ vec2 pudRip(vec2 p,float t,float hi){
             if(hi>.25 && gFar<.88) iceN+=sN(vW/5.5+.3,1)*.08*(1.-smoothstep(.68,.88,gFar));
             aN=iceN; baseR=mix(.055,.16,crack*.6+n3.g*.4);
             gIce=1.;
+            float open=1.-smoothstep(.35,.62,uSno+(big-.5)*.3); // the ice breaks up in patches
+            if(open>.001){
+              vec3 water=mix(vec3(.018,.046,.050),vec3(.052,.082,.060),clamp(n1.g*.8+n2.r*.3,0.,1.));
+              asp=mix(asp,water,open); cover*=1.-open; gIce*=1.-open; gPud=open;
+              vec2 wv=(texture2D(tN,vW*.045+uTime*vec2(.006,.004)).rg-.5)*.16+(texture2D(tN,ROT1*vW*.13-uTime*vec2(.011,.007)).gb-.5)*.13+(texture2D(tN,vW*.41+uTime*vec2(-.021,.026)).br-.5)*.07;
+              aN=mix(aN,wv*(1.-gFar*.7),open); baseR=mix(baseR,.07,open);
+            }
           }
           else if(l==4.){
             // Railway ballast, wooden ties & metallic steel rails
@@ -204,7 +236,7 @@ vec2 pudRip(vec2 p,float t,float hi){
             aN=(n3.rg-.5)*.22*(1.-rail);
             baseR=mix(.93,.28,rail);
             gMetal=rail*.82;
-            cover=smoothstep(.46,.72,big)*.74*(1.-rail*.45);
+            cover=smoothstep(.46,.72,big)*.74*(1.-rail*.45)*sm;
           }
           else if(l==5.){
             // Concrete sidewalk (brushed_concrete scan 4, anti-tiled + AA expansion joints + curb AO)
@@ -227,7 +259,7 @@ vec2 pudRip(vec2 p,float t,float hi){
             baseR=mix(.84,.72,aggH);
             // Where walkways meet untouched snow, let the wind break up the straight tile boundary.
             float bank = w > 0. ? 1. - smoothstep(.025, .58, w*.5-abs(u) + (n3.r-.5)*.26) : 0.;
-            cover=mix(smoothstep(.35,.62,big+.07)*.88, 1., bank);
+            cover=mix(smoothstep(.35,.62,big+.07)*.88, 1., bank)*sm; verge=bank;
             float p2=uWet*smoothstep(.58,.75,n1.r*.55+n2.g*.45)*(1.-smoothstep(.05,.30,cover));
             float w2=uWet*(1.-smoothstep(.15,.72,cover))*smoothstep(.38,.68,n2.r*.7+n1.b*.3);
             gPud=p2; gWet=w2;
@@ -250,7 +282,7 @@ vec2 pudRip(vec2 p,float t,float hi){
             }
             asp=vec3(.23,.14,.11)*mix(bd,vec3(1.),gFar*.5);
             baseR=mix(.86,.68,clamp(dot(bd,vec3(.333))-.5,0.,1.));
-            cover=smoothstep(.50,.76,big)*.58;
+            cover=smoothstep(.50,.76,big)*.58*sm;
             float bw=uWet*(1.-smoothstep(.1,.65,cover))*smoothstep(.38,.68,n2.g);
             gWet=bw;
             asp*=mix(1.,.58,bw*.65);
@@ -274,7 +306,7 @@ vec2 pudRip(vec2 p,float t,float hi){
             baseR=mix(.88,.76,aggH);
             if(l==2.){
               // Parking lot: stall lines, oil/tire lane wear, puddles + ripples
-              cover=smoothstep(.37,.63,big+n3.r*.14-.02);
+              cover=smoothstep(.37,.63,big+n3.r*.14-.02)*sm;
               vec2 q=vec2(fract(vW.x/2.8)*2.8-1.4,mod(vW.y,17.));
               float pLine=bnd(q.x,0.,.055)*step(5.5,abs(q.y-8.5))*.62;
               gPaint=pLine;
@@ -294,7 +326,7 @@ vec2 pudRip(vec2 p,float t,float hi){
               // Service lane / alley: wheel ruts + heavier packed snow
               float tr=bnd(abs(u),.85,.35);
               cover=.34+.48*smoothstep(.4,.62,big);
-              cover*=1.-tr*.58;
+              cover*=(1.-tr*.58)*sm;
               asp*=mix(1.,.74,tr*.5);
               baseR=mix(baseR,.64,tr*.4);
             }
@@ -318,7 +350,7 @@ vec2 pudRip(vec2 p,float t,float hi){
               baseR=mix(baseR,.62,tr*.48);
               cover=(l==7.?.60:.28)*(1.-tr*.64)+(big-.5)*1.08+(n3.g-.5)*.24;
               if(!jt) cover+=smoothstep(w*.5-1.15,w*.5,abs(u))*.76;
-              cover=smoothstep(.22,.72,cover);
+              cover=smoothstep(.22,.72,cover)*sm;
               // Markings (anti-aliased, energy-conserving, stop-line side bug fixed)
               float paint=0.;
               vec3 pCol=vec3(.88);
@@ -373,11 +405,11 @@ vec2 pudRip(vec2 p,float t,float hi){
             }
           }
           // Snow accumulation & winter slush/salt transition
-          cover=clamp(cover+uSnow*(l==3.?.28:.74)*(.6+n2.r*.58),0.,1.);
+          cover=clamp(cover+uSnow*sm*(l==3.?.28:.74)*(.6+n2.r*.58),0.,1.);
           float brk=clamp((cl-.95)*1.05+(1.-aggH)*.28,-.42,.42);
-          float cv=smoothstep(.20,.79,cover+brk*(1.-abs(cover*2.-1.))*.74);
+          float cv=smoothstep(.20,.79,cover+brk*(1.-abs(cover*2.-1.))*.74)*smoothstep(0.,.3,sm);
           // Road salt/sand haze concentrated between wheel tracks and edges of plowed snow
-          float saltMask=isRoad*smoothstep(.02,.38,cover)*(1.-smoothstep(.70,.95,cover))*(.5+.5*rutBias);
+          float saltMask=isRoad*smoothstep(.02,.38,cover)*(1.-smoothstep(.70,.95,cover))*(.5+.5*rutBias)*uSno;
           vec3 saltCol=asp;
           if(saltMask>.01){
             vec3 saltScan=scD(vW/2.1+warp*.1,3);
@@ -396,7 +428,18 @@ vec2 pudRip(vec2 p,float t,float hi){
           gIce*=1.-cv;
           gPaint*=1.-cv*.88;
           gMetal*=1.-cv;
+          if(verge>0.&&uSno<.999){
+            float vg=verge*(1.-sm);
+            c=mix(c,gc,vg); gN=mix(gN,gcN,vg); gR=mix(gR,.95,vg); gWet*=1.-vg; gPud*=1.-vg;
+          }
+          if(uLit>.01&&(l==5.||l==7.||l==10.)){ // leaves blown along the kerb
+            vec3 ld=scD(vW/1.5+warp*.3,11);
+            float edge=l==7.?smoothstep(w*.5-1.5,w*.5-.1,abs(u)):.55;
+            float lm=uLit*(1.-sm)*edge*smoothstep(.50,.63,n2.r*.6+n3.g*.4)*smoothstep(.55,1.15,ld.r);
+            c=mix(c,vec3(.225,.118,.036)*clamp(ld,vec3(.2),vec3(3.2)),lm*(1.-gFar*.6)); gR=mix(gR,.9,lm);
+          }
         }
+        if(l<1.5&&uSno<.999){ c=mix(gc,c,sm); gR=mix(.96,gR,sm); gN=mix(gcN*.9,gN,sm); gSnow=sm; }
         diffuseColor.rgb=c;`)
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
         gl_FragColor.a = 1. - clamp(max(gWet * .46, gPud) + gIce * .90, 0., 1.);`)
@@ -498,9 +541,9 @@ vec2 pudRip(vec2 p,float t,float hi){
           }
         }`);
   };
-  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v2';
+  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v3';
   const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.renderOrder = -5; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false;
-  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92 }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v2';
+  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92 }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v3';
   const base = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000).rotateX(-Math.PI / 2), bm); base.position.y = -.03; base.receiveShadow = true; base.renderOrder = -6;
   const G = new THREE.Group(); G.add(base, mesh); return G;
 }
@@ -526,7 +569,7 @@ function house(g, b, r, r2, meta) {
   const p = b.p, n = p.length / 2, st = Math.max(1, Math.round(b.h / 2.9)), y = b.h, stucco = r2 < .3, col = HC[Math.floor(r * HC.length)], l = stucco ? L.stucco : L.siding, ou = Math.floor(r * 31), ov = Math.floor(r2 * 17);
   for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.wall(p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1], 0, .45, DARK, L.plain, 3, 3); g.wall(p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1], .45, y, col, l, 3.3, 2.9, ou + i * 3, ov, st); }
   const o = obb(p); if (!o) return; let { ux, uz, a0, a1, b0, b1 } = o; if (a1 - a0 < b1 - b0) { [a0, a1, b0, b1] = [b0, b1, -a1, -a0]; [ux, uz] = [-uz, ux]; }
-  const e = .45, P = (a, h, q) => [a * ux - q * uz, h, a * uz + q * ux], bm = (b0 + b1) / 2, H = Math.min(3.4, (b1 - b0) * (.24 + r2 * .14)), hip = r < .35 ? (b1 - b0) * .35 : 0, y1 = y + H, k = L.shingle, rc = r > .45 ? SNOW : lin('#cfd4db'), th = .16;
+  const e = .45, P = (a, h, q) => [a * ux - q * uz, h, a * uz + q * ux], bm = (b0 + b1) / 2, H = Math.min(3.4, (b1 - b0) * (.24 + r2 * .14)), hip = r < .35 ? (b1 - b0) * .35 : 0, y1 = y + H, k = L.shingle, rc = r > .45 ? [SNOW[0], SNOW[1], 1 - .1 * hash(b.x, b.z, 9)] : [.62, .66, .7 - .1 * hash(b.x, b.z, 9)], th = .16;
   const A = P(a0 - e, y - .1, b0 - e), B = P(a1 + e, y - .1, b0 - e), C = P(a1 + e, y - .1, b1 + e), D = P(a0 - e, y - .1, b1 + e), R0 = P(a0 - e + hip, y1, bm), R1 = P(a1 + e - hip, y1, bm), up = q => [q[0], q[1] + th, q[2]];
   g.quad([up(D), up(C), up(R1), up(R0)], rc, r2 > .35 ? L.snow : k); g.quad([up(B), up(A), up(R0), up(R1)], rc, r2 > .55 ? L.snow : k);
   if (hip) { g.quad([up(A), up(D), up(R0)], rc, L.snow); g.quad([up(C), up(B), up(R1)], rc, L.snow); } else { const E0 = P(a0, y, b0), E1 = P(a0, y, b1), E2 = P(a0, y1 - .05, bm), F0 = P(a1, y, b0), F1 = P(a1, y, b1), F2 = P(a1, y1 - .05, bm); g.quad([E0, E1, E2], col, L.plain); g.quad([F1, F0, F2], col, L.plain); }
@@ -659,8 +702,10 @@ export class City {
     const fm = new THREE.Mesh(far.geo(), this.mat); fm.castShadow = fm.receiveShadow = true; this.group.add(fm);
     for (const e of M.edges) if (e.c <= 3) for (let s = 0; s < e.len; s += 4) { const q = sampleEdge(e, s + .01); at(tk(q.x, q.z)).e.push([e, s]); }
     for (const s of M.signs) at(tk(s[0] / 10, s[1] / 10)).s.push(s);
-    this.signMat = []; this.view = opt.view || 900; this.gu = opt.gu || {}; this.jobs = []; this.tileMeta = new Map();
+    this.signMat = []; this.view = opt.view || 900; this.gu = opt.gu || {}; this.jobs = []; this.tileMeta = new Map(); this.banks = new Set();
   }
+  bankY() { const s = SZ.sno.value; return s > .995 ? 1 : Math.max(0, (s - .15) / .85) * .9; }
+  melt() { const y = this.bankY(); if (y === this.bankH) return; this.bankH = y; for (const m of this.banks) { m.scale.y = y; m.visible = y > .02; } }
   build(k) {
     const d = this.T.get(k), G = new THREE.Group(); if (!d) return G; const g = new GB(), meta = this.detail >= 2 ? { plumes: [], bulbs: [] } : null;
     for (const b of d.b) { const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3); if (b.k === 0) house(g, b, r, r2, this.detail >= 1 ? (meta || { plumes: [], bulbs: [] }) : null); else if (b.k === 1) { const p = b.p, n = p.length / 2, c = HC[Math.floor(r * HC.length)]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.wall(p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1], 0, b.h, c, L.plain, 3, 3); } const o = obb(p); if (o) { const P = (a, h, q) => [a * o.ux - q * o.uz, h, a * o.uz + q * o.ux], m = (o.b0 + o.b1) / 2, e = .25, H = b.h + .9; g.quad([P(o.a0 - e, b.h, o.b1 + e), P(o.a1 + e, b.h, o.b1 + e), P(o.a1 + e, H, m), P(o.a0 - e, H, m)], SNOW, L.snow); g.quad([P(o.a1 + e, b.h, o.b0 - e), P(o.a0 - e, b.h, o.b0 - e), P(o.a0 - e, H, m), P(o.a1 + e, H, m)], SNOW, L.snow); g.quad([P(o.a0, b.h, o.b0), P(o.a0, b.h, o.b1), P(o.a0, H, m)], c, L.plain); g.quad([P(o.a1, b.h, o.b1), P(o.a1, b.h, o.b0), P(o.a1, H, m)], c, L.plain); } } else if (!named(g, b)) { block(g, b, r, r2, b.name, this.detail >= 2 ? meta : null); landmark(g, b, b.name); } }
@@ -668,7 +713,7 @@ export class City {
     const cx = (tx + .5) * TILE, cz = (tz + .5) * TILE;
     // Include adjacent curbs whose centreline belongs to this tile.
     const zones = this.zones.filter(([x, z, r]) => Math.max(Math.abs(x - cx), Math.abs(z - cz)) < TILE / 2 + r + 32);
-    const A = {}, B = {}, neighbor = {};
+    const A = {}, B = {}, neighbor = {}, bk = new GB();
     for (const [e, s] of d.e) {
       const start = (this.M.nr[e.a] || 0) + 6, end = e.len - (this.M.nr[e.b] || 0) - 6;
       if (s < start || s + 4 > end) continue;
@@ -677,8 +722,9 @@ export class City {
       if (curbFolds(A, B, e.w)) continue;
       A.clear = s - 4 < start || curbFolds(sampleEdge(e, s - 4, neighbor), A, e.w);
       B.clear = s + 8 > end || curbFolds(B, sampleEdge(e, s + 8, neighbor), e.w);
-      for (const side of [-1, 1]) snowbank(g, e, s, side, A, B, zones);
+      for (const side of [-1, 1]) snowbank(bk, e, s, side, A, B, zones);
     }
+    if (bk.i.length) { const m = new THREE.Mesh(bk.geo(), this.mat); m.receiveShadow = true; m.scale.y = this.bankY(); m.visible = m.scale.y > .02; m.userData.bank = 1; this.banks.add(m); G.add(m); }
     if (g.i.length) { const m = new THREE.Mesh(g.geo(), this.mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; G.add(m); }
     if (d.s.length) G.add(this.signs(d.s));
     this.tileMeta.set(k, meta);
@@ -690,7 +736,7 @@ export class City {
       const a = s[2] / 1000, nx = Math.sin(a), nz = Math.cos(a), rx = nz, rz = -nx, cx = s[0] / 10 + nx * .32, cz = s[1] / 10 + nz * .32, y = s[4] / 10 + .15; const o = p.length / 3; for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { p.push(cx + rx * u * w / 2, y + v * h, cz + rz * u * w / 2); n.push(nx, 0, nz); uv.push((X + 256 + u * 256) / W, 1 - (Y + (1 - v) * rh) / H); } ix.push(o, o + 1, o + 2, o, o + 2, o + 3); });
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, roughness: .5 }); m.emissiveIntensity = .08 + this.U.night.value * 1.1; this.signMat.push(m); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); const M = new THREE.Mesh(g, m); M.userData.sign = m; return M; }
   update(x, z, budget = 1) { const cx = Math.floor(x / TILE), cz = Math.floor(z / TILE), R = Math.ceil(this.view / TILE); if (this.lx !== cx || this.lz !== cz || this.lv !== this.view) { this.lx = cx; this.lz = cz; this.lv = this.view; this.groundU.qual.value = this.view > 900 ? 1 : this.view > 600 ? .5 : 0; this.queue = []; for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { const k = (cx + i) + ',' + (cz + j), d = Math.hypot(i, j); if (d <= R + .3 && !this.tiles.has(k) && this.T.has(k)) this.queue.push([d, k]); } this.queue.sort((a, b) => a[0] - b[0]);
-      for (const [k, t] of this.tiles) { const [i, j] = k.split(',').map(Number); if (Math.hypot(i - cx, j - cz) > R + 1.6) { this.group.remove(t); t.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.userData.sign) { o.material.map.dispose(); o.material.dispose(); this.signMat.splice(this.signMat.indexOf(o.material), 1); } }); this.tiles.delete(k); this.tileMeta.delete(k); } } }
+      for (const [k, t] of this.tiles) { const [i, j] = k.split(',').map(Number); if (Math.hypot(i - cx, j - cz) > R + 1.6) { this.group.remove(t); t.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.userData.bank) this.banks.delete(o); if (o.userData.sign) { o.material.map.dispose(); o.material.dispose(); this.signMat.splice(this.signMat.indexOf(o.material), 1); } }); this.tiles.delete(k); this.tileMeta.delete(k); } } }
     while (budget-- > 0 && this.queue.length) { const [, k] = this.queue.shift(); const t = this.build(k); this.tiles.set(k, t); this.group.add(t); } return this.queue.length; }
   night(v) { for (const m of this.signMat) m.emissiveIntensity = .08 + v * 1.1; }
 }

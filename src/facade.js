@@ -41,13 +41,13 @@ export function addIcicleRow(g, x0, z0, x1, z1, y, nx, nz, seed, maxLen = .46, s
     const il = maxLen * (.42 + f * .75);
     const rw = .032 + f * .028;
     // Two crossed 1-triangle shards (4 verts? 6 verts total, ultra cheap!)
-    const a = g.v(cx - tx * rw, y, cz - tz * rw, nx, .15, nz, ICE, 0, 0, L.plain);
-    const b = g.v(cx + tx * rw, y, cz + tz * rw, nx, .15, nz, ICE, 0, 0, L.plain);
-    const c = g.v(cx, y - il, cz, nx, -.2, nz, SNOW, 0, 0, L.plain);
+    const a = g.v(cx - tx * rw, y, cz - tz * rw, nx, .15, nz, ICE, 0, 0, L.snow + .3);
+    const b = g.v(cx + tx * rw, y, cz + tz * rw, nx, .15, nz, ICE, 0, 0, L.snow + .3);
+    const c = g.v(cx, y - il, cz, nx, -.2, nz, SNOW, 0, 0, L.snow + .3);
     g.i.push(a, c, b);
-    const d = g.v(cx - nx * rw, y, cz - nz * rw, tx, .15, tz, ICE, 0, 0, L.plain);
-    const e = g.v(cx + nx * rw, y, cz + nz * rw, tx, .15, tz, ICE, 0, 0, L.plain);
-    const p = g.v(cx, y - il, cz, tx, -.2, tz, SNOW, 0, 0, L.plain);
+    const d = g.v(cx - nx * rw, y, cz - nz * rw, tx, .15, tz, ICE, 0, 0, L.snow + .3);
+    const e = g.v(cx + nx * rw, y, cz + nz * rw, tx, .15, tz, ICE, 0, 0, L.snow + .3);
+    const p = g.v(cx, y - il, cz, tx, -.2, tz, SNOW, 0, 0, L.snow + .3);
     g.i.push(d, p, e);
   }
 }

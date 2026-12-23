@@ -1,4 +1,5 @@
 // Winter trees, dead prairie grass, dormant shrubs, and distant treeline silhouettes (procedural + photographed twig/bark).
+import { SZ, SEASONS, onSeason } from './season.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -52,16 +53,19 @@ export async function loadNature() {
       G.globalCompositeOperation = 'source-over';
     };
     g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(16,30,22,.32)'; g.fillRect(0, 0, 512, 1024); g.globalCompositeOperation = 'source-over';
+    const B = cv(512, 1024), bg = B.getContext('2d'); bg.drawImage(F, 0, 0);
     snow(F, g, 175, .66);
   // Needles near the stem receive less skylight than the exposed tips.
   const shade = g.createLinearGradient(0, 0, 0, F.height);
   shade.addColorStop(0, 'rgba(9,20,23,0)');
   shade.addColorStop(.55, 'rgba(9,20,23,.13)');
   shade.addColorStop(1, 'rgba(9,20,23,.52)');
-  g.globalCompositeOperation = 'source-atop';
-  g.fillStyle = shade;
-  g.fillRect(0, 0, F.width, F.height);
-  g.globalCompositeOperation = 'source-over';
+  for (const q of [g, bg]) {
+    q.globalCompositeOperation = 'source-atop';
+    q.fillStyle = shade;
+    q.fillRect(0, 0, F.width, F.height);
+    q.globalCompositeOperation = 'source-over';
+  }
 
     // bare twigs of a leafless elm with delicate hoarfrost/rime on them
     const E = cv(512, 512), e = E.getContext('2d');
@@ -69,34 +73,60 @@ export async function loadNature() {
       const X = x + Math.sin(a) * l, Y = y - Math.cos(a) * l;
       e.strokeStyle = n > 3 ? '#3b322a' : '#53483f'; e.lineWidth = w; e.lineCap = 'round';
       e.beginPath(); e.moveTo(x, y); e.quadraticCurveTo((x + X) / 2 + (r() - .5) * l * .2, (y + Y) / 2, X, Y); e.stroke();
+      if (n <= 1) tips.push([X, Y]);
       if (n <= 0) return;
       for (let i = 0; i < 2; i++) grow(x + (X - x) * (.55 + .45 * i / 2), y + (Y - y) * (.55 + .45 * i / 2), a + (i % 2 ? 1 : -1) * (.24 + r() * .42), l * (.66 + r() * .16), Math.max(1.1, w * .62), n - 1);
       grow(X, Y, a + (r() - .5) * .3, l * .74, Math.max(1.1, w * .66), n - 1);
     };
+    const tips = [];
     grow(256, 512, 0, 150, 5.2, 4);
+    // the same twigs in leaf: pale leaves here, the season tints them in the shader
+    const LF = cv(512, 512), lf = LF.getContext('2d'); lf.drawImage(E, 0, 0);
+    for (let i = 0; i < 1500; i++) {
+      const [tx, ty] = tips[Math.floor(r() * tips.length)], a = r() * 6.28, q = Math.pow(r(), .7) * 46;
+      const x = tx + Math.cos(a) * q, y = ty + Math.sin(a) * q * .9, l = 58 + r() * 30 + (512 - y) * .03, L = 8 + r() * 9;
+      lf.save(); lf.translate(x, y); lf.rotate(r() * 6.28); lf.fillStyle = `hsl(62,${10 + r() * 14}%,${Math.min(96, l)}%)`;
+      lf.beginPath(); lf.moveTo(-L, 0); lf.quadraticCurveTo(0, -L * .62, L, 0); lf.quadraticCurveTo(0, L * .62, -L, 0); lf.fill();
+      lf.strokeStyle = 'rgba(70,70,40,.35)'; lf.lineWidth = 1; lf.beginPath(); lf.moveTo(-L, 0); lf.lineTo(L, 0); lf.stroke(); lf.restore();
+    }
     snow(E, e, 90, .46);
 
-    const card = (c, cut) => {
+    const card = (c, cut, leafy) => {
       const m = new THREE.MeshStandardMaterial({ map: mkTex(c), alphaTest: cut, side: THREE.DoubleSide, roughness: .92 });
       m.onBeforeCompile = s => {
+        if (leafy) { // each tree picks its own shade, and the crown moves a little in the wind
+          Object.assign(s.uniforms, { uLA: SZ.lA, uLB: SZ.lB, uSno: SZ.sno, uT: SZ.time });
+          s.vertexShader = 'uniform vec3 uLA,uLB;uniform float uT;varying vec3 vLeaf;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+            #ifdef USE_INSTANCING
+            vec2 lp=instanceMatrix[3].xz; float lh=fract(sin(dot(floor(lp*2.),vec2(12.99,78.23)))*43758.55);
+            transformed.xz+=vec2(sin(uT*1.3+lp.x+position.y*.6),cos(uT*1.1+lp.y+position.x*.5))*.012*max(0.,position.y-2.);
+            #else
+            float lh=.5;
+            #endif
+            vLeaf=mix(uLA,uLB,lh)*(.82+.36*fract(lh*7.3));`);
+          s.fragmentShader = 'uniform float uSno;varying vec3 vLeaf;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb*=vLeaf;');
+        }
         s.fragmentShader = s.fragmentShader
           .replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;')
           .replace('#include <alphatest_fragment>', 'diffuseColor.a*=1.+min(1.2,.10*length(fwidth(vMapUv*vec2(512.)))); diffuseColor.a=min(1.,diffuseColor.a);\n#include <alphatest_fragment>');
       };
-      m.customProgramCacheKey = () => 'card' + cut;
+      m.customProgramCacheKey = () => 'card' + cut + (leafy ? 'l' : '');
       return m;
     };
     const bark = mkTex((() => { const c = cv(512, 512); c.getContext('2d').drawImage(bk, 0, 0); return c; })(), true);
     tex = {
       fir: card(F, .42),
-      twig: card(E, .34),
-      far: card(E, .5),
+      twig: card(E, .34, true),
+      far: card(E, .5, true),
       bark: new THREE.MeshStandardMaterial({ map: bark, color: '#b9aea6', roughness: 1 }),
       wood: new THREE.MeshStandardMaterial({ map: bark, color: '#8f857d', roughness: 1 }),
     };
+    const firM = [tex.fir.map, mkTex(B)], elmM = [tex.twig.map, mkTex(LF)];
+    onSeason(({ snowy, id }) => { tex.fir.map = firM[snowy ? 0 : 1]; tex.twig.map = tex.far.map = elmM[SEASONS[id].leaf]; });
   }
 
   // Build procedural prairie dead-grass tuft texture (straw/tan blades dusted with frost)
+  const tuft = live => {
   const GC = cv(256, 256), gg = GC.getContext('2d'), rg = rng(311);
   for (let i = 0; i < 48; i++) {
     const x0 = 128 + (rg() - .5) * 140;
@@ -104,11 +134,11 @@ export async function loadNature() {
     const lean = (rg() - .5) * 95;
     const w = 3.2 + rg() * 4.5;
     const tone = rg();
-    const cr = Math.round(115 + tone * 65), cg = Math.round(92 + tone * 52), cb = Math.round(52 + tone * 34);
+    const cr = Math.round((live ? 62 : 115) + tone * 65), cg = Math.round((live ? 98 : 92) + tone * 52), cb = Math.round((live ? 34 : 52) + tone * 34);
     const grad = gg.createLinearGradient(x0, 256, x0 + lean, 256 - h);
     grad.addColorStop(0, `rgb(${Math.round(cr * .5)},${Math.round(cg * .48)},${Math.round(cb * .46)})`);
     grad.addColorStop(.55, `rgb(${cr},${cg},${cb})`);
-    grad.addColorStop(1, rg() > .62 ? `rgb(218,224,232)` : `rgb(${Math.min(255, cr + 25)},${Math.min(255, cg + 22)},${Math.min(255, cb + 16)})`);
+    grad.addColorStop(1, rg() > .62 ? live ? `rgb(172,176,92)` : `rgb(218,224,232)` : `rgb(${Math.min(255, cr + 25)},${Math.min(255, cg + 22)},${Math.min(255, cb + 16)})`);
     gg.strokeStyle = grad;
     gg.lineWidth = w;
     gg.lineCap = 'round';
@@ -122,10 +152,14 @@ export async function loadNature() {
       gg.beginPath();
       gg.ellipse(x0 + lean, 256 - h, 4.5, 11, lean * .006, 0, Math.PI * 2);
       gg.fill();
+    } else if (live && rg() < .16) { // dandelions and prairie asters
+      gg.fillStyle = rg() < .6 ? '#e8c21f' : '#c9b4e0'; gg.beginPath(); gg.arc(x0 + lean, 256 - h, 6.5, 0, Math.PI * 2); gg.fill();
     }
   }
+  return mkTex(GC, false); };
+  const grassM = [tuft(false), tuft(true)];
   const grassMat = new THREE.MeshStandardMaterial({
-    map: mkTex(GC, false),
+    map: grassM[0],
     alphaTest: .36,
     side: THREE.DoubleSide,
     roughness: .95,
@@ -156,8 +190,14 @@ export async function loadNature() {
     }
   };
   for (let i = 0; i < 7; i++) drawTwig(128 + (rs() - .5) * 56, 252, (rs() - .5) * 1.15, 64 + rs() * 24, 5.2, 3);
+  const SL = cv(256, 256), sl = SL.getContext('2d'); sl.drawImage(SC, 0, 0);
+  for (let i = 0; i < 620; i++) {
+    const a = Math.PI * (1 + rs()), q = Math.sqrt(rs()) * 118, x = 128 + Math.cos(a) * q, y = 214 + Math.sin(a) * q * 1.35 + rs() * 34, k = 3 + rs() * 5;
+    sl.fillStyle = `hsl(66,${16 + rs() * 16}%,${46 + rs() * 40}%)`; sl.beginPath(); sl.ellipse(x, y, k, k * .55, rs() * 6.28, 0, Math.PI * 2); sl.fill();
+  }
+  const shrubM = [mkTex(SC, false), mkTex(SL, false)];
   const shrubMat = new THREE.MeshStandardMaterial({
-    map: mkTex(SC, false), alphaTest: .35, side: THREE.DoubleSide, roughness: .94,
+    map: shrubM[0], alphaTest: .35, side: THREE.DoubleSide, roughness: .94,
   });
 
   // Distant winter treeline silhouette strip (soft organic shelterbelt of snow-dusted spruce & low poplar crowns)
@@ -210,6 +250,10 @@ export async function loadNature() {
   }
   const treeLineTex = mkTex(TC, true);
   treeLineTex.wrapT = THREE.ClampToEdgeWrapping;
+  onSeason(({ id }) => {
+    const s = SEASONS[id], live = id === 'spring' || id === 'summer';
+    grassMat.map = grassM[live ? 1 : 0]; shrubMat.map = shrubM[s.leaf]; shrubMat.color.set(s.leaf ? id === 'fall' ? '#c06a3a' : s.lA : '#ffffff');
+  });
   extraTex = { grassMat, shrubMat, treeLineTex };
 }
 

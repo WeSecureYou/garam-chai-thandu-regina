@@ -1,5 +1,6 @@
 // Landmark setpieces for Garam Chai, Thandu Regina. Original designs only.
 // Shared rules (SPEC.md): metres, Y up, +Z forward (south), origin at ground centre.
+import { MELT, ICY, melty, onSeason } from './season.js';
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -438,6 +439,8 @@ function getShared() {
   const ice = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.08, envMapIntensity: 1.25 });
   const glowBase = new THREE.MeshStandardMaterial({ map: glowTex, emissiveMap: glowTex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.4, roughness: 0.25, metalness: 0.05 });
   const steamMat = new THREE.MeshStandardMaterial({ map: steamTex, transparent: true, opacity: 0.5, roughness: 1, metalness: 0, depthWrite: false, side: THREE.DoubleSide });
+  for (const m of [painted, metal, glass, snow]) melty(m);
+  onSeason(({ snowy }) => { snow.visible = snowy; });
   _shared = { bumpTex, glowTex, steamTex, steamGeo, painted, metal, snow, glass, ice, glowBase, steamMat };
   return _shared;
 }
@@ -481,6 +484,7 @@ function normalizeGeo(rawGeo, colorHex, topColorHex = null, glowIndex = -1, uvRe
   } else {
     for (let i = 0; i < count; i++) { colors[i * 3] = cB.r; colors[i * 3 + 1] = cB.g; colors[i * 3 + 2] = cB.b; }
   }
+  if (ICY.has(colorHex)) for (let i = 2; i < colors.length; i += 3) colors[i] += MELT;
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   return g;
 }

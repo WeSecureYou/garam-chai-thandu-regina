@@ -1,6 +1,7 @@
 // Facade texture arrays, painted on canvas. Every layer is 4x4 cells (cell = one window bay by one storey).
 // Upgraded with recessed window reveal depth, stone lintels, frosted corner vignettes, richer mortar/weathering,
 // multi-type interior-mapped (parallax) rooms with blinds/curtains/TV glow, cloud shadows, and sun-tinted haze.
+import { SZ, SNOW_GLSL } from './season.js';
 import * as THREE from 'three';
 import { SCAN_GLSL, scanUniforms } from './scans.js';
 
@@ -338,19 +339,21 @@ export function facadeMaterial(aniso, U) {
     sh.uniforms.uCloud = U.uCloud;
     sh.uniforms.uCloudT = U.uCloudT;
     sh.uniforms.uTime = U.uTime;
+    sh.uniforms.uSno = SZ.sno;
 
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aT; varying vec3 vT; varying float vNy; varying vec3 vWp,vWn;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvT=aT; vNy=normal.y; vWn=normal; vWp=(modelMatrix*vec4(position,1.)).xyz;');
+      .replace('#include <common>', '#include <common>\nattribute vec3 aT; uniform float uSno; varying vec3 vT; varying float vNy; varying vec3 vWp,vWn;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvT=aT; vNy=normal.y; vWn=normal; if(uSno<.4&&fract(aT.z)>.2)transformed=vec3(0.,-60.,0.); vWp=(modelMatrix*vec4(position,1.)).xyz;');
 
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         precision highp sampler2DArray;
         uniform sampler2DArray tCol,tAux;
-        uniform float uNight,uCloud,uCloudT,uTime;
+        uniform float uNight,uCloud,uCloudT,uTime,uSno;
         uniform vec3 uSunDir;
         varying vec3 vT; varying float vNy; varying vec3 vWp,vWn;
         ${SCAN_GLSL}
+        ${SNOW_GLSL}
         vec4 gAux; vec2 gSN; vec3 gRoomEmis; float grain=0.;
         float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
         float cn2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
@@ -360,17 +363,28 @@ export function facadeMaterial(aniso, U) {
         diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.84);
         vec3 tc=vec3(vT.xy*.25,lay);
         gAux=texture(tAux,tc); vec4 tC=texture(tCol,tc);
+        // Under the snow: shingles on pitched roofs, gravel and stone on flat ones
+        bool bare=false; float pitched=0.;
+        if(uSno<.999&&(int(lay)==7||int(lay)==8)){
+          bare=snowAt(clamp(cn2(vWp.xz*.55)*.6+cn2(vWp.xz*2.1+7.)*.4,0.,1.),uSno)<.5;
+          if(bare){
+            pitched=1.-step(.965,vNy);
+            float hv=clamp((vColor.g>.8?1.-vColor.b:.7-vColor.b)*10.,0.,1.);
+            vec3 sh4=hv<.25?vec3(.085,.083,.082):hv<.5?vec3(.150,.108,.080):hv<.72?vec3(.165,.160,.150):hv<.88?vec3(.110,.128,.140):vec3(.170,.082,.062);
+            diffuseColor.rgb=pitched>.5?sh4:vec3(.265,.255,.235); tC=vec4(1.); gAux=vec4(0.,.9,.502,.502);
+          }
+        }
         diffuseColor.rgb*=tC.rgb; gSN=vec2(0.); gRoomEmis=vec3(0.);
         {
           int sc=-1; float ts=2.,am=1.,nm=1.; int li=int(lay);
           if(li==1||li==15){sc=5;ts=1.25;} else if(li==5){sc=9;ts=1.7;nm=1.35;} else if(li==7){sc=0;ts=3.4;}
-          else if(li==8){sc=8;ts=1.9;} else if(li==0||li==9){sc=7;ts=1.8;am=.45;nm=.65;} else if(li==10){sc=7;ts=1.4;}
+          else if(li==8){sc=8;ts=1.9;} if(bare){sc=pitched>.5?8:2;ts=pitched>.5?1.9:2.6;am=1.;nm=1.;} else if(li==0||li==9){sc=7;ts=1.8;am=.45;nm=.65;} else if(li==10){sc=7;ts=1.4;}
           else if(li==2||li==3||li==13||li==6||li==14){sc=6;ts=2.7;nm=.95;}
           if(sc>=0){
             vec3 wn=normalize(vWn); float hz=max(1e-3,length(wn.xz)); vec2 tg=vec2(wn.z,-wn.x)/hz;
             vec2 p=abs(wn.y)>.97?vWp.xz:vec2(dot(vWp.xz,tg),vWp.y/max(.25,hz)); p/=ts;
             float fa=1.-smoothstep(65.,240.,distance(vWp,cameraPosition));
-            float k=tC.a*am; if(li==8)k*=1.-smoothstep(.45,.8,tC.g);
+            float k=tC.a*am; if(li==8&&!bare)k*=1.-smoothstep(.45,.8,tC.g);
             vec3 d=scD(p,sc);
             if(sc==0)d=clamp(mix(d,scD(p*.37+.4,0),.5),vec3(.7),vec3(1.18));
             if(sc==7){d=mix(vec3(1.),clamp(d,vec3(.6),vec3(1.2)),.22);nm*=.3;}
@@ -481,6 +495,6 @@ export function facadeMaterial(aniso, U) {
         #endif
       `);
   };
-  m.customProgramCacheKey = () => 'fac5' + (U.rooms ? 'r' : 'f');
+  m.customProgramCacheKey = () => 'fac6' + (U.rooms ? 'r' : 'f');
   return m;
 }

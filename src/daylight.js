@@ -17,10 +17,10 @@ export function smooth(a, b, x) {
   return t * t * (3 - 2 * t);
 }
 
-// East is +X and south is +Z. Use a fixed winter declination for Regina.
+// East is +X and south is +Z. The declination follows the season: low sun in winter, high in summer.
 // Evaluate everything from elevation, including during dawn and time skips.
-export function daylight(hour, cloud) {
-  const ha = (hour - 13) * Math.PI / 12, lat = .8805, dec = -.27;
+export function daylight(hour, cloud, dec = -.27) {
+  const ha = (hour - 13) * Math.PI / 12, lat = .8805;
   const meridian = Math.cos(dec) * Math.cos(ha);
   const x = -Math.cos(dec) * Math.sin(ha);
   const y = Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * meridian;

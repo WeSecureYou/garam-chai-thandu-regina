@@ -1,4 +1,5 @@
 // The admin panel: every dial in the game in one place. Open with the ` key or Settings on the phone.
+import { SEASONS, YEAR } from './season.js';
 import { VEHICLES } from './vehicles.js';
 import { PN } from './missions.js';
 import { FRIENDS } from './friends.js';
@@ -7,7 +8,6 @@ import { WEATHER } from './sky.js';
 import { X } from './talk.js';
 import { esc } from './hud.js';
 const clockText = v => Math.floor(v) + (v % 1 ? ':30' : ':00');
-const WX = { clear: X('ચોખ્ખું', 'Clear'), flurries: X('ઝીણો બરફ', 'Flurries'), snow: X('બરફ', 'Snow'), blizzard: X('તોફાન', 'Blizzard'), icefog: X('ધુમ્મસ', 'Ice fog') };
 export class Admin {
   constructor(G) { this.G = G; this.tab = 'money'; }
   b(o) { return this.G.hud.lang() === 'en' ? esc(o.en) : esc(o.gu); }
@@ -19,7 +19,7 @@ export class Admin {
       power: () => tog('god', 'ક્યારેય મરું નહીં', 'Cannot be hurt') + tog('calm', 'પોલીસ મને ભૂલી જાય', 'Police ignore me') + tog('fly', 'ઊડવું (Space ઉપર, Ctrl નીચે)', 'Fly (Space up, Ctrl down)') + tog('fed', 'ભૂખ, થાક, ઠંડી નહીં', 'No hunger, tiredness or cold') + rng('run', 'દોડવાની ઝડપ', 'Run speed', 1, 12, .5, A.run) + rng('car', 'ગાડીની ઝડપ', 'Car speed', 1, 4, .1, A.car) + rng('jump', 'કૂદકો', 'Jump height', 1, 6, .5, A.jump) + `<div class="gr">${btn('heal', 'બધું ૧૦૦%', 'Fill every meter')}${[0, 1, 3, 5].map(n => raw('star:' + n, n ? '★'.repeat(n) : '☆ 0')).join('')}</div>`,
       go: () => `<div class="gr">${btn('rand', 'ગમે ત્યાં', 'Random spot')}${btn('way', 'નકશાની નિશાની પર', 'To my map pin')}${btn('home', 'મારા ઘરે', 'My home')}${Object.entries(PN).map(([k, n]) => raw('tp:' + k, G.hud.lang() === 'en' ? n[1] : n[0])).join('')}</div><h4>${this.b(X('મિત્રો પાસે', 'To a friend'))}</h4><div class="gr">${FRIENDS.map(f => raw('fr:' + f.id, G.hud.lang() === 'en' ? f.en : f.gu)).join('')}</div>`,
       cars: () => `<div class="gr">${Object.entries(VEHICLES).map(([k, v]) => raw('car:' + k, G.hud.lang() === 'en' ? v.en : v.gu)).join('')}</div>${btn('fix', 'ગાડી રિપેર', 'Repair my vehicle')}`,
-      world: () => rng('time', 'સમય', 'Time of day', 0, 23.5, .5, Math.min(23.5, Math.round(G.sky.time * 2) / 2), 'h') + tog('stop', 'સમય રોકો', 'Freeze the clock') + `<div class="gr">${Object.keys(WX).map(k => btn('wx:' + k, WX[k].gu, WX[k].en)).join('')}${btn('day', '+૧ દિવસ', 'Skip one day')}${btn('scene', 'રેન્ડમ ઘટના', 'Start a street event')}${btn('ring', 'મિત્રનો ફોન', 'Friend calls me')}</div>`,
+      world: () => rng('time', 'સમય', 'Time of day', 0, 23.5, .5, Math.min(23.5, Math.round(G.sky.time * 2) / 2), 'h') + tog('stop', 'સમય રોકો', 'Freeze the clock') + `<div class="gr">${YEAR.map(k => btn('sea:' + k, SEASONS[k].gu, SEASONS[k].en)).join('')}${G.sky.kinds.map(k => btn('wx:' + k, WEATHER[k].gu, WEATHER[k].en)).join('')}${btn('day', '+૧ દિવસ', 'Skip one day')}${btn('scene', 'રેન્ડમ ઘટના', 'Start a street event')}${btn('ring', 'મિત્રનો ફોન', 'Friend calls me')}</div>`,
       life: () => rng('score', 'ક્રેડિટ સ્કોર', 'Credit score', 300, 900, 10, s.score, '') + rng('skill', 'આવડત', 'Skill level', 1, 5, .5, s.skill, '') + `<div class="gr">${btn('bond', 'બધા મિત્રો ખુશ', 'Best friends with everyone')}${btn('free', 'જેલમાંથી છોડો', 'Out of jail')}${btn('interview', 'બધી નોકરીમાં ઇન્ટરવ્યુ', 'Interviews everywhere')}${btn('skip', 'ચાલુ મિશન પૂરું', 'Finish this mission')}${btn('unlock', 'બધાં મિશન ખોલો', 'Unlock all missions')}</div><h4>${this.b(X('ઘર બદલો', 'Move me into'))}</h4><div class="gr">${HOMES.map(h => raw('mv:' + h.id, G.hud.lang() === 'en' ? h.type.en : h.type.gu)).join('')}</div>` };
     el.querySelector('.pane').innerHTML = P[this.tab]();
   }
@@ -27,7 +27,7 @@ export class Admin {
   async do(f, a) {
     const G = this.G, A = G.adm, s = G.life.s, L = G.life; if (f === 'tab') this.tab = a; if (f === 'tog') { A[a] = !A[a]; if (a === 'calm' && A.calm) G.police.clear(); if (a === 'fly' && !A.fly) G.player.vy = 0; } if (f === 'cash') G.pay(+a); if (f === 'bank') { if (!L.bank) L.open('rbc'); s.chq += 1e5; G.hud.money(); } if (f === 'zero') { G.save.cash = 0; G.hud.money(); } if (f === 'bills') { s.bills = []; s.cut = {}; s.card = 0; } if (f === 'gpus') { s.gpu.site = 'dc'; s.gpu.h += 8; }
     if (f === 'heal') { G.player.hp = G.player.warm = s.hunger = s.energy = s.mood = 100; } if (f === 'star') { +a ? G.police.set(+a) : G.police.clear(); } if (f === 'tp') this.tp(G.places[a]); if (f === 'rand') this.tp(G.anywhere()); if (f === 'way') G.waypoint ? this.tp(G.waypoint) : G.hud.note(X('પહેલાં નકશા પર ક્લિક કર', 'Click a spot on the map first'), 'warn'); if (f === 'home') this.tp(L.spot(L.home.id)); if (f === 'fr') { const q = G.friends.by(a); this.tp({ x: q.x + 1.5, z: q.z + 1.5 }); }
-    if (f === 'car') { if (G.inside) return; const c = G.deliverCar(a); if (G.player.car) G.exit(true); G.getIn(c); } if (f === 'fix' && G.player.car) { const c = G.player.car; c.dmg = 0; c.dead = 0; } if (f === 'wx') G.sky.set(a, true); if (f === 'day') L.pass(24); if (f === 'scene') { G.hud.close(); if (G.inside) G.leaveNow(true); G.scenes.stop(); G.scenes.start(); } if (f === 'ring') { G.hud.close(); G.friends.ring(); }
+    if (f === 'car') { if (G.inside) return; const c = G.deliverCar(a); if (G.player.car) G.exit(true); G.getIn(c); } if (f === 'fix' && G.player.car) { const c = G.player.car; c.dmg = 0; c.dead = 0; } if (f === 'wx') G.sky.set(a, true); if (f === 'sea') { G.set.season = a; G.seasons(true); } if (f === 'day') L.pass(24); if (f === 'scene') { G.hud.close(); if (G.inside) G.leaveNow(true); G.scenes.stop(); G.scenes.start(); } if (f === 'ring') { G.hud.close(); G.friends.ring(); }
     if (f === 'bond') { for (const k of FRIENDS) s.bonds[k.id] = 100; for (const k in s.rel) s.rel[k].b = 80; } if (f === 'free') { if (s.jail) { G.hud.close(); G.lifeui.free(X('એડમિને છોડાવ્યો!', 'Admin let you out!')); } } if (f === 'interview') { const { JOBS } = await import('./lifedata.js'); s.apps = JOBS.map(j => ({ id: j.id, st: 'interview', n: 0 })); } if (f === 'skip' && G.missions.cur) { G.hud.close(); G.missions.pass(); } if (f === 'unlock') { const { MISSIONS } = await import('./story.js'); G.save.done = MISSIONS.map(m => m.id); } if (f === 'mv') { s.home = a; s.bills = s.bills.filter(b => !/rent|wifi|power|gas/.test(b.k)); G.hud.note(X('નવું ઘર તારું', 'You live there now'), 'ok'); } G.persist(); this.draw();
   }
 }

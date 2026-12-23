@@ -1,3 +1,4 @@
+import { MELT, ICY, melty, onSeason } from './season.js';
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -295,6 +296,8 @@ function getShared() {
     side: THREE.DoubleSide,
   });
 
+  for (const m of [painted, metal, glass, snow]) melty(m);
+  onSeason(({ snowy }) => { snow.visible = snowy; });
   _shared = { bumpTex, glowTex, steamTex, steamGeo, painted, metal, snow, glass, glow, steamMat };
   return _shared;
 }
@@ -358,6 +361,7 @@ function normalizeGeo(rawGeo, colorHex, topColorHex = null, glowIndex = -1, uvRe
       colors[i * 3 + 2] = cBottom.b;
     }
   }
+  if (ICY.has(colorHex)) for (let i = 2; i < colors.length; i += 3) colors[i] += MELT;
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   return g;
 }
