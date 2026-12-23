@@ -29,7 +29,7 @@
 #phone .st-interview{color:#1f7a3d}#phone .st-no{color:#d23127}#phone .st-sent{color:var(--tint)}
 #phone .tog{width:51px;height:31px;border-radius:16px;background:#d6d6dc}#phone .tog:after{left:2px;top:2px;width:27px;height:27px;box-shadow:0 2px 6px rgba(0,0,0,.2)}#phone .tog.on{background:#34c759}#phone .tog.on:after{transform:translateX(20px)}
 #phone input[type=range]{accent-color:var(--tint);flex:1;min-width:0;max-width:150px}#phone .hero .vol input{max-width:none}#phone .add input,#phone #nick,#phone #mcode{background:var(--panel);color:inherit;border-radius:12px;font-weight:500;font-size:16.5px;font-family:inherit;padding:12px 14px;border:0;user-select:text;-webkit-user-select:text}#phone .rw #nick{padding:0;background:none;min-width:0;width:100%}#phone label.rw>#nick{text-align:right;width:130px}
-.seg{display:flex;background:var(--lift);border-radius:9px;padding:2px}.seg button{padding:5px 11px;border-radius:7px;font-size:13.5px;font-weight:500;color:inherit}.seg button.on{background:var(--panel);box-shadow:0 1px 4px rgba(0,0,0,.16)!important}
+#phone .seg{display:flex;background:var(--lift);border-radius:9px;padding:2px}#phone .seg button{padding:5px 11px;border-radius:7px;font-size:13.5px;font-weight:500;color:inherit}#phone .seg button.on{background:var(--panel);box-shadow:0 1px 4px rgba(0,0,0,.16)!important}
 .av{flex:none;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;font-weight:600;line-height:1}
 .bk{display:inline-flex;align-items:center;gap:6px;color:var(--tint);font-size:17px;padding:4px 8px 8px 0;margin-left:-4px;background:none}.bk svg{width:12px;height:20px}
 /* brand headers */
