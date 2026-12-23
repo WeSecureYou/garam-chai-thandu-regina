@@ -1,0 +1,19 @@
+# 3D model credits
+
+Models were re-oriented, simplified, recoloured and split into parts for this game. Names of car, plane and train makers belong to their owners.
+
+- "BMW E36 M3" by TinoD2, CC BY 4.0, https://sketchfab.com/3d-models/762b90efd3dc413cb61c3e3c8097b8ac
+- "Mercedes-AMG GT Black Series 2021" by GY4N, CC BY 4.0, https://sketchfab.com/3d-models/20db8f28297044ecb864c2e9e9dc19ad
+- "Porsche 911 C4S 2020 Aerokit" by JK3Dstudio, CC BY 4.0, https://sketchfab.com/3d-models/ee69c474a1cc4085944cde4cb7ae87db
+- "Lamborghini Huracan" by jkazulyblanco, CC BY 4.0, https://sketchfab.com/3d-models/dc5d8c922ada44cc87d4bd4f7d147929
+- "Chevrolet Malibu Premier 2022" by Type_S, CC BY 4.0, https://sketchfab.com/3d-models/55aa80115ee04aa79c802f3baf454326
+- "Volvo 240 styled sedan" by robinmikart (Libau Media), CC BY 4.0, https://sketchfab.com/3d-models/66697669831b47cea7874fc8c4544e74
+- "Tata Nano" by BumpkinCZ, CC BY 4.0, https://sketchfab.com/3d-models/b40695a12723449dbdc5976700c8f1b6
+- "BMW X5" by tff789, CC BY 4.0, https://sketchfab.com/3d-models/a85443e0eee84db2a945d1ee1e51f3c4
+- "Mercedes Benz SUV-G550" by AnirudhRao, CC BY 4.0, https://sketchfab.com/3d-models/31ac73f5acc148ef8be99f0e0f0dda86
+- "Pickup" by glebchik20, CC BY 4.0, https://sketchfab.com/3d-models/8164d1322d7e4e9d857d71c79a90db17
+- "TATA 2515 truck" by danieljorge435, CC BY 4.0, https://sketchfab.com/3d-models/be4e08a68a0441f8a41619c3abd73a3a
+- "777-219ER" by danielskom111, CC BY 4.0, https://sketchfab.com/3d-models/17050ee33dfb4fe1981cac462893c158
+- "EMD SD40" by Heataker, CC BY 4.0, https://sketchfab.com/3d-models/7271826d3a584a22849c949a7755f79d
+- "Passenger wagon" by roughdominator, CC BY 4.0, https://sketchfab.com/3d-models/42875c098c33456b84bcfcdc4c7f1c58
+- "Zebu" by plinioranhel, CC BY 4.0, https://sketchfab.com/3d-models/edcd0d2bd8ba4294b49cb9092c21a30e

@@ -66,6 +66,8 @@ export const COUNTER = {
   'Light bite': L('કંઈક હળવો નાસ્તો આપો ને.', 'Something light, please.', 'હળવો નાસ્તો, તાજો જ છે. આ લો.', 'A light bite, freshly made. Here.', 'bite'),
   'Hot drink': L('કંઈક ગરમ પીવાનું આપો ને, થીજી ગયો!', 'Something hot to drink please, I am frozen!', 'અરે બેસો બેસો! ગરમ પીણું તરત આપું.', 'Oh, sit down! A hot drink right away.', 'cup'),
 };
+// brand menus have too many dishes to script one by one, so the order is built from the dish's name
+export const orderFor = i => L(`એક ${i.gu} આપજો ને!`, `One ${i.en}, please!`, `એક ${i.gu}, હમણાં જ આપું!`, `One ${i.en}, coming right up!`, i.prop);
 // said when the food is handed over
 export const SERVED = [
   { gu: 'લો, તૈયાર છે! મજા માણો.', en: 'Here you are, ready! Enjoy.' },

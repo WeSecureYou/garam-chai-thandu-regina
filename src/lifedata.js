@@ -2077,3 +2077,51 @@ export const NEWS = [
   { gu: 'ટેક બઝ: સર્વર રૂમમાં કામ કરતા યુવાનો કહે છે કે "અંદર ટી-શર્ટ અને બહાર પફર જેકેટ — એ જ જીવન!"', en: 'TECH LIFE: Data centre techs joke about wearing T-shirts at work and parkas in the parking lot.' },
   { gu: 'રેજાઈના રેડિયો: ભલે ગમે તેટલો બરફ પડે, પાડોશીઓની મદદથી શહેરનું દિલ હંમેશા ગરમ રહે છે!', en: 'COMMUNITY: No matter how deep the drifts, Regina neighbours keep shovelling each other out.' }
 ];
+
+// ----- credit cards (invented products; rates and fees are made up for the game)
+const L2 = (gu, en) => ({ gu, en });
+export const CARDS = [
+  { id: 'secured', ...L2('સિક્યોર્ડ સ્ટાર્ટર કાર્ડ', 'Prairie Secured Starter'), blurb: L2('$300 ડિપોઝિટ મૂકો, સ્કોર વગર મળે', '$300 refundable deposit, no score needed'), c: '#5b6470', apr: 19.99, lim: 300, score: 0, income: 0, age: 0, cb: 0, fee: 0, dep: 300 },
+  { id: 'student', ...L2('સ્ટુડન્ટ કાર્ડ', 'Campus Student Card'), blurb: L2('નવા આવેલા અને વિદ્યાર્થી માટે', 'For students and newcomers'), c: '#2f7cf6', apr: 19.99, lim: 600, score: 600, income: 0, age: 0, cb: .5, fee: 0 },
+  { id: 'cash', ...L2('ફ્રી કૅશબૅક કાર્ડ', 'No-Fee Cash Back'), blurb: L2('૧% પાછા, કોઈ વાર્ષિક ફી નહીં', '1% back, no annual fee'), c: '#1f8f4a', apr: 20.99, lim: 1500, score: 660, income: 400, age: 0, cb: 1, fee: 0 },
+  { id: 'travel', ...L2('ટ્રાવેલ કાર્ડ', 'Northern Skies Travel'), blurb: L2('૨% પાછા, $120 વાર્ષિક ફી', '2% back, $120 a year'), c: '#0c4a66', apr: 20.99, lim: 3000, score: 700, income: 700, age: 7, cb: 2, fee: 120 },
+  { id: 'gold', ...L2('પ્રીમિયમ ગોલ્ડ', 'Premium Gold'), blurb: L2('૨.૫% પાછા, ૭૪૦+ સ્કોર', '2.5% back, needs a 740+ score'), c: '#a57c1b', apr: 20.99, lim: 8000, score: 740, income: 1000, age: 14, cb: 2.5, fee: 150 },
+  { id: 'store', ...L2('સ્ટોર કાર્ડ', 'Home Hardware Store Card'), blurb: L2('દુકાનનું કાર્ડ, ૧.૫% પાછા', 'Shop card with 1.5% back'), c: '#d32f3a', apr: 20.99, lim: 700, score: 580, income: 100, age: 0, cb: 1.5, fee: 0 },
+  { id: 'app', ...L2('ઍપ કાર્ડ', 'Neo-style App Card'), blurb: L2('ફોનથી તરત, બેંક ખાતું જોઈએ', 'Instant in the app, needs a bank account'), c: '#111114', apr: 20.49, lim: 1000, score: 560, income: 100, age: 0, cb: 1, fee: 0, bank: 1 },
+];
+
+// ----- careers: five rungs for every job
+const R = (...a) => a.map(([gu, en]) => ({ gu, en }));
+const RETAIL = R(['ટ્રેઇની', 'Trainee'], ['એસોસિએટ', 'Associate'], ['શિફ્ટ લીડ', 'Shift lead'], ['આસિસ્ટન્ટ મેનેજર', 'Assistant manager'], ['મેનેજર', 'Manager']);
+const BANK = R(['ટ્રેઇની ટેલર', 'Trainee teller'], ['ટેલર', 'Teller'], ['સિનિયર ટેલર', 'Senior teller'], ['ફાઇનાન્શિયલ એડવાઇઝર', 'Financial advisor'], ['બ્રાન્ચ મેનેજર', 'Branch manager']);
+const DESK = R(['ટ્રેઇની', 'Trainee'], ['એજન્ટ', 'Agent'], ['સિનિયર એજન્ટ', 'Senior agent'], ['ટીમ લીડ', 'Team lead'], ['સર્વિસ મેનેજર', 'Service manager']);
+export const LADDERS = {
+  tim_hortons: R(['ટ્રેઇની', 'Trainee'], ['ટીમ મેમ્બર', 'Team member'], ['શિફ્ટ લીડ', 'Shift lead'], ['આસિસ્ટન્ટ મેનેજર', 'Assistant manager'], ['રેસ્ટોરન્ટ મેનેજર', 'Restaurant manager']),
+  safeway: RETAIL, shoppers_drug_mart: RETAIL, dollarama: RETAIL, rbc: BANK, td: BANK, conexus: BANK, sasktel: DESK, casino_regina: DESK,
+  regina_transit: R(['ટ્રેઇની ડ્રાઇવર', 'Trainee operator'], ['બસ ઓપરેટર', 'Bus operator'], ['સિનિયર ઓપરેટર', 'Senior operator'], ['રૂટ સુપરવાઇઝર', 'Route supervisor'], ['ડેપો મેનેજર', 'Depot manager']),
+  city_snow_crew: R(['ટ્રેઇની', 'Trainee'], ['પ્લો ઓપરેટર', 'Plow operator'], ['લીડ ઓપરેટર', 'Lead operator'], ['ક્રૂ ફોરમેન', 'Crew foreman'], ['રોડ્સ સુપરવાઇઝર', 'Roads supervisor']),
+  canada_post: R(['રિલીફ કેરિયર', 'Relief carrier'], ['લેટર કેરિયર', 'Letter carrier'], ['રૂટ કેરિયર', 'Route carrier'], ['ડિલિવરી સુપરવાઇઝર', 'Delivery supervisor'], ['પોસ્ટમાસ્ટર', 'Postmaster']),
+  rasoi_kitchen: R(['કિચન હેલ્પર', 'Kitchen helper'], ['લાઇન કૂક', 'Line cook'], ['તંદૂર કૂક', 'Tandoor cook'], ['સૂ શેફ', 'Sous chef'], ['હેડ શેફ', 'Head chef']),
+  wascana_compute: R(['જુનિયર ટેક', 'Junior tech'], ['ડેટા સેન્ટર ટેક', 'Data centre tech'], ['ડેવલપર', 'Developer'], ['સિનિયર ડેવલપર', 'Senior developer'], ['ઇન્ફ્રા લીડ', 'Infrastructure lead']),
+};
+export const PROMO = { need: [5, 8, 12, 16], min: [65, 70, 75, 80] };
+export const REVIEW = [
+  L2('બોસ: "તને અહીં કેવું લાગે છે?"', 'Boss: "How do you find it here?"'),
+  L2('બોસ: "આગળની જવાબદારી કેમ તને આપું?"', 'Boss: "Why should the next role be yours?"'),
+  L2('બોસ: "પગારની વાત કરીએ?"', 'Boss: "Shall we talk about pay?"'),
+];
+export const REVIEW_A = [
+  [L2('શીખવા મળે છે, આભાર. વધારે જવાબદારી લેવી ગમશે.', 'I am learning a lot, thank you. I would like more responsibility.'), L2('મારા છેલ્લા શિફ્ટના આંકડા જુઓ.', 'Look at my numbers from the last shifts.'), L2('ચા સારી નથી, બાકી બધું ઠીક.', 'The chai is bad. Otherwise fine.')],
+  [L2('હું સમયસર આવું છું અને ટીમને મદદ કરું છું.', 'I turn up on time and help the team.'), L2('ફરિયાદ ઘટી છે અને કામ ઝડપી થયું છે.', 'Fewer complaints and faster work since I started.'), L2('કારણ કે બીજા બધા ઊંઘે છે.', 'Because everyone else is asleep.')],
+  [L2('જો યોગ્ય લાગે તો થોડો વધારો મળે તો સારું.', 'If you think it is fair, a raise would mean a lot.'), L2('મારા કામ પ્રમાણે બજાર ભાવ આપો.', 'Pay me the market rate for this work.'), L2('પગાર વધારો, નહીં તો સમોસાની લારી ખોલીશ!', 'Raise it, or I open a samosa cart!')],
+];
+export const HOLIDAYS = { '1-22': L2('ફેમિલી ડે', 'Family Day'), '4-24': L2('વિક્ટોરિયા ડે', 'Victoria Day'), '6-31': L2('સસ્કેચવન ડે', 'Saskatchewan Day'), '9-8': L2('થેંક્સગિવિંગ', 'Thanksgiving') };
+const C = (gu, en, o) => ({ t: L2(gu, en), ...o });
+export const WORK_EVENTS = [
+  { id: 'cover', text: L2('સાથી: "આજે મારી શિફ્ટ થોડી સંભાળી લઈશ? દીકરીને લેવા જવું છે."', 'Coworker: "Could you cover part of my shift? I have to pick up my daughter."'), a: [C('હા, ચોક્કસ', 'Yes, of course', { rel: 12, energy: -10 }), C('સોરી, આજે નહીં', 'Sorry, not today', { rel: -6 })] },
+  { id: 'politics', text: L2('સાથી: "મેનેજર પેલા પર વધારે મહેરબાન છે, નહીં?"', 'Coworker: "The manager plays favourites, don’t you think?"'), a: [C('હું કામ પર ધ્યાન આપું છું', 'I just focus on my work', { rel: 6 }), C('સાચી વાત, બહુ ખોટું છે', 'So true, it is unfair', { rel: -8, mood: 4 })] },
+  { id: 'chai', text: L2('ચા બ્રેક: બધા ભેગા થયા છે.', 'Chai break: everyone has gathered.'), a: [C('બધાને મસાલા ચા પીવડાવો ($8)', 'Stand everyone a masala chai ($8)', { rel: 14, mood: 8, cash: -8 }), C('એકલા ફોન જુઓ', 'Scroll your phone alone', { rel: -4, energy: 6 })] },
+  { id: 'mistake', text: L2('નવા છોકરાની ભૂલ પકડાઈ. બોસ પૂછે છે કોણે કર્યું.', 'The new hire made a mistake. The boss asks who did it.'), a: [C('અમે સાથે સુધારી લઈશું', 'We will fix it together', { rel: 10, mood: 4 }), C('એણે કર્યું', 'They did it', { rel: -12 })] },
+  { id: 'potluck', text: L2('શુક્રવારે પોટલક છે.', 'There is a potluck on Friday.'), a: [C('થેપલાં લઈ જાઓ ($6)', 'Bring theplas ($6)', { rel: 12, mood: 6, cash: -6 }), C('ખાલી હાથે જાઓ', 'Turn up empty-handed', { rel: -3 })] },
+  { id: 'overtime', text: L2('બોસ: "એક કલાક વધારે રોકાઈશ?"', 'Boss: "Can you stay one more hour?"'), a: [C('હા, રોકાઈશ (+$22)', 'Yes, I will stay (+$22)', { rel: 8, energy: -8, cash: 22 }), C('આજે ઘેર જવું છે', 'I need to get home', { rel: -2, mood: 3 })] },
+];

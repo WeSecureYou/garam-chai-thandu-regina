@@ -57,6 +57,8 @@ High uses 1024² normal maps baked from the Poly Haven scans with [FSRCNN ×2](h
 
 An original parody, not affiliated with any company, brand or public body shown in it. Names and logos belong to their owners. Prices, fees and job listings are invented.
 
+- Cars, the 777, the train and the cow are CC BY 4.0 models by Sketchfab artists, listed with links in [CREDITS.md](public/models/CREDITS.md)
+- Shops, airlines and Cornwall Centre are shown by name for realism only. They have not endorsed this game; menus, fares and prices are invented
 - Surfaces and trees use CC0 scans from [Poly Haven](https://polyhaven.com)
 - Exhaust sounds are cut from real recordings on Wikimedia Commons, all CC BY 3.0 (shortened, looped and pitched): BMW M5 F10 by 06GCars06; Mercedes-AMG C 63 and G 63 by Fi Exhaust and AMG GT by cabal_89 (used for the GT 63 and G 63); Audi RS 6 MTM by Hi_5; Porsche 911 Turbo S by ARMYTRIX; Lamborghini Huracán Performante by Auto-chippen.nl. The GT 63 has no recording of its own, so it uses the same V8 family
 - The tuning garages are real Regina businesses shown by name only. They have not endorsed this game, and its parts and prices are invented

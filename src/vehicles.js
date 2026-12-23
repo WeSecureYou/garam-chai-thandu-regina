@@ -3,6 +3,7 @@
 import { LEAN } from './lean.js';
 import { freeLod } from './lod.js';
 import * as THREE from 'three';
+import { realCar, CABS, REAL } from './carmodels.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   BODY_MAT, GLASS_MAT, lampMaterial, DEFAULT_COLOR, muteCarColor,
@@ -19,9 +20,10 @@ const V = (id, gu, en, length, width, height, wheelbase, mass, topSpeed, accel, 
 
 export const VEHICLES = Object.fromEntries([
   V('rickshaw', 'રિક્ષા', 'Auto rickshaw', 2.8, 1.42, 1.9, 2.02, 420, 22, 5.2, 0.62, 4, 'rickshaw', 'rickshaw', 22, { x: 0, y: 0.82, z: 0.36 }, { open: true }),
-  V('hatch', 'નાની ગાડી', 'City hatchback', 3.7, 1.66, 1.6, 2.4, 900, 43, 6.2, 0.78, 4, 'car', 'car', 16, { x: -0.36, y: 0.62, z: 0.08 }),
-  V('sedan', 'સિડાન', 'Sedan', 4.45, 1.76, 1.55, 2.65, 1200, 51, 7.2, 0.82, 5, 'car', 'car', 12, { x: -0.38, y: 0.6, z: 0.08 }),
-  V('suv', 'જીપડી', 'Rural 4x4', 4.2, 1.82, 2.05, 2.55, 1700, 46, 6.4, 0.72, 7, 'car', 'diesel', 8, { x: -0.4, y: 0.95, z: 0.15 }),
+  V('hatch', 'ટાટા નેનો', 'Tata Nano', 3.1, 1.6, 1.65, 2.27, 700, 36, 5.4, 0.76, 4, 'car', 'car', 12, { x: -0.34, y: 0.62, z: 0.12 }),
+  V('sedan', 'સિડાન', 'Sedan', 4.9, 1.86, 1.46, 2.83, 1450, 53, 7.4, 0.84, 5, 'car', 'car', 14, { x: 0.38, y: 0.46, z: 0.1 }),
+  V('suv', 'મોટી ગાડી', 'SUV', 4.67, 1.9, 1.77, 2.82, 2000, 53, 7.2, 0.8, 5, 'car', 'car', 12, { x: 0.4, y: 0.72, z: 0.12 }),
+  V('pickup', 'પિકઅપ ટ્રક', 'Pickup truck', 5.4, 2.1, 2.3, 3.35, 2200, 48, 6.4, 0.76, 3, 'car', 'diesel', 10, { x: 0.45, y: 1.15, z: -0.1 }),
   V('scooter', 'સ્કૂટર', 'Scooter', 1.85, 0.72, 1.15, 1.3, 110, 27, 5.6, 0.66, 2, 'scooter', 'scooter', 14, { x: 0, y: 0.78, z: -0.22 }, { twoWheeler: true, open: true }),
   V('bike', 'દૂધવાળાની બાઇક', 'Milk-run motorcycle', 2.05, 1.0, 1.15, 1.35, 140, 40, 7.6, 0.68, 2, 'scooter', 'bike', 10, { x: 0, y: 0.82, z: -0.14 }, { twoWheeler: true, open: true }),
   V('chakdo', 'છકડો', 'Chakdo cargo three-wheeler', 3.5, 1.65, 1.35, 2.4, 650, 19, 4.2, 0.6, 6, 'scooter', 'diesel', 6, { x: 0, y: 0.98, z: 0.62 }, { open: true }),
@@ -29,8 +31,9 @@ export const VEHICLES = Object.fromEntries([
   V('truck', 'ટ્રક', 'Painted highway truck', 7.4, 2.6, 3.5, 4.15, 9000, 29, 3.2, 0.7, 3, 'truck', 'truck', 5, { x: -0.62, y: 1.72, z: 2.55 }),
   V('bus', 'એસ.ટી. બસ', 'Intercity state bus', 9.8, 2.55, 3.45, 5.4, 9500, 29, 3, 0.72, 50, 'bus', 'bus', 3, { x: -0.7, y: 1.55, z: 3.9 }),
   V('citybus', 'સિટી બસ', 'Regina city bus', 11.0, 2.6, 3.2, 6.0, 11000, 27, 3, 0.74, 40, 'bus', 'bus', 3, { x: 0.72, y: 1.3, z: 4.55 }),
-  V('police', 'પોલીસ ગાડી', 'Police SUV', 4.9, 1.98, 2.0, 2.95, 2100, 57, 8.2, 0.86, 5, 'police', 'car', 1, { x: 0.45, y: 0.85, z: 0.2 }),
+  V('police', 'પોલીસ ગાડી', 'Police SUV', 4.67, 1.94, 1.9, 2.82, 2100, 57, 8.2, 0.86, 5, 'police', 'car', 1, { x: 0.45, y: 0.85, z: 0.2 }),
   V('m5', 'BMW M5', 'BMW M5', 4.98, 1.9, 1.47, 2.98, 1970, 85, 13.6, 1.06, 5, 'car', 'm5', 0, { x: 0.38, y: 0.42, z: 0.1 }, { lux: 1, price: 139000 }),
+  V('m3', 'BMW M3 (E36)', 'BMW M3 (E36)', 4.43, 1.78, 1.32, 2.68, 1460, 74, 11.2, 1.02, 4, 'car', 'm5', 0, { x: 0.36, y: 0.36, z: 0.05 }, { lux: 1, price: 58000 }),
   V('gt63', 'મર્સિડીઝ-AMG GT 63', 'Mercedes-AMG GT 63 S', 5.05, 1.95, 1.45, 2.98, 2100, 88, 14.2, 1.08, 4, 'car', 'gt63', 0, { x: 0.38, y: 0.4, z: 0.1 }, { lux: 1, price: 219000 }),
   V('g63', 'મર્સિડીઝ-AMG G 63', 'Mercedes-AMG G 63', 4.87, 1.98, 1.97, 2.89, 2560, 67, 10.6, 0.88, 5, 'car', 'g63', 0, { x: 0.4, y: 0.85, z: 0.1 }, { lux: 1, price: 239000 }),
   V('rs6', 'ઓડી RS 6', 'Audi RS 6 Avant', 4.995, 1.95, 1.48, 2.93, 2075, 85, 13.4, 1.08, 5, 'car', 'rs6', 0, { x: 0.38, y: 0.42, z: 0.1 }, { lux: 1, price: 155000 }),
@@ -39,11 +42,12 @@ export const VEHICLES = Object.fromEntries([
   V('plow', 'બરફ ગાડી', 'Snow plow', 8.0, 3.2, 3.4, 4.1, 11000, 22, 2.8, 0.9, 2, 'truck', 'truck', 1, { x: 0.6, y: 1.9, z: 0.75 }),
 ]);
 
-const BUILD = { rickshaw, hatch, sedan, suv, scooter, bike, chakdo, tempo, truck, bus, citybus, police, plow, m5, gt63, g63, rs6, p911, huracan };
+for (const k in REAL) { const [x, y, z] = CABS[REAL[k].f[0]].eye; VEHICLES[k].driver = { x, y: y - .74, z: z - .12 }; } // sit where the real cabin has its seat
+const BUILD = { rickshaw, hatch, sedan, suv, scooter, bike, chakdo, tempo, truck, bus, citybus, police, plow, pickup: suv, m3: m5, m5, gt63, g63, rs6, p911, huracan };
 const ATLAS = {
   truck: [2048, 0.65], rickshaw: [1024, 0.68], bus: [1024, 0.78], citybus: [1024, 0.75],
   chakdo: [1024, 0.75], tempo: [1024, 0.72], plow: [1024, 0.78], police: [1024, 0.78],
-  suv: [1024, 0.68], hatch: [512, 0.8], sedan: [512, 0.8], scooter: [512, 0.7], bike: [512, 0.7],
+  suv: [1024, 0.68], pickup: [1024, 0.68], m3: [512, 1], hatch: [512, 0.8], sedan: [512, 0.8], scooter: [512, 0.7], bike: [512, 0.7],
   m5: [512, 1], gt63: [512, 1], g63: [512, 1], rs6: [512, 1], p911: [512, 1], huracan: [512, 1],
 };
 
@@ -85,7 +89,7 @@ export function createVehicle(id, { color, seed = 0 } = {}) {
   const spec = VEHICLES[id];
   if (!spec) throw new Error('unknown vehicle ' + id);
   const s = Math.abs(Math.floor(seed));
-  const palette = DEFAULT_COLOR[id];
+  const palette = DEFAULT_COLOR[id] || DEFAULT_COLOR[id === 'm3' ? 'm5' : 'suv'];
   const rawCol = color === undefined || color === null ? palette[s % palette.length] : new THREE.Color(color).getHex();
   const col = id === 'police' || id === 'rickshaw' || id === 'plow' || spec.lux ? rawCol : muteCarColor(rawCol);
   const tpl = template(id, col, LEAN && !spec.lux ? 0 : id === 'truck' || id === 'bus' ? s % 2 : s % 3), { geo, info, atlas } = tpl;
@@ -110,6 +114,7 @@ export function createVehicle(id, { color, seed = 0 } = {}) {
     l[MARK] = state.head ? 2.0 : 0.25;
   };
 
+  const shell = new THREE.Group(); group.add(shell); // built-in shape; hidden once the real one is in place
   const meshes = [];
   const mesh = (g, mat, parent, cast = true) => {
     const m = new THREE.Mesh(g, mat);
@@ -119,10 +124,10 @@ export function createVehicle(id, { color, seed = 0 } = {}) {
     meshes.push({ m, base: g });
     return m;
   };
-  if (geo.body) mesh(geo.body, BODY_MAT, group);
-  if (geo.art) mesh(geo.art, atlas.mat, group, false);
-  if (geo.glass) mesh(geo.glass, GLASS_MAT, group, false).renderOrder = 2;
-  if (geo.lamp) mesh(geo.lamp, lampMat, group, false).onBeforeRender = update;
+  if (geo.body) mesh(geo.body, BODY_MAT, shell);
+  if (geo.art) mesh(geo.art, atlas.mat, shell, false);
+  if (geo.glass) mesh(geo.glass, GLASS_MAT, shell, false).renderOrder = 2;
+  if (geo.lamp) mesh(geo.lamp, lampMat, shell, false).onBeforeRender = update;
 
   const [fz, rz, radius, width, style, trackHalf] = info.wheels;
   const wheels = [];
@@ -131,7 +136,7 @@ export function createVehicle(id, { color, seed = 0 } = {}) {
     const p = new THREE.Vector3(...info.fork);
     fork = new THREE.Group();
     fork.position.copy(p);
-    group.add(fork);
+    shell.add(fork);
     axis = new THREE.Vector3(0, p.y - radius, p.z - fz).normalize();
     for (const [k, mat] of [['fork', BODY_MAT], ['forkLamp', lampMat]]) {
       if (geo[k]) {
@@ -145,7 +150,7 @@ export function createVehicle(id, { color, seed = 0 } = {}) {
     const side = x < 0 ? -1 : 1;
     const st = front && info.frontStyle ? info.frontStyle : style;
     const pivot = new THREE.Group();
-    const host = front && fork ? fork : group;
+    const host = front && fork ? fork : shell;
     pivot.position.set(x, radius, z);
     if (host === fork) pivot.position.sub(fork.position);
     const m = new THREE.Mesh(wheelGeometry(radius, width, st, side), BODY_MAT);
@@ -166,35 +171,43 @@ export function createVehicle(id, { color, seed = 0 } = {}) {
     addWheel(-trackHalf, rz, false);
   }
 
-  let damaged = [];
-  return {
-    id, spec, group,
+  const bend = (base, d, off = shell.position) => { // crumple a shape towards the hit corners
+    const g = base.clone(), p = g.attributes.position, L = spec.length / 2, W = spec.width / 2;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const e = Math.max(0, Math.abs(z + off.z) / L - 0.55) * 2.2 + Math.max(0, Math.abs(x + off.x) / W - 0.75) * 1.2;
+      const k = d * e * 0.16 * (0.5 + 0.5 * Math.sin(x * 9 + y * 7) * Math.sin(z * 8 - y * 5));
+      p.setXYZ(i, x - Math.sign(x) * k * 0.7, y - k * 0.45, z - Math.sign(z) * k);
+    }
+    g.computeBoundingSphere(); return g;
+  };
+  const real = realCar(id, { col, seed: s, host: group, deform: bend, onReady: () => { shell.visible = false; if (api) api.fresh = 1; if (real.root.children[0]) real.root.children[0].onBeforeRender = () => real.update(); } });
+  if (real) group.userData.onLod = l => real.show(Math.max(0, l));
+  let damaged = [], api = null;
+  return api = {
+    id, spec, group, shell, real,
     wheels: wheels.map(({ obj, radius: r, front }) => ({ obj, radius: r, front })),
     setSteer(rad) {
+      real?.steer(rad);
       if (fork) fork.quaternion.setFromAxisAngle(axis, rad);
       else for (const w of wheels) if (w.front) w.obj.rotation.y = rad;
     },
     spin(distance) {
+      real?.spin(distance);
       for (const w of wheels) w.mesh.rotation.x = (w.mesh.rotation.x + distance / w.radius) % (Math.PI * 2);
     },
     setLights(o = {}) {
-      Object.assign(state, o);
+      Object.assign(state, o); real?.set(state);
       update();
     },
     setDamage(amount) {
       const d = Math.max(0, Math.min(1, amount));
       for (const g of damaged) g.dispose();
       damaged = [];
-      const L = spec.length / 2, W = spec.width / 2;
+      real?.damage(d); if (real?.on) return;
       for (const { m, base } of meshes) {
         if (!d) { m.geometry = base; continue; }
-        const g = base.clone(), p = g.attributes.position, off = m.position;
-        for (let i = 0; i < p.count; i++) {
-          const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-          const e = Math.max(0, Math.abs(z + off.z) / L - 0.55) * 2.2 + Math.max(0, Math.abs(x + off.x) / W - 0.75) * 1.2;
-          const k = d * e * 0.16 * (0.5 + 0.5 * Math.sin(x * 9 + y * 7) * Math.sin(z * 8 - y * 5));
-          p.setXYZ(i, x - Math.sign(x) * k * 0.7, y - k * 0.45, z - Math.sign(z) * k);
-        }
+        const g = bend(base, d, m.position);
         if (m.material === BODY_MAT) {
           const c = g.attributes.color, q = base.attributes.position;
           for (let i = 0; i < c.count; i++) {
@@ -204,7 +217,6 @@ export function createVehicle(id, { color, seed = 0 } = {}) {
             c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k);
           }
         }
-        g.computeBoundingSphere();
         damaged.push(g);
         m.geometry = g;
       }
@@ -212,7 +224,7 @@ export function createVehicle(id, { color, seed = 0 } = {}) {
     dispose() {
       for (const g of damaged) g.dispose();
       if (this.glow) { this.glow.geometry.dispose(); this.glow.material.dispose(); this.glow = null; }
-      lampMat.dispose();
+      lampMat.dispose(); real?.dispose();
       group.removeFromParent();
       if (!this.freed) { this.freed = true; release(tpl); }
     },

@@ -7,6 +7,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash, sampleEdge, TILE, pip } from './world.js';
 import { getNatureExtra } from './nature.js';
 import { parkedShapes, PAINT } from './parked.js';
+import { signalMap, kerbDist } from './actors.js';
+import { parkedReal } from './carmodels.js';
+import { AIRFIELD } from './plane.js';
 
 const M4 = new THREE.Matrix4();
 const Q = new THREE.Quaternion();
@@ -364,6 +367,7 @@ export class Clutter {
 
     const cars = parkedShapes(), snowMat = new THREE.MeshStandardMaterial({ color: '#eef3fa', roughness: .9 });
     for (const id in cars) { const n = this.tier ? 100 : 200; this.meshes['car_' + id] = mk(cars[id].body, vmCar, n, this.tier === 2); this.meshes['snow_' + id] = mk(cars[id].snow, snowMat, n, false); }
+    parkedReal().then(o => { for (const id in cars) if (o?.[id]) { this.meshes['car_' + id].geometry = o[id]; if (o[id + '_snow']) this.meshes['snow_' + id].geometry = o[id + '_snow']; } });
     this.cars = new Map(); // 8 m grid of the parked cars, so nothing else is put on top of them
 
     // Dead prairie grass tufts & winter shrubs using procedural nature textures
@@ -477,14 +481,15 @@ export class Clutter {
     }
 
     // Subtle rolling prairie horizon snow ridge ring around the outer map bounds
-    const hg = new THREE.RingGeometry(2450, 4200, 64, 2);
+    const [bx0, bz0, bx1, bz1] = this.G.M.bounds, bcx = (bx0 + bx1) / 2, bcz = (bz0 + bz1) / 2;
+    const hg = new THREE.RingGeometry(1, 3, 128, 3);
     hg.rotateX(-Math.PI / 2);
     const hp = hg.attributes.position;
     for (let i = 0; i < hp.count; i++) {
-      const x = hp.getX(i), z = hp.getZ(i), r = Math.hypot(x, z);
-      const a = Math.atan2(z, x);
-      const h = r > 2700 ? (10 + Math.sin(a * 5) * 9 + Math.cos(a * 11 + 1.2) * 5 + Math.sin(a * 19) * 3) * Math.min(1, (r - 2700) / 900) : 0;
-      hp.setY(i, h);
+      const x = hp.getX(i), z = hp.getZ(i), r = Math.hypot(x, z) - 1; // 0 at the city limits, 2 far out on the prairie
+      const a = Math.atan2(z, x), q = 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
+      const h = r > .4 ? 12 + Math.sin(a * 9) * 8 + Math.cos(a * 23 + 1.2) * 5 + Math.sin(a * 41) * 3 : -.4;
+      hp.setXYZ(i, bcx + Math.cos(a) * q * ((bx1 - bx0) / 2 + 60 + r * 1500), h, bcz + Math.sin(a) * q * ((bz1 - bz0) / 2 + 60 + r * 1500));
     }
     hg.computeVertexNormals();
     const hm = new THREE.MeshStandardMaterial({ color: '#cfd9e6', roughness: .92 });
@@ -495,10 +500,10 @@ export class Clutter {
 
     // Distant iconic Saskatchewan grain elevators & silos ringing outskirts
     const elevPos = [];
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2 + .22;
-      const r = 1950 + hash(i, 7) * 750;
-      elevPos.push([Math.cos(a) * r, Math.sin(a) * r, a + Math.PI / 2]);
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + .22;
+      const q = 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))), o = 240 + hash(i, 7) * 500;
+      elevPos.push([bcx + Math.cos(a) * q * ((bx1 - bx0) / 2 + o), bcz + Math.sin(a) * q * ((bz1 - bz0) / 2 + o), a + Math.PI / 2]);
     }
     const em = new THREE.InstancedMesh(A.elevator, vm, elevPos.length);
     const sm = new THREE.InstancedMesh(A.silo, vm, elevPos.length);
@@ -514,19 +519,20 @@ export class Clutter {
     // High-voltage transmission steel pylons running along the outer prairie edge with sagging lines
     const pylons = [];
     const pWire = [];
-    for (let s = -2400; s <= 2400; s += 280) {
-      pylons.push([s, -1620, 0]);
-      if (s > -2400) {
+    const pn = Math.round(bz0 - 60), pe = Math.round(bx1 + 60);
+    for (let s = bx0; s <= bx1; s += 280) {
+      pylons.push([s, pn, 0]);
+      if (s > bx0) {
         for (const off of [-6.4, 0, 6.4]) {
-          pushWire(pWire, s - 280, 21, -1620 + off * .4, s, 21, -1620 + off * .4, 3.8, 6);
+          pushWire(pWire, s - 280, 21, pn + off * .4, s, 21, pn + off * .4, 3.8, 6);
         }
       }
     }
-    for (let s = -1500; s <= 2600; s += 300) {
-      pylons.push([2590, s, Math.PI / 2]);
-      if (s > -1500) {
+    for (let s = bz0; s <= bz1; s += 300) {
+      pylons.push([pe, s, Math.PI / 2]);
+      if (s > bz0) {
         for (const off of [-6.4, 0, 6.4]) {
-          pushWire(pWire, 2590 + off * .4, 21, s - 300, 2590 + off * .4, 21, s, 4.1, 6);
+          pushWire(pWire, pe + off * .4, 21, s - 300, pe + off * .4, 21, s, 4.1, 6);
         }
       }
     }
@@ -582,16 +588,16 @@ export class Clutter {
 
   genTile(k) {
     const G = this.G;
-    const d = G.city.T.get(k);
+    const d = G.city.T.get(k), AR = G.M.areasIn(k);
     // Pre-ensure parking lot bounding boxes once
-    for (const a of G.M.areas) {
+    for (const a of AR) {
       if (a.k === 'k' && !a.bb) {
         a.bb = a.p.reduce((b, v, n) => (n % 2 ? (b[1] = Math.min(b[1], v), b[3] = Math.max(b[3], v)) : (b[0] = Math.min(b[0], v), b[2] = Math.max(b[2], v)), b), [1e9, 1e9, -1e9, -1e9]);
       }
     }
     const items = {};
     const push = (type, x, z, ry = 0, s = 1, y = 0, col = null) => {
-      if (x < -3130 && x > -5070 && z > 1340 && z < 1760) return; // the airfield is kept clear
+      if (AIRFIELD(x, z)) return; // the airfield is kept clear
       (items[type] ||= []).push({ x, y, z, ry, s, col });
     };
     const wirePos = [];
@@ -721,7 +727,7 @@ export class Clutter {
           const r = (G.M.nr[nid] || 4) + 1.3;
           const sx = nx0 + r * .72, sz = nz0 + r * .72;
           if (!G.walls.inside(G.M, sx, sz)) {
-            if (!G.M.signals.has(nid)) {
+            if (!G.M.signals.has(nid) && kerbDist(G.roads, sx, sz) > .5 && !signalMap(G.M).list.some(s => Math.hypot(s.x - nx0, s.z - nz0) < 30)) {
               push('stopSign', sx, sz, Math.atan2(nx0 - sx, nz0 - sz));
             }
             push('streetSign', nx0 - r * .72, nz0 - r * .72, 0);
@@ -792,7 +798,7 @@ export class Clutter {
     }
 
     // 4. Big empty parking lots: light poles, snow-covered parked cars, shopping carts
-    for (const a of G.M.areas) {
+    for (const a of AR) {
       if (a.k !== 'k') continue;
       a.bb ||= a.p.reduce((b, v, n) => (n % 2 ? (b[1] = Math.min(b[1], v), b[3] = Math.max(b[3], v)) : (b[0] = Math.min(b[0], v), b[2] = Math.max(b[2], v)), b), [1e9, 1e9, -1e9, -1e9]);
       const b = a.bb;
@@ -840,7 +846,7 @@ export class Clutter {
         if (rn && rn.d < rn.e.w / 2 + 2.8) continue;
         // Skip parking lots
         let inLot = false;
-        for (const a of G.M.areas) {
+        for (const a of AR) {
           if (a.k !== 'k') continue;
           const b = a.bb;
           if (b && X >= b[0] && X <= b[2] && Z >= b[1] && Z <= b[3] && pip(X, Z, a.p)) { inLot = true; break; }

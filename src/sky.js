@@ -19,8 +19,9 @@ export const WEATHER = {
   crisp: { gu: 'ઠંડો ચોખ્ખો દિવસ', en: 'Crisp and clear', cloud: .24, fog: .0005, wind: .25, temp: 9, leaf: .1, icon: 'sun' },
   windy: { gu: 'પવન અને પાંદડાં', en: 'Windy, leaves flying', cloud: .5, fog: .0006, wind: .85, temp: 6, leaf: .3, icon: 'wind' },
   cloudy: { gu: 'વાદળછાયું', en: 'Cloudy', cloud: .8, fog: .0008, wind: .3, temp: 14, leaf: .05, icon: 'cloud' },
-  rain: { gu: 'વરસાદ', en: 'Rain', cloud: .95, fog: .0021, wind: .35, temp: 12, rain: .6, icon: 'rain' },
-  storm: { gu: 'ગાજવીજ સાથે વરસાદ', en: 'Thunderstorm', cloud: 1, fog: .0032, wind: .8, temp: 18, rain: 1, icon: 'storm' },
+  drizzle: { gu: 'ઝરમર વરસાદ', en: 'Drizzle', cloud: .86, fog: .0018, wind: .3, temp: 8, rain: .28, icon: 'rain' },
+  rain: { gu: 'વરસાદ', en: 'Rain', cloud: .95, fog: .0026, wind: .5, temp: 12, rain: .62, icon: 'rain' },
+  storm: { gu: 'ગાજવીજ સાથે વરસાદ', en: 'Thunderstorm', cloud: 1, fog: .0034, wind: .9, temp: 18, rain: 1, icon: 'storm' },
   mist: { gu: 'સવારનું ધુમ્મસ', en: 'Mist', cloud: .6, fog: .0058, wind: .05, temp: 5, icon: 'fog' },
   smoke: { gu: 'જંગલની આગનો ધુમાડો', en: 'Wildfire smoke', cloud: .42, fog: .0048, wind: .2, temp: 27, haze: 1, icon: 'fog' },
   firstsnow: { gu: 'પહેલો બરફ', en: 'First snow', cloud: .85, fog: .0016, fall: .45, wind: .25, temp: -3, dust: .44, icon: 'snow' },
@@ -29,6 +30,9 @@ const KEYS = ['cloud', 'fog', 'fall', 'wind', 'temp', 'cover', 'rain', 'leaf', '
 for (const w of Object.values(WEATHER)) for (const k of KEYS) w[k] ??= 0;
 
 const C = h => new THREE.Color(h);
+
+// Rain comes in spells on some days of the warm seasons, not as a random slide on the weather wheel.
+const SPELLS = { spring: [.32, ['rain', 'rain', 'storm']], summer: [.3, ['storm', 'storm', 'rain']], fall: [.35, ['drizzle', 'drizzle', 'rain']] };
 
 export class Sky {
   constructor(scene, renderer, U, q, startHour = 10.2) {
@@ -42,6 +46,7 @@ export class Sky {
     this.sunDir = new THREE.Vector3(0, 1, 0);
     this.day = 1;
     this.season = 'winter'; this.dec = SEASONS.winter.dec; this.damp = 0; this.flash = 0; this.boltT = 8;
+    this.roofs = []; this.spell = null; this.forced = false; this.lastTime = startHour;
 
     this.moonDir = new THREE.Vector3();
     this.horizon = new THREE.Color();
@@ -142,28 +147,64 @@ export class Sky {
     this.snow.renderOrder = 20;
     scene.add(this.snow);
 
-    // Rain: short streaks that wrap around the camera
-    const RN = Math.round(N * .8), rp = new Float32Array(RN * 6), rk = new Float32Array(RN * 4);
-    for (let i = 0; i < RN; i++) {
-      const x = Math.random(), y = Math.random(), z = Math.random(), k2 = Math.random();
-      for (const e of [0, 1]) { rp.set([x, y, z], i * 6 + e * 3); rk.set([k2, e], i * 4 + e * 2); }
-    }
-    const rg = new THREE.BufferGeometry();
-    rg.setAttribute('position', new THREE.BufferAttribute(rp, 3)); rg.setAttribute('k', new THREE.BufferAttribute(rk, 2));
-    this.ru = { uO: { value: new THREE.Vector3() }, uT: { value: 0 }, uA: { value: 0 }, uW: { value: new THREE.Vector2() }, uCol: { value: C('#c8d4e0') } };
-    this.rainM = new THREE.LineSegments(rg, new THREE.ShaderMaterial({
-      uniforms: this.ru, transparent: true, depthWrite: false,
-      vertexShader: `attribute vec2 k; uniform vec3 uO; uniform float uT,uA; uniform vec2 uW; varying float vA;
-        void main(){ vec3 B=vec3(34.,17.,34.), v0=vec3(uW.x*.55,-(13.+k.x*5.),uW.y*.55); vec3 q=position*B+v0*uT; q=mod(q-uO,B)-B*.5+uO;
-          q+=v0*k.y*.045; vec4 v=viewMatrix*vec4(q,1.); gl_Position=projectionMatrix*v; float z=-v.z;
-          vA=step(k.x,uA)*smoothstep(.6,2.5,z)*(1.-smoothstep(9.,17.,z))*(.5-.32*k.y); }`,
-      fragmentShader: `uniform vec3 uCol; varying float vA;
-        void main(){ if(vA<.01)discard; gl_FragColor=vec4(uCol,vA);
+    // Rain: ribbons in three depth layers (near, middle, far), slanted by the wind
+    const RN = Math.round(N * .9), quad = () => { const q = new THREE.InstancedBufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); q.setIndex([0, 1, 2, 0, 2, 3]); return q; };
+    const seeds = n => { const a = new Float32Array(n * 4); for (let i = 0; i < a.length; i++) a[i] = Math.random(); return new THREE.InstancedBufferAttribute(a, 4); };
+    const rg = quad(); rg.setAttribute('k', seeds(RN)); rg.instanceCount = RN;
+    this.ru = { uO: { value: new THREE.Vector3() }, uT: { value: 0 }, uA: { value: 0 }, uW: { value: new THREE.Vector2() }, uCol: { value: C('#c8d4e0') }, uRoof: { value: new THREE.Vector4(1, 1, 0, 0) }, uRoofY: { value: 0 } };
+    const ROOF = 'uniform vec4 uRoof; uniform float uRoofY; float dry(vec3 q){ return q.x>uRoof.x&&q.x<uRoof.z&&q.z>uRoof.y&&q.z<uRoof.w&&q.y<uRoofY?0.:1.; }';
+    this.rainM = new THREE.Mesh(rg, new THREE.ShaderMaterial({
+      uniforms: this.ru, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: `attribute vec4 k; uniform vec3 uO; uniform float uT,uA; uniform vec2 uW; varying float vA; varying float vX; ${ROOF}
+        void main(){ float L = k.w<.3 ? 0. : k.w<.72 ? 1. : 2.; vec3 B = L<.5 ? vec3(12.,9.,12.) : L<1.5 ? vec3(34.,17.,34.) : vec3(80.,28.,80.);
+          vec3 v0 = vec3(uW.x*.62, -(12.+fract(k.w*37.)*5.), uW.y*.62); vec3 q = k.xyz*B + v0*uT; q = mod(q-uO, B) - B*.5 + uO;
+          float len = L<.5 ? .034 : L<1.5 ? .05 : .085; vec3 p = q + v0*len*position.y; vec3 side = normalize(cross(v0, p-cameraPosition));
+          p += side*position.x*(L<.5 ? .006 : L<1.5 ? .013 : .03);
+          vec4 v = viewMatrix*vec4(p,1.); gl_Position = projectionMatrix*v; float z = -v.z, far = L<.5 ? 6. : L<1.5 ? 17. : 40.;
+          vA = step(fract(k.w*91.3), uA) * smoothstep(.35, 1.2, z) * (1.-smoothstep(far*.6, far, z)) * (L<.5 ? .8 : L<1.5 ? .78 : .5) * (1.-position.y*.8) * dry(q); vX = position.x; }`,
+      fragmentShader: `uniform vec3 uCol; varying float vA; varying float vX;
+        void main(){ float a = vA*(1.-vX*vX); if(a<.01)discard; gl_FragColor=vec4(uCol,a);
 #include <colorspace_fragment>
 }`,
     }));
     this.rainM.frustumCulled = false; this.rainM.renderOrder = 20; this.rainM.visible = false;
     scene.add(this.rainM);
+
+    // Splashes and spreading ripples lying flat on the ground round the player
+    const SN = q.flakes > 3000 ? 700 : 320, sg = quad(); sg.setAttribute('k', seeds(SN)); sg.instanceCount = SN;
+    this.pu = { uO: { value: new THREE.Vector3() }, uT: this.ru.uT, uA: this.ru.uA, uCol: this.ru.uCol, uRoof: this.ru.uRoof, uRoofY: this.ru.uRoofY };
+    this.splash = new THREE.Mesh(sg, new THREE.ShaderMaterial({
+      uniforms: this.pu, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: `attribute vec4 k; uniform vec3 uO; uniform float uT,uA; varying vec2 vP; varying float vA, vAge; ${ROOF}
+        void main(){ float t = uT*(1.6+k.z) + k.w*9., n = floor(t); vAge = fract(t);
+          vec2 h = fract(k.xy + n*vec2(.6180339,.4142135)), q = mod(h*26. - uO.xz, 26.) - 13. + uO.xz; vP = vec2(position.x, position.y*2.-1.);
+          float r = .03 + vAge*.17*(.6+k.z); vec3 p = vec3(q.x + vP.x*r, .035, q.y + vP.y*r);
+          vA = step(k.w, uA) * (1.-vAge) * (1.-smoothstep(8., 13., length(q-uO.xz))) * dry(p); gl_Position = projectionMatrix*viewMatrix*vec4(p,1.); }`,
+      fragmentShader: `uniform vec3 uCol; varying vec2 vP; varying float vA, vAge;
+        void main(){ float d = length(vP), a = smoothstep(.55,.85,d)*(1.-smoothstep(.85,1.,d)) + (vAge<.18 ? 1.-smoothstep(0.,.5,d) : 0.); a *= vA*.55; if(a<.01)discard; gl_FragColor=vec4(uCol,a);
+#include <colorspace_fragment>
+}`,
+    }));
+    this.splash.frustumCulled = false; this.splash.renderOrder = 18; this.splash.visible = false;
+    scene.add(this.splash);
+
+    // Drops on the lens in a downpour: one screen quad
+    this.lu = { uT: this.ru.uT, uA: { value: 0 }, uAsp: { value: 1.7 }, uCol: this.ru.uCol };
+    this.lens = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      uniforms: this.lu, transparent: true, depthTest: false, depthWrite: false,
+      vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.,1.); }',
+      fragmentShader: `uniform float uT,uA,uAsp; uniform vec3 uCol; varying vec2 vU;
+        float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+        void main(){ vec2 g = vec2(vU.x*uAsp, vU.y)*7.; vec2 c = floor(g); float t = uT*.22 + h(c)*6., n = floor(t), a = fract(t), r = h(c+n*7.3);
+          if(r > uA*.28) discard; vec2 o = vec2(h(c+n), h(c+n*1.7+3.))*.5+.25; o.y -= a*a*.12*step(r,.07);
+          vec2 d = fract(g)-o; d.y *= .85; float s = .07 + h(c+n*2.9)*.11, l = length(d)/s; if(l>1.) discard;
+          float rim = smoothstep(.55,1.,l)*(1.-smoothstep(.92,1.,l)), spot = 1.-smoothstep(0.,.35,length(d/s-vec2(-.3,.35)));
+          gl_FragColor = vec4(mix(uCol*.55, uCol*1.4, spot), (.07 + rim*.22 + spot*.4)*(1.-a*a));
+#include <colorspace_fragment>
+}`,
+    }));
+    this.lens.frustumCulled = false; this.lens.renderOrder = 999; this.lens.visible = false;
+    scene.add(this.lens);
 
     // Diamond dust (glittering ice crystals suspended in -30C air near camera)
     const DN = this.tier === 2 ? 950 : this.tier === 1 ? 520 : 220;
@@ -238,15 +279,28 @@ export class Sky {
 
   set(kind, snap) {
     this.kind = kind;
-    this.next = 200 + Math.random() * 260;
+    // a wet spell lasts one to three game hours (a game hour is a real minute)
+    this.next = WEATHER[kind].rain ? 60 + Math.random() * 120 : 200 + Math.random() * 260;
     if (snap) { Object.assign(this.w, WEATHER[kind]); this.w.temp = this.tempOf(kind); this.damp = this.w.rain; this.envT = 0; }
   }
+
+  // for testing: hold this weather until force() with nothing
+  force(kind) {
+    this.forced = !!kind;
+    if (kind) { this.set(kind, true); this.next = Infinity; if (!this.w.rain) this.damp = 0; } else this.next = 0;
+  }
+  // decide whether it will rain today, and when
+  plan(from = 6) {
+    const s = SPELLS[this.season];
+    this.spell = s && Math.random() < s[0] ? { at: from + Math.random() * Math.max(1, 21 - from), kind: s[1][Math.floor(Math.random() * s[1].length)] } : null;
+  }
+  get rainy() { return this.w.rain > .15; }
 
   // change season; snap skips the melt
   setSeason(id, snap) {
     if (id === this.season && !snap) return false;
     const old = this.season; this.season = id;
-    if (old !== id || snap) { this.set(SEASONS[id].wx[0], snap); }
+    if (old !== id || snap) { this.forced = false; this.set(SEASONS[id].wx[0], snap); this.plan(this.time); }
     if (snap) { this.dec = SEASONS[id].dec; SZ.sno.value = this.snoTo; this.damp = 0; this.tint(1); this.envT = 0; }
     return old !== id;
   }
@@ -268,8 +322,13 @@ export class Sky {
   update(dt, focus, cam, freeze = false) {
     if (!freeze) this.time = (this.time + dt / 60) % 24;
     this.next -= dt;
+    if (this.time < this.lastTime - 12) this.plan();
+    this.lastTime = this.time;
+    const sp = this.spell;
+    if (sp && !this.forced && this.time >= sp.at) { this.spell = null; this.set(sp.kind); }
     if (this.next < 0) {
-      const o = SEASONS[this.season].wx.filter(k => k !== this.kind);
+      const wet = SPELLS[this.season];
+      const o = SEASONS[this.season].wx.filter(k => k !== this.kind && !(wet && WEATHER[k].rain));
       this.set(o[Math.floor(Math.random() * o.length)]);
     }
     const t = WEATHER[this.kind], k = 1 - Math.exp(-dt * .12);
@@ -289,7 +348,14 @@ export class Sky {
       this.bu.uO.value.copy(focus); this.bu.uPx.value = px;
       // Hide ground drift & diamond dust if camera is indoors (far away near OX/OZ)
       const indoor = Math.abs(cam.position.x) > 9000 || !this.snow.visible;
-      this.rainM.visible = !indoor && this.ru.uA.value > .02;
+      this.rainM.visible = this.splash.visible = !indoor && this.ru.uA.value > .02;
+      this.pu.uO.value.copy(focus);
+      // the roof the camera is under, if any, keeps its patch dry
+      let roof = null; for (const r of this.roofs) if (cam.position.x > r[0] - 8 && cam.position.x < r[2] + 8 && cam.position.z > r[1] - 8 && cam.position.z < r[3] + 8) { roof = r; break; }
+      if (roof) { this.ru.uRoof.value.set(roof[0], roof[1], roof[2], roof[3]); this.ru.uRoofY.value = roof[4]; } else this.ru.uRoofY.value = -1;
+      const under = roof && cam.position.y < roof[4] && cam.position.x > roof[0] && cam.position.x < roof[2] && cam.position.z > roof[1] && cam.position.z < roof[3];
+      this.lu.uA.value = sat((this.ru.uA.value - .45) * 1.9); this.lu.uAsp.value = cam.aspect;
+      this.lens.visible = !indoor && !under && this.lu.uA.value > .02;
       this.dust.visible = !indoor && this.du.uA.value > .02;
       this.drift.visible = !indoor && this.bu.uA.value > .02;
     }
@@ -354,7 +420,7 @@ export class Sky {
     this.su.uT.value += dt;
     const leaves = w.leaf > w.fall; this.su.uLf.value = leaves ? 1 : 0;
     this.su.uA.value = leaves ? w.leaf * .3 : w.fall;
-    this.ru.uW.value.copy(this.wOff); this.ru.uT.value += dt; this.ru.uA.value = w.rain; this.ru.uCol.value.set('#c4d0de').multiplyScalar(mix(.3, 1, day));
+    this.ru.uW.value.copy(this.wOff); this.ru.uT.value += dt; this.ru.uA.value = w.rain; this.ru.uCol.value.set('#c4d0de').multiplyScalar(mix(.36, 1, day) + this.flash);
     this.su.uCol.value.set('#ffffff').lerp(this.sun.color, .22 * day).multiplyScalar(mix(.52, 1, day));
 
     this.du.uW.value.copy(this.wOff);

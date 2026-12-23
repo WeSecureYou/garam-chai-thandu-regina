@@ -10,8 +10,8 @@ import { sampleEdge } from './world.js';
 import { esc } from './hud.js';
 
 const EXCLUDE = new Set(['police', 'rickshaw', 'plow', 'citybus']);
-const ORDER_DESK = ['huracan', 'p911', 'm5', 'sedan', 'hatch', 'suv', 'gt63', 'rs6', 'g63', 'bike', 'scooter', 'tempo', 'chakdo', 'truck', 'bus'];
-const ORDER_MOB = ['huracan', 'sedan', 'suv', 'p911', 'm5', 'hatch', 'gt63', 'rs6', 'bike', 'g63', 'scooter', 'tempo', 'chakdo', 'truck', 'bus'];
+const ORDER_DESK = ['huracan', 'p911', 'm5', 'm3', 'sedan', 'hatch', 'suv', 'pickup', 'gt63', 'rs6', 'g63', 'bike', 'scooter', 'tempo', 'chakdo', 'truck', 'bus'];
+const ORDER_MOB = ['huracan', 'sedan', 'suv', 'p911', 'm5', 'm3', 'hatch', 'pickup', 'gt63', 'rs6', 'bike', 'g63', 'scooter', 'tempo', 'chakdo', 'truck', 'bus'];
 const DEF_COL = {
   huracan: '#e5580e', p911: '#f0c312', m5: '#1b3f7a', gt63: '#5b6066', rs6: '#a31219', g63: '#0b0c0e',
   sedan: '#e9ecee', hatch: '#0a72c9', suv: '#0f5a34', bike: '#a31219', scooter: '#6ab01e', tempo: '#f0c312',

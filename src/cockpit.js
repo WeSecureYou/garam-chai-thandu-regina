@@ -1,0 +1,673 @@
+// First-person view: on foot at head height, and a real built cabin in every driven vehicle.
+// Exported maths (needle/wheel) stay pure so they can be unit-tested in Node without a DOM.
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { LEAN } from './lean.js';
+import { SZ } from './season.js';
+import { CABS } from './carmodels.js';
+
+const TAU = Math.PI * 2;
+const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const angd = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
+const FONT = '"Hind Vadodara","Baloo Bhai 2",sans-serif';
+
+// ---- pure maths (tested in Node) ----
+// Speedometer needle sweeps 270 degrees from the lower-left stop (135 degrees in canvas polar angle, y down).
+export function needleAngle01(t01) { return (135 + 270 * clamp(t01)) * Math.PI / 180; }
+// Road-wheel steer (radians, about 0.62 at full lock) maps to a steering wheel turning up to 450 degrees each way.
+export const WHEEL_MAX = Math.PI * 2.5; // 450 degrees
+export function wheelAngle(steer, lock = 0.62, maxWheel = WHEEL_MAX) { return clamp(steer / (lock || .62), -1, 1) * maxWheel; }
+// Rev counter already idles part-way up; keep that floor so a stopped engine still reads alive.
+export function rev01(rpm) { return clamp(0.12 + 0.88 * clamp(rpm)); }
+export function speedKmh(speedMs) { return Math.abs(speedMs || 0) * 3.6; }
+export function speed01(speedMs, topMs) { return clamp(speedKmh(speedMs) / Math.max(20, speedKmh(topMs || 40))); }
+
+// ---- shared procedural painters ----
+function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function canvasTex(c) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+function speckle(g, w, h, n, a, seed = 7) {
+  let s = seed; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  g.fillStyle = `rgba(255,255,255,${a})`;
+  for (let i = 0; i < n; i++) g.fillRect(rnd() * w, rnd() * h, 1.4, 1.4);
+  g.fillStyle = `rgba(0,0,0,${a + .04})`;
+  for (let i = 0; i < n; i++) g.fillRect(rnd() * w, rnd() * h, 1.4, 1.4);
+}
+// One small atlas shared by every cabin: dash vinyl, seat cloth, roof liner, carbon, wood, rickshaw pattern, stickers, door cloth.
+function makeAtlas() {
+  const S = LEAN ? 512 : 1024, c = makeCanvas(S, S / 2), g = c.getContext('2d'), T = S / 4;
+  const tile = (i, fn) => { g.save(); g.translate((i % 4) * T, ((i / 4) | 0) * T); g.beginPath(); g.rect(0, 0, T, T); g.clip(); fn(); g.restore(); };
+  tile(0, () => { g.fillStyle = '#3b3e45'; g.fillRect(0, 0, T, T); speckle(g, T, T, 900, .05); });
+  tile(1, () => { g.fillStyle = '#34383f'; g.fillRect(0, 0, T, T); g.strokeStyle = 'rgba(255,255,255,.06)'; for (let y = 0; y < T; y += 5) { g.beginPath(); g.moveTo(0, y); g.lineTo(T, y); g.stroke(); } speckle(g, T, T, 500, .04, 11); });
+  tile(2, () => { g.fillStyle = '#b5b0a4'; g.fillRect(0, 0, T, T); speckle(g, T, T, 400, .05, 13); });
+  tile(3, () => { g.fillStyle = '#15161a'; g.fillRect(0, 0, T, T); g.fillStyle = 'rgba(255,255,255,.10)'; for (let y = -T; y < T; y += 14) for (let x = 0; x < T; x += 14) if (((x + y) / 14) % 2 < 1) g.fillRect(x, y, 7, 7); });
+  tile(4, () => { g.fillStyle = '#6a4325'; g.fillRect(0, 0, T, T); for (let i = 0; i < 26; i++) { g.strokeStyle = `rgba(${30 + i * 3},18,8,.35)`; g.lineWidth = 1 + (i % 3); g.beginPath(); const y = (i * 37) % T; g.moveTo(0, y); g.bezierCurveTo(T * .3, y + 6, T * .7, y - 6, T, y + 3); g.stroke(); } });
+  tile(5, () => { g.fillStyle = '#7c1f3d'; g.fillRect(0, 0, T, T); for (let y = 12; y < T; y += 36) for (let x = ((y / 36) % 2) * 18; x < T; x += 36) { g.fillStyle = '#e9b44c'; g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 8, y); g.lineTo(x, y + 8); g.lineTo(x - 8, y); g.fill(); } });
+  tile(6, () => {
+    g.fillStyle = '#22242a'; g.fillRect(0, 0, T, T);
+    const cols = ['#e2483d', '#f2b32b', '#2f9e63', '#3b82c4', '#e9eef4'];
+    for (let i = 0; i < 5; i++) { g.fillStyle = cols[i]; g.beginPath(); g.arc(28 + i * 48, 42, 17, 0, 7); g.fill(); }
+    g.font = `700 ${T * .13}px ${FONT}`; g.textAlign = 'center';
+    g.fillStyle = '#f2b32b'; g.fillText('REGINA', T / 2, T * .48);
+    g.fillStyle = '#e9eef4'; g.font = `700 ${T * .1}px ${FONT}`; g.fillText('★ CHAI ★', T / 2, T * .66);
+    g.fillStyle = '#e2483d'; for (let x = 16; x < T; x += 32) { g.beginPath(); g.moveTo(x, T * .82); g.lineTo(x + 9, T * .94); g.lineTo(x - 9, T * .94); g.fill(); }
+  });
+  tile(7, () => { g.fillStyle = '#2d3036'; g.fillRect(0, 0, T, T); g.strokeStyle = 'rgba(0,0,0,.4)'; for (let y = 6; y < T; y += 12) { g.beginPath(); g.moveTo(0, y); g.lineTo(T, y); g.stroke(); } speckle(g, T, T, 400, .04, 17); });
+  const tex = canvasTex(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; return tex;
+}
+function atlasMat(atlas, tile, rough = .9, metal = 0) {
+  const t = atlas.clone(); t.needsUpdate = true; t.repeat.set(.25, .5); t.offset.set((tile % 4) * .25, 1 - (((tile / 4) | 0) + 1) * .5);
+  return new THREE.MeshStandardMaterial({ map: t, roughness: rough, metalness: metal });
+}
+// Glass-edge weather sheets: droplets everywhere, frost creeping in from the edges only.
+function glassSheet(frost) {
+  const W = LEAN ? 256 : 512, H = W / 2, c = makeCanvas(W, H), g = c.getContext('2d');
+  g.clearRect(0, 0, W, H);
+  let s = frost ? 31 : 47; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  if (frost) {
+    const edge = (x, y, r, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(232,240,248,${a})`); gr.addColorStop(1, 'rgba(232,240,248,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    for (let i = 0; i < 90; i++) edge(rnd() * W, rnd() * H * .16, 12 + rnd() * 30, .5);
+    for (let i = 0; i < 70; i++) edge(rnd() * W, H - rnd() * H * .24, 12 + rnd() * 34, .55);
+    for (let i = 0; i < 46; i++) edge(rnd() * W * .12, rnd() * H, 10 + rnd() * 24, .45);
+    for (let i = 0; i < 46; i++) edge(W - rnd() * W * .12, rnd() * H, 10 + rnd() * 24, .45);
+  } else {
+    for (let i = 0; i < (LEAN ? 260 : 700); i++) {
+      const x = rnd() * W, y = rnd() * H, r = .8 + rnd() * 2.4;
+      g.fillStyle = `rgba(215,232,245,${.25 + rnd() * .5})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.arc(x - r * .3, y - r * .3, r * .35, 0, 7); g.fill();
+    }
+  }
+  return canvasTex(c);
+}
+function paintMirrorStatic(g, W, H, st) {
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  if (st.night > .5) { sky.addColorStop(0, '#0a1224'); sky.addColorStop(1, '#2a3040'); } else if (st.rain > .05) { sky.addColorStop(0, '#5d6b7a'); sky.addColorStop(1, '#9aa7b4'); } else { sky.addColorStop(0, '#7fb0dd'); sky.addColorStop(.55, '#d9e8f2'); sky.addColorStop(1, '#aebbc4'); }
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  g.fillStyle = st.snow > .4 ? '#c9d4e2' : '#7d8a76'; g.fillRect(0, H * .58, W, H * .42);
+  g.fillStyle = '#3c4148'; g.beginPath(); g.moveTo(W * .38, H); g.lineTo(W * .47, H * .58); g.lineTo(W * .53, H * .58); g.lineTo(W * .62, H); g.closePath(); g.fill();
+  g.fillStyle = 'rgba(240,245,250,.8)'; g.fillRect(W * .485, H * .6, W * .03, H * .05);
+  if (st.night > .3) { g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(W * .3, H * .68, 3, 0, 7); g.arc(W * .7, H * .68, 3, 0, 7); g.fill(); }
+  const v = g.createRadialGradient(W / 2, H / 2, H * .4, W / 2, H / 2, W * .62); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.28)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
+}
+
+// ---- instrument painters (called at 15 Hz) ----
+function dial(g, cx, cy, r, t01, label, sub, nums, needleCol = '#e8563c') {
+  g.fillStyle = '#0a0c0f'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+  g.strokeStyle = '#596270'; g.lineWidth = Math.max(2, r * .03); g.beginPath(); g.arc(cx, cy, r * .98, 0, 7); g.stroke();
+  g.font = `700 ${Math.max(11, r * .2)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let i = 0; i <= 10; i++) {
+    const a = needleAngle01(i / 10), big = i % 5 === 0, x0 = cx + Math.cos(a) * r * (big ? .8 : .86), y0 = cy + Math.sin(a) * r * (big ? .8 : .86);
+    g.strokeStyle = i >= 8 && label === 'REV' ? '#e8563c' : '#c8d2de'; g.lineWidth = big ? 3 : 1.6;
+    g.beginPath(); g.moveTo(x0, y0); g.lineTo(cx + Math.cos(a) * r * .95, cy + Math.sin(a) * r * .95); g.stroke();
+    if (big && nums) { g.fillStyle = '#dfe6ee'; g.fillText(String(nums[i / 5]), cx + Math.cos(a) * r * .64, cy + Math.sin(a) * r * .64); }
+  }
+  const a = needleAngle01(t01);
+  g.strokeStyle = needleCol; g.lineWidth = Math.max(3, r * .05); g.lineCap = 'round';
+  g.beginPath(); g.moveTo(cx - Math.cos(a) * r * .12, cy - Math.sin(a) * r * .12); g.lineTo(cx + Math.cos(a) * r * .8, cy + Math.sin(a) * r * .8); g.stroke();
+  g.fillStyle = '#20242b'; g.beginPath(); g.arc(cx, cy, r * .11, 0, 7); g.fill(); g.strokeStyle = '#8a94a4'; g.lineWidth = 2; g.stroke();
+  g.fillStyle = '#aeb9c8'; g.font = `700 ${Math.max(10, r * .14)}px ${FONT}`; g.fillText(label, cx, cy + r * .38);
+  if (sub) { g.fillStyle = '#7d8798'; g.font = `${Math.max(9, r * .11)}px ${FONT}`; g.fillText(sub, cx, cy + r * .56); }
+}
+function lightsRow(g, cx, cy, st, scale = 1) {
+  const blink = (st.t * 1.6) % 1 < .55;
+  const dot = (x, col, on) => { g.fillStyle = on ? col : 'rgba(120,130,145,.25)'; g.beginPath(); g.arc(cx + x, cy, 6 * scale, 0, 7); g.fill(); };
+  dot(-38 * scale, '#47d977', st.ind < 0 && blink); dot(-19 * scale, '#e8563c', !!st.brake); dot(0, '#ffb02e', st.siren && blink); dot(19 * scale, '#47d977', st.ind > 0 && blink); dot(38 * scale, '#4aa3ff', st.night > .4);
+}
+function drawDigital(g, W, H, st, ox = 0, cw = W) {
+  const grad = g.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, '#0b1220'); grad.addColorStop(1, '#05080d');
+  g.fillStyle = grad; g.fillRect(ox, 0, cw, H);
+  // rev bar across the top, lit segments like a modern cluster
+  const n = 18, lit = Math.round(n * rev01(st.rpm));
+  for (let i = 0; i < n; i++) { g.fillStyle = i < lit ? (i > n * .78 ? '#e8563c' : i > n * .55 ? '#ffb02e' : '#41d98d') : 'rgba(110,125,145,.22)'; g.fillRect(ox + cw * .06 + i * cw * .89 / n, H * .07, cw * .8 / n, H * .07); }
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#f2f6fb'; g.font = `800 ${H * .52}px ${FONT}`;
+  g.fillText(String(Math.round(st.kmh)), ox + cw * .5, H * .52);
+  g.fillStyle = '#8fa2ba'; g.font = `700 ${H * .11}px ${FONT}`; g.fillText(st.lang === 'en' ? 'km/h' : 'કિમી/કલાક', ox + cw * .5, H * .8);
+  g.fillStyle = '#0d2b1e'; g.fillRect(ox + cw * .8, H * .62, cw * .15, H * .25);
+  g.fillStyle = '#41d98d'; g.font = `800 ${H * .2}px ${FONT}`; g.fillText(st.gear, ox + cw * .875, H * .75);
+  lightsRow(g, ox + cw * .22, H * .8, st, Math.max(.7, cw / 512));
+  g.fillStyle = '#5f718a'; g.font = `${H * .09}px ${FONT}`; g.textAlign = 'left'; g.fillText(st.odo, ox + cw * .04, H * .93);
+}
+function drawMap(g, x, y, w, h, st) {
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+  g.fillStyle = '#0c1219'; g.fillRect(x, y, w, h);
+  g.translate(x + w / 2, y + h / 2); g.rotate(-st.yaw);
+  const sc = w / 170; // about 170 m across
+  g.strokeStyle = '#2c3949'; g.lineWidth = 7 / sc; g.lineCap = 'round';
+  const ox = -((st.x % 55) + 55) % 55, oz = -((st.z % 55) + 55) % 55;
+  for (let i = -4; i < 5; i++) { g.beginPath(); g.moveTo((ox + i * 55) * sc, -h); g.lineTo((ox + i * 55) * sc, h); g.stroke(); g.beginPath(); g.moveTo(-w, (oz + i * 55) * sc); g.lineTo(w, (oz + i * 55) * sc); g.stroke(); }
+  g.strokeStyle = '#48586e'; g.lineWidth = 3 / sc;
+  for (let i = -4; i < 5; i++) { g.beginPath(); g.moveTo((ox + 27 + i * 55) * sc, -h); g.lineTo((ox + 27 + i * 55) * sc, h); g.stroke(); }
+  g.strokeStyle = '#e9b44c'; g.lineWidth = 4 / sc; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -46 * sc / sc * .9); g.stroke();
+  g.restore();
+  g.fillStyle = '#e9b44c'; g.beginPath(); g.arc(x + w / 2, y + h / 2, Math.max(3, w * .012), 0, 7); g.fill();
+  g.fillStyle = '#cfe0f2'; g.font = `700 ${Math.max(11, h * .08)}px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'top';
+  g.fillText(st.lang === 'en' ? 'MAP' : 'નકશો · MAP', x + 10, y + 8);
+  g.fillStyle = '#7d92ac'; g.font = `${Math.max(10, h * .06)}px ${FONT}`; g.fillText(st.titleHint, x + 10, y + h - h * .13);
+}
+function drawRadio(g, W, H, st) {
+  const grad = g.createLinearGradient(0, 0, W, H); grad.addColorStop(0, '#241016'); grad.addColorStop(1, '#0d1220');
+  g.fillStyle = grad; g.fillRect(0, 0, W, H);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  let title = st.title || '';
+  g.font = `800 ${H * .26}px ${FONT}`;
+  while (title.length > 2 && g.measureText(title).width > W * .9) { g.font = `800 ${parseFloat(g.font) * .92}px ${FONT}`; }
+  g.fillStyle = '#ffd9a8'; g.fillText(title, W / 2, H * .42);
+  g.fillStyle = '#9fb2c8'; g.font = `700 ${H * .1}px ${FONT}`; g.fillText(st.lang === 'en' ? 'Now playing' : 'હવે વાગે છે', W / 2, H * .66);
+  for (let i = 0; i < 9; i++) { const bh = H * (.08 + .1 * Math.abs(Math.sin(st.t * 3 + i * 1.3))); g.fillStyle = i % 2 ? '#e8563c' : '#e9b44c'; g.fillRect(W * .3 + i * W * .045, H * .88 - bh, W * .02, bh); }
+}
+function paintCluster(g, W, H, st) {
+  const square = Math.abs(W - H) < 4;
+  if (st.id === 'p911') {
+    g.fillStyle = '#07090c'; g.fillRect(0, 0, W, H);
+    dial(g, W * .5, H * .5, H * .4, rev01(st.rpm), 'REV', 'x1000', [0, 2, 4, 6, 8]);
+    dial(g, W * .17, H * .34, H * .19, st.s01, 'LT', '', null, '#dfe6ee');
+    dial(g, W * .83, H * .34, H * .19, st.s01, 'KM/H', '', null, '#dfe6ee');
+    dial(g, W * .17, H * .76, H * .19, .65, 'FUEL', '', null, '#dfe6ee');
+    dial(g, W * .83, H * .76, H * .19, .45, 'TEMP', '', null, '#dfe6ee');
+  } else if (st.id === 'huracan' || (st.lux && st.id !== 'g63')) {
+    if (st.id === 'huracan') { // hexagonal centre like the car it imitates
+      g.fillStyle = '#05070a'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#10151d'; g.beginPath();
+      const cx = W / 2, cy = H / 2, R = H * .72;
+      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6, px = cx + Math.cos(a) * R, py = cy + Math.sin(a) * R * .62; i ? g.lineTo(px, py) : g.moveTo(px, py); }
+      g.closePath(); g.fill(); g.strokeStyle = '#5a6678'; g.lineWidth = 3; g.stroke();
+      g.fillStyle = '#e8563c'; const n = 20, lit = Math.round(n * rev01(st.rpm));
+      for (let i = 0; i < n; i++) g.fillRect(W * .08 + i * W * .84 / n, H * .1, W * .75 / n, H * .08);
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = `800 ${H * .42}px ${FONT}`; g.fillText(String(Math.round(st.kmh)), cx, cy - H * .05);
+      g.fillStyle = '#8fa2ba'; g.font = `700 ${H * .1}px ${FONT}`; g.fillText('km/h', cx, cy + H * .24);
+    } else drawDigital(g, W, H, st);
+  } else if (square) { // two-wheeler pod
+    g.fillStyle = '#08090b'; g.fillRect(0, 0, W, H);
+    const mx = Math.round(st.topKmh / 20) * 20 || 60;
+    dial(g, W / 2, H / 2, W * .46, st.s01, 'km/h', `${st.odo}`, [0, mx * .25, mx * .5, mx * .75, mx]);
+  } else if (st.id === 'rickshaw' || st.id === 'chakdo') {
+    g.fillStyle = '#0a0c0a'; g.fillRect(0, 0, W, H);
+    dial(g, W * .26, H * .5, H * .44, st.s01, 'km/h', '', [0, 15, 30, 45, 60]);
+    g.fillStyle = '#f2b32b'; g.fillRect(W * .52, H * .18, W * .44, H * .64);
+    g.fillStyle = '#141005'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `700 ${H * .11}px ${FONT}`; g.fillText(st.lang === 'en' ? 'FARE' : 'ભાડું', W * .74, H * .34);
+    g.font = `800 ${H * .34}px ${FONT}`; g.fillText(`₹${Math.max(25, Math.round(st.fare))}`, W * .74, H * .6);
+    lightsRow(g, W * .74, H * .9, st, .8);
+  } else { // ordinary twin dials, with extra small gauges on heavy dashboards
+    const grad = g.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, '#0a0d11'); grad.addColorStop(1, '#05070a');
+    g.fillStyle = grad; g.fillRect(0, 0, W, H);
+    const mx = Math.round(st.topKmh / 20) * 20 || 180;
+    dial(g, W * .27, H * .5, H * .43, st.s01, 'km/h', '', [0, mx * .25, mx * .5, mx * .75, mx]);
+    dial(g, W * (st.heavy ? .58 : .72), H * .5, H * .43, rev01(st.rpm), 'REV', st.heavy ? 'x1000' : '', st.heavy ? [0, 1, 2, 3, 4] : [0, 2, 4, 6, 8]);
+    if (st.heavy) { // fuel and temperature as plain bars under the twin dials
+      g.fillStyle = 'rgba(160,175,195,.25)'; g.fillRect(W * .8, H * .28, W * .16, H * .07); g.fillRect(W * .8, H * .44, W * .16, H * .07);
+      g.fillStyle = '#41d98d'; g.fillRect(W * .8, H * .28, W * .16 * .7, H * .07);
+      g.fillStyle = '#4aa3ff'; g.fillRect(W * .8, H * .44, W * .16 * .5, H * .07);
+      g.fillStyle = '#8fa2ba'; g.font = `${H * .09}px ${FONT}`; g.textAlign = 'center'; g.fillText('F', W * .88, H * .2); g.fillText('T', W * .88, H * .62);
+    }
+    g.fillStyle = '#0d2b1e'; g.fillRect(W * .47, H * .78, W * .07, H * .17);
+    g.fillStyle = '#41d98d'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${H * .14}px ${FONT}`; g.fillText(st.gear, W * .505, H * .87);
+    lightsRow(g, W * (st.heavy ? .42 : .5), H * .14, st, .85);
+    g.fillStyle = '#5f718a'; g.font = `${H * .09}px ${FONT}`; g.textAlign = 'left'; g.fillText(st.odo, W * .03, H * .93);
+  }
+}
+function paintCentre(g, W, H, st) {
+  if (st.title) drawRadio(g, W, H, st); else drawMap(g, 0, 0, W, H, st);
+}
+function paintWide(g, W, H, st) {
+  g.fillStyle = '#05080d'; g.fillRect(0, 0, W, H);
+  drawDigital(g, W, H, st, 0, W * .34);
+  g.fillStyle = '#1c2635'; g.fillRect(W * .34, 0, 3, H);
+  drawMap(g, W * .34 + 3, 0, W * .66 - 3, H, st);
+}
+function paintLaptop(g, W, H, st) {
+  g.fillStyle = '#0a1410'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#132a1e'; g.fillRect(0, 0, W, H * .18);
+  g.fillStyle = '#7dffb0'; g.font = `700 ${H * .11}px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.fillText(st.lang === 'en' ? 'DISPATCH' : 'ડિસ્પેચ', W * .06, H * .1);
+  g.font = `${H * .1}px monospace`;
+  const lines = ['REGINA PD · UNIT 7', 'SIDEBAR: 13TH AVE', 'TRAFFIC: CLEAR', '------', 'STATUS: PATROL'];
+  lines.forEach((s, i) => { g.fillStyle = i === 4 ? '#ffb02e' : '#8fe8b0'; g.fillText(s, W * .06, H * (.3 + i * .15)); });
+}
+
+const STYLES = {
+  rickshaw: { kind: 'rick' }, scooter: { kind: 'bike' }, bike: { kind: 'bike' }, chakdo: { kind: 'rick' },
+  hatch: { kind: 'car' }, sedan: { kind: 'car' }, suv: { kind: 'suv' },
+  tempo: { kind: 'tempo' }, truck: { kind: 'truck' }, bus: { kind: 'bus' }, citybus: { kind: 'bus' },
+  police: { kind: 'police' }, plow: { kind: 'truck' },
+  m5: { kind: 'lux', wide: 1 }, gt63: { kind: 'lux', wide: 1 }, rs6: { kind: 'lux', wide: 1 },
+  huracan: { kind: 'lux' }, p911: { kind: 'lux' }, g63: { kind: 'lux' },
+};
+const INDIAN = new Set(['rickshaw', 'chakdo', 'tempo', 'truck', 'bus', 'scooter', 'bike']);
+const _eye = { x: 0, z: 0 };
+const _v = new THREE.Vector3(), _t = new THREE.Vector3();
+
+export class Cockpit {
+  constructor(G) {
+    this.G = G; this._on = false; this._car = null; this._int = null; this._shell = null;
+    this._ph = 0; this._scrT = 0; this._mirT = 1; this._fr = 0; this._pv = 0; this._ax = 0; this._lat = 0;
+    this._fare = 25; this._dist = 0; this._rt = null; this._rear = null; this._atlas = null; this._eyeW = new THREE.Vector3();
+  }
+  active() { const G = this.G; return !!G && (G.camMode || 0) === 2 && !G.demo && !G.plane?.on; }
+  // Restore every borrowed thing: head bones, shell visibility, camera near plane, cabin geometry.
+  leave() {
+    this._clearCar(); this._setHead(false); this._restoreCam(); this._on = false;
+    if (this.G?.me?.group) this.G.me.group.visible = true;
+  }
+  _restoreCam() { const C = this.G?.cam; if (C && Math.abs(C.near - .12) > 1e-4) { C.near = .12; C.updateProjectionMatrix(); } }
+  _headBones() {
+    const me = this.G?.me, out = [];
+    const b = me?.rig?.bones?.find(x => x.name === 'head'); if (b) out.push(b);
+    const av = me?._avatar?.bones?.get?.('Bip01_Head'); if (av) out.push(av);
+    return out;
+  }
+  _setHead(hidden) { for (const b of this._headBones()) b.scale.setScalar(hidden ? .001 : 1); }
+  _shellMeshes(car) {
+    const out = [];
+    for (const o of [...car.v.group.children, ...(car.v.shell?.visible === false ? [] : car.v.shell?.children || [])]) if (o.isMesh) out.push(o);
+    for (const o of car.v.real?.root.children || []) if (o.isMesh) out.push(o); // a cut-off bonnet takes its place
+    // body/art/glass/lamps: the merged shell. Wheels and fork stay.
+    return out;
+  }
+  // measured from the real car shapes; procedural vehicles have none and use their own numbers
+  _cab(car) { const R = car.v.real; return R?.on && R.root.visible !== false && CABS[R.name] || null; }
+  _drv(car) { const K = this._cab(car), d = car.spec.driver; return K ? { x: K.eye[0], y: K.eye[1] - .74, z: K.eye[2] - .12 } : d; }
+  // the front of the real bodywork, from the windscreen base forward
+  _bonnet(car, z0) {
+    const out = [], v = new THREE.Vector3();
+    for (const o of car.v.real.root.children) {
+      if (!o.isMesh || o.material?.transparent || !o.geometry.index) continue; const g = o.geometry, P = g.attributes.position, I = g.index, keep = [];
+      for (let i = 0; i < I.count; i += 3) { const a = I.getX(i), b = I.getX(i + 1), c = I.getX(i + 2); v.fromBufferAttribute(P, a); let z = v.z; v.fromBufferAttribute(P, b); z += v.z; v.fromBufferAttribute(P, c); z += v.z; if (z / 3 > z0) keep.push(a, b, c); }
+      if (!keep.length) continue; const n = new THREE.BufferGeometry(); for (const k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setIndex(keep); const m = new THREE.Mesh(n, o.material); m.userData.shared = 1; m.receiveShadow = true; out.push(m);
+    }
+    return out.length ? out : null;
+  }
+  _clearCar() {
+    if (this._car && this._shell) for (const m of this._shell) m.visible = m.userData._cv !== false;
+    this._shell = null;
+    if (this._int) {
+      const it = this._int; this._int = null;
+      it.group.parent?.remove(it.group);
+      it.group.traverse(o => {
+        o.geometry?.dispose?.(); if (o.userData.shared) return;
+        for (const m of [].concat(o.material || [])) { if (m.userData?.rt) continue; m.map?.dispose?.(); if (m.emissiveMap && m.emissiveMap !== m.map) m.emissiveMap.dispose?.(); m.dispose?.(); }
+      });
+    }
+    if (this._rt) { this._rt.dispose(); this._rt = null; }
+    this._car = null; this._pv = 0; this._ax = 0; this._lat = 0;
+  }
+  _bodyColour(car) {
+    // The shell is one merged mesh with vertex colours; average its front half to tint the fake bonnet.
+    const spec = car.spec, L = spec.length;
+    for (const o of car.v.group.children) {
+      if (!o.isMesh) continue;
+      const col = o.geometry?.attributes?.color, pos = o.geometry?.attributes?.position;
+      if (!col || !pos) continue;
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let i = 0; i < pos.count; i++) { if (pos.getZ(i) < L * .12) continue; r += col.getX(i); g += col.getY(i); b += col.getZ(i); if (++n > 4000) break; }
+      if (n > 40) { const c = new THREE.Color(r / n, g / n, b / n); if (c.getHSL({}).l > .02) return c; }
+    }
+    return new THREE.Color('#5a6068');
+  }
+  _mirrorStaticTex(st0) { const c = makeCanvas(LEAN ? 128 : 256, LEAN ? 48 : 96); paintMirrorStatic(c.getContext('2d'), c.width, c.height, st0); return canvasTex(c); }
+  _build(car) {
+    const G = this.G, id = car.id, spec = car.spec, K = this._cab(car), d = this._drv(car), style = STYLES[id] || { kind: 'car' };
+    const W = K ? K.hw * 2 : spec.width, RW = K ? K.rw * 2 : W, Hh = spec.height, L = spec.length;
+    const atlas = this._atlas ||= makeAtlas();
+    const bodyCol = this._bodyColour(car);
+    const group = new THREE.Group(); group.name = 'cockpit:' + id;
+    const plain = (c, r = .85, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, envMapIntensity: .7 });
+    const M = {
+      dash: atlasMat(atlas, 0, .95), seat: atlasMat(atlas, INDIAN.has(id) ? 5 : 1, .98), roof: atlasMat(atlas, 2, 1),
+      door: atlasMat(atlas, 7, .95), carbon: atlasMat(atlas, 3, .45, .25), wood: atlasMat(atlas, 4, .55),
+      sticker: atlasMat(atlas, 6, .6), trim: plain('#15161a', .5, .2), rubber: plain('#101114', 1),
+      metal: plain('#9aa2ad', .3, .85), pillar: plain('#a8a397', .95), body: new THREE.MeshStandardMaterial({ color: bodyCol, roughness: .32, metalness: .3, envMapIntensity: 1.1 }),
+      red: plain('#b3231b', .4), orange: plain('#e06a1e', .6), gold: plain('#c9972e', .35, .8),
+      screenOff: plain('#0a0c0f', .3, .2),
+    };
+    if (style.kind === 'lux') M.trim = M.carbon; else if (INDIAN.has(id)) M.trim = M.wood;
+    // static parts merge by material so a whole cabin is a handful of draw calls
+    const buckets = new Map(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
+    const put = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+      const gg = geo.clone(); gg.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), one));
+      if (!buckets.has(mat)) buckets.set(mat, []); buckets.get(mat).push(gg.index ? gg.toNonIndexed() : gg);
+    };
+    const box = (w, h, dep, mat, x, y, z, rx = 0, ry = 0, rz = 0, r = 0) => put(r ? new RoundedBoxGeometry(w, h, dep, 2, Math.min(r, w / 2.02, h / 2.02, dep / 2.02)) : new THREE.BoxGeometry(w, h, dep), mat, x, y, z, rx, ry, rz);
+    const cyl = (rt, rb, h, mat, x, y, z, rx = 0, ry = 0, rz = 0, seg = 14) => put(new THREE.CylinderGeometry(rt, rb, h, seg), mat, x, y, z, rx, ry, rz);
+    const sph = (r, mat, x, y, z) => put(new THREE.SphereGeometry(r, 12, 9), mat, x, y, z);
+    const finish = () => { for (const [mat, list] of buckets) { if (!list.length) continue; const merged = mergeGeometries(list, false); for (const gg of list) gg.dispose(); const m = new THREE.Mesh(merged, mat); m.receiveShadow = true; group.add(m); } buckets.clear(); };
+
+    const open2 = style.kind === 'bike', rick = style.kind === 'rick', closed = !open2 && !rick;
+    const dashDist = K ? clamp(K.cowl[1] - d.z - .3, .62, .84) : style.kind === 'truck' || style.kind === 'bus' || style.kind === 'tempo' ? .62 : style.kind === 'lux' ? .58 : .62;
+    const dashTopY = K ? Math.min(K.cowl[0], d.y + .54) : d.y + (style.kind === 'truck' || style.kind === 'bus' ? .52 : style.kind === 'lux' ? .38 : .42);
+    const floorY = clamp(d.y - .5, .16, d.y - .3);
+    const dashZ = d.z + dashDist;
+    const roofY = K ? K.top[0] - .05 : Math.max(dashTopY + .42, Math.min(Hh - .09, d.y + 1.04));
+    const wsBaseZ = K ? K.cowl[1] : dashZ + .1, wsTopZ = K ? K.top[1] : wsBaseZ - (style.kind === 'truck' || style.kind === 'bus' || style.kind === 'tempo' ? .05 : .22);
+    const wsDy = roofY - dashTopY, wsDz = wsTopZ - wsBaseZ, wsLen = Math.hypot(wsDy, wsDz), wsTilt = Math.atan2(wsDz, wsDy);
+    const slant = (w, dep, mat, a, b, rr = 0) => { const v = new THREE.Vector3().subVectors(b, a), len = v.length(), gg = rr ? new RoundedBoxGeometry(w, len, dep, 2, rr) : new THREE.BoxGeometry(w, len, dep); gg.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize())); put(gg, mat, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); };
+
+    let spin = null, barSpin = null; const wipers = []; let glassRain = null, glassFrost = null, screenMats = [], clusterTex = null, centreTex = null, wideTexs = null, laptopTex = null;
+    const scr = LEAN ? 256 : 512;
+    const screenMat = tex => { const m = new THREE.MeshStandardMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .5, roughness: .35, metalness: 0 }); screenMats.push(m); return m; };
+    const plane = (w, h, mat, x, y, z, ry = Math.PI, rx = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0, 'YXZ'); group.add(m); return m; };
+    const night0 = G.sky?.U?.night?.value || 0;
+    const useRT = !LEAN && G.set?.q === 'high' && closed;
+    let mirrorMat;
+    if (useRT) {
+      this._rt ||= new THREE.WebGLRenderTarget(192, 64); this._rt.texture.colorSpace = THREE.SRGBColorSpace;
+      mirrorMat = new THREE.MeshBasicMaterial({ map: this._rt.texture, toneMapped: false }); mirrorMat.userData.rt = 1;
+    } else {
+      const st0 = { night: night0, rain: G.sky?.w?.rain || 0, snow: SZ.sno.value };
+      const tex = this._mirrorStaticTex(st0); mirrorMat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+      this._staticMirror = { tex, canvas: tex.image };
+    }
+
+    if (open2 || rick) {
+      // open machines: floor, seat, cowl/leg shield, bars that turn with the fork, one round pod
+      if (!rick) {
+      box(spec.width * .8, .05, 1.5, M.rubber, 0, floorY, d.z + .25, 0, 0, 0, .02);
+      box(.5, .14, .46, M.seat, d.x, d.y - .16, d.z - .12, 0, 0, 0, .06);
+      box(.5, .42, .1, M.seat, d.x, d.y + .05, d.z - .38, -.18, 0, 0, .05);
+      if (id === 'bike') box(.3, .17, .48, M.body, 0, d.y + .02, d.z + .34, -.12, 0, 0, .06); // tank between knees
+      if (id !== 'scooter') box(.62, .34, .1, M.body, 0, d.y - .12, d.z + .62, -.3, 0, 0, .05); // front cowl
+      else box(.52, .58, .09, M.body, 0, d.y - .08, d.z + .56, -.28, 0, 0, .05); // leg shield
+      }
+      if (id === 'none') { // canopy roof and its rear posts; the front stays open as built
+        box(1.34, .04, 1.75, M.body, 0, 1.86, d.z - .62, .04, 0, 0, .02);
+        for (const sx of [-1, 1]) cyl(.025, .025, 1.05, M.metal, sx * .63, 1.32, d.z - 1.32, .12, 0, sx * .06);
+        box(1.2, .16, .06, M.seat, 0, d.y + .12, d.z - .52, 0, 0, 0, .04); // passenger bench hint behind
+      }
+      barSpin = new THREE.Group(); barSpin.position.set(0, d.y + .3, d.z + .5); barSpin.rotation.x = -.18; group.add(barSpin);
+      const bput = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); barSpin.add(m); return m; };
+      const barW = id === 'rickshaw' || id === 'chakdo' ? .56 : .62;
+      bput(new THREE.CylinderGeometry(.016, .016, barW, 10), M.metal, 0, 0, 0, 0, 0, Math.PI / 2);
+      bput(new THREE.CylinderGeometry(.02, .02, .5, 10), M.metal, 0, -.22, .1, .5, 0, 0);
+      for (const sx of [-1, 1]) bput(new THREE.CylinderGeometry(.021, .021, .13, 10), M.rubber, sx * (barW / 2 - .04), 0, -.01, 0, 0, Math.PI / 2);
+      bput(new THREE.BoxGeometry(.17, .015, .03), M.metal, barW * .28, -.05, .07, .3, 0, .2); // lever hint
+      const podC = makeCanvas(256, 256); clusterTex = canvasTex(podC);
+      bput(new THREE.CylinderGeometry(.075, .075, .045, 20), M.trim, 0, .07, -.03, Math.PI / 2 - .35, 0, 0);
+      const pod = bput(new THREE.CircleGeometry(.066, 24), screenMat(clusterTex), 0, .085, -.055, -.35, Math.PI, 0); pod.rotation.order = 'YXZ';
+      for (const sx of [-1, 1]) { // stalk mirrors ride with the bars
+        bput(new THREE.CylinderGeometry(.006, .006, .22, 6), M.metal, sx * .3, .12, -.02, 0, 0, sx * -.5);
+        const hm = bput(new THREE.BoxGeometry(.13, .08, .018), M.trim, sx * .36, .22, -.03);
+        const mf = bput(new THREE.PlaneGeometry(.115, .065), mirrorMat, sx * .36, .22, -.04, 0, Math.PI, 0); mf.rotation.order = 'YXZ'; hm.castShadow = false;
+      }
+      if (rick) { // fare meter box on the stem plus stickers on the inside of the cowl
+        box(.2, .13, .06, M.trim, 0, d.y + .42, d.z + .44, .4, 0, 0, .02);
+        plane(.4, .22, M.sticker, -.1, d.y + .02, d.z + .56, Math.PI, -.3);
+      }
+      this._intKind = 'open';
+    } else {
+      // ----- closed cab -----
+      const cabW = W * .94;
+      box(cabW, .05, L * .62, M.rubber, 0, floorY, d.z - .2); // floor under seats
+      box(cabW, .17, .3, M.dash, 0, dashTopY - .1, dashZ, -.1, 0, 0, .05); // dash top with binnacle shelf built in below
+      box(cabW * .98, .3, .2, M.dash, 0, dashTopY - .3, dashZ + .03, 0, 0, 0, .04);
+      box(.4, .028, .2, M.dash, d.x, dashTopY + .085, dashZ - .1, .12, 0, 0, .012); for (const sx of [-1, 1]) box(.03, .13, .18, M.dash, d.x + sx * .2, dashTopY + .03, dashZ - .1, 0, 0, 0, .012); // cluster hood
+      for (const sx of [-1, 1]) { // A-pillars, door tops and inner door panels
+        slant(.065, .09, M.pillar, new THREE.Vector3(sx * (W / 2 - .05), dashTopY - .04, wsBaseZ), new THREE.Vector3(sx * (RW / 2 - .02), roofY + .02, wsTopZ), .02);
+        if (K) { slant(.07, .1, M.pillar, new THREE.Vector3(sx * (W / 2 - .04), dashTopY - .1, d.z - .3), new THREE.Vector3(sx * (RW / 2 - .02), roofY, d.z - .42), .02); slant(.05, .06, M.pillar, new THREE.Vector3(sx * (RW / 2 - .02), roofY, wsTopZ + .02), new THREE.Vector3(sx * (RW / 2 - .02), roofY, d.z - 1.2)); }
+        box(.09, .1, 1.25, M.dash, sx * (W / 2 - .05), dashTopY - .12, d.z - .05, 0, 0, 0, .03);
+        box(.05, .55, 1.25, M.door, sx * (W / 2 - .07), dashTopY - .42, d.z - .05, 0, 0, 0, .02);
+        cyl(.014, .014, .18, M.metal, sx * (W / 2 - .16), dashTopY - .2, d.z + .32, 0, 0, Math.PI / 2);
+      }
+      if (K) { box(cabW, .03, Math.max(.05, wsBaseZ - dashZ + .06), M.dash, 0, dashTopY - .035, (wsBaseZ + dashZ) / 2 + .02); box(RW * .98, .06, .07, M.pillar, 0, roofY, wsTopZ, 0, 0, 0, .02); }
+      box(RW * .98, .035, wsTopZ - (d.z - 1.25), M.roof, 0, roofY, (wsTopZ + d.z - 1.25) / 2, 0, 0, 0, .01); // roof liner
+      for (const sx of [-1, 1]) box(.3, .015, .13, M.roof, sx * RW * .25, roofY - .035, wsTopZ - .1, .12, 0, 0); // sun visors
+      // seats: driver, passenger, rear bench (rows on buses)
+      const seat = (x, z, wide = .52) => { box(wide, .13, .5, M.seat, x, d.y - .2, z, 0, 0, 0, .06); box(wide, .55, .11, M.seat, x, d.y + .08, z - .3, -.22, 0, 0, .06); box(wide * .5, .13, .07, M.seat, x, d.y + .42, z - .4, -.22, 0, 0, .03); };
+      seat(d.x, d.z);
+      const px = Math.abs(d.x) > .05 ? -d.x : W * .22;
+      if (style.kind === 'bus') { box(.9, .16, .7, M.trim, px + (d.x < 0 ? .55 : -.55), floorY + .45, d.z + .3, 0, 0, 0, .03); seat(px, d.z); for (let i = 0; i < 3; i++) { seat(-.58, d.z - 1.3 - i * .95, .55); seat(.58, d.z - 1.3 - i * .95, .55); } }
+      else if (style.kind === 'truck' || style.kind === 'tempo') box(1.5, .16, .55, M.seat, -d.x * .3, d.y - .18, d.z - .08, 0, 0, 0, .06);
+      else { seat(px, d.z); box(1.25, .14, .5, M.seat, 0, d.y - .22, d.z - 1.05, 0, 0, 0, .06); box(1.25, .5, .1, M.seat, 0, d.y + .02, d.z - 1.32, -.2, 0, 0, .06); }
+      // centre console, gear lever, pedals
+      const cx = d.x * .45;
+      box(.26, .2, .75, M.dash, cx, floorY + .28, d.z + .05, 0, 0, 0, .04);
+      cyl(.011, .013, .17, M.metal, cx + (d.x < 0 ? .04 : -.04), d.y - .18, d.z + .3, .35, 0, 0);
+      sph(.022, M.trim, cx + (d.x < 0 ? .04 : -.04), d.y - .1, d.z + .33);
+      for (const off of [-.09, .03]) box(.09, .015, .14, M.rubber, d.x + off, floorY + .06, dashZ - .18, -.7, 0, 0);
+      // vents: hexagonal on the Huracan, plain slots elsewhere
+      const ventX = [d.x - .34, cx, -d.x * .6].filter((v, i, a) => a.indexOf(v) === i);
+      for (const vx of ventX) {
+        if (id === 'huracan') cyl(.045, .045, .03, M.trim, vx, dashTopY - .05, dashZ - .14, Math.PI / 2, 0, Math.PI / 6, 6);
+        else box(.13, .045, .03, M.trim, vx, dashTopY - .06, dashZ - .14, .2, 0, 0, .01);
+      }
+      if (id === 'huracan') cyl(.028, .028, .02, M.red, d.x + .3, dashTopY - .02, dashZ - .12, Math.PI / 2.6, 0, 0, 16); // red start cover
+      if (id === 'g63') { // passenger grab handle across the squared dash
+        cyl(.016, .016, .34, M.metal, px, dashTopY + .01, dashZ - .16, 0, 0, Math.PI / 2);
+        for (const sx of [-1, 1]) cyl(.014, .014, .07, M.metal, px + sx * .16, dashTopY - .02, dashZ - .13, .6, 0, 0);
+      }
+      if (style.kind === 'police') {
+        box(.3, .07, .24, M.trim, cx, d.y - .02, d.z + .28, 0, 0, 0, .02);
+        const lc = makeCanvas(256, 160); laptopTex = canvasTex(lc);
+        plane(.27, .17, screenMat(laptopTex), cx + (d.x < 0 ? .02 : -.02), d.y + .1, d.z + .22, Math.PI + (d.x < 0 ? -.18 : .18), -.25);
+        box(.2, .05, .12, M.trim, cx, dashTopY - .18, dashZ - .1, 0, 0, 0, .01);
+        sph(.012, M.red, cx - .05, dashTopY - .14, dashZ - .13); sph(.012, plain('#2f6fd0', .4), cx + .05, dashTopY - .14, dashZ - .13);
+      }
+      if (INDIAN.has(id)) {
+        // small idol on the dash and a marigold garland under the mirror
+        box(.09, .025, .06, M.gold, 0, dashTopY + .01, wsBaseZ - .14);
+        sph(.026, M.orange, 0, dashTopY + .055, wsBaseZ - .14); sph(.017, M.gold, 0, dashTopY + .095, wsBaseZ - .14);
+        const pts = [new THREE.Vector3(-.1, 0, 0), new THREE.Vector3(-.075, -.13, 0), new THREE.Vector3(0, -.18, -.01), new THREE.Vector3(.075, -.13, 0), new THREE.Vector3(.1, 0, 0)];
+        put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, .006, 5), M.orange, 0, roofY - .16, wsTopZ - .08);
+        for (let i = 0; i <= 10; i++) { const p = new THREE.CatmullRomCurve3(pts).getPoint(i / 10); sph(.009, i % 2 ? M.gold : plain('#c22e4a', .6), p.x, roofY - .16 + p.y, wsTopZ - .08 + p.z); }
+        if (style.kind === 'truck' || style.kind === 'tempo' || style.kind === 'bus') for (let i = -2; i <= 2; i++) { // tassels off the header rail
+          cyl(.003, .003, .13, plain(i % 2 ? '#2f9e63' : '#e2483d', .8), i * .16, roofY - .1, wsTopZ - .05, 0, 0, i * .06, 5);
+          put(new THREE.ConeGeometry(.012, .035, 8), M.gold, i * .16 + i * .004, roofY - .18, wsTopZ - .05, Math.PI, 0, 0);
+        }
+      }
+      // bonnet: a body-coloured panel from the dash base to the nose (the real shell is hidden)
+      const noseZ = L / 2 - .06, noseY = style.kind === 'bus' ? dashTopY - .55 : dashTopY - .2;
+      const bLen = Math.hypot(noseZ - wsBaseZ, noseY - dashTopY);
+      const nose = K && this._bonnet(car, wsBaseZ); if (nose) group.add(...nose); else if (!K?.flat) box(W * .84, .035, bLen, M.body, 0, (dashTopY + noseY) / 2 - .01, (noseZ + wsBaseZ) / 2, Math.atan2(-(noseY - dashTopY), noseZ - wsBaseZ), 0, 0, .01);
+      // windshield weather sheets just inside the glass
+      const mkGlass = frost => { const tex = glassSheet(frost); const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }); const mesh = new THREE.Mesh(new THREE.PlaneGeometry((W + RW) * .46, wsLen), m); mesh.position.set(0, (dashTopY + roofY) / 2, (wsBaseZ + wsTopZ) / 2 - .012); mesh.rotation.x = K ? Math.atan2(wsTopZ - wsBaseZ, wsDy) : wsTilt; mesh.renderOrder = 3; group.add(mesh); return m; };
+      glassRain = mkGlass(false); glassFrost = mkGlass(true);
+      // wipers parked along the base
+      for (const sx of [-1, 1]) {
+        const pv = new THREE.Group(); pv.position.set(sx * W * .16, dashTopY - .03, wsBaseZ + .04); pv.rotation.set(wsTilt, 0, sx * -1.42); group.add(pv);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(.012, wsLen * .55, .008), M.trim); arm.position.y = wsLen * .27; pv.add(arm);
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(wsLen * .42, .016, .01), M.rubber); blade.position.set(0, wsLen * .55, .008); pv.add(blade);
+        wipers.push({ pv, sx });
+      }
+      // steering column and wheel (spin group turns with the road wheels)
+      const wheelY = d.y + .4, wheelZ = Math.min(d.z + .62, dashZ - .24), wheelR = style.kind === 'truck' || style.kind === 'bus' ? .24 : style.kind === 'tempo' || style.kind === 'suv' ? .205 : .19;
+      cyl(.022, .022, .34, M.trim, d.x, (wheelY + dashTopY - .18) / 2, (wheelZ + dashZ) / 2, 1.05, 0, 0);
+      spin = new THREE.Group(); spin.position.set(d.x, wheelY, wheelZ); spin.rotation.x = style.kind === 'bus' || style.kind === 'truck' ? .22 : .42; group.add(spin);
+      const spinG = new THREE.Group(); spin.add(spinG); spin.userData.turn = spinG;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(wheelR, .017, 10, 30), M.trim); spinG.add(rim);
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(wheelR * 2, .032, .018), M.trim); spinG.add(spoke);
+      const spoke2 = new THREE.Mesh(new THREE.BoxGeometry(.032, wheelR * 1.05, .018), M.trim); spoke2.position.y = -wheelR * .48; spinG.add(spoke2);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(.052, .052, .05, 16), M.trim); hub.rotation.x = Math.PI / 2; spinG.add(hub);
+      const hornPad = new THREE.Mesh(new THREE.CylinderGeometry(.032, .032, .012, 16), style.kind === 'lux' ? M.carbon : M.dash); hornPad.rotation.x = Math.PI / 2; hornPad.position.z = -.03; spinG.add(hornPad);
+      // mirrors that belong to the cab
+      const mirGlass = (w, h) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mirrorMat);
+      for (const sx of [-1, 1]) {
+        box(.03, .03, .2, M.trim, sx * (W / 2 + .02), dashTopY + .1, wsBaseZ + .1, 0, 0, 0);
+        box(.17, .11, .03, M.trim, sx * (W / 2 + .09), dashTopY + .1, wsBaseZ + .12, 0, 0, 0, .015);
+        const mf = mirGlass(.15, .09); mf.position.set(sx * (W / 2 + .09), dashTopY + .1, wsBaseZ + .1); mf.rotation.set(0, Math.PI, 0, 'YXZ'); group.add(mf);
+      }
+      // interior rear-view mirror over the windshield top
+      box(.27, .075, .025, M.trim, 0, roofY - .09, wsTopZ - .05, -.12, 0, 0, .01);
+      const rm = mirGlass(.245, .055); rm.position.set(0, roofY - .09, wsTopZ - .065); rm.rotation.set(-.12, Math.PI, 0, 'YXZ'); group.add(rm);
+      // screens
+      const cScr = makeCanvas(scr, scr / 2); clusterTex = canvasTex(cScr); this._clusterCanvas = cScr;
+      const cCen = makeCanvas(scr, scr / 2); centreTex = canvasTex(cCen); this._centreCanvas = cCen;
+      if (style.wide) {
+        const wc = makeCanvas(scr, Math.round(scr * .36)); const base = canvasTex(wc); this._wideCanvas = wc; wideTexs = [];
+        const R = .95, cz = dashZ - .19 + R;
+        [-.42, 0, .42].forEach((a, i) => {
+          const tx = base.clone(); tx.needsUpdate = true; tx.repeat.set(1 / 3, 1); tx.offset.set(i / 3, 0); wideTexs.push(tx);
+          const mm = new THREE.MeshStandardMaterial({ map: tx, emissive: '#ffffff', emissiveMap: tx, emissiveIntensity: .5, roughness: .3 }); screenMats.push(mm);
+          plane(.3, .2, mm, R * Math.sin(a), dashTopY + .02, cz - R * Math.cos(a), Math.PI - a, -.12);
+        });
+      } else {
+        const cw = style.kind === 'tempo' || style.kind === 'truck' || style.kind === 'bus' ? .3 : .34;
+        plane(cw, cw / 2, screenMat(clusterTex), d.x, dashTopY + .005, dashZ - .178, Math.PI, -.2);
+        box(cw + .03, cw / 2 + .03, .025, M.trim, d.x, dashTopY + .005, dashZ - .16, -.2, 0, 0);
+        const cenW = style.kind === 'bus' ? .26 : .32;
+        plane(cenW, cenW / 2, screenMat(centreTex), 0, dashTopY - .02, dashZ - .185, Math.PI, -.25); box(cenW + .03, cenW / 2 + .03, .02, M.trim, 0, dashTopY - .02, dashZ - .165, -.25, 0, 0);
+      }
+      this._intKind = 'cab';
+    }
+    finish();
+    car.v.group.add(group);
+    this._shell = rick ? [] : this._shellMeshes(car); for (const m of this._shell) { m.userData._cv = m.visible; m.visible = false; }
+    this._int = { group, spin, barSpin, wipers, glassRain, glassFrost, screenMats, clusterTex, centreTex, wideTexs, laptopTex, style, kind: this._intKind, id };
+    this._car = car; this._fare = 25; this._dist = 0; this._scrT = 0; this._mirT = 0;
+    if (laptopTex) paintLaptop(laptopTex.image.getContext('2d'), laptopTex.image.width, laptopTex.image.height, this._state(car));
+  }
+  _state(car) {
+    const G = this.G, kmh = speedKmh(car.speed);
+    let gear = '1';
+    try { if (G.box?.name) gear = String(G.box.name); } catch { /* gearbox not built yet */ }
+    if (car.speed < -.5) gear = 'R'; else if (Math.abs(car.speed) < .4) gear = 'N';
+    let title = '';
+    try { if (G.tube?.on && G.tube.cur) title = G.tube.cur.gu || G.tube.cur.t || ''; else if (G.audio?.radio?.on) title = G.audio.radio.nameGu || G.audio.radio.name || ''; } catch { /* audio not ready */ }
+    return {
+      id: car.id, kmh, s01: speed01(car.speed, car.spec.topSpeed), topKmh: speedKmh(car.spec.topSpeed),
+      rpm: car.rpm ?? rev01(Math.abs(car.speed) / Math.max(1, car.spec.topSpeed)), gear,
+      night: G.sky?.U?.night?.value || 0, rain: G.sky?.w?.rain || 0, snow: SZ.sno.value, temp: G.sky?.w?.temp ?? 10,
+      t: G.time || 0, yaw: car.yaw, x: car.x, z: car.z, fare: this._fare,
+      brake: !!car.brake, ind: car.ind || 0, siren: !!car.siren, lux: !!car.spec.lux, heavy: /truck|bus|tempo|plow/.test(car.id),
+      lang: G.set?.lang === 'en' ? 'en' : 'gu', odo: `${Math.round(120000 + this._dist / 1000)} km`,
+      title, titleHint: title ? '' : (G.set?.lang === 'en' ? 'R: radio' : 'R · રેડિયો'),
+    };
+  }
+  _drawScreens(car) {
+    const it = this._int; if (!it) return;
+    const st = this._state(car);
+    if (it.kind === 'open') { const c = it.clusterTex.image; paintCluster(c.getContext('2d'), c.width, c.height, st); it.clusterTex.needsUpdate = true; }
+    else if (it.wideTexs) { const c = it.wideTexs[0].image; paintWide(c.getContext('2d'), c.width, c.height, st); for (const t of it.wideTexs) t.needsUpdate = true; }
+    else {
+      const a = it.clusterTex.image; paintCluster(a.getContext('2d'), a.width, a.height, st); it.clusterTex.needsUpdate = true;
+      const b = it.centreTex.image; paintCentre(b.getContext('2d'), b.width, b.height, st); it.centreTex.needsUpdate = true;
+    }
+    const glow = .45 + st.night * 1.15;
+    for (const m of it.screenMats) m.emissiveIntensity = glow;
+    if (it.glassRain) it.glassRain.opacity = clamp(st.rain * .8);
+    if (it.glassFrost) it.glassFrost.opacity = clamp(st.snow * clamp((3 - st.temp) / 10, 0, 1) * .9);
+    if (this._staticMirror && !this._rt) { const c = this._staticMirror.canvas; this._mirT -= 1; if (this._mirT <= 0) { this._mirT = 90; paintMirrorStatic(c.getContext('2d'), c.width, c.height, st); this._staticMirror.tex.needsUpdate = true; } }
+  }
+  _rearView(car) {
+    const G = this.G, it = this._int; if (!it || !this._rt || !G.r) return;
+    try {
+      this._rear ||= new THREE.PerspectiveCamera(68, 3, .1, 400);
+      const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
+      this._rear.position.copy(this._eyeW);
+      this._rear.lookAt(this._eyeW.x - fx * 10, this._eyeW.y - 1.2, this._eyeW.z - fz * 10);
+      it.group.visible = false; const pv = G.me?.group.visible; if (G.me?.group) G.me.group.visible = false;
+      for (const m of this._shell || []) m.visible = true;
+      G.r.setRenderTarget(this._rt); G.r.render(G.scene, this._rear); G.r.setRenderTarget(null);
+      for (const m of this._shell || []) m.visible = false;
+      it.group.visible = true; if (G.me?.group) G.me.group.visible = pv;
+    } catch { /* mirror falls back to whatever texture it already has */ }
+  }
+  camera(dt) {
+    const G = this.G;
+    if (!G?.cam || G.demo || G.plane?.on) { if (this._on) this.leave(); return false; }
+    if ((G.camMode || 0) !== 2) { if (this._on) this.leave(); return false; }
+    const P = G.player, C = G.cam, car = P.car || null;
+    // a face-to-face talk keeps its own shot; hand the camera back cleanly
+    if (!car && G.talk?.person && Math.hypot(G.talk.person.x - P.x, G.talk.person.z - P.z) < 9 && !G.inside) {
+      if (this._on) { this._clearCar(); this._setHead(false); this._restoreCam(); this._on = false; }
+      return false;
+    }
+    this._on = true;
+    const wantFov = C.aspect < .8 ? 68 : 72;
+    G.cp = clamp(G.cp || 0, -1.3, 1.3);
+    let handled = false;
+    if (car) handled = this._carCam(dt, P, C, car); else handled = this._footCam(dt, P, C);
+    if (handled) {
+      if (Math.abs(C.fov - wantFov) > .05) { C.fov += (wantFov - C.fov) * (1 - Math.exp(-dt * 4)); }
+      if (Math.abs(C.near - .05) > 1e-4) C.near = .05;
+      C.updateProjectionMatrix();
+      // main.js decays its shake in its own camera body, which we replaced: own it here
+      if (G.shake > 0) {
+        G.shake = Math.max(0, G.shake - dt * 1.7);
+        const s = G.shake * G.shake, t = (G.time || 0) * 34, J = G.jd || [0, 0];
+        C.position.x += (Math.sin(t) * .035 + J[0] * .16) * s; C.position.y += Math.sin(t * 1.31) * .045 * s; C.position.z += (Math.cos(t * .87) * .035 + J[1] * .16) * s;
+        C.rotateZ(Math.sin(t * .7) * .014 * s);
+      }
+      return true;
+    }
+    return false;
+  }
+  _footCam(dt, P, C) {
+    const G = this.G;
+    if (this._car) this._clearCar();
+    this._setHead(true);
+    if (G.me?.group) G.me.group.visible = true;
+    const speed = Math.hypot(P.vx || 0, P.vz || 0);
+    // turn the body to face the look once the neck would have to twist past sixty degrees
+    if (speed < .4 && !P.rag && !G.dial?.fly && !G.talk) {
+      const dd = angd(P.yaw || 0, G.cy || 0);
+      if (Math.abs(dd) > Math.PI / 3) P.yaw += dd * (1 - Math.exp(-dt * 5));
+    }
+    const stepLen = lerp(.72, 1.25, clamp((speed - 2.6) / 3.6));
+    this._ph += speed * dt / stepLen * TAU;
+    const moving = clamp(speed / 3, 0, 1);
+    const bob = moving > .02 ? Math.sin(this._ph * 2) * lerp(.012, .026, clamp((speed - 2) / 4)) : 0;
+    const breath = Math.sin((G.time || 0) * 1.6) * .004 * (1 - moving * .7);
+    const headY = clamp(G.me?.headY || 1.62, 1.3, 1.78);
+    let eyeY = (P.y || 0) + headY + bob + breath;
+    if (G.inside) eyeY = Math.min(eyeY, G.inside.h - .22);
+    const fx = Math.sin(G.cy || 0), fz = Math.cos(G.cy || 0), cp = clamp(G.cp || 0, -1.3, 1.3);
+    _eye.x = P.x + fx * .08; _eye.z = P.z + fz * .08;
+    // keep the eye out of walls and inside furniture instead of clipping through them
+    if (G.walls) { const p = { x: _eye.x, z: _eye.z }; G.walls.push(p, .25, 1.05); _eye.x = p.x; _eye.z = p.z; }
+    C.position.set(_eye.x, eyeY, _eye.z);
+    const co = Math.cos(cp);
+    _t.set(_eye.x + fx * co * 10, eyeY - Math.sin(cp) * 10, _eye.z + fz * co * 10);
+    C.lookAt(_t);
+    const sway = moving > .02 ? Math.sin(this._ph) * .012 * moving : 0;
+    C.rotateZ(sway + Math.sin((G.time || 0) * .9) * .0015);
+    G.headPos?.set(P.x, (P.y || 0) + headY, P.z);
+    return true;
+  }
+  _carCam(dt, P, C, car) {
+    const G = this.G, spec = car.spec, d = this._drv(car);
+    if (car.v.fresh) { car.v.fresh = 0; this._clearCar(); this._car = null; }
+    if (this._car !== car) { this._clearCar(); try { this._build(car); } catch (err) { console.warn('cockpit build failed', err?.message); this._car = car; this._int = null; } }
+    this._setHead(true);
+    if (G.me?.group) G.me.group.visible = true; // driveMe hides the driver in this mode; the cockpit needs the arms
+    const speed = car.speed || 0;
+    this._dist += Math.abs(speed) * dt;
+    if (car.id === 'rickshaw' || car.id === 'chakdo') this._fare += Math.abs(speed) * dt * .018;
+    // look recentres on the road 1.5 s after the last drag (G.lookT is set by the look input)
+    G.lookT = Math.max(0, (G.lookT || 0) - dt);
+    if (!G.lookT) {
+      const target = speed < -2 ? car.yaw + Math.PI : car.yaw;
+      G.cy += angd(G.cy || 0, target) * (1 - Math.exp(-dt * 2.2));
+      G.cp += (.14 - (G.cp || 0)) * (1 - Math.exp(-dt * 1.6));
+    }
+    const accel = dt > 0 ? clamp((speed - this._pv) / dt, -9, 9) : 0; this._pv = speed;
+    this._ax += (accel - this._ax) * (1 - Math.exp(-dt * 6));
+    const lat = clamp((car.yr || 0) * speed, -6, 6); this._lat += (lat - this._lat) * (1 - Math.exp(-dt * 6));
+    const localX = d.x + clamp(-this._lat * .005, -.035, .035);
+    const localZ = d.z + .12 + clamp(-this._ax * .004, -.03, .035);
+    const vib = Math.sin((G.time || 0) * 27) * .0016 * clamp(Math.abs(speed) / 12, 0, 1);
+    const eyeY = d.y + .74 + vib + clamp(-this._ax * .002, -.015, .02);
+    const sn = Math.sin(car.yaw), cs = Math.cos(car.yaw);
+    const ex = car.x + localX * cs + localZ * sn, ez = car.z - localX * sn + localZ * cs;
+    C.position.set(ex, eyeY + (car.y || 0), ez);
+    this._eyeW.copy(C.position);
+    const cp = clamp(G.cp || 0, -1.3, 1.3), fx = Math.sin(G.cy || 0), fz = Math.cos(G.cy || 0), co = Math.cos(cp);
+    _t.set(ex + fx * co * 10, C.position.y - Math.sin(cp) * 10, ez + fz * co * 10);
+    C.lookAt(_t);
+    C.rotateZ(clamp(-this._lat * .008, -.04, .04));
+    G.headPos?.set(ex, C.position.y, ez);
+    const it = this._int;
+    if (it) {
+      if (it.spin?.userData?.turn) it.spin.userData.turn.rotation.z = -wheelAngle(car.steer || 0, spec.twoWheeler ? .5 : .62);
+      if (it.barSpin) it.barSpin.rotation.y = (car.steer || 0) * 1.15;
+      const rain = G.sky?.w?.rain || 0;
+      for (const w of it.wipers || []) {
+        if (rain > .08) { const s = (Math.sin((G.time || 0) * 5.2 - Math.PI / 2) + 1) / 2; w.pv.rotation.z = lerp(w.sx * -1.42, w.sx * .22, s); }
+        else w.pv.rotation.z = w.sx * -1.42;
+      }
+      if ((this._scrT -= dt) <= 0) { this._scrT = 1 / 15; this._drawScreens(car); }
+      if (this._rt && ++this._fr % 4 === 0) this._rearView(car);
+    }
+    return true;
+  }
+}

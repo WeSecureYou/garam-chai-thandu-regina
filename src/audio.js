@@ -1,14 +1,18 @@
 import { LEAN } from './lean.js';
 import { Exhaust, SOUNDS } from './exhaust.js';
+import { SZ } from './season.js';
 // Garam Chai, Thandu Regina — fully synthesised WebAudio soundscape.
 // Everything here is generated live: no samples, no network, no known tunes.
 // All melodies / rhythms are original generative patterns.
 
-export const HORN_IDS = ['rickshaw', 'car', 'truck', 'bus', 'scooter', 'police'];
+// a horn can be asked for by vehicle model or by the older horn family name
+const HORN_KIND = { rickshaw: 'rickshaw', car: 'car', hatch: 'car', sedan: 'car', suv: 'car', scooter: 'scooter', bike: 'scooter', chakdo: 'tempo', tempo: 'tempo', truck: 'truck', plow: 'plow', bus: 'bus', citybus: 'bus', police: 'police', m5: 'lux', gt63: 'lux', rs6: 'lux', g63: 'g63', p911: 'sport', huracan: 'sport' };
+export const HORN_IDS = Object.keys(HORN_KIND);
 export const ENGINE_IDS = ['rickshaw', 'scooter', 'bike', 'car', 'truck', 'bus'];
 export const SFX_NAMES = ['nos',
   'step_snow', 'step_soft', 'thunder', 'step_floor', 'door', 'crash', 'punch', 'coin', 'chai_pour', 'slurp', 'munch', 'sizzle', 'skid', 'splash',
   'siren_start', 'siren_stop', 'phone', 'mission_pass', 'mission_fail', 'bell',
+  'step_concrete', 'step_grass', 'step_tile', 'step_wood', 'door_heavy', 'door_truck', 'door_bus', 'door_rick', 'thump', 'tick',
 ];
 
 /* ------------------------------------------------------------------ utils */
@@ -130,11 +134,11 @@ function buildMaster(ctx, outGain = 0.85) {
   shaper.curve = softCurve(1.35, 0.95); shaper.oversample = '2x';
   const out = gn(ctx, outGain);
   // Everything but speech goes through `bed`, so the whole city can step back while somebody talks.
-  const bed = gn(ctx, 1), voice = gn(ctx, 1), clear = bq(ctx, 'highpass', 110, 0.7), vc = ctx.createDynamicsCompressor();
+  const world = gn(ctx, 1), cab = bq(ctx, 'lowpass', 20000, 0.5), bed = gn(ctx, 1), voice = gn(ctx, 1), clear = bq(ctx, 'highpass', 110, 0.7), vc = ctx.createDynamicsCompressor();
   vc.threshold.value = -20; vc.ratio.value = 3; vc.attack.value = 0.005; vc.release.value = 0.15;
-  bed.connect(input); voice.connect(clear); clear.connect(vc); vc.connect(out);
+  world.connect(cab); cab.connect(bed); bed.connect(input); voice.connect(clear); clear.connect(vc); vc.connect(out);
   input.connect(comp); comp.connect(lim); lim.connect(shaper); shaper.connect(out);
-  return { input: bed, bed, voice, comp, lim, shaper, out };
+  return { input: world, cab, bed, voice, comp, lim, shaper, out };
 }
 
 /* ------------------------------------------------------------- percussion */
@@ -444,7 +448,6 @@ function vCrackle(kit, dest, t, vel = 0.05) {
 
 /* ------------------------------------------------------------------ horns */
 
-const HORN_DUR = { rickshaw: 0.42, car: 0.32, truck: 1.25, bus: 0.9, scooter: 0.34, police: 0.5 };
 
 const curveCache = new Map();
 function getDriveCurve(k) {
@@ -475,9 +478,11 @@ function hornReed(ctx, v, out, t, dur, freqs, opt = {}) {
   for (const f of freqs) {
     const o = reg(v, osc(ctx, f.type || 'sawtooth', f.f));
     o.detune.value = f.det || 0;
+    if (opt.dop) { o.detune.setValueAtTime((f.det || 0) + opt.dop[0], t); o.detune.linearRampToValueAtTime((f.det || 0) + opt.dop[1], t + dur); }
     o.frequency.setValueAtTime(f.f * 0.965, t);
     o.frequency.exponentialRampToValueAtTime(f.f, t + Math.min(0.045, dur * 0.4));
-    if (dur > 0.24) {
+    if (f.to) o.frequency.exponentialRampToValueAtTime(f.to, t + dur);
+    else if (dur > 0.24) {
       o.frequency.setValueAtTime(f.f, t + dur - 0.06);
       o.frequency.exponentialRampToValueAtTime(f.f * 0.972, t + dur);
     }
@@ -501,90 +506,59 @@ function hornAir(kit, v, out, t, { peak = 0.14, dur = 0.075, f = 2600, q = 0.8 }
   src(v, ns, t, t + dur + 0.03, kit.rand() * 1.5);
 }
 
-function hornRickshaw(ctx, v, out, t, dur) {
-  const d = dur || HORN_DUR.rickshaw;
-  const peeps = d < 0.28 ? [[0, d * 0.88]] : [[0, d * 0.36], [d * 0.5, d * 0.36]];
-  for (const [dt, len] of peeps) {
-    hornReed(ctx, v, out, t + dt, Math.max(0.06, len), [
-      { f: 592, type: 'sawtooth', gain: 0.68 }, { f: 598, type: 'square', gain: 0.42, det: 8 },
-    ], { drive: 3.6, bp: 1500, q: 0.9, hp: 480, peak: 0.36, attack: 0.009, release: 0.028 });
-  }
+/* Horn plans are plain data (times in seconds, pitches in Hz) so they can be checked without a sound card. */
+// Five trumpets, five highway-style tunes of our own: [pipe, seconds]
+export const TRUCK_PIPES = [370, 415, 494, 554, 622];
+export const TRUCK_TUNES = [
+  [[0, .14], [2, .14], [4, .14], [2, .14], [3, .28], [1, .14], [0, .4]],
+  [[4, .16], [4, .1], [3, .16], [2, .16], [3, .1], [4, .56]],
+  [[0, .1], [1, .1], [2, .1], [3, .1], [4, .3], [3, .1], [4, .1], [3, .1], [2, .45]],
+  [[2, .22], [4, .22], [1, .22], [3, .22], [0, .22], [2, .22], [4, .5]],
+  [[3, .12], [1, .12], [3, .12], [1, .12], [4, .24], [2, .12], [0, .12], [2, .12], [4, .24], [3, .66]],
+];
+const TONES = {
+  car: { f: [420, 500], len: .34, held: 1, tone: { drive: 2.4, bp: 1150, q: .7, hp: 240, peak: .36, attack: .014, release: .045 } },
+  lux: { f: [400, 505, 802], len: .38, held: 1, tone: { drive: 2.2, bp: 1000, q: .55, hp: 200, lp: 5200, peak: .4, attack: .016, release: .06 } },
+  sport: { f: [500, 626, 1000], len: .34, held: 1, tone: { drive: 3, bp: 1600, q: .8, hp: 380, peak: .34, attack: .01, release: .04 } },
+  g63: { f: [300, 375], len: .42, held: 1, tone: { drive: 2.8, bp: 820, q: .6, hp: 150, lp: 3800, peak: .42, attack: .02, release: .08 } },
+  plow: { f: [146.8, 185, 220], len: 1.1, held: 1, tone: { drive: 3.6, bp: 640, q: .5, hp: 100, lp: 2400, peak: .44, attack: .05, release: .16 } },
+  scooter: { f: [400, 404], len: .3, held: 1, tone: { drive: 4.5, bp: 2100, q: 1.3, hp: 650, peak: .26, attack: .006, release: .02 } },
+  tempo: { f: [520, 541], len: .14, twice: .2, tone: { drive: 3.4, bp: 1500, q: 2, hp: 500, peak: .34, attack: .008, release: .025 } },
+  rickshaw: { f: [232, 236], len: .16, tone: { drive: 2, bp: 620, q: 1.4, hp: 180, lp: 1800, peak: .4, attack: .045, release: .06 } },
+  bus: { f: [185, 233], len: .18, held: 1, tone: { drive: 4, bp: 760, q: .6, hp: 130, lp: 2600, peak: .42, attack: .03, release: .07 } },
+  police: { f: [277, 349, 415], len: .45, tone: { drive: 3, bp: 900, q: .55, hp: 200, peak: .4, attack: .03, release: .08 } },
+  truck: { f: [370, 494], tone: { drive: 2.3, bp: 1150, q: .55, hp: 220, peak: .34, attack: .018, release: .03 } },
+};
+export const TRAIN_CHORD = [311, 370, 415, 494, 622];
+export const TRAIN_PATTERN = [[0, 1.4], [1.75, 1.4], [3.45, .45], [4.2, 2.4]]; // long long short long
+export function hornPlan(id, seed = 0, dur = 0) {
+  const kind = HORN_KIND[id] || 'car', T = TONES[kind], notes = [], add = (at, len, f, to) => notes.push({ at, len, f, to });
+  let air = 0, held = !!T.held;
+  if (kind === 'truck') {
+    air = 1;
+    if (dur > 0 && dur < .4) add(0, Math.max(.16, dur), T.f);
+    else { let at = .03; const tune = TRUCK_TUNES[Math.abs(Math.floor(seed)) % TRUCK_TUNES.length]; tune.forEach(([p, len], i) => { const f = TRUCK_PIPES[p]; add(at, len, i === tune.length - 1 ? [f, TRUCK_PIPES[(p + 2) % 5]] : [f]); at += len; }); }
+  } else if (kind === 'bus') {
+    air = 1;
+    if (dur > .7) { add(0, dur * .45, [277, 349]); add(dur * .47, dur * .53, [220, 277]); } else { add(0, T.len, T.f); add(.27, T.len + .04, T.f); }
+  } else if (kind === 'police') { air = 1; add(0, T.len, T.f); for (let i = 0; i < 4; i++) add(.52 + i * .19, .17, [650], 1500); }
+  else if (kind === 'rickshaw') { add(0, T.len, T.f); add(.26, .14, [852, 858]); }
+  else { const len = clamp(dur || T.len, .08, 3); if (T.twice) { add(0, T.len, T.f); add(T.twice, T.len, T.f); } else add(0, len, T.f); }
+  return { kind, notes, air, held, tone: T.tone, length: Math.max(...notes.map(n => n.at + n.len)) };
 }
-function hornScooter(ctx, v, out, t, dur) {
-  const d = dur || HORN_DUR.scooter;
-  const peeps = d < 0.24 ? [[0, d * 0.88]] : [[0, d * 0.3], [d * 0.47, d * 0.3]];
-  for (const [dt, len] of peeps) {
-    hornReed(ctx, v, out, t + dt, Math.max(0.05, len), [
-      { f: 835, type: 'sawtooth', gain: 0.5 }, { f: 840, type: 'triangle', gain: 0.6, det: -5 },
-    ], { drive: 2.5, bp: 2400, q: 1.25, hp: 700, peak: 0.3, attack: 0.008, release: 0.025 });
-  }
-}
-function hornCar(ctx, v, out, t, dur) {
-  const d = dur || HORN_DUR.car;
-  const beeps = d < 0.62 ? [[0, d * 0.96]] : [[0, d * 0.4], [d * 0.5, d * 0.42]];
-  for (const [dt, len] of beeps) {
-    hornReed(ctx, v, out, t + dt, Math.max(0.08, len), [
-      { f: 418, type: 'sawtooth', gain: 0.6 }, { f: 506, type: 'sawtooth', gain: 0.52, det: 6 },
-      { f: 836, type: 'square', gain: 0.16 },
-    ], { drive: 2.7, bp: 1150, q: 0.7, hp: 240, peak: 0.37, attack: 0.014, release: 0.04 });
-  }
-}
-// Original multi-tone air-horn phrase: rising triad then stepping back down.
-const TRUCK_PHRASE = [[0, 1], [4, 0.8], [7, 1.1], [5, 0.8], [2, 0.8], [0, 2.2]];
-function hornTruck(ctx, v, out, t, dur, kit) {
-  const d = dur || HORN_DUR.truck;
-  const base = 293.66; // D4
-  const play = (f, start, len) => hornReed(ctx, v, out, start, len, [
-    { f, type: 'sawtooth', gain: 0.52 }, { f: f * 1.26, type: 'sawtooth', gain: 0.38, det: 5 },
-    { f: f * 1.5, type: 'sawtooth', gain: 0.4, det: -4 },
-  ], { drive: 2.25, bp: 1050, q: 0.6, hp: 180, peak: 0.32, attack: 0.014, release: 0.03 });
-  if (d < 0.3) hornAir(kit, v, out, t, { peak: 0.12, dur: 0.08, f: 2800 });
-  if (d < 0.45) { play(base, t, Math.max(0.1, d * 0.94)); return; }
-  const sum = TRUCK_PHRASE.reduce((a, p) => a + p[1], 0);
-  const usable = d * 0.9, unit = usable / sum;
-  let at = t;
-  for (const [s, w] of TRUCK_PHRASE) {
-    const len = w * unit;
-    play(semis(base, s), at, Math.max(0.07, len));
-    at += len;
-  }
-}
-function hornBus(kit, v, out, t, dur) {
-  const { ctx } = kit;
-  const d = dur || HORN_DUR.bus;
-  const len = Math.max(0.1, d * 0.94);
-  hornReed(ctx, v, out, t, len, [
-    { f: 174.61, type: 'sawtooth', gain: 0.62 }, { f: 220, type: 'sawtooth', gain: 0.5, det: 5 },
-    { f: 261.63, type: 'square', gain: 0.3, det: -6 },
-  ], { drive: 4.0, bp: 760, q: 0.6, hp: 130, lp: 2600, peak: 0.42, attack: 0.03, release: 0.11 });
-  const ns = reg(v, noiseSrc(kit)), lp = reg(v, bq(ctx, 'lowpass', 900, 0.8)), g = reg(v, gn(ctx, 0));
-  perc(g.gain, t, 0.2, 0.012, 0.11);
-  ns.connect(lp); lp.connect(g); g.connect(out);
-  src(v, ns, t, t + 0.16, kit.rand() * 1.5);
-}
-function hornPolice(ctx, v, out, t, dur) {
-  const d = dur || HORN_DUR.police;
-  const tones = d < 0.3 ? [[698.46, 0, d * 0.92]] : [
-    [698.46, 0, d / 3 * 0.86], [523.25, d / 3, d / 3 * 0.86], [698.46, d * 2 / 3, d / 3 * 0.86],
-  ];
-  for (const [f, dt, len] of tones) {
-    hornReed(ctx, v, out, t + dt, Math.max(0.07, len), [
-      { f, type: 'sawtooth', gain: 0.55 }, { f: f * 2, type: 'square', gain: 0.25, det: 5 },
-    ], { drive: 3.1, bp: 1750, q: 0.95, hp: 500, peak: 0.33, attack: 0.01, release: 0.03 });
-  }
-}
+// how far a moving source is shifted, in cents; positive speed means drawing away
+export const dopplerCents = away => 1200 * Math.log2(343 / (343 + clamp(away, -80, 80)));
+export const airCutoff = d => clamp(16000 / (1 + d / 30), 1200, 16000);
 
-function scheduleHorn(kit, out, t, id, dur) {
-  const { ctx } = kit;
-  const v = V();
-  const d = typeof dur === 'number' && isFinite(dur) && dur > 0.02 ? clamp(dur, 0.05, 6) : 0;
-  switch (id) {
-    case 'rickshaw': hornRickshaw(ctx, v, out, t, d); break;
-    case 'scooter': hornScooter(ctx, v, out, t, d); break;
-    case 'truck': hornTruck(ctx, v, out, t, d, kit); break;
-    case 'bus': hornBus(kit, v, out, t, d); break;
-    case 'police': hornPolice(ctx, v, out, t, d); break;
-    case 'car': default: hornCar(ctx, v, out, t, d); break;
+function scheduleHorn(kit, out, t, id, dur, seed = 0, dop = null) {
+  const { ctx } = kit, v = V(), P = hornPlan(id, seed, typeof dur === 'number' && isFinite(dur) && dur > 0.02 ? clamp(dur, 0.05, 6) : 0);
+  const at = d => dop ? dop[0] + (dop[1] - dop[0]) * d : 0;
+  for (const n of P.notes) {
+    const freqs = []; for (const f of n.f) { const g = .62 / Math.sqrt(n.f.length); freqs.push({ f, to: n.to, type: P.kind === 'scooter' || P.kind === 'tempo' ? 'square' : 'sawtooth', gain: g }, { f: f * 1.006, to: n.to && n.to * 1.006, type: 'sawtooth', gain: g * .6, det: -4 }); }
+    hornReed(ctx, v, out, t + n.at, n.len, freqs, { ...P.tone, dop: dop && [at(n.at / P.length), at((n.at + n.len) / P.length)] });
+  }
+  if (P.air) { // the valve snaps open, air hisses into the trumpets, and it snaps shut
+    hornAir(kit, v, out, t, { peak: .13, dur: .09, f: 2900 }); hornAir(kit, v, out, t, { peak: .2, dur: .008, f: 5200, q: 2 }); hornAir(kit, v, out, t + P.length, { peak: .1, dur: .012, f: 4200, q: 2 });
   }
   return v;
 }
@@ -615,6 +589,16 @@ function scheduleSfx(kit, out, t, name) {
     return o;
   };
   switch (name) {
+    case 'step_concrete': noise('lowpass', 900 + kit.rand() * 200, .7, .2, .003, .05); noise('bandpass', 3100, 1, .07, .002, .03); break;
+    case 'step_grass': noise('bandpass', 1500 + kit.rand() * 900, .5, .09, .02, .11); noise('lowpass', 300, .7, .14, .008, .08); break;
+    case 'step_tile': noise('highpass', 2400, .7, .11, .001, .025); noise('bandpass', 760 + kit.rand() * 90, 4, .2, .002, .06); break;
+    case 'step_wood': noise('bandpass', 210 + kit.rand() * 50, 5, .5, .003, .09); noise('lowpass', 1200, .7, .08, .002, .03); break;
+    case 'thump': noise('lowpass', 120, 1, .5, .006, .14); noise('bandpass', 640, 2, .07, .004, .08); break;
+    case 'tick': noise('bandpass', 3300, 3, .14, .001, .012); noise('bandpass', 1400, 4, .08, .001, .016); break;
+    case 'door_heavy': noise('lowpass', 210, 1.2, .6, .004, .2); noise('lowpass', 800, .8, .2, .003, .07); noise('bandpass', 1900, 2, .1, .001, .02); break;
+    case 'door_truck': noise('lowpass', 320, 1, .55, .003, .16); noise('bandpass', 880, 9, .4, .002, .28); noise('bandpass', 2400, 3, .14, .001, .03); break;
+    case 'door_bus': noise('highpass', 2500, .7, .16, .03, .5); noise('lowpass', 260, 1, .35, .01, .2); break;
+    case 'door_rick': noise('bandpass', 1300, 6, .3, .002, .07); noise('bandpass', 2100, 7, .2, .001, .1); noise('lowpass', 500, .8, .18, .003, .05); break;
     case 'step_floor': {
       const ns = reg(v, noiseSrc(kit)); ns.playbackRate.value = 0.5 + kit.rand() * 0.15;
       const lp = reg(v, bq(ctx, 'lowpass', 420 + kit.rand() * 160, 0.7)), g = reg(v, gn(ctx, 0));
@@ -1139,8 +1123,8 @@ export class GameAudio {
           this.ctx = ctx;
           this._buildAmbience();
           this._radioBus = gn(ctx, 0); this._radioTone = bq(ctx, 'lowpass', 16000, 0.7);
-          this._radioVol = gn(ctx, this.radioLevel ?? 0.8); this._scoreVol = gn(ctx, this.scoreLevel ?? 0.7); this._radioBus.connect(this._radioTone); this._radioTone.connect(this._radioVol); this._radioVol.connect(this.master.input);
-          this._scoreBus = gn(ctx, 0); this._scoreBus.connect(this._scoreVol); this._scoreVol.connect(this.master.input);
+          this._radioVol = gn(ctx, this.radioLevel ?? 0.8); this._scoreVol = gn(ctx, this.scoreLevel ?? 0.7); this._radioBus.connect(this._radioTone); this._radioTone.connect(this._radioVol); this._radioVol.connect(this.master.bed);
+          this._scoreBus = gn(ctx, 0); this._scoreBus.connect(this._scoreVol); this._scoreVol.connect(this.master.bed);
           this._unlocked = true;
         } catch (err) {
           try { ctx.close(); } catch (_) {}
@@ -1197,7 +1181,8 @@ export class GameAudio {
   duck(on) { this._ducked = on; this.setLevels(this.radioLevel ?? 0.8, this.scoreLevel ?? 0.7); }
 
   setListener(x, z, yaw = 0) {
-    const l = this._listener;
+    const l = this._listener, t = performance.now() / 1000, dt = t - (l.t || 0);
+    if (dt > .05) { if (dt < .5 && isFinite(x) && isFinite(z)) { l.vx = clamp((x - l.px) / dt, -90, 90); l.vz = clamp((z - l.pz) / dt, -90, 90); } else l.vx = l.vz = 0; l.t = t; l.px = x; l.pz = z; }
     if (typeof x === 'number' && isFinite(x)) l.x = x;
     if (typeof z === 'number' && isFinite(z)) l.z = z;
     if (typeof yaw === 'number' && isFinite(yaw)) l.yaw = yaw;
@@ -1248,18 +1233,123 @@ export class GameAudio {
   horn(id, opts = {}, dur) {
     if (!this.ready) return;
     try {
-      const hid = HORN_IDS.includes(id) ? id : 'car';
-      const o = opts && typeof opts === 'object' ? opts : {};
-      const sp = this._spatial(o.x, o.z);
+      const o = opts && typeof opts === 'object' ? opts : {}, sp = this._spatial(o.x, o.z);
       if (sp.gain < 0.0005) return;
-      const ctx = this.ctx, now = ctx.currentTime + 0.006;
-      const bus = gn(ctx, sp.gain), pan = ctx.createStereoPanner();
+      const ctx = this.ctx, now = ctx.currentTime + 0.006, l = this._listener, own = sp.dist < 2.5 || o.held;
+      // drivers round you take turns: never more than two at once within earshot
+      const busy = this._honks = (this._honks || []).filter(e => e > now);
+      if (!own && sp.dist < 60 && busy.length >= 2) return;
+      const bus = gn(ctx, sp.gain), lp = bq(ctx, 'lowpass', airCutoff(sp.dist), 0.6), pan = ctx.createStereoPanner(), extra = [bus, lp, pan];
       pan.pan.value = sp.pan;
-      bus.connect(pan); pan.connect(this.master.input);
-      const voice = scheduleHorn(this._kit, bus, now, hid, dur);
-      voice.nodes.push(bus, pan);
+      bus.connect(lp); lp.connect(pan); pan.connect(this.master.input);
+      const seed = num(o.seed, 0), P = hornPlan(id, seed, dur);
+      if (o.held && P.held) return this._heldHorn(P, bus, extra);
+      // tall buildings downtown throw the sound back
+      const echo = !own && sp.dist > 8 && Math.hypot(o.x, o.z) < 650;
+      if (echo) { const d = ctx.createDelay(.5), eg = gn(ctx, .24), el = bq(ctx, 'lowpass', 1700, .6); d.delayTime.value = .11 + (sp.dist % 17) / 140; lp.connect(d); d.connect(el); el.connect(eg); eg.connect(pan); extra.push(d, eg, el); }
+      let dop = null; const vx = num(o.vx, 0), vz = num(o.vz, 0);
+      if (sp.dist > 2.5 && (vx || vz || l.vx || l.vz)) { const away = k => { const dx = o.x - l.x + (vx - (l.vx || 0)) * k, dz = o.z - l.z + (vz - (l.vz || 0)) * k, d = Math.hypot(dx, dz) || 1; return ((vx - (l.vx || 0)) * dx + (vz - (l.vz || 0)) * dz) / d; }; dop = [dopplerCents(away(0)), dopplerCents(away(P.length))]; }
+      const voice = scheduleHorn(this._kit, bus, now, id, dur, seed, dop);
+      voice.nodes.push(...extra);
+      if (echo) { voice.end += .4; voice.lastSrc = null; }
+      if (!own && sp.dist < 60) busy.push(voice.end);
       this._armVoice(voice);
     } catch (_) {}
+  }
+
+  // electric and pressure horns sound for as long as the button stays down
+  _heldHorn(P, bus, extra) {
+    const ctx = this.ctx, now = ctx.currentTime + .006, T = P.tone, v = V(), g = gn(ctx, 0), sh = ctx.createWaveShaper(), bp = bq(ctx, 'bandpass', T.bp, T.q), hp = bq(ctx, 'highpass', T.hp, .7);
+    sh.curve = getDriveCurve(T.drive); sh.connect(bp); bp.connect(hp); hp.connect(g); g.connect(bus);
+    for (const f of P.notes[0].f) for (const [m, k] of [[1, .6], [1.006, .35]]) { const o = osc(ctx, 'sawtooth', f * m), og = gn(ctx, k / Math.sqrt(P.notes[0].f.length)); o.connect(og); og.connect(sh); o.start(now); v.sources.push(o); v.nodes.push(og); }
+    g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(T.peak, now + T.attack);
+    v.nodes.push(g, sh, bp, hp, ...extra);
+    let off = false; const stop = () => { if (off) return; off = true; clearTimeout(fuse); globalThis.removeEventListener?.('keyup', up); globalThis.removeEventListener?.('blur', stop); for (const n of ['pointerup', 'pointercancel']) globalThis.removeEventListener?.(n, lift, true); if (!this.ready) return; const t = Math.max(ctx.currentTime, now + .16); g.gain.setValueAtTime(T.peak, t); g.gain.linearRampToValueAtTime(0, t + T.release); for (const o of v.sources) o.stop(t + T.release + .02); v.end = t + T.release + .02; v.lastSrc = v.sources[0]; this._armVoice(v); };
+    // the touch button sends no key event, so its own release counts too
+    const up = e => { if (e.code === 'KeyH') stop(); }, lift = e => { if (e.target?.closest?.('[data-k=KeyH]')) stop(); }, fuse = setTimeout(stop, 8000);
+    globalThis.addEventListener?.('keyup', up); globalThis.addEventListener?.('blur', stop); for (const n of ['pointerup', 'pointercancel']) globalThis.addEventListener?.(n, lift, true);
+    return { stop };
+  }
+
+  // a long way off, a train is still loud; it only loses its edge
+  _far(x, z, ref, max) { const sp = this._spatial(x, z), d = sp.dist; return { pan: sp.pan, dist: d, gain: d > max ? 0 : Math.min(1, (max - d) / (max * .25)) / (1 + Math.pow(d / ref, 1.2)) }; }
+  _chain(...n) { for (let i = 1; i < n.length; i++) n[i - 1].connect(n[i]); return n; }
+
+  trainHorn(pos = {}) {
+    if (!this.ready || this.ctx.currentTime < (this._trainUntil || 0)) return;
+    const sp = this._far(pos.x, pos.z, 90, 900); if (sp.gain <= 0) return;
+    const ctx = this.ctx, now = ctx.currentTime + .02, v = V(), [bus, lp, pan] = this._chain(gn(ctx, sp.gain), bq(ctx, 'lowpass', airCutoff(sp.dist / 4), .6), ctx.createStereoPanner(), this.master.input);
+    pan.pan.value = sp.pan;
+    for (const [at, len] of TRAIN_PATTERN) hornReed(ctx, v, bus, now + at, len, TRAIN_CHORD.map((f, i) => ({ f, type: 'sawtooth', gain: .28, det: (i - 2) * 3 })), { drive: 2, bp: 850, q: .4, hp: 200, peak: .5, attack: .09, release: .18 });
+    v.nodes.push(bus, lp, pan); this._trainUntil = v.end; this._armVoice(v);
+  }
+
+  crossingBell(pos = {}, on = true) {
+    const B = this._bells ||= new Map(), k = Math.round(pos.x / 5) + ',' + Math.round(pos.z / 5);
+    if (!on) { B.delete(k); return; }
+    B.set(k, { x: pos.x, z: pos.z, until: performance.now() + 90000 });
+    this._bellTimer ||= setInterval(() => {
+      let best = null, bg = 0; for (const [key, b] of B) { if (performance.now() > b.until) { B.delete(key); continue; } const sp = this._far(b.x, b.z, 30, 250); if (sp.gain > bg) { bg = sp.gain; best = sp; } }
+      if (!B.size) { clearInterval(this._bellTimer); this._bellTimer = 0; return; }
+      if (!best || !this.ready) return;
+      const ctx = this.ctx, t = ctx.currentTime + .01, v = V(), [bus, pan] = this._chain(gn(ctx, best.gain), ctx.createStereoPanner(), this.master.input); pan.pan.value = best.pan;
+      for (const [f, peak, dec] of [[1046, .2, .34], [1580, .1, .22], [2240, .07, .16]]) { const o = reg(v, osc(ctx, 'sine', f)), g = reg(v, gn(ctx, 0)); perc(g.gain, t, peak, .003, dec); o.connect(g); g.connect(bus); src(v, o, t, t + dec + .03); }
+      v.nodes.push(bus, pan); this._armVoice(v);
+    }, 420);
+  }
+
+  // sustained machines: noise and tone beds whose loudness follows where they are
+  _sustain(build) {
+    const ctx = this.ctx, out = gn(ctx, 0), pan = ctx.createStereoPanner(), srcs = [], nodes = [out, pan]; out.connect(pan); pan.connect(this.master.input);
+    const add = n => (nodes.push(n), n), noise = (buf, type, f, q) => { const s = ctx.createBufferSource(), b = add(bq(ctx, type, f, q)), g = add(gn(ctx, 0)); s.buffer = buf; s.loop = true; s.connect(b); b.connect(g); g.connect(out); s.start(); srcs.push(s); return { f: b.frequency, g: g.gain }; }, tone = (type, f) => { const o = osc(ctx, type, f), g = add(gn(ctx, 0)); o.connect(g); g.connect(out); o.start(); srcs.push(o); return { f: o.frequency, g: g.gain, o }; };
+    const extra = build({ noise, tone, add, out, srcs });
+    return { out, pan, extra, stop: () => { out.gain.setTargetAtTime(0, ctx.currentTime, .1); setTimeout(() => { for (const s of srcs) { try { s.stop(); } catch (_) {} s.disconnect(); } for (const n of nodes) n.disconnect(); }, 600); } };
+  }
+
+  _plane(build, shape) {
+    let b = null, dead = false;
+    return {
+      set: p => { if (dead || !this.ready) return; b ||= this._sustain(build); const now = this.ctx.currentTime, x = num(p.x, this._listener.x), z = num(p.z, this._listener.z), sp = this._spatial(x, z), d = Math.hypot(sp.dist, num(p.y, 0)); b.pan.pan.setTargetAtTime(sp.pan, now, .1); b.out.gain.setTargetAtTime(d > 1500 ? 0 : 1 / (1 + Math.pow(d / 70, 1.25)), now, .1); shape(b.extra, clamp(num(p.rpm ?? p.rpm0to1, 0), 0, 1), clamp(num(p.throttle, 0), 0, 1), now); },
+      stop: () => { dead = true; b?.stop(); b = null; },
+    };
+  }
+  jetEngine() {
+    return this._plane(({ noise, tone }) => ({ roar: noise(this._brown, 'lowpass', 400, .7), rush: noise(this._noise, 'bandpass', 1500, .6), a: tone('sine', 1200), c: tone('sine', 1900) }),
+      (e, r, th, t) => { const st = (p, v) => p.setTargetAtTime(v, t, .25); st(e.a.f, 900 + 3100 * r); st(e.c.f, 1360 + 4200 * r); st(e.a.g, .02 + .03 * r); st(e.c.g, .008 + .018 * r); st(e.roar.f, 180 + 900 * th); st(e.roar.g, .12 + .5 * th); st(e.rush.f, 900 + 2000 * r); st(e.rush.g, .03 + .12 * th); });
+  }
+  propEngine() {
+    return this._plane(({ noise, tone, add, srcs }) => { const a = tone('sawtooth', 40), c = tone('square', 80), wash = noise(this._brown, 'lowpass', 500, .7), lfo = osc(this.ctx, 'sine', 20), depth = add(gn(this.ctx, .08)); lfo.connect(depth); depth.connect(wash.g); lfo.start(); srcs.push(lfo); return { a, c, wash, lfo: lfo.frequency }; },
+      (e, r, th, t) => { const st = (p, v) => p.setTargetAtTime(v, t, .15), f = 34 + 66 * r; st(e.a.f, f); st(e.c.f, f * 2.01); st(e.a.g, .1 + .16 * th); st(e.c.g, .03 + .07 * th); st(e.wash.f, 350 + 900 * r); st(e.wash.g, .1 + .2 * th); st(e.lfo, f / 2); });
+  }
+
+  // wheels on rail joints; call it while a train is near and it fades by itself when you stop
+  trainRun(pos = {}, speed = 0) {
+    if (!this.ready) return;
+    const ctx = this.ctx, now = ctx.currentTime, v = Math.min(1, Math.abs(speed) / 25), sp = this._far(pos.x, pos.z, 25, 350);
+    const b = this._run ||= this._sustain(({ noise }) => ({ low: noise(this._brown, 'lowpass', 220, .8), hiss: noise(this._noise, 'bandpass', 2400, .7) }));
+    b.pan.pan.setTargetAtTime(sp.pan, now, .1);
+    for (const [p, to] of [[b.out.gain, sp.gain * v], [b.extra.low.g, .9], [b.extra.hiss.g, .05]]) { p.cancelScheduledValues(now); p.setTargetAtTime(to, now, .15); }
+    b.out.gain.setTargetAtTime(0, now + .7, .3);
+    if (v > .05 && sp.gain > .01 && now >= (this._clack || 0)) { this._clack = now + clamp(12 / Math.max(1, Math.abs(speed)), .3, 2); this.sfx('thump', pos); setTimeout(() => this.sfx('thump', pos), 110); }
+  }
+
+  // inside a closed car the street is muffled; 0 is out in the open
+  setCabin(k) { k = clamp(num(k, 0), 0, 1); if (!this.ready || k === this._cabin) return; this._cabin = k; this.master.cab.frequency.setTargetAtTime(20000 * Math.pow(1400 / 20000, k), this.ctx.currentTime, .12); }
+
+  // the player's own car: tyres by surface, wind, brakes, indicator. Call each frame; silence follows when you stop.
+  drive(s = {}) {
+    if (!this.ready) return;
+    const ctx = this.ctx, now = ctx.currentTime;
+    const b = this._drv ||= this._sustain(({ noise, tone }) => ({ tyre: noise(this._noise, 'bandpass', 650, .6), wind: noise(this._brown, 'lowpass', 600, .5), squeal: tone('sine', 2350) }));
+    const v = Math.abs(num(s.speed, 0)), k = Math.min(1, v / 35), wet = s.surface === 'water' || s.wet > .2, snow = !wet && (s.snow ?? SZ.sno.value) > .4;
+    const set = (p, to) => { p.cancelScheduledValues(now); p.setTargetAtTime(to, now, .08); p.setTargetAtTime(0, now + .35, .15); };
+    b.out.gain.cancelScheduledValues(now); b.out.gain.setValueAtTime(1, now);
+    b.extra.tyre.f.setTargetAtTime(wet ? 2800 : snow ? 1150 : 420 + 500 * k, now, .1);
+    set(b.extra.tyre.g, Math.min(1, v / 14) * (.02 + .07 * k) * (wet ? 1.5 : snow ? .7 + Math.random() * 1.1 : 1));
+    b.extra.wind.f.setTargetAtTime(350 + 1500 * k, now, .1); set(b.extra.wind.g, k * k * .4);
+    set(b.extra.squeal.g, s.brake && v > 1.5 && v < 9 && !wet && !snow ? .006 : 0);
+    if (s.ind && now >= (this._tick || 0)) { this._tick = now + .38; this.sfx('tick'); }
+    if (s.bump && now >= (this._bumpT || 0)) { this._bumpT = now + .25; this.sfx('thump'); }
   }
 
   /* ---------------------------------------------------------------------- sfx */
@@ -1378,9 +1468,10 @@ export class GameAudio {
       const flt = bq(ctx, spec.ftype, spec.cut, spec.q);
       const g = gn(ctx, 0), p = ctx.createStereoPanner();
       o1.connect(flt); o2.connect(flt); ns.connect(flt); flt.connect(g); g.connect(p); p.connect(this.master.input);
+      const ind = bq(ctx, 'bandpass', 1200, 1.6), gi = gn(ctx, 0); ns.connect(ind); ind.connect(gi); gi.connect(p);
       const now = ctx.currentTime;
       o1.start(now); o2.start(now); ns.start(now, Math.random() * 1.0);
-      h._nodes = { o1, o2, ns, flt, g, p };
+      h._nodes = { o1, o2, ns, flt, g, p, ind, gi };
       this._applyEngine(h, true);
     } catch (_) { h._nodes = null; }
   }
@@ -1389,11 +1480,14 @@ export class GameAudio {
     if (!h._nodes || !this.ready) return;
     try {
       const now = this.ctx.currentTime, n = h._nodes, q = h._p, spec = h._spec, tau = hard ? 0.01 : 0.045;
-      const rpm = q.rpm, thr = q.throttle;
+      const thr = q.throttle, dt = clamp(now - (h._t ?? now), 0, .1); h._t = now;
+      if (q.rpm < (h._want ?? 0) - .12 && thr > .3) h._dip = now + .13;
+      h._want = q.rpm; const rpm = h._rpm = hard || h._rpm === undefined ? q.rpm : h._rpm + (q.rpm - h._rpm) * (1 - Math.exp(-dt * 16));
       const f = lerp(spec.f0, spec.f1, Math.pow(rpm, 1.15));
       const cut = spec.cut * (h._mod?.loud ?? 1) * (0.6 + 0.62 * rpm + 0.36 * thr);
       const sp = this._spatial(q.x, q.z);
-      const vol = 0.55 * (h._mod?.loud ?? 1) * spec.gain * sp.gain * (0.055 + 0.09 * thr + 0.06 * rpm);
+      const vol = 0.55 * (h._mod?.loud ?? 1) * spec.gain * sp.gain * (0.055 + 0.09 * thr + 0.06 * rpm) * (now < (h._dip || 0) ? 0.55 : 1);
+      n.ind.frequency.setTargetAtTime(700 + 2600 * rpm, now, tau); n.gi.gain.setTargetAtTime(0.05 * thr * rpm * sp.gain, now, .08);
       n.o1.frequency.setTargetAtTime(f, now, tau);
       n.o2.frequency.setTargetAtTime(f * spec.r2, now, tau);
       n.flt.frequency.setTargetAtTime(cut, now, tau + 0.01);
@@ -1414,7 +1508,7 @@ export class GameAudio {
       const fin = () => {
         if (done) return; done = true;
         for (const s of [n.o1, n.o2, n.ns]) { try { s.onended = null; s.disconnect(); } catch (_) {} }
-        for (const x of [n.flt, n.g, n.p]) { try { x.disconnect(); } catch (_) {} }
+        for (const x of [n.flt, n.g, n.p, n.ind, n.gi]) { try { x.disconnect(); } catch (_) {} }
       };
       for (const s of [n.o1, n.o2, n.ns]) { try { s.stop(end); } catch (_) {} }
       try { n.o1.onended = fin; } catch (_) {}
@@ -1430,7 +1524,17 @@ export class GameAudio {
       const v = levels[k];
       if (typeof v === 'number' && isFinite(v)) this._amb[k] = clamp(v, 0, 1);
     }
+    this.setCabin(this._amb.indoor < 1 ? this._amb.indoor : 0);
     this._applyAmbience(0.3);
+    const a = this._amb;
+    if (this.ready && SZ.sno.value < .2 && !a.indoor && a.rain < .2 && Math.random() < .14) this._chirp();
+  }
+
+  _chirp() {
+    const ctx = this.ctx, v = V(), pan = ctx.createStereoPanner(); pan.pan.value = Math.random() * 1.6 - .8; pan.connect(this.master.input); v.nodes.push(pan);
+    const f = 2600 + Math.random() * 2000, n = 2 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < n; i++) { const t = ctx.currentTime + .02 + i * (.09 + Math.random() * .05), o = reg(v, osc(ctx, 'sine', f)), g = reg(v, gn(ctx, 0)); o.frequency.setValueAtTime(f * (.85 + Math.random() * .2), t); o.frequency.exponentialRampToValueAtTime(f * (1.05 + Math.random() * .3), t + .06); perc(g.gain, t, .016, .012, .06); o.connect(g); g.connect(pan); src(v, o, t, t + .09); }
+    this._armVoice(v);
   }
 
   // 12 persistent nodes: wind (noise + bandpass + gain + LFO + 2 depths),
@@ -1450,8 +1554,10 @@ export class GameAudio {
     const hp = bq(ctx, 'highpass', 4200, 0.8), gS = gn(ctx, 0);
     send(snSrc, hp, gS);
     const t0 = ctx.currentTime;
-    windSrc.start(t0); lfo.start(t0); trSrc.start(t0); snSrc.start(t0, 0.4);
-    this._ambNodes = { windSrc, trSrc, snSrc, lfo, gW, gT, gS, bp, lp, hp, dAmp, dFreq };
+    const roof = bq(ctx, 'bandpass', 750, 1.1), gR = gn(ctx, 0); send(snSrc, roof, gR);
+    const crowd = bq(ctx, 'bandpass', 480, 1.4), gC = gn(ctx, 0), murmur = osc(ctx, 'sine', 3.1), dC = gn(ctx, 0); send(trSrc, crowd, gC); murmur.connect(dC); dC.connect(gC.gain);
+    windSrc.start(t0); lfo.start(t0); trSrc.start(t0); snSrc.start(t0, 0.4); murmur.start(t0);
+    this._ambNodes = { windSrc, trSrc, snSrc, lfo, gW, gT, gS, bp, lp, hp, dAmp, dFreq, gR, gC, dC };
     this._applyAmbience(0.02);
   }
 
@@ -1460,7 +1566,7 @@ export class GameAudio {
     if (!this.ready || !n) return;
     try {
       const a = this._amb, now = this.ctx.currentTime, damp = 1 - 0.8 * a.indoor;
-      const wind = a.wind * damp, traffic = a.traffic * damp * damp, snow = a.snow * (1 - 0.7 * a.indoor);
+      const winter = SZ.sno.value, wind = a.wind * damp * (1 + .35 * winter), traffic = a.traffic * damp * damp, snow = a.snow * (1 - 0.7 * a.indoor);
       const st = (p, v) => p.setTargetAtTime(v, now, tau);
       st(n.gW.gain, wind * 0.2);
       st(n.dAmp.gain, wind * 0.13);
@@ -1471,6 +1577,8 @@ export class GameAudio {
       const rain = (a.rain || 0) * (1 - 0.6 * a.indoor);
       st(n.gS.gain, Math.max(snow * 0.035, rain * 0.13));
       st(n.hp.frequency, rain > 0.05 ? 1500 - a.indoor * 500 : 4200);
+      st(n.gR.gain, a.indoor > 0 ? (a.rain || 0) * 0.16 : 0);
+      const shop = a.indoor >= 1 ? 1 : 0; st(n.gC.gain, shop * 0.12); st(n.dC.gain, shop * 0.06);
     } catch (_) {}
   }
 
@@ -1718,6 +1826,7 @@ export class GameAudio {
       for (const h of [...this._engines]) { try { h.stop(); } catch (_) {} }
       if (this._siren) this._sirenStop();
       for (const e of [...this._voices]) { try { e.cleanup(); } catch (_) {} }
+      clearInterval(this._bellTimer); this._bellTimer = 0; this._run?.stop(); this._drv?.stop(); this._run = this._drv = null;
       const ctx = this.ctx;
       this._unlocked = false;
       this.ctx = null;
@@ -1752,7 +1861,7 @@ export async function renderOffline(kind, id, opts = {}) {
       const bus = gn(ctx, 1), pan = ctx.createStereoPanner();
       pan.pan.value = clamp(num(o.pan, 0), -1, 1);
       bus.connect(pan); pan.connect(master.input);
-      scheduleHorn(kit, bus, t0, HORN_IDS.includes(id) ? id : 'car', num(o.dur, 0));
+      scheduleHorn(kit, bus, t0, id, num(o.dur, 0), num(o.seed, 0));
     } else if (kind === 'sfx') {
       const bus = gn(ctx, 1), pan = ctx.createStereoPanner();
       pan.pan.value = clamp(num(o.pan, 0), -1, 1);

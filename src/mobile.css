@@ -47,3 +47,4 @@ body.touch #phone .bk{min-width:44px;min-height:44px}
 @media(orientation:landscape){body.touch .sheet.main{background:linear-gradient(90deg,rgba(9,16,26,.94),rgba(9,16,26,.8) 55%,rgba(9,16,26,.2) 92%)}}
 #phone .shut{display:none}
 @media(pointer:coarse){body.touch #phone .shut{display:grid}}
+body.touch #full .zm{right:calc(14px + env(safe-area-inset-right))}

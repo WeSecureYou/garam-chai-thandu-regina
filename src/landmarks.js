@@ -528,16 +528,38 @@ function globe(b) {
 
 // ---------------------------------------------------------------- Cornwall Centre: downtown mall
 function cornwall(b) {
-  const P = pts(b.p), S = clean(P, 2.5), tan = C('#c4ab8a'), brick = C('#a4735a'), trim = C('#ddd3c0'), dk = C('#56636d'), green = C('#2f6a55');
+  const P = pts(b.p), S = clean(P, 2.5), stone = C('#d9ceb6'), brick = C('#9c6a53'), trim = C('#e9e2d2'), dk = C('#3d474f'), frame = C('#aeb6bc'), green = C('#2f6a55');
   for (const e of edges(P)) {
-    rect(e, 0, e.len, 0, 4.2, 0, brick, T.lime); rect(e, 0, e.len, 4.2, 11, 0, tan, T.lime);
-    if (e.len > 7) bays(e, 6.4, (sc, w) => { pane(e, sc - 2.4, sc + 2.4, .5, 3.4, .06); rect(e, sc - .05, sc + .05, .5, 3.4, .12, trim); slab(e, sc - 2.6, sc + 2.6, 3.6, 3.9, 0, .8, green); slab(e, sc - w / 2 - .35, sc - w / 2 + .35, 0, 11, 0, .3, trim); win(e, sc, 3, 6.2, 2, trim); });
+    rect(e, 0, e.len, 0, .7, 0, dk); rect(e, 0, e.len, .7, 8.2, 0, brick, T.lime); rect(e, 0, e.len, 8.2, 11, 0, stone, T.lime);
+    if (e.len > 7) bays(e, 6.4, (sc, w) => {
+      pane(e, sc - 2.3, sc + 2.3, .8, 3.5, .06); for (const k of [-.8, .8]) rect(e, sc + k - .04, sc + k + .04, .8, 3.5, .1, frame);
+      slab(e, sc - 2.5, sc + 2.5, 3.7, 3.95, 0, .7, green);
+      for (const k of [-1.3, 1.3]) win(e, sc + k, 1.7, 5.3, 2.1, trim);
+      slab(e, sc - w / 2 - .4, sc - w / 2 + .4, 0, 11, 0, .28, stone, T.lime);
+    });
   }
-  ring(S, 4.2, 4.7, .25, trim, { soffit: false }); ring(S, 10.4, 11.2, .4, trim); roof(P, 11.2); parapet(S, 11.2, 12.2, tan, T.lime);
-  // glazed atrium entrances with pitched skylights
-  for (const [dx, dz] of [[0, 1], [0, -1], [1, 0]]) { const e = facing(S, dx, dz); if (e.len < 16) continue; const m = e.len / 2; slab(e, m - 7, m + 7, 0, 12.6, -.1, .7, trim); rect(e, m - 6, m + 6, .2, 12, .74, dk); for (let i = -3; i < 3; i++) for (let k = 0; k < 3; k++) pane(e, m + i * 2 + .08, m + i * 2 + 1.92, .25 + k * 3.9, .25 + k * 3.9 + 3.7, .79); gable(e, m, 14.4, 12.6, 4, -6, .75, dk, T.plain, C('#9db4c4'), T.glass); slab(e, m - 7.6, m + 7.6, 3.9, 4.4, .7, 2.6, green); }
-  const bb = bbox(P); for (let i = 0; i < 4; i++) { const x = bb.cx - 30 + i * 20, z = bb.cz + (i % 2) * 14; if (pip(x, z, b.p)) box(x - 4, z - 3, x + 4, z + 3, 11.2, 13.6, C('#aeb4b8'), T.metal); }
+  ring(S, 4.3, 4.7, .22, trim, { soffit: false }); ring(S, 8.1, 8.5, .18, trim, { soffit: false }); ring(S, 10.5, 11.2, .4, trim); roof(P, 11.2); parapet(S, 11.2, 12.2, stone, T.lime);
+  // the three street entrances: 11th Avenue, the Scarth Street side and Saskatchewan Drive
+  for (const [x, z, nx, nz] of CORNWALL_DOORS) {
+    let best = null; for (const e of edges(P)) { if (e.nx * nx + e.nz * nz < .7) continue; const s = clamp((x - e.a[0]) * e.tx + (z - e.a[1]) * e.tz, 0, e.len), d = Math.hypot(e.a[0] + e.tx * s - x, e.a[1] + e.tz * s - z); if (!best || d < best[0]) best = [d, e, s]; }
+    if (!best) continue; const [, e, at] = best, hw = Math.min(8, e.len / 2 - .2); if (hw < 3) continue; const m = clamp(at, hw + .1, e.len - hw - .1);
+    for (const k of [-1, 1]) slab(e, m + k * hw - .6, m + k * hw + .6, 0, 12.8, -.1, 1, stone, T.lime);
+    rect(e, m - hw + .6, m + hw - .6, .1, 12, .55, dk);
+    const n = Math.max(2, Math.floor((hw - .6) / 1.1)), pw = (hw - .6) * 2 / n;
+    for (let i = 0; i < n; i++) { const s0 = m - hw + .6 + i * pw; pane(e, s0 + .05, s0 + pw - .05, .15, 3.1, .6); for (const y of [4.9, 8.4]) pane(e, s0 + .05, s0 + pw - .05, y, y + 3.4, .6); }
+    slab(e, m - hw, m + hw, 3.25, 3.6, .5, 3.2, frame); slab(e, m - hw, m + hw, 3.6, 4.75, .5, .85, green); slab(e, m - hw, m + hw, 12, 12.8, -.1, 1.05, stone, T.lime);
+    gable(e, m, hw * 2, 12.8, 3.2, -6, 1, dk, T.plain, C('#a9c4d4'), T.glass);
+    for (const k of [-1, -.33, .33, 1]) { const q = e.P(m + k * (hw - 1), 0, 2.9); cyl(q[0], q[2], .09, .09, 0, 3.3, frame, 8); }
+  }
+  // glazed spine over the mall street, and roof plant
+  const bb = bbox(P); for (let x = bb.x0 + 20; x < bb.x1 - 24; x += 8) if (pip(x, -345, b.p) && pip(x + 7, -345, b.p)) { const R = [[x, -348], [x + 7.6, -348], [x + 7.6, -342], [x, -342]]; walls(R, 11.2, 12.6, frame); glass(R.map((q, i) => [q[0], i < 2 ? 12.6 : 13.4, q[1]]), [0, 1, 0], C('#b9d6e6')); }
+  for (let i = 0; i < 6; i++) { const x = bb.x0 + 22 + i * 27, z = bb.cz - 30 + (i % 3) * 18; if (pip(x, z, b.p)) box(x - 4, z - 3, x + 4, z + 3, 11.2, 13.4, C('#aeb4b8'), T.metal); }
+  // bus shelters along 11th Avenue
+  for (const x of [57, 86]) { const z = -266.6; box(x - 2.4, z - .1, x + 2.4, z, .5, 2.4, C('#7f98a8'), T.blue); box(x - 2.6, z - .2, x + 2.6, z + 1.3, 2.5, 2.65, C('#2d3a42')); for (const k of [-2.4, 2.4]) { cyl(x + k, z + 1.1, .05, .05, 0, 2.5, frame, 6); cyl(x + k, z, .05, .05, 0, 2.5, frame, 6); } box(x - 1.8, z + .15, x + 1.8, z + .55, .42, .52, C('#6d4a2c')); cyl(x + 3.2, z + 1.2, .05, .05, 0, 2.9, frame, 6); box(x + 2.95, z + 1.16, x + 3.45, z + 1.24, 2.4, 2.9, C('#1d5fa8')); }
 }
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+// x, z and outward direction of each street door
+export const CORNWALL_DOORS = [[72, -270, 0, 1], [142, -328, 1, 0], [165, -452.1, 0, -1]];
 
 // ---------------------------------------------------------------- Conexus Arts Centre: cream precast, sloped fly tower, finned base
 function conexus(b) {
@@ -668,7 +690,42 @@ function library(b) {
   const f = facing(P, 0, -1), m = f.len / 2; slab(f, m - 6, m + 6, 3, 3.4, -.05, 3, dk);
 }
 
+// SaskTel head office, 2121 Saskatchewan Drive: 13 storeys of blue glass (the map has the footprint but not the height).
+function sasktelHQ(b) {
+  const F = clean(pts(b.p), 2.5), FH = 3.9, H = 13 * FH, frame = C('#b9c6d2'), band = C('#dfe7ee'), navy = C('#1d2f55'), dk = C('#39434c'), stone = C('#c9c7c0'), white = C('#f1f3f5'), blind = C('#d9d6cc');
+  // stepped corners, following the footprint
+  const P = []; F.forEach((v, i) => { const a = F[(i + F.length - 1) % F.length], c = F[(i + 1) % F.length], u = q => { const l = Math.hypot(q[0] - v[0], q[1] - v[1]) || 1, k = Math.min(2.6, l * .25) / l; return [v[0] + (q[0] - v[0]) * k, v[1] + (q[1] - v[1]) * k]; }; const p = u(a), q = u(c); P.push(p, [p[0] + q[0] - v[0], p[1] + q[1] - v[1]], q); });
+  for (const e of edges(P)) {
+    rect(e, 0, e.len, 2 * FH, H, 0, frame);
+    const n = Math.max(1, Math.round(e.len / 2.4)), w = e.len / n;
+    for (let f = 2; f < 13; f++) {
+      const y = f * FH;
+      rect(e, 0, e.len, y, y + .16, .09, band); rect(e, 0, e.len, y + .16, y + .95, .04, C('#5d7ba6'));
+      for (let i = 0; i < n; i++) { const s0 = i * w + .05, s1 = (i + 1) * w - .05, r = hash(i + e.a[0], f + e.a[1]); pane(e, s0, s1, y + 1, y + FH - .05, .05, C(r < .5 ? '#86aee0' : '#7aa0d4')); rect(e, (i + .5) * w - .02, (i + .5) * w + .02, y + 1, y + FH - .05, .07, frame); if (r > .72) rect(e, s0 + .04, s1 - .04, y + FH - .1 - (r - .72) * 6, y + FH - .1, .065, blind); }
+    }
+  }
+  // two-storey glazed lobby, set back behind columns
+  const I = offset(F, -1.6);
+  for (const e of edges(I)) { rect(e, 0, e.len, 0, 2 * FH, 0, dk); const n = Math.max(1, Math.round(e.len / 3)), w = e.len / n; for (let i = 0; i < n; i++) for (const [y0, y1] of [[.25, 3.7], [3.95, 7.5]]) pane(e, i * w + .06, (i + 1) * w - .06, y0, y1, .05, C('#bfd8ee')); }
+  for (const e of edges(offset(F, -.45))) { const n = Math.max(1, Math.round(e.len / 8)); for (let i = 0; i <= n; i++) { const q = e.P(e.len * i / n, 0, 0); cyl(q[0], q[2], .34, .34, 0, 2 * FH, stone, 10); } }
+  soffit_(P, 2 * FH, stone); ring(P, 2 * FH - .5, 2 * FH + .1, .35, band);
+  ring(P, H - .2, H + 1.4, .3, navy); roof(P, H + 1.2);
+  const R = offset(F, -6); walls(R, H + 1.2, H + 5.4, C('#8f979e'), T.metal); roof(R, H + 5.4); for (let y = H + 1.9; y < H + 5; y += .7) ring(R, y, y + .12, .08, dk, { soffit: false });
+  const bb = bbox(R);
+  for (const [x, z, h] of [[bb.cx - 9, bb.cz, 12], [bb.cx + 8, bb.cz + 3, 8], [bb.cx + 12, bb.cz - 5, 6]]) { cyl(x, z, .16, .05, H + 5.4, H + 5.4 + h, C('#c6ccd1'), 6); for (const y of [h * .55, h * .8]) box(x - .7, z - .06, x + .7, z + .06, H + 5.4 + y, H + 5.5 + y, white); cyl(x, z, .09, .09, H + 5.4 + h, H + 5.7 + h, C('#d22f24'), 6); }
+  for (const [x, z, a] of [[bb.cx - 2, bb.cz + 4, 1.2], [bb.cx + 2, bb.cz - 6, -1.9], [bb.cx - 13, bb.cz + 5, 2.6]]) { cyl(x, z, .09, .09, H + 5.4, H + 6.4, dk, 6); const nx = Math.sin(a), nz = Math.cos(a), disc_ = Array.from({ length: 12 }, (_, i) => { const t = i / 12 * 6.28319; return [x + nz * Math.cos(t) * 1.1, H + 7 + Math.sin(t) * 1.1, z - nx * Math.cos(t) * 1.1]; }); poly(disc_, [nx, 0, nz], white, T.plain); poly(disc_.map(q => [q[0] - nx * .06, q[1], q[2] - nz * .06]), [-nx, 0, -nz], stone, T.plain); }
+  // Saskatchewan Drive front: canopy, revolving door, paved forecourt, planters, flags and bike racks
+  const f = facing(F, 0, -1), m = f.len / 2, at = (s, d) => { const q = f.P(s, 0, d); return [q[0], q[2]]; };
+  slab(f, m - 7, m + 7, 3.7, 4.05, -1.6, 3.4, navy, T.plain, white, T.plain); for (const k of [-6.4, 6.4]) { const q = at(m + k, 3); cyl(q[0], q[1], .13, .13, 0, 3.7, band, 8); }
+  { const q = at(m, -.55); cyl(q[0], q[1], 1.55, 1.55, 2.7, 3.1, dk, 16); disc(q[0], q[1], 1.55, .08, dk, 16); for (let i = 0; i < 4; i++) { const a = i * 1.5708 + .5, x = q[0] + Math.cos(a) * 1.4, z = q[1] + Math.sin(a) * 1.4; glass([[q[0], .1, q[1]], [x, .1, z], [x, 2.65, z], [q[0], 2.65, q[1]]], [-Math.sin(a), 0, Math.cos(a)], C('#d6ecfa')); cyl(x, z, .05, .05, 0, 2.7, band, 6); } }
+  poly([f.P(2, .05, -1.6), f.P(f.len - 2, .05, -1.6), f.P(f.len - 2, .05, 6), f.P(2, .05, 6)], [0, 1, 0], stone, T.plain);
+  for (const k of [-24, -16, -10, 10, 16, 24]) { if (Math.abs(k) > m - 3) continue; slab(f, m + k - 1.5, m + k + 1.5, 0, .6, 3.2, 4.6, C('#6f747a'), T.plain, C('#4a3a2a'), T.plain); for (const q of [-.9, 0, .9]) { const c = at(m + k + q, 3.9); cyl(c[0], c[1], .5, .1, .55, 1.6 + Math.abs(q) * .2, C('#3f7a45'), 7); } }
+  for (let i = 0; i < 3; i++) { const q = at(m - 20 + i * 1.8, 5.4); cyl(q[0], q[1], .07, .05, 0, 9, band, 6); const e1 = f.P(m - 20 + i * 1.8, 7.6, 5.4), e2 = f.P(m - 20 + i * 1.8 + 1.5, 7.6, 5.4), col = [C('#c8102e'), C('#046a38'), C('#1f4fa0')][i]; for (const sd of [1, -1]) poly([e1, e2, [e2[0], 8.9, e2[2]], [e1[0], 8.9, e1[2]]], [f.nx * sd, 0, f.nz * sd], col, T.plain); }
+  for (let i = 0; i < 6; i++) { const s0 = m + 18 + i * .8; if (s0 > f.len - 2) break; slab(f, s0, s0 + .07, .75, .82, 4.6, 5.8, dk, T.plain, dk, T.plain); for (const d of [4.6, 5.73]) slab(f, s0, s0 + .07, 0, .8, d, d + .07, dk, T.plain, dk, T.plain); }
+}
+
 function sasktel(b) {
+  if (b.name === 'Sasktel' && Math.hypot(b.x - 46, b.z + 410) < 45) return sasktelHQ(b);
   const P = pts(b.p), H = b.h, tall = H > 15, brown = C(tall ? '#a89580' : '#b7ab97'), trim = C('#d9d2c2'), dk = C('#465058'), blue = C('#2f4f86');
   for (const e of edges(P)) {
     rect(e, 0, e.len, 0, H, 0, brown, T.lime);

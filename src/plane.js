@@ -1,14 +1,43 @@
-// Aircraft, Regina airport (runway 09/27), flight physics, passenger flight and HUD.
+// Aircraft, Regina airport (runways 08/26 and 13/31), flight physics, passenger flight and HUD.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clamp, angd } from './actors.js';
 import { X } from './lifeui.js';
 import { SZ } from './season.js';
 import { LEAN } from './lean.js';
 
-export const RUNWAY = { x: -4100, z: 1700, len: 1900, wid: 45, startX: -4940, startZ: 1700, yaw: Math.PI / 2 };
-const AIRPORT = { towerX: -4020, towerZ: 1365, hangarX: -4160, hangarZ: 1360 };
-const CITY = { x: 0, z: 850, x0: -2534, x1: 2570, z0: -1554, z1: 3341, limitR: 6000, ceiling: 1200 };
+// The real YQR runways, used when the map carries no aeroway data. Take-off and landing are on 08/26.
+const REAL = { runways: [[-4971.9, 2101.2, -3087.7, 2100.7, 45.7], [-4265.4, 866.5, -2655.8, 2657.2, 45.7]], terminal: [-3110.2, 1610] };
+const FIELD = { runways: [], taxi: [], aprons: [], terminal: REAL.terminal, x0: 0, x1: 0, z0: 0, z1: 0 };
+export const RUNWAY = { x: 0, z: 0, len: 0, wid: 0, startX: 0, startZ: 0, yaw: 0, name: '08/26' };
+export function useAero(M) {
+  const A = M?.aero, row = r => Array.isArray(r) ? r : [...r.a, ...r.b, r.w];
+  const rows = (A?.runways?.length ? A.runways : REAL.runways).map(row);
+  FIELD.runways = rows.map(([ax, az, bx, bz, w]) => {
+    const ew = Math.abs(bz - az) < Math.abs(bx - ax) * .25;
+    if (bx < ax) [ax, az, bx, bz] = [bx, bz, ax, az];
+    return { ax, az, bx, bz, w: w || 45, name: ew ? '08/26' : '13/31' };
+  });
+  FIELD.taxi = A?.taxi || []; FIELD.aprons = (A?.aprons || []).map(p => Array.isArray(p[0]) ? p.flat() : p); FIELD.terminal = A?.terminal || REAL.terminal;
+  const r = FIELD.runways.reduce((p, q) => Math.abs(q.bz - q.az) / Math.hypot(q.bx - q.ax, q.bz - q.az) < Math.abs(p.bz - p.az) / Math.hypot(p.bx - p.ax, p.bz - p.az) ? q : p);
+  const len = Math.hypot(r.bx - r.ax, r.bz - r.az), ux = (r.bx - r.ax) / len, uz = (r.bz - r.az) / len, inset = Math.min(60, len * .03);
+  Object.assign(RUNWAY, { x: (r.ax + r.bx) / 2, z: (r.az + r.bz) / 2, len, wid: r.w, startX: r.ax + ux * inset, startZ: r.az + uz * inset, yaw: Math.atan2(ux, uz), name: r.name });
+  const xs = [FIELD.terminal[0]], zs = [FIELD.terminal[1]]; for (const q of FIELD.runways) { xs.push(q.ax, q.bx); zs.push(q.az, q.bz); }
+  Object.assign(FIELD, { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) });
+}
+useAero(null);
+const nearSeg = (x, z, ax, az, bx, bz, r) => { const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(x - ax - dx * t, z - az - dz * t) < r; };
+// true where nothing may stand: runways with their run-off, taxiways and aprons
+export function AIRFIELD(x, z) {
+  if (x < FIELD.x0 - 400 || x > FIELD.x1 + 400 || z < FIELD.z0 - 400 || z > FIELD.z1 + 400) return false;
+  for (const r of FIELD.runways) if (nearSeg(x, z, r.ax, r.az, r.bx, r.bz, r.w / 2 + 60)) return true;
+  for (const p of FIELD.taxi) for (let i = 0; i + 3 < p.length; i += 2) if (nearSeg(x, z, p[i], p[i + 1], p[i + 2], p[i + 3], 16)) return true;
+  for (const p of FIELD.aprons) { let inside = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) inside = !inside; if (inside) return true; }
+  return false;
+}
+const CITY = { x: -900, z: -775, x0: -4300, x1: 4300, z0: -4800, z1: 5200, limitR: 10500, ceiling: 1200 };
 const SIGHTS = [
   ['legislature', X('લેજિસ્લેચર', 'Legislature')],
   ['wascanalake', X('વસ્કાના તળાવ', 'Wascana Lake')],
@@ -36,17 +65,29 @@ export const AIRCRAFT = {
     stallClean: 56, vr: 68, maxSpeed: 174, maxLanding: 96, maxSink: 9.0,
     rollRate: 1.05, pitchRate: 0.8, wheelbase: 12.5, spool: 1.4, retractable: true,
     cockpit: [0.48, 3.36, 13.75], chase: [36, 9.2], wide: [58, 15.5], repairFee: 350, reward: 95,
+    jet: true, reverse: 1.6,
+  },
+  b777: {
+    id: 'b777', gu: 'બોઇંગ ૭૭૭-૨૦૦ER', en: 'Boeing 777-200ER',
+    mass: 230000, wingArea: 428, sideArea: 260, thrust: 830000, thrustFalloff: 0.24,
+    cd0: 0.026, k: 0.045, cl0: 0.2, clSlope: 4.6, flapLift: 0.11, flapDrag: 0.055, gearDrag: 0.022,
+    stallClean: 70, vr: 75, maxSpeed: 250, maxLanding: 82, maxSink: 8.0,
+    rollRate: 0.6, pitchRate: 0.55, wheelbase: 26, spool: 0.8, retractable: true,
+    cockpit: [0.6, 6.5, 28.9], chase: [75, 17], wide: [130, 32], repairFee: 900, reward: 240,
+    jet: true, reverse: 2.4, hit: 10, eye: 6,
   },
 };
 
-export const isOnRunway = (x, z) =>
-  Math.abs(x - RUNWAY.x) <= RUNWAY.len / 2 + 18 && Math.abs(z - RUNWAY.z) <= RUNWAY.wid / 2 + 8;
+export const isOnRunway = (x, z) => {
+  const dx = x - RUNWAY.x, dz = z - RUNWAY.z, sy = Math.sin(RUNWAY.yaw), cy = Math.cos(RUNWAY.yaw);
+  return Math.abs(dx * sy + dz * cy) <= RUNWAY.len / 2 + 18 && Math.abs(dx * cy - dz * sy) <= RUNWAY.wid / 2 + 8;
+};
 
 export function createFlightState(kind = 'prop') {
-  const spec = AIRCRAFT[kind === 'jet' ? 'jet' : 'prop'];
+  const spec = AIRCRAFT[kind] || AIRCRAFT.prop;
   return {
     kind: spec.id, spec,
-    x: RUNWAY.startX, y: 0, z: RUNWAY.startZ,
+    x: RUNWAY.startX, y: 0, z: RUNWAY.startZ, reverse: false,
     vx: 0, vy: 0, vz: 0,
     yaw: RUNWAY.yaw, pitch: 0, roll: 0,
     rollRate: 0, pitchRate: 0, steer: 0,
@@ -127,7 +168,8 @@ export function stepFlight(s, inp, env, dt) {
       const fwdH = s.vx * sy + s.vz * cy;
       let sideH = s.vx * cy - s.vz * sy;
       const rollMu = onRwy ? 0.014 : 0.055;
-      const brkDec = (inp.brake ? 6.2 : 0) + rollMu * 9.81;
+      s.reverse = !!(inp.brake && spec.reverse && fwdH > 25); // thrust reversers help while still fast
+      const brkDec = (inp.brake ? 6.2 : 0) + (s.reverse ? spec.reverse : 0) + rollMu * 9.81;
       const holdStop = s.throttle < 0.03 && Math.abs(fwdH) < 1.1 && !inp.brake;
       let newFwd = holdStop ? 0 : fwdH - Math.sign(fwdH) * Math.min(Math.abs(fwdH), brkDec * h);
       sideH *= Math.exp(-h * (onRwy ? 9 : 5.5));
@@ -150,7 +192,7 @@ export function stepFlight(s, inp, env, dt) {
         s.vy = Math.max(s.vy, 1.2);
       }
     } else {
-      s.brakes = false;
+      s.brakes = false; s.reverse = false;
       s.steer += (0 - s.steer) * (1 - Math.exp(-h * 6));
       const auth = clamp(vAir / (vStall * 0.85), 0.25, 1.0);
       const rIn = clamp(inp.roll || 0, -1, 1);
@@ -191,18 +233,19 @@ export function stepFlight(s, inp, env, dt) {
 
     // Soft turn-back at 6 km from city centre
     const dxC = s.x - CITY.x, dzC = s.z - CITY.z, distC = Math.hypot(dxC, dzC);
-    s.outOfBounds = !s.onGround && distC > CITY.limitR;
+    const limit = Math.max(CITY.limitR, Math.hypot(RUNWAY.x - CITY.x, RUNWAY.z - CITY.z) + 3000);
+    s.outOfBounds = !s.onGround && distC > limit;
     if (s.outOfBounds) {
-      const k = clamp((distC - CITY.limitR) / 400, 0.1, 1);
+      const k = clamp((distC - limit) / 400, 0.1, 1);
       const inYaw = Math.atan2(-dxC, -dzC);
       const err = angd(s.yaw, inYaw);
       const wantBank = clamp(-err * 0.9, -0.52, 0.52) * k;
       s.roll += (wantBank - s.roll) * (1 - Math.exp(-h * 2.6));
       s.yaw += clamp(err, -0.55, 0.55) * 0.5 * k * h;
       const spdH = Math.hypot(s.vx, s.vz);
-      if (distC > 6500) {
+      if (distC > limit + 500) {
         const nx = dxC / distC, nz = dzC / distC;
-        s.x = CITY.x + nx * 6500; s.z = CITY.z + nz * 6500;
+        s.x = CITY.x + nx * (limit + 500); s.z = CITY.z + nz * (limit + 500);
         const outV = s.vx * nx + s.vz * nz;
         if (outV > 0) { s.vx -= nx * outV * 1.1; s.vz -= nz * outV * 1.1; }
       } else if (spdH > 10) {
@@ -339,7 +382,7 @@ class MeshBuild {
   artQuad(pts, wPx, hPx, draw) {
     const r = this.region(wPx, hPx, draw);
     const g = new THREE.BufferGeometry();
-    const [a, b, c, d] = pts; // BL, BR, TR, TL
+    const [b, a, d, c] = pts; // BR, BL, TL, TR, seen from outside
     const pos = [...a, ...b, ...c, ...a, ...c, ...d];
     const uv = [r.u0, r.v0, r.u1, r.v0, r.u1, r.v1, r.u0, r.v0, r.u1, r.v1, r.u0, r.v1];
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -685,8 +728,8 @@ function buildPropAircraft() {
 }
 
 // ============================================================ Garba Air Jet (C-GRBA)
-function buildJetAircraft() {
-  const b = new MeshBuild(1024, 512);
+function buildJetAircraft(airline = 'ga') {
+  const b = new MeshBuild(1024, 512), LV = LIV[airline] || LIV.ga, A1 = LV.a1, A2 = LV.a2;
   const N = 28;
   // Smooth airliner fuselage: z from -16.8 (APU tail) to +16.8 (radome nose)
   const fuseSpec = [
@@ -717,9 +760,9 @@ function buildJetAircraft() {
     if (y < 2.22) return C_BELLY;
     // Sweeping saffron & maroon cheatline rising into tail
     const bandY = 2.48 + Math.max(0, (-7 - z) * 0.14);
-    if (y > bandY && y < bandY + 0.16) return C_SAFFRON;
-    if (y >= bandY - 0.14 && y <= bandY) return C_MAROON;
-    if (z < -10.5 && y > 3.2) return C_MAROON;
+    if (y > bandY && y < bandY + 0.16) return A2;
+    if (y >= bandY - 0.14 && y <= bandY) return A1;
+    if (z < -10.5 && y > 3.2) return A1;
     return C_WHITE;
   };
   b.push('airframe', buildLoftGeo(rings, true), jetPaint, (x, y, z) => (z < -16.1 ? RM_DARKM : RM_PAINT));
@@ -734,7 +777,7 @@ function buildJetAircraft() {
       { x: s * 15.5, y: 4.55, zLE: -4.25, chord: 0.85, thick: 0.07, twist: -0.02, cutoff: 0.96 }, // blended winglet
     ];
     b.push('airframe', buildAirfoilLoft(s, wingSts, 9), (x, y, z) => {
-      if (Math.abs(x) > 14.7) return y > 3.85 ? C_SAFFRON : C_MAROON;
+      if (Math.abs(x) > 14.7) return y > 3.85 ? A2 : A1;
       return C_WHITE;
     }, RM_PAINT);
 
@@ -761,8 +804,8 @@ function buildJetAircraft() {
     // Exhaust core plug
     b.cyl('airframe', 0.28, 0.06, 1.05, nx, ny, nz - 1.95, C_DARK, RM_DARKM, { axis: 'z', seg: 14 });
     // Saffron/Maroon engine band
-    b.cyl('airframe', 1.095, 1.095, 0.22, nx, ny, nz + 0.15, C_MAROON, RM_PAINT, { axis: 'z', seg: 24, open: true });
-    b.cyl('airframe', 1.098, 1.098, 0.11, nx, ny, nz + 0.34, C_SAFFRON, RM_PAINT, { axis: 'z', seg: 24, open: true });
+    b.cyl('airframe', 1.095, 1.095, 0.22, nx, ny, nz + 0.15, A1, RM_PAINT, { axis: 'z', seg: 24, open: true });
+    b.cyl('airframe', 1.098, 1.098, 0.11, nx, ny, nz + 0.34, A2, RM_PAINT, { axis: 'z', seg: 24, open: true });
   }
 
   // Swept vertical stabilizer (with Garba Air tail fin) & horizontal stabilizers
@@ -770,7 +813,7 @@ function buildJetAircraft() {
     { y: 4.15, zLE: -10.0, chord: 5.8, thick: 0.09, cutoff: 0.72 },
     { y: 6.8, zLE: -12.6, chord: 4.2, thick: 0.085, cutoff: 0.72 },
     { y: 9.6, zLE: -14.8, chord: 2.7, thick: 0.075, cutoff: 0.92 },
-  ], 7), (x, y) => (y > 8.6 ? C_SAFFRON : C_MAROON), RM_PAINT);
+  ], 7), (x, y) => (y > 8.6 ? A2 : A1), RM_PAINT);
   for (const s of [-1, 1]) {
     b.push('airframe', buildAirfoilLoft(s, [
       { x: s * 0.45, y: 3.65, zLE: -12.5, chord: 3.2, thick: 0.09, camber: 0, cutoff: 0.7 },
@@ -816,24 +859,24 @@ function buildJetAircraft() {
   // Garba Air livery & registration decals
   const brandDraw = (guFirst) => (g, w, h) => {
     g.clearRect(0, 0, w, h);
-    g.fillStyle = '#7a192e'; g.font = '800 54px "Baloo Bhai 2",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(guFirst ? 'ગરબા એર · GARBA AIR' : 'GARBA AIR · ગરબા એર', w / 2, h * 0.48);
-    drawGarbaRibbon(g, w, h * 0.16);
+    g.fillStyle = LV.ink; g.font = '800 54px "Baloo Bhai 2",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(airline !== 'ga' ? LV.title : guFirst ? 'ગરબા એર · GARBA AIR' : 'GARBA AIR · ગરબા એર', w / 2, h * 0.48);
+    if (airline === 'ga') drawGarbaRibbon(g, w, h * 0.16);
   };
   b.artQuad([[1.76, 3.55, 2.2], [1.76, 3.55, 10.6], [1.56, 4.18, 10.6], [1.56, 4.18, 2.2]], 512, 64, brandDraw(true));
   b.artQuad([[-1.76, 3.55, 10.6], [-1.76, 3.55, 2.2], [-1.56, 4.18, 2.2], [-1.56, 4.18, 10.6]], 512, 64, brandDraw(false));
   // Tailfin Garba mandala on both sides
   const tailDraw = (g, w, h) => {
     g.clearRect(0, 0, w, h);
-    drawGarbaLogo(g, w * 0.5, h * 0.5, Math.min(w, h) * 0.44);
+    drawEmblem(g, w * 0.5, h * 0.5, Math.min(w, h) * 0.44, airline);
   };
   b.artQuad([[0.28, 5.2, -15.4], [0.28, 5.2, -12.4], [0.20, 8.2, -13.6], [0.20, 8.2, -16.6]], 256, 256, tailDraw);
   b.artQuad([[-0.28, 5.2, -12.4], [-0.28, 5.2, -15.4], [-0.20, 8.2, -16.6], [-0.20, 8.2, -13.6]], 256, 256, tailDraw);
   // Registration C-GRBA
   const regDraw = (g, w, h) => {
     g.clearRect(0, 0, w, h);
-    g.fillStyle = '#f49619'; g.font = '800 42px "Baloo Bhai 2",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('C-GRBA', w / 2, h / 2);
+    g.fillStyle = airline === 'ga' ? '#f49619' : LV.ink; g.font = '800 42px "Baloo Bhai 2",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(LV.reg, w / 2, h / 2);
   };
   b.artQuad([[1.22, 2.95, -11.4], [1.46, 2.95, -9.2], [1.46, 3.45, -9.2], [1.22, 3.45, -11.4]], 256, 64, regDraw);
   b.artQuad([[-1.46, 2.95, -9.2], [-1.22, 2.95, -11.4], [-1.22, 3.45, -11.4], [-1.46, 3.45, -9.2]], 256, 64, regDraw);
@@ -855,7 +898,7 @@ function buildJetAircraft() {
     b.box('flaps', 6.4, 0.11, 0.92, s * 5.8, 0, -0.35, C_WHITE, RM_PAINT, { ry: -s * 0.36 });
   }
   b.box('elev', 9.6, 0.08, 0.56, 0, 0, -0.28, C_WHITE, RM_PAINT);
-  b.box('rud', 0.12, 4.8, 1.05, 0, 2.4, -0.52, C_SAFFRON, RM_PAINT, { rx: -0.52 });
+  b.box('rud', 0.12, 4.8, 1.05, 0, 2.4, -0.52, A2, RM_PAINT, { rx: -0.52 });
 
   // Retractable Tricycle Landing Gear (pivots around top attachment points)
   b.bar('noseGear', [0, 0, 0], [0, -1.35, 0.08], 0.1, C_ALUM, RM_METAL);
@@ -978,188 +1021,349 @@ function buildModelFromBuilder(b, meta) {
   };
 }
 
-// ============================================================ Airport Scenery (x=-4100, z=1700)
+// ============================================================ Boeing 777-200ER (GLB) and airline liveries
+export const LIV = {
+  ga: { name: 'Garba Air', title: 'ગરબા એર · GARBA AIR', a1: 0x7a192e, a2: 0xf49619, ink: '#7a192e', engine: 0xffffff, reg: 'C-GRBA' },
+  ac: { name: 'Air Canada', title: 'AIR CANADA', a1: 0x101216, a2: 0x101216, ink: '#101216', engine: 0x2b2f35, reg: 'C-FGJA' },
+  ws: { name: 'WestJet', title: 'WESTJET', a1: 0x0b2b4c, a2: 0x00a9b5, ink: '#0b2b4c', engine: 0xffffff, reg: 'C-GWJG' },
+};
+const hex = v => '#' + v.toString(16).padStart(6, '0');
+// an eleven-point maple leaf, drawn as straight segments
+const LEAF = [[0, -1], [.18, -.62], [.38, -.72], [.3, -.22], [.62, -.5], [.68, -.33], [.95, -.38], [.82, -.02], [.95, .08], [.45, .42], [.52, .6], [.06, .52], [.08, 1]];
+function mapleLeaf(g, cx, cy, r, col) {
+  g.fillStyle = col; g.beginPath();
+  const pts = [...LEAF, ...LEAF.slice(1).reverse().map(([x, y]) => [-x, y])];
+  pts.forEach(([x, y], i) => i ? g.lineTo(cx + x * r, cy + y * r) : g.moveTo(cx + x * r, cy + y * r));
+  g.closePath(); g.fill();
+}
+function drawEmblem(g, cx, cy, r, airline) {
+  if (airline === 'ga') return drawGarbaLogo(g, cx, cy, r);
+  if (airline === 'ac') {
+    g.strokeStyle = '#d5142f'; g.lineWidth = r * .14; g.beginPath(); g.arc(cx, cy, r * .9, 0, Math.PI * 2); g.stroke();
+    return mapleLeaf(g, cx, cy, r * .66, '#d5142f');
+  }
+  // angular leaf made of flat shards
+  const tri = (col, a, b, c) => { g.fillStyle = col; g.beginPath(); g.moveTo(cx + a[0] * r, cy + a[1] * r); g.lineTo(cx + b[0] * r, cy + b[1] * r); g.lineTo(cx + c[0] * r, cy + c[1] * r); g.closePath(); g.fill(); };
+  tri('#00a9b5', [0, -1], [-.34, .1], [0, .35]); tri('#7fd8de', [0, -1], [.34, .1], [0, .35]);
+  tri('#ffffff', [-.95, -.3], [-.3, .02], [-.08, .46]); tri('#00a9b5', [.95, -.3], [.3, .02], [.08, .46]);
+  tri('#7fd8de', [-.75, .45], [-.1, .34], [-.05, .62]); tri('#ffffff', [.75, .45], [.1, .34], [.05, .62]);
+  tri('#00a9b5', [-.06, .5], [.06, .5], [0, 1]);
+}
+
+const Z0 = -31.85, Z1 = 31.85, Y0 = 2.4, Y1 = 8.9, TZ0 = -31.1, TZ1 = -18.8, TY0 = 7.7, TY1 = 18.4;
+// side-projected UVs: the left side of the atlas reads nose to tail, the right side tail to nose, so lettering is never mirrored
+function sideUV(geo, z0, z1, y0, y1, stacked) {
+  const P = geo.attributes.position, uv = new Float32Array(P.count * 2);
+  for (let i = 0; i < P.count; i += 3) {
+    const left = P.getX(i) + P.getX(i + 1) + P.getX(i + 2) >= 0;
+    for (let k = i; k < i + 3; k++) {
+      const z = P.getZ(k), u = clamp(left ? (z1 - z) / (z1 - z0) : (z - z0) / (z1 - z0), 0, 1), v = clamp((P.getY(k) - y0) / (y1 - y0), 0, 1);
+      uv[k * 2] = stacked ? u : u * .5 + (left ? 0 : .5);
+      uv[k * 2 + 1] = stacked ? v * .5 + (left ? .5 : 0) : v;
+    }
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+function liveryTexture(w, h, draw) {
+  const k = LEAN ? .5 : 1, cv = document.createElement('canvas'); cv.width = w * k; cv.height = h * k;
+  const g = cv.getContext('2d'); g.scale(k, k); draw(g);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LEAN ? 4 : 8; return t;
+}
+function fuselageTexture(airline) {
+  const L = LIV[airline];
+  return liveryTexture(1024, 384, g => {
+    for (const left of [true, false]) {
+      g.save(); g.translate(0, left ? 0 : 192); g.beginPath(); g.rect(0, 0, 1024, 192); g.clip();
+      const X_ = z => (left ? Z1 - z : z - Z0) / (Z1 - Z0) * 1024, Y_ = y => (Y1 - y) / (Y1 - Y0) * 192;
+      const poly = (col, pts) => { g.fillStyle = col; g.beginPath(); pts.forEach(([z, y], i) => i ? g.lineTo(X_(z), Y_(y)) : g.moveTo(X_(z), Y_(y))); g.closePath(); g.fill(); };
+      g.fillStyle = '#f2f4f7'; g.fillRect(0, 0, 1024, 192);
+      if (airline === 'ac') {
+        poly('#101216', [[-32, 2.4], [32, 2.4], [32, 3.9], [-18, 3.9], [-32, 6.2]]); // black belly sweeping into the tail
+        poly('#101216', [[28.2, 6.0], [29.2, 6.95], [31, 6.85], [31.4, 6.1]]); // cockpit mask
+      } else if (airline === 'ws') {
+        poly('#0b2b4c', [[-32, 2.4], [-6, 2.4], [-20, 4.2], [-32, 8.9]]);
+        poly('#00a9b5', [[-6, 2.4], [2, 2.4], [-22, 5.4], [-32, 9], [-32, 8], [-20, 4.2]]);
+      } else {
+        poly(hex(L.a2), [[31, 5.5], [-18, 5.5], [-32, 8.4], [-32, 7.6], [-18, 5.0], [31, 5.0]]);
+        poly(hex(L.a1), [[31, 5.0], [-18, 5.0], [-32, 7.6], [-32, 6.8], [-18, 4.5], [31, 4.5]]);
+      }
+      // titles above the window row; squeezed because a metre is wider in pixels up than along
+      g.save(); g.translate(X_(15), Y_(7.45)); g.scale((1024 / (Z1 - Z0)) / (192 / (Y1 - Y0)), 1);
+      g.fillStyle = L.ink; g.font = `800 ${airline === 'ga' ? 34 : 44}px "Baloo Bhai 2",Arial,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(L.title, 0, 0, 500); g.restore();
+      g.save(); g.translate(X_(-17), Y_(5.5)); g.scale(.55, 1); g.fillStyle = airline === 'ga' ? '#fff6e2' : '#4a5058'; g.font = '700 18px Arial,sans-serif'; g.textAlign = 'center'; g.fillText(L.reg, 0, 0); g.restore();
+      // doors
+      g.strokeStyle = 'rgba(70,80,95,.55)'; g.lineWidth = 1.5; for (const z of [24.5, 9, -8, -19.5]) g.strokeRect(X_(z) - 9, Y_(7), 18, Y_(4.9) - Y_(7));
+      g.restore();
+    }
+  });
+}
+function tailTexture(airline) {
+  const L = LIV[airline];
+  return liveryTexture(512, 256, g => {
+    for (const left of [true, false]) {
+      g.save(); g.translate(left ? 0 : 256, 0); g.beginPath(); g.rect(0, 0, 256, 256); g.clip();
+      g.fillStyle = hex(L.a1); g.fillRect(0, 0, 256, 256);
+      if (airline === 'ga') { g.fillStyle = hex(L.a2); g.fillRect(0, 0, 256, 56); }
+      drawEmblem(g, left ? 140 : 116, 132, airline === 'ws' ? 100 : 66, airline);
+      g.restore();
+    }
+  });
+}
+
+let b777Load = null;
+export function loadB777() {
+  return b777Load ||= new Promise((res, rej) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(import.meta.env.BASE_URL + 'models/plane/b777.glb', res, undefined, rej)).then(g => {
+    const out = {}; g.scene.updateMatrixWorld(true);
+    g.scene.traverse(o => {
+      if (!o.isMesh) return;
+      // the file stores quantised integers; bake them to metres once and keep that copy
+      const src = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, geo = new THREE.BufferGeometry();
+      for (const name of ['position', 'normal', 'color']) {
+        const a = src.attributes[name]; if (!a) continue; const f = new Float32Array(a.count * 3);
+        for (let i = 0; i < a.count; i++) { f[i * 3] = a.getX(i); f[i * 3 + 1] = a.getY(i); f[i * 3 + 2] = a.getZ(i); }
+        geo.setAttribute(name, new THREE.BufferAttribute(f, 3));
+      }
+      geo.applyMatrix4(o.matrixWorld); geo.normalizeNormals(); facesOut(geo);
+      const key = o.name.split('_')[0] || o.parent?.name;
+      out[key] = out[key] ? mergeGeometries([out[key], geo]) : geo;
+      o.geometry.dispose(); o.material.dispose();
+    });
+    if (!out.fuselage || !out.tail) throw Error('b777.glb: expected fuselage and tail meshes');
+    return out;
+  }).catch(e => { b777Load = null; throw e; });
+}
+
+// some faces of the source model are wound inwards, which would show the far side through the near one
+function facesOut(geo) {
+  const P = geo.attributes.position.array, N = geo.attributes.normal?.array, C = geo.attributes.color?.array; if (!N) return; let c = 0;
+  const swap = (a, i) => { for (let k = 0; k < 3; k++) { const t = a[i + 3 + k]; a[i + 3 + k] = a[i + 6 + k]; a[i + 6 + k] = t; } };
+  for (let i = 0; i < P.length; i += 9) {
+    const ax = P[i + 3] - P[i], ay = P[i + 4] - P[i + 1], az = P[i + 5] - P[i + 2], bx = P[i + 6] - P[i], by = P[i + 7] - P[i + 1], bz = P[i + 8] - P[i + 2];
+    const d = (ay * bz - az * by) * (N[i] + N[i + 3] + N[i + 6]) + (az * bx - ax * bz) * (N[i + 1] + N[i + 4] + N[i + 7]) + (ax * by - ay * bx) * (N[i + 2] + N[i + 5] + N[i + 8]);
+    if (d < 0) { swap(P, i); swap(N, i); if (C) swap(C, i); c++; }
+  }
+  geo.userData.flipped = c / (P.length / 9);
+}
+
+function trailGeo(x, y, z0, len, w0, w1) { // two crossed ribbons that widen and fade
+  const pos = [], col = [], N = 12;
+  const at = (i, s, vert) => { const t = i / N, w = w0 + (w1 - w0) * t; pos.push(x + (vert ? 0 : s * w), y + (vert ? s * w : 0), z0 - len * t); col.push(1, 1, 1, i ? (1 - t) * .55 : 0); };
+  for (const vert of [false, true]) for (let i = 0; i < N; i++) { at(i, -1, vert); at(i, 1, vert); at(i + 1, 1, vert); at(i, -1, vert); at(i + 1, 1, vert); at(i + 1, -1, vert); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); return g;
+}
+
+export function buildB777(src, airline = 'ga') {
+  const L = LIV[airline] || LIV.ga, root = new THREE.Group(), mats = [], geos = [], texs = [];
+  const std = o => { const m = new THREE.MeshStandardMaterial({ roughness: .34, metalness: .25, envMapIntensity: 1.2, ...o }); mats.push(m); return m; };
+  const add = (geo, mat, parent = root, cast = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = cast; geos.push(geo); parent.add(m); return m; };
+  const fTex = fuselageTexture(airline), tTex = tailTexture(airline); texs.push(fTex, tTex);
+  const glassMat = std({ color: 0x101b27, roughness: .08, metalness: .5 });
+  let gear = null;
+  for (const [key, g0] of Object.entries(src)) {
+    const geo = g0.clone(); let mat;
+    if (key === 'fuselage') { geo.deleteAttribute('color'); sideUV(geo, Z0, Z1, Y0, Y1, true); mat = std({ map: fTex }); }
+    else if (key === 'tail') { geo.deleteAttribute('color'); sideUV(geo, TZ0, TZ1, TY0, TY1, false); mat = std({ map: tTex }); }
+    else if (key === 'window') { geo.deleteAttribute('color'); mat = glassMat; }
+    else mat = std({ vertexColors: !!geo.attributes.color, color: key === 'engine' ? L.engine : key === 'other' ? 0xd5dae0 : 0xffffff, roughness: key === 'gear' ? .7 : .36, metalness: key === 'engine' ? .5 : .25 });
+    const m = add(geo, mat); if (key === 'gear') gear = m;
+  }
+
+  // flap panels along the trailing edge, hinged at their front
+  const white = std({ color: 0xcdd3da });
+  const flaps = [];
+  for (const sd of [1, -1]) for (const [xa, ya, za, xb, yb, zb] of [[3.3, 4.15, -2.3, 8, 4.6, -2.7], [10.9, 5.1, -3.3, 17, 5.85, -4.9]]) {
+    const dx = xb - xa, len = Math.hypot(dx, yb - ya, zb - za), geo = new THREE.BoxGeometry(len, .14, 1.9).translate(0, 0, -.95);
+    geo.rotateZ(sd * Math.atan2(yb - ya, dx)); geo.rotateY(sd * -Math.atan2(zb - za, dx));
+    const pivot = new THREE.Group(); pivot.position.set(sd * (xa + xb) / 2, (ya + yb) / 2, (za + zb) / 2); root.add(pivot);
+    add(geo, white, pivot, false); pivot.userData.z = pivot.position.z; flaps.push(pivot);
+  }
+
+  // fans, reverser gap and heat shimmer for both engines
+  const fanMat = std({ color: 0x3c434d, metalness: .8, roughness: .3 }), darkMat = std({ color: 0x15171b, roughness: .8 }), fans = [], sleeves = [];
+  const blades = []; for (let i = 0; i < 22; i++) blades.push(new THREE.BoxGeometry(.2, 1.05, .04).rotateY(.6).translate(0, .78, 0).rotateZ(i / 22 * Math.PI * 2));
+  const spinner = new THREE.ConeGeometry(.42, .8, 16).rotateX(Math.PI / 2).translate(0, 0, .25).toNonIndexed();
+  const fanGeo = mergeGeometries([...blades.map(b => b.toNonIndexed()), spinner]); for (const b of blades) b.dispose(); spinner.dispose(); geos.push(fanGeo);
+  const haze = new THREE.MeshBasicMaterial({ color: 0xdfe6ee, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }); mats.push(haze);
+  const hazes = [];
+  for (const sd of [1, -1]) {
+    const f = new THREE.Mesh(fanGeo, fanMat); f.position.set(sd * 9.46, 2.95, 10.35); root.add(f); fans.push(f);
+    const sl = add(new THREE.CylinderGeometry(2, 2, .8, 24, 1, true).rotateX(Math.PI / 2), darkMat, root, false); sl.position.set(sd * 9.46, 2.95, 7.3); sl.visible = false; sleeves.push(sl);
+    const h = add(new THREE.CylinderGeometry(1.1, 2.6, 16, 12, 1, true).rotateX(Math.PI / 2), haze, root, false); h.position.set(sd * 9.46, 2.95, -8); hazes.push(h);
+  }
+
+  const trailMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }); mats.push(trailMat);
+  const trails = [1, -1].map(sd => { const m = add(trailGeo(sd * 9.46, 2.95, -6, LEAN ? 220 : 420, .7, 6), trailMat, root, false); m.visible = false; return m; });
+
+  // lights
+  const uL = { value: [.8, .8, .8, 0, 0, 0] }, lampMat = makeLampMaterial(uL); mats.push(lampMat);
+  const b = new MeshBuild(4, 4); b.tex.dispose();
+  b.lamp(L_PORT, 0xff2222, 29.6, 7.55, -9, .2); b.lamp(L_STBD, 0x20ff66, -29.6, 7.55, -9, .2); b.lamp(L_TAIL, 0xfff8e0, 0, 6.8, -31.6, .18);
+  for (const s of [1, -1]) { b.lamp(L_STROBE, 0xffffff, s * 29.5, 7.55, -9.9, .22); b.lamp(L_LAND, 0xfff4d4, s * 3.4, 3.9, 9.4, .24, 1, 1, .6); }
+  b.lamp(L_BEACON, 0xff1e22, 0, 8.95, 3, .2); b.lamp(L_BEACON, 0xff1e22, 0, 2.35, -1, .2);
+  add(b.merge('lamp'), lampMat, root, false);
+
+  // flight deck panel
+  add(new THREE.BoxGeometry(2.3, .1, .6), darkMat, root, false).position.set(0, 6.05, 30.15);
+  const dashCv = document.createElement('canvas'); dashCv.width = 256; dashCv.height = 128;
+  const dashTex = new THREE.CanvasTexture(dashCv); dashTex.colorSpace = THREE.SRGBColorSpace; texs.push(dashTex);
+  const dashMat = new THREE.MeshBasicMaterial({ map: dashTex }); mats.push(dashMat);
+  const dash = add(new THREE.PlaneGeometry(1.6, .38), dashMat, root, false); dash.position.set(0, 5.8, 29.85); dash.rotation.y = Math.PI;
+
+  let tris = 0; root.traverse(o => { if (o.isMesh) tris += o.geometry.attributes.position.count / 3; });
+  return {
+    group: root, parts: {}, glassMat, uL, blurMesh: null, dashCv, dashCtx: dashCv.getContext('2d'), dashTex, tris: Math.round(tris),
+    meta: { b777: true, cockpitPos: [.6, 6.5, 28.9], windowPos: [3.4, 6.9, 1] },
+    animate(s, dt, time) {
+      const spin = (5 + s.rpm * 40) * dt; for (let i = 0; i < 2; i++) fans[i].rotation.z = (fans[i].rotation.z + (i ? -spin : spin)) % 6.2832;
+      if (gear) { gear.visible = s.gearPos > .12; gear.position.y = (1 - s.gearPos) * 3.4; }
+      for (const f of flaps) { f.visible = s.flapPos > .03; f.rotation.x = -.62 * s.flapPos; f.position.z = f.userData.z - s.flapPos * .7; }
+      for (const q of sleeves) q.visible = !!s.reverse;
+      haze.opacity = clamp(s.rpm - .25, 0, 1) * (.05 + .015 * Math.sin(time * 23));
+      for (let i = 0; i < 2; i++) hazes[i].scale.x = hazes[i].scale.y = 1 + .06 * Math.sin(time * 31 + i * 2);
+      trailMat.opacity = clamp((s.y - 900) / 60, 0, 1); for (const t of trails) t.visible = trailMat.opacity > 0;
+    },
+    dispose() { root.removeFromParent(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); for (const t of texs) t.dispose(); },
+  };
+}
+
+// ============================================================ Airfield scenery, drawn from the real aeroway data
+function runwayTexture(name) {
+  const k = LEAN ? .25 : .5, cv = document.createElement('canvas'); cv.width = 2048 * k; cv.height = 256 * k;
+  const g = cv.getContext('2d'); g.scale(k, k);
+  g.fillStyle = '#25282e'; g.fillRect(0, 0, 2048, 256);
+  for (let i = 0; i < 1600; i++) { g.fillStyle = i % 3 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.08)'; g.fillRect((i * 197) % 2048, (i * 89) % 256, 8, 3); }
+  g.fillStyle = 'rgba(12,13,16,0.42)'; g.fillRect(140, 86, 260, 84); g.fillRect(1648, 86, 260, 84); // touchdown rubber
+  g.fillStyle = '#eceef2'; g.fillRect(12, 10, 2024, 6); g.fillRect(12, 240, 2024, 6);
+  for (const x0 of [20, 1986]) for (let i = 0; i < 10; i++) g.fillRect(x0, 24 + i * 21.5, 42, 12);
+  g.font = '800 54px "Baloo Bhai 2",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const [n0, n1] = name.split('/');
+  for (const [x, rot, txt] of [[126, Math.PI / 2, n0], [1922, -Math.PI / 2, n1]]) { g.save(); g.translate(x, 128); g.rotate(rot); g.fillText(txt, 0, 0); g.restore(); }
+  for (const x of [320, 1700]) { g.fillRect(x, 58, 44, 18); g.fillRect(x, 180, 44, 18); }
+  for (let x = 200; x < 1850; x += 64) g.fillRect(x, 124, 34, 8);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
+// parked aircraft stand on the apron beside the terminal
+function parkingSpots() {
+  const [tx, tz] = FIELD.terminal;
+  let best = null, bd = 450;
+  for (const p of FIELD.aprons) {
+    let x = 0, z = 0; for (let i = 0; i < p.length; i += 2) { x += p[i]; z += p[i + 1]; }
+    x /= p.length / 2; z /= p.length / 2; const d = Math.hypot(x - tx, z - tz); if (d < bd) { bd = d; best = [x, z]; }
+  }
+  const [cx, cz] = best || [tx - 40, tz + 100];
+  return [[cx - 55, cz], [cx + 5, cz + 8], [cx + 62, cz]];
+}
+
 function buildAirportScenery() {
-  const group = new THREE.Group();
-  const mats = [], texs = [], geos = [];
+  const group = new THREE.Group(), mats = [], texs = [], geos = [], parked = [], lights = [];
   const track = (g, m, t) => { if (g) geos.push(g); if (m) mats.push(m); if (t) texs.push(t); };
-
-  // 1. Airfield prairie grass/snow surround (non-overlapping with runway via polygonOffset layering)
-  const grassMat = new THREE.MeshStandardMaterial({
-    color: SZ.sno.value > 0.5 ? 0xdbe3ee : 0x5c6d36, roughness: 0.94, metalness: 0,
-    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-  });
-  const grassGeo = new THREE.PlaneGeometry(2500, 900).rotateX(-Math.PI / 2);
-  const grass = new THREE.Mesh(grassGeo, grassMat);
-  grass.position.set(RUNWAY.x, 0.01, 1580);
-  grass.receiveShadow = true;
-  group.add(grass); track(grassGeo, grassMat);
-
-  // 2. Runway 09 / 27 (1900 m x 45 m) with crisp procedural markings texture
-  const rCv = document.createElement('canvas'); rCv.width = 2048; rCv.height = 256;
-  const rg = rCv.getContext('2d');
-  rg.fillStyle = '#25282e'; rg.fillRect(0, 0, 2048, 256);
-  // Subtle aggregate & rubber skid variation
-  for (let i = 0; i < 1600; i++) {
-    rg.fillStyle = i % 3 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.08)';
-    rg.fillRect((i * 197) % 2048, (i * 89) % 256, 8, 3);
-  }
-  rg.fillStyle = 'rgba(12,13,16,0.42)';
-  rg.fillRect(140, 86, 260, 84); rg.fillRect(1648, 86, 260, 84); // touchdown rubber marks
-  // Side edge stripes
-  rg.fillStyle = '#eceef2';
-  rg.fillRect(12, 10, 2024, 6); rg.fillRect(12, 240, 2024, 6);
-  // Threshold piano keys (both ends)
-  for (const x0 of [20, 1986]) for (let i = 0; i < 10; i++) rg.fillRect(x0, 24 + i * 21.5, 42, 12);
-  // Runway numbers 09 (west, facing east) and 27 (east, facing west)
-  rg.font = '800 54px "Baloo Bhai 2",sans-serif'; rg.textAlign = 'center'; rg.textBaseline = 'middle';
-  for (const [x, rot, txt] of [[126, Math.PI / 2, '09'], [1922, -Math.PI / 2, '27']]) {
-    rg.save(); rg.translate(x, 128); rg.rotate(rot); rg.fillText(txt, 0, 0); rg.restore();
-  }
-  // Aiming points + centerline dashes
-  for (const x of [320, 1700]) { rg.fillRect(x, 58, 44, 18); rg.fillRect(x, 180, 44, 18); }
-  for (let x = 200; x < 1850; x += 64) rg.fillRect(x, 124, 34, 8);
-  const rTex = new THREE.CanvasTexture(rCv); rTex.colorSpace = THREE.SRGBColorSpace; rTex.anisotropy = 8;
-  const rMat = new THREE.MeshStandardMaterial({ map: rTex, roughness: 0.78, metalness: 0.04, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-  const rGeo = new THREE.PlaneGeometry(RUNWAY.len, RUNWAY.wid).rotateX(-Math.PI / 2);
-  const rwy = new THREE.Mesh(rGeo, rMat);
-  rwy.position.set(RUNWAY.x, 0.035, RUNWAY.z); rwy.receiveShadow = true;
-  group.add(rwy); track(rGeo, rMat, rTex);
-
-  // 3. Taxiway & Apron merged in 1 draw call
-  const tCv = document.createElement('canvas'); tCv.width = 512; tCv.height = 512;
-  const tg = tCv.getContext('2d');
-  tg.fillStyle = '#31353c'; tg.fillRect(0, 0, 512, 512);
-  tg.fillStyle = '#e5b126'; tg.fillRect(0, 251, 512, 10); // yellow centerline
-  const tTex = new THREE.CanvasTexture(tCv); tTex.colorSpace = THREE.SRGBColorSpace; tTex.wrapS = THREE.RepeatWrapping;
-  const tMat = new THREE.MeshStandardMaterial({ map: tTex, roughness: 0.82, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const tParts = [
-    new THREE.PlaneGeometry(1820, 22).rotateX(-Math.PI / 2).translate(RUNWAY.x, 0.025, 1560), // parallel taxiway
-    new THREE.PlaneGeometry(118, 22).rotateX(-Math.PI / 2).rotateY(Math.PI / 2).translate(-4990, 0.025, 1618), // west connector
-    new THREE.PlaneGeometry(118, 22).rotateX(-Math.PI / 2).rotateY(Math.PI / 2).translate(-4100, 0.025, 1618), // mid connector
-    new THREE.PlaneGeometry(118, 22).rotateX(-Math.PI / 2).rotateY(Math.PI / 2).translate(-3210, 0.025, 1618), // east connector
-    new THREE.PlaneGeometry(80, 22).rotateX(-Math.PI / 2).rotateY(Math.PI / 2).translate(-4060, 0.025, 1515), // apron lead
-    new THREE.PlaneGeometry(380, 115).rotateX(-Math.PI / 2).translate(-4060, 0.025, 1445), // apron
-  ];
-  const tGeo = mergeGeometries(tParts); for (const p of tParts) p.dispose();
-  const tax = new THREE.Mesh(tGeo, tMat); tax.receiveShadow = true;
-  group.add(tax); track(tGeo, tMat, tTex);
-
-  // 4. Small Control Tower + Garba Air Hangar (merged opaque + cab glass + sign)
-  const b = new MeshBuild(512, 256);
-  // Tower shaft + flared cab roof + base
-  b.box('bld', 9, 2.5, 9, AIRPORT.towerX, 1.25, AIRPORT.towerZ, 0xb8b2a6, RM_TRIM);
-  b.cyl('bld', 2.4, 3.1, 20, AIRPORT.towerX, 11.5, AIRPORT.towerZ, 0xd8d4ca, RM_TRIM, { seg: 12 });
-  b.cyl('bld', 5.2, 2.8, 1.4, AIRPORT.towerX, 22.2, AIRPORT.towerZ, 0x3b424d, RM_TRIM, { seg: 12 });
-  b.cyl('bld', 5.8, 5.6, 0.7, AIRPORT.towerX, 26.2, AIRPORT.towerZ, C_MAROON, RM_PAINT, { seg: 12 });
-  // Tower ATC glass cab
-  b.cyl('cab', 5.4, 4.9, 3.3, AIRPORT.towerX, 24.4, AIRPORT.towerZ, 0x26546a, RM_PAINT, { seg: 12 });
-  // Hangar building
-  b.box('bld', 52, 8.5, 24, AIRPORT.hangarX, 4.25, AIRPORT.hangarZ, 0xe8e5de, RM_PAINT);
-  b.cyl('bld', 12.2, 12.2, 52.4, AIRPORT.hangarX, 8.5, AIRPORT.hangarZ, C_MAROON, RM_PAINT, { axis: 'x', seg: 14 });
-  b.box('bld', 30, 6.2, 0.4, AIRPORT.hangarX, 3.1, AIRPORT.hangarZ + 12.1, C_GREY, RM_DARKM); // hangar doors
-  // Hangar sign
-  b.artQuad([[AIRPORT.hangarX - 18, 6.8, AIRPORT.hangarZ + 12.2], [AIRPORT.hangarX + 18, 6.8, AIRPORT.hangarZ + 12.2], [AIRPORT.hangarX + 18, 9.6, AIRPORT.hangarZ + 12.2], [AIRPORT.hangarX - 18, 9.6, AIRPORT.hangarZ + 12.2]], 512, 64, (g, w, h) => {
-    g.fillStyle = '#7a192e'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#f49619'; g.fillRect(0, h - 8, w, 8);
-    g.fillStyle = '#fff6e2'; g.font = '800 32px "Baloo Bhai 2",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('ગરબા એર · GARBA AIR · REGINA YQR', w / 2, h * 0.46);
-  });
-
-  const bMat = makePlaneMaterial(), bGeo = b.merge('bld');
-  const bMesh = new THREE.Mesh(bGeo, bMat); bMesh.castShadow = bMesh.receiveShadow = true;
-  group.add(bMesh); track(bGeo, bMat);
-
-  const cabMat = new THREE.MeshStandardMaterial({ color: 0x3b7a8c, roughness: 0.1, metalness: 0.4, transparent: true, opacity: 0.72 });
-  const cabGeo = b.merge('cab');
-  const cabMesh = new THREE.Mesh(cabGeo, cabMat);
-  group.add(cabMesh); track(cabGeo, cabMat);
-
-  const signMat = new THREE.MeshStandardMaterial({ map: b.tex, roughness: 0.4 });
-  const signGeo = b.merge('art');
-  const signMesh = new THREE.Mesh(signGeo, signMat);
-  group.add(signMesh); track(signGeo, signMat, b.tex);
-
-  // Rotating radar bar on tower roof
-  const radMat = new THREE.MeshStandardMaterial({ color: 0xf49619, roughness: 0.4, metalness: 0.6 });
-  const radGeo = new THREE.BoxGeometry(4.2, 0.45, 0.35);
-  const radar = new THREE.Mesh(radGeo, radMat);
-  radar.position.set(AIRPORT.towerX, 27.1, AIRPORT.towerZ);
-  group.add(radar); track(radGeo, radMat);
-
-  // Windsock near west threshold
-  const wsMat = new THREE.MeshStandardMaterial({ color: 0xff6b1a, roughness: 0.6, side: THREE.DoubleSide });
-  const wsPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 6, 8), radMat);
-  wsPole.position.set(-4920, 3, 1650);
-  const wsConeGeo = new THREE.CylinderGeometry(0.16, 0.42, 2.2, 10, 1, true);
-  wsConeGeo.rotateX(Math.PI / 2); wsConeGeo.translate(0, 0, 1.1);
-  const windsock = new THREE.Mesh(wsConeGeo, wsMat);
-  windsock.position.set(-4920, 5.8, 1650);
-  group.add(wsPole, windsock); track(wsPole.geometry); track(wsConeGeo, wsMat);
-
-  // 5. Airfield Edge, Threshold, Approach & Taxiway Lights in 1 InstancedMesh
-  const lights = [];
+  const paved = (color, off) => new THREE.MeshStandardMaterial({ color, roughness: .84, polygonOffset: true, polygonOffsetFactor: off, polygonOffsetUnits: off, side: THREE.DoubleSide });
   const addL = (x, y, z, col, s = 1) => lights.push([x, y, z, col, s]);
-  for (let x = -5040; x <= -3160; x += 65) {
-    const amber = x > -3750 ? 0xffaa22 : 0xfff5d8;
-    const amberW = x < -4450 ? 0xffaa22 : 0xfff5d8;
-    addL(x, 0.35, RUNWAY.z - RUNWAY.wid / 2 - 1.5, amber);
-    addL(x, 0.35, RUNWAY.z + RUNWAY.wid / 2 + 1.5, amberW);
-  }
-  for (let z = RUNWAY.z - 22; z <= RUNWAY.z + 22; z += 5.5) {
-    addL(-5052, 0.35, z, 0x24ff6a); // West green threshold
-    addL(-3148, 0.35, z, 0xff2a2a); // East red end
-  }
-  for (let x = -5110; x >= -5390; x -= 70) {
-    addL(x, 0.5, RUNWAY.z, 0xfff2c8, 1.4);
-    addL(x, 0.5, RUNWAY.z - 9, 0xfff2c8, 1.1);
-    addL(x, 0.5, RUNWAY.z + 9, 0xfff2c8, 1.1);
-  }
-  for (let x = -4980; x <= -3220; x += 80) {
-    addL(x, 0.3, 1548, 0x2f88ff, 0.85);
-    addL(x, 0.3, 1572, 0x2f88ff, 0.85);
-  }
-  addL(AIRPORT.towerX, 27.6, AIRPORT.towerZ, 0xff2020, 1.6); // tower beacon
 
-  const lGeo = new THREE.OctahedronGeometry(0.42, 0);
-  const lMat = new THREE.MeshBasicMaterial({ toneMapped: false });
-  const lMesh = new THREE.InstancedMesh(lGeo, lMat, lights.length);
+  for (const r of FIELD.runways) {
+    const len = Math.hypot(r.bx - r.ax, r.bz - r.az), ux = (r.bx - r.ax) / len, uz = (r.bz - r.az) / len, main = r.name === RUNWAY.name;
+    const tex = runwayTexture(r.name), mat = paved(0xffffff, main ? -4 : -3); mat.map = tex;
+    const geo = new THREE.PlaneGeometry(len, r.w).rotateX(-Math.PI / 2), m = new THREE.Mesh(geo, mat);
+    m.position.set((r.ax + r.bx) / 2, main ? .045 : .035, (r.az + r.bz) / 2); m.rotation.y = Math.atan2(-uz, ux); m.receiveShadow = true; group.add(m); track(geo, mat, tex);
+    const at = (s, o, col, sz = 1) => addL(r.ax + ux * s - uz * o, .35, r.az + uz * s + ux * o, col, sz);
+    for (let d = 10; d < len; d += LEAN ? 90 : 65) for (const o of [-r.w / 2 - 1.5, r.w / 2 + 1.5]) at(d, o, d > len - 600 ? 0xffaa22 : 0xfff5d8);
+    for (let o = -r.w / 2; o <= r.w / 2; o += 5.5) { at(-2, o, 0x24ff6a); at(len + 2, o, 0xff2a2a); }
+    if (main) for (let d = 60; d <= 340; d += 70) for (const o of [-9, 0, 9]) at(-d, o, 0xfff2c8, 1.3);
+  }
+
+  // taxiways as merged ribbons, aprons as merged polygons
+  const flat = [];
+  for (const p of FIELD.taxi) for (let i = 0; i + 3 < p.length; i += 2) {
+    const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], l = Math.hypot(dx, dz); if (l < .5) continue;
+    flat.push(new THREE.PlaneGeometry(l + 8, 18).rotateX(-Math.PI / 2).rotateY(Math.atan2(-dz, dx)).translate(p[i] + dx / 2, .02, p[i + 1] + dz / 2));
+  }
+  for (const p of FIELD.aprons) {
+    if (p.length < 6) continue; const v = []; for (let i = 0; i < p.length; i += 2) v.push(new THREE.Vector2(p[i], -p[i + 1]));
+    flat.push(new THREE.ShapeGeometry(new THREE.Shape(v)).rotateX(-Math.PI / 2).translate(0, .015, 0));
+  }
+  if (flat.length) {
+    const geo = mergeGeometries(flat), mat = paved(0x363a41, -2); for (const q of flat) q.dispose();
+    const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; group.add(m); track(geo, mat);
+  }
+
+  // parked airliners in the two Canadian liveries and ours
+  const park = (model, x, z, yaw) => { model.group.position.set(x, 0, z); model.group.rotation.y = yaw; model.group.traverse(o => { o.castShadow = false; }); group.add(model.group); parked.push(model); };
+  const spots = parkingSpots(), [tx, tz] = FIELD.terminal;
+  spots.slice(0, LEAN ? 2 : 3).forEach(([x, z], i) => park(buildJetAircraft(['ac', 'ws', 'ga'][i]), x, z, Math.atan2(tx - x, tz - z)));
+
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x8b929b, roughness: .5, metalness: .6 }), wsMat = new THREE.MeshStandardMaterial({ color: 0xff6b1a, roughness: .6, side: THREE.DoubleSide });
+  const wx = RUNWAY.startX, wz = RUNWAY.startZ - 45, pGeo = new THREE.CylinderGeometry(.08, .1, 6, 8), cGeo = new THREE.CylinderGeometry(.16, .42, 2.2, 10, 1, true).rotateX(Math.PI / 2).translate(0, 0, 1.1);
+  const pole = new THREE.Mesh(pGeo, poleMat), windsock = new THREE.Mesh(cGeo, wsMat); pole.position.set(wx, 3, wz); windsock.position.set(wx, 5.8, wz); group.add(pole, windsock); track(pGeo, poleMat); track(cGeo, wsMat);
+
+  const lGeo = new THREE.OctahedronGeometry(.42, 0), lMat = new THREE.MeshBasicMaterial({ toneMapped: false }), lMesh = new THREE.InstancedMesh(lGeo, lMat, lights.length), baseCols = [];
   lMesh.frustumCulled = false;
-  const baseCols = [];
-  lights.forEach(([x, y, z, col, s], i) => {
-    M0.makeTranslation(x, y, z); M0.scale(SC.setScalar(s));
-    lMesh.setMatrixAt(i, M0);
-    const c = new THREE.Color(col); baseCols.push(c);
-    lMesh.setColorAt(i, c);
-  });
-  lMesh.instanceMatrix.needsUpdate = true;
-  if (lMesh.instanceColor) lMesh.instanceColor.needsUpdate = true;
+  lights.forEach(([x, y, z, col, s], i) => { M0.makeTranslation(x, y, z); M0.scale(SC.setScalar(s)); lMesh.setMatrixAt(i, M0); const c = new THREE.Color(col); baseCols.push(c); lMesh.setColorAt(i, c); });
   group.add(lMesh); track(lGeo, lMat);
 
   return {
-    group, radar, windsock, lMesh, baseCols, grassMat, lastNight: -1,
-    update(dt, night, windX, windZ) {
-      radar.rotation.y += dt * 1.1;
+    group, lastNight: -1,
+    update(night, windX, windZ) {
       if (windX || windZ) windsock.rotation.y = Math.atan2(windX, windZ);
-      const qn = Math.round(night * 20) / 20;
-      if (qn !== this.lastNight) {
-        this.lastNight = qn;
-        const gain = 0.12 + qn * 2.4;
-        for (let i = 0; i < baseCols.length; i++) {
-          _C.copy(baseCols[i]).multiplyScalar(gain);
-          lMesh.setColorAt(i, _C);
-        }
-        if (lMesh.instanceColor) lMesh.instanceColor.needsUpdate = true;
-      }
-      grassMat.color.setHex(SZ.sno.value > 0.5 ? 0xdbe3ee : 0x5c6d36);
+      const q = Math.round(night * 20) / 20; if (q === this.lastNight) return; this.lastNight = q;
+      for (let i = 0; i < baseCols.length; i++) lMesh.setColorAt(i, _C.copy(baseCols[i]).multiplyScalar(.12 + q * 2.4));
+      if (lMesh.instanceColor) lMesh.instanceColor.needsUpdate = true;
     },
-    dispose() {
-      group.removeFromParent();
-      for (const g of geos) g.dispose();
-      for (const m of mats) m.dispose();
-      for (const t of texs) t.dispose();
-    },
+    dispose() { group.removeFromParent(); for (const m of parked) m.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); for (const t of texs) t.dispose(); },
   };
+}
+
+// Built when the player is near (or flying), freed once well away. airport.js and the flight both call this.
+export function airfield(G) {
+  const F = G.focus || G.player, flying = !!G.plane?.on;
+  const dx = F ? Math.max(FIELD.x0 - F.x, 0, F.x - FIELD.x1) : 0, dz = F ? Math.max(FIELD.z0 - F.z, 0, F.z - FIELD.z1) : 0, d = Math.hypot(dx, dz);
+  if (!G._field && G.scene && (flying || d < 250 && !G.inside)) { G._field = buildAirportScenery(); G.scene.add(G._field.group); }
+  else if (G._field && !flying && d > 420) { G._field.dispose(); G._field = null; }
+  G._field?.update(G.U?.night?.value ?? 0, G.sky?.wOff?.x || 0, G.sky?.wOff?.y || 0);
+}
+
+// ============================================================ Seat-back moving map (great-circle route from Regina)
+const GEO = { yqr: [50.45, -104.6], vadodara: [22.33, 73.22], toronto: [43.68, -79.63], calgary: [51.13, -114.01], vancouver: [49.19, -123.18], montreal: [45.47, -73.74], saskatoon: [52.17, -106.7] };
+const unit = ([la, lo]) => { const a = la * Math.PI / 180, o = lo * Math.PI / 180; return [Math.cos(a) * Math.cos(o), Math.cos(a) * Math.sin(o), Math.sin(a)]; };
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const norm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+const slerp = (a, b, t) => { const w = Math.acos(clamp(dot(a, b), -1, 1)), s = Math.sin(w) || 1; return a.map((v, i) => (v * Math.sin((1 - t) * w) + b[i] * Math.sin(t * w)) / s); };
+export function drawMovingMap(g, w, h, d, p) {
+  p = clamp(p, 0, 1);
+  g.fillStyle = '#0b2035'; g.fillRect(0, 0, w, h);
+  g.lineWidth = 1; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const A = unit(GEO.yqr), B = unit(GEO[d.city] || GEO.yqr), far = Math.acos(clamp(dot(A, B), -1, 1));
+  let at, km = 0;
+  if (far < .001) { // scenic loop over the city
+    at = t => [w / 2 + Math.sin(t * Math.PI * 2) * w * .3, h * .55 - (1 - Math.cos(t * Math.PI * 2)) * h * .15];
+  } else {
+    const C = slerp(A, B, .5), E = norm([-C[1], C[0], 0]), N = [C[1] * E[2] - C[2] * E[1], C[2] * E[0] - C[0] * E[2], C[0] * E[1] - C[1] * E[0]];
+    const flat = v => { const c = Math.acos(clamp(dot(v, C), -1, 1)), k = c / (Math.sin(c) || 1); return [dot(v, E) * k, dot(v, N) * k, c]; };
+    const a = flat(A), b = flat(B), sc = Math.min(w * .7 / (Math.abs(a[0] - b[0]) || 1e-3), h * .55 / (Math.abs(a[1] - b[1]) || 1e-3));
+    const xy = v => { const q = flat(v); return [w / 2 + q[0] * sc, h * .54 - q[1] * sc, q[2]]; };
+    g.strokeStyle = 'rgba(140,190,230,.18)';
+    const line = f => { g.beginPath(); let pen = false; for (let i = 0; i <= 72; i++) { const q = xy(f(i / 72)); if (q[2] > 2.2) { pen = false; continue; } pen ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); pen = true; } g.stroke(); };
+    for (let la = -60; la <= 75; la += 15) line(t => unit([la, t * 360 - 180]));
+    for (let lo = -180; lo < 180; lo += 30) line(t => unit([t * 160 - 80, lo]));
+    at = t => xy(slerp(A, B, t));
+    km = Math.round(far * 6371 * (1 - p));
+  }
+  g.strokeStyle = 'rgba(255,255,255,.4)'; g.setLineDash([4, 4]); g.beginPath();
+  for (let i = 0; i <= 40; i++) { const [x, y] = at(i / 40); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.stroke(); g.setLineDash([]);
+  g.strokeStyle = '#ffd166'; g.lineWidth = 3; g.beginPath();
+  for (let i = 0; i <= 40; i++) { const [x, y] = at(p * i / 40); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.stroke();
+  const f = Math.round(h * .085);
+  g.font = `700 ${f}px "Hind Vadodara",sans-serif`;
+  for (const [t, name] of far < .001 ? [[0, 'YQR']] : [[0, 'YQR'], [1, d.code]]) { const [x, y] = at(t); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 3.5, 0, 7); g.fill(); g.fillText(name, x, y + f); }
+  const [x, y] = at(p), [x2, y2] = at(Math.min(1, p + .01)), [x1, y1] = at(Math.max(0, p - .01));
+  g.save(); g.translate(x, y); g.rotate(Math.atan2(y2 - y1, x2 - x1));
+  g.fillStyle = '#ffffff'; g.beginPath(); const r = h * .06;
+  [[1, 0], [.1, -.16], [-.15, -.85], [-.35, -.85], [-.25, -.14], [-.65, -.1], [-.85, -.38], [-1, -.38], [-.9, 0], [-1, .38], [-.85, .38], [-.65, .1], [-.25, .14], [-.35, .85], [-.15, .85], [.1, .16]].forEach(([px, py], i) => i ? g.lineTo(px * r, py * r) : g.moveTo(px * r, py * r));
+  g.fill(); g.restore();
+  g.fillStyle = '#cfe8f5'; g.fillText(far < .001 ? `YQR · ${Math.round(p * 100)}%` : `${d.en} · ${km.toLocaleString('en-CA')} km`, w / 2, f);
 }
 
 // ============================================================ HUD & Touch Styles
@@ -1205,7 +1409,6 @@ export class Plane {
     this.on = false;
     this.s = null;
     this.model = null;
-    this.airport = null;
     this.flightTime = 0;
     this.lowCityTime = 0;
     this.lowWarned = false;
@@ -1255,7 +1458,10 @@ export class Plane {
       const sk = h.querySelector('#flskip');
       sk.textContent = this._short(X('સ્કિપ', 'Skip'));
       sk.onclick = () => this._finishPassenger(true);
-      h.querySelector('#fltitle').textContent = `${this._short(X('ગરબા એર', 'Garba Air'))} → ${toLabel}`;
+      h.querySelector('#fltitle').textContent = `${LIV[this._airline].name} → ${toLabel}`;
+      const cv = this.mapCv = document.createElement('canvas'); cv.width = 320; cv.height = 196; this._mapT = 0;
+      cv.style.cssText = 'position:fixed;right:calc(12px + env(safe-area-inset-right));top:calc(84px + env(safe-area-inset-top));width:min(200px,38vw);aspect-ratio:320/196;border-radius:12px;border:1px solid rgba(255,255,255,.35);pointer-events:none';
+      h.appendChild(cv);
     }
 
     // Touch controls: throttle +/- and quick buttons only while flying on touch device
@@ -1272,7 +1478,7 @@ export class Plane {
         tc.innerHTML = `<div class="row"><button id="fl-cam">${this._short(X('કેમેરા', 'View'))}</button></div>`;
         tc.querySelector('#fl-cam').onpointerdown = e => { e.preventDefault(); this._toggleCam(); };
       } else {
-        const showGear = this.s.kind === 'jet';
+        const showGear = this.s.spec.retractable;
         tc.innerHTML = `<div class="row">${showGear ? `<button id="fl-g">${this._short(X('ગિયર', 'Gear'))}</button>` : ''}<button id="fl-f">${this._short(X('ફ્લેપ', 'Flap'))}</button><button id="fl-b">${this._short(X('બ્રેક', 'Brake'))}</button><button id="fl-e" hidden>${this._short(X('ઉતરો', 'Exit'))}</button></div><div class="row"><button class="big dn" id="fl-dn">THR −</button><button class="big up" id="fl-up">THR +</button></div>`;
         const hold = (el, k) => {
           el.onpointerdown = e => { e.preventDefault(); this.tIn[k] = 1; el.classList.add('on'); };
@@ -1291,7 +1497,7 @@ export class Plane {
   }
 
   _removeHUD() {
-    this.hud?.remove(); this.hud = null;
+    this.hud?.remove(); this.hud = null; this.mapCv = null;
     this.touchEl?.remove(); this.touchEl = null;
     this.tIn.up = this.tIn.dn = this.tIn.brake = 0;
     if (typeof document !== 'undefined') {
@@ -1332,19 +1538,18 @@ export class Plane {
       G.cam.near = 0.22; G.cam.far = 9000; G.cam.updateProjectionMatrix?.();
     }
 
-    if (!this.airport && G.scene) {
-      this.airport = buildAirportScenery();
-      G.scene.add(this.airport.group);
-    }
+    useAero(G.M);
 
     this.s = createFlightState(kind);
     if (G.scene) {
-      this.model = kind === 'jet' ? buildJetAircraft() : buildPropAircraft();
+      this.model = kind === 'prop' ? buildPropAircraft() : buildJetAircraft(this._airline);
       G.scene.add(this.model.group);
       this._syncModel(0);
+      if (kind === 'b777') this._load777();
     }
 
     this.on = mode;
+    airfield(G);
     this.flightTime = 0;
     this.maxAlt = 0;
     this.lowCityTime = 0;
@@ -1369,8 +1574,7 @@ export class Plane {
 
     // Engine sound
     try {
-      this.eng = G.audio?.engine?.(kind === 'jet' ? 'bus' : 'truck');
-      this.eng?.mod?.({ loud: 1.15 });
+      this.eng = kind === 'prop' ? G.audio?.propEngine?.() : G.audio?.jetEngine?.();
     } catch { this.eng = null; }
 
     const toLabel = passCfg?.to
@@ -1378,10 +1582,11 @@ export class Plane {
       : this._short(X('વડોદરા', 'Vadodara'));
     this._buildHUD(mode === 'passenger', toLabel);
     if (mode === 'pilot') {
-      G.hud?.note?.(X('ચાલો ઉડીએ! W થ્રોટલ, ↑↓ પિચ, A/D રોલ, G ગિયર, F ફ્લેપ', 'Ready! W throttle, ↑↓ pitch, A/D roll, G gear, F flaps'), 'ok');
+      G.hud?.note?.(document.body.classList.contains('touch') ? X('ચાલો ઉડીએ! THR + દબાવી રાખ, પછી લાકડી નીચે ખેંચ', 'Ready! Hold THR +, then pull the stick down to climb') : X('ચાલો ઉડીએ! W થ્રોટલ, ↑↓ પિચ, A/D રોલ, G ગિયર, F ફ્લેપ', 'Ready! W throttle, ↑↓ pitch, A/D roll, G gear, F flaps'), 'ok');
     } else {
       G.sfx?.('bell');
-      G.hud?.say?.(this._short(X('કેપ્ટન', 'Captain')), X(`ગરબા એર ફ્લાઇટ (${toLabel})માં સ્વાગત છે. સીટબેલ્ટ બાંધી લેજો!`, `Welcome aboard Garba Air to ${toLabel}. Fasten your seatbelt!`), 5);
+      const air = LIV[this._airline].name;
+      G.hud?.say?.(this._short(X('કેપ્ટન', 'Captain')), X(`${air} ફ્લાઇટ (${toLabel})માં સ્વાગત છે. સીટબેલ્ટ બાંધી લેજો!`, `Welcome aboard ${air} to ${toLabel}. Fasten your seatbelt!`), 5);
     }
     G.play?.();
   }
@@ -1392,13 +1597,25 @@ export class Plane {
     else fn();
   }
 
-  pilot(kind = 'prop') {
-    const k = kind === 'jet' ? 'jet' : 'prop';
+  // the jet stands in until the 777 file has arrived, and stays if it cannot be read
+  _load777() {
+    const flight = this._flight = (this._flight || 0) + 1;
+    loadB777().then(src => {
+      if (flight !== this._flight || !this.model || this.s?.kind !== 'b777') return;
+      const next = buildB777(src, this._airline);
+      this.model.dispose(); this.model = next; this.G.scene.add(next.group); this._syncModel(0);
+    }).catch(e => console.warn('b777', e.message));
+  }
+
+  pilot(kind = 'prop', airline = 'ga') {
+    const k = AIRCRAFT[kind] ? kind : 'prop';
+    this._airline = LIV[airline] ? airline : 'ga';
     this._withFade(() => this._setupFlight('pilot', k, null));
   }
 
   passenger({ to, seat, done } = {}) {
-    this._withFade(() => this._setupFlight('passenger', 'jet', { to, seat, done }));
+    this._airline = LIV[to?.airline] ? to.airline : 'ga';
+    this._withFade(() => this._setupFlight('passenger', to?.plane === 'b777' ? 'b777' : 'jet', { to, seat, done }));
   }
 
   _toggleGear() {
@@ -1448,7 +1665,8 @@ export class Plane {
   _autopilot(dt) {
     const s = this.s, G = this.G;
     this._passElapsed += dt;
-    const t = this._passElapsed;
+    // the 777 needs about 16 s more on the roll, so its script runs that much later; it keeps flaps until fast enough
+    const e = this._passElapsed, heavy = s.kind === 'b777', t = heavy && e >= 4.5 ? Math.max(4.5, e - 16) : e, clean = !heavy || s.airspeed > 92;
     let thr = 1.0, wantPitch = 0, wantBank = 0;
 
     if (t < 4.5) {
@@ -1458,10 +1676,10 @@ export class Plane {
       thr = 1.0;
       if (s.airspeed > s.spec.vr * 0.98) wantPitch = 0.18;
       if (!s.onGround && s.y > 24 && s.gear) s.gear = false;
-      if (s.y > 90) s.flaps = 0;
+      if (s.y > 90 && clean) s.flaps = 0;
     } else if (t < 44) {
       thr = 0.72;
-      s.gear = false; s.flaps = 0;
+      if (!s.onGround && s.y > 40) { s.gear = false; if (clean) s.flaps = 0; } // heavy jets may still be rolling
       const altErr = 285 - s.y;
       wantPitch = clamp(altErr * 0.004, -0.1, 0.18);
       // Curve gently over Wascana & Downtown Regina so window seat looks over the city
@@ -1574,7 +1792,7 @@ export class Plane {
 
     // Update 3D aircraft, airport, audio & HUD
     this._syncModel(dt, inp);
-    this.airport?.update(dt, G.U?.night?.value ?? 0, wOff?.x || 0, wOff?.y || 0);
+    airfield(G);
 
     try {
       this.eng?.set?.({ rpm0to1: s.rpm, throttle: s.throttle, x: s.x, z: s.z });
@@ -1610,7 +1828,7 @@ export class Plane {
       const badTouch = !td.gearDown || td.sinkRate > s.spec.maxSink || Math.abs(td.roll) > 0.52 || td.pitch < -0.25 || td.fwdSpeed > s.spec.maxLanding * 1.18;
       if (badTouch) return this._crash();
       G.sfx?.('skid', this.G.player);
-      G.fx?.emit?.(s.x, 0.15, s.z, 0, 1.2, 0, 1.1, 1.0, 0.35, 0, 2);
+      this._wheelSmoke();
 
       if (this.flightTime > 12 && this.maxAlt > 22) {
         const smooth = td.onRunway && td.sinkRate < 3.4 && Math.abs(td.roll) < 0.16 && td.fwdSpeed < s.spec.maxLanding;
@@ -1637,15 +1855,13 @@ export class Plane {
 
     // Building & airport structure collision
     if (s.y < 95) {
-      const rHit = s.kind === 'jet' ? 8.5 : 3.4;
+      const rHit = s.spec.hit || (s.spec.jet ? 8.5 : 3.4);
       if (G.walls?.push) {
         const probe = { x: s.x, z: s.z };
         if (G.walls.push(probe, rHit, s.y + 1.1)) return this._crash();
         const b = G.walls.inside?.(G.M, s.x, s.z);
         if (b && s.y < b.h + 1.4) return this._crash();
       }
-      if (Math.abs(s.x - AIRPORT.towerX) < 7 && Math.abs(s.z - AIRPORT.towerZ) < 7 && s.y < 27) return this._crash();
-      if (Math.abs(s.x - AIRPORT.hangarX) < 28 && Math.abs(s.z - AIRPORT.hangarZ) < 14 && s.y < 12) return this._crash();
     }
 
     // Low-altitude over city warning then fine
@@ -1675,6 +1891,11 @@ export class Plane {
       this._stallBeep = 0.9;
       G.sfx?.('bell');
     }
+  }
+
+  _wheelSmoke() {
+    const G = this.G, s = this.s, sn = Math.sin(s.yaw), cs = Math.cos(s.yaw), side = s.kind === 'b777' ? 5.5 : s.spec.jet ? 2.4 : 0;
+    for (const d of side ? [-side, side] : [0]) for (let i = 0; i < (side ? 4 : 1); i++) G.fx?.emit?.(s.x + cs * d - sn * i * 1.4, 0.15, s.z - sn * d - cs * i * 1.4, 0, 1.2, 0, 1.1, 1.0 + (side > 3 ? 0.9 : 0), 0.35, 0, 2);
   }
 
   _crash() {
@@ -1743,6 +1964,12 @@ export class Plane {
       if (p.rGear) p.rGear.rotation.z = fold * 1.52;
     } else if (p.noseGear) {
       p.noseGear.rotation.y = s.steer;
+    }
+
+    m.animate?.(s, dt, this.G.time || 0);
+    if (s.reverse && dt && (this._revT = (this._revT || 0) - dt) <= 0) {
+      this._revT = 0.06; const sn = Math.sin(s.yaw), cs = Math.cos(s.yaw), e = s.kind === 'b777' ? 9.5 : 5.2;
+      for (const d of [-e, e]) this.G.fx?.emit?.(s.x + cs * d + sn * 8, 2.4, s.z - sn * d + cs * 8, sn * (s.airspeed + 6), 1.5, cs * (s.airspeed + 6), 0.5, 1.6, 0.25, 0, 2);
     }
 
     // Aircraft lights
@@ -1828,7 +2055,9 @@ export class Plane {
     if (arr) arr.style.transform = `rotate(${(-rel).toFixed(2)}rad)`;
 
     if (this.on === 'passenger') {
-      const rem = Math.max(0, Math.ceil(60 - this._passElapsed));
+      const dur = this.s.kind === 'b777' ? 76 : 60, rem = Math.max(0, Math.ceil(dur - this._passElapsed));
+      const to = this._passCfg?.to, now = performance.now();
+      if (this.mapCv && to?.city && now - this._mapT > 400) { this._mapT = now; drawMovingMap(this.mapCv.getContext('2d'), 320, 196, to, this._passElapsed / dur); }
       const msg = this._passCam ? X(`બહારનો નજારો · ${rem}s`, `Outside view · ${rem}s`) : X(`બારીનો નજારો · [C] બદલો · ${rem}s`, `Window view · [C] switch · ${rem}s`);
       this._putHud('flsub', this._short(msg));
       return;
@@ -1852,15 +2081,16 @@ export class Plane {
       fEl.classList.toggle('on', s.flaps > 0);
     }
 
+    const rwName = RUNWAY.name;
     const distStr = distR > 999 ? `${(distR / 1000).toFixed(1)} km` : `${Math.round(distR)} m`;
     if (s.onGround && s.airspeed < 8) {
-      this._putHud('fltitle', this._short(X('રનવે 09 · તૈયાર', 'Runway 09 · Ready')));
-      this._putHud('flsub', this._short(X('W થ્રોટલ · ↓ ઊડવું · E ઉતરો', 'W throttle · ↓ pull up · E exit')));
+      this._putHud('fltitle', this._short(X(`રનવે ${rwName.split('/')[0]} · તૈયાર`, `Runway ${rwName.split('/')[0]} · Ready`)));
+      this._putHud('flsub', this._short(document.body.classList.contains('touch') ? X('THR + થી દોડ · લાકડી નીચે ખેંચ', 'Hold THR + · pull the stick down') : X('W થ્રોટલ · ↓ ઊડવું · E ઉતરો', 'W throttle · ↓ pull up · E exit')));
     } else if (s.onGround) {
       this._putHud('fltitle', this._short(X('રનવે રોલ', 'Runway roll')));
       this._putHud('flsub', `${kts} kts · ${this._short(X('રોટેશન માટે ↓ ખેંચો', 'Pull ↓ at rotation'))}`);
     } else if (distR < 2200 && s.y < 260) {
-      this._putHud('fltitle', `${this._short(X('રનવે 09/27', 'Runway 09/27'))} · ${distStr}`);
+      this._putHud('fltitle', `${this._short(X(`રનવે ${rwName}`, `Runway ${rwName}`))} · ${distStr}`);
       this._putHud('flsub', this._short(X('ધીમા પડો, F ફ્લેપ, G ગિયર નીચે રાખો', 'Slow down, F flaps, keep G gear down')));
     } else {
       this._putHud('fltitle', `${this._short(X('રનવે તરફ', 'To Runway'))} · ${distStr}`);
@@ -1940,7 +2170,7 @@ export class Plane {
       const bx = -Math.sin(aimYaw), bz = -Math.cos(aimYaw);
       const pitchOff = Math.sin(clamp(G.cp, -0.35, 0.85)) * dist * 0.55;
       V0.set(s.x + bx * dist, Math.max(0.55, s.y + height + pitchOff - Fy * dist * 0.35), s.z + bz * dist);
-      V1.set(s.x + Fx * 8, s.y + (s.kind === 'jet' ? 3.2 : 1.5), s.z + Fz * 8);
+      V1.set(s.x + Fx * 8, s.y + (s.spec.eye || (s.spec.jet ? 3.2 : 1.5)), s.z + Fz * 8);
       if (!this._camReady) {
         this._camReady = true;
         this._camPos.copy(V0); this._camLook.copy(V1);
@@ -1968,6 +2198,7 @@ export class Plane {
     clearTimeout(this._crashTimer);
     this._crashing = false;
     this.on = false;
+    this._flight = (this._flight || 0) + 1;
     this._removeHUD();
     try { this.eng?.stop?.(); } catch { /* ignore */ }
     this.eng = null;
@@ -1977,10 +2208,6 @@ export class Plane {
       if (G.me?.group && G.me.group.parent === this.model.group) G.scene?.add?.(G.me.group);
       this.model.dispose();
       this.model = null;
-    }
-    if (this.airport) {
-      this.airport.dispose();
-      this.airport = null;
     }
     if (this._saved) {
       const sv = this._saved;
@@ -2024,7 +2251,7 @@ export class Plane {
   }
 
   exit() {
-    if (!this.on && !this.model && !this.airport) return;
+    if (!this.on && !this.model) return;
     this._cleanupFlight(true);
   }
 }

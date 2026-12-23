@@ -1,5 +1,5 @@
 // Buying food the way people do: you ask, they answer, it is made in front of you, and you eat it.
-import { ORDERS, COUNTER, SERVED, YUM, DOOR } from './orders.js';
+import { ORDERS, COUNTER, SERVED, YUM, DOOR, orderFor } from './orders.js';
 import { VENDOR_LINES } from './story.js';
 import { pick } from './actors.js';
 const X = (gu, en) => ({ gu, en });
@@ -17,7 +17,7 @@ export class Serve {
     });
   }
   // shop, cafe and restaurant counters; `give` applies the effects. Returns false when there is nothing to say for this item.
-  counter(i, who, name, give) { const G = this.G, O = COUNTER[i.en]; if (!O || !who) return false; if (!G.life.can(i.c)) return false; G.play(); G.talks.script([{ me: 1, l: O.o }, { l: O.v, run: () => G.sfx('sizzle') }], { person: { x: who.x, z: who.z, ch: who.c, n: who }, name, voice: 'ped', speak: t => { who.talk = t; }, done: () => { if (give()) { this.receipt(i, i.c); const l = pick(SERVED); who.talk = 3; G.barkT = 0; G.bark(who, l); G.consume(O.prop); this.yum(); } } }); return true; }
+  counter(i, who, name, give) { const G = this.G, O = COUNTER[i.en] || (i.prop && orderFor(i)); if (!O || !who) return false; if (!G.life.can(i.c)) return false; G.play(); G.talks.script([{ me: 1, l: O.o }, { l: O.v, run: () => G.sfx('sizzle') }], { person: { x: who.x, z: who.z, ch: who.c, n: who }, name, voice: 'ped', speak: t => { who.talk = t; }, done: () => { if (give()) { this.receipt(i, i.c); const l = pick(SERVED); who.talk = 3; G.barkT = 0; G.bark(who, l); G.consume(O.prop); this.yum(); } } }); return true; }
   // delivery app: call it in, hear it confirmed, then it turns up
   door(price, h) {
     const G = this.G, say = (n, l, w, then) => { const d = Math.max(2.6, G.voice(w, l.gu) + .4); G.hud.say(n, l, d); setTimeout(then, d * 1000); }; G.phone.close(); say(G.me_, DOOR.order, 'jigo', () => say('DoorDash', DOOR.ok, 'ped', () => { G.hud.note(X(`DoorDash: ઓર્ડર પાકો · $${price}`, `DoorDash: order confirmed · $${price}`), 'ok'); this.wait = { t: 14, h }; }));

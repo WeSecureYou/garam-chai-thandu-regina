@@ -14,9 +14,9 @@ export const SZ = {
 // wx: weather to draw from. t: temperature for shared weather. dec: how high the sun climbs.
 export const SEASONS = {
   winter: { ...X('શિયાળો', 'Winter'), sno: 1, dec: -.27, leaf: 0, lit: 0, wx: ['clear', 'clear', 'flurries', 'snow', 'blizzard', 'icefog'], gA: '#6b5c3c', gB: '#8f7d52', lA: '#ffffff', lB: '#ffffff', far: 1, ridge: '#cfd9e6', bounce: '#e6efff' },
-  spring: { ...X('વસંત', 'Spring'), sno: 0, dec: .13, leaf: 1, lit: 0, wx: ['mild', 'mild', 'cloudy', 'rain', 'mist'], t: { cloudy: 9, rain: 7, mist: 5 }, gA: '#335c1c', gB: '#688a30', lA: '#8ab53a', lB: '#aebf52', far: '#7f9670', ridge: '#6f8350', bounce: '#a9b48c' },
-  summer: { ...X('ઉનાળો', 'Summer'), sno: 0, dec: .39, leaf: 1, lit: 0, wx: ['sunny', 'sunny', 'hot', 'cloudy', 'storm', 'smoke'], t: { cloudy: 22 }, gA: '#2c5118', gB: '#6a7a2b', lA: '#4a7a26', lB: '#6d9436', far: '#66805a', ridge: '#8b8f4c', bounce: '#b0af86' },
-  fall: { ...X('પાનખર', 'Fall'), sno: 0, dec: -.04, leaf: 1, lit: 1, wx: ['crisp', 'crisp', 'windy', 'cloudy', 'rain', 'firstsnow'], t: { cloudy: 7, rain: 5 }, gA: '#565a24', gB: '#8f7636', lA: '#e09a14', lB: '#b83c12', far: '#9c8259', ridge: '#a58a52', bounce: '#c2ab84' },
+  spring: { ...X('વસંત', 'Spring'), sno: 0, dec: .13, leaf: 1, lit: 0, wx: ['mild', 'mild', 'cloudy', 'rain', 'rain', 'storm', 'mist'], t: { cloudy: 9, rain: 7, storm: 12, mist: 5 }, gA: '#335c1c', gB: '#688a30', lA: '#8ab53a', lB: '#aebf52', far: '#7f9670', ridge: '#6f8350', bounce: '#a9b48c' },
+  summer: { ...X('ઉનાળો', 'Summer'), sno: 0, dec: .39, leaf: 1, lit: 0, wx: ['sunny', 'sunny', 'hot', 'cloudy', 'storm', 'storm', 'rain', 'smoke'], t: { cloudy: 22, rain: 19, storm: 23 }, gA: '#2c5118', gB: '#6a7a2b', lA: '#4a7a26', lB: '#6d9436', far: '#66805a', ridge: '#8b8f4c', bounce: '#b0af86' },
+  fall: { ...X('પાનખર', 'Fall'), sno: 0, dec: -.04, leaf: 1, lit: 1, wx: ['crisp', 'crisp', 'windy', 'cloudy', 'drizzle', 'drizzle', 'rain', 'firstsnow'], t: { cloudy: 7, drizzle: 6, rain: 5 }, gA: '#565a24', gB: '#8f7636', lA: '#e09a14', lB: '#b83c12', far: '#9c8259', ridge: '#a58a52', bounce: '#c2ab84' },
 };
 export const YEAR = ['winter', 'spring', 'summer', 'fall'];
 export const SEASON_DAYS = 4;
