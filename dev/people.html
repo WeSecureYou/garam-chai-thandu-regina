@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>People — Realistic Avatars Viewer</title>
+  <style>
+    html, body { margin: 0; background: #a8b7c9; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; }
+    #ui {
+      position: fixed; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+      background: rgba(20, 26, 36, 0.72); color: #eef2f7; padding: 8px 10px; border-radius: 8px;
+      font-size: 13px; backdrop-filter: blur(8px);
+    }
+    #ui select, #ui button, #ui input { font: inherit; }
+    #ui button { background: #334155; color: #f8fafc; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
+    #info {
+      position: fixed; left: 10px; bottom: 10px; background: rgba(20, 26, 36, 0.72); color: #e2e8f0;
+      padding: 6px 10px; border-radius: 6px; font: 12px ui-monospace, monospace;
+    }
+  </style>
+</head>
+<body>
+  <div id="ui">
+    <select id="id"></select>
+    <select id="state"></select>
+    <label>speed <input id="speed" type="range" min="0" max="6" step="0.1" value="1.4" /></label>
+    <label><input id="talk" type="checkbox" /> talk</label>
+    <label><input id="lod1" type="checkbox" /> LOD1</label>
+  </div>
+  <div id="info">loading...</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { CAST, createCharacter, randomPedLook } from '../src/characters.js';
+    import { setLod } from '../src/lod.js';
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#b6c6d8');
+    scene.fog = new THREE.Fog('#b6c6d8', 22, 65);
+    scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.42;
+
+    // Regina winter daylight
+    scene.add(new THREE.HemisphereLight('#d6e6ff', '#8f8479', 0.85));
+    const sun = new THREE.DirectionalLight('#ffebd0', 2.3);
+    sun.position.set(4, 6, 5);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -4, near: 0.5, far: 28 });
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.02;
+    scene.add(sun);
+
+    // Snow ground + subtle metre grid
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(80, 80),
+      new THREE.MeshStandardMaterial({ color: '#e2e9f0', roughness: 0.96, metalness: 0 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+    const grid = new THREE.GridHelper(30, 30, '#9fb0c4', '#c9d5e2');
+    grid.position.y = 0.002;
+    scene.add(grid);
+
+    const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.05, 100);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+
+    let live = [];
+    let tmpObjs = [];
+
+    const clear = () => {
+      live.forEach((c) => c.dispose());
+      live = [];
+      tmpObjs.forEach((o) => scene.remove(o));
+      tmpObjs = [];
+    };
+
+    const addRefPost = (x, z, h = 1.75) => {
+      const m = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.012, 0.012, h, 8),
+        new THREE.MeshStandardMaterial({ color: '#d9483b', roughness: 0.6 })
+      );
+      m.position.set(x, h / 2, z);
+      scene.add(m); tmpObjs.push(m);
+    };
+
+    const make = (idOrLook, x = 0, z = 0, ry = 0, seed = 1) => {
+      const c = createCharacter(idOrLook, seed);
+      c.group.position.set(x, 0, z);
+      c.group.rotation.y = ry;
+      scene.add(c.group);
+      live.push(c);
+      return c;
+    };
+
+    const waitReady = () => Promise.all(live.map((c) => c._avatarReady));
+    const sim = (c, sec, args) => {
+      const steps = Math.max(1, Math.round(sec * 60));
+      for (let i = 0; i < steps; i++) c.update(1 / 60, args);
+    };
+    const aim = (px, py, pz, tx, ty, tz, fov = 32) => {
+      camera.fov = fov;
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      camera.position.set(px, py, pz);
+      controls.target.set(tx, ty, tz);
+      controls.update();
+    };
+    const draw = () => renderer.render(scene, camera);
+
+    const STATES = ['idle', 'walk', 'run', 'talk', 'sit', 'drive', 'ride', 'wave', 'cheer', 'drinkchai', 'garba', 'punch', 'hit', 'jump', 'fall'];
+
+    window.shot = {
+      async lineup() {
+        clear();
+        const ids = ['jigo', 'dhruvil', 'kirtiseth', 'bhupatkaka', 'sevpuri', 'constable', 'hetal', 'champakmasi', 'student_m', 'student_f', 'office', 'auntie_a', 'uncle_a', 'hockey_m'];
+        ids.forEach((id, i) => {
+          const row = Math.floor(i / 7);
+          const col = i % 7;
+          const x = (col - 3) * 1.15;
+          const z = -row * 1.8 + 0.8;
+          make(id, x, z, 0, i + 1);
+        });
+        addRefPost(-4.2, 0.8, 1.75);
+        await waitReady();
+        live.forEach((c) => sim(c, 0.5, { state: 'idle', speed: 0 }));
+        aim(0, 1.55, 8.8, 0, 0.9, -0.1, 34);
+        draw();
+        return live.map((c) => ({ id: c.look.id, avatar: c._avatar?.meta?.id, loaded: !!c._avatar, h: +c.look.height, headY: +c.headY.toFixed(2), lod0: c._avatar?.meta?.tris0, calls: c._avatar?.meta?.drawCalls }));
+      },
+
+      async states() {
+        clear();
+        const showcase = [
+          { id: 'jigo', state: 'idle', speed: 0, ry: 0 },
+          { id: 'student_m', state: 'walk', speed: 1.5, ry: Math.PI * 0.35, t: 0.35 },
+          { id: 'hockey_m', state: 'run', speed: 4.0, ry: Math.PI * 0.35, t: 0.25 },
+          { id: 'hetal', state: 'talk', speed: 0, talking: true, ry: -0.25, t: 1.2 },
+          { id: 'champakmasi', state: 'drinkchai', speed: 0, ry: 0, t: 1.1 },
+          { id: 'bhupatkaka', state: 'sit', speed: 0, ry: 0.25, y: 0.5, seat: true, t: 0.6 },
+          { id: 'kirtiseth', state: 'drive', speed: 2, ry: Math.PI * 0.35, y: 0.5, seat: true, t: 0.6 },
+          { id: 'constable', state: 'wave', speed: 0, ry: 0, t: 0.8 },
+        ];
+        const made = showcase.map((s, i) => {
+          const x = (i - (showcase.length - 1) / 2) * 1.12;
+          const c = make(s.id, x, 0, s.ry, i + 1);
+          if (s.seat) {
+            c.group.position.y = s.y;
+            const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.42), new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.8 }));
+            seat.position.set(x, s.y - 0.10, 0);
+            seat.castShadow = seat.receiveShadow = true;
+            scene.add(seat); tmpObjs.push(seat);
+          }
+          return { c, s };
+        });
+        addRefPost(-4.8, 0, 1.75);
+        await waitReady();
+        made.forEach(({ c, s }) => sim(c, s.t ?? 0.5, { state: s.state, speed: s.speed, talking: !!s.talking }));
+        aim(0, 1.35, 8.9, 0, 0.9, 0, 32);
+        draw();
+        return made.map(({ c, s }) => ({ id: s.id, state: s.state, headY: +c.headY.toFixed(2), loaded: !!c._avatar }));
+      },
+
+      async extraStates() {
+        clear();
+        const showcase = [
+          { id: 'dhruvil', state: 'cheer', t: 0.4 },
+          { id: 'jigo', state: 'punch', t: 0.2 },
+          { id: 'office', state: 'hit', t: 0.15 },
+          { id: 'student_f', state: 'garba', t: 0.3 },
+          { id: 'auntie_a', state: 'jump', t: 0.3 },
+          { id: 'uncle_a', state: 'fall', t: 0.9 },
+          { id: 'sevpuri', state: 'ride', y: 0.55, seat: true, t: 0.4 },
+        ];
+        const made = showcase.map((s, i) => {
+          const x = (i - (showcase.length - 1) / 2) * 1.25;
+          const c = make(s.id, x, 0, 0.25, i + 1);
+          if (s.seat) {
+            c.group.position.y = s.y;
+            const seat = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.46), new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.8 }));
+            seat.position.set(x, s.y - 0.10, 0);
+            scene.add(seat); tmpObjs.push(seat);
+          }
+          return { c, s };
+        });
+        await waitReady();
+        made.forEach(({ c, s }) => sim(c, s.t, { state: s.state, speed: 0 }));
+        aim(0, 1.5, 8.5, 0, 0.85, 0, 32);
+        draw();
+        return made.map(({ c, s }) => ({ id: s.id, state: s.state, headY: +c.headY.toFixed(2) }));
+      },
+
+      async faces() {
+        clear();
+        const ids = ['jigo', 'dhruvil', 'kirtiseth', 'bhupatkaka', 'constable', 'hetal', 'champakmasi', 'auntie_a', 'uncle_a', 'student_m'];
+        const made = ids.map((id, i) => make(id, i * 4, 0, 0, i + 1));
+        ground.visible = false; grid.visible = false;
+        await waitReady();
+        made.forEach((c) => sim(c, 0.4, { state: 'idle', talking: true }));
+        const cols = 5, rows = 2;
+        const cw = innerWidth / cols, ch = innerHeight / rows;
+        renderer.autoClear = false;
+        renderer.setScissorTest(false);
+        renderer.setViewport(0, 0, innerWidth, innerHeight);
+        renderer.clear();
+        renderer.setScissorTest(true);
+        made.forEach((c, i) => {
+          const col = i % cols, row = 1 - Math.floor(i / cols);
+          renderer.setViewport(col * cw, row * ch, cw, ch);
+          renderer.setScissor(col * cw, row * ch, cw, ch);
+          camera.fov = 26;
+          camera.aspect = cw / ch;
+          camera.updateProjectionMatrix();
+          const hy = c.headY - 0.01;
+          camera.position.set(i * 4, hy + 0.04, 0.92);
+          camera.lookAt(i * 4, hy - 0.02, 0);
+          renderer.render(scene, camera);
+        });
+        renderer.setScissorTest(false);
+        renderer.autoClear = true;
+        renderer.setViewport(0, 0, innerWidth, innerHeight);
+        ground.visible = true; grid.visible = true;
+        return made.map((c) => ({ id: c.look.id, avatar: c._avatar?.meta?.id, headY: +c.headY.toFixed(2) }));
+      },
+
+      async walkSide() {
+        clear();
+        const times = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0];
+        times.forEach((tm, i) => make('jigo', (i - 2.5) * 1.05, 0, Math.PI / 2, 1));
+        await waitReady();
+        live.forEach((c, i) => {
+          // advance walk cycle
+          c._avatar.mixer.setTime(times[i]);
+          sim(c, 0.05 + times[i], { state: 'walk', speed: 1.4 });
+        });
+        aim(0, 1.1, 6.2, 0, 0.88, 0, 30);
+        draw();
+        return times.map((t, i) => {
+          const bb = new THREE.Box3().setFromObject(live[i]._avatar.root);
+          return { t, minY: +bb.min.y.toFixed(3), maxY: +bb.max.y.toFixed(3) };
+        });
+      },
+
+      async lodCompare() {
+        clear();
+        const a = make('jigo', -0.9, 0, 0, 1);
+        const b = make('jigo', 0.9, 0, 0, 1);
+        await waitReady();
+        sim(a, 0.4, { state: 'idle' });
+        sim(b, 0.4, { state: 'idle' });
+        setLod(a.group, 0, [0.03, 0.06]);
+        setLod(b.group, 1, [0.03, 0.06]);
+        renderer.info.autoReset = false; renderer.info.reset();
+        aim(0, 1.1, 3.8, 0, 0.95, 0, 30);
+        draw();
+        const stats = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
+        renderer.info.autoReset = true;
+        return stats;
+      },
+
+      async crowd(n = 16) {
+        clear();
+        for (let i = 0; i < n; i++) {
+          const lk = randomPedLook(i + 5);
+          const x = ((i % 8) - 3.5) * 0.95;
+          const z = -Math.floor(i / 8) * 1.4 + 0.5;
+          make(lk, x, z, Math.sin(i * 4.2) * 0.6, i + 5);
+        }
+        await waitReady();
+        live.forEach((c, i) => sim(c, 0.4 + i * 0.1, { state: i % 3 === 0 ? 'walk' : 'idle', speed: i % 3 === 0 ? 1.3 : 0 }));
+        renderer.info.autoReset = false; renderer.info.reset();
+        aim(0, 2.0, 9.2, 0, 0.9, -0.3, 34);
+        draw();
+        const stats = { n, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, loaded: live.filter((c) => !!c._avatar).length };
+        renderer.info.autoReset = true;
+        return stats;
+      },
+
+      async single(id, state = 'idle', speed = 0, ry = 0) {
+        clear();
+        const c = make(id, 0, 0, ry, 1);
+        await waitReady();
+        sim(c, 0.4, { state, speed, talking: state === 'talk' });
+        const bb = new THREE.Box3().setFromObject(c._avatar.root);
+        aim(0, 1.05, 3.2, 0, 0.92, 0, 32);
+        draw();
+        return { id, avatar: c._avatar.meta.id, minY: +bb.min.y.toFixed(3), maxY: +bb.max.y.toFixed(3), h: +(bb.max.y - bb.min.y).toFixed(3), headY: +c.headY.toFixed(3) };
+      },
+    };
+
+    window.ready = true;
+
+    // Interactive mode
+    const idSel = document.getElementById('id');
+    const stSel = document.getElementById('state');
+    const spIn = document.getElementById('speed');
+    const tkIn = document.getElementById('talk');
+    const l1In = document.getElementById('lod1');
+    Object.keys(CAST).forEach((k) => idSel.add(new Option(k)));
+    STATES.forEach((k) => stSel.add(new Option(k)));
+
+    if (!navigator.webdriver) {
+      let cur = null;
+      const load = async () => {
+        clear();
+        cur = make(idSel.value, 0, 0, 0, 1);
+        await cur._avatarReady;
+        setLod(cur.group, l1In.checked ? 1 : 0, [0.03, 0.06]);
+        cur.group.position.y = ['drive', 'sit', 'ride'].includes(stSel.value) ? 0.55 : 0;
+      };
+      idSel.onchange = load;
+      stSel.onchange = () => { if (cur) cur.group.position.y = ['drive', 'sit', 'ride'].includes(stSel.value) ? 0.55 : 0; };
+      l1In.onchange = () => { if (cur) setLod(cur.group, l1In.checked ? 1 : 0, [0.03, 0.06]); };
+      aim(1.2, 1.35, 3.4, 0, 0.95, 0, 32);
+      await load();
+      const clock = new THREE.Clock();
+      renderer.setAnimationLoop(() => {
+        const dt = Math.min(0.05, clock.getDelta());
+        const st = stSel.value;
+        const sp = (st === 'walk' || st === 'run') ? +spIn.value : (st === 'drive' ? 2 : 0);
+        if (cur) cur.update(dt, { state: st, speed: sp, talking: tkIn.checked });
+        controls.update();
+        renderer.info.autoReset = true;
+        draw();
+        const av = cur?._avatar;
+        document.getElementById('info').textContent = av
+          ? `${av.meta.id} (${av.meta.source}) · h=${cur.look.height}m · headY=${cur.headY.toFixed(2)} · lod${av.lodLevel} · ${renderer.info.render.triangles} tris · ${renderer.info.render.calls} calls`
+          : 'procedural fallback...';
+      });
+    } else {
+      document.getElementById('ui').remove();
+      document.getElementById('info').remove();
+    }
+  </script>
+</body>
+</html>

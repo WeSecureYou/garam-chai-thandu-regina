@@ -42,3 +42,4 @@ npm run dev
 An original parody, not affiliated with any company, brand or public body shown in it. Names and logos belong to their owners. Prices, fees and job listings are invented.
 
 - Surfaces and trees use CC0 scans from [Poly Haven](https://polyhaven.com)
+- People are avatars from the [Microsoft Rocketbox library](https://github.com/microsoft/Microsoft-Rocketbox) (MIT licence, see public/people/LICENSE.txt)

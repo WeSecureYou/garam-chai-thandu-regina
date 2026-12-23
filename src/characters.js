@@ -4,6 +4,7 @@
 // drive / sit / ride: group origin IS the hip position (seat offset 0): put the group on the seat.
 // headY is the current head height above the group origin, so it drops in those three states.
 import * as THREE from 'three';
+import { attachRealisticAvatar } from './avatars.js';
 
 const { PI, sin, cos, abs, min, max, sqrt, atan2, asin, acos, pow, exp } = Math;
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
@@ -1960,11 +1961,21 @@ class Character {
   }
 
   get headY() {
+    if (this._avatar) return this._avatar.headY;
     this.rig.world(B.head, tmp.a, tmp.q);
     return tmp.a.y + this.d.hh * 0.3;
   }
 
-  update(dt, { speed = 0, state = 'idle', talking = false, look } = {}) {
+  update(dt, opts = {}) {
+    this._lastArgs = opts;
+    if (this._avatar) {
+      this._avatar.update(dt, opts, this.group);
+      this.state = opts.state ?? 'idle';
+      this.speed = opts.speed ?? 0;
+      this.t += min(dt, 0.1);
+      return;
+    }
+    const { speed = 0, state = 'idle', talking = false, look } = opts;
     dt = min(dt, 0.1);
     const rig = this.rig, d = this.d, bones = rig.bones;
     const prevClass = LOCO.has(this.state) ? 'loco' : this.state;
@@ -2337,6 +2348,8 @@ class Character {
   }
 
   dispose() {
+    this._avatarDisposed = true;
+    if (this._avatar) { this._avatar.dispose(); this._avatar = null; }
     this.group.removeFromParent();
     this.mesh.skeleton.dispose();
     const e = this.entry;
@@ -2350,5 +2363,6 @@ export function createCharacter(idOrLook = 'jigo', seed) {
   const look = resolve(idOrLook, seed);
   const c = new Character(look);
   if (seed !== undefined) { c.t += (seed % 97) * 0.37; c.phase = frac(c.phase + seed * 0.618); }
+  attachRealisticAvatar(c, seed ?? 1);
   return c;
 }

@@ -1,0 +1,301 @@
+// Shared PBR materials, quality detection, procedural winter-wear texture & shader, and muted real-world palettes.
+import * as THREE from 'three';
+
+function detectQuality() {
+  try {
+    const q = new URLSearchParams(location.search).get('q');
+    if (q === 'low' || q === 'med' || q === 'high') return q;
+    const saved = JSON.parse(localStorage.getItem('gctr-set') || '{}');
+    if (saved.q === 'low' || saved.q === 'med' || saved.q === 'high') return saved.q;
+    const mob = (typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches) || (navigator.deviceMemory || 8) < 4;
+    return mob ? 'low' : 'med';
+  } catch {
+    return 'med';
+  }
+}
+
+export const VEH_QUALITY = detectQuality();
+export const HIGH_PAINT = VEH_QUALITY !== 'low';
+
+// ---------------------------------------------------------------- procedural wear texture (256x256 tileable)
+// R = salt / road grime blotches, G = fine snow grain / frost crystals, B = vertical rust streaks & chips
+function makeWearTexture() {
+  const S = 256;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const ctx = cv.getContext('2d');
+  const img = ctx.createImageData(S, S);
+  const d = img.data;
+
+  const hash = (ix, iy, seed) => {
+    const x = ((ix % S) + S) % S, y = ((iy % S) + S) % S;
+    let n = Math.imul(x * 374761393 + y * 668265263 + seed * 1442695041, 1274126177);
+    n ^= n >>> 16;
+    return (n >>> 0) / 4294967296;
+  };
+  const vnoise = (x, y, freq, seed) => {
+    const fx = x * freq / S, fy = y * freq / S;
+    const ix = Math.floor(fx), iy = Math.floor(fy);
+    const tx = fx - ix, ty = fy - iy;
+    const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+    const p = (dx, dy) => hash(((ix + dx) % freq + freq) % freq, ((iy + dy) % freq + freq) % freq, seed);
+    const a = p(0, 0), b = p(1, 0), c = p(0, 1), e = p(1, 1);
+    return (a + (b - a) * sx) + ((c + (e - c) * sx) - (a + (b - a) * sx)) * sy;
+  };
+  const fbm = (x, y, seed, stretchX = 1, stretchY = 1) =>
+    vnoise(x * stretchX, y * stretchY, 4, seed) * 0.5 +
+    vnoise(x * stretchX, y * stretchY, 8, seed + 11) * 0.28 +
+    vnoise(x * stretchX, y * stretchY, 16, seed + 23) * 0.14 +
+    vnoise(x * stretchX, y * stretchY, 32, seed + 37) * 0.08;
+
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const salt = Math.min(1, Math.max(0, fbm(x, y, 3, 1, 1) * 1.15 - 0.12));
+      const frost = Math.min(1, Math.max(0, vnoise(x, y, 16, 41) * 0.55 + vnoise(x, y, 32, 59) * 0.45));
+      const streak = Math.min(1, Math.max(0, fbm(x, y, 71, 2, 1) * 0.72 + vnoise(x, y, 24, 83) * 0.28));
+      const i = (y * S + x) * 4;
+      d[i] = Math.round(salt * 255);
+      d[i + 1] = Math.round(frost * 255);
+      d[i + 2] = Math.round(streak * 255);
+      d[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  return tex;
+}
+
+const WEAR_TEX = makeWearTexture();
+
+function patch(mat, key, fn) {
+  mat.onBeforeCompile = fn;
+  mat.customProgramCacheKey = () => key;
+  return mat;
+}
+
+// ---------------------------------------------------------------- shared materials
+const bodyParams = {
+  vertexColors: true,
+  envMapIntensity: HIGH_PAINT ? 1.15 : 0.9,
+  roughness: 0.3,
+  metalness: 0.35,
+};
+if (HIGH_PAINT) {
+  Object.assign(bodyParams, {
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.11,
+    reflectivity: 0.88,
+  });
+}
+
+export const BODY_MAT = patch(
+  HIGH_PAINT ? new THREE.MeshPhysicalMaterial(bodyParams) : new THREE.MeshStandardMaterial(bodyParams),
+  HIGH_PAINT ? 'veh-body-phys-v3' : 'veh-body-std-v3',
+  (s) => {
+    s.uniforms.uWearTex = { value: WEAR_TEX };
+    s.vertexShader =
+      `attribute vec3 rm;
+attribute vec4 wear;
+varying vec3 vRm;
+varying vec4 vWear;
+varying vec3 vObjPos;
+varying vec3 vObjNorm;
+` +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+vRm = rm;
+vWear = wear;
+vObjPos = position;
+vObjNorm = normalize(normal);`
+      );
+
+    s.fragmentShader =
+      `uniform sampler2D uWearTex;
+varying vec3 vRm;
+varying vec4 vWear;
+varying vec3 vObjPos;
+varying vec3 vObjNorm;
+` +
+      s.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+// Single procedural winter-wear lookup (fast on integrated GPUs & phones)
+vec2 wuv = vObjPos.zy * vec2(0.55, 0.85) + vec2(vObjPos.x * 0.42, 0.0);
+vec3 wNoise = texture2D(uWearTex, wuv).rgb;
+float wSalt = smoothstep(0.24, 0.82, vWear.x * (0.55 + 0.85 * wNoise.r));
+float wSlush = smoothstep(0.54, 0.96, vWear.x * (0.4 + 0.9 * (1.0 - wNoise.r)));
+float wRust = smoothstep(0.45, 0.88, vWear.z * (0.42 + 0.95 * wNoise.b));
+float upFace = smoothstep(0.58, 0.94, vObjNorm.y);
+float wSnow = smoothstep(0.42, 0.86, upFace * vWear.y * (0.48 + 0.85 * wNoise.g));
+// Baked vertex ambient occlusion
+diffuseColor.rgb = max(vec3(0.0), mix(vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))), diffuseColor.rgb, 1.3)); diffuseColor.rgb *= vWear.w * mix(.62, 1., smoothstep(.0, .75, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)))); // deep enamel
+// Rust streaks & chipped paint (trucks, commercial rigs, plow, aged rickshaw)
+vec3 rustCol = mix(vec3(0.25, 0.105, 0.045), vec3(0.13, 0.072, 0.042), wNoise.r);
+diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, wRust * 0.72);
+// Prairie road salt film + darker slush along wheel arches & sills
+vec3 saltCol = mix(vec3(0.66, 0.65, 0.61), vec3(0.27, 0.26, 0.23), wSlush * 0.68);
+diffuseColor.rgb = mix(diffuseColor.rgb, saltCol, wSalt * 0.3);
+// Subtle frost/snow powder on upward-facing exterior edges
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.90, 0.95), wSnow * 0.42);
+`
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `float roughnessFactor = vRm.x;
+roughnessFactor = mix(roughnessFactor, 0.88, wRust * 0.78);
+roughnessFactor = mix(roughnessFactor, 0.90, wSalt * 0.82);
+roughnessFactor = mix(roughnessFactor, 0.92, wSnow * 0.7);
+roughnessFactor = clamp(roughnessFactor, 0.08, 0.98);`
+        )
+        .replace(
+          '#include <metalnessmap_fragment>',
+          `float metalnessFactor = vRm.y;
+metalnessFactor *= (1.0 - wSalt * 0.88) * (1.0 - wRust * 0.82) * (1.0 - wSnow * 0.92);`
+        );
+
+    if (HIGH_PAINT) {
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <lights_physical_fragment>',
+        `#include <lights_physical_fragment>
+material.clearcoat = saturate(vRm.z * (1.0 - wSalt * 0.92 - wSnow * 0.88 - wRust * 0.95));
+material.clearcoatRoughness = max(mix(0.10, 0.55, max(wSalt, wRust * 0.6)), 0.045) + geometryRoughness;
+material.clearcoatRoughness = min(material.clearcoatRoughness, 1.0);`
+      );
+    }
+  }
+);
+
+const glassParams = {
+  vertexColors: true,
+  transparent: true,
+  depthWrite: false,
+  roughness: 0.06,
+  metalness: HIGH_PAINT ? 0.08 : 0.26,
+  side: THREE.DoubleSide,
+  forceSinglePass: true,
+  envMapIntensity: HIGH_PAINT ? 1.15 : 1.0,
+};
+if (HIGH_PAINT) {
+  Object.assign(glassParams, { ior: 1.5, reflectivity: 0.72, clearcoat: 0.45, clearcoatRoughness: 0.05 });
+}
+export const GLASS_MAT = HIGH_PAINT
+  ? new THREE.MeshPhysicalMaterial(glassParams)
+  : new THREE.MeshStandardMaterial(glassParams);
+
+// Multi-channel emissive lamp material
+export const HEAD = 0, TAIL = 1, INDL = 2, INDR = 3, BEACA = 4, BEACB = 5, MARK = 6;
+
+export function lampMaterial(uniforms) {
+  const m = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.09,
+    metalness: 0.18,
+    envMapIntensity: 1.65,
+  });
+  return patch(m, 'veh-lamp-v2', (s) => {
+    Object.assign(s.uniforms, uniforms);
+    s.vertexShader =
+      'attribute float lamp;\nvarying float vLamp;\nvarying vec3 vLampView;\nvarying vec3 vLampNorm;\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+vLamp = lamp;
+vLampNorm = normalize(normalMatrix * normal);
+vLampView = -(modelViewMatrix * vec4(transformed, 1.0)).xyz;`
+      );
+    s.fragmentShader =
+      'varying float vLamp;\nvarying vec3 vLampView;\nvarying vec3 vLampNorm;\nuniform float uLamp[7];\n' +
+      s.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+int li = int(vLamp + 0.5);
+float lk = 0.0;
+for (int i = 0; i < 7; i++) if (i == li) lk = uLamp[i];
+vec3 lv = normalize(vLampView);
+float fres = pow(1.0 - abs(dot(normalize(vLampNorm), lv)), 2.4);
+float hotspot = mix(1.22, 0.70, fres);
+totalEmissiveRadiance += vColor.rgb * lk * hotspot;`
+      );
+  });
+}
+
+// ---------------------------------------------------------------- finish presets [roughness, metalness, clearcoat]
+export const PAINT = [0.27, 0.36, 0.94];
+export const PAINT_SOLID = [0.30, 0.14, 0.88];
+export const PAINT_AGED = [0.46, 0.14, 0.28];
+export const PAINT_MATTE = [0.64, 0.12, 0.08];
+export const PLASTIC = [0.58, 0.0, 0.06];
+export const TRIM = [0.70, 0.0, 0.0];
+export const CHROME = [0.14, 0.96, 0.0];
+export const REFLECTOR = [0.08, 0.98, 0.0];
+export const BRUSHED = [0.32, 0.88, 0.0];
+export const RUBBER = [0.90, 0.0, 0.0];
+export const SNOW = [0.89, 0.0, 0.05];
+export const CLOTH = [0.94, 0.0, 0.0];
+export const CANVAS = [0.87, 0.0, 0.0];
+export const LEATHER = [0.56, 0.0, 0.12];
+export const STEEL = [0.46, 0.72, 0.0];
+export const UNDERBODY = [0.86, 0.24, 0.0];
+export const WOOD = [0.82, 0.0, 0.0];
+export const GLOSS = [0.16, 0.10, 0.82];
+export const BRAKE_DISC = [0.38, 0.82, 0.0];
+export const CALIPER = [0.36, 0.45, 0.55];
+
+// Muted realistic neutral colours
+export const BLACK = 0x16181c;
+export const DARK = 0x262930;
+export const CHARCOAL = 0x32363d;
+export const CHR = 0xd2d7dd;
+export const STEELC = 0x868c94;
+export const ALUM = 0xb4bbc2;
+export const SNOWC = 0xe9eef4;
+export const INTERIOR = 0x202227;
+export const INTERIOR_LT = 0x32353c;
+export const SEAT = 0x3d3531;
+export const SEAT_RED = 0x5c2429;
+export const SEAT_BLUE = 0x243b52;
+export const RUST_DARK = 0x4b3124;
+
+// Muted real-world automotive palettes
+export const CAR_COLORS = [
+  0x7c2529, // metallic maroon
+  0xd8dad6, // pearl winter white
+  0x243f63, // slate navy
+  0x7e848a, // pewter silver
+  0x4f2030, // deep plum
+  0x254f4b, // forest teal
+  0x8c6d3e, // desert bronze
+  0x2d3238, // charcoal graphite
+];
+
+export const DEFAULT_COLOR = {
+  rickshaw: [0x1c5e3c],
+  hatch: CAR_COLORS,
+  sedan: CAR_COLORS,
+  suv: [0x6e2724, 0x3b4d38, 0x2d425c, 0x3a3d42, 0x8f8878],
+  scooter: [0x266f6e, 0x852a2b, 0x4f3e66, 0x2a4974, 0xd4cec0],
+  bike: [0x752122, 0x202328, 0x224163],
+  chakdo: [0x214e82, 0x1e5c40, 0x8a3328],
+  tempo: [0xd9d6cc, 0xc49024, 0x28547d],
+  truck: [0x8f2822],
+  bus: [0x8c2a24],
+  citybus: [0x185c60],
+  police: [0xdde0e4],
+  plow: [0xc45e12],
+};
+
+const _tmpC = new THREE.Color();
+const _hsl = { h: 0, s: 0, l: 0 };
+export function muteCarColor(hex, maxSat = 0.62, maxLum = 0.78) {
+  _tmpC.setHex(hex).getHSL(_hsl);
+  if (_hsl.s > maxSat) _hsl.s = maxSat + (_hsl.s - maxSat) * 0.25;
+  if (_hsl.l > maxLum) _hsl.l = maxLum;
+  if (_hsl.l < 0.09) _hsl.l = 0.09;
+  return _tmpC.setHSL(_hsl.h, _hsl.s, _hsl.l).getHex();
+}

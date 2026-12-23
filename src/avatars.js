@@ -1,0 +1,772 @@
+// Realistic rigged Rocketbox avatars (MIT license, public/people/).
+// Lazy-loads and caches GLBs + shared animation clips, clones with SkeletonUtils,
+// blends idle/walk/run phase-locked by speed, poses seated/game states via bone overlays,
+// adds smooth winter accessories (beanie, turban, scarf, chai cup), and handles LOD + throttling.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const BASE = (import.meta.env?.BASE_URL ?? '/') + 'people/';
+const { PI, sin, cos, abs, min, max, atan2, sqrt, exp } = Math;
+const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+
+/* ----------------------------------------------------------- caching */
+const loader = new GLTFLoader();
+let manifestP = null;
+let animsP = null;
+const avatarCache = new Map(); // id -> Promise<{ scene, meta }>
+
+function loadManifest() {
+  if (!manifestP) {
+    manifestP = fetch(BASE + 'manifest.json')
+      .then((r) => { if (!r.ok) throw new Error('manifest ' + r.status); return r.json(); })
+      .catch((e) => { manifestP = null; throw e; });
+  }
+  return manifestP;
+}
+
+function loadAnims() {
+  if (!animsP) {
+    animsP = new Promise((resolve, reject) => {
+      loader.load(BASE + 'anims.glb', (gltf) => {
+        const clips = {};
+        for (const c of gltf.animations) clips[c.name] = c;
+        const meta = gltf.parser?.json?.asset?.extras?.anims || {};
+        resolve({ clips, meta });
+      }, undefined, (e) => { animsP = null; reject(e); });
+    });
+  }
+  return animsP;
+}
+
+function loadAvatar(id) {
+  let p = avatarCache.get(id);
+  if (!p) {
+    p = Promise.all([loadManifest(), loadAnims()]).then(([mf, anims]) => new Promise((resolve, reject) => {
+      const meta = mf.avatars.find((a) => a.id === id);
+      if (!meta) return reject(new Error('Unknown avatar ' + id));
+      loader.load(BASE + meta.file, (gltf) => {
+        // Tune materials once on the cached prototype (no uncanny plastic shine)
+        gltf.scene.traverse((o) => {
+          if (!o.isMesh) return;
+          o.frustumCulled = true;
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const m of mats) {
+            if (!m) continue;
+            if (m.name?.includes('hair')) {
+              m.alphaTest = 0.34;
+              m.transparent = false;
+              m.side = THREE.DoubleSide;
+              m.roughness = 0.90;
+              m.metalness = 0;
+              m.envMapIntensity = 0.4;
+            } else {
+              m.roughness = 1.0; // multiplied by packed metallicRoughnessTexture (skin ~0.58, cloth ~0.88)
+              m.metalness = 0;
+              m.envMapIntensity = 0.5;
+              if (m.normalMap) m.normalScale?.set(0.85, 0.85);
+            }
+          }
+        });
+        resolve({ scene: gltf.scene, meta, anims });
+      }, undefined, (e) => { avatarCache.delete(id); reject(e); });
+    }));
+    avatarCache.set(id, p);
+  }
+  return p;
+}
+
+/* ----------------------------------------------------- cast/ped mapping */
+const CAST_MAP = {
+  jigo: 'm_jigo',
+  dhruvil: 'm_dhruvil',
+  kirtiseth: 'm_kirti',
+  bhupatkaka: 'm_bhupat',
+  sevpuri: 'm_vest',
+  constable: 'm_police',
+  hetal: 'f_hetal',
+  champakmasi: 'f_champa',
+  student_m: 'm_track',
+  student_f: 'f_coat',
+  office: 'm_office',
+  auntie_a: 'f_auntie',
+  auntie_b: 'f_champa',
+  uncle_a: 'm_elder',
+  uncle_b: 'm_vest',
+  hockey_m: 'm_hoodie',
+  hockey_f: 'f_hetal',
+};
+
+const PED_POOLS = {
+  m_young_brown: ['m_track', 'm_dhruvil', 'm_hoodie', 'm_office'],
+  m_young_light: ['m_track', 'm_office', 'm_hoodie'],
+  m_mid_brown:   ['m_bhupat', 'm_kirti', 'm_dhruvil'],
+  m_mid_light:   ['m_office', 'm_vest', 'm_elder'],
+  m_old:         ['m_elder', 'm_vest', 'm_bhupat'],
+  f_young:       ['f_hetal', 'f_coat', 'f_auntie'],
+  f_mid_brown:   ['f_auntie', 'f_coat', 'f_hetal'],
+  f_mid_light:   ['f_coat', 'f_hetal', 'f_champa'],
+  f_old:         ['f_champa', 'f_auntie', 'f_coat'],
+};
+
+function hashSeed(look, seed = 1) {
+  let h = (seed | 0) * 2654435761;
+  const s = (look.preset || '') + (look.top?.color || '') + (look.skin ?? 0);
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+export function pickAvatarId(look, seed = 1) {
+  if (look.avatar) return look.avatar;
+  if (look.id && CAST_MAP[look.id]) return CAST_MAP[look.id];
+  if (look.top?.police) return 'm_police';
+  const g = look.gender === 'f' ? 'f' : 'm';
+  const age = look.age ?? 32;
+  // SKIN palette in characters.js: 0=#c99770, 1=#bb865d, 2=#a9724a, 3=#d5a982, 4=#93603f, 5=#c08d68
+  const brown = look.skin === 1 || look.skin === 2 || look.skin === 4 || look.skin === 5;
+  let pool;
+  if (g === 'f') {
+    pool = age >= 50 ? PED_POOLS.f_old : age < 32 ? PED_POOLS.f_young : brown ? PED_POOLS.f_mid_brown : PED_POOLS.f_mid_light;
+  } else {
+    pool = age >= 54 ? PED_POOLS.m_old : age < 32 ? (brown ? PED_POOLS.m_young_brown : PED_POOLS.m_young_light) : (brown ? PED_POOLS.m_mid_brown : PED_POOLS.m_mid_light);
+  }
+  const h = hashSeed(look, seed);
+  return pool[h % pool.length];
+}
+
+/* --------------------------------------------------- winter accessories */
+const GEO_CACHE = {};
+const MAT_CACHE = new Map();
+let KNIT_TEX = null;
+
+function knitTex() {
+  if (KNIT_TEX) return KNIT_TEX;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#e8e8e8';
+  g.fillRect(0, 0, 64, 64);
+  for (let x = 0; x < 64; x += 4) {
+    g.fillStyle = x % 8 ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.07)';
+    g.fillRect(x, 0, 2, 64);
+    for (let y = 0; y < 64; y += 6) {
+      g.fillStyle = 'rgba(0,0,0,0.09)';
+      g.fillRect(x + 1, y, 2, 2);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(6, 2);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return (KNIT_TEX = t);
+}
+
+function knitMat(color, rough = 0.95, useTex = true) {
+  const key = color + ':' + rough + ':' + (useTex ? 1 : 0);
+  let m = MAT_CACHE.get(key);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({
+      color,
+      map: useTex ? knitTex() : null,
+      roughness: rough,
+      metalness: 0,
+      envMapIntensity: 0.3,
+    });
+    MAT_CACHE.set(key, m);
+  }
+  return m;
+}
+
+function prepMerge(geo) {
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
+  if (!g.attributes.normal) g.computeVertexNormals();
+  return g;
+}
+
+function getBeanieGeo() {
+  if (GEO_CACHE.beanie) return GEO_CACHE.beanie;
+  // Ordered bottom -> top so LatheGeometry outward normals face out
+  const pts = [
+    new THREE.Vector2(0.092, 0.0),
+    new THREE.Vector2(0.104, 0.008),
+    new THREE.Vector2(0.105, 0.044),
+    new THREE.Vector2(0.098, 0.084),
+    new THREE.Vector2(0.074, 0.114),
+    new THREE.Vector2(0.036, 0.128),
+    new THREE.Vector2(0.0, 0.130),
+  ];
+  const dome = prepMerge(new THREE.LatheGeometry(pts, 20));
+  const cuff = new THREE.TorusGeometry(0.100, 0.017, 10, 22);
+  cuff.rotateX(PI / 2);
+  cuff.translate(0, 0.014, 0);
+  const pom = new THREE.SphereGeometry(0.020, 10, 8);
+  pom.translate(0, 0.138, -0.014);
+  return (GEO_CACHE.beanie = mergeGeometries([dome, prepMerge(cuff), prepMerge(pom)], false));
+}
+
+function getTurbanGeo() {
+  if (GEO_CACHE.turban) return GEO_CACHE.turban;
+  // Ordered bottom -> top so LatheGeometry outward normals face out!
+  const pts = [
+    new THREE.Vector2(0.096, 0.0),
+    new THREE.Vector2(0.108, 0.006),
+    new THREE.Vector2(0.118, 0.022),
+    new THREE.Vector2(0.115, 0.038),
+    new THREE.Vector2(0.121, 0.054),
+    new THREE.Vector2(0.114, 0.070),
+    new THREE.Vector2(0.118, 0.086),
+    new THREE.Vector2(0.108, 0.108),
+    new THREE.Vector2(0.080, 0.128),
+    new THREE.Vector2(0.042, 0.140),
+    new THREE.Vector2(0.0, 0.142),
+  ];
+  const g = new THREE.LatheGeometry(pts, 28);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const a = atan2(x, z);
+    const pleat = sin(y * 95 + a * 2) * 0.0028;
+    const r = Math.hypot(x, z);
+    if (r > 0.02) {
+      const s = (r + pleat) / r;
+      p.setXYZ(i, x * s, y + sin(a) * 0.006 * (1 - y / 0.145), z * s);
+    }
+  }
+  g.computeVertexNormals();
+  return (GEO_CACHE.turban = g);
+}
+
+function getTurbanTrimGeo() {
+  if (GEO_CACHE.turbanTrim) return GEO_CACHE.turbanTrim;
+  const g = new THREE.TorusGeometry(0.117, 0.0055, 8, 28);
+  g.rotateX(PI / 2 + 0.05);
+  g.translate(0, 0.024, 0.002);
+  return (GEO_CACHE.turbanTrim = g);
+}
+
+function getScarfGeo() {
+  if (GEO_CACHE.scarf) return GEO_CACHE.scarf;
+  const ring = new THREE.TorusGeometry(0.084, 0.017, 10, 22);
+  ring.rotateX(PI / 2 + 0.12);
+  ring.scale(0.96, 1.25, 1.06);
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.032, -0.005, 0.080),
+    new THREE.Vector3(0.038, -0.075, 0.106),
+    new THREE.Vector3(0.032, -0.155, 0.112),
+    new THREE.Vector3(0.024, -0.225, 0.104),
+  ]);
+  const tail = new THREE.TubeGeometry(curve, 10, 0.019, 8, false);
+  tail.scale(1.35, 1.0, 0.48);
+  return (GEO_CACHE.scarf = mergeGeometries([prepMerge(ring), prepMerge(tail)], false));
+}
+
+function getCupGeo() {
+  if (GEO_CACHE.cup) return GEO_CACHE.cup;
+  const pts = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.027, 0.0),
+    new THREE.Vector2(0.033, 0.088),
+    new THREE.Vector2(0.031, 0.090),
+    new THREE.Vector2(0.025, 0.006),
+  ];
+  return (GEO_CACHE.cup = new THREE.LatheGeometry(pts, 14));
+}
+
+function buildAccessoryGroup(bone, boneRestWorldQ) {
+  const orient = new THREE.Group();
+  orient.quaternion.copy(boneRestWorldQ).invert();
+  bone.add(orient);
+  const inner = new THREE.Group();
+  orient.add(inner);
+  return inner;
+}
+
+function attachAccessories(bones, restWorldQ, look, meta) {
+  const out = { cup: null };
+  if (meta.police) return out; // keep police uniform clean with its real cap
+
+  const head = bones.get('Bip01_Head');
+  const neck = bones.get('Bip01_Neck');
+  const handR = bones.get('Bip01_R_Hand');
+
+  // Headwear: smooth sculpted turban for older men / turban look, snug knit beanie for uncapped avatars
+  if (head && !meta.hasCap) {
+    const hat = look.hat;
+    if (hat?.type === 'turban' || look.id === 'uncle_a') {
+      const g = buildAccessoryGroup(head, restWorldQ.get('Bip01_Head'));
+      const m0 = new THREE.Mesh(getTurbanGeo(), knitMat(hat?.color || '#b83220', 0.90));
+      const m1 = new THREE.Mesh(getTurbanTrimGeo(), knitMat(hat?.trim || '#e5b13a', 0.62, false));
+      m0.castShadow = m0.receiveShadow = true;
+      g.add(m0, m1);
+      g.position.set(0, 0.102, 0.008);
+      g.scale.set(1.03, 1.0, 1.12);
+      g.rotateX(-0.08);
+    } else if (hat && (hat.type === 'toque' || hat.type === 'monkey' || hat.type === 'topi') && look.id !== 'dhruvil' && look.id !== 'kirtiseth') {
+      const g = buildAccessoryGroup(head, restWorldQ.get('Bip01_Head'));
+      const m = new THREE.Mesh(getBeanieGeo(), knitMat(hat.color || '#2f4a5e', 0.95));
+      m.castShadow = m.receiveShadow = true;
+      g.add(m);
+      g.position.set(0, 0.120, -0.002);
+      g.scale.set(1.07, 1.02, 1.15);
+      g.rotateX(-0.18);
+    }
+  }
+
+  // Snug wool scarf ONLY on jackets/sweaters where the collar fits cleanly (skip suit lapels/hoodies)
+  const scarfCol = look.muffler?.color || look.shawlScarf;
+  const skipScarf = !scarfCol || meta.cloth === 'suit' || meta.cloth === 'blazer' || meta.cloth === 'hoodie' || look.id === 'jigo' || look.id === 'kirtiseth' || look.id === 'champakmasi' || look.id === 'auntie_a';
+  if (neck && !skipScarf) {
+    const g = buildAccessoryGroup(neck, restWorldQ.get('Bip01_Neck'));
+    const m = new THREE.Mesh(getScarfGeo(), knitMat(scarfCol, 0.95));
+    m.castShadow = m.receiveShadow = true;
+    g.add(m);
+    g.position.set(0, -0.022, -0.014);
+  }
+
+  // Chai glass prop on right hand (toggled visible only in drinkchai state)
+  if (handR) {
+    const g = buildAccessoryGroup(handR, restWorldQ.get('Bip01_R_Hand'));
+    const cup = new THREE.Mesh(getCupGeo(), knitMat('#c9955d', 0.35, false));
+    cup.position.set(0.02, -0.055, 0.065);
+    cup.visible = false;
+    g.add(cup);
+    out.cup = cup;
+  }
+
+  return out;
+}
+
+/* ----------------------------------------------------- pose helpers */
+const _qA = new THREE.Quaternion();
+const _qB = new THREE.Quaternion();
+const _qC = new THREE.Quaternion();
+const _qD = new THREE.Quaternion();
+const _e = new THREE.Euler();
+const _vA = new THREE.Vector3();
+const _vB = new THREE.Vector3();
+
+// Apply a rotation expressed in character-local space (+X left, +Y up, +Z forward) on top of the current animated pose.
+function applyCharRot(bone, root, qChar) {
+  if (!bone || !bone.parent) return;
+  root.updateMatrixWorld(false);
+  bone.parent.getWorldQuaternion(_qA);
+  // root world rotation
+  root.getWorldQuaternion(_qB);
+  // Convert qChar from char-local space into world space: qW = rootQ * qChar * rootQ^-1
+  _qC.copy(_qB).invert();
+  _qD.copy(_qB).multiply(qChar).multiply(_qC);
+  // Current bone world quat
+  bone.getWorldQuaternion(_qB);
+  // New bone world quat = qW * currentWorld
+  _qD.multiply(_qB);
+  // Convert back into bone parent space
+  bone.quaternion.copy(_qA).invert().multiply(_qD);
+}
+
+function charEuler(x, y, z, order = 'YXZ') {
+  return _qD.setFromEuler(_e.set(x, y, z, order));
+}
+
+function applyCharEuler(bone, root, x, y, z, order = 'YXZ') {
+  if (!bone || !bone.parent) return;
+  const q = new THREE.Quaternion().setFromEuler(_e.set(x, y, z, order));
+  applyCharRot(bone, root, q);
+}
+
+const SEATED = new Set(['drive', 'sit', 'ride']);
+
+/* -------------------------------------------------- avatar instance */
+export class RealisticAvatar {
+  constructor(loaded, look, seed = 1) {
+    const { scene, meta, anims } = loaded;
+    this.meta = meta;
+    this.look = look;
+    this.anims = anims;
+
+    const root = cloneSkinned(scene);
+    root.name = 'avatar:' + meta.id;
+
+    // Uniform scale so avatar height matches look.height
+    const targetH = look.height || meta.rawHeight || 1.75;
+    const scale = targetH / (meta.rawHeight || 1.75);
+    root.scale.setScalar(scale);
+    this.scale = scale;
+    this.root = root;
+
+    // Locate lod0/lod1 meshes and bones
+    this.lod0 = [];
+    this.lod1 = [];
+    this.bones = new Map();
+    this.restWorldQ = new Map();
+
+    // Update matrices before capturing restWorldQ
+    root.updateMatrixWorld(true);
+    THREE.Object3D.prototype.traverse.call(root, (o) => {
+      if (o.isBone) {
+        this.bones.set(o.name, o);
+        const q = new THREE.Quaternion();
+        o.getWorldQuaternion(q);
+        this.restWorldQ.set(o.name, q);
+      } else if (o.isSkinnedMesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+        // Generous bounds so animations/seating never frustum-cull erroneously
+        o.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.9);
+        o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.9);
+        const nm = o.name || o.parent?.name || '';
+        if (nm.includes('lod1')) {
+          o.visible = false;
+          this.lod1.push(o);
+        } else {
+          this.lod0.push(o);
+        }
+      }
+    });
+
+    // Attach smooth winter accessories
+    this.acc = attachAccessories(this.bones, this.restWorldQ, look, meta);
+
+    // Record jaw rest quaternion for procedural lip motion
+    const jaw = this.bones.get('Bip01_MJaw');
+    this.jawRestQ = jaw ? jaw.quaternion.clone() : null;
+    const lidL = this.bones.get('Bip01_LEyeBlinkTop');
+    const lidR = this.bones.get('Bip01_REyeBlinkTop');
+    this.lidLRestQ = lidL ? lidL.quaternion.clone() : null;
+    this.lidRRestQ = lidR ? lidR.quaternion.clone() : null;
+
+    // Prevent src/lod.js from running slow CPU vertex-snapping on our scanned meshes
+    this._realTraverse = THREE.Object3D.prototype.traverse.bind(root);
+    root.traverse = () => {};
+
+    // Animation mixer
+    const mixer = new THREE.AnimationMixer(root);
+    this.mixer = mixer;
+    this.actions = {};
+    for (const [name, clip] of Object.entries(anims.clips)) {
+      const act = mixer.clipAction(clip);
+      act.enabled = true;
+      act.setEffectiveWeight(0);
+      act.play();
+      this.actions[name] = act;
+    }
+    this.weights = { idle: 1, walk: 0, run: 0, talk: 0, wave: 0, sit: 0 };
+    if (this.actions.idle) this.actions.idle.setEffectiveWeight(1);
+
+    // State
+    this.t = ((seed * 1.37) % 17);
+    this.stateT = 0;
+    this.state = 'idle';
+    this.gazeYaw = 0;
+    this.gazePitch = 0;
+    this.jaw = 0;
+    this.blinkT = 1.5 + (seed % 5) * 0.7;
+    this.blink = 0;
+    this.lodLevel = 0;
+    this.frameCount = seed & 7;
+    this.accDt = 0;
+    this.headY = targetH - 0.16;
+
+    // Set initial pose cleanly
+    mixer.update(0.001);
+    this.root.updateMatrixWorld(true);
+    this.applyLod(0);
+  }
+
+  applyLod(level) {
+    if (level < 0) level = 0;
+    this.lodLevel = level;
+    const useLow = level >= 1 && this.lod1.length > 0;
+    const cast = level < 2;
+    for (const m of this.lod0) { m.visible = !useLow; m.castShadow = cast; }
+    for (const m of this.lod1) { m.visible = useLow; m.castShadow = cast; }
+  }
+
+  updateHeadY(parentGroup) {
+    const head = this.bones.get('Bip01_Head');
+    if (!head || !parentGroup) return;
+    head.getWorldPosition(_vA);
+    parentGroup.worldToLocal(_vA);
+    this.headY = _vA.y + 0.08 * this.scale;
+  }
+
+  update(dt, { speed = 0, state = 'idle', talking = false, look } = {}, parentGroup) {
+    dt = min(dt, 0.1);
+    this.t += dt;
+    this.accDt += dt;
+    this.frameCount++;
+
+    if (state !== this.state) {
+      this.state = state;
+      this.stateT = 0;
+    } else {
+      this.stateT += dt;
+    }
+
+    // Throttle bone updates for distant avatars (lod 0: every frame, lod 1: every 2nd, lod 2+: every 4th)
+    const skipMod = this.lodLevel >= 2 ? 4 : this.lodLevel === 1 ? 2 : 1;
+    if (skipMod > 1 && (this.frameCount % skipMod !== 0) && this.stateT > 0.05) {
+      return;
+    }
+    const stepDt = this.accDt;
+    this.accDt = 0;
+
+    const root = this.root;
+    root.rotation.set(0, 0, 0);
+    root.position.set(0, 0, 0);
+
+    // Target blend weights for clip-driven states
+    const isSeated = SEATED.has(state);
+    const isLoco = state === 'idle' || state === 'walk' || state === 'run';
+    let wIdle = 0, wWalk = 0, wRun = 0, wTalk = 0, wWave = 0, wSit = 0;
+
+    if (isSeated) {
+      wSit = 1;
+    } else if (state === 'talk') {
+      wTalk = 1;
+    } else if (state === 'wave') {
+      wWave = 1;
+    } else if (isLoco) {
+      const move = smooth(0.05, 0.55, speed);
+      const run = smooth(2.1, 3.6, speed);
+      wIdle = 1 - move;
+      wWalk = move * (1 - run);
+      wRun = move * run;
+    } else {
+      // Procedural-overlay states start from idle stance
+      wIdle = 1;
+    }
+
+    const blendRate = 1 - exp(-stepDt * 9);
+    const W = this.weights;
+    W.idle = lerp(W.idle, wIdle, blendRate);
+    W.walk = lerp(W.walk, wWalk, blendRate);
+    W.run  = lerp(W.run,  wRun,  blendRate);
+    W.talk = lerp(W.talk, wTalk, blendRate);
+    W.wave = lerp(W.wave, wWave, blendRate);
+    W.sit  = lerp(W.sit,  wSit,  blendRate);
+
+    // Normalize weights
+    let wSum = W.idle + W.walk + W.run + W.talk + W.wave + W.sit;
+    if (wSum < 1e-4) { W.idle = 1; wSum = 1; }
+    for (const k of Object.keys(W)) {
+      const act = this.actions[k];
+      if (!act) continue;
+      act.setEffectiveWeight(W[k] / wSum);
+    }
+
+    // Match walk/run playback rate to world speed so feet do not slide!
+    const aWalk = this.actions.walk;
+    const aRun = this.actions.run;
+    const natWalk = (this.anims.meta.walk?.nativeSpeed || 1.01) * this.scale;
+    const natRun  = (this.anims.meta.run?.nativeSpeed  || 2.88) * this.scale;
+    if (aWalk) aWalk.timeScale = speed > 0.05 ? clamp(speed / natWalk, 0.55, 1.95) : 1;
+    if (aRun)  aRun.timeScale  = speed > 0.05 ? clamp(speed / natRun,  0.65, 1.75) : 1;
+
+    // Phase-lock walk and run when cross-fading between them
+    if (aWalk && aRun && W.walk > 0.02 && W.run > 0.02) {
+      const dW = aWalk.getClip().duration;
+      const dR = aRun.getClip().duration;
+      if (W.walk >= W.run) aRun.time = (aWalk.time / dW) * dR;
+      else aWalk.time = (aRun.time / dR) * dW;
+    }
+
+    this.mixer.update(stepDt);
+
+    // Seated origin convention: group origin IS hip position (Bip01 at local y = 0)
+    const bip = this.bones.get('Bip01');
+    root.scale.setScalar(this.scale * (state === 'drive' ? .93 : 1)); // cabs are snug
+    if (isSeated && bip) {
+      root.position.y = -bip.position.y * root.scale.y - (state === 'drive' ? .03 : 0);
+    }
+
+    // Procedural overlays for non-clip states (applied on top of mixer pose)
+    const B = this.bones;
+    const t = this.t, st = this.stateT;
+
+    if (state === 'drive') {
+      applyCharEuler(B.get('Bip01_Spine1'), root, -0.06, 0, 0);
+      applyCharEuler(B.get('Bip01_Spine2'), root, -0.05, sin(t * 0.7) * 0.03, 0);
+      const steer = sin(t * 0.65) * 0.08;
+      applyCharEuler(B.get('Bip01_L_UpperArm'), root, -0.52, 0.14, 0.12);
+      applyCharEuler(B.get('Bip01_L_Forearm'),  root, -0.45 + steer, -0.25, 0);
+      applyCharEuler(B.get('Bip01_R_UpperArm'), root, -0.52, -0.14, -0.12);
+      applyCharEuler(B.get('Bip01_R_Forearm'),  root, -0.45 - steer, 0.25, 0);
+    } else if (state === 'ride') {
+      applyCharEuler(B.get('Bip01_Spine1'), root, 0.20, 0, 0);
+      applyCharEuler(B.get('Bip01_Neck'),   root, -0.12, 0, 0);
+      applyCharEuler(B.get('Bip01_L_UpperArm'), root, -0.7, 0.08, 0.16);
+      applyCharEuler(B.get('Bip01_L_Forearm'),  root, -0.28, -0.15, 0);
+      applyCharEuler(B.get('Bip01_R_UpperArm'), root, -0.7, -0.08, -0.16);
+      applyCharEuler(B.get('Bip01_R_Forearm'),  root, -0.28, 0.15, 0);
+      applyCharEuler(B.get('Bip01_L_Thigh'), root, 0, 0.22, 0);
+      applyCharEuler(B.get('Bip01_R_Thigh'), root, 0, -0.22, 0);
+    } else if (state === 'drinkchai') {
+      const cyc = (st % 4.0) / 4.0;
+      const sip = smooth(0.18, 0.36, cyc) * (1 - smooth(0.62, 0.80, cyc));
+      applyCharEuler(B.get('Bip01_R_UpperArm'), root, -lerp(0.65, 1.05, sip), -0.15, -0.12);
+      applyCharEuler(B.get('Bip01_R_Forearm'),  root, -lerp(0.75, 1.35, sip), 0.25, 0);
+      applyCharEuler(B.get('Bip01_Head'), root, -sip * 0.10, 0, 0);
+    } else if (state === 'cheer') {
+      const p = sin(t * 6.5);
+      applyCharEuler(B.get('Bip01_Spine2'), root, -0.08, sin(t * 3.25) * 0.12, 0);
+      applyCharEuler(B.get('Bip01_Head'),   root, -0.18, 0, 0);
+      applyCharEuler(B.get('Bip01_L_UpperArm'), root, -2.2 + 0.18 * p, 0, 0.22);
+      applyCharEuler(B.get('Bip01_L_Forearm'),  root, -0.35 + 0.12 * p, 0, 0);
+      applyCharEuler(B.get('Bip01_R_UpperArm'), root, -2.2 - 0.18 * p, 0, -0.22);
+      applyCharEuler(B.get('Bip01_R_Forearm'),  root, -0.35 - 0.12 * p, 0, 0);
+      root.position.y += abs(sin(t * 6.5)) * 0.05;
+    } else if (state === 'punch') {
+      const c = (st % 0.72) / 0.72;
+      const hit = smooth(0.08, 0.28, c) * (1 - smooth(0.42, 0.75, c));
+      applyCharEuler(B.get('Bip01_Spine1'), root, 0.08 * hit, 0.32 * hit - 0.14, 0);
+      applyCharEuler(B.get('Bip01_R_UpperArm'), root, -lerp(0.65, 1.48, hit), 0, 0);
+      applyCharEuler(B.get('Bip01_R_Forearm'),  root, -lerp(1.15, 0.06, hit), 0, 0);
+      applyCharEuler(B.get('Bip01_L_UpperArm'), root, -0.82, -0.18, 0);
+      applyCharEuler(B.get('Bip01_L_Forearm'),  root, -1.15, 0.3, 0);
+    } else if (state === 'hit') {
+      const a = exp(-st * 3.2) * min(1, st * 18);
+      applyCharEuler(B.get('Bip01_Spine1'), root, -0.32 * a, 0.18 * a, 0.08 * a);
+      applyCharEuler(B.get('Bip01_Head'),   root, -0.40 * a, 0.30 * a, 0);
+      applyCharEuler(B.get('Bip01_L_UpperArm'), root, -0.45 * a, 0, 0.20 * a);
+      applyCharEuler(B.get('Bip01_R_UpperArm'), root, -0.75 * a, 0, -0.22 * a);
+      applyCharEuler(B.get('Bip01_L_Forearm'),  root, -0.55 * a, 0, 0);
+      applyCharEuler(B.get('Bip01_R_Forearm'),  root, -0.65 * a, 0, 0);
+    } else if (state === 'fall') {
+      const u = min(1, st / 0.7);
+      const fall = u * u;
+      root.rotation.x = -fall * 1.5;
+      root.position.y = fall * 0.08;
+      applyCharEuler(B.get('Bip01_L_UpperArm'), root, -0.3 * fall, 0, 0.45 * fall);
+      applyCharEuler(B.get('Bip01_R_UpperArm'), root, -0.2 * fall, 0, -0.40 * fall);
+      applyCharEuler(B.get('Bip01_L_Thigh'), root, -0.22 * fall, 0, 0.10 * fall);
+      applyCharEuler(B.get('Bip01_R_Thigh'), root, -0.14 * fall, 0, -0.12 * fall);
+    } else if (state === 'jump') {
+      applyCharEuler(B.get('Bip01_L_UpperArm'), root, -1.2, 0, 0.25);
+      applyCharEuler(B.get('Bip01_R_UpperArm'), root, -1.2, 0, -0.25);
+      applyCharEuler(B.get('Bip01_L_Thigh'), root, -0.45, 0, 0);
+      applyCharEuler(B.get('Bip01_L_Calf'),  root, 0.65, 0, 0);
+      applyCharEuler(B.get('Bip01_R_Thigh'), root, -0.30, 0, 0);
+      applyCharEuler(B.get('Bip01_R_Calf'),  root, 0.50, 0, 0);
+    } else if (state === 'garba') {
+      const beat = t * 2.1;
+      const u = beat - Math.floor(beat);
+      const sway = sin(PI * beat);
+      const turnPos = ((beat % 8) + 8) % 8;
+      root.rotation.y = smooth(4, 7.6, turnPos) * PI * 2;
+      const clap = Math.pow(sin(PI * u), 1.4);
+      applyCharEuler(B.get('Bip01_Spine1'), root, 0.08, sway * 0.22, sway * 0.09);
+      applyCharEuler(B.get('Bip01_L_UpperArm'), root, -0.90, -0.28 + clap * 0.20, 0);
+      applyCharEuler(B.get('Bip01_L_Forearm'),  root, -0.95, -0.35 + clap * 0.25, 0);
+      applyCharEuler(B.get('Bip01_R_UpperArm'), root, -0.90, 0.28 - clap * 0.20, 0);
+      applyCharEuler(B.get('Bip01_R_Forearm'),  root, -0.95, 0.35 - clap * 0.25, 0);
+      root.position.y += abs(sin(PI * beat)) * 0.035;
+    }
+
+    // Toggle chai cup prop
+    if (this.acc.cup) this.acc.cup.visible = state === 'drinkchai';
+
+    // Head look-at (smooth gaze toward world-space `look` Vector3)
+    let yaw = 0, pitch = 0;
+    if (look && state !== 'fall' && parentGroup) {
+      parentGroup.updateWorldMatrix(true, false);
+      const localLook = _vA.copy(look);
+      parentGroup.worldToLocal(localLook);
+      const head = B.get('Bip01_Head');
+      if (head) {
+        head.getWorldPosition(_vB);
+        parentGroup.worldToLocal(_vB);
+        localLook.sub(_vB);
+        localLook.y -= 0.06;
+        const ay = atan2(localLook.x, localLook.z);
+        if (abs(ay) < 2.2) {
+          yaw = clamp(ay, -0.95, 0.95);
+          pitch = clamp(-atan2(localLook.y, sqrt(localLook.x * localLook.x + localLook.z * localLook.z)), -0.45, 0.45);
+        }
+      }
+    }
+    const kG = 1 - exp(-stepDt * 6);
+    this.gazeYaw += (yaw - this.gazeYaw) * kG;
+    this.gazePitch += (pitch - this.gazePitch) * kG;
+    if (abs(this.gazeYaw) > 0.002 || abs(this.gazePitch) > 0.002) {
+      applyCharEuler(B.get('Bip01_Neck'), root, this.gazePitch * 0.35, this.gazeYaw * 0.35, 0);
+      applyCharEuler(B.get('Bip01_Head'), root, this.gazePitch * 0.50, this.gazeYaw * 0.50, 0);
+    }
+
+    // Subtle talking jaw + head nod (only when near!)
+    if (this.lodLevel <= 1) {
+      const isTalking = talking || state === 'talk';
+      const jawBone = B.get('Bip01_MJaw');
+      if (jawBone && this.jawRestQ) {
+        const target = isTalking
+          ? clamp(abs(sin(t * 10.5) * 0.7 + sin(t * 6.3 + 1) * 0.5) - 0.1) * 0.16
+          : state === 'cheer' ? 0.08 : 0;
+        this.jaw += (target - this.jaw) * min(1, stepDt * 24);
+        jawBone.quaternion.copy(this.jawRestQ);
+        if (this.jaw > 0.003) applyCharEuler(jawBone, root, this.jaw, 0, 0);
+      }
+      if (isTalking && state !== 'talk') {
+        applyCharEuler(B.get('Bip01_Head'), root, sin(t * 3.1) * 0.04, sin(t * 1.4) * 0.05, sin(t * 0.9) * 0.03);
+      }
+      // Subtle eye blink
+      this.blinkT -= stepDt;
+      if (this.blinkT < 0) { this.blinkT = 2.0 + Math.random() * 3.8; this.blink = 0.15; }
+      let lid = 0;
+      if (this.blink > 0) { this.blink -= stepDt; lid = sin(PI * clamp(1 - this.blink / 0.15)); }
+      if (state === 'fall' && st > 0.4) lid = 1;
+      const lidL = B.get('Bip01_LEyeBlinkTop'), lidR = B.get('Bip01_REyeBlinkTop');
+      if (lidL && this.lidLRestQ) { lidL.quaternion.copy(this.lidLRestQ); if (lid > 0.01) applyCharEuler(lidL, root, lid * 0.35, 0, 0); }
+      if (lidR && this.lidRRestQ) { lidR.quaternion.copy(this.lidRRestQ); if (lid > 0.01) applyCharEuler(lidR, root, lid * 0.35, 0, 0); }
+    }
+
+    // Update cached headY for camera / face close-ups
+    this.updateHeadY(parentGroup);
+  }
+
+  dispose() {
+    this.mixer.stopAllAction();
+    this.mixer.uncacheRoot(this.root);
+    this.root.removeFromParent();
+  }
+}
+
+export function attachRealisticAvatar(character, seed = 1) {
+  const look = character.look;
+  const id = pickAvatarId(look, seed);
+  character._avatarId = id;
+  character._avatarDisposed = false;
+  character._avatarReady = loadAvatar(id)
+    .then((loaded) => {
+      if (character._avatarDisposed) return null;
+      const av = new RealisticAvatar(loaded, look, seed);
+      // Sync current state & LOD level right away
+      const curLod = character.group.userData.lod ?? 0;
+      av.applyLod(curLod);
+      // Remove procedural mesh and swap in realistic avatar (keep reference on character.mesh)
+      if (character.mesh) character.mesh.removeFromParent();
+      character.group.add(av.root);
+      character._avatar = av;
+      // Hook group.userData.lod so setLod() switches our real LOD0/LOD1 meshes
+      let _lod = curLod;
+      Object.defineProperty(character.group.userData, 'lod', {
+        configurable: true,
+        enumerable: true,
+        get() { return _lod; },
+        set(v) {
+          _lod = v;
+          if (character._avatar) character._avatar.applyLod(v);
+        },
+      });
+      // Immediately evaluate first pose with last known args
+      if (character._lastArgs) av.update(0.016, character._lastArgs, character.group);
+      return av;
+    })
+    .catch((err) => {
+      // Keep procedural figure visible if GLB loading fails
+      console.warn('avatars: fallback to procedural for', id, err?.message || err);
+      return null;
+    });
+  return character._avatarReady;
+}
