@@ -53,31 +53,73 @@
   ],
   "materials": [
    "tex_0",
-   "glass"
+   "glass",
+   "paint"
   ],
   "credit": "\"Porsche 911 C4S 2020 Aerokit\" by JK3Dstudio, CC BY 4.0, https://sketchfab.com/3d-models/ee69c474a1cc4085944cde4cb7ae87db"
+ },
+ "f10": {
+  "file": "f10.glb",
+  "mid": "f10_m.glb",
+  "yaw": 0,
+  "wheels": [
+   "wheel_rr",
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl"
+  ],
+  "materials": [
+   "trim",
+   "paint",
+   "chrome",
+   "glass",
+   "tail",
+   "head",
+   "tex_3",
+   "tex_8",
+   "tex_9",
+   "tex_10"
+  ],
+  "credit": "\"Modified BMW M5 F10 With Valvetronic Exhaust!\" by SpoonSports, CC BY 4.0, https://sketchfab.com/3d-models/9bbc36a35be1438eb9edc89591d4c596"
+ },
+ "rs6": {
+  "file": "rs6.glb",
+  "mid": "rs6_m.glb",
+  "yaw": 0,
+  "wheels": [
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "materials": [
+   "paint",
+   "trim",
+   "glass",
+   "chrome",
+   "head",
+   "tail"
+  ],
+  "credit": "\"Audi RS 6 .fbx\" by Mehmet Akif ÇAKIR, CC BY 4.0, https://sketchfab.com/3d-models/e56f674a5a754db1a54548d3b75848f5"
  },
  "huracan": {
   "file": "huracan.glb",
   "mid": "huracan_m.glb",
   "yaw": 0,
   "wheels": [
-   "wheel_fr",
-   "wheel_rr",
+   "wheel_fl",
    "wheel_rl",
-   "wheel_fl"
+   "wheel_fr",
+   "wheel_rr"
   ],
   "materials": [
-   "tex_0",
-   "tex_1",
-   "tex_4",
-   "tex_5",
-   "tex_6",
-   "tex_7",
-   "tex_2",
-   "tex_3"
+   "paint",
+   "glass",
+   "head",
+   "tail",
+   "trim"
   ],
-  "credit": "\"Lamborghini Huracan\" by jkazulyblanco, CC BY 4.0, https://sketchfab.com/3d-models/dc5d8c922ada44cc87d4bd4f7d147929"
+  "credit": "\"Lamborghini Huracan 3D Model\" by AshotHovsepyan, CC BY 4.0, https://sketchfab.com/3d-models/01d282a83a864974b8798b833e6fedc1"
  },
  "sedan": {
   "file": "sedan.glb",
@@ -152,19 +194,20 @@
   "mid": "suv_m.glb",
   "yaw": 0,
   "wheels": [
-   "wheel_fl",
    "wheel_rl",
-   "wheel_fr",
-   "wheel_rr"
+   "wheel_rr",
+   "wheel_fl",
+   "wheel_fr"
   ],
   "materials": [
-   "trim",
-   "paint",
-   "glass",
+   "tail",
    "head",
-   "tail"
+   "trim",
+   "chrome",
+   "paint",
+   "glass"
   ],
-  "credit": "\"BMW X5\" by tff789, CC BY 4.0, https://sketchfab.com/3d-models/a85443e0eee84db2a945d1ee1e51f3c4"
+  "credit": "\"Ford Explorer ST\" by David_Holiday, CC BY 4.0, https://sketchfab.com/3d-models/a47d2d8c83b44d348329dba8f92d1adc"
  },
  "g63": {
   "file": "g63.glb",
@@ -179,31 +222,39 @@
   "materials": [
    "paint",
    "trim",
-   "glass",
-   "head",
    "tail",
-   "chrome"
+   "chrome",
+   "glass",
+   "head"
   ],
-  "credit": "\"Mercedes Benz SUV-G550\" by AnirudhRao, CC BY 4.0, https://sketchfab.com/3d-models/31ac73f5acc148ef8be99f0e0f0dda86"
+  "credit": "\"Mercedes-Benz G-Wagon\" by David_Holiday, CC BY 4.0, https://sketchfab.com/3d-models/ce2d0898a50b4320822cc5bdb12d3f64"
  },
  "pickup": {
   "file": "pickup.glb",
   "mid": "pickup_m.glb",
   "yaw": 0,
   "wheels": [
-   "wheel_fl",
    "wheel_fr",
-   "wheel_rl",
-   "wheel_rr"
+   "wheel_fl",
+   "wheel_rr",
+   "wheel_rl"
   ],
   "materials": [
+   "tex_0",
    "trim",
+   "chrome",
    "paint",
-   "head",
+   "tail",
    "glass",
-   "tail"
+   "tex_1",
+   "tex_2",
+   "tex_3",
+   "tex_4",
+   "tex_5",
+   "tex_6",
+   "head"
   ],
-  "credit": "\"Pickup\" by glebchik20, CC BY 4.0, https://sketchfab.com/3d-models/8164d1322d7e4e9d857d71c79a90db17"
+  "credit": "\"2015 Ford F150 King Ranch Edition\" by David_Holiday, CC BY 4.0, https://sketchfab.com/3d-models/79ebd5caaf414ab08debc36157dbc878"
  },
  "truck": {
   "file": "truck.glb",

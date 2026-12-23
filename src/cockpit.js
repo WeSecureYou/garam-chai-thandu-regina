@@ -264,8 +264,8 @@ export class Cockpit {
   _shellMeshes(car) {
     const out = [];
     for (const o of [...car.v.group.children, ...(car.v.shell?.visible === false ? [] : car.v.shell?.children || [])]) if (o.isMesh) out.push(o);
-    for (const o of car.v.real?.root.children || []) if (o.isMesh) out.push(o); // a cut-off bonnet takes its place
-    // body/art/glass/lamps: the merged shell. Wheels and fork stay.
+    for (const o of car.v.real?.root.children || []) out.push(o); // body and wheels; a cut-off bonnet takes its place
+    // body/art/glass/lamps: the merged shell. The built-in wheels and fork stay.
     return out;
   }
   // measured from the real car shapes; procedural vehicles have none and use their own numbers
@@ -276,7 +276,7 @@ export class Cockpit {
     const out = [], v = new THREE.Vector3();
     for (const o of car.v.real.root.children) {
       if (!o.isMesh || o.material?.transparent || !o.geometry.index) continue; const g = o.geometry, P = g.attributes.position, I = g.index, keep = [];
-      for (let i = 0; i < I.count; i += 3) { const a = I.getX(i), b = I.getX(i + 1), c = I.getX(i + 2); v.fromBufferAttribute(P, a); let z = v.z; v.fromBufferAttribute(P, b); z += v.z; v.fromBufferAttribute(P, c); z += v.z; if (z / 3 > z0) keep.push(a, b, c); }
+      for (let i = 0; i < I.count; i += 3) { const a = I.getX(i), b = I.getX(i + 1), c = I.getX(i + 2); v.fromBufferAttribute(P, a); let z = v.z, y = v.y; v.fromBufferAttribute(P, b); z += v.z; y += v.y; v.fromBufferAttribute(P, c); z += v.z; y += v.y; if (z / 3 > z0 && y > 1.65) keep.push(a, b, c); }
       if (!keep.length) continue; const n = new THREE.BufferGeometry(); for (const k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setIndex(keep); const m = new THREE.Mesh(n, o.material); m.userData.shared = 1; m.receiveShadow = true; out.push(m);
     }
     return out.length ? out : null;
