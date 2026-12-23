@@ -18,7 +18,7 @@ import numpy as np
 from PIL import Image
 P=sys.argv[2]+'/'
 st=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
-CFG={'f_hetal':((.77,.68,.57),'top'),'f_champa':((.69,.64,.54),'top'),'m_elder':((.66,.68,.58),'bot'),'m_vest':((.69,.65,.56),'bot'),'m_office':((.72,.66,.57),'bot'),'m_hoodie':((1.42,1.42,1.4),'bot'),'m_track':((.84,.77,.80),'bot')}
+CFG={'f_hetal':((.77,.68,.57),'top'),'f_champa':((.69,.64,.54),'top'),'m_elder':((.66,.68,.58),'bot'),'m_vest':((.69,.65,.56),'bot'),'m_office':((.72,.66,.57),'bot'),'m_hoodie':((1.42,1.42,1.4),'bot'),'m_dhruvil':((1,1,1),'bot'),'f_auntie':((1,1,1),'top'),'m_track':((.84,.77,.80),'bot')}
 def enc(a,mode,q):
     o=io.BytesIO();Image.fromarray(np.clip(a*255+.5,0,255).astype('uint8'),mode).save(o,'WEBP',quality=q,method=6,exact=True);return o.getvalue()
 for n,(k,hands) in CFG.items():
@@ -36,9 +36,10 @@ for n,(k,hands) in CFG.items():
         hair=np.asarray(Image.fromarray((hair*255).astype('uint8')).filter(__import__('PIL.ImageFilter',fromlist=['x']).GaussianBlur(1.5)))/255.
         l=im.mean(2,keepdims=True);out=out*(1-hair[...,None])+(l**1.3*np.array([.42,.38,.36]))*hair[...,None]
     if n=='f_hetal':out=np.where((head&(r<.42))[...,None],out*.75,out)
-    rep[i0]=enc(out,'RGB',86)
-    if n in('f_champa','f_hetal'):
+    if k.min()<1 or k.max()>1:rep[i0]=enc(out,'RGB',86)
+    if n in('f_champa','f_hetal','m_dhruvil','f_auntie','m_track'):
         i3=j['images'][3]['bufferView'];a=np.asarray(Image.open(io.BytesIO(view(j,B,i3))).convert('RGBA'))/255.;l=a[...,:3].mean(2,keepdims=True)
         c=l**1.3*np.array([.42,.38,.36]) if n=='f_champa' else a[...,:3]*.7
+        l=c.mean(2,keepdims=True);c=c*np.minimum(1,.2/(l+1e-3)) # pale fringe between strands
         rep[i3]=enc(np.concatenate([c,a[...,3:]],2),'RGBA',82)
     save(P+n+'.glb',j,B,rep);print(n,len(B),{k:len(v) for k,v in rep.items()})
