@@ -1,0 +1,1 @@
+{"name":"garam-chai-thandu-regina","private":true,"version":"1.0.0","type":"module","scripts":{"dev":"vite","build":"vite build","preview":"vite preview","map":"node tools/build-map.mjs"},"dependencies":{"@fontsource/baloo-bhai-2":"^5.3.1","@fontsource/hind-vadodara":"^5.3.1","@fontsource/rasa":"^5.3.2","peerjs":"^1.5.5","three":"^0.188.0"},"devDependencies":{"vite":"^8.4.5"}}

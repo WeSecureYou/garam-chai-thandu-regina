@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" href="data:," />
+  <title>Garam Chai, Thandu Regina — Stalls & Props Viewer</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1b2a; color: #f0f4f8; font-family: "Baloo Bhai 2", system-ui, sans-serif; }
+    #app { display: flex; height: 100%; width: 100%; }
+    #sidebar {
+      width: 280px; background: #142436; padding: 14px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 10px; border: 1px solid #22384f;
+    }
+    h2 { margin: 4px 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: #9bc1df; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    button {
+      background: #1d334a; color: #e8f1f8; border: 1px solid #2c4a69; border-radius: 6px;
+      padding: 6px 8px; font-size: 12px; cursor: pointer; text-align: left; font-family: inherit;
+    }
+    button:hover { background: #264361; }
+    button.active { background: #d97706; color: #0b131e; border-color: #fbbf24; font-weight: 700; }
+    #stats {
+      background: #0d1926; padding: 10px; border-radius: 6px; border: 1px solid #22384f;
+      font-size: 12px; line-height: 1.5; white-space: pre-wrap;
+    }
+    #canvasWrap { flex: 1; position: relative; }
+    canvas { display: block; width: 100%; height: 100%; }
+    #banner {
+      position: absolute; top: 12px; left: 12px; background: rgba(13, 25, 38, 0.85);
+      padding: 8px 14px; border-radius: 8px; border: 1px solid #2c4a69; pointer-events: none;
+    }
+    #banner .gu { font-size: 20px; font-weight: 800; color: #ffd166; }
+    #banner .en { font-size: 13px; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="sidebar">
+      <div id="stats">Loading fonts & 3D scene...</div>
+      <h2>Views</h2>
+      <div class="grid">
+        <button id="btn-grid-stalls">All Stalls</button>
+        <button id="btn-grid-props">All Props</button>
+      </div>
+      <h2>Stalls (10)</h2>
+      <div id="stall-buttons" class="grid"></div>
+      <h2>Props (15)</h2>
+      <div id="prop-buttons" class="grid"></div>
+    </div>
+    <div id="canvasWrap">
+      <div id="banner">
+        <div class="gu">ગરમ ચા, ઠંડું રેજાઈના</div>
+        <div class="en">Stalls & Props Inspector</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import '@fontsource/baloo-bhai-2/400.css';
+    import '@fontsource/baloo-bhai-2/600.css';
+    import '@fontsource/baloo-bhai-2/700.css';
+    import '@fontsource/baloo-bhai-2/800.css';
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { STALLS, createStall, createProp, propParts } from '../src/stalls.js';
+
+    await document.fonts.ready;
+
+    const STALL_IDS = Object.keys(STALLS);
+    const PROP_IDS = [
+      'charpai', 'busstop', 'streetlight', 'trafficlight', 'snowbank',
+      'spruce', 'elm', 'hydrant', 'bench', 'cow',
+      'garbagebin', 'billboard', 'toran', 'blockheater', 'icehut',
+    ];
+
+    const wrap = document.getElementById('canvasWrap');
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    wrap.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x8db2d6);
+    scene.fog = new THREE.FogExp2(0x9abbe0, 0.009);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.55;
+
+    const camera = new THREE.PerspectiveCamera(44, wrap.clientWidth / wrap.clientHeight, 0.1, 200);
+    camera.position.set(3.4, 2.2, 4.2);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, 1.0, 0);
+
+    // Low winter sun + cool sky / snow-bounce hemisphere light
+    const hemi = new THREE.HemisphereLight(0xd9ecff, 0xa8b8c8, 0.9);
+    scene.add(hemi);
+
+    const sun = new THREE.DirectionalLight(0xffe9c7, 2.1);
+    sun.position.set(14, 13, 12);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 65;
+    sun.shadow.camera.left = -22;
+    sun.shadow.camera.right = 22;
+    sun.shadow.camera.top = 22;
+    sun.shadow.camera.bottom = -22;
+    scene.add(sun);
+
+    // Snowy prairie ground
+    const groundGeo = new THREE.CircleGeometry(65, 48);
+    groundGeo.rotateX(-Math.PI / 2);
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0xe6eef7, roughness: 0.85, metalness: 0.02 });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const stage = new THREE.Group();
+    scene.add(stage);
+
+    const pointLightsGroup = new THREE.Group();
+    scene.add(pointLightsGroup);
+
+    const activeStalls = [];
+    const statsEl = document.getElementById('stats');
+    const bannerGu = document.querySelector('#banner .gu');
+    const bannerEn = document.querySelector('#banner .en');
+
+    function clearStage() {
+      for (const s of activeStalls) s.dispose();
+      activeStalls.length = 0;
+      stage.clear();
+      pointLightsGroup.clear();
+    }
+
+    function measureObject(obj) {
+      let drawCalls = 0;
+      let triangles = 0;
+      obj.traverse((child) => {
+        if (child.isMesh) {
+          drawCalls += 1;
+          const g = child.geometry;
+          const count = child.isInstancedMesh ? child.count : 1;
+          const tri = g.index ? g.index.count / 3 : g.attributes.position.count / 3;
+          triangles += Math.round(tri) * count;
+        }
+      });
+      return { drawCalls, triangles };
+    }
+
+    function frameObject(obj, angle = 0.55) {
+      const box = new THREE.Box3().setFromObject(obj);
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z, 1.0);
+      const dist = maxDim * 1.48;
+      camera.position.set(
+        center.x + Math.sin(angle) * dist,
+        center.y + maxDim * 0.42 + 0.3,
+        center.z + Math.cos(angle) * dist
+      );
+      controls.target.copy(center);
+      controls.update();
+    }
+
+    function setActiveBtn(key) {
+      document.querySelectorAll('#sidebar button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.key === key);
+      });
+    }
+
+    function select(mode, id, seed = 1) {
+      clearStage();
+      let summary = '';
+      if (mode === 'stall') {
+        const st = createStall(id, seed);
+        stage.add(st.group);
+        activeStalls.push(st);
+        for (const l of st.lights) {
+          const pl = new THREE.PointLight(l.color, 2.4, 9, 1.6);
+          pl.position.copy(l.pos);
+          pointLightsGroup.add(pl);
+        }
+        st.update(1.2);
+        frameObject(st.group, id === 'dhaba' ? 0.5 : 0.48);
+        const m = measureObject(st.group);
+        bannerGu.textContent = st.spec.gu;
+        bannerEn.textContent = `${st.spec.en}  •  radius ${st.spec.radius}m`;
+        summary = `STALL: ${id}\nDraw calls: ${m.drawCalls} / 8\nTriangles: ${m.triangles}\nLights: ${st.lights.length}\nVendor: (${st.spec.vendor.x}, ${st.spec.vendor.z})\nCounter: (${st.spec.counter.x}, ${st.spec.counter.z})`;
+        setActiveBtn(`stall:${id}`);
+      } else if (mode === 'prop') {
+        const p = createProp(id, seed);
+        stage.add(p);
+        frameObject(p, 0.55);
+        const m = measureObject(p);
+        const parts = propParts(id);
+        bannerGu.textContent = id.toUpperCase();
+        bannerEn.textContent = `Prop  •  propParts(${id}).length = ${parts.length}`;
+        summary = `PROP: ${id}\nDraw calls: ${m.drawCalls}\npropParts length: ${parts.length}\nTriangles: ${m.triangles}`;
+        setActiveBtn(`prop:${id}`);
+      } else if (mode === 'grid_stalls') {
+        STALL_IDS.forEach((sid, idx) => {
+          const st = createStall(sid, idx + 1);
+          const col = idx % 4;
+          const row = Math.floor(idx / 4);
+          const x = sid === 'dhaba' ? 0 : (col - 1.5) * 4.5;
+          const z = sid === 'dhaba' ? -11 : (row - 0.2) * 5.2;
+          st.group.position.set(x, 0, z);
+          stage.add(st.group);
+          activeStalls.push(st);
+        });
+        camera.position.set(0, 12, 18);
+        controls.target.set(0, 1.0, -2);
+        controls.update();
+        const m = measureObject(stage);
+        bannerGu.textContent = 'બધી લારીઓ અને ધાબો';
+        bannerEn.textContent = `All ${STALL_IDS.length} Stalls`;
+        summary = `ALL STALLS (${STALL_IDS.length})\nTotal draw calls: ${m.drawCalls}\nTotal triangles: ${m.triangles}`;
+        setActiveBtn('grid_stalls');
+      } else if (mode === 'grid_props') {
+        PROP_IDS.forEach((pid, idx) => {
+          const p = createProp(pid, idx + 1);
+          const col = idx % 5;
+          const row = Math.floor(idx / 5);
+          p.position.set((col - 2) * 6.0, 0, (row - 1) * 5.5);
+          stage.add(p);
+        });
+        camera.position.set(0, 10, 19);
+        controls.target.set(0, 1.5, 0);
+        controls.update();
+        const m = measureObject(stage);
+        bannerGu.textContent = 'બધા પ્રોપ્સ';
+        bannerEn.textContent = `All ${PROP_IDS.length} Props`;
+        summary = `ALL PROPS (${PROP_IDS.length})\nTotal draw calls: ${m.drawCalls}\nTotal triangles: ${m.triangles}`;
+        setActiveBtn('grid_props');
+      }
+      renderer.render(scene, camera);
+      statsEl.textContent = summary + `\nRenderer calls: ${renderer.info.render.calls}\nRenderer tris: ${renderer.info.render.triangles}`;
+      return measureObject(stage);
+    }
+
+    // Build sidebar buttons
+    const stallWrap = document.getElementById('stall-buttons');
+    for (const id of STALL_IDS) {
+      const btn = document.createElement('button');
+      btn.textContent = id;
+      btn.dataset.key = `stall:${id}`;
+      btn.onclick = () => select('stall', id);
+      stallWrap.appendChild(btn);
+    }
+    const propWrap = document.getElementById('prop-buttons');
+    for (const id of PROP_IDS) {
+      const btn = document.createElement('button');
+      btn.textContent = id;
+      btn.dataset.key = `prop:${id}`;
+      btn.onclick = () => select('prop', id);
+      propWrap.appendChild(btn);
+    }
+    document.getElementById('btn-grid-stalls').dataset.key = 'grid_stalls';
+    document.getElementById('btn-grid-stalls').onclick = () => select('grid_stalls');
+    document.getElementById('btn-grid-props').dataset.key = 'grid_props';
+    document.getElementById('btn-grid-props').onclick = () => select('grid_props');
+
+    window.__viewer = {
+      select,
+      measureObject,
+      STALL_IDS,
+      PROP_IDS,
+      STALLS,
+      setCameraAngle(angle, distMul = 1.0) {
+        const box = new THREE.Box3().setFromObject(stage);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z, 1.0);
+        const dist = maxDim * 1.48 * distMul;
+        camera.position.set(
+          center.x + Math.sin(angle) * dist,
+          center.y + maxDim * 0.42 + 0.3,
+          center.z + Math.cos(angle) * dist
+        );
+        controls.target.copy(center);
+        controls.update();
+        renderer.render(scene, camera);
+      },
+      getStats() {
+        return {
+          stage: measureObject(stage),
+          renderer: { ...renderer.info.render },
+        };
+      },
+    };
+
+    const params = new URLSearchParams(location.search);
+    const initMode = params.get('mode') || 'stall';
+    const initId = params.get('id') || 'chai';
+    select(initMode, initId);
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+      for (const s of activeStalls) s.update(t);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = wrap.clientWidth / wrap.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    });
+  </script>
+</body>
+</html>

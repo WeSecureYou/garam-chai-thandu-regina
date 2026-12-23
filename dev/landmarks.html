@@ -1,0 +1,82 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Landmark viewer</title>
+<style>html,body{margin:0;overflow:hidden;background:#000}canvas{display:block}#ui{position:fixed;left:10px;top:10px;font:13px system-ui;color:#fff;background:#0008;padding:8px 10px;border-radius:8px}select{font:inherit}</style></head>
+<body><div id="ui"><select id="sel"></select> <span id="info"></span><br>drag = orbit, wheel = zoom</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { L, facadeMaterial } from '../src/citytex.js';
+import { parseMap, pip, hash } from '../src/world.js';
+import { buildLandmark } from '../src/landmarks.js';
+
+// a private copy of world.js's mesh builder (GB is not exported)
+class GB {
+  constructor() { this.p = []; this.n = []; this.c = []; this.t = []; this.i = []; }
+  v(x, y, z, nx, ny, nz, col, u, v, l) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.c.push(col[0], col[1], col[2]); this.t.push(u, v, l); return this.p.length / 3 - 1; }
+  wall(x0, z0, x1, z1, y0, y1, col, l, cw, fh, ou = 0, ov = 0, vf) { const dx = x1 - x0, dz = z1 - z0, le = Math.hypot(dx, dz); if (le < .02) return; const nx = dz / le, nz = -dx / le, nu = Math.max(1, Math.round(le / cw)), v1 = vf ?? Math.max(1, Math.round((y1 - y0) / fh)); const a = this.v(x1, y0, z1, nx, 0, nz, col, ou, ov, l), b = this.v(x0, y0, z0, nx, 0, nz, col, ou + nu, ov, l), c = this.v(x0, y1, z0, nx, 0, nz, col, ou + nu, ov + v1, l), d = this.v(x1, y1, z1, nx, 0, nz, col, ou, ov + v1, l); this.i.push(a, b, c, a, c, d); }
+  quad(pts, col, l, sc = 4) { const [a, b, c] = pts, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const q = Math.hypot(nx, ny, nz) || 1; const id = pts.map(p => this.v(p[0], p[1], p[2], nx / q, ny / q, nz / q, col, p[0] / sc, p[2] / sc, l)); for (let k = 2; k < id.length; k++) this.i.push(id[0], id[k - 1], id[k]); }
+  box(cx, cz, w, d, y0, y1, ry, col, l = L.plain, top = col, tl = l) { const c = Math.cos(ry), s = Math.sin(ry), P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [cx + a * w / 2 * c + b * d / 2 * s, cz - a * w / 2 * s + b * d / 2 * c]); for (let i = 0; i < 4; i++) { const q = P[(i + 1) % 4]; this.wall(P[i][0], P[i][1], q[0], q[1], y0, y1, col, l, 3, 3); } this.quad([P[3], P[2], P[1], P[0]].map(q => [q[0], y1, q[1]]), top, tl); }
+  flat(p, y, col, l) { const c = []; for (let i = 0; i < p.length; i += 2) c.push(new THREE.Vector2(p[i], p[i + 1])); let t; try { t = THREE.ShapeUtils.triangulateShape(c, []); } catch { return; } const o = this.p.length / 3; c.forEach(q => this.v(q.x, y, q.y, 0, 1, 0, col, q.x / 4, q.y / 4, l)); t.forEach(f => { const [a, b, d] = f, A = c[a], B = c[b], D = c[d]; ((B.x - A.x) * (D.y - A.y) - (B.y - A.y) * (D.x - A.x)) > 0 ? this.i.push(o + a, o + d, o + b) : this.i.push(o + a, o + b, o + d); }); }
+  cyl(cx, cz, r0, r1, y0, y1, col, l, n = 20, uv = 1) { for (let i = 0; i < n; i++) { const a = i / n * 6.28319, b = (i + 1) / n * 6.28319; const f = (t, r, y) => [cx + Math.cos(t) * r, y, cz + Math.sin(t) * r]; const A = f(a, r0, y0), B = f(b, r0, y0), C = f(b, r1, y1), D = f(a, r1, y1); const sl = (r0 - r1) / (y1 - y0 || 1), q = Math.hypot(1, sl); const id = [[A, a, 0], [B, b, 0], [C, b, 1], [D, a, 1]].map(([p, t, v]) => this.v(p[0], p[1], p[2], Math.cos(t) / q, sl / q, Math.sin(t) / q, col, t * uv, v * uv, l)); this.i.push(id[0], id[2], id[1], id[0], id[3], id[2]); } }
+  geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(this.t, 3)); g.setIndex(this.i); g.computeBoundingSphere(); return g; }
+}
+const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+const ctx = { L, lin, SNOW: lin('#f7faff'), WHITE: lin('#ffffff'), DARK: lin('#4d5156'), STONE: lin('#f3e9d2'), dome: null, pip, hash };
+
+const q = new URLSearchParams(location.search);
+const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(innerWidth, innerHeight); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; document.body.append(R.domElement);
+const S = new THREE.Scene(); S.background = new THREE.Color('#9fbbd6');
+const cam = new THREE.PerspectiveCamera(+(q.get('fov') || 45), innerWidth / innerHeight, .5, 4000);
+S.add(new THREE.HemisphereLight('#cfe0f5', '#b9b4ac', 1.35));
+const sun = new THREE.DirectionalLight('#ffe9cc', 2.3); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; S.add(sun, sun.target);
+const night = { value: +(q.get('night') || 0) };
+const mat = facadeMaterial(8, { night }); mat.shadowSide = THREE.FrontSide;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#dfe5ee', roughness: 1 })); ground.receiveShadow = true; S.add(ground);
+
+const M = parseMap(await (await fetch('../public/map.json')).json());
+for (const b of M.blds) b.name = b.n >= 0 ? M.names[b.n] : '';
+const found = new Map(); // key -> [buildings]
+const stats = {};
+for (const b of M.blds) {
+  const g = new GB();
+  if (!buildLandmark(g, b, null, ctx)) continue;
+  const key = b.name || (b.x > 1000 ? 'Dr John Archer Library' : b.x > 200 ? 'Casino Regina' : 'Globe Theatre');
+  let f = found.get(key); if (!f) found.set(key, f = []); f.push({ b, g });
+}
+const meshes = new THREE.Group(); S.add(meshes);
+for (const [name, list] of found) {
+  let tris = 0; const box = new THREE.Box3();
+  for (const { g } of list) { if (!g.i.length) continue; const geo = g.geo(); const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; meshes.add(m); tris += g.i.length / 3; geo.computeBoundingBox(); box.union(geo.boundingBox); }
+  // sanity: bad numbers would poison the whole city mesh
+  const bad = list.some(({ g }) => g.p.some(v => !Number.isFinite(v)) || g.n.some(v => !Number.isFinite(v)) || g.t.some(v => !Number.isFinite(v)));
+  stats[name] = { tris, bad, box: [box.min.toArray(), box.max.toArray()] };
+}
+// plain grey blocks for the neighbours, so scale and overlaps read
+{ const g = new GB(), done = new Set([...found.values()].flat().map(x => x.b));
+  for (const b of M.blds) { if (done.has(b) || ![...found.values()].some(l => Math.hypot(l[0].b.x - b.x, l[0].b.z - b.z) < 140)) continue; const p = b.p, n = p.length / 2; for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.wall(p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1], 0, Math.min(b.h, 8), lin('#8d939a'), L.plain, 3, 3); } g.flat(p, Math.min(b.h, 8), ctx.SNOW, L.snow); }
+  const m = new THREE.Mesh(g.geo(), mat); m.receiveShadow = true; meshes.add(m); m.visible = q.get('n') === '1'; }
+
+const ctl = new OrbitControls(cam, R.domElement);
+// view(name, azimuth deg from north clockwise, distance, eye height, target height)
+window.view = (name, az, dist, eye = 2, ty, ox = 0, oz = 0) => {
+  const s = stats[name]; const [a, b] = s.box; const cx = (a[0] + b[0]) / 2 + ox, cz = (a[2] + b[2]) / 2 + oz;
+  const r = Math.max(b[0] - a[0], b[2] - a[2], (b[1] - a[1]) * 1.4);
+  dist = dist || r * 1.15; ty = ty ?? (b[1]) * .4;
+  const t = az * Math.PI / 180;
+  cam.position.set(cx + Math.sin(t) * dist, eye, cz - Math.cos(t) * dist); ctl.target.set(cx, ty, cz); ctl.update();
+  const d = Math.max(60, r * .8); ground.position.set(cx, -.02, cz); sun.target.position.set(cx, 0, cz); const st = (az + 35) * Math.PI / 180; sun.position.set(cx + Math.sin(st) * 260, 200, cz - Math.cos(st) * 260);
+  Object.assign(sun.shadow.camera, { left: -d, right: d, top: d, bottom: -d, near: 1, far: 900 }); sun.shadow.camera.updateProjectionMatrix();
+  document.getElementById('info').textContent = `${s.tris} triangles`;
+  R.render(S, cam);
+};
+window.stats = stats;
+const sel = document.getElementById('sel');
+for (const n of found.keys()) if (stats[n].tris) sel.add(new Option(n));
+sel.onchange = () => view(sel.value, 20, 0, 30);
+if (night.value) { S.background = new THREE.Color('#101a30'); S.children.forEach(o => { if (o.isLight) o.intensity *= .12; }); }
+sel.value = q.get('name') || [...found.keys()][0]; sel.onchange();
+R.setAnimationLoop(() => R.render(S, cam));
+if (q.get('ui') === '0') document.getElementById('ui').style.display = 'none';
+window.ready = true;
+</script></body></html>
