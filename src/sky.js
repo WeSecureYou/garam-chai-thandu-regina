@@ -17,14 +17,14 @@ export class Sky {
       vertexShader: 'varying vec3 vD; void main(){vD=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww;}',
       fragmentShader: `varying vec3 vD; uniform vec3 uSun,uTop,uHor,uGlow; uniform float uCloud,uNight,uT,uAur,uDog;
       float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-      float fb(vec2 p){float a=.5,v=0.;for(int i=0;i<5;i++){v+=a*n(p);p=p*2.03+7.1;a*=.5;}return v;}
+      float fb(vec2 p){float a=.5,v=0.;for(int i=0;i<6;i++){v+=a*n(p);p=p*2.03+7.1;a*=.5;}return v;}
       void main(){vec3 d=normalize(vD); float y=max(d.y,0.); float sd=dot(d,uSun); vec3 c=mix(uHor,uTop,pow(y,.48)); float low=exp(-y*5.); c+=uGlow*(pow(max(sd,0.),6.)*.35*low+pow(max(sd,0.),64.)*.35)*(1.-uNight*.9);
         float ang=acos(clamp(sd,-1.,1.)); float disk=smoothstep(.0135,.0115,ang); c+=vec3(1.,.9,.72)*disk*14.*(1.-uCloud*.8)*step(-.02,uSun.y);
-        float halo=exp(-pow((ang-.384)/.012,2.)); float side=pow(max(0.,1.-abs(d.y-uSun.y)*7.),3.); c+=uDog*(vec3(1.,.93,.85)*halo*.13+vec3(1.,.72,.45)*halo*side*1.3);
+        float halo=exp(-pow((ang-.384)/.012,2.)); float side=pow(max(0.,1.-abs(d.y-uSun.y)*7.),3.); c+=uDog*(vec3(1.,.93,.85)*halo*.05+vec3(1.,.72,.45)*halo*side*.4);
         if(d.y>.0){ vec2 q=d.xz/(d.y+.16); 
-          if(uNight>.05){ vec2 g=d.xz/(d.y+1.)*190.; vec2 id=floor(g); float s=h(id); float tw=.6+.4*sin(uT*2.+s*90.); c+=uNight*(1.-uCloud)*step(.985,s)*smoothstep(.42,.05,length(fract(g)-.5))*tw*(s-.985)*70.*vec3(.9,.95,1.);
+          if(uNight>.05){ vec2 g=d.xz/(d.y+1.)*330.; vec2 id=floor(g); float s=h(id); float tw=.6+.4*sin(uT*2.+s*90.); c+=uNight*(1.-uCloud)*step(.988,s)*smoothstep(.34,.0,length(fract(g)-.5))*tw*(.12+pow((s-.988)*83.,4.))*1.5*vec3(.9,.95,1.);
             if(uAur>.01){ float az=atan(d.x,-d.z); float a=0.; for(int i=0;i<3;i++){float fi=float(i); float base=.17+.1*fi+.09*sin(az*2.3+uT*.05+fi*2.)+.12*(fb(vec2(az*2.4+fi*4.,uT*.03))-.5); float rays=.45+.75*n(vec2(az*34.+uT*.5,fi*9.+uT*.1)); float v=d.y-base; a+=smoothstep(-.012,.02,v)*exp(-max(v,0.)*(6.5+fi*2.))*rays;} float k=smoothstep(1.9,.4,abs(az)); c+=uAur*uNight*k*a*mix(vec3(.12,.95,.45),vec3(.62,.22,.85),smoothstep(.22,.62,d.y))*.62; } }
-          float f=fb(q*1.15+uT*.006); float cv=smoothstep(1.-uCloud*.95,1.25-uCloud*.75,f+.22); vec3 lit=mix(uHor*1.02,vec3(1.)*(.12+.9*(1.-uNight)),.35)+uGlow*pow(max(sd,0.),5.)*.5*(1.-uNight); vec3 dk=uHor*.72; vec3 cc=mix(lit,dk,smoothstep(.45,.85,f)); c=mix(c,cc,cv*smoothstep(.0,.14,d.y)*.92); }
+          vec2 wq=q*1.15+uT*.006; wq+=(vec2(n(wq*2.1),n(wq*2.1+9.3))-.5)*.55; float f=fb(wq)+(n(wq*37.)-.5)*.03; float cv=smoothstep(1.-uCloud*.95,1.25-uCloud*.75,f+.22); vec3 lit=mix(uHor*1.02,vec3(1.)*(.12+.9*(1.-uNight)),.35)+uGlow*pow(max(sd,0.),5.)*.5*(1.-uNight); vec3 dk=uHor*vec3(.56,.60,.68); vec3 cc=mix(lit,dk,smoothstep(.45,.85,f)); c=mix(c,cc,cv*smoothstep(.0,.14,d.y)*.92); }
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

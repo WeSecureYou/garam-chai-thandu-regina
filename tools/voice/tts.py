@@ -4,7 +4,7 @@ from snac import SNAC
 from concurrent.futures import ThreadPoolExecutor
 U='http://127.0.0.1:8099'
 def post(p,d):
-    return json.load(urllib.request.urlopen(urllib.request.Request(U+p,json.dumps(d).encode(),{'Content-Type':'application/json'}),timeout=300))
+    return json.load(urllib.request.urlopen(urllib.request.Request(U+p,json.dumps(d).encode(),{'Content-Type':'application/json'}),timeout=7200))
 snac=SNAC.from_pretrained('hubertsiuzdak/snac_24khz').eval()
 def gen(text,voice='Gujarati (Female)',temp=.6,seed=1):
     ids=post('/tokenize',{'content':f'{voice}: {text}','add_special':False})['tokens']

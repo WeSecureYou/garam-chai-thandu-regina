@@ -40,3 +40,5 @@ npm run dev
 - [three.js](https://threejs.org), [PeerJS](https://peerjs.com), Baloo Bhai 2, Hind Vadodara and Rasa fonts (OFL)
 
 An original parody, not affiliated with any company, brand or public body shown in it. Names and logos belong to their owners. Prices, fees and job listings are invented.
+
+- Surfaces and trees use CC0 scans from [Poly Haven](https://polyhaven.com)

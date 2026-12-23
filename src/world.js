@@ -2,6 +2,7 @@
 import { buildLandmark } from './landmarks.js';
 import * as THREE from 'three';
 import { L, facadeMaterial } from './citytex.js';
+import { SCAN_GLSL, scanUniforms } from './scans.js';
 export const TILE = 250;
 export const hash = (x, z, k = 0) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
 const undelta = a => { const n = a.length / 2, o = new Float32Array(a.length); let x = 0, z = 0; for (let i = 0; i < n; i++) { x += a[i * 2]; z += a[i * 2 + 1]; o[i * 2] = x / 10; o[i * 2 + 1] = z / 10; } return o; };
@@ -50,38 +51,43 @@ function groundMesh(M, U) {
   M.nr.forEach((r, i) => { if (r) disc(M.nodes[i * 2], M.nodes[i * 2 + 1], r - .3, GL.joint); });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(pos.length).map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('a1', new THREE.Float32BufferAttribute(a1, 4)); g.setAttribute('a2', new THREE.Float32BufferAttribute(a2, 4)); g.setIndex(idx);
   const noise = noiseTex(); const m = new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
-  const inject = base => sh => { Object.assign(sh.uniforms, { tN: { value: noise }, uSnow: U.snow, uWet: U.wet });
+  const inject = base => sh => { scanUniforms(sh); Object.assign(sh.uniforms, { tN: { value: noise }, uSnow: U.snow, uWet: U.wet });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${base ? '' : 'attribute vec4 a1,a2; varying vec4 v1,v2;'} varying vec2 vW;`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${base ? '' : 'v1=a1;v2=a2;'} vW=(modelMatrix*vec4(position,1.)).xz;`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${base ? 'vec4 v1=vec4(-1.);vec4 v2=vec4(0.);' : 'varying vec4 v1,v2;'} varying vec2 vW; uniform sampler2D tN; uniform float uSnow,uWet; float gR,gH; float bnd(float x,float c,float w){float f=fwidth(x)+.012;return smoothstep(w+f,w,abs(x-c));}`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${base ? 'vec4 v1=vec4(-1.);vec4 v2=vec4(0.);' : 'varying vec4 v1,v2;'} varying vec2 vW; uniform sampler2D tN; uniform float uSnow,uWet; ${SCAN_GLSL} float gR,gH; vec2 gN; vec2 sN(vec2 p,int k){vec2 n=scN(p,k);return vec2(n.x,-n.y);} vec2 sNr(vec2 p,int k){vec2 n=sN(p,k);return vec2(-n.y,n.x);} float bnd(float x,float c,float w){float f=fwidth(x)+.012;return smoothstep(w+f,w,abs(x-c));}`)
       .replace('#include <map_fragment>', `
         vec4 n1=texture2D(tN,vW*.013),n2=texture2D(tN,vW*.11),n3=texture2D(tN,vW*.9); float l=floor(v1.x+.5),u=v1.y,s=v1.z,w=v1.w; float big=n1.r*.6+n2.g*.4; gH=n2.r+n3.r*.4;
-        vec3 snow=mix(vec3(.80,.86,.94),vec3(.93,.955,.98),big+n3.g*.18); vec3 c=snow; gR=.82;
+        float far=smoothstep(40.,160.,distance(vW,cameraPosition.xz)); vec2 pr=vec2(vW.y,-vW.x);
+        vec3 sd=mix(scD(vW/3.4,0),scD(pr/8.3+.37,0),.5); vec3 crust=mix(scD(vW/2.3,1),scD(pr/6.1+.2,1),.45); float cl=dot(crust,vec3(.33));
+        vec3 snow=mix(vec3(.66,.71,.80),vec3(.84,.865,.90),clamp(big+n3.g*.18,0.,1.))*mix(clamp(sd,vec3(.55),vec3(1.2)),vec3(1.),far*.6)*mix(1.,.9+.1*cl,.6*(1.-far)); vec2 snN=(sN(vW/3.4,0)+sNr(pr/8.3+.37,0)*1.3+sN(vW/2.3,1)*.26)*(1.-far*.8); gN=snN*.75; vec3 c=snow; gR=.78;
         if(l==0.){float g=smoothstep(.62,.72,n2.r*.7+n3.b*.35);c=mix(snow,vec3(.62,.54,.38),g*.3*(1.-uSnow));}
         else if(l==1.){c=mix(snow,vec3(.86,.9,.93),.5);}
         else if(l>=2.){
-          vec3 asp=mix(vec3(.115,.118,.125),vec3(.175,.178,.185),n3.r)*(.8+.4*n2.b); float cover=0.; gR=.86;
+          vec3 ad=mix(scD(vW/3.1,2),scD(pr/7.7+.6,2),.45); vec3 asp=mix(vec3(.062,.064,.068),vec3(.105,.107,.112),n2.b)*mix(ad,vec3(1.),far*.5); vec2 aN=sN(vW/3.1,2)*.55*(1.-far); float al=dot(ad,vec3(.33)); float cover=0.; gR=.86;
           if(l==2.){cover=smoothstep(.36,.62,big+n3.r*.15-.02);vec2 q=vec2(fract(vW.x/2.8)*2.8-1.4,mod(vW.y,17.));asp=mix(asp,vec3(.75),bnd(q.x,0.,.06)*step(5.5,abs(q.y-8.5))*.6);}
           else if(l==3.){vec3 ice=mix(vec3(.46,.62,.72),vec3(.74,.84,.9),n1.g);float cr=smoothstep(.022,.0,abs(texture2D(tN,vW*.035).b-.5))*.6+smoothstep(.02,.0,abs(n2.b-.5))*.25;asp=mix(ice,vec3(.95),cr);cover=smoothstep(.42,.6,big)*.92;gR=mix(.12,.8,cover);}
           else if(l==4.){asp=mix(vec3(.2,.18,.17),vec3(.33,.3,.28),n3.r);asp=mix(asp,vec3(.2,.13,.09),step(abs(u),1.3)*step(fract(s/.62),.38));asp=mix(asp,vec3(.55,.5,.47),bnd(abs(u),.72,.05));cover=smoothstep(.45,.7,big)*.75;}
-          else if(l==5.){float e=step(.965,fract(s/1.6));asp=mix(vec3(.46,.46,.45),vec3(.56,.56,.55),n3.g)-e*.16;cover=smoothstep(.34,.6,big+.08)*.9;}
+          else if(l==5.){float e=step(.965,fract(s/1.6));asp=mix(vec3(.27,.265,.255),vec3(.36,.355,.345),n2.g)*scD(vW/2.6,4)-e*.12; aN=sN(vW/2.6,4)*.5;cover=smoothstep(.34,.6,big+.08)*.9;}
           else if(l==6.){cover=.35+.5*smoothstep(.4,.6,big);float tr=bnd(abs(u),.85,.35);cover*=1.-tr*.6;}
-          else if(l==10.){asp=mix(vec3(.45,.3,.25),vec3(.58,.42,.35),step(.5,fract(u*1.6+floor(s*3.2)*.5)))*(.85+.3*n3.r);cover=smoothstep(.5,.75,big)*.6;}
+          else if(l==10.){asp=vec3(.24,.15,.12)*scD(vec2(s,u)/1.2,5); aN=vec2(0.);cover=smoothstep(.5,.75,big)*.6;}
           else { bool jt=l==9.; float ln=max(1.,mod(v2.x,100.)),one=step(100.,v2.x); float d0=jt?0.:s-abs(v2.y),d1=jt?0.:v2.w-s-abs(v2.z); float inn=min(d0,d1);
             float lw=w/max(ln,2.); float x=l==7.?u:(fract((u+w*.5)/lw)-.5)*lw; float tr=jt?.45:bnd(abs(x),.78,.32);
             cover=(l==7.?.74:.34)*(1.-tr*.72)+(big-.5)*.75; if(!jt)cover+=smoothstep(w*.5-1.1,w*.5,abs(u))*.75; cover=smoothstep(.22,.72,cover);
             if(!jt&&inn>0.){ float worn=.45+.55*n2.g; vec3 yel=vec3(.86,.6,.1),wh=vec3(.86);
               if(l==8.){ float dash=step(fract(s/9.),.36); if(one<.5){float yy=bnd(abs(u),.16,.055);asp=mix(asp,yel,yy*worn);cover*=1.-yy*.5;} for(float i=1.;i<8.;i++){if(i>=ln)break;float o=-w*.5+i*w/ln;if(one<.5&&abs(o)<.4)continue;asp=mix(asp,wh,bnd(u,o,.06)*dash*worn);} }
               bool sg=d0<d1?v2.y>0.:v2.z>0.; if(sg&&w>5.){ float cw=step(1.,inn)*step(inn,3.6); float st=cw*step(fract(u/1.1),.5); asp=mix(asp,wh,st*worn); cover*=1.-cw*.45; float sl=bnd(inn,4.9,.2)*(one>.5?1.:step(d0<d1?0.:-99.,d0<d1?-u:99.)); asp=mix(asp,wh,sl*worn);} }
-            gR=mix(.8,.32,uWet*(1.-cover)*smoothstep(.35,.6,n2.r)); }
-          cover=clamp(cover+uSnow*(l==3.?.3:.75)*(.6+n2.r*.6),0.,1.); vec3 slush=mix(vec3(.55,.55,.56),snow,l>=7.&&l<10.?.45+uSnow*.5:.85); c=mix(asp,slush,cover); gR=mix(gR,.88,cover);
+            gR=mix(.82,.2,uWet*(1.-cover)*smoothstep(.38,.62,n2.r)); aN*=mix(1.,.35,1.-gR); }
+          cover=clamp(cover+uSnow*(l==3.?.3:.75)*(.6+n2.r*.6),0.,1.);
+          float brk=clamp((cl-.95)*1.1+(1.-al)*.35,-.45,.45); float cv=smoothstep(.32,.68,cover+brk*(1.-abs(cover*2.-1.))*1.3); // snow sits in the low spots and breaks up at its edge
+          float road=l>=7.&&l<10.?1.:0.; vec3 slush=mix(vec3(.30,.285,.27)*mix(crust,vec3(1.),.35),snow,road>.5?.30+.55*smoothstep(.55,.95,cover)+uSnow*.4:.85);
+          vec3 salt=asp+vec3(.055)*scD(vW/1.9,3)*road; c=mix(mix(asp,salt,.6*smoothstep(.02,.4,cover)),slush,cv); gR=mix(gR,.8,cv); gN=mix(aN,snN*.9+sN(vW/1.7,1)*.5*road*(1.-far),cv);
         }
         diffuseColor.rgb=c;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;')
-      .replace('#include <normal_fragment_maps>', `{vec2 e=vec2(.09,0.);float a=texture2D(tN,vW*.11).r+texture2D(tN,vW*.9).r*.25,bx=texture2D(tN,(vW+e)*.11).r+texture2D(tN,(vW+e)*.9).r*.25,bz=texture2D(tN,(vW+e.yx)*.11).r+texture2D(tN,(vW+e.yx)*.9).r*.25;float k=v1.x<-.5||v1.x<1.5?1.:.35;vec3 wn=normalize(vec3((a-bx)*k*1.6,1.,(a-bz)*k*1.6));normal=normalize((viewMatrix*vec4(wn,0.)).xyz);}`);
+      .replace('#include <normal_fragment_maps>', `{vec2 e=vec2(.09,0.);float a=texture2D(tN,vW*.11).r+texture2D(tN,vW*.9).r*.25,bx=texture2D(tN,(vW+e)*.11).r+texture2D(tN,(vW+e)*.9).r*.25,bz=texture2D(tN,(vW+e.yx)*.11).r+texture2D(tN,(vW+e.yx)*.9).r*.25;float k=v1.x<-.5||v1.x<1.5?1.:.35;vec3 wn=normalize(vec3((a-bx)*k*1.4+gN.x,1.,(a-bz)*k*1.4+gN.y));normal=normalize((viewMatrix*vec4(wn,0.)).xyz);}`);
   };
-  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1';
+  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s';
   const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.renderOrder = -5; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false;
-  const bm = new THREE.MeshStandardMaterial({ roughness: 1 }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0';
+  const bm = new THREE.MeshStandardMaterial({ roughness: 1 }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s';
   const base = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000).rotateX(-Math.PI / 2), bm); base.position.y = -.03; base.receiveShadow = true; base.renderOrder = -6; const G = new THREE.Group(); G.add(base, mesh); return G;
 }
 function noiseTex() { const N = 256, d = new Uint8Array(N * N * 4); const oct = (f, seed) => { const g = new Float32Array(f * f).map((_, i) => hash(i % f, Math.floor(i / f), seed)); return (x, y) => { const u = x / N * f, v = y / N * f, i = Math.floor(u), j = Math.floor(v); let a = u - i, b = v - j; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b); const q = (m, n) => g[((n + f) % f) * f + (m + f) % f]; return (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b; }; };
