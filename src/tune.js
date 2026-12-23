@@ -24,6 +24,13 @@ export const GLOWS = [['', 'બંધ', 'Off'], ['#ff7a18', 'કેસરી', '
 const DOES = { all: ['eng', 'tur', 'exh', 'brk', 'tyr', 'sus', 'nos', 'paint', 'glow', 'note'], exh: ['exh', 'note', 'brk'], body: ['paint', 'glow'], garage: ['eng', 'brk', 'tyr', 'sus'], gear: ['eng', 'tur'] };
 export const TUNERS = [[/^Queen City Performance$/, 'all'], [/^Minute Muffler$/, 'exh'], [/auto ?body/i, 'body'], [/^(Star Automotive & Equipment Centre|Roadway Auto Service|Rev Auto Group|MCS Auto Group|General Lube)$/, 'garage'], [/^Downtown Automatic Transmission LTD$/, 'gear']];
 export const tuner = n => TUNERS.find(([r]) => r.test(n))?.[1];
+// [seconds, engine speed to reach, throttle]
+const REV = [
+  [[0, .03, 0], [.35, .55, 1], [.6, .08, 0], [1, .6, 1], [1.25, .1, 0], [1.6, .98, 1], [2.3, .03, 0]],
+  [[0, .03, 0], [.4, .99, 1], [2.4, .04, 0]],
+  [[0, .03, 0], [.3, .45, .6], [1.7, .7, .8], [2.7, .96, 1], [3.3, .3, 0], [3.7, .85, 1], [4.1, .03, 0]],
+  [[0, .03, 0], [.3, .7, 1], [.5, .3, 0], [.75, .75, 1], [.95, .35, 0], [1.2, .8, 1], [1.4, .4, 0], [1.65, .99, 1], [2.9, .03, 0]],
+  [[0, .03, 0], [.3, .5, .5], [1.9, .52, .4], [2.3, .98, 1], [2.75, .05, 0]]];
 const NEW = () => ({ eng: 0, tur: 0, exh: 0, brk: 0, tyr: 0, sus: 0, nos: 0, col: '', glow: '', note: '' });
 const glowTex = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 18, 64, 64, 64); q.addColorStop(0, '#fff'); q.addColorStop(.55, 'rgba(255,255,255,.55)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); };
 let GT = null, front = null;
@@ -45,7 +52,10 @@ export class Tune {
   constructor(G) { this.G = G; this.tank = 1; this.on = 0; }
   get s() { return this.G.life.s.tune ||= {}; }
   of(id) { return { ...NEW(), ...this.s[id] }; }
-  own(id) { return id === 'rickshaw' || this.G.life.s.cars.includes(id); }
+  own(id) { return id === 'rickshaw' || this.G.life.s.cars.includes(id) || this.ride()?.id === id; }
+  // the car the player has here: the one being driven, the one parked nearby, or one spawned for them
+  ride() { const G = this.G, P = G.player, ok = c => c && !c.gone && !c.net && !c.trip && VEHICLES[c.id] && c.id !== 'police'; if (P.ride) return null; if (ok(P.car)) return P.car; const h = G.homeCar; if (ok(h) && Math.hypot(h.x - P.x, h.z - P.z) < 40) return h; const l = this.last; return ok(l) && Math.hypot(l.x - P.x, l.z - P.z) < 25 ? l : null; }
+  list_() { const L = ['rickshaw', ...this.G.life.s.cars.filter(k => VEHICLES[k])], r = this.ride()?.id; if (r) return [r, ...L.filter(k => k !== r)]; return L; }
   shops() { return this.list ||= this.G.shops.list.filter(s => s.kind === 'tune'); }
   // hands a tuned car its numbers, colour and glow
   fit(c) {
@@ -63,25 +73,30 @@ export class Tune {
   buy(id, k, v) {
     const G = this.G, t = this.of(id), i = +v, free = PARTS[k] ? i <= (t.max?.[k] || t[k]) : !v; if (PARTS[k] ? !PARTS[k].l[i] : k === 'paint' ? !PAINTS.some(p => p[0] === v) : k === 'glow' ? !GLOWS.some(p => p[0] === v) : v && !SOUNDS.includes(v)) return false;
     if (!free && !G.life.spend(this.cost(id, k, i), X(PARTS[k]?.gu || (k === 'paint' ? 'નવો રંગ' : k === 'glow' ? 'અન્ડરગ્લો' : 'નવો અવાજ'), PARTS[k]?.en || (k === 'paint' ? 'Paint job' : k === 'glow' ? 'Underglow' : 'Engine note')))) return false;
-    if (PARTS[k]) { t[k] = i; t.max = { ...t.max, [k]: Math.max(i, t.max?.[k] || 0) }; } else t[k === 'paint' ? 'col' : k] = v; this.s[id] = t; const c = this.car(id); if (c) this.fit(c); if (G.player.car === c && c) this.sound(c); G.sfx('mission_pass'); G.persist(); return true;
+    const mine = this.ride(); if (mine?.id === id) mine.mine = 1; if (PARTS[k]) { t[k] = i; t.max = { ...t.max, [k]: Math.max(i, t.max?.[k] || 0) }; } else t[k === 'paint' ? 'col' : k] = v; this.s[id] = t; const c = this.car(id); if (c) this.fit(c); if (G.player.car === c && c) this.sound(c); G.sfx('mission_pass'); G.persist(); return true;
   }
-  car(id) { const G = this.G, a = G.player.car; return a?.id === id && !a.net ? a : G.homeCar?.id === id && !G.homeCar.gone ? G.homeCar : null; }
+  car(id) { const G = this.G, a = G.player.car; const r = this.ride(); return a?.id === id && !a.net ? a : r?.id === id ? r : G.homeCar?.id === id && !G.homeCar.gone ? G.homeCar : null; }
   sound(c) { const G = this.G; G.eng?.stop?.(); G.eng = G.audio.engine(this.note(c)); G.eng.mod?.(this.mod(c)); G.box = null; if (G.eng) G.eng.onPop = () => this.flame(c); }
   flame(c) { const G = this.G; if (c.gone) return; const s = Math.sin(c.yaw), k = Math.cos(c.yaw), b = -c.spec.length / 2 - .1, w = c.r * .55; for (const q of [-1, 1]) G.fx.emit(c.x + s * b + k * w * q, .3, c.z + k * b - s * w * q, c.vx * .8 - s * 2, .3, c.vz * .8 - k * 2, .1 + Math.random() * .08, .05 + Math.random() * .06, .9, 1, 0); }
-  // a clean run up and down the rev range, to hear what you paid for
-  async rev(id) { const G = this.G; if (this.rv) return; this.rv = 1; await G.audio.unlock?.(); const c = { id, spec: VEHICLES[id], kit: { t: this.of(id) } }, e = G.audio.engine(this.note(c)), P = G.focus; e.mod?.(this.mod(c)); const t0 = performance.now(); const T = setInterval(() => { const t = (performance.now() - t0) / 1000 - .5, up = t < 0 ? 0 : t < 1.5 ? t / 1.5 : t < 2.1 ? 1 - (t - 1.5) * .8 : t < 3.4 ? .5 + (t - 2.1) * .4 : Math.max(0, 1 - (t - 3.4) * .7), th = t > 0 && t < 1.5 || t > 2.1 && t < 3.4 ? 1 : 0; e.set({ rpm0to1: .02 + up * .96, throttle: th, x: P.x, z: P.z }); if (t > 5) { clearInterval(T); e.stop(); this.rv = 0; } }, 33); }
+  // Revs the car that is really here, from where it stands. Each tap plays a different pattern, never the same twice in a row.
+  async rev(id, show) {
+    const G = this.G, car = this.ride(), here = show || (car?.id === id ? car : null); if (!here) return G.hud.note(X('ગાડી અહીં નથી. પહેલાં ગાડી પાસે જા અથવા ગેરેજમાંથી બોલાવ.', 'That car is not here. Walk up to it, or call it from Garage.'), 'warn');
+    this.rv?.(); let done = 0; const run = this.rv = () => { done = 1; }; await G.audio.unlock?.(); if (done) return; const c = { id, spec: VEHICLES[id], kit: { t: this.of(id) } }, e = G.audio.engine(this.note(c)), m = this.mod(c), P = show || car; e.mod?.(m); e.onPop = () => car && P === car && this.flame(car);
+    const k = this.pat = ((this.pat ?? Math.floor(Math.random() * REV.length)) + 1 + Math.floor(Math.random() * (REV.length - 1))) % REV.length, R = REV[k], q = .92 + Math.random() * .16; let r = .03, last = performance.now(); const t0 = last, end = R.at(-1)[0] * q + .9;
+    const T = setInterval(() => { const now = performance.now(), t = (now - t0) / 1000, dt = Math.min(.1, (now - last) / 1000); last = now; let a = R[0]; for (const s of R) if (t >= s[0] * q) a = s; const up = a[1] > r; r += (a[1] - r) * (1 - Math.exp(-dt * (up ? 5.2 + this.hp(id) / 220 : 2.6))); const cut = r > .95 && a[1] > .97 && Math.sin(now / 28) > 0; e.set({ rpm0to1: cut ? r - .05 : r, throttle: cut ? 0 : a[2], x: P.x, z: P.z }); if (t > end || done) { clearInterval(T); e.stop(); if (this.rv === run) this.rv = null; } }, 33);
+  }
   nitro(c) { return !!c?.kit?.t?.nos; }
   // extra shove while the button is held; the bottle refills by itself
   boost(c, dt, th) { const n = c.kit?.t?.nos; if (!n) return 1; const want = this.G.keys.KeyN && th > 0 && this.tank > 0 && !this.dry; if (want) { this.tank = Math.max(0, this.tank - dt / (n > 1 ? 5 : 2.5)); if (!this.tank) this.dry = 1; } else { this.tank = Math.min(1, this.tank + dt / 14); if (this.tank > .25) this.dry = 0; } if (want && !this.on) this.G.sfx('nos', c); this.on = want ? 1 : 0; if (want && Math.random() < dt * 40) this.flame(c); return want ? 1.55 : 1; }
   repair(c) { const G = this.G, v = Math.round((80 + c.dmg * 900) * (c.spec.lux ? 2 : 1) / 10) * 10; if (c.dmg < .02 && !c.dead) return G.hud.note(X('ગાડી એકદમ બરાબર છે', 'Nothing to fix'), 'ok'); if (!G.life.spend(v, X('ગાડી રિપેર', 'Car repair'))) return; c.dmg = 0; c.dead = 0; c.v.setDamage(0); G.sfx('mission_pass'); }
-  open(s) { const G = this.G, c = G.player.car && !G.player.car.net ? G.player.car : G.homeCar; this.shop = s; this.id = c && this.own(c.id) ? c.id : null; if (c && !this.own(c.id)) G.hud.note(X('આ ગાડી તારી નથી. પોતાની ગાડી લાવ.', 'That car is not yours. Bring one you own.'), 'warn'); G.phone.open('tune'); }
+  open(s) { const G = this.G; this.shop = s; this.id = this.ride()?.id || null; if (G.player.car?.id === 'police') G.hud.note(X('પોલીસની ગાડી ટ્યુન ન થાય!', 'Nobody here will touch a police car!'), 'warn'); G.phone.open('tune'); }
   update(dt) {
     const G = this.G, P = G.player, c = P.car, F = G.focus; if ((this.t = (this.t || 0) - dt) < 0) { this.t = .5; if (c) this.grip(c); const g = G.homeCar?.v?.glow; if (g) g.material.opacity = .3 + .7 * G.U.night.value; for (const s of this.shops()) { const d = Math.hypot(s.x - F.x, s.z - F.z); if (d < 230 && !s.g) { s.g = workshop(); s.g.position.set(s.x - Math.sin(s.yaw) * 1.62, 0, s.z - Math.cos(s.yaw) * 1.62); s.g.rotation.y = s.yaw; G.scene.add(s.g); } else if (d > 270 && s.g) { G.scene.remove(s.g); s.g = null; } } }
     if (G.act || G.talk || G.race?.on || P.ride) return; for (const s of this.shops()) { const d = Math.hypot(s.x - P.x, s.z - P.z); if (d < (c ? 17 : 3.4) && (!c || Math.abs(c.speed) < 4)) { G.hud.hint('E', { gu: `${s.name}: ગાડી ટ્યુન કરાવો`, en: `${s.name}: tune your car` }); G.act = () => this.open(s); return; } }
   }
   // ----- the app
   page(ph) {
-    const G = this.G, s = G.life.s, ids = ['rickshaw', ...s.cars.filter(k => VEHICLES[k])], cur = G.player.car, b = o => ph.b(o); if (!ids.includes(this.id)) this.id = cur && ids.includes(cur.id) ? cur.id : ids.at(-1); const id = this.id, t = this.of(id), S = this.stats(id), bar = (gu, en, v) => `<div class="hm"><span>${b(X(gu, en))}</span><div class="meter"><i style="transform:scaleX(${v.toFixed(3)})"></i></div></div>`;
+    const G = this.G, s = G.life.s, ids = this.list_(), b = o => ph.b(o); if (!ids.includes(this.id)) this.id = this.ride()?.id || ids.at(-1); const id = this.id, t = this.of(id), S = this.stats(id), bar = (gu, en, v) => `<div class="hm"><span>${b(X(gu, en))}</span><div class="meter"><i style="transform:scaleX(${v.toFixed(3)})"></i></div></div>`;
     if (ph.arg && PARTS[ph.arg]) { const k = ph.arg, q = PARTS[k]; return ph.head(q.gu, q.en) + `<div class="cell">${q.l.map((p, i) => { const has = t[k] === i, paid = i <= (t.max?.[k] || 0); return ph.row(b(p), p.d ? b(p.d) : '', has ? '✓' : paid ? b(X('લગાવો', 'Fit')) : money(this.cost(id, k, i)), has ? '' : `tbuy:${k}:${i}`, { off: !has && !paid && !ph.L.can(this.cost(id, k, i)) }); }).join('')}</div>` + (k === 'exh' ? ph.btn('અવાજ સાંભળો', 'Rev it', 'trev') : ''); }
     if (ph.arg === 'note') return ph.head('એન્જિનનો અવાજ', 'Engine note') + `<p class="mut">${ph.t(X('બીજી ગાડીનું સાચું રેકોર્ડિંગ તારી ગાડીમાં. રિક્ષામાં V10 પણ ચાલે!', 'Put the recorded sound of another car in yours. Yes, even a V10 rickshaw.'))}</p><div class="cell">${['', ...SOUNDS].map(n => ph.row(n ? b(VEHICLES[n]) : b(X('પોતાનો અવાજ', 'Its own sound')), '', t.note === n ? '✓' : n ? money(this.cost(id, 'note')) : b(X('લગાવો', 'Fit')), t.note === n ? '' : `tbuy:note:${n}`, { off: t.note !== n && !!n && !ph.L.can(this.cost(id, 'note')) })).join('')}</div>` + ph.btn('અવાજ સાંભળો', 'Rev it', 'trev') + `<h4>${b(X('સાચાં રેકોર્ડિંગ · Wikimedia Commons, CC BY 3.0', 'Real recordings · Wikimedia Commons, CC BY 3.0'))}</h4>${CREDITS.map(c => `<p class="fine">${c[0]}: ${c[1]} (${c[2]})</p>`).join('')}`;
     if (ph.arg === 'paint' || ph.arg === 'glow') { const k = ph.arg, A = k === 'paint' ? PAINTS : GLOWS, now = k === 'paint' ? t.col : t.glow; return ph.head(k === 'paint' ? 'રંગ' : 'અન્ડરગ્લો', k === 'paint' ? 'Paint' : 'Underglow') + `<p class="mut">${money(this.cost(id, k))}</p><div class="tsw">${A.map(([c, gu, en]) => `<button class="${now === c ? 'on' : ''}" data-a="tbuy:${k}:${c}"><i style="background:${c || 'transparent'}"></i><span>${b(X(gu, en))}</span></button>`).join('')}</div>`; }

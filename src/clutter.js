@@ -591,6 +591,7 @@ export class Clutter {
     }
     const items = {};
     const push = (type, x, z, ry = 0, s = 1, y = 0, col = null) => {
+      if (x < -3130 && x > -5070 && z > 1340 && z < 1760) return; // the airfield is kept clear
       (items[type] ||= []).push({ x, y, z, ry, s, col });
     };
     const wirePos = [];

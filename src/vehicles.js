@@ -61,7 +61,7 @@ function template(id, color, variant) {
   const info = BUILD[id](b, color, variant);
   const geo = {};
   for (const [k, v] of Object.entries(b.b)) geo[k] = merge(v);
-  const t = { geo, info, atlas, n: 0, at: 0 };
+  const t = { geo, info, atlas, akey, n: 0, at: 0 };
   templates.set(key, t);
   return t;
 }
@@ -74,7 +74,11 @@ function release(t) {
   const idle = [...templates].filter(([, q]) => q.n < 1 && q.at);
   if (idle.length <= IDLE) return;
   idle.sort((a, b) => a[1].at - b[1].at);
-  for (const [k, q] of idle.slice(0, idle.length - IDLE)) { templates.delete(k); for (const g of Object.values(q.geo)) if (g) freeLod(g); }
+  for (const [k, q] of idle.slice(0, idle.length - IDLE)) {
+    templates.delete(k); for (const g of Object.values(q.geo)) if (g) freeLod(g);
+    if ([...templates.values()].some(r => r.atlas === q.atlas)) continue;
+    atlases.delete(q.akey); q.atlas.mat.dispose(); q.atlas.tex.dispose(); q.atlas.canvas.width = q.atlas.canvas.height = 1; // the painted picture goes with its last user
+  }
 }
 
 export function createVehicle(id, { color, seed = 0 } = {}) {
@@ -207,6 +211,7 @@ export function createVehicle(id, { color, seed = 0 } = {}) {
     },
     dispose() {
       for (const g of damaged) g.dispose();
+      if (this.glow) { this.glow.geometry.dispose(); this.glow.material.dispose(); this.glow = null; }
       lampMat.dispose();
       group.removeFromParent();
       if (!this.freed) { this.freed = true; release(tpl); }

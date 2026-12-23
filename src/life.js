@@ -27,12 +27,24 @@ export const COUCH = { id: 'couch', type: { gu: 'ચંપામાસીનો 
 export const OURS = { id: 'ours', type: { gu: 'આપણું ઘર', en: 'Our place' }, area: 'Cathedral', near: 'cathedral', rent: 420, deposit: 420, comfort: 3, mates: ['brother', 'planner', 'gym', 'coder'], parking: true, wifiIncluded: false, blurb: { gu: 'પાંચ છોકરા, એક ફ્રિજ. ભાઈ સાથે છે એટલે ઘર જેવું લાગે.', en: 'Five guys and one fridge. Your brother lives here, so it feels like home.' }, catchLine: { gu: 'વાસણ કોણ ધોશે એ રોજનો સવાલ.', en: 'Whose turn to wash up is a daily debate.' } };
 HOMES.unshift(OURS);
 export const MONTHS = [['જાન્યુઆરી', 'January'], ['ફેબ્રુઆરી', 'February'], ['માર્ચ', 'March'], ['એપ્રિલ', 'April'], ['મે', 'May'], ['જૂન', 'June'], ['જુલાઈ', 'July'], ['ઑગસ્ટ', 'August'], ['સપ્ટેમ્બર', 'September'], ['ઑક્ટોબર', 'October'], ['નવેમ્બર', 'November'], ['ડિસેમ્બર', 'December']];
-const NEW = () => ({ d: 0, t: 10.2, bank: null, chq: 0, sav: 0, card: 0, score: 640, home: 'ours', bonds: {}, rel: {}, chat: {}, room: {}, skill: 1, apps: [], job: null, jobLast: -1, bills: [], cut: {}, auto: false, plan: 45, hunger: 78, energy: 88, mood: 70, food: 2, coat: 0, suit: 0, inv: {}, mk: {}, gpu: { site: 'bed', g: 0, h: 0, r: 0, mode: 'rent', p: 0, live: 0, users: 0, today: 0, last: 0 }, cars: [], dirty: 0, robbed: {}, robs: 0, heist: null, tx: [], msgs: [], news: 0, ev: null, evD: -1, tube: [], best: 60 });
+const round2 = v => Math.round(v * 100) / 100;
+const NEW = () => ({ d: 0, t: 10.2, bank: null, chq: 0, sav: 0, card: 0, free: 0, accts: {}, perks: {}, score: 640, home: 'ours', bonds: {}, rel: {}, chat: {}, room: {}, skill: 1, apps: [], jobs: [], bills: [], cut: {}, auto: false, plan: 45, hunger: 78, energy: 88, mood: 70, food: 2, coat: 0, suit: 0, inv: {}, mk: {}, gpu: { site: 'bed', g: 0, h: 0, r: 0, mode: 'rent', p: 0, live: 0, users: 0, today: 0, last: 0 }, cars: [], dirty: 0, robbed: {}, robs: 0, heist: null, tx: [], msgs: [], news: 0, ev: null, evD: -1, tube: [], best: 60 });
 export const money = v => (v < 0 ? '−$' : '$') + Math.abs(v).toLocaleString('en-CA', Math.abs(v) < 100 && v % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 });
 
 export class Life {
   constructor(G) { this.G = G; this.load(); }
-  load() { const d = NEW(), o = this.G.save.life; this.s = this.G.save.life = o ? { ...d, ...o, gpu: { ...d.gpu, ...o.gpu }, home: o.rel ? o.home : o.home === 'couch' ? 'ours' : o.home } : d; for (const [k, [, p]] of Object.entries(STOCKS)) if (!this.s.mk[k]) { const h = [p]; for (let i = 0; i < 40; i++) h.push(+(h.at(-1) * Math.exp(rnd(.02, -.0185))).toFixed(2)); this.s.mk[k] = h; } this.last = null; if (!o) { this.s.d = 0; this.msg('any'); this.makeBills(); } }
+  load() {
+    const d = NEW(), o = this.G.save.life;
+    const s = this.s = this.G.save.life = o ? { ...d, ...o, gpu: { ...d.gpu, ...o.gpu }, accts: { ...(o.accts || {}) }, perks: { ...(o.perks || {}) }, home: o.rel ? o.home : o.home === 'couch' ? 'ours' : o.home } : d;
+    s.free = +s.free || 0;
+    if (s.job) s.jobs = [{ ...s.job, ft: true, last: s.jobLast ?? -1 }]; delete s.job; delete s.jobLast; s.jobs = (Array.isArray(s.jobs) ? s.jobs : []).filter(j => j && this.job(j.id)).slice(0, 2);
+    if (s.bank && s.accts[s.bank]) { const q = s.accts[s.bank]; s.chq = round2((+s.chq || 0) + (+q.chq || 0)); s.sav = round2((+s.sav || 0) + (+q.sav || 0)); s.card = round2((+s.card || 0) + (+q.card || 0)); delete s.accts[s.bank]; }
+    if (s.bank) s.perks[s.bank] = 1;
+    for (const [k, q] of Object.entries(s.accts)) { if (!this.bankBy(k) || !q || typeof q !== 'object') { delete s.accts[k]; continue; } s.accts[k] = { chq: round2(+q.chq || 0), sav: round2(+q.sav || 0), card: round2(+q.card || 0), free: +q.free || 0 }; s.perks[k] = 1; }
+    if (!s.bank) { const k = Object.keys(s.accts)[0]; if (k) { const q = s.accts[k]; s.bank = k; s.chq = q.chq; s.sav = q.sav; s.card = q.card; s.free = q.free; delete s.accts[k]; } }
+    for (const [k, [, p]] of Object.entries(STOCKS)) if (!s.mk[k]) { const h = [p]; for (let i = 0; i < 40; i++) h.push(+(h.at(-1) * Math.exp(rnd(.02, -.0185))).toFixed(2)); s.mk[k] = h; }
+    this.last = null; if (!o) { s.d = 0; this.msg('any'); this.makeBills(); }
+  }
   // ----- calendar: every game month has seven days so rent day comes round often enough to matter
   // the date agrees with the season on the street, also when the player picked it by hand
   get cal() { return calendar(Math.max(0, YEAR.indexOf(this.G.sky?.season)) * SEASON_DAYS + this.s.d % SEASON_DAYS); }
@@ -40,30 +52,103 @@ export class Life {
   get month() { return MONTHS[this.cal.month]; }
   get date() { return { gu: `${this.dom} ${this.month[0]}`, en: `${this.month[1]} ${this.dom}` }; }
   get home() { return HOMES.find(h => h.id === this.s.home) || COUCH; }
-  get bank() { return BANKS.find(b => b.id === this.s.bank); }
+  get bank() { return this.bankBy(this.s.bank); }
+  bankBy(id) { return BANKS.find(b => b.id === id); }
+  acctIds() { const s = this.s; return s.bank ? [s.bank, ...Object.keys(s.accts).filter(k => k !== s.bank)] : Object.keys(s.accts); }
+  acct(id) { const s = this.s; return id && id === s.bank ? s : id && s.accts[id] || null; }
+  availChq() { return round2(this.acctIds().reduce((a, id) => a + Math.max(0, this.acct(id).chq), 0)); }
+  totals() { return this.acctIds().reduce((t, id) => { const a = this.acct(id); return { chq: round2(t.chq + a.chq), sav: round2(t.sav + a.sav), card: round2(t.card + a.card) }; }, { chq: 0, sav: 0, card: 0 }); }
   get online() { return !this.s.cut.phone || (this.G.inside?.kind === 'home' && !this.s.cut.wifi); }
-  get worth() { const s = this.s; return this.G.save.cash + s.chq + s.sav - s.card + this.portfolio() + s.gpu.g * 500 + s.gpu.h * 9000 + s.gpu.r * 60000; }
+  get worth() { const s = this.s, t = this.totals(); return round2(this.G.save.cash + t.chq + t.sav - t.card + this.portfolio() + s.gpu.g * 500 + s.gpu.h * 9000 + s.gpu.r * 60000); }
   portfolio() { return Object.entries(this.s.inv).reduce((a, [k, q]) => a + q.n * this.s.mk[k].at(-1), 0); }
   mates() { return this.home.mates.map(id => ({ id, ...ROOMMATES[id], ...(this.G.friends?.by(id) ? { gu: this.G.friends.by(id).gu, en: this.G.friends.by(id).en } : {}) })).filter(m => m.gu); }
   // ----- money
-  log(what, amt, acct) { this.s.tx.unshift({ d: this.date.en, gu: what.gu, en: what.en, a: Math.round(amt * 100) / 100, k: acct }); this.s.tx.length = Math.min(this.s.tx.length, 40); }
-  earn(amt, what) { const s = this.s; amt = Math.round(amt * 100) / 100; if (this.bank) { s.chq += amt; this.log(what, amt, 'chq'); this.G.hud.gain(amt, this.bank.short); this.G.sfx('coin'); } else this.G.pay(amt); this.G.persist(); }
-  can(amt) { return this.s.chq + this.G.save.cash >= amt || (this.bank && this.s.card + amt <= this.limit); }
-  get limit() { return this.bank ? Math.round(this.bank.lim * clamp((this.s.score - 520) / 130, .3, 3) / 50) * 50 : 0; }
-  spend(amt, what) { // debit first, then cash, then credit card
-    const s = this.s, G = this.G; if (amt <= 0) return true; if (s.chq >= amt) { s.chq -= amt; this.log(what, -amt, 'chq'); G.hud.gain(-amt, this.bank.short); } else if (G.save.cash >= amt) G.pay(-amt); else if (s.chq + G.save.cash >= amt) { const r = amt - s.chq; this.log(what, -s.chq, 'chq'); s.chq = 0; G.pay(-r); } else if (this.bank && s.card + amt <= this.limit) { s.card += amt; this.log(what, -amt, 'card'); G.hud.gain(-amt, 'Credit'); } else { G.sfx('mission_fail'); G.hud.note({ gu: 'પૈસા ઓછા પડ્યા, બકા!', en: 'Not enough money.' }, 'bad'); return false; } G.persist(); return true; }
-  open(id) { const s = this.s; if (s.bank === id) return; const old = this.bank; s.bank = id; if (old) s.score -= 5; s.free = id === 'scotia' ? 2 : 0; s.score = Math.min(900, s.score + 10); this.G.hud.note({ gu: `${this.bank.name}માં ખાતું ખૂલી ગયું`, en: `${this.bank.name} account opened` }, 'ok'); this.G.sfx('bell'); this.G.persist(); }
-  move(from, to, amt) { const s = this.s, G = this.G, get = { cash: () => G.save.cash, chq: () => s.chq, sav: () => s.sav, card: () => this.limit - s.card }[from](); amt = Math.floor(Math.min(amt, get, to === 'card' ? s.card : 1e12)); if (!(amt > 0)) return 0; const add = (k, v) => { if (k === 'cash') { G.save.cash += v; G.hud.money(); } else if (k === 'card') s.card -= v; else s[k] += v; }; add(from, -amt); add(to, amt); this.log({ gu: 'ટ્રાન્સફર', en: `${({ cash: 'Cash', chq: 'Chequing', sav: 'Savings', card: 'Card' })[from]} to ${({ cash: 'cash', chq: 'chequing', sav: 'savings', card: 'card' })[to]}` }, to === 'chq' ? amt : -amt, 'chq'); G.persist(); return amt; }
+  log(what, amt, acct, b = this.s.bank, b2) { const e = { d: this.date.en, gu: what.gu, en: what.en, a: round2(amt), k: acct }; if (b) e.b = b; if (b2) e.b2 = b2; this.s.tx.unshift(e); this.s.tx.length = Math.min(this.s.tx.length, 40); }
+  earn(amt, what) { const s = this.s; amt = round2(amt); if (this.bank) { s.chq = round2(s.chq + amt); this.log(what, amt, 'chq'); this.G.hud.gain(amt, this.bank.short); this.G.sfx('coin'); } else this.G.pay(amt); this.G.persist(); }
+  can(amt) { return this.availChq() + Math.max(0, this.G.save.cash) >= round2(amt) || !!(this.bank && round2(this.s.card + amt) <= this.limit); }
+  bankLimit(id = this.s.bank) { const b = this.bankBy(id); return b ? Math.round(b.lim * clamp((this.s.score - 520) / 130, .3, 3) / 50) * 50 : 0; }
+  get limit() { return this.bankLimit(this.s.bank); }
+  spend(amt, what) { // main chequing, other chequing accounts, cash, then main credit card
+    const s = this.s, G = this.G; if (amt <= 0) return true; amt = round2(amt);
+    const mainChq = s.bank ? Math.max(0, s.chq) : 0, otherIds = Object.keys(s.accts).filter(id => id !== s.bank && s.accts[id].chq > 0), allChq = this.availChq(), cash = Math.max(0, G.save.cash);
+    const draw = () => { let rem = amt; const used = []; const take = (id, a) => { const d = round2(Math.min(Math.max(0, a.chq), rem)); if (d <= 0) return; a.chq = round2(a.chq - d); rem = round2(rem - d); this.log(what, -d, 'chq', id); used.push(id); }; if (mainChq > 0) take(s.bank, s); for (const id of otherIds) { if (rem <= 0) break; take(id, s.accts[id]); } return { rem, used }; };
+    if (mainChq >= amt) { s.chq = round2(s.chq - amt); this.log(what, -amt, 'chq'); G.hud.gain(-amt, this.bank.short); }
+    else if (allChq >= amt) { const { used } = draw(); G.hud.gain(-amt, used.length > 1 ? 'Banks' : this.bankBy(used[0])?.short || ''); }
+    else if (cash >= amt) G.pay(-amt);
+    else if (round2(allChq + cash) >= amt) { const { rem } = draw(); if (rem > 0) G.pay(-rem); }
+    else if (this.bank && round2(s.card + amt) <= this.limit) { s.card = round2(s.card + amt); this.log(what, -amt, 'card'); G.hud.gain(-amt, 'Credit'); }
+    else { G.sfx('mission_fail'); G.hud.note({ gu: 'પૈસા ઓછા પડ્યા, બકા!', en: 'Not enough money.' }, 'bad'); return false; }
+    G.persist(); return true;
+  }
+  open(id, makeMain = false) {
+    const s = this.s, B = this.bankBy(id); if (!B) return false;
+    if (this.acct(id)) { if (makeMain && s.bank !== id) return this.switchBank(id); return false; }
+    const first = !s.perks[id], free = first && id === 'scotia' ? 2 : 0;
+    if (first) { s.perks[id] = 1; s.score = Math.min(900, s.score + 10); }
+    if (!s.bank) { s.bank = id; s.chq = 0; s.sav = 0; s.card = 0; s.free = free; }
+    else if (makeMain) { s.accts[s.bank] = { chq: s.chq, sav: s.sav, card: s.card, free: s.free }; s.bank = id; s.chq = 0; s.sav = 0; s.card = 0; s.free = free; }
+    else { s.accts[id] = { chq: 0, sav: 0, card: 0, free }; }
+    this.G.hud.money(); this.G.hud.note({ gu: `${B.name}માં ખાતું ખૂલી ગયું`, en: `${B.name} account opened` }, 'ok'); this.G.sfx('bell'); this.G.persist(); return true;
+  }
+  switchBank(id) {
+    const s = this.s; if (!id || s.bank === id || !s.accts[id]) return false;
+    const next = s.accts[id];
+    if (s.bank) s.accts[s.bank] = { chq: s.chq, sav: s.sav, card: s.card, free: s.free };
+    delete s.accts[id]; s.bank = id; s.chq = next.chq; s.sav = next.sav; s.card = next.card; s.free = next.free || 0;
+    this.G.hud.money(); this.G.hud.note({ gu: `${this.bank.short} હવે મુખ્ય ખાતું છે`, en: `${this.bank.short} is now your main account` }, 'ok'); this.G.persist(); return true;
+  }
+  close(id = this.s.bank) {
+    const s = this.s, G = this.G, a = this.acct(id), B = this.bankBy(id); if (!a || !B) return false;
+    if (round2(a.card) > 0) { G.hud.note({ gu: `પહેલાં ${B.short}નું કાર્ડ ભરી દે (${money(a.card)})`, en: `Pay off your ${B.short} card first (${money(a.card)})` }, 'bad'); return false; }
+    const net = round2(a.chq + a.sav);
+    if (net < 0) { G.hud.note({ gu: `પહેલાં ${B.short}નો ઓવરડ્રાફ્ટ ભર (${money(-net)})`, en: `Cover the ${B.short} overdraft first (${money(-net)})` }, 'bad'); return false; }
+    const wasMain = s.bank === id, others = this.acctIds().filter(k => k !== id);
+    if (others.length) {
+      if (wasMain) { const n = s.accts[others[0]]; delete s.accts[others[0]]; s.bank = others[0]; s.chq = n.chq; s.sav = n.sav; s.card = n.card; s.free = n.free || 0; }
+      else delete s.accts[id];
+      s.chq = round2(s.chq + net);
+      if (net > 0) this.log({ gu: `${B.short} ખાતું બંધ`, en: `Closed ${B.short} account` }, net, 'chq', s.bank);
+      G.hud.note({ gu: `${B.short} ખાતું બંધ થયું${net > 0 ? `. ${money(net)} ${this.bank.short}માં ગયા` : ''}`, en: `${B.short} closed${net > 0 ? `. ${money(net)} moved to ${this.bank.short}` : ''}` }, 'ok');
+    } else {
+      s.bank = null; s.chq = 0; s.sav = 0; s.card = 0; s.free = 0; s.accts = {};
+      if (net > 0) G.save.cash = round2(G.save.cash + net);
+      G.hud.note({ gu: `${B.short} ખાતું બંધ થયું${net > 0 ? `. ${money(net)} રોકડા મળ્યા` : ''}`, en: `${B.short} closed${net > 0 ? `. ${money(net)} moved to cash` : ''}` }, 'ok');
+    }
+    G.hud.money(); G.sfx('bell'); G.persist(); return true;
+  }
+  move(from, to, amt, fromBank = this.s.bank, toBank = fromBank) {
+    const G = this.G, fa = from === 'cash' ? null : this.acct(fromBank), ta = to === 'cash' ? null : this.acct(toBank);
+    if (from !== 'cash' && !fa || to !== 'cash' && !ta) return 0;
+    if (from === to && (from === 'cash' || fromBank === toBank)) return 0;
+    if (from === 'card' && to === 'card') return 0;
+    const srcBal = round2(Math.max(0, from === 'cash' ? G.save.cash : from === 'card' ? this.bankLimit(fromBank) - fa.card : fa[from]));
+    const maxTo = to === 'card' ? round2(Math.max(0, ta.card)) : 1e15;
+    if (amt === 'all') amt = round2(Math.min(srcBal, maxTo));
+    else {
+      amt = round2(+amt);
+      if (!(amt > 0)) return 0;
+      if (amt > srcBal) { G.hud.note({ gu: 'આટલા પૈસા નથી', en: 'Not enough balance' }, 'bad'); return 0; }
+      if (to === 'card' && amt > maxTo) { G.hud.note({ gu: 'કાર્ડ કરતાં વધારે રકમ છે', en: 'Amount exceeds card balance' }, 'bad'); return 0; }
+    }
+    if (!(amt > 0)) return 0;
+    const add = (k, a, v) => { if (k === 'cash') G.save.cash = round2(Math.max(0, G.save.cash + v)); else if (k === 'card') a.card = round2(Math.max(0, a.card - v)); else a[k] = round2(a[k] + v); };
+    add(from, fa, -amt); add(to, ta, amt);
+    const lbGu = { cash: 'રોકડ', chq: 'ચેકિંગ', sav: 'બચત', card: 'કાર્ડ' }, lbEn = { cash: 'Cash', chq: 'chequing', sav: 'savings', card: 'card' };
+    const cross = from !== 'cash' && to !== 'cash' && fromBank !== toBank, fb = cross ? this.bankBy(fromBank).short + ' ' : '', tb = cross ? this.bankBy(toBank).short + ' ' : '';
+    const gu = cross ? `${fb}${lbGu[from]} → ${tb}${lbGu[to]}` : 'ટ્રાન્સફર', en = cross ? `${fb}${lbEn[from]} → ${tb}${lbEn[to]}` : `${lbEn[from][0].toUpperCase() + lbEn[from].slice(1)} to ${lbEn[to]}`;
+    this.log({ gu, en }, cross ? -amt : (to === 'chq' || to === 'sav' ? amt : -amt), 'chq', from !== 'cash' ? fromBank : toBank, cross ? toBank : undefined);
+    G.hud.money(); G.persist(); return amt;
+  }
   // ----- bills
   amount(k) { const s = this.s, h = this.home, n = h.mates.length + 1, u = s.gpu; if (k === 'rent') return h.rent; if (h.id === 'couch' && /wifi|power|gas/.test(k)) return 0; if (k === 'wifi') return h.wifiIncluded ? 0 : Math.round(84 / n); if (k === 'phone') return s.plan; if (k === 'power') return Math.round((52 + h.comfort * 14) / n + (u.site === 'bed' ? (u.g * UNITS.g.kw) * 60 : 0)); if (k === 'gas') return Math.round((70 + h.comfort * 22) / n); if (k === 'sgi') return s.cars.reduce((a, c) => a + 40 + Math.round(VEHICLES[c].topSpeed), 0); if (k === 'card') return s.card > 0 ? Math.max(10, Math.round(s.card * .1)) : 0; if (k === 'colo') return SITES[u.site].rent; return 0; }
   makeBills() { const s = this.s; for (const [k, b] of Object.entries(BILL)) { const due = s.d + 2; if (due % 7 !== b.day || due < 7 && k !== 'phone') continue; const a = this.amount(k); if (a > 0 && !s.bills.some(q => q.k === k && q.due === due)) s.bills.push({ k, a, due, fee: 0 }); } }
   payBill(i) { const s = this.s, b = s.bills[i]; if (!b) return; const t = b.a + b.fee; if (!this.spend(t, { gu: BILL[b.k].gu, en: `${BILL[b.k].who} · ${BILL[b.k].en}` })) return false; s.bills.splice(i, 1); if (b.k === 'card') s.card = Math.max(0, s.card - b.a); if (s.d <= b.due) s.score = Math.min(900, s.score + 5); if (s.cut[b.k] && !s.bills.some(q => q.k === b.k && q.due < s.d)) { delete s.cut[b.k]; this.G.hud.note({ gu: `${BILL[b.k].gu} પાછું ચાલુ`, en: `${BILL[b.k].en} is back on` }, 'ok'); } this.G.sfx('coin'); this.G.persist(); return true; }
   owing() { return this.s.bills.reduce((a, b) => a + b.a + b.fee, 0); }
   newDay() {
-    const s = this.s, G = this.G; s.d++; s.gpu.last = s.gpu.today; s.gpu.today = 0; s.hunger = Math.max(0, s.hunger - 4); this.makeBills(); if (s.auto) for (let i = s.bills.length - 1; i >= 0; i--) if (s.bills[i].due <= s.d && s.chq >= s.bills[i].a + s.bills[i].fee) this.payBill(i);
-    if (s.d % 7 === 0 && this.bank) { const f = s.free > 0 ? (s.free--, 0) : this.bank.fee; if (f) { s.chq -= f; this.log({ gu: 'મહિનાની ફી', en: 'Monthly account fee' }, -f, 'chq'); } const it = Math.round(s.sav * this.bank.rate) / 100; if (it) { s.sav += it; this.log({ gu: 'વ્યાજ', en: 'Savings interest' }, it, 'sav'); } if (s.card) { const c = Math.round(s.card * 1.6) / 100; s.card += c; this.log({ gu: 'કાર્ડનું વ્યાજ', en: 'Card interest' }, -c, 'card'); } if (s.chq < 0) { s.score -= 10; } }
+    const s = this.s, G = this.G; s.d++; s.gpu.last = s.gpu.today; s.gpu.today = 0; s.hunger = Math.max(0, s.hunger - 4); this.makeBills(); if (s.auto) for (let i = s.bills.length - 1; i >= 0; i--) if (s.bills[i].due <= s.d && this.availChq() >= s.bills[i].a + s.bills[i].fee) this.payBill(i);
+    if (s.d % 7 === 0) for (const id of this.acctIds()) { const a = this.acct(id), B = this.bankBy(id); if (!B) continue; const f = a.free > 0 ? (a.free--, 0) : B.fee; if (f) { a.chq = round2(a.chq - f); this.log({ gu: `${B.short} મહિનાની ફી`, en: `${B.short} monthly fee` }, -f, 'chq', id); } const it = Math.round(a.sav * B.rate) / 100; if (it) { a.sav = round2(a.sav + it); this.log({ gu: `${B.short} વ્યાજ`, en: `${B.short} savings interest` }, it, 'sav', id); } if (a.card) { const c = Math.round(a.card * 1.6) / 100; a.card = round2(a.card + c); this.log({ gu: `${B.short} કાર્ડનું વ્યાજ`, en: `${B.short} card interest` }, -c, 'card', id); } if (a.chq < 0) { s.score = Math.max(300, s.score - 10); } }
     for (const b of s.bills) { const l = s.d - b.due; if (l === 0) { G.hud.note({ gu: `આજે ${BILL[b.k].gu} ભરવાનું છે: ${money(b.a)}`, en: `${BILL[b.k].en} is due today: ${money(b.a)}` }, 'warn'); if (b.k === 'rent') this.msg('rentdue'); } if (l > 0) { if (l === 1) { b.fee = Math.max(10, Math.round(b.a * .05)); if (b.k === 'rent') this.msg('late'); } s.score = Math.max(300, s.score - 9); if (l === 2 && b.k !== 'rent' && b.k !== 'card') { s.cut[b.k] = 1; G.hud.note({ gu: `${BILL[b.k].gu} કપાઈ ગયું!`, en: `${BILL[b.k].en} was cut off` }, 'bad'); } if (l >= 5 && b.k === 'rent') { this.evict(); break; } } }
-    if (this.home.mates.length && s.evD !== s.d && Math.random() < .6) { s.ev = pick(EVENTS).id; s.evD = s.d; } for (const id of this.home.mates) s.bonds[id] = clamp((s.bonds[id] ?? 50) - 1, 0, 100); if (Math.random() < .45) this.msg(G.save.cash + s.chq < 40 ? 'broke' : this.worth > 20000 ? 'rich' : pick(['morning', 'any'])); s.news++; if (s.job && s.d - s.jobLast > 4) { s.job.perf -= 20; if (s.job.perf < 0) { G.hud.note({ gu: 'કામે ન જવાથી નોકરી ગઈ', en: 'You lost the job for not showing up' }, 'bad'); s.job = null; } } G.persist();
+    if (this.home.mates.length && s.evD !== s.d && Math.random() < .6) { s.ev = pick(EVENTS).id; s.evD = s.d; } for (const id of this.home.mates) s.bonds[id] = clamp((s.bonds[id] ?? 50) - 1, 0, 100); if (Math.random() < .45) this.msg(G.save.cash + this.availChq() < 40 ? 'broke' : this.worth > 20000 ? 'rich' : pick(['morning', 'any'])); s.news++; for (const j of [...s.jobs]) if (s.d - j.last > 4) { j.perf -= 20; if (j.perf < 0) { G.hud.note({ gu: `કામે ન જવાથી ${this.job(j.id).employer}ની નોકરી ગઈ`, en: `You lost the ${this.job(j.id).employer} job for not showing up` }, 'bad'); this.quit(j.id); } } G.showroom?.day(); G.persist();
   }
   evict() { const s = this.s; this.G.hud.big({ gu: 'ઘર ખાલી કરો!', en: 'Evicted!' }, this.G.hud.t({ gu: 'ભાડું ન ભર્યું એટલે સામાન બહાર. માસીનો સોફો તો છે જ.', en: 'Five days late. At least there is still the couch.' }, ' · '), true); s.home = 'couch'; s.bills = s.bills.filter(b => !/rent|wifi|power|gas/.test(b.k)); s.score = Math.max(300, s.score - 60); s.ev = null; s.mood -= 25; if (this.G.inside?.kind === 'home') this.G.leave(); this.spots = null; }
   msg(when) { const renting = this.s.home !== 'couch', mates = this.mates().map(m => m.en.split(' ')[0]), l = MESSAGES.filter(m => m.when === when && (renting || !/landlord/i.test(m.from.en)) && (!/room-?mate/i.test(m.from.en) || mates.some(n => m.from.en.includes(n)))); if (!l.length) return; const m = pick(l); this.s.msgs.unshift({ f: m.from, t: m.text, d: this.date.en, h: this.G.sky?.time || 10, u: 1 }); this.s.msgs.length = Math.min(30, this.s.msgs.length); if (!this.G.demo && this.G.hud) { this.G.hud.note({ gu: `${m.from.gu}: ${m.text.gu}`, en: `${m.from.en}: ${m.text.en}` }, 'msg'); this.G.sfx('phone'); } }
@@ -89,13 +174,20 @@ export class Life {
   door(b) { const G = this.G, p = b.p, n = p.length / 2, j = (b.f + 1) % n, x0 = p[b.f * 2], z0 = p[b.f * 2 + 1], dx = p[j * 2] - x0, dz = p[j * 2 + 1] - z0, l = Math.hypot(dx, dz), t = b.k === 0 ? .3 + hash(b.z, b.x, 3) * .4 : .5, nx = dz / l, nz = -dx / l, x = x0 + dx * t + nx * 2.4, z = z0 + dz * t + nz * 2.4; if (l < 3 || G.walls.push({ x, z }, .5)) return null; const q = G.roads.near(x, z, e => e.n >= 0 && e.c <= 3); if (!q || q.d > 45) return null; return { x, z, yaw: Math.atan2(nx, nz), st: G.M.names[q.e.n], rx: q.x, rz: q.z }; }
   moveIn(h) { const s = this.s; if (!this.spend(h.rent + h.deposit, { gu: 'પહેલું ભાડું + ડિપોઝિટ', en: `First rent and deposit · ${h.area}` })) return false; if (this.home.deposit) this.earn(Math.round(this.home.deposit * .8), { gu: 'જૂની ડિપોઝિટ પાછી', en: 'Old deposit returned' }); s.home = h.id; s.bills = s.bills.filter(b => !/rent|wifi|power|gas/.test(b.k)); delete s.cut.wifi; delete s.cut.power; delete s.cut.gas; for (const m of h.mates) s.bonds[m] = 50; s.mood = clamp(s.mood + 15, 0, 100); s.ev = null; this.msg('newhome'); this.G.hud.big({ gu: 'નવું ઘર!', en: 'New home!' }, `${h.area} · ${money(h.rent)}`); this.G.sfx('mission_pass'); this.G.persist(); return true; }
   // ----- work
-  job(id = this.s.job?.id) { return JOBS.find(j => j.id === id); }
-  wage() { const j = this.s.job, q = this.job(); return q ? +(q.wage * (1 + Math.floor(j.n / 5) * .06)).toFixed(2) : 0; }
+  // At most two jobs at once, and only one of them can be full-time. Full-time is an eight-hour shift, part-time is four.
+  job(id = this.s.jobs[0]?.id) { return JOBS.find(j => j.id === id); }
+  post(id) { return this.s.jobs.find(j => j.id === id); }
+  get ft() { return this.s.jobs.find(j => j.ft); }
+  get due() { return this.s.jobs.find(j => j.last !== this.s.d); }
+  wage(id = this.s.jobs[0]?.id) { const j = this.post(id), q = this.job(id); return q ? +(q.wage * (1 + Math.floor((j?.n || 0) / 5) * .06)).toFixed(2) : 0; }
+  hrs(id) { return this.post(id)?.ft ? 8 : 4; }
+  quit(id) { this.s.jobs = this.s.jobs.filter(j => j.id !== id); this.G.persist(); }
+  hours(id, ft) { const j = this.post(id); if (!j || ft && this.ft && this.ft !== j) return false; j.ft = !!ft; this.G.persist(); return true; }
   place(j) { return this.G.shops.find(j.tie, j.employer); }
   apply(id) { const s = this.s, old = s.apps.find(a => a.id === id); if (old && old.st !== 'no') return; const n = old ? (old.n || 0) + 1 : 0; s.apps = s.apps.filter(a => a.id !== id); s.apps.unshift({ id, st: 'sent', at: s.d * 24 + this.G.sky.time + rnd(2.2, .8), n }); this.G.sfx('bell'); this.G.persist(); }
-  hired(id) { const s = this.s; s.apps = s.apps.filter(a => a.id !== id); s.job = { id, n: 0, perf: 60 }; s.jobLast = s.d - 1; this.msg('hired'); this.G.persist(); }
-  finish(score) { // one eight-hour shift, with the deductions a Canadian pay stub shows
-    const s = this.s, j = this.job(), w = this.wage(), gross = w * 8 * (.75 + score * .4), tax = gross * .098, cpp = gross * .0595, ei = gross * .0163, net = gross - tax - cpp - ei; s.job.n++; s.job.perf = clamp(s.job.perf + score * 14 - 4, 0, 100); s.jobLast = s.d; s.skill = Math.min(5, +(s.skill + .06).toFixed(2)); s.energy = Math.max(3, s.energy - 26); s.hunger = Math.max(3, s.hunger - 14); this.pass(8); let paid = net; if (!this.bank) paid = net * .95; this.earn(paid, { gu: `પગાર · ${j.employer}`, en: `Payroll · ${j.employer}` }); return { gross, tax, cpp, ei, net, cheque: !this.bank, up: s.job.n % 5 === 0 }; }
+  hired(id, ft = true, leave) { const s = this.s; if (leave) this.quit(leave); if (s.jobs.length > 1 || ft && this.ft) return false; s.apps = s.apps.filter(a => a.id !== id); s.jobs.push({ id, n: 0, perf: 60, ft, last: s.d - 1 }); s.jobs.sort((a, b) => b.ft - a.ft); this.msg('hired'); this.G.persist(); return true; }
+  finish(score, id) { // one shift, with the deductions a Canadian pay stub shows
+    const s = this.s, p = this.post(id), j = this.job(id), h = p.ft ? 8 : 4, w = this.wage(id), gross = w * h * (.75 + score * .4), tax = gross * (p.ft ? .098 : .061), cpp = gross * .0595, ei = gross * .0163, net = gross - tax - cpp - ei; p.n++; p.perf = clamp(p.perf + score * 14 - 4, 0, 100); p.last = s.d; s.skill = Math.min(5, +(s.skill + .0075 * h).toFixed(2)); s.energy = Math.max(3, s.energy - (p.ft ? 26 : 14)); s.hunger = Math.max(3, s.hunger - h * 1.75); this.pass(h); let paid = net; if (!this.bank) paid = net * .95; this.earn(paid, { gu: `પગાર · ${j.employer}`, en: `Payroll · ${j.employer}` }); return { h, gross, tax, cpp, ei, net, cheque: !this.bank, up: p.n % 5 === 0 }; }
   // ----- investing
   trade(k, amt) { const s = this.s, p = s.mk[k].at(-1), q = s.inv[k] ||= { n: 0, c: 0 }; if (amt > 0) { if (s.chq < amt) { this.G.hud.note({ gu: 'ચેકિંગમાં પૂરતા પૈસા નથી', en: 'Not enough in chequing' }, 'bad'); return; } s.chq -= amt; q.n += amt / p; q.c += amt; this.log({ gu: `${k} ખરીદ્યું`, en: `Bought ${k}` }, -amt, 'chq'); } else { const v = Math.min(-amt, q.n * p), f = q.n ? v / (q.n * p) : 0; if (!v) return; q.c *= 1 - f; q.n -= v / p; s.chq += v; if (q.n * p < .5) delete s.inv[k]; this.log({ gu: `${k} વેચ્યું`, en: `Sold ${k}` }, v, 'chq'); } this.G.sfx('coin'); this.G.persist(); }
   buyUnit(k) { const u = this.s.gpu, S = SITES[u.site]; if (u[k] >= S.cap[k]) { this.G.hud.note({ gu: 'અહીં હવે જગ્યા નથી', en: 'No more room at this site' }, 'bad'); return; } if (this.spend(UNITS[k].cost, UNITS[k])) { u[k]++; this.msg('compute'); this.G.persist(); } }

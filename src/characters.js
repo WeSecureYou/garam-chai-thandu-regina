@@ -5,6 +5,7 @@
 // headY is the current head height above the group origin, so it drops in those three states.
 import * as THREE from 'three';
 import { attachRealisticAvatar } from './avatars.js';
+import { freeLod } from './lod.js';
 
 const { PI, sin, cos, abs, min, max, sqrt, atan2, asin, acos, pow, exp } = Math;
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
@@ -2355,7 +2356,7 @@ class Character {
     const e = this.entry;
     if (!e) return;
     this.entry = null;
-    if (--e.refs <= 0) { e.geo.dispose(); GEO.delete(e.key); }
+    if (--e.refs <= 0) { freeLod(e.geo); GEO.delete(e.key); }
   }
 }
 
