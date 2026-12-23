@@ -1,6 +1,7 @@
 import { UI, MISSIONS, TIPS } from './story.js';
 import { VEHICLES } from './vehicles.js';
 import { TIMES, periodAt } from './daylight.js';
+import { TOUCH_HTML } from './touch.js';
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 export const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.200l2.900 6.100 6.700.900-4.900 4.600 1.200 6.600L12 17.200l-5.900 3.200 1.200-6.600-4.900-4.600 6.700-.900z" fill="currentColor"/></svg>';
@@ -12,7 +13,7 @@ export class Hud {
     this.G = G; const ui = this.ui = document.getElementById('ui'); ui.innerHTML = `<div id="frost"></div><div id="hurt"></div><div id="mini"><canvas></canvas></div>
     <div id="bars">${['hp', 'warm', 'food', 'nrg'].map(vital).join('')}</div>
     <div id="top"><div id="cash"></div><div id="gain"></div><div id="clock"></div><div id="stars">${STAR.repeat(5)}</div></div><div id="obj"></div><div id="sub"></div><div id="choose"></div><div id="prompt" hidden></div><div id="speed" hidden><div class="v"></div><div class="u">km/h</div><div class="rpm"><b></b></div><div class="c"></div></div><div id="radio" hidden></div><div id="street"></div><div id="toast" hidden></div>
-    <div id="touch"><div id="stick"><i></i></div><div id="tm"><button data-k="KeyM">નકશો</button><button data-k="KeyP">ફોન</button><button data-k="KeyR">રેડિયો</button></div><div id="btns"><button data-k="KeyC">કેમેરા</button><button data-k="KeyF">બેસો ઉતરો</button><button data-k="KeyE" class="big">વાત</button><button data-k="Space">કૂદો બ્રેક</button><button data-k="KeyH">હોર્ન</button><button data-k="ShiftLeft" class="big">દોડો</button></div></div>`;
+    ${TOUCH_HTML}`;
     for (const k of ['mini', 'hp', 'warm', 'food', 'nrg', 'cash', 'gain', 'clock', 'stars', 'obj', 'sub', 'choose', 'prompt', 'speed', 'street', 'toast', 'frost', 'hurt', 'radio']) this[k + (k === 'gain' ? 'El' : '')] = ui.querySelector('#' + k); this.starEl = this.stars; this.starEl.hidden = true; this.stars = n => { this.starEl.hidden = !n; [...this.starEl.children].forEach((s, i) => s.classList.toggle('on', i < n)); }; this.mc = this.mini.querySelector('canvas'); this.sheet = null; this.cache = {}; this.rpm = this.speed.querySelector('.rpm b');
     this.notes = $('<div id="notes" aria-live="polite"></div>'); document.body.append(this.notes);
   }
@@ -27,7 +28,7 @@ export class Hud {
     const G = this.G, P = G.player, s = G.sky, L = G.life, h = Math.floor(s.time), m = Math.floor(s.time % 1 * 60), c = this.lang(), bar = (k, v) => { const e = this[k]; if (Math.abs((e._v ?? -9) - v) > .4) { e._v = v; e.querySelector('b').style.transform = `scaleX(${Math.max(0, v) / 100})`; e.classList.toggle('low', v < 25); } }; bar('hp', P.hp); bar('warm', P.warm); bar('food', L.s.hunger); bar('nrg', L.s.energy); this.frost.style.opacity = Math.max(0, 1 - P.warm / 38) * .95; this.hurt.style.opacity = Math.max(0, P.hurtT) * .7;
     this.put('clock', `<b>${h}:${String(m - m % 5).padStart(2, '0')}</b><span>${esc(c === 'en' ? L.date.en : L.date.gu)}</span><span>${String(s.temp).replace('-', '−')}°C, ${c === 'en' ? 'feels' : 'લાગે'} ${String(s.windchill).replace('-', '−')}°</span>`);
     const car = P.car; this.speed.hidden = !car; if (car) { this.put('sv', String(Math.round(Math.abs(car.speed) * 3.6)), this.speed.querySelector('.v')); this.put('sc', esc(c === 'en' ? car.spec.en : car.spec.gu), this.speed.querySelector('.c')); this.rpm.style.transform = `scaleX(${Math.min(1, Math.abs(car.speed) / car.spec.topSpeed).toFixed(2)})`; } const rn = G.tube.on ? '' : G.audio.radio?.nameGu || ''; this.radio.hidden = !rn; this.put('radio', esc(rn));
-    if (this.subT > 0 && (this.subT -= dt) <= 0) this.put('sub', '');
+    if (this.subT > 0 && (this.subT -= dt) <= 0) this.put('sub', ''); G.pad?.update();
   }
   sub_(who, l, k) { if (k) this.subT = 0; const c = this.lang(); this.put('sub', `<div class="w">${esc(who || '')}</div>${c !== 'en' ? `<div class="g">${esc(l.gu)}</div>` : ''}${c !== 'gu' ? `<div class="${c === 'en' ? 'g' : 'e'}">${esc(l.en)}</div>` : ''}${k ? `<div class="k"><kbd>E</kbd>${c === 'en' ? 'next' : 'આગળ'}</div>` : ''}`); }
   say(who, l, t = 3.6) { if (this.G.talk) return; this.sub_(who, l); this.subT = t; }

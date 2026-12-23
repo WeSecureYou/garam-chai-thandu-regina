@@ -23,12 +23,12 @@ export class Car {
   // so cars turn in sharply in town, stay planted when fast, and only slide on ice or with the handbrake.
   drive(dt, th, st, hb, boost = 1) {
     const s = this.spec, G = this.G, surf = G.surface(this.x, this.z), sn = Math.sin(this.yaw), cs = Math.cos(this.yaw);
-    let f = this.vx * sn + this.vz * cs; const v = Math.abs(f), mu = (.5 + s.grip * .62) * surf.grip * (1 - G.sky.w.cover * .16) * (hb ? .82 : 1), top = s.topSpeed * surf.speed * boost;
+    let f = this.vx * sn + this.vz * cs; const v = Math.abs(f), mu = (.5 + s.grip * .62) * surf.grip * (1 - G.sky.w.cover * .16) * (hb ? .82 : 1) * (this.kit?.grip || 1), stop = this.kit?.brake || 1, top = s.topSpeed * surf.speed * boost;
     let a = 0; const hold = mu * 9.8;
     if (th > 0) a = f < -.4 ? hold : Math.min(hold * .85, s.accel * boost * th * (v < top ? 1 - Math.pow(v / top, 2.2) : 0));
-    else if (th < 0) a = f > .4 ? hold * 1.05 * th : -s.accel * .75 * Math.max(0, 1 - v / 9);
-    if (hb) a -= Math.sign(f) * Math.min(hold * .55, v * 5);
-    const was = f; f += a * dt; if (th < 0 && was > 0 && f < 0) f = 0; if (!th) { const roll = (.55 + v * .035 + surf.drag * 3) * dt; f = Math.abs(f) <= roll ? 0 : f - Math.sign(f) * roll; } else f -= f * surf.drag * .5 * dt; if (v > top) f -= Math.sign(f) * (v - top) * 1.4 * dt;
+    else if (th < 0) { if (f > .4) { a = hold * 1.6 * stop * th; this.revT = .28; } else if ((this.revT = (this.revT || 0) - dt) < 0) a = -s.accel * .75 * Math.max(0, 1 - v / 9); }
+    if (hb) a -= Math.sign(f) * Math.min(hold * .95, v * 5);
+    const was = f; f += a * dt; if (th < 0 && was > 0 && f < 0) f = 0; if (!th) { const roll = (.9 + v * .06 + surf.drag * 3) * dt; f = Math.abs(f) <= roll ? 0 : f - Math.sign(f) * roll; } else f -= f * surf.drag * .5 * dt; if (v > top) f -= Math.sign(f) * (v - top) * 1.4 * dt;
     const need = hold * (hb ? 1.5 : 1.08), lock = Math.min(s.wheelbase > 3.5 ? .7 : .6, Math.atan(s.wheelbase * need / Math.max(16, v * v))), want = st * lock, quick = Math.abs(want) < Math.abs(this.steer) || want * this.steer < 0;
     this.steer += (want - this.steer) * (1 - Math.exp(-dt * (quick ? 13 : 7.5 - Math.min(3, v * .07))));
     const yr = f / s.wheelbase * Math.tan(this.steer) * (hb && v > 5 ? 1.35 : 1); this.yr += (yr - this.yr) * (1 - Math.exp(-dt * (hb ? 5 : 12) * Math.min(1, .35 + mu))); this.yaw += this.yr * dt;
