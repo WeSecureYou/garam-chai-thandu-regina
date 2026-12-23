@@ -4,12 +4,12 @@ import './game.css';
 import './ios.css';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { parseMap, City, Walls, RoadGrid, pip, hash } from './world.js';
 import { Sky, WEATHER } from './sky.js';
+import { TIMES } from './daylight.js';
 import { Router, MapView } from './minimap.js';
 import { createCharacter, randomPedLook, CAST } from './characters.js';
 import { VEHICLES, createVehicle } from './vehicles.js';
@@ -20,6 +20,7 @@ import { Props, Stalls, Pieces, Fx } from './streets.js';
 import { loadScans } from './scans.js';
 import { loadNature } from './nature.js';
 import { Occlusion } from './occlusion.js';
+import { CinematicPass } from './postfx.js';
 import { setLod } from './lod.js';
 import { Hud } from './hud.js';
 import { Missions, PN } from './missions.js';
@@ -46,9 +47,9 @@ import { UI, COLD_LINES, RADIO_DJ, DRIVER_RAGE, SIGNS } from './story.js';
 const $ = id => document.getElementById(id), touch = matchMedia('(pointer:coarse)').matches, tick = () => new Promise(r => setTimeout(r, 0));
 const load = async (p, gu, en) => { $('lb').style.width = p + '%'; $('lt').textContent = gu + ' · ' + en; await tick(); };
 const QUAL = {
-  low: { px: 1, shadow: 1024, range: 42, flakes: 1600, view: 480, traffic: 13, parked: 5, peds: 9, near: 85, props: .55, bloom: false, dancers: 6, samples: 0 },
-  med: { px: 1.35, shadow: 2048, range: 62, flakes: 3500, view: 720, traffic: 25, parked: 8, peds: 21, near: 95, props: .85, bloom: true, dancers: 10, samples: 2 },
-  high: { px: 2, shadow: 3072, range: 85, flakes: 7000, view: 1000, traffic: 34, parked: 10, peds: 34, near: 110, props: 1, bloom: true, dancers: 16, samples: 4 } };
+  low: { px: 1, shadow: 1024, range: 42, flakes: 1600, view: 480, traffic: 13, parked: 5, peds: 9, near: 85, props: .55, bloom: false, dancers: 6, samples: 0, ssr: 0, rays: 0, ssrSteps: 0, raySteps: 0 },
+  med: { px: 1.4, shadow: 2048, range: 64, flakes: 3600, view: 750, traffic: 25, parked: 8, peds: 21, near: 95, props: .85, bloom: true, dancers: 10, samples: 2, ssr: .72, rays: .78, ssrSteps: 8, raySteps: 10 },
+  high: { px: 2, shadow: 3072, range: 88, flakes: 7500, view: 1050, traffic: 34, parked: 10, peds: 34, near: 110, props: 1, bloom: true, dancers: 16, samples: 4, ssr: 1, rays: 1, ssrSteps: 14, raySteps: 14 } };
 const GU = { 'Tim Hortons': 'ટિમ હોર્ટન્સ', 'Subway': 'સબવે', 'Dollarama': 'ડોલરામા', 'Safeway': 'સેફવે', 'Shoppers Drug Mart': 'શોપર્સ ડ્રગ માર્ટ', '7-Eleven': 'સેવન ઇલેવન', 'Starbucks': 'સ્ટારબક્સ', 'Cornwall Centre': 'કોર્નવોલ સેન્ટર', 'Brandt Centre': 'બ્રાન્ડ્ટ સેન્ટર', 'Regina City Hall': 'રેજાઈના સિટી હોલ', 'Casino Regina': 'કસિનો રેજાઈના', 'Regina Public Library Central Branch': 'રેજાઈના પબ્લિક લાઇબ્રેરી', 'Globe Theatre': 'ગ્લોબ થિયેટર', 'Royal Saskatchewan Museum': 'રોયલ સસ્કેચવન મ્યુઝિયમ', 'Conexus Arts Centre': 'કોનેક્સસ આર્ટ્સ સેન્ટર', 'Saskatchewan Science Centre': 'સાયન્સ સેન્ટર', 'Value Village': 'વેલ્યુ વિલેજ', 'Rasoi Indian Restaurant': 'રસોઈ', 'Caraway Grill': 'કેરાવે ગ્રિલ', 'Dawat India': 'દાવત ઇન્ડિયા', 'Royal Paan': 'રોયલ પાન', 'Spice Bazaar': 'સ્પાઇસ બજાર', 'Tandoori Kebab': 'તંદૂરી કબાબ', 'Canada Post': 'કેનેડા પોસ્ટ', 'Hotel Saskatchewan Radisson Plaza': 'હોટેલ સસ્કેચવન', 'Holy Rosary Cathedral': 'હોલી રોઝરી કેથેડ્રલ', 'Western Pizza': 'વેસ્ટર્ન પિઝા', 'Houston Pizza': 'હ્યુસ્ટન પિઝા', 'Italian Star Deli': 'ઇટાલિયન સ્ટાર ડેલી', 'A&W': 'એ એન્ડ ડબલ્યુ', "McDonald's": 'મેકડોનાલ્ડ્સ', 'Bushwakker Brewing': 'બુશવેકર', 'Esso': 'એસો', 'Petro-Canada': 'પેટ્રો કેનેડા', "Domino's": 'ડોમિનોઝ', 'Burger King': 'બર્ગર કિંગ', 'Smitty\'s': 'સ્મિટીઝ', '13th Ave Coffee House': '૧૩મી એવન્યુ કોફી હાઉસ', 'Saskatchewan Legislative Building': 'સસ્કેચવન લેજિસ્લેચર', 'Regina Police Service HQ': 'રેજાઈના પોલીસ', 'Regina Halal Market': 'રેજાઈના હલાલ માર્કેટ' };
 const store = { get(k, d) { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch { return { ...d }; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
 const START = { cash: 60, done: [] };
@@ -56,12 +57,15 @@ const quiet = o => new Proxy(o, { get(t, k) { const v = t[k]; if (typeof v !== '
 
 class Game {
   async init() {
-    this.demo = true; this.time = 0; this.pool = {}; this.zones = []; this.shake = 0; this.save = store.get('gctr-save', START); const mob = touch || (navigator.deviceMemory || 8) < 4; this.set = store.get('gctr-set', { q: mob ? 'low' : 'med', auto: true, lang: 'both', vol: .75 }); const dq = new URLSearchParams(location.search).get('q'); if (QUAL[dq]) { this.set.q = dq; this.set.auto = false; } this.q = { ...QUAL[this.set.q] };
+    this.demo = true; this.time = 0; this.pool = {}; this.zones = []; this.shake = 0; this.save = store.get('gctr-save', START); const mob = touch || (navigator.deviceMemory || 8) < 4; this.set = store.get('gctr-set', { q: mob ? 'low' : 'med', auto: true, lang: 'both', vol: .75 }); const params = new URLSearchParams(location.search);
+    this.startHour = TIMES[params.get('time')]?.hour ?? 10.2;
+    const dq = params.get('q'); if (Object.hasOwn(QUAL, dq)) { this.set.q = dq; this.set.auto = false; } this.q = { ...QUAL[this.set.q] };
     await load(8, 'ચા ઉકળે છે...', 'Boiling the chai'); await Promise.all([['600', 'Baloo Bhai 2'], ['800', 'Baloo Bhai 2'], ['400', 'Hind Vadodara'], ['600', 'Hind Vadodara'], ['700', 'Hind Vadodara']].flatMap(([w, f]) => [document.fonts.load(`${w} 30px "${f}"`, 'ગુજરાતી'), document.fonts.load(`${w} 30px "${f}"`, 'Regina')])).catch(() => {});
-    await load(18, 'રેજાઈનાનો નકશો ખોલીએ છીએ', 'Unfolding the Regina map'); const raw = await (await fetch(import.meta.env.BASE_URL + 'map.json')).json(); this.M = parseMap(raw); plantSigns(this.M); for (const f of Object.values(FAKE)) GU[f.en] = f.gu; this.walls = new Walls(this.M); this.roads = new RoadGrid(this.M); await loadScans(this.set.q === 'low' ? 2 : 8, this.set.q === 'low'); await loadNature();
+    await load(18, 'રેજાઈનાનો નકશો ખોલીએ છીએ', 'Unfolding the Regina map'); const raw = await (await fetch(import.meta.env.BASE_URL + 'map.json')).json(); this.M = parseMap(raw); plantSigns(this.M); for (const f of Object.values(FAKE)) GU[f.en] = f.gu; this.walls = new Walls(this.M); this.roads = new RoadGrid(this.M); await loadScans(this.set.q); await loadNature();
     const r = this.r = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !this.q.bloom, powerPreference: 'high-performance', stencil: false }); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.0; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false;
-    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(62, 1, .12, 6000); this.U = { night: { value: 0 }, snow: { value: 0 }, wet: { value: .5 }, rooms: this.q.view > 600 }; this.audio = quiet(new GameAudio()); this.audio.loadVoices(); document.addEventListener('visibilitychange', () => { if (document.hidden) this.audio.hush(); }); this.levels();
-    await load(32, 'મકાનો પર બરફ પાથરીએ છીએ', 'Snowing on the rooftops'); this.city = new City(this.M, this.U, { aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), view: this.q.view, gu: GU }); this.scene.add(this.city.group); this.sky = new Sky(this.scene, r, this.U, this.q); Object.defineProperty(this.sky, 'info', { get() { return WEATHER[this.kind]; } });
+    this.q.shadow = Math.min(this.q.shadow, r.capabilities.maxTextureSize || 4096);
+    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(62, 1, .12, 6000); this.U = { night: { value: 0 }, snow: { value: 0 }, wet: { value: .5 }, rooms: this.q.view > 600, time: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, carP: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, carC: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) } }; this.audio = quiet(new GameAudio()); this.audio.loadVoices(); document.addEventListener('visibilitychange', () => { if (document.hidden) this.audio.hush(); }); this.levels();
+    await load(32, 'મકાનો પર બરફ પાથરીએ છીએ', 'Snowing on the rooftops'); this.city = new City(this.M, this.U, { aniso: Math.min(this.set.q === 'low' ? 2 : 8, r.capabilities.getMaxAnisotropy()), view: this.q.view, gu: GU, zones: this.zones }); this.scene.add(this.city.group); this.sky = new Sky(this.scene, r, this.U, this.q, this.startHour); Object.defineProperty(this.sky, 'info', { get() { return WEATHER[this.kind]; } });
     this.ices = this.M.areas.filter(a => a.k === 'w' && a.p.length > 20); this.resolvePlaces(); await load(48, 'લારીઓ ગોઠવીએ છીએ', 'Rolling out the food carts');
     this.player = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, hp: 100, warm: 85, hurtT: 0, car: null, st: 'idle', punch: 0 }; this.focus = this.player; this.headPos = new THREE.Vector3(); this.traffic = new Traffic(this); this.fx = new Fx(this); this.stalls = new Stalls(this); this.pieces = new Pieces(this); this.props = new Props(this); this.peds = new Peds(this); this.police = new Police(this); this.router = new Router(this.M, this.roads); this.map = new MapView(this.M);
     await load(66, 'જીગો જેકેટ પહેરે છે', 'Jigo is finding his jacket'); this.me = createCharacter('jigo', 1); this.scene.add(this.me.group); this.hud = new Hud(this); this.missions = new Missions(this); this.shops = new Shops(this); this.life = new Life(this); this.lifeui = new LifeUI(this); this.crimes = new Crimes(this); this.hacks = new Hacks(this); this.serve = new Serve(this); this.wreck = new Wreck(this); this.tube = new Tube(this); this.phone = new Phone(this); this.adm = { run: 1, car: 1, jump: 1 }; this.talks = new Talk(this); this.friends = new Friends(this); this.scenes = new Scenes(this); this.multi = new Multi(this); this.admin = new Admin(this); this.composer(); this.input(); addEventListener('resize', () => this.resize()); this.resize(); this.pickStart(); this.respawn('start', true); this.hud.money(); { const c = new URLSearchParams(location.search).get('room'); if (c) this.roomLink = c; this.heistLink = /^(quiet|loud)$/.exec(new URLSearchParams(location.search).get('heist') || '')?.[0]; }
@@ -102,7 +106,7 @@ class Game {
   crime(v) { if (!this.demo && !this.adm.calm) this.police.crime(v); }
   pay(d) { this.save.cash = Math.max(0, this.save.cash + Number(d)); this.hud.money(Math.round(d)); if (d > 0) this.sfx('coin'); this.persist(); }
   persist() { store.set('gctr-save', this.save); store.set('gctr-set', this.set); }
-  reset() { if (this.inside) this.leaveNow(true); this.tube.stop(); this.missions.fail(); this.save = { cash: 60, done: [] }; this.life.load(); this.friends.list.forEach(f => { f.join = 0; this.friends.drop(f); }); this.life.spots = null; this.viewing = null; this.waypoint = null; this.missions.pin = null; this.police.clear(); (this.pickStart(), this.respawn('start', true)); this.hud.money(); this.sky.time = 10.2; this.sky.set('clear', true); this.persist(); }
+  reset() { if (this.inside) this.leaveNow(true); this.tube.stop(); this.missions.fail(); this.save = { cash: 60, done: [] }; this.life.load(); this.friends.list.forEach(f => { f.join = 0; this.friends.drop(f); }); this.life.spots = null; this.viewing = null; this.waypoint = null; this.missions.pin = null; this.police.clear(); (this.pickStart(), this.respawn('start', true)); this.hud.money(); this.sky.time = this.startHour; this.sky.set('clear', true); this.persist(); }
   // ----- play state
   play() { this.demo = false; this.paused = false; this.lockT = performance.now(); if (this.life.s.jail && !this.inside && !this.dying) this.enterNow('jail', {}); if (this.roomLink) { this.multi.join(this.roomLink, this.heistLink); this.roomLink = this.heistLink = null; } $('ui').style.visibility = 'visible'; if (!this.introd && !this.save.done.length) { this.introd = 1; this.hud.big({ gu: 'કેમ છો, રેજાઈના!', en: 'Kem cho, Regina!' }, this.hud.t(UI.subtitle, ' · ')); } this.audio.unlock()?.then?.(() => this.audioMood('calm')); $('c').focus(); if (!touch) $('c').requestPointerLock?.()?.catch?.(() => {}); }
   // ----- going indoors
@@ -171,22 +175,117 @@ class Game {
   survive(dt) { const P = this.player, me = P.car || P, n = this.stalls.nearest(me.x, me.z), chill = clamp((-this.sky.windchill - 8) / 45, .1, 1.3); let d = P.car ? (P.car.spec.open ? .15 : .9) : -.42 * chill * (this.surface(P.x, P.z).k === 'ice' ? 1.2 : 1); if (Math.hypot(P.vx, P.vz) > 4 && !P.car) d *= .55; if (this.life.s.coat && d < 0) d *= .5; if (n.d < 5) d = 2.6; P.warm = clamp(P.warm + d * dt, 0, 100); if (P.warm <= 0) { P.hp -= dt * 5; } else if (P.warm > 55 && P.hp < 100) P.hp = Math.min(100, P.hp + dt * .7); P.hurtT = Math.max(0, P.hurtT - dt * 1.4); if (P.warm < 24 && (this.coldT = (this.coldT || 0) - dt) < 0) { this.coldT = 16; const l = pick(COLD_LINES); this.bark(null, l, 'jigo'); } if (P.hp <= 0) return this.whiteout(P.warm <= 0 ? UI.frozen : UI.wasted, UI.hospitalSub, 'chaistall', 40);
     if (!P.car && n.d < 3 && !this.act && !this.talk) { this.hud.hint('E', { gu: `${n.s.spec.gu} — ખરીદી`, en: 'Order something' }); this.act = () => this.serve.stall(n.s); }
     if (!this.act && !P.car && !this.talk) { const c = this.nearCar(); if (c) this.hud.hint('F', { gu: `${c.spec.gu}માં બેસો`, en: `Get in: ${c.spec.en}` }); else if (this.parkedCar()) this.hud.hint('F', { gu: 'ગાડીમાં બેસો', en: 'Get in the car' }); else { const p = this.peds.list.find(p => p.dist < 2.1 && p.st === 'walk'); if (p && !p.lead) { this.hud.hint('E', UI.talk); this.act = () => { p.st = 'talk'; p.t = 4.5; this.barkT = 0; this.talks.street(p); }; } } } }
-  glow(dt) { const n = this.sky.U.night.value, P = this.player, c = P.car, F = this.focus; if (c && n > .25) { const s = Math.sin(c.yaw), k = Math.cos(c.yaw), f = c.spec.length / 2; this.hl.position.set(c.x + s * f, 1, c.z + k * f); this.hl.target.position.set(c.x + s * (f + 16), .1, c.z + k * (f + 16)); this.hl.intensity = 190 * n; } else this.hl.intensity = 0; this.gT = (this.gT || 0) - dt; if (this.gT < 0) { this.gT = .4; const L = []; if (n > .08) { const ad = (o, x, z, yaw) => { const cs = Math.cos(yaw), sn = Math.sin(yaw); for (const l of o.lights || []) { const p = Array.isArray(l.pos) ? l.pos : [l.pos.x, l.pos.y, l.pos.z], X = x + p[0] * cs + p[2] * sn, Z = z - p[0] * sn + p[2] * cs; L.push([Math.hypot(X - F.x, Z - F.z), X, p[1], Z, l.color]); } }; for (const s of this.stalls.list) if (s.o && s.d < 70) ad(s.o, s.x, s.z, s.yaw); for (const p of this.pieces.list) if (p.o && p.d < 90) ad(p.o, p.x, p.z, p.yaw); L.sort((a, b) => a[0] - b[0]); } this.pl.forEach((l, i) => { const q = L[i]; l.intensity = q ? 26 * n : 0; if (q) { l.position.set(q[1], q[2], q[3]); l.color.set(q[4] ?? '#ffc069'); } }); }
+  glow(dt) { const n = this.sky.U.night.value, P = this.player, c = P.car, F = this.focus; if (c && n > .25) { const s = Math.sin(c.yaw), k = Math.cos(c.yaw), f = c.spec.length / 2; this.hl.position.set(c.x + s * f, 1, c.z + k * f); this.hl.target.position.set(c.x + s * (f + 16), .1, c.z + k * (f + 16)); this.hl.intensity = 190 * n; } else this.hl.intensity = 0;
+    const cp = this.U.carP.value, cc = this.U.carC.value;
+    if (n > .04 && !this.inside) {
+      const cand = [];
+      for (const q of this.traffic.cars) {
+        if (q.dist > 95) continue;
+        const active = q === c || q.mode !== 'parked' || q.siren;
+        if (!active) continue;
+        cand.push(q);
+      }
+      cand.sort((a, b) => (a === c ? -1 : b === c ? 1 : a.dist - b.dist));
+      for (let i = 0; i < 8; i++) {
+        const q = cand[i];
+        if (!q) { cc[i].set(0, 0, 0, 0); continue; }
+        cp[i].set(q.x, q.z, Math.sin(q.yaw), Math.cos(q.yaw));
+        const hd = n > .2 && q.mode !== 'parked' ? (q === c ? 1.25 : 0.9) : 0;
+        const br = q.brake ? 1.35 : (n > .25 && q.mode !== 'parked' ? 0.48 : 0);
+        const pol = q.siren ? ((Math.floor(this.time * 8) % 2 === 0) ? 2 : 1) : 0;
+        cc[i].set(hd, br, pol, q.spec.length * .5);
+      }
+    } else for (let i = 0; i < 8; i++) cc[i].set(0, 0, 0, 0);
+    this.gT = (this.gT || 0) - dt; if (this.gT <= 0) {
+      this.gT = .25;
+      const L = [];
+      if (n > .02 && !this.inside) {
+        for (const [x, z] of this.props.streetLights) {
+          const dist = Math.hypot(x - F.x, z - F.z);
+          if (dist < 25) L.push([dist, x, 6.23, z, 0xffd29a, 36 * (1 - THREE.MathUtils.smoothstep(dist, 14, 25))]);
+        }
+        const ad = (o, x, z, yaw) => { const cs = Math.cos(yaw), sn = Math.sin(yaw); for (const l of o.lights || []) { const p = Array.isArray(l.pos) ? l.pos : [l.pos.x, l.pos.y, l.pos.z], X = x + p[0] * cs + p[2] * sn, Z = z - p[0] * sn + p[2] * cs; L.push([Math.hypot(X - F.x, Z - F.z), X, p[1], Z, l.color]); } }; for (const s of this.stalls.list) if (s.o && s.d < 70) ad(s.o, s.x, s.z, s.yaw); for (const p of this.pieces.list) if (p.o && p.d < 90) ad(p.o, p.x, p.z, p.yaw); L.sort((a, b) => a[0] - b[0]);
+      }
+      this.pl.forEach((l, i) => { const q = L[i]; l.intensity = q ? (q[5] ?? 5.6) * n : 0; if (q) { l.position.set(q[1], q[2], q[3]); l.color.set(q[4] ?? '#ffc069'); } }); }
     if (!this.demo && this.sky.temp < -8 && Math.random() < dt * 3) { if (!c) { const y = P.yaw; this.fx.emit(P.x + Math.sin(y) * .28, this.headPos.y - .08, P.z + Math.cos(y) * .28, Math.sin(y) * .5, .25, Math.cos(y) * .5, .12, 1.3, .3); } } for (const q of this.traffic.cars) if (q.dist < 55 && q.mode !== 'parked' && Math.random() < dt * 5) { const b = -q.spec.length / 2; this.fx.emit(q.x + Math.sin(q.yaw) * b - Math.cos(q.yaw) * q.r * .5, .35, q.z + Math.cos(q.yaw) * b + Math.sin(q.yaw) * q.r * .5, q.vx * .3 + rnd(.3, -.3), .5, q.vz * .3 + rnd(.3, -.3), .35, 1.7, .26); } }
   // ----- rendering
-  composer() { const q = this.q, r = this.r; this.comp?.dispose(); this.comp = null; r.toneMapping = q.bloom ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping; r.toneMappingExposure = q.bloom ? 1 : .8; if (!q.bloom) return; const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: q.samples }); rt.depthTexture = new THREE.DepthTexture(4, 4); const c = this.comp = new EffectComposer(r, rt); c.addPass(new RenderPass(this.scene, this.cam)); this.occ = new Occlusion(this.cam, q.samples > 2 ? 14 : 9); c.addPass(this.occ); this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .2, .6, 1.0); c.addPass(this.bloom); c.addPass(new OutputPass()); this.grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uN: { value: 0 } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 v;uniform sampler2D tDiffuse;uniform float uT,uN;void main(){vec3 c=texture2D(tDiffuse,v).rgb;float l=dot(c,vec3(.299,.587,.114));c.b-=max(0.,c.b-max(c.r,c.g))*.5*(1.-smoothstep(.35,.8,l));c=mix(vec3(l),c,1.24);c=mix(c*vec3(.98,1.,1.03),c*vec3(1.03,1.,.95),smoothstep(.1,.75,l));c=mix(c,c*c*(3.-2.*c),.55);vec2 q=v-.5;c*=1.-dot(q,q)*.42;c+=(fract(sin(dot(v+uT,vec2(12.9898,78.233)))*43758.5453)-.5)*.014;gl_FragColor=vec4(c,1.);}' }); c.addPass(this.grade); }
+  composer() {
+    const q = this.q, r = this.r;
+    if (this.comp) {
+      for (const pass of this.comp.passes) pass.dispose();
+      this.comp.dispose();
+      this.comp = this.occ = this.cinematic = this.bloom = this.grade = null;
+    }
+    r.toneMapping = q.bloom ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = q.bloom ? 1 : .8;
+    if (!q.bloom) return;
+    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
+    const c = this.comp = new EffectComposer(r, rt);
+    this.occ = new Occlusion(this.scene, this.cam, q.samples, q.samples > 2 ? 14 : 10);
+    c.addPass(this.occ);
+    const depth = this.occ.capture.depthTexture;
+    this.cinematic = new CinematicPass(this.cam, depth, { ssrSteps: q.ssrSteps, raySteps: q.raySteps });
+    c.addPass(this.cinematic);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .02, .39, 1.20);
+    c.addPass(this.bloom);
+    c.addPass(new OutputPass());
+    this.grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, tD: { value: depth }, uT: { value: 0 }, uN: { value: 0 }, uDof: { value: 0 }, uFoc: { value: 4 }, uNear: { value: .12 }, uFar: { value: 6000 }, uPx: { value: new THREE.Vector2(1 / 1280, 1 / 720) } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 v;uniform highp sampler2D tDiffuse,tD;uniform float uT,uN,uDof,uFoc,uNear,uFar;uniform vec2 uPx;
+    float linZ(vec2 u){float d=texture2D(tD,u).r;return uNear*uFar/(uFar-d*(uFar-uNear));}
+    void main(){
+      vec2 q=v-.5; float r2=dot(q,q);
+      vec2 ca=q*r2*.0032;
+      vec3 c=vec3(texture2D(tDiffuse,v+ca).r,texture2D(tDiffuse,v).g,texture2D(tDiffuse,v-ca).b);
+      if(uDof>.01){
+        float z=linZ(v); float coc=smoothstep(uFoc+1.6,uFoc+16.,z)*uDof;
+        if(coc>.01){
+          vec2 rad=uPx*coc*3.2;
+          vec3 bk=(texture2D(tDiffuse,v+vec2(rad.x,rad.y*.5)).rgb+texture2D(tDiffuse,v+vec2(-rad.x,rad.y*.5)).rgb+texture2D(tDiffuse,v+vec2(rad.x*.5,-rad.y)).rgb+texture2D(tDiffuse,v+vec2(-rad.x*.5,-rad.y)).rgb)*.25;
+          c=mix(c,bk,coc*.72);
+        }
+      }
+      float l=dot(c,vec3(.299,.587,.114));
+      c.b-=max(0.,c.b-max(c.r,c.g))*.48*(1.-smoothstep(.35,.8,l));
+      c=mix(vec3(l),c,mix(1.10,1.03,uN));
+      c=mix(c*vec3(.97,1.0,1.04),c*vec3(1.04,1.0,.94),smoothstep(.08,.76,l));
+      c=mix(c,c*c*(3.-2.*c),mix(.36,.22,uN));
+      c*=1.-r2*.40;
+      c+=(fract(sin(dot(v+uT,vec2(12.9898,78.233)))*43758.5453)-.5)*.013;
+      gl_FragColor=vec4(c,1.);
+    }` }); this.grade.uniforms.tD.value = depth; c.addPass(this.grade); }
   resize() { const w = innerWidth, h = innerHeight, p = Math.min(devicePixelRatio || 1, this.q.px) * (this.scale || 1); this.r.setPixelRatio(p); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); if (this.comp) { this.comp.setPixelRatio(p); this.comp.setSize(w, h); } }
-  setQuality(k) { this.q = Object.assign(this.q, QUAL[k]); this.city.view = this.q.view; this.city.lx = null; this.sky.setShadowSize(this.q.range); const s = this.sky.sun.shadow; s.mapSize.set(this.q.shadow, this.q.shadow); s.map?.dispose(); s.map = null; this.scale = 1; this.composer(); this.resize(); }
+  setTime(hour) {
+    // Moving the clock in Settings is a lighting preview, not time spent playing.
+    this.sky.time = hour;
+    this.life.last = hour;
+    this.sky.envT = 0;
+    this.gT = 0;
+    if (this.paused && !this.demo && !this.inside) {
+      this.sky.apply(0, this.focus);
+      this.props.update(this.focus.x, this.focus.z, 0);
+      this.city.night(this.U.night.value);
+      this.nv = this.U.night.value;
+      this.glow(0);
+      this.idleF = 0;
+    }
+  }
+  setQuality(k) {
+    loadScans(k).catch(e => console.warn('Texture quality change failed', e));
+    this.q = Object.assign(this.q, QUAL[k]); this.q.shadow = Math.min(this.q.shadow, this.r.capabilities.maxTextureSize || 4096); this.city.view = this.q.view; this.city.lx = null;
+    this.city.update(this.focus.x, this.focus.z); this.sky.setShadowSize(this.q.range); const s = this.sky.sun.shadow; s.mapSize.set(this.q.shadow, this.q.shadow); s.map?.dispose(); s.map = null; this.scale = 1; this.composer(); this.resize(); }
   perf(ms) { if (ms > 250 || document.hidden) return; this.ft = (this.ft || 16) * .97 + ms * .03; if (this.paused && !this.demo) return; this.pfT = (this.pfT || 0) + ms; if (this.pfT < 2200) return; this.pfT = 0; let s = this.scale || 1; if (this.ft > 21 && s > .62) s = Math.max(.6, s - .12); else if (this.ft < 17.4 && s < 1) s = Math.min(1, s + .05); else if (this.ft > 27 && s <= .62 && this.set.auto && this.set.q !== 'low') { this.set.q = this.set.q === 'high' ? 'med' : 'low'; this.setQuality(this.set.q); return; } if (s !== (this.scale || 1)) { this.scale = s; this.resize(); } }
-  cheats() { const A = this.adm, P = this.player, s = this.life.s; if (A.stop) { this.sky.time = this.stopT ??= this.sky.time; } else this.stopT = undefined; if (A.god) P.hp = 100; if (A.fed) { P.warm = s.hunger = s.energy = 100; } }
+  cheats() { const A = this.adm, P = this.player, s = this.life.s; if (A.god) P.hp = 100; if (A.fed) { P.warm = s.hunger = s.energy = 100; } }
   social(dt) { if (this.demo) return; this.nudgeT = (this.nudgeT ?? 40) - dt; if (this.nudgeT < 0) { this.nudgeT = rnd(130, 70); if (!this.talk && !this.police.stars) Math.random() < .35 ? this.friends.ring() : this.friends.nudge(); } }
   pin() { const w = this.waypoint, k = this.missions.marks[7], P = this.player; if (!w || Math.hypot(w.x - P.x, w.z - P.z) > 160) return; k.visible = true; k.position.set(w.x, 0, w.z); k.scale.set(1, 2.6, 1); }
   hinting(fn) { const h = this.hud.hint.bind(this.hud); let n = 0; this.hud.hint = (...a) => { if (a.length) n = 1; h(...a); }; fn(); this.hud.hint = h; if (!n) h(); }
-  indoorFrame(dt) { const I = this.inside; this.time += dt; this.sky.update(dt, this.player, this.cam); this.cheats(); this.act = null; this.walk(dt); this.hinting(() => I.update(dt)); if (this.talk) this.missions.talking(dt); if (this.inside) { this.indoorLight(); this.indoors(dt); if (this.life.s.jail) this.lifeui.jailHud(); } this.hud.tick(dt); this.sound(dt); if (!this.dying) this.life.tick(dt); this.fx.update(dt); this.camera(dt); }
+  indoorFrame(dt) { const I = this.inside; this.time += dt; this.sky.update(dt, this.player, this.cam, this.adm.stop); this.cheats(); this.act = null; this.walk(dt); this.hinting(() => I.update(dt)); if (this.talk) this.missions.talking(dt); if (this.inside) { this.indoorLight(); this.indoors(dt); if (this.life.s.jail) this.lifeui.jailHud(); } this.hud.tick(dt); this.sound(dt); if (!this.dying) this.life.tick(dt); this.fx.update(dt); this.camera(dt); }
   frame(dt) {
     this.serve.update(dt);
-    const run = !this.paused || this.demo; if (run && this.inside) this.indoorFrame(dt); else if (run) { this.time += dt; const P = this.player; this.sky.update(this.demo ? dt * .25 : dt, this.focus, this.cam); this.cheats(); this.act = null; if (!this.demo) { P.car ? this.driveMe(dt) : this.walk(dt); } else { this.me.group.position.set(P.x, 0, P.z); this.me.group.rotation.y = P.yaw; this.me.update(dt, { speed: 0, state: 'drinkchai' }); } this.traffic.update(dt); if (P.car) { P.x = P.car.x; P.z = P.car.z; } this.peds.update(dt); if (!this.demo) { this.police.update(dt); this.hinting(() => { this.missions.update(dt); this.shops.update(); this.friends.update(dt); this.scenes.update(dt); this.social(dt); this.survive(dt); this.pin(); this.navigate(dt); }); this.hud.tick(dt); this.street(dt); this.sound(dt); if (!this.dying) this.life.tick(dt); } this.stalls.update(dt, this.time); this.pieces.update(dt, this.time, this.U.night.value); this.props.update(this.focus.x, this.focus.z, dt); this.glow(dt); this.fx.update(dt); this.wreck.update(dt); this.multi.update(dt); this.city.update(this.focus.x, this.focus.z, 1); const nv = this.U.night.value; if (Math.abs(nv - (this.nv ?? -1)) > .02) { this.nv = nv; this.city.night(nv); } this.camera(dt); this.lods(); if (!this.demo) { const m = P.car || P; this.hud.mc && this.map.drawMini(this.hud.mc, { x: m.x, z: m.z, yaw: this.cy, zoom: P.car ? 150 + Math.abs(P.car.speed) * 6 : 105, route: this.route?.pts, blips: this.blips(), wanted: this.police.stars, t: this.time }); } }
-    this.r.info.reset(); if (this.paused && !this.demo && this.idleF++ % 6) return; if (this.comp) { this.grade.uniforms.uT.value = this.time % 7; const nb = this.inside ? 0 : this.U.night.value; this.bloom.strength = .05 + nb * .2; this.bloom.threshold = 1.5 - nb * .5; this.r.toneMappingExposure = (this.inside ? .86 : .97) + nb * .36; this.comp.render(dt); } else this.r.render(this.scene, this.cam); }
+    const run = !this.paused || this.demo; if (run && this.inside) this.indoorFrame(dt); else if (run) { this.time += dt; const P = this.player; this.sky.update(this.demo ? dt * .25 : dt, this.focus, this.cam, this.adm.stop); this.cheats(); this.act = null; if (!this.demo) { P.car ? this.driveMe(dt) : this.walk(dt); } else { this.me.group.position.set(P.x, 0, P.z); this.me.group.rotation.y = P.yaw; this.me.update(dt, { speed: 0, state: 'drinkchai' }); } this.traffic.update(dt); if (P.car) { P.x = P.car.x; P.z = P.car.z; } this.peds.update(dt); if (!this.demo) { this.police.update(dt); this.hinting(() => { this.missions.update(dt); this.shops.update(); this.friends.update(dt); this.scenes.update(dt); this.social(dt); this.survive(dt); this.pin(); this.navigate(dt); }); this.hud.tick(dt); this.street(dt); this.sound(dt); if (!this.dying) this.life.tick(dt); } this.stalls.update(dt, this.time); this.pieces.update(dt, this.time, this.U.night.value); this.props.update(this.focus.x, this.focus.z, dt); this.glow(dt); this.fx.update(dt); this.wreck.update(dt); this.multi.update(dt); this.city.update(this.focus.x, this.focus.z, 1); const nv = this.U.night.value; if (Math.abs(nv - (this.nv ?? -1)) > .02) { this.nv = nv; this.city.night(nv); } this.camera(dt); this.lods(); if (!this.demo) { const m = P.car || P; this.hud.mc && this.map.drawMini(this.hud.mc, { x: m.x, z: m.z, yaw: this.cy, zoom: P.car ? 150 + Math.abs(P.car.speed) * 6 : 105, route: this.route?.pts, blips: this.blips(), wanted: this.police.stars, t: this.time }); } }
+    this.U.time.value = this.time; this.U.sunDir.value.copy(this.sky.sunDir);
+    this.r.info.reset(); if (this.paused && !this.demo && this.idleF++ % 6) return; if (this.comp) { const nb = this.inside ? 0 : this.U.night.value, sunVis = this.inside ? 0 : this.sky.sunVisibility; this.cam.updateMatrixWorld(); this.occ.setSun(this.sky.sunDir, sunVis); this.cinematic.setState({ sunWorldDir: this.sky.sunDir, sunCol: this.sky.sun.color, sunVis, wet: this.U.wet.value, night: nb, inside: !!this.inside, ssrStrength: this.q.ssr ?? .8, rayStrength: this.q.rays ?? .8 }); const dofT = (!this.inside && this.talk && !this.player.car) ? 1 : 0; this.dof = (this.dof || 0) + (dofT - (this.dof || 0)) * Math.min(1, dt * 5); this.grade.uniforms.uT.value = this.time % 7; this.grade.uniforms.uN.value = nb; this.grade.uniforms.uDof.value = this.dof; if (dofT) { const w = this.talk.person || this.player, c = this.cam.position; this.grade.uniforms.uFoc.value = Math.max(Math.hypot((w.x ?? this.player.x) - c.x, (w.z ?? this.player.z) - c.z), Math.hypot(this.player.x - c.x, this.player.z - c.z)); } this.grade.uniforms.uNear.value = this.cam.near; this.grade.uniforms.uFar.value = this.cam.far; this.grade.uniforms.uPx.value.set(1 / Math.max(1, this.r.domElement.width), 1 / Math.max(1, this.r.domElement.height)); this.bloom.strength = .012 + nb * .056; this.bloom.threshold = 1.65 - nb * .54; this.r.toneMappingExposure = this.inside ? .86 : this.sky.exposure; this.comp.render(dt); } else {
+      this.r.toneMappingExposure = this.inside ? .8 : this.sky.exposure * .80;
+      this.r.render(this.scene, this.cam);
+    } }
   idleF = 0;
   lods() { const C = this.cam.position, hi = this.set.q === 'high' ? 1.25 : this.set.q === 'med' ? 1 : .62; for (const c of this.traffic.cars) { const d = Math.hypot(c.x - C.x, c.z - C.z) / hi; if (c.dmg > .02) { setLod(c.v.group, -1); c.v.group.userData.lod = -1; } else setLod(c.v.group, c === this.player.car || d < 20 ? 0 : d < 48 ? 1 : d < 105 ? 2 : 3, [.05, .11, .24]); } for (const p of this.peds.list) setLod(p.c.group, p.dist / hi < 13 ? 0 : p.dist / hi < 34 ? 1 : 2, [.028, .06]); }
   street(dt) { this.sT = (this.sT || 0) - dt; if (this.sT > 0) return; this.sT = .6; const m = this.player.car || this.player, q = this.roads.near(m.x, m.z, e => e.n >= 0); this.hud.put('street', q && q.d < 30 && !this.talk ? this.M.names[q.e.n] : ''); }

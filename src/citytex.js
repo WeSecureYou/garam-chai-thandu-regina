@@ -6,13 +6,19 @@ import { SCAN_GLSL, scanUniforms } from './scans.js';
 
 const S = 512, C = S / 4;
 export const L = { siding: 0, brick: 1, shop: 2, apt: 3, glass: 4, metal: 5, stone: 6, snow: 7, shingle: 8, plain: 9, stucco: 10, bluglass: 11, curtain: 12, ribbon: 13, lime: 14, arch: 15 };
-
-let s = 7;
-const R = (a = 1, b = 0) => { s = (s * 16807) % 2147483647; return b + (s / 2147483647) * (a - b); };
-const cv = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c.getContext('2d', { willReadFrequently: true }); };
+let s = 7; const R = (a = 1, b = 0) => { s = (s * 16807) % 2147483647; return b + (s / 2147483647) * (a - b); };
+const cv = size => {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.scale(size / S, size / S);
+  return g;
+};
 const speck = (g, n, col, a, m = 3) => { g.fillStyle = col; for (let i = 0; i < n; i++) { g.globalAlpha = R(a); g.fillRect(R(S), R(S), R(m, 1), R(m, 1)); } g.globalAlpha = 1; };
 // col = colour, h = height (grey), m = r:emissive g:roughness
-function layer(draw) { const col = cv(), h = cv(), m = cv(); h.fillStyle = '#808080'; h.fillRect(0, 0, S, S); m.fillStyle = 'rgb(0,225,255)'; m.fillRect(0, 0, S, S); draw(col, h, m); return [col, h, m]; }
+function layer(draw) { return size => {
+  const col = cv(size), h = cv(size), m = cv(size); h.fillStyle = '#808080'; h.fillRect(0, 0, S, S); m.fillStyle = 'rgb(0,225,255)'; m.fillRect(0, 0, S, S); draw(col, h, m); return [col, h, m];
+}; }
 const each = f => { for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) f(x * C, y * C, x, y); };
 const box = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
 
@@ -297,29 +303,18 @@ const LAYERS = [
 ];
 
 export function facadeArrays(aniso) {
-  const n = LAYERS.length, A = new Uint8Array(S * S * 4 * n), M = new Uint8Array(S * S * 4 * n);
-  LAYERS.forEach(([c, h, m], k) => {
-    const cd = c.getImageData(0, 0, S, S).data, hd = h.getImageData(0, 0, S, S).data, md = m.getImageData(0, 0, S, S).data, o = k * S * S * 4;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const d = ((S - 1 - y) * S + x) * 4 + o, i = (y * S + x) * 4;
-      A[d] = cd[i]; A[d + 1] = cd[i + 1]; A[d + 2] = cd[i + 2]; A[d + 3] = md[i + 2];
-      const l = hd[(y * S + (x + S - 1) % S) * 4], r = hd[(y * S + (x + 1) % S) * 4];
-      const u = hd[(((y + S - 1) % S) * S + x) * 4], b = hd[(((y + 1) % S) * S + x) * 4];
-      M[d] = md[i]; M[d + 1] = md[i + 1];
-      M[d + 2] = Math.max(0, Math.min(255, 128 + (l - r) * .68));
-      M[d + 3] = Math.max(1, Math.min(255, 128 + (b - u) * .68));
-    }
+  const n = LAYERS.length, OS = aniso > 2 ? 1024 : 512, A = new Uint8Array(OS * OS * 4 * n), M = new Uint8Array(OS * OS * 4 * n);
+  // Rasterize linework, glass masks and relief at the target resolution, one layer at a time.
+  s = 7;
+  const grab = c => c.getImageData(0, 0, OS, OS).data;
+  LAYERS.forEach((paint, k) => {
+    const [c, h, m] = paint(OS);
+    const cd = grab(c), hd = grab(h), md = grab(m), o = k * OS * OS * 4;
+    for (let y = 0; y < OS; y++) for (let x = 0; x < OS; x++) { const d = ((OS - 1 - y) * OS + x) * 4 + o, i = (y * OS + x) * 4; A[d] = cd[i]; A[d + 1] = cd[i + 1]; A[d + 2] = cd[i + 2]; A[d + 3] = md[i + 2];
+      const l = hd[(y * OS + (x + OS - 1) % OS) * 4], r = hd[(y * OS + (x + 1) % OS) * 4], u = hd[(((y + OS - 1) % OS) * OS + x) * 4], b = hd[(((y + 1) % OS) * OS + x) * 4];
+      M[d] = md[i]; M[d + 1] = md[i + 1]; M[d + 2] = Math.max(0, Math.min(255, 128 + (l - r) * .6)); M[d + 3] = Math.max(1, Math.min(255, 128 + (b - u) * .6)); }
   });
-  const mk = (d, srgb) => {
-    const t = new THREE.DataArrayTexture(d, S, S, n);
-    t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
-    t.generateMipmaps = true; t.anisotropy = aniso;
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    t.needsUpdate = true;
-    return t;
-  };
+  const mk = (d, srgb) => { const t = new THREE.DataArrayTexture(d, OS, OS, n); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
   return { color: mk(A, true), aux: mk(M, false) };
 }
 
@@ -330,7 +325,7 @@ export function facadeMaterial(aniso, U) {
   U.uCloudT ||= { value: 0 };
   U.uTime ||= { value: 0 };
 
-  const matOpts = { vertexColors: true, roughness: 1, metalness: 0 };
+  const matOpts = { vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 1.15 };
   if (U.rooms) matOpts.defines = { ROOMS: 1 };
   const m = new THREE.MeshStandardMaterial(matOpts);
 
@@ -356,7 +351,7 @@ export function facadeMaterial(aniso, U) {
         uniform vec3 uSunDir;
         varying vec3 vT; varying float vNy; varying vec3 vWp,vWn;
         ${SCAN_GLSL}
-        vec4 gAux; vec2 gSN; vec3 gRoomEmis;
+        vec4 gAux; vec2 gSN; vec3 gRoomEmis; float grain=0.;
         float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
         float cn2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
       `)
@@ -382,6 +377,7 @@ export function facadeMaterial(aniso, U) {
             if(sc==5)d*=.85+.30*h21(floor(vWp.xz*.07));
             diffuseColor.rgb*=mix(vec3(1.),d,k*mix(.45,1.,fa));
             gSN=scN(p,sc)*k*nm*fa;
+            grain=clamp(dot(d,vec3(.3,.59,.11))-1.,-.7,.7)*k*fa;
             // rain, soot & salt streaks, darker under the eaves
             float st=texture(tSC,vec3(vec2(p.x*ts/5.,vWp.y/26.),6.)).g/uMean[6].g;
             if(abs(vNy)<.5&&li!=7)diffuseColor.rgb*=mix(1.,clamp(st,.56,1.16),.52*tC.a);
@@ -464,27 +460,27 @@ export function facadeMaterial(aniso, U) {
           }
           #endif
         }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gAux.g;')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=(lay==11.||lay==4.||lay==12.)?.38*(1.-gAux.g):0.;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=(gAux.r>.5)?clamp(gAux.g*.75,.04,.22):clamp(gAux.g-grain*.19,.13,1.);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=(lay==11.||lay==4.||lay==12.||gAux.r>.5)?.42*(1.-gAux.g):0.;')
       .replace('#include <normal_fragment_maps>', 'if(abs(vNy)<.98){vec3 upv=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);vec3 T=normalize(cross(upv,normal));vec3 Bn=cross(normal,T);vec2 nn=(gAux.ba-.502)*2.+vec2(gSN.x,gSN.y);normal=normalize(normal+T*nn.x*.95+Bn*nn.y*.95);}')
       .replace('#include <emissivemap_fragment>', `
-        vec2 cel=floor(vT.xy); float hh=h21(cel+lay*7.31); float shop=lay==2.?1.:0.;
+        vec2 cel=floor(vT.xy); float hh=h21(cel+lay*7.31); float shop=lay==2.?1.:0.; float onT=fract(hh*19.53)*.50; float nightOn=smoothstep(onT,onT+.42,uNight); // windows come on one by one at dusk
         #ifdef ROOMS
           float hasEm = length(gRoomEmis);
           if(hasEm > .001){
-            totalEmissiveRadiance += gAux.r * uNight * gRoomEmis * (.5 + fract(hh*7.7)*.65);
+            totalEmissiveRadiance += gAux.r * nightOn * gRoomEmis * (.5 + fract(hh*7.7)*.65);
           } else {
             float lit=step(1.-(shop>.5?.85:.42),hh);
             vec3 wc=mix(vec3(1.,.62,.28),vec3(.82,.89,1.),step(.78,fract(hh*17.3)));
-            totalEmissiveRadiance+=gAux.r*lit*uNight*wc*(.55+fract(hh*7.7)*.7)*(texture(tCol,tc).rgb*.85+.35)*(shop>.5?1.45:1.);
+            totalEmissiveRadiance+=gAux.r*lit*nightOn*wc*(.55+fract(hh*7.7)*.7)*(texture(tCol,tc).rgb*.85+.35)*(shop>.5?1.45:1.);
           }
         #else
           float lit=step(1.-(shop>.5?.85:.42),hh);
           vec3 wc=mix(vec3(1.,.62,.28),vec3(.82,.89,1.),step(.78,fract(hh*17.3)));
-          totalEmissiveRadiance+=gAux.r*lit*uNight*wc*(.55+fract(hh*7.7)*.7)*(texture(tCol,tc).rgb*.85+.35)*(shop>.5?1.45:1.);
+          totalEmissiveRadiance+=gAux.r*lit*nightOn*wc*(.55+fract(hh*7.7)*.7)*(texture(tCol,tc).rgb*.85+.35)*(shop>.5?1.45:1.);
         #endif
       `);
   };
-  m.customProgramCacheKey = () => 'fac3' + (U.rooms ? 'r' : 'f');
+  m.customProgramCacheKey = () => 'fac5' + (U.rooms ? 'r' : 'f');
   return m;
 }

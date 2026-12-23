@@ -6,18 +6,100 @@ const N = 10;
 const SRGB = [[166, 165, 167], [104, 104, 100], [91, 89, 85], [121, 116, 119], [106, 99, 88], [106, 83, 75], [141, 133, 111], [183, 182, 175], [87, 86, 82], [89, 88, 81]];
 const lin = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
 export const MEAN = SRGB.map(c => new THREE.Vector3(...c.map(lin)));
-const grab = async (url, S) => { const b = await createImageBitmap(await (await fetch(url)).blob(), { resizeWidth: S, resizeHeight: S, resizeQuality: 'high' }); const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); b.close(); return g.getImageData(0, 0, S, S).data; };
+async function grab(url, width, height = width) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(url);
+  const bitmap = await createImageBitmap(await response.blob(), {
+    resizeWidth: width, resizeHeight: height, resizeQuality: 'high',
+  });
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return ctx.getImageData(0, 0, width, height).data;
+}
+
+const base = import.meta.env.BASE_URL + 'scan/';
+function arrayTexture(data, size, aniso, color) {
+  const t = new THREE.DataArrayTexture(data, size, size, N);
+  t.format = color ? THREE.RGBAFormat : THREE.RGFormat;
+  if (color) t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = aniso;
+  t.needsUpdate = true;
+  t.onUpdate = () => { t.image.data = null; t.onUpdate = null; };
+  return t;
+}
+
+async function loadNormals(size, aniso) {
+  const count = size * size;
+  const data = new Uint8Array(count * 2 * N).fill(128);
+  await Promise.all(SRGB.map(async (_, k) => {
+    let pixels, yOffset;
+    if (size === 1024) {
+      // FSRCNN bake stores the two normal planes vertically in a monochrome texture.
+      pixels = await grab(base + 'high/n' + k + '.webp', size, size * 2).catch(() => null);
+      yOffset = count * 4;
+    }
+    if (!pixels) {
+      pixels = await grab(base + 'n' + k + '.webp', size).catch(() => null);
+      yOffset = 1;
+    }
+    if (!pixels) return;
+    const start = k * count * 2;
+    for (let i = 0; i < count; i++) {
+      data[start + 2 * i] = pixels[4 * i];
+      data[start + 2 * i + 1] = pixels[4 * i + yOffset];
+    }
+  }));
+  return arrayTexture(data, size, aniso, false);
+}
+
+async function loadColors(size, aniso) {
+  const stride = size * size * 4;
+  const data = new Uint8Array(stride * N);
+  await Promise.all(SRGB.map(async ([r,g,b], k) => {
+    const pixels = await grab(base + 'c' + k + '.webp', size).catch(() => null);
+    if (pixels) data.set(pixels, k * stride);
+    else for (let i = k * stride; i < (k + 1) * stride; i += 4) {
+      data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = 255;
+    }
+  }));
+  return arrayTexture(data, size, aniso, true);
+}
+
 export let scans = null;
-export async function loadScans(aniso, small) {
-  const S = small ? 512 : 1024, M = small ? 256 : 512, C = new Uint8Array(S * S * 4 * N), D = new Uint8Array(M * M * 4 * N), base = import.meta.env.BASE_URL + 'scan/';
-  C.fill(128); for (let i = 0; i < D.length; i += 4) { D[i] = D[i + 1] = 128; D[i + 2] = D[i + 3] = 255; } MEAN.forEach((_, k) => { const o = k * S * S * 4, c = SRGB[k]; for (let i = 0; i < S * S * 4; i += 4) { C[o + i] = c[0]; C[o + i + 1] = c[1]; C[o + i + 2] = c[2]; C[o + i + 3] = 255; } });
-  await Promise.all(Array.from({ length: N }, async (_, k) => { try { const [c, n] = await Promise.all([grab(`${base}c${k}.webp`, S), grab(`${base}n${k}.webp`, M)]); C.set(c, k * S * S * 4); D.set(n, k * M * M * 4); } catch { /* a flat colour stands in */ } }));
-  const mk = (d, s, srgb) => { const t = new THREE.DataArrayTexture(d, s, s, N); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t; };
-  return scans = { col: mk(C, S, true), nor: mk(D, M, false) };
+const resolution = { low: 256, med: 512, high: 1024 };
+let generation = 0;
+export async function loadScans(quality) {
+  const id = ++generation;
+  const size = resolution[quality], aniso = quality === 'low' ? 2 : 8;
+  const colorSize = quality === 'low' ? 512 : 1024;
+  const refreshColor = scans?.col.value.image.width !== colorSize;
+  if (!refreshColor && scans.nor.value.image.width === size) return;
+  const [col, nor] = await Promise.all([
+    refreshColor ? loadColors(colorSize, aniso) : null, loadNormals(size, aniso),
+  ]);
+  if (id !== generation) { col?.dispose(); nor.dispose(); return; }
+  // Share the uniforms with already compiled ground and facade materials.
+  if (!scans) scans = { col: { value: col }, nor: { value: nor } };
+  else {
+    if (col) {
+      scans.col.value.dispose();
+      scans.col.value = col;
+    }
+    scans.nor.value.dispose();
+    scans.nor.value = nor;
+  }
 }
 // GLSL shared by every shader that wears a scan
 export const SCAN_GLSL = `
   precision highp sampler2DArray; uniform sampler2DArray tSC,tSN; uniform vec3 uMean[${N}];
   vec3 scD(vec2 p,int k){return texture(tSC,vec3(p,float(k))).rgb/uMean[k];}
   vec2 scN(vec2 p,int k){return (texture(tSN,vec3(p,float(k))).rg-.502)*2.;}`;
-export const scanUniforms = sh => Object.assign(sh.uniforms, { tSC: { value: scans.col }, tSN: { value: scans.nor }, uMean: { value: MEAN } });
+export const scanUniforms = sh => Object.assign(sh.uniforms, { tSC: scans.col, tSN: scans.nor, uMean: { value: MEAN } });

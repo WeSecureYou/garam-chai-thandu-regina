@@ -80,21 +80,21 @@ function patch(mat, key, fn) {
 // ---------------------------------------------------------------- shared materials
 const bodyParams = {
   vertexColors: true,
-  envMapIntensity: HIGH_PAINT ? 1.15 : 0.9,
-  roughness: 0.3,
-  metalness: 0.35,
+  envMapIntensity: HIGH_PAINT ? 1.40 : 0.95,
+  roughness: 0.28,
+  metalness: 0.38,
 };
 if (HIGH_PAINT) {
   Object.assign(bodyParams, {
     clearcoat: 1.0,
-    clearcoatRoughness: 0.11,
-    reflectivity: 0.88,
+    clearcoatRoughness: 0.085,
+    reflectivity: 0.92,
   });
 }
 
 export const BODY_MAT = patch(
   HIGH_PAINT ? new THREE.MeshPhysicalMaterial(bodyParams) : new THREE.MeshStandardMaterial(bodyParams),
-  HIGH_PAINT ? 'veh-body-phys-v3' : 'veh-body-std-v3',
+  HIGH_PAINT ? 'veh-body-phys-v4' : 'veh-body-std-v4',
   (s) => {
     s.uniforms.uWearTex = { value: WEAR_TEX };
     s.vertexShader =
@@ -134,7 +134,7 @@ float wRust = smoothstep(0.45, 0.88, vWear.z * (0.42 + 0.95 * wNoise.b));
 float upFace = smoothstep(0.58, 0.94, vObjNorm.y);
 float wSnow = smoothstep(0.42, 0.86, upFace * vWear.y * (0.48 + 0.85 * wNoise.g));
 // Baked vertex ambient occlusion
-diffuseColor.rgb = max(vec3(0.0), mix(vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))), diffuseColor.rgb, 1.3)); diffuseColor.rgb *= vWear.w * mix(.62, 1., smoothstep(.0, .75, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)))); // deep enamel
+diffuseColor.rgb = max(vec3(0.0), mix(vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))), diffuseColor.rgb, 1.32)); diffuseColor.rgb *= vWear.w * mix(.62, 1., smoothstep(.0, .75, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)))); // deep enamel
 // Rust streaks & chipped paint (trucks, commercial rigs, plow, aged rickshaw)
 vec3 rustCol = mix(vec3(0.25, 0.105, 0.045), vec3(0.13, 0.072, 0.042), wNoise.r);
 diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, wRust * 0.72);
@@ -151,7 +151,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.90, 0.95), wSnow * 0.42);
 roughnessFactor = mix(roughnessFactor, 0.88, wRust * 0.78);
 roughnessFactor = mix(roughnessFactor, 0.90, wSalt * 0.82);
 roughnessFactor = mix(roughnessFactor, 0.92, wSnow * 0.7);
-roughnessFactor = clamp(roughnessFactor, 0.08, 0.98);`
+roughnessFactor = clamp(roughnessFactor, 0.07, 0.98);`
         )
         .replace(
           '#include <metalnessmap_fragment>',
@@ -163,9 +163,13 @@ metalnessFactor *= (1.0 - wSalt * 0.88) * (1.0 - wRust * 0.82) * (1.0 - wSnow * 
       s.fragmentShader = s.fragmentShader.replace(
         '#include <lights_physical_fragment>',
         `#include <lights_physical_fragment>
-material.clearcoat = saturate(vRm.z * (1.0 - wSalt * 0.92 - wSnow * 0.88 - wRust * 0.95));
-material.clearcoatRoughness = max(mix(0.10, 0.55, max(wSalt, wRust * 0.6)), 0.045) + geometryRoughness;
-material.clearcoatRoughness = min(material.clearcoatRoughness, 1.0);`
+float cleanCoat = saturate(vRm.z * (1.0 - wSalt * 0.92 - wSnow * 0.88 - wRust * 0.95));
+float flake = fract(sin(dot(floor(vObjPos * 190.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+float metFlake = smoothstep(0.22, 0.6, vRm.y) * step(0.55, flake) * cleanCoat;
+material.clearcoat = cleanCoat;
+material.clearcoatRoughness = max(mix(0.075, 0.55, max(wSalt, wRust * 0.6)), 0.04) + geometryRoughness;
+material.clearcoatRoughness = min(material.clearcoatRoughness, 1.0);
+material.specularColor = mix(material.specularColor, material.specularColor * 1.18, metFlake * 0.5);`
       );
     }
   }
@@ -175,14 +179,14 @@ const glassParams = {
   vertexColors: true,
   transparent: true,
   depthWrite: false,
-  roughness: 0.06,
-  metalness: HIGH_PAINT ? 0.08 : 0.26,
+  roughness: 0.04,
+  metalness: HIGH_PAINT ? 0.12 : 0.28,
   side: THREE.DoubleSide,
   forceSinglePass: true,
-  envMapIntensity: HIGH_PAINT ? 1.15 : 1.0,
+  envMapIntensity: HIGH_PAINT ? 1.45 : 1.05,
 };
 if (HIGH_PAINT) {
-  Object.assign(glassParams, { ior: 1.5, reflectivity: 0.72, clearcoat: 0.45, clearcoatRoughness: 0.05 });
+  Object.assign(glassParams, { ior: 1.52, reflectivity: 0.92, clearcoat: 0.72, clearcoatRoughness: 0.03 });
 }
 export const GLASS_MAT = HIGH_PAINT
   ? new THREE.MeshPhysicalMaterial(glassParams)

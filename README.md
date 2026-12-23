@@ -33,6 +33,21 @@ npm run dev
 
 `npm run build` writes a static site to `dist/`. `npm run map` rebuilds the map data.
 
+### Winter lighting
+
+Choose **Settings → Time of day** to compare the same street at four times. The game clock continues from your choice. Use **Admin → World → Freeze the clock** to hold it there.
+
+| Lighting | In-game time | Local preview |
+| --- | --- | --- |
+| Day | 11:30 | [Day](http://127.0.0.1:5173/?q=high&time=day) |
+| Afternoon | 16:00 | [Afternoon](http://127.0.0.1:5173/?q=high&time=afternoon) |
+| Evening | 17:30 | [Evening](http://127.0.0.1:5173/?q=high&time=evening) |
+| Night | 22:00 | [Night](http://127.0.0.1:5173/?q=high&time=night) |
+
+The links assume Vite is listening on 127.0.0.1 port 5173. Omit `q=high` for automatic quality on a fresh profile. Each fresh load picks a new starting stall.
+
+High uses 1024² normal maps baked from the Poly Haven scans with [FSRCNN ×2](https://github.com/Saafke/FSRCNN_Tensorflow) (Apache-2.0). Medium and Low use 512² and 256² normals. The game loads the finished textures locally. To rebuild the optional High set, install NumPy and opencv-contrib-python and run `python tools/bake_normals.py`. The script downloads pinned model weights and checks their SHA-256 digest. Run `node --test tools/daylight.test.mjs` to check the clock and sky shader integration.
+
 ## Credits
 
 - Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL)
