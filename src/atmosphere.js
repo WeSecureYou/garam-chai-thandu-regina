@@ -5,7 +5,7 @@ import { Sky as DaySky } from 'three/addons/objects/Sky.js';
 // integration and self-shadowing. Add winter twilight *behind* that cloud deck.
 const winter = `
   uniform vec3 uHorizon, uMoon;
-  uniform float uGold, uDusk, uDark, uIce, uOvercast;
+  uniform float uGold, uDusk, uDark, uIce, uOvercast, uRain;
 
   vec3 prairieSky(vec3 d, vec3 sun, vec3 daylight, vec3 disc) {
     float y = max(d.y, 0.);
@@ -60,7 +60,7 @@ export function createAtmosphere(sun, moon, horizon) {
   Object.assign(m.uniforms, {
     sunPosition: { value: sun }, uMoon: { value: moon }, uHorizon: { value: horizon },
     uGold: { value: 0 }, uDusk: { value: 0 }, uDark: { value: 0 },
-    uOvercast: { value: 0 }, uIce: { value: 0 },
+    uOvercast: { value: 0 }, uIce: { value: 0 }, uRain: { value: 0 },
   });
   // Center on each camera, including the six offscreen reflection cameras.
   m.vertexShader = m.vertexShader.replace('vWorldPosition = worldPosition.xyz;',
@@ -76,6 +76,7 @@ export function createAtmosphere(sun, moon, horizon) {
       // Moonlight and the city's reflected light keep the cloud base visible after sunset.
       vec3 nightCloud = mix(uHorizon, vec3(.021, .028, .054), hEff);
       aerialCloud += nightCloud * uDark + vec3(.20,.071,.045) * uDusk * heightBounce;
+      aerialCloud = mix(aerialCloud, uHorizon * (.55 + .75 * hEff), uRain * .85);
       texColor = mix(texColor, aerialCloud, alpha);
     `);
   return dome;

@@ -158,7 +158,7 @@ const BUILD = {
   },
 };
 const LENS = { loco: 20, hopper: 18, box: 17, tank: 16, well: 19, can: 12.2, wap: 19.4, coach: 22.4 };
-const GLB = { loco: 'loco', tank: 'tank', coach: 'coach' };
+const GLB = { loco: 'loco', coach: 'coach' };
 
 export class Rail {
   constructor(G) {
@@ -181,6 +181,8 @@ export class Rail {
     this.grid = new Map(); const o = {};
     this.lines.forEach(L => { for (let s = 0; s < L.len; s += 4) { at(L, s + 2, o); const k = Math.floor(o.x / CELL) + ',' + Math.floor(o.z / CELL); (this.grid.get(k) || this.grid.set(k, []).get(k)).push([L, s]); } });
   }
+  // the paved part of a crossing hides the sleepers under it
+  onRoad(x, z) { for (const c of this.crossings || []) { const dx = x - c.x, dz = z - c.z; if (Math.abs(dx) > 60 || Math.abs(dz) > 60) continue; const a = dx * c.dx + dz * c.dz; if (Math.abs(dx * c.dz - dz * c.dx) < c.w / 2 + .9 && a > c.t0 - 4 && a < c.t1 + 4) return true; } return false; }
   buildCell(list) {
     const group = new THREE.Group(), sl = [], bal = [], col = [], rails = [], o = {}, p = {};
     const quad = (v, a, b, c, d) => v.push(...a, ...b, ...c, ...a, ...c, ...d);
@@ -190,7 +192,7 @@ export class Rail {
       // ballast shoulder, crown, shoulder
       for (const [u0, y0, u1, y1, shade] of [[2.3, .01, 1.55, .09, .8], [1.55, .09, -1.55, .09, 1], [-1.55, .09, -2.3, .01, .8]]) { quad(bal, P(u0, y0), P(u1, y1), P(u1, y1, 1), P(u0, y0, 1)); for (let i = 0; i < 6; i++) col.push(.17 * shade, .15 * shade, .135 * shade); }
       for (const u of [-GAUGE, GAUGE]) { quad(rails, P(u + .04, RAIL), P(u - .04, RAIL), P(u - .04, RAIL, 1), P(u + .04, RAIL, 1)); quad(rails, P(u + .04, .1), P(u + .04, RAIL), P(u + .04, RAIL, 1), P(u + .04, .1, 1)); quad(rails, P(u - .04, RAIL), P(u - .04, .1), P(u - .04, .1, 1), P(u - .04, RAIL, 1)); }
-      for (let d = .33; d < e - s; d += LEAN ? .8 : .65) { at(L, s + d, o); sl.push(o.x, o.z, Math.atan2(o.dx, o.dz)); }
+      for (let d = .33; d < e - s; d += LEAN ? .8 : .65) { at(L, s + d, o); if (!this.onRoad(o.x, o.z)) sl.push(o.x, o.z, Math.atan2(o.dx, o.dz)); }
       at(L, s, o);
     }
     const geo = (v, c) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); if (c) g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); return g; };
@@ -228,7 +230,7 @@ export class Rail {
           const t = ((bx - ax) * sz - (bz - az) * sx) / d, u = ((bx - ax) * rz - (bz - az) * rx) / d; if (t < 0 || t >= 1 || u < 0 || u >= 1) continue;
           const sl = Math.hypot(sx, sz); if (Math.abs(d) / (l * sl) < .35) continue; seen.add(id);
           const x = ax + rx * t, z = az + rz * t, s = L.cum[j - 1] + u * sl;
-          let c = out.find(c => Math.hypot(c.x - x, c.z - z) < 45 && (c.n === e.n || Math.hypot(c.x - x, c.z - z) < 12) && Math.abs(c.dx * rx / l + c.dz * rz / l) > .8);
+          let c = out.find(c => Math.hypot(c.x - x, c.z - z) < 45 && (c.n === e.n || Math.hypot(c.x - x, c.z - z) < 12) && Math.abs(c.dx * rx / l + c.dz * rz / l) > .8 && Math.abs((x - c.x) * c.dz - (z - c.z) * c.dx) < 7);
           if (!c) out.push(c = { x, z, dx: rx / l, dz: rz / l, w: e.w, c: e.c, n: e.n, tracks: [], t0: 0, t1: 0, shut: false, gate: 0, mesh: null });
           if (c.tracks.some(q => q.L === L && Math.abs(q.s - s) < 3)) continue;
           c.tracks.push({ L, s }); c.w = Math.max(c.w, e.w); c.c = Math.min(c.c, e.c); const along = (x - c.x) * c.dx + (z - c.z) * c.dz; c.t0 = Math.min(c.t0, along); c.t1 = Math.max(c.t1, along);
@@ -246,7 +248,11 @@ export class Rail {
     const g = new THREE.Group(), l = [], gates = [], lamps = [[], []]; const hw = c.w / 2;
     // local frame: +z runs along the road, x across it
     g.position.set(c.x, 0, c.z); g.rotation.y = Math.atan2(c.dx, c.dz);
-    for (const t of c.tracks) { const q = at(t.L, t.s, A), a = (q.x - c.x) * c.dx + (q.z - c.z) * c.dz; box(l, c.w + .6, .04, .5, 0, .145, a, '#3b3936'); for (const s of [-1, 1]) box(l, c.w + .6, .04, .55, 0, .145, a + s * 1.25, '#6a4f34'); box(l, c.w + .6, .04, .9, 0, .14, a, '#2b2a28'); }
+    for (const t of c.tracks) { // panels lie along each track, whatever its angle to the road
+      const q = at(t.L, t.s, A), dx = q.x - c.x, dz = q.z - c.z, a = dx * c.dx + dz * c.dz, u = dx * c.dz - dz * c.dx, al = q.dx * c.dx + q.dz * c.dz, ac = q.dx * c.dz - q.dz * c.dx, r = Math.atan2(-al, ac), sn = Math.max(.35, Math.abs(ac)), len = (c.w + .6) / sn;
+      const slab = (w, h, off, y, col) => { const m = []; box(m, len, h, w, 0, y, off, col); for (const g2 of m) { g2.rotateY(r); g2.translate(u, 0, a); l.push(g2); } };
+      slab(4.7, .1, 0, .06, '#3f4143'); slab(1.28, .05, 0, .135, '#55514b'); for (const s of [-1, 1]) slab(.62, .05, s * 1.13, .135, '#55514b');
+    }
     for (const way of [1, -1]) { // traffic heading way*z, keeping right
       const stop = way > 0 ? c.t0 - 4.6 : c.t1 + 4.6, side = -way, px = side * (hw + .9), pz = way > 0 ? c.t0 - 3.4 : c.t1 + 3.4;
       box(l, hw - .3, .02, .4, side * hw / 2, .025, stop, '#e8e8e2');

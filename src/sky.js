@@ -375,11 +375,11 @@ export class Sky {
     const hor = this.horizon.set('#20304b').lerp(C('#bfdcf6'), day)
       .lerp(C('#f7a065'), gold * .78).lerp(C('#a76978'), twilight * .56)
       .lerp(C('#3c4355').lerp(C('#c3cdd6'), day), overcast * .93)
-      .lerp(C('#3a2a22').lerp(C('#d9ab78'), day), w.haze * .8).lerp(C('#dfe6ff'), this.flash * .35);
+      .lerp(C('#3a2a22').lerp(C('#d9ab78'), day), w.haze * .8).lerp(C('#66737f').multiplyScalar(.12 + .88 * day), w.rain * .62).lerp(C('#dfe6ff'), this.flash * .35);
     u.uGold.value = gold;
     u.uDusk.value = twilight;
     u.uDark.value = night;
-    u.uOvercast.value = overcast;
+    u.uOvercast.value = overcast; u.uRain.value = w.rain;
     u.uIce.value = day * (1 - overcast) * ss(-28, -36, w.temp - 4);
     // Integrate cloud drift so wind changes do not shift the whole sky at once.
     u.time.value += dt * (.8 + w.wind * .8);
@@ -399,7 +399,7 @@ export class Sky {
     const clouds = 1 - overcast * .86 - w.cloud * .11 * (.5 + .5 * Math.sin(u.time.value * .09));
     this.sun.intensity = (sun * 1.16 + moon) * clouds;
     this.sunVisibility = ss(-.01, .06, y) * clouds * (1 - w.cloud * .48);
-    this.exposure = .92 + .21 * gold + .28 * twilight + .33 * night + .15 * overcast;
+    this.exposure = .92 + .21 * gold + .28 * twilight + .33 * night + .15 * overcast - .24 * w.rain * day;
 
     const px = this.range * 2 / this.sun.shadow.mapSize.x * 4;
     const fx = Math.round(focus.x / px) * px;
@@ -413,7 +413,7 @@ export class Sky {
     this.groundEnvU.uGr.value.set(SEASONS[this.season].bounce).multiplyScalar(.42);
     this.hemi.groundColor.set('#555f7c').lerp(C(SEASONS[this.season].bounce).multiplyScalar(mix(.62, 1, sno)), day)
       .lerp(C('#ffceab'), gold * .55).multiplyScalar(.77);
-    this.hemi.intensity = .57 + .52 * day + .65 * overcast * day + .12 * twilight + this.flash * 2.2;
+    this.hemi.intensity = .57 + .52 * day + .65 * overcast * day * (1 - w.rain * .55) + .12 * twilight + this.flash * 2.2;
 
     this.wOff.set(1.2 + w.wind * 9, w.wind * 4);
     this.su.uW.value.copy(this.wOff);

@@ -67,7 +67,7 @@ async function build(name, mid) {
 }
 // Where the bodywork is at the lamp corners, found by looking at the shape itself
 function spots(t) {
-  const half = t.box.max.x, H = t.box.max.y, o = {}; const find = (k, front) => { const b = new THREE.Box3(); for (const p of t.body) if (p.k === k) { const P = p.g.attributes.position; for (let i = 0; i < P.count; i++) if ((P.getZ(i) > 0) === front && P.getX(i) > half * .25) b.expandByPoint(v3.fromBufferAttribute(P, i)); } return b.isEmpty() ? null : b.getCenter(new THREE.Vector3()); };
+  const half = t.box.max.x, H = t.box.max.y, o = {}; const find = (k, front) => { const b = new THREE.Box3(); for (const p of t.body) if (p.k === k) { const P = p.g.attributes.position; for (let i = 0; i < P.count; i++) if ((P.getZ(i) > 0) === front && P.getX(i) > half * .25) b.expandByPoint(v3.fromBufferAttribute(P, i)); } if (b.isEmpty()) return null; const c = b.getCenter(new THREE.Vector3()); c.z = front ? b.max.z - .06 : b.min.z + .06; return c; };
   const skin = (x, y, front) => { let z = null; for (const p of t.body) { const P = p.g.attributes.position; for (let i = 0; i < P.count; i++) if (Math.abs(P.getX(i) - x) < .13 && Math.abs(P.getY(i) - y) < .11) { const q = P.getZ(i); if (z === null || (front ? q > z : q < z)) z = q; } } return z ?? (front ? t.box.max.z : t.box.min.z); };
   o.head = find('head', true); o.tail = find('tail', false); o.skin = skin; o.half = half; o.H = H; return o;
 }
@@ -83,7 +83,7 @@ const quad = new THREE.PlaneGeometry(1, 1), bar = new THREE.BoxGeometry(1, 1, 1)
 // The real body of one vehicle. show(level): 0 full, 1 mid, 2+ far. Returns null when this vehicle has none.
 export function realCar(id, { col, seed, host, onReady, deform }) {
   const R = REAL[id]; if (!R) return null; const name = R.f[seed % R.f.length], root = new THREE.Group(), police = !!R.police; root.name = 'real'; host.add(root);
-  const S = { root, name, level: -1, on: false, wheels: [] }; let cur = null, held = null, steer = 0, turn = 0, dmg = 0, made = [], gone = false, want = 0, lamps = null;
+  const S = { root, name, level: -1, on: false, wheels: [] }; let cur = null, held = null, steer = 0, turn = 0, dmg = 0, made = [], shown = null, gone = false, want = 0, lamps = null;
   const mats = { head: new THREE.MeshStandardMaterial({ color: '#dfe6ea', emissive: '#fff3da', emissiveIntensity: 0, roughness: .15, metalness: .3 }), tail: new THREE.MeshStandardMaterial({ color: '#6d0a0a', emissive: '#ff1a10', emissiveIntensity: 0, roughness: .25 }) };
   const mat = p => p.m || (p.k === 'paint' ? paint(police ? 0xf2f4f6 : col, police) : p.k === 'glass' ? glass : p.k === 'chrome' ? chrome : mats[p.k] || trim);
   const add = (p, to, body) => { const m = new THREE.Mesh(p.g, mat(p)); m.userData.real = 1; m.userData.k = p.k; m.castShadow = p.k !== 'glass'; m.receiveShadow = true; if (p.k === 'glass') m.renderOrder = 2; to.add(m); if (body) made.push({ m, base: p.g }); return m; };
@@ -91,7 +91,7 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
   const lights = t => { // lamps that glow, blinkers and the police bar
     const s = t.spots, L = {}, spr = (c, k) => { const m = new THREE.MeshBasicMaterial({ map: halo(), color: c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }); L[k] = m; return m; };
     const put = (m, x, y, z, w, h, front) => { const q = new THREE.Mesh(quad, m); q.userData.real = 1; q.position.set(x, y, z + (front ? .06 : -.06)); if (!front) q.rotation.y = Math.PI; q.scale.set(w, h, 1); q.renderOrder = 4; root.add(q); };
-    const h = R.head || [s.head?.x ?? s.half * .7, s.head?.y ?? s.H * .46], b = R.tail || [s.tail?.x ?? s.half * .72, s.tail?.y ?? s.H * .56], hz = s.skin(h[0], h[1], true), bz = s.skin(b[0], b[1], false); const mh = spr('#fff1d6', 'head'), mt = spr('#ff2015', 'tail'), ml = spr('#ff9a1a', 'l'), mr = spr('#ff9a1a', 'r');
+    const h = R.head || [s.head?.x ?? s.half * .7, s.head?.y ?? s.H * .46], b = R.tail || [s.tail?.x ?? s.half * .72, s.tail?.y ?? s.H * .56], hz = R.head || !s.head ? s.skin(h[0], h[1], true) : s.head.z, bz = R.tail || !s.tail ? s.skin(b[0], b[1], false) : s.tail.z; const mh = spr('#fff1d6', 'head'), mt = spr('#ff2015', 'tail'), ml = spr('#ff9a1a', 'l'), mr = spr('#ff9a1a', 'r');
     for (const x of [-1, 1]) { put(mh, x * h[0], h[1], hz, .62, .5, true); put(mt, x * b[0], b[1], bz, .5, .36, false); const m = x > 0 ? ml : mr; put(m, x * Math.min(s.half * .86, h[0] + .14), h[1] - .06, hz - .06, .26, .2, true); put(m, x * Math.min(s.half * .86, b[0] + .1), b[1] - .02, bz, .26, .2, false); }
     if (police) { const y = t.box.max.y + .07; for (const [x, c, k] of [[-.32, '#ff1a22', 'a'], [.32, '#1f55ff', 'b']]) { const m = L[k] = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0, roughness: .2 }), q = new THREE.Mesh(bar, m); q.userData.real = 1; q.scale.set(.56, .13, .26); q.position.set(x, y, -.15); root.add(q); } }
     return L;
@@ -110,7 +110,7 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
   S.spin = d => { turn += d; for (const w of S.wheels) w.s.rotation.x = (w.s.rotation.x + d / w.h.r) % 6.2832; };
   let state = {}; S.set = s => { state = s; S.update(); };
   S.update = () => { const t = performance.now() / 1000, bl = t * 2.6 % 2 < 1.2, i = state.indicator || 0; mats.head.emissiveIntensity = state.head ? 2.4 : 0; mats.tail.emissiveIntensity = state.brake ? 3 : state.head ? .9 : .05; if (!lamps) return; lamps.head.opacity = state.head ? .85 : 0; lamps.tail.opacity = state.brake ? .9 : state.head ? .4 : 0; lamps.l.opacity = bl && (i === -1 || i === 2) ? .95 : 0; lamps.r.opacity = bl && (i === 1 || i === 2) ? .95 : 0; if (lamps.a) { const f = t * 8 % 8, on = a => state.beacon ? a && Math.floor(f) % 2 === 0 ? 5 : .5 : .05; lamps.a.emissiveIntensity = on(f < 4); lamps.b.emissiveIntensity = on(f >= 4); } };
-  S.damage = d => { dmg = d; for (const q of made) { if (q.m.geometry !== q.base) q.m.geometry.dispose(); q.m.geometry = d ? deform(q.base, d) : q.base; } };
+  S.damage = d => { if (d && made.length && shown === made && Math.abs(d - dmg) < .04) return; dmg = d; shown = made; for (const q of made) { if (q.m.geometry !== q.base) q.m.geometry.dispose(); q.m.geometry = q.base; if (d > .02) { q.m.geometry = deform(q.base, d * 1.9); if (d > .12 && q.m.userData.k !== 'glass') q.m.geometry.computeVertexNormals(); } } };
   S.dispose = () => { gone = true; clear(); for (const m of Object.values(mats)) m.dispose(); if (lamps) for (const m of Object.values(lamps)) m.dispose(); root.removeFromParent(); };
   return S;
 }
