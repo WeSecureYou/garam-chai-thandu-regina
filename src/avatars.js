@@ -15,9 +15,22 @@ const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t *
 
 /* ----------------------------------------------------------- caching */
 const loader = new GLTFLoader();
-// Dark hair and wool should not mirror the sky: fade the specular out where the surface is dark.
-const matte = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-{ float k = mix(.12, 1., smoothstep(.02, .16, dot(diffuseColor.rgb, vec3(.3, .59, .11)))); material.specularColor *= k; material.specularColorBlended *= k; }`); };
+// Dark hair and wool should not mirror the sky; add warm skin SSS wrap and winter cloth rim sheen.
+const matte = (sh) => {
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+{ float k = mix(.12, 1., smoothstep(.02, .16, dot(diffuseColor.rgb, vec3(.3, .59, .11)))); material.specularColor *= k; material.specularColorBlended *= k; }`)
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+{ float luma = dot(diffuseColor.rgb, vec3(.3, .59, .11));
+  float skin = smoothstep(.02, .12, diffuseColor.r - diffuseColor.b) * smoothstep(.005, .065, diffuseColor.r - diffuseColor.g) * smoothstep(.06, .26, luma);
+  float nv = saturate(dot(geometryNormal, geometryViewDir));
+  float rim = pow(1.0 - nv, 2.6);
+  reflectedLight.directDiffuse += vec3(.44, .15, .08) * skin * (.12 + rim * .28) * luma;
+  reflectedLight.indirectDiffuse += vec3(.22, .08, .04) * skin * luma;
+  float cloth = (1.0 - skin) * smoothstep(.62, .92, material.roughness) * smoothstep(.04, .22, luma);
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * cloth * pow(1.0 - nv, 3.2) * .26;
+}`);
+};
 let manifestP = null;
 let animsP = null;
 const avatarCache = new Map(); // id -> Promise<{ scene, meta }>
@@ -59,7 +72,7 @@ function loadAvatar(id) {
           const mats = Array.isArray(o.material) ? o.material : [o.material];
           for (const m of mats) {
             if (!m) continue;
-            m.onBeforeCompile = matte; m.customProgramCacheKey = () => 'matte';
+            m.onBeforeCompile = matte; m.customProgramCacheKey = () => 'matte2';
             if (m.name?.includes('hair')) {
               m.alphaTest = 0.34;
               m.transparent = false;
@@ -70,8 +83,8 @@ function loadAvatar(id) {
             } else {
               m.roughness = 1.0; // multiplied by packed metallicRoughnessTexture (skin ~0.58, cloth ~0.88)
               m.metalness = 0;
-              m.envMapIntensity = 0.5;
-              if (m.normalMap) m.normalScale?.set(0.85, 0.85);
+              m.envMapIntensity = 0.62;
+              if (m.normalMap) m.normalScale?.set(1.0, 1.0);
             }
           }
         });

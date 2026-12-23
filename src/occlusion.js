@@ -1,23 +1,167 @@
-// Screen-space contact shadows from depth alone: half resolution, blurred along edges, multiplied over the frame.
+// Screen-space GTAO + sun contact shadows: half resolution, edge-aware bilateral blur, cool shadow bounce.
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+
 const VS = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const DEPTH = 'uniform highp sampler2D tD;uniform float n,f;uniform vec2 px,pj;float Z(vec2 u){float d=texture2D(tD,u).r;return n*f/(f-d*(f-n));}vec3 P(vec2 u){float z=Z(u);return vec3((u*2.-1.)*pj*z,z);}';
+
 export class Occlusion extends Pass {
-  constructor(cam, taps = 10) {
-    super(); this.cam = cam; const u = () => ({ tD: { value: null }, tA: { value: null }, tC: { value: null }, n: { value: .1 }, f: { value: 1 }, px: { value: new THREE.Vector2() }, pj: { value: new THREE.Vector2() }, dir: { value: new THREE.Vector2() } }); const m = (fs, D) => new THREE.ShaderMaterial({ uniforms: u(), vertexShader: VS, fragmentShader: fs, defines: D, depthTest: false, depthWrite: false, toneMapped: false });
-    this.ao = m(`varying vec2 v;${DEPTH}
-      void main(){ vec3 p=P(v); if(p.z>150.){gl_FragColor=vec4(1.);return;} vec3 a=P(v+vec2(px.x,0.))-p,b=p-P(v-vec2(px.x,0.)),c=P(v+vec2(0.,px.y))-p,d=p-P(v-vec2(0.,px.y)); vec3 N=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(d.z)?c:d)); if(N.z>0.)N=-N;
-        float ph=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2831,o=0.; for(int i=0;i<TAPS;i++){float t=(float(i)+.5)/float(TAPS),R=mix(.12,1.5,t*t),an=ph+float(i)*2.39996; vec2 q=v+vec2(cos(an),sin(an))*R/(pj*p.z*2.); vec3 w=P(q)-p; float l2=dot(w,w); o+=max(0.,dot(w,N)-.02-.0015*p.z)/(l2+.06)*step(l2,R*R*3.)*(.35+R*.65); }
-        float k=clamp(1.-o*1.25/float(TAPS)*2.,0.,1.); gl_FragColor=vec4(mix(k,1.,smoothstep(90.,150.,p.z)));}`, { TAPS: taps });
-    this.bl = m(`varying vec2 v;uniform sampler2D tA;uniform vec2 dir;${DEPTH} void main(){float z=Z(v),s=0.,w=0.;for(int i=-3;i<=3;i++){vec2 u=v+dir*float(i);float k=exp(-float(i*i)*.12)*exp(-abs(Z(u)-z)*6./(.4+z*.06));s+=texture2D(tA,u).r*k;w+=k;}gl_FragColor=vec4(s/w);}`);
-    this.mx = m('varying vec2 v;uniform sampler2D tC,tA;void main(){vec4 c=texture2D(tC,v);float a=texture2D(tA,v).r;float l=dot(c.rgb,vec3(.3,.59,.11));gl_FragColor=vec4(c.rgb*mix(vec3(1.),mix(vec3(.10,.13,.20),vec3(1.),a),.9-.35*smoothstep(1.2,3.,l)),c.a);}');
-    const T = () => new THREE.WebGLRenderTarget(4, 4, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthBuffer: false }); this.a = T(); this.b = T(); this.q = new FullScreenQuad();
+  constructor(cam, taps = 12) {
+    super();
+    this.cam = cam;
+    this.sunView = new THREE.Vector3(0, 1, 0);
+    this.sunVis = 1;
+
+    const u = () => ({
+      tD: { value: null },
+      tA: { value: null },
+      tC: { value: null },
+      n: { value: .1 },
+      f: { value: 1 },
+      px: { value: new THREE.Vector2() },
+      pj: { value: new THREE.Vector2() },
+      dir: { value: new THREE.Vector2() },
+      uSunV: { value: this.sunView },
+      uSunVis: { value: 1 },
+    });
+
+    const m = (fs, D) => new THREE.ShaderMaterial({
+      uniforms: u(),
+      vertexShader: VS,
+      fragmentShader: fs,
+      ...(D ? { defines: D } : {}),
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+    });
+
+    this.ao = m(`varying vec2 v; uniform vec3 uSunV; uniform float uSunVis; ${DEPTH}
+      void main(){
+        vec3 p = P(v);
+        if(p.z > 165.){ gl_FragColor = vec4(1., 1., 0., 1.); return; }
+        vec3 a = P(v + vec2(px.x, 0.)) - p, b = p - P(v - vec2(px.x, 0.));
+        vec3 c = P(v + vec2(0., px.y)) - p, d = p - P(v - vec2(0., px.y));
+        vec3 N = normalize(cross(abs(a.z) < abs(b.z) ? a : b, abs(c.z) < abs(d.z) ? c : d));
+        if(N.z > 0.) N = -N;
+
+        // Interleaved gradient noise for jittering taps cleanly
+        float ph = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+        float an0 = ph * 6.283185;
+        float o = 0.;
+        for(int i = 0; i < TAPS; i++){
+          float t = (float(i) + .5) / float(TAPS);
+          float R = mix(.14, 1.85, t * t);
+          float an = an0 + float(i) * 2.399963;
+          vec2 q = v + vec2(cos(an), sin(an)) * R / (pj * p.z * 2.);
+          vec3 w = P(q) - p;
+          float l2 = dot(w, w);
+          float fall = 1. - smoothstep(R * R * .85, R * R * 3.4, l2);
+          float nd = max(0., dot(w, N) - .018 - .0012 * p.z);
+          o += nd / (l2 + .055) * fall * (.4 + R * .6);
+        }
+        float ao = clamp(1. - o * 2.45 / float(TAPS), 0., 1.);
+        ao = mix(ao, 1., smoothstep(95., 165., p.z));
+
+        // Screen-space sun contact shadow raymarch (tight, millimeter-accurate wheel/foot/curb grounding)
+        float cs = 1.;
+        if(uSunVis > .02 && p.z < 75.){
+          float maxLen = mix(.65, 1.15, clamp(p.z / 40., 0., 1.));
+          float hit = 0.;
+          for(int i = 0; i < 6; i++){
+            float st = (float(i) + .25 + ph * .75) / 6.0 * maxLen;
+            vec3 rp = p + uSunV * st;
+            if(rp.z <= .15) break;
+            vec2 ruv = (rp.xy / (pj * rp.z)) * .5 + .5;
+            if(ruv.x < 0. || ruv.x > 1. || ruv.y < 0. || ruv.y > 1.) break;
+            float dz = rp.z - Z(ruv);
+            float bias = .018 + .0018 * rp.z;
+            float thick = .22 + .012 * rp.z;
+            if(dz > bias && dz < thick){
+              hit = max(hit, 1. - float(i) / 6.5);
+            }
+          }
+          cs = 1. - hit * uSunVis * (1. - smoothstep(45., 75., p.z));
+        }
+
+        gl_FragColor = vec4(ao, cs, 0., 1.);
+      }`, { TAPS: taps });
+
+    this.bl = m(`varying vec2 v; uniform sampler2D tA; uniform vec2 dir; ${DEPTH}
+      void main(){
+        float z = Z(v), w = 0.;
+        vec2 s = vec2(0.);
+        for(int i = -3; i <= 3; i++){
+          vec2 u = v + dir * float(i);
+          float k = exp(-float(i * i) * .15) * exp(-abs(Z(u) - z) * 7. / (.35 + z * .05));
+          s += texture2D(tA, u).rg * k;
+          w += k;
+        }
+        gl_FragColor = vec4(s / max(w, 1e-4), 0., 1.);
+      }`);
+
+    this.mx = m(`varying vec2 v; uniform sampler2D tC, tA; uniform float uSunVis;
+      void main(){
+        vec4 c = texture2D(tC, v);
+        vec2 oc = texture2D(tA, v).rg;
+        float ao = oc.r;
+        float cs = mix(1., oc.g, .56 * uSunVis);
+        float l = dot(c.rgb, vec3(.3, .59, .11));
+        vec3 aoTint = mix(vec3(.11, .15, .23), vec3(1.), ao);
+        float strength = .92 - .36 * smoothstep(1.2, 3.2, l);
+        vec3 res = c.rgb * mix(vec3(1.), aoTint, strength) * cs;
+        gl_FragColor = vec4(res, c.a);
+      }`);
+
+    const T = () => new THREE.WebGLRenderTarget(4, 4, { format: THREE.RGBAFormat, type: THREE.UnsignedByteType, depthBuffer: false });
+    this.a = T();
+    this.b = T();
+    this.q = new FullScreenQuad();
   }
-  setSize(w, h) { this.w = Math.max(2, w >> 1); this.h = Math.max(2, h >> 1); this.a.setSize(this.w, this.h); this.b.setSize(this.w, this.h); }
+
+  setSun(sunWorldDir, vis) {
+    this.sunVis = vis;
+    if (vis > 0.01) {
+      const v = V0.copy(sunWorldDir).transformDirection(this.cam.matrixWorldInverse);
+      this.sunView.set(v.x, v.y, -v.z).normalize();
+    }
+  }
+
+  setSize(w, h) {
+    this.w = Math.max(2, w >> 1);
+    this.h = Math.max(2, h >> 1);
+    this.a.setSize(this.w, this.h);
+    this.b.setSize(this.w, this.h);
+  }
+
   render(r, out, inp) {
-    const c = this.cam, d = inp.depthTexture, th = Math.tan(c.fov * Math.PI / 360); for (const m of [this.ao, this.bl]) { const u = m.uniforms; u.tD.value = d; u.n.value = c.near; u.f.value = c.far; u.px.value.set(1 / this.w, 1 / this.h); u.pj.value.set(th * c.aspect, th); }
-    const go = (m, t) => { this.q.material = m; r.setRenderTarget(t); this.q.render(r); }; go(this.ao, this.a); this.bl.uniforms.tA.value = this.a.texture; this.bl.uniforms.dir.value.set(1 / this.w, 0); go(this.bl, this.b); this.bl.uniforms.tA.value = this.b.texture; this.bl.uniforms.dir.value.set(0, 1 / this.h); go(this.bl, this.a); this.mx.uniforms.tC.value = inp.texture; this.mx.uniforms.tA.value = this.a.texture; go(this.mx, this.renderToScreen ? null : out);
+    const c = this.cam, d = inp.depthTexture, th = Math.tan(c.fov * Math.PI / 360);
+    for (const m of [this.ao, this.bl]) {
+      const u = m.uniforms;
+      u.tD.value = d;
+      u.n.value = c.near;
+      u.f.value = c.far;
+      u.px.value.set(1 / this.w, 1 / this.h);
+      u.pj.value.set(th * c.aspect, th);
+    }
+    this.ao.uniforms.uSunVis.value = this.sunVis;
+    this.mx.uniforms.uSunVis.value = this.sunVis;
+
+    const go = (m, t) => { this.q.material = m; r.setRenderTarget(t); this.q.render(r); };
+    go(this.ao, this.a);
+    this.bl.uniforms.tA.value = this.a.texture;
+    this.bl.uniforms.dir.value.set(1 / this.w, 0);
+    go(this.bl, this.b);
+    this.bl.uniforms.tA.value = this.b.texture;
+    this.bl.uniforms.dir.value.set(0, 1 / this.h);
+    go(this.bl, this.a);
+    this.mx.uniforms.tC.value = inp.texture;
+    this.mx.uniforms.tA.value = this.a.texture;
+    go(this.mx, this.renderToScreen ? null : out);
   }
-  dispose() { for (const o of [this.a, this.b, this.ao, this.bl, this.mx, this.q]) o.dispose(); }
+
+  dispose() {
+    for (const o of [this.a, this.b, this.ao, this.bl, this.mx, this.q]) o.dispose();
+  }
 }
+
+const V0 = new THREE.Vector3();

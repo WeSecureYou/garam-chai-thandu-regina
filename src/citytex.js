@@ -41,48 +41,55 @@ const LAYERS = [
   layer((c, h, m) => { box(c, '#cfc3b8', 0, 0, S, S); speck(c, 400, '#8d7a6c', .10, 16); each((x, y) => { const cx = x + 64, top = y + 44, dome = (g, f, r) => { g.fillStyle = f; g.beginPath(); g.arc(cx, top, r, Math.PI, 0); g.lineTo(cx + r, y + 112); g.lineTo(cx - r, y + 112); g.fill(); }; dome(c, '#e9e0cd', 34); dome(m, 'rgb(0,220,0)', 34); dome(h, '#d6d6d6', 34); dome(c, '#3d342c', 26); dome(h, '#606060', 26); const g = c.createLinearGradient(cx - 22, top - 22, cx + 10, y + 108); g.addColorStop(0, '#8fa6b4'); g.addColorStop(.4, '#2d3b46'); g.addColorStop(1, '#1a2229'); dome(c, g, 22); dome(m, 'rgb(255,30,0)', 22); box(c, '#3d342c', cx - 2, top - 22, 4, 90); box(c, '#3d342c', cx - 22, top, 44, 4); box(c, '#f4f7fb', x + 26, y + 112, 76, 7); box(h, '#e8e8e8', x + 26, y + 112, 76, 7); }); }),
 ];
 export function facadeArrays(aniso) {
-  const n = LAYERS.length, A = new Uint8Array(S * S * 4 * n), M = new Uint8Array(S * S * 4 * n);
+  const n = LAYERS.length, OS = aniso > 2 ? 1024 : 512, A = new Uint8Array(OS * OS * 4 * n), M = new Uint8Array(OS * OS * 4 * n);
+  const up = document.createElement('canvas'); up.width = up.height = OS; const ug = up.getContext('2d', { willReadFrequently: true });
+  const grab = c => { if (OS === S) return c.getImageData(0, 0, S, S).data; ug.clearRect(0, 0, OS, OS); ug.imageSmoothingEnabled = true; ug.imageSmoothingQuality = 'high'; ug.drawImage(c.canvas, 0, 0, OS, OS); return ug.getImageData(0, 0, OS, OS).data; };
   LAYERS.forEach(([c, h, m], k) => {
-    const cd = c.getImageData(0, 0, S, S).data, hd = h.getImageData(0, 0, S, S).data, md = m.getImageData(0, 0, S, S).data, o = k * S * S * 4;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const d = ((S - 1 - y) * S + x) * 4 + o, i = (y * S + x) * 4; A[d] = cd[i]; A[d + 1] = cd[i + 1]; A[d + 2] = cd[i + 2]; A[d + 3] = md[i + 2];
-      const l = hd[(y * S + (x + S - 1) % S) * 4], r = hd[(y * S + (x + 1) % S) * 4], u = hd[(((y + S - 1) % S) * S + x) * 4], b = hd[(((y + 1) % S) * S + x) * 4];
-      M[d] = md[i]; M[d + 1] = md[i + 1]; M[d + 2] = Math.max(0, Math.min(255, 128 + (l - r) * .55)); M[d + 3] = Math.max(1, Math.min(255, 128 + (b - u) * .55)); }
+    const cd = grab(c), hd = grab(h), md = grab(m), o = k * OS * OS * 4;
+    for (let y = 0; y < OS; y++) for (let x = 0; x < OS; x++) { const d = ((OS - 1 - y) * OS + x) * 4 + o, i = (y * OS + x) * 4; A[d] = cd[i]; A[d + 1] = cd[i + 1]; A[d + 2] = cd[i + 2]; A[d + 3] = md[i + 2];
+      const l = hd[(y * OS + (x + OS - 1) % OS) * 4], r = hd[(y * OS + (x + 1) % OS) * 4], u = hd[(((y + OS - 1) % OS) * OS + x) * 4], b = hd[(((y + 1) % OS) * OS + x) * 4];
+      M[d] = md[i]; M[d + 1] = md[i + 1]; M[d + 2] = Math.max(0, Math.min(255, 128 + (l - r) * .6)); M[d + 3] = Math.max(1, Math.min(255, 128 + (b - u) * .6)); }
   });
-  const mk = (d, srgb) => { const t = new THREE.DataArrayTexture(d, S, S, n); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
+  const mk = (d, srgb) => { const t = new THREE.DataArrayTexture(d, OS, OS, n); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
   return { color: mk(A, true), aux: mk(M, false) };
 }
 export function facadeMaterial(aniso, U) {
-  const { color, aux } = facadeArrays(aniso); const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }); if (U.rooms) m.defines = { ...m.defines, ROOMS: 1 };
+  const { color, aux } = facadeArrays(aniso); const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 1.15 }); if (U.rooms) m.defines = { ...m.defines, ROOMS: 1 };
   m.onBeforeCompile = sh => {
     scanUniforms(sh); sh.uniforms.tCol = { value: color }; sh.uniforms.tAux = { value: aux }; sh.uniforms.uNight = U.night;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aT; varying vec3 vT; varying float vNy; varying vec3 vWp,vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvT=aT; vNy=normal.y; vWn=normal; vWp=(modelMatrix*vec4(position,1.)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       precision highp sampler2DArray; uniform sampler2DArray tCol,tAux; uniform float uNight; varying vec3 vT; varying float vNy; varying vec3 vWp,vWn; ${SCAN_GLSL} vec4 gAux; vec2 gSN; float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}`)
-      .replace('#include <map_fragment>', `float lay=floor(vT.z+.5); diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.8); vec3 tc=vec3(vT.xy*.25,lay); gAux=texture(tAux,tc); vec4 tC=texture(tCol,tc); diffuseColor.rgb*=tC.rgb; gSN=vec2(0.);
+      .replace('#include <map_fragment>', `float lay=floor(vT.z+.5); diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.84); vec3 tc=vec3(vT.xy*.25,lay); gAux=texture(tAux,tc); vec4 tC=texture(tCol,tc); diffuseColor.rgb*=tC.rgb; gSN=vec2(0.);
         { int sc=-1; float ts=2.,am=1.,nm=1.; int li=int(lay);
-          if(li==1||li==15){sc=5;ts=1.25;} else if(li==5){sc=9;ts=1.7;nm=1.3;} else if(li==7){sc=0;ts=3.4;} else if(li==8){sc=8;ts=1.9;} else if(li==0||li==9){sc=7;ts=1.8;am=.45;nm=.6;} else if(li==10){sc=7;ts=1.4;} else if(li==2||li==3||li==13||li==6||li==14){sc=6;ts=2.7;nm=.9;}
-          if(sc>=0){ vec3 wn=normalize(vWn); float hz=max(1e-3,length(wn.xz)); vec2 tg=vec2(wn.z,-wn.x)/hz; vec2 p=abs(wn.y)>.97?vWp.xz:vec2(dot(vWp.xz,tg),vWp.y/max(.25,hz)); p/=ts; float fa=1.-smoothstep(60.,220.,distance(vWp,cameraPosition));
-            float k=tC.a*am; if(li==8)k*=1.-smoothstep(.45,.8,tC.g); vec3 d=scD(p,sc); if(sc==0)d=clamp(mix(d,scD(p*.37+.4,0),.5),vec3(.7),vec3(1.15)); if(sc==5)d*=.86+.28*h21(floor(vWp.xz*.07)); diffuseColor.rgb*=mix(vec3(1.),d,k*mix(.45,1.,fa)); gSN=scN(p,sc)*k*nm*fa;
+          if(li==1||li==15){sc=5;ts=1.25;nm=1.25;} else if(li==5){sc=9;ts=1.7;nm=1.35;} else if(li==7){sc=0;ts=3.4;} else if(li==8){sc=8;ts=1.9;nm=1.2;} else if(li==0||li==9){sc=7;ts=1.8;am=.45;nm=.7;} else if(li==10){sc=7;ts=1.4;nm=1.1;} else if(li==2||li==3||li==13||li==6||li==14){sc=6;ts=2.7;nm=1.05;}
+          if(sc>=0){ vec3 wn=normalize(vWn); float hz=max(1e-3,length(wn.xz)); vec2 tg=vec2(wn.z,-wn.x)/hz; vec2 p=abs(wn.y)>.97?vWp.xz:vec2(dot(vWp.xz,tg),vWp.y/max(.25,hz)); p/=ts; float fa=1.-smoothstep(65.,240.,distance(vWp,cameraPosition));
+            float k=tC.a*am; if(li==8)k*=1.-smoothstep(.45,.8,tC.g); vec3 d=scD(p,sc); if(sc==0)d=clamp(mix(d,scD(p*.37+.4,0),.5),vec3(.7),vec3(1.18)); if(sc==5)d*=.86+.28*h21(floor(vWp.xz*.07)); diffuseColor.rgb*=mix(vec3(1.),d,k*mix(.45,1.,fa)); gSN=scN(p,sc)*k*nm*fa;
             // rain and salt streaks, darker under the eaves
-            float st=texture(tSC,vec3(vec2(p.x*ts/5.,vWp.y/26.),6.)).g/uMean[6].g; if(abs(vNy)<.5&&li!=7)diffuseColor.rgb*=mix(1.,clamp(st,.6,1.15),.45*tC.a);
+            float st=texture(tSC,vec3(vec2(p.x*ts/5.,vWp.y/26.),6.)).g/uMean[6].g; if(abs(vNy)<.5&&li!=7)diffuseColor.rgb*=mix(1.,clamp(st,.56,1.15),.48*tC.a);
           } }
         if(abs(vNy)<.5){
-          diffuseColor.rgb*=mix(.6,1.,smoothstep(-.1,2.6,vWp.y))*(.93+.07*sin(vWp.x*.31+vWp.z*.27)); // contact shade and slight weathering
+          float baseAO=mix(.52,1.,smoothstep(-.05,2.8,vWp.y));
+          diffuseColor.rgb*=baseAO*(.93+.07*sin(vWp.x*.31+vWp.z*.27)); // ground contact AO and weathering
           #ifdef ROOMS
-          if(gAux.r>.5){ // a lit room behind each pane
+          if(gAux.r>.5){ // parallax furnished room behind each window pane
             vec3 wn=normalize(cross(dFdx(vWp),dFdy(vWp))); vec3 vd=normalize(vWp-cameraPosition); if(dot(wn,vd)>0.)wn=-wn; float ds=distance(vWp,cameraPosition);
             vec3 tg=normalize(vec3(-wn.z,0.,wn.x)); vec3 r=vec3(dot(vd,tg)*(dot(dFdx(vT.xy),vec2(1.,0.))*dot(dFdx(vWp),tg)+dFdy(vT.x)*dot(dFdy(vWp),tg)<0.?-1.:1.),vd.y,max(.05,-dot(vd,wn)));
-            vec2 q=fract(vT.xy); vec3 rd=vec3(r.x/3.4,r.y/3.2,r.z/4.5); vec3 k=vec3((rd.x>0.?1.-q.x:q.x)/max(abs(rd.x),1e-4),(rd.y>0.?1.-q.y:q.y)/max(abs(rd.y),1e-4),1./rd.z); float t=min(k.x,min(k.y,k.z)); vec3 hp=vec3(q,0.)+rd*t;
-            float id=h21(floor(vT.xy)+lay*3.7); vec3 wl=mix(vec3(.62,.5,.38),vec3(.42,.5,.56),id); vec3 rc=k.y<=t+1e-4?(rd.y>0.?vec3(.86):vec3(.34,.25,.18)):k.z<=t+1e-4?wl*(.7+.3*step(.45,fract(hp.x*2.+id*5.)))*(hp.y<.42?.62:1.):wl*.82;
-            rc*=mix(.75,.28,hp.z)*(.55+.45*q.y); float fr=.16+.84*pow(1.-clamp(r.z,0.,1.),3.); float a=(1.-smoothstep(28.,75.,ds))*(1.-fr)*(lay==2.?.78:.6); diffuseColor.rgb=mix(diffuseColor.rgb,rc,a);
+            vec2 q=fract(vT.xy); vec3 rd=vec3(r.x/3.4,r.y/3.1,r.z/3.9); vec3 k=vec3((rd.x>0.?1.-q.x:q.x)/max(abs(rd.x),1e-4),(rd.y>0.?1.-q.y:q.y)/max(abs(rd.y),1e-4),1./rd.z); float t=min(k.x,min(k.y,k.z)); vec3 hp=vec3(q,0.)+rd*t;
+            float id=h21(floor(vT.xy)+lay*3.7); vec3 wl=mix(vec3(.64,.50,.36),vec3(.38,.48,.58),id);
+            float blind=step(.55,fract(id*13.1))*step(hp.y,.25)*step(.05,fract(hp.y*14.));
+            vec3 ceilGlow=vec3(.92,.90,.86)*(.6+step(length(hp.xy-.5),.18)*.6);
+            vec3 rc=k.y<=t+1e-4?(rd.y>0.?ceilGlow:vec3(.30,.22,.16)):k.z<=t+1e-4?wl*(.68+.32*step(.45,fract(hp.x*2.4+id*5.)))*(hp.y<.42?.58:1.):wl*.80;
+            rc=mix(rc,vec3(.24,.26,.28),blind*.45);
+            rc*=mix(.82,.26,hp.z)*(.55+.45*q.y); float fr=.14+.86*pow(1.-clamp(r.z,0.,1.),3.4); float a=(1.-smoothstep(45.,145.,ds))*(1.-fr)*(lay==2.?.82:.68); diffuseColor.rgb=mix(diffuseColor.rgb,rc,a);
           }
           #endif
         }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gAux.g;')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=(lay==11.||lay==4.||lay==12.)?.35*(1.-gAux.g):0.;')
-      .replace('#include <normal_fragment_maps>', 'if(abs(vNy)<.98){vec3 upv=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);vec3 T=normalize(cross(upv,normal));vec3 Bn=cross(normal,T);vec2 nn=(gAux.ba-.502)*2.+vec2(gSN.x,gSN.y);normal=normalize(normal+T*nn.x*.9+Bn*nn.y*.9);}')
-      .replace('#include <emissivemap_fragment>', `vec2 cel=floor(vT.xy); float hh=h21(cel+lay*7.31); float shop=lay==2.?1.:0.; float lit=step(1.-(shop>.5?.85:.42),hh);
-        vec3 wc=mix(vec3(1.,.62,.28),vec3(.85,.9,1.),step(.8,fract(hh*17.3))); totalEmissiveRadiance+=gAux.r*lit*uNight*wc*(.55+fract(hh*7.7)*.7)*(texture(tCol,tc).rgb*.9+.35)*(shop>.5?1.5:1.);`);
-  }; m.customProgramCacheKey = () => 'fac2';
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=(gAux.r>.5)?clamp(gAux.g*.75,.04,.22):gAux.g;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=(lay==11.||lay==4.||lay==12.||gAux.r>.5)?.42*(1.-gAux.g):0.;')
+      .replace('#include <normal_fragment_maps>', 'if(abs(vNy)<.98){vec3 upv=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);vec3 T=normalize(cross(upv,normal));vec3 Bn=cross(normal,T);vec2 nn=(gAux.ba-.502)*2.15+vec2(gSN.x,gSN.y)*1.12;normal=normalize(normal+T*nn.x+Bn*nn.y);}')
+      .replace('#include <emissivemap_fragment>', `vec2 cel=floor(vT.xy); float hh=h21(cel+lay*7.31); float shop=lay==2.?1.:0.; float lit=step(1.-(shop>.5?.84:.46),hh);
+        vec3 wc=mix(vec3(1.,.64,.30),vec3(.78,.90,1.),step(.78,fract(hh*17.3))); wc=mix(wc,vec3(.45,.72,1.),step(.93,fract(hh*31.1))); totalEmissiveRadiance+=gAux.r*lit*uNight*wc*(.56+fract(hh*7.7)*.70)*(texture(tCol,tc).rgb*.85+.25)*(shop>.5?1.10:1.05);`);
+  }; m.customProgramCacheKey = () => 'fac3';
   return m;
 }
