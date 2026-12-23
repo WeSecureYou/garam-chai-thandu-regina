@@ -24,6 +24,7 @@ export class Touch {
     // steering: tap an arrow, or slide the thumb for a gentler turn
     const s = q('#steer'), kn = s.querySelector('i'); let id = null; const sv = e => { const r = s.getBoundingClientRect(), v = clamp((e.clientX - r.left - r.width / 2) / (r.width * .40), -1, 1); this.want = -Math.sign(v) * Math.pow(Math.abs(v), 1.35); kn.style.transform = `translateX(${v * r.width * .30}px)`; s.classList.toggle('l', v < -.12); s.classList.toggle('r', v > .12); };
     s.onpointerdown = e => { id = e.pointerId; s.setPointerCapture(id); sv(e); }; s.onpointermove = e => e.pointerId === id && sv(e); s.onpointerup = s.onpointercancel = () => { id = null; this.want = 0; kn.style.transform = ''; s.classList.remove('l', 'r'); }; this.reset = () => { id = sid = null; this.want = this.x = this.gas = this.brake = 0; this.dash = false; G.stick = null; nub.style.transform = kn.style.transform = ''; s.classList.remove('l', 'r'); for (const e of T.querySelectorAll('.on')) e.classList.remove('on'); };
+    document.getElementById('mini').addEventListener('pointerdown', e => { e.preventDefault(); press('KeyM'); });
     document.getElementById('prompt').addEventListener('pointerdown', e => { const k = document.querySelector('#prompt kbd')?.textContent; if (/^[EFH]$/.test(k)) { e.preventDefault(); press('Key' + k); G.keys['Key' + k] = 0; } });
   }
   set(k, v, e, c = 'off') { if (this.c[k] !== v) { this.c[k] = v; e.classList.toggle(c, !v); } }

@@ -1,5 +1,5 @@
 /* The phone, dressed like iOS. Every app redefines a few variables; no focus rings, no frame ring. */
-#phone{--rad:47px;width:382px;height:min(812px,calc(100vh - 28px));font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",Roboto,"Hind Vadodara",sans-serif;-webkit-font-smoothing:antialiased}
+#phone{--rad:47px;width:382px;height:min(812px,calc(100dvh - 28px));font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",Roboto,"Hind Vadodara",sans-serif;-webkit-font-smoothing:antialiased}
 #phone :is(button,input,a,label):is(:focus,:focus-visible){outline:none;box-shadow:none}#phone button:focus-visible{filter:brightness(.88)}#phone button{font-family:inherit}
 #phone .ph{display:block;position:relative;height:100%;padding:10px;border-radius:58px;background:#060607;box-shadow:0 34px 90px rgba(3,8,16,.62),0 6px 20px rgba(3,8,16,.5)}
 #phone .scr{position:absolute;inset:10px;border-radius:var(--rad);padding:0;overflow:auto;overscroll-behavior:contain}

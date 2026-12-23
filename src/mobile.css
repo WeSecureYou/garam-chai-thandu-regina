@@ -1,0 +1,49 @@
+/* Phones: every control stays clear of the notch, the Dynamic Island and the home bar. */
+:root{--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px)}
+body.touch #obj{top:calc(12px + var(--st));left:calc(14px + var(--sl))}
+body.touch #top{top:calc(12px + var(--st));right:calc(16px + var(--sr))}
+body.touch #mini{left:calc(14px + var(--sl));pointer-events:auto}
+body.touch #bars{left:calc(130px + var(--sl))}
+body.touch #radio,body.touch #street{display:none!important}
+#stick{left:calc(26px + var(--sl))!important;bottom:calc(20px + var(--sb))!important}
+#steer{left:calc(18px + var(--sl))!important;bottom:calc(18px + var(--sb))!important}
+#btns,#pedals{right:calc(18px + var(--sr))!important;bottom:calc(18px + var(--sb))!important}
+#aux{right:calc(18px + var(--sr))!important;bottom:calc(158px + var(--sb))!important}
+#tm{right:calc(16px + var(--sr))!important;left:auto!important;transform:none!important}
+body.touch #sub{bottom:calc(20px + var(--sb))}body.touch #speed{bottom:calc(14px + var(--sb))}
+body.touch #choose:not(:empty){bottom:calc(12px + var(--sb))}
+body.touch .sheet{padding-top:calc(18px + var(--st));padding-bottom:calc(18px + var(--sb));padding-left:max(22px,calc(14px + var(--sl)));padding-right:max(22px,calc(14px + var(--sr)))}
+body.touch .stand{top:calc(16px + var(--st));right:calc(20px + var(--sr))}
+body.touch .over{padding:calc(12px + var(--st)) calc(12px + var(--sr)) calc(12px + var(--sb)) calc(12px + var(--sl))}
+body.touch .card{max-height:100%}
+body.touch #full .back{top:auto;bottom:calc(20px + var(--sb));left:50%;transform:translateX(-50%);padding:14px 34px 11px;font-size:18px;box-shadow:0 8px 26px rgba(5,12,20,.45)}
+body.touch #full .h{top:calc(14px + var(--st))}
+body.touch #ring{top:calc(12px + var(--st))}
+body.touch #prompt{top:auto;bottom:calc(196px + var(--sb));padding:11px 20px 9px;border-radius:18px;font-size:16px}
+body.touch.t-car #prompt{bottom:calc(238px + var(--sb))}
+/* on its side */
+@media(orientation:landscape){body.touch #tm{top:calc(84px + var(--st));display:flex;gap:9px}body.touch #mini{top:calc(92px + var(--st))}body.touch #bars{top:calc(94px + var(--st))}body.touch #aux{bottom:calc(136px + var(--sb))!important}body.touch #prompt{bottom:calc(112px + var(--sb))!important}body.touch #steer{bottom:calc(12px + var(--sb))!important}}
+/* upright */
+@media(orientation:portrait){body.touch #mini{top:calc(118px + var(--st))}body.touch #bars{top:calc(122px + var(--st));left:calc(140px + var(--sl))}body.touch #tm{top:calc(118px + var(--st));display:grid}body.touch #speed{bottom:calc(230px + var(--sb));left:20px;right:auto;transform:none;text-align:left}body.touch #sub{bottom:calc(200px + var(--sb));max-width:92vw!important}body.t-talk #sub{bottom:calc(30px + var(--sb))!important}#steer{left:12px!important}#pedals,#aux{right:12px!important}}
+/* ---------- notifications: a small stack of banners that arrive, settle and leave */
+#notes{top:22px;right:24px;width:min(372px,calc(100vw - 24px));gap:9px;z-index:9}
+.nt{position:relative;grid-template-columns:38px 1fr;gap:12px;padding:11px 16px 10px 12px;border-radius:21px;background:rgba(22,31,45,.95);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);box-shadow:0 12px 34px rgba(4,10,18,.42);animation:nin .42s cubic-bezier(.2,1.1,.3,1);pointer-events:auto;touch-action:none;font-size:15px;line-height:1.3;transition:transform .25s,opacity .25s}
+.nt p{font-weight:600}.nt p small{font-weight:400;font-size:13px;color:#b9c6d4;margin-top:1px}.nt i{width:38px;height:38px;border-radius:12px;color:#fff;background:linear-gradient(180deg,#41c777,#23955a)}.nt svg{width:21px;height:21px;stroke-width:2.4}.nt.warn i{background:linear-gradient(180deg,#ffbf47,#e18a12)}.nt.bad i{background:linear-gradient(180deg,#ff6b7f,#d32c55)}.nt.msg i{background:linear-gradient(180deg,#5fb6ff,#2f7be0)}
+.nt.out{opacity:0;transform:translateY(-14px) scale(.96)}@keyframes nin{0%{opacity:0;transform:translateY(-26px) scale(.94)}}
+body:not(.touch) #ui:not([style*=hidden])~#notes{top:122px}
+body.touch #notes{left:50%;right:auto;top:calc(8px + var(--st));transform:translateX(-50%);width:min(400px,calc(100vw - 20px))}
+/* ---------- the in-game phone fills a real phone */
+@media(pointer:coarse){
+body.touch .over:has(#phone){padding:0;place-items:stretch}
+body.touch #phone{width:100%;height:100%;--rad:0px}body.touch #phone .ph{border-radius:0;padding:0;box-shadow:none;background:#000}
+body.touch #phone .scr{inset:var(--st) 0 0;border-radius:0}body.touch #phone .stat{left:0;right:0;top:var(--st);border-radius:0;padding:4px 24px 0 34px}body.touch #phone .isl{display:none}
+body.touch #phone .bar{left:0;right:0;bottom:calc(var(--sb) * .7);height:34px;z-index:6}body.touch #phone .foot{inset:auto 0 0;height:calc(34px + var(--sb) * .7);border-radius:0}body.touch #phone .shut{position:absolute;display:grid;place-items:center;top:calc(var(--st) + 5px);left:50%;margin-left:-32px;width:64px;height:40px;border-radius:20px;background:rgba(0,0,0,.72);color:#fff;z-index:7;touch-action:manipulation}body.touch #phone .shut svg{width:22px;height:22px;stroke-width:2.2}body.touch #phone:has(.callv) .shut{display:none}
+body.touch #phone .app{padding-bottom:calc(52px + var(--sb))}body.touch #phone .a-find{padding:0}body.touch #phone .dock{margin-bottom:calc(38px + var(--sb) * .7)}
+body.touch #phone :is(.rw,.cta,.chips button){min-height:46px}body.touch #phone .chips button{min-height:42px}body.touch #phone input{font-size:16px!important}
+body.touch #phone .bk{min-width:44px;min-height:44px}
+}
+@media(pointer:coarse) and (orientation:portrait){body.touch #phone .grid{gap:22px 6px}body.touch #phone .ap i{width:min(64px,16.5vw)!important;height:min(64px,16.5vw)!important;border-radius:16px!important}body.touch #phone .ap{font-size:12px}}
+@media(pointer:coarse) and (orientation:landscape){body.touch #phone .homescr{flex-direction:row}body.touch #phone .pg{padding:46px 18px 34px calc(22px + var(--sl))}body.touch #phone .grid{grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}body.touch #phone .dock{grid-template-columns:1fr;align-content:center;margin:44px calc(16px + var(--sr)) 34px 4px;padding:10px 12px;gap:8px}body.touch #phone .wids{grid-template-columns:1fr 1fr;max-width:420px}body.touch #phone .app{padding-left:max(18px,calc(50vw - 330px));padding-right:max(18px,calc(50vw - 330px))}body.touch #phone .a-find{padding:0;flex-direction:row}body.touch #phone .a-find .sheet2{width:46%;max-height:100%;margin:0;border-radius:0;padding-top:52px}body.touch #phone .brandbar{margin-left:calc(-1 * max(18px,50vw - 330px));margin-right:calc(-1 * max(18px,50vw - 330px));padding-left:max(18px,calc(50vw - 330px))}body.touch #phone .callv{padding-top:44px}}
+@media(orientation:landscape){body.touch .sheet.main{background:linear-gradient(90deg,rgba(9,16,26,.94),rgba(9,16,26,.8) 55%,rgba(9,16,26,.2) 92%)}}
+#phone .shut{display:none}
+@media(pointer:coarse){body.touch #phone .shut{display:grid}}
