@@ -95,7 +95,7 @@ if (HIGH_PAINT) {
 
 export const BODY_MAT = patch(
   HIGH_PAINT ? new THREE.MeshPhysicalMaterial(bodyParams) : new THREE.MeshStandardMaterial(bodyParams),
-  HIGH_PAINT ? 'veh-body-phys-v5' : 'veh-body-std-v5',
+  HIGH_PAINT ? 'veh-body-phys-v6' : 'veh-body-std-v6',
   (s) => {
     s.uniforms.uWearTex = { value: WEAR_TEX };
     s.uniforms.uSno = SZ.sno;
@@ -133,19 +133,32 @@ varying vec3 vObjNorm;
 // Single procedural winter-wear lookup (fast on integrated GPUs & phones)
 vec2 wuv = vObjPos.zy * vec2(0.55, 0.85) + vec2(vObjPos.x * 0.42, 0.0);
 vec3 wNoise = texture2D(uWearTex, wuv).rgb;
-float wSalt = smoothstep(0.24, 0.82, vWear.x * (0.55 + 0.85 * wNoise.r)) * mix(.3, 1., uSno);
+float isRubber = 1.0 - smoothstep(0.008, 0.018, abs(vRm.x - 0.90));
+float isCanvas = 1.0 - smoothstep(0.008, 0.018, abs(vRm.x - 0.87));
+float wSalt = smoothstep(0.24, 0.84, vWear.x * (0.55 + 0.85 * wNoise.r)) * mix(0.45, 1.0, uSno);
 float wSlush = smoothstep(0.54, 0.96, vWear.x * (0.4 + 0.9 * (1.0 - wNoise.r)));
-float wRust = smoothstep(0.45, 0.88, vWear.z * (0.42 + 0.95 * wNoise.b));
+float wRust = smoothstep(0.48, 0.90, vWear.z * (0.42 + 0.95 * wNoise.b));
 float upFace = smoothstep(0.58, 0.94, vObjNorm.y);
 float wSnow = smoothstep(0.42, 0.86, upFace * vWear.y * (0.48 + 0.85 * wNoise.g)) * uSno;
-// Baked vertex ambient occlusion
-diffuseColor.rgb = max(vec3(0.0), mix(vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))), diffuseColor.rgb, 1.32)); diffuseColor.rgb *= vWear.w * mix(.62, 1., smoothstep(.0, .75, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)))); // deep enamel
+// Baked vertex ambient occlusion & realistic restrained enamel saturation
+diffuseColor.rgb = max(vec3(0.0), mix(vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))), diffuseColor.rgb, 1.12));
+diffuseColor.rgb *= vWear.w * mix(.72, 1., smoothstep(.0, .75, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))));
+// Procedural canvas weave micro-grain & rubber sidewall dust / tread blocks (zero extra tris)
+if (isCanvas > 0.5) {
+  float weave = (sin(vObjPos.z * 95.0) * sin(vObjPos.x * 95.0 + vObjPos.y * 95.0)) * 0.045;
+  diffuseColor.rgb *= (1.0 + weave + (wNoise.g - 0.5) * 0.08);
+}
+if (isRubber > 0.5) {
+  float tread = smoothstep(0.35, 0.75, abs(sin(vObjPos.z * 48.0 + vObjPos.y * 48.0))) * 0.14;
+  diffuseColor.rgb *= (0.88 + tread * 0.55);
+}
 // Rust streaks & chipped paint (trucks, commercial rigs, plow, aged rickshaw)
-vec3 rustCol = mix(vec3(0.25, 0.105, 0.045), vec3(0.13, 0.072, 0.042), wNoise.r);
-diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, wRust * 0.72);
-// Prairie road salt film + darker slush along wheel arches & sills
-vec3 saltCol = mix(vec3(0.66, 0.65, 0.61), vec3(0.27, 0.26, 0.23), wSlush * 0.68);
-diffuseColor.rgb = mix(diffuseColor.rgb, saltCol, wSalt * 0.3);
+vec3 rustCol = mix(vec3(0.24, 0.10, 0.042), vec3(0.13, 0.072, 0.042), wNoise.r);
+diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, wRust * 0.68);
+// Summer brownish road dust / winter prairie salt film along lower body & wheel arches
+vec3 dirtCol = mix(vec3(0.36, 0.32, 0.26), vec3(0.22, 0.19, 0.16), wSlush * 0.65);
+vec3 saltCol = mix(vec3(0.64, 0.63, 0.59), vec3(0.26, 0.25, 0.22), wSlush * 0.68);
+diffuseColor.rgb = mix(diffuseColor.rgb, mix(dirtCol, saltCol, uSno), wSalt * mix(0.26, 0.34, uSno));
 // Subtle frost/snow powder on upward-facing exterior edges
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.90, 0.95), wSnow * 0.42);
 `
@@ -184,14 +197,14 @@ const glassParams = {
   vertexColors: true,
   transparent: true,
   depthWrite: false,
-  roughness: 0.04,
-  metalness: HIGH_PAINT ? 0.12 : 0.28,
+  roughness: 0.03,
+  metalness: HIGH_PAINT ? 0.18 : 0.32,
   side: THREE.DoubleSide,
   forceSinglePass: true,
-  envMapIntensity: HIGH_PAINT ? 1.45 : 1.05,
+  envMapIntensity: HIGH_PAINT ? 1.65 : 1.15,
 };
 if (HIGH_PAINT) {
-  Object.assign(glassParams, { ior: 1.52, reflectivity: 0.92, clearcoat: 0.72, clearcoatRoughness: 0.03 });
+  Object.assign(glassParams, { ior: 1.52, reflectivity: 0.95, clearcoat: 1.0, clearcoatRoughness: 0.025 });
 }
 export const GLASS_MAT = HIGH_PAINT
   ? new THREE.MeshPhysicalMaterial(glassParams)
@@ -235,14 +248,14 @@ totalEmissiveRadiance += vColor.rgb * lk * hotspot;`
 }
 
 // ---------------------------------------------------------------- finish presets [roughness, metalness, clearcoat]
-export const PAINT = [0.27, 0.36, 0.94];
-export const PAINT_SOLID = [0.30, 0.14, 0.88];
-export const PAINT_AGED = [0.46, 0.14, 0.28];
-export const PAINT_MATTE = [0.64, 0.12, 0.08];
-export const PLASTIC = [0.58, 0.0, 0.06];
-export const TRIM = [0.70, 0.0, 0.0];
-export const CHROME = [0.14, 0.96, 0.0];
-export const REFLECTOR = [0.08, 0.98, 0.0];
+export const PAINT = [0.24, 0.38, 0.96];
+export const PAINT_SOLID = [0.26, 0.18, 0.92];
+export const PAINT_AGED = [0.34, 0.22, 0.62];
+export const PAINT_MATTE = [0.62, 0.12, 0.08];
+export const PLASTIC = [0.56, 0.0, 0.08];
+export const TRIM = [0.68, 0.0, 0.02];
+export const CHROME = [0.10, 0.98, 0.0];
+export const REFLECTOR = [0.06, 0.98, 0.0];
 export const BRUSHED = [0.32, 0.88, 0.0];
 export const RUBBER = [0.90, 0.0, 0.0];
 export const SNOW = [0.89, 0.0, 0.05];

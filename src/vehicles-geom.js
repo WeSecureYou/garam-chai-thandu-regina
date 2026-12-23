@@ -513,21 +513,21 @@ export class Builder {
       if (bow !== 0) p.addScaledVector(bowVec, Math.sin(u * Math.PI) * bow);
       return p;
     };
-    const tint = new THREE.Color(o.tint ?? 0x16222c);
-    const frost = new THREE.Color(0xd2dde6);
-    const frit = new THREE.Color(0x0a0c10);
-    const alpha = o.alpha ?? 0.38;
-    const fr = o.frost ?? 0.36;
+    const tint = new THREE.Color(o.tint ?? 0x0e1822);
+    const frost = new THREE.Color(0xcad6e0);
+    const frit = new THREE.Color(0x07090d);
+    const alpha = o.alpha ?? 0.50;
+    const fr = Math.min(o.frost ?? 0.14, 0.24);
     const useFrit = o.frit !== false;
     const vert = (u, v) => {
       const p = at(u, v); pos.push(p.x, p.y, p.z);
       const edgeU = Math.min(u, 1 - u), edgeV = Math.min(v, 1 - v);
       const edge = Math.min(edgeU, edgeV);
-      const fritMask = useFrit && edge < 0.055 ? smoothstep(0.055, 0.018, edge) : 0;
+      const fritMask = useFrit && edge < 0.055 ? smoothstep(0.055, 0.015, edge) : 0;
       const fEdge = edgeU * 1.8 + v * 1.0;
-      const f = clamp((0.24 - fEdge + (noise(p.x * 3.1, p.y * 2.9, p.z * 3.3) - 0.5) * 0.12) * 2.8, 0, 1) * fr;
-      const cc = tint.clone().lerp(frost, f).lerp(frit, fritMask * 0.92);
-      col.push(cc.r, cc.g, cc.b, clamp(lerp(alpha, 0.72, f) + fritMask * 0.48, 0, 0.92));
+      const f = clamp((0.22 - fEdge + (noise(p.x * 3.1, p.y * 2.9, p.z * 3.3) - 0.5) * 0.10) * 2.6, 0, 1) * fr;
+      const cc = tint.clone().lerp(frost, f).lerp(frit, fritMask * 0.94);
+      col.push(cc.r, cc.g, cc.b, clamp(lerp(alpha, 0.66, f) + fritMask * 0.44, 0, 0.94));
     };
     for (let i = 0; i < N; i++) {
       for (let j = 0; j < N; j++) {
@@ -638,7 +638,7 @@ export class Builder {
 
   // Lumpy packed snow drift resting on roof / hood / cargo surfaces
   snow(cx, cz, w, d, yf, thick = 0.065) {
-    const NX = 10, NZ = 12, pos = [], idx = [];
+    const NX = 5, NZ = 6, pos = [], idx = [];
     for (let j = 0; j <= NZ; j++) {
       for (let i = 0; i <= NX; i++) {
         const u = (i / NX) * 2 - 1, v = (j / NZ) * 2 - 1;
@@ -739,6 +739,87 @@ export class Builder {
     this.cyl(0.055, 0.05, 0.04, x, y, z, BLACK, PLASTIC, { axis: 'z', rx: rake, seg: 8, ...opts });
     this.bar([x, y, z], [x, y - 0.15, z + 0.18], 0.028, BLACK, PLASTIC, { seg: 5, ...opts });
   }
+  // Helical coil spring (for real motorcycle / scooter / chakdo shock absorbers)
+  coilSpring(a, b, R = 0.03, wireR = 0.007, turns = 5, color = 0x8f2622, fin = PAINT_SOLID, o = {}) {
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
+    const axis = B.clone().sub(A), len = axis.length();
+    if (len < 1e-4) return;
+    axis.normalize();
+    const u = Math.abs(axis.x) < 0.8 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
+    u.cross(axis).normalize();
+    const v = axis.clone().cross(u).normalize();
+    const steps = Math.max(12, Math.round(turns * 6));
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps, ang = t * turns * Math.PI * 2;
+      const p = A.clone().lerp(B, t).addScaledVector(u, Math.cos(ang) * R).addScaledVector(v, Math.sin(ang) * R);
+      pts.push(p);
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    this.add(new THREE.TubeGeometry(curve, steps, wireR, o.seg ?? 4, false), color, fin, { noWear: true, ...o });
+  }
+  // Ribbed soft canvas canopy with internal steel bows & realistic fabric sag between ribs
+  ribbedCanopy({
+    z0, z1, nz = 18, nx = 14, ribZs = [], sag = 0.018, half, top, sideDrop = 0.08,
+    color, trimColor, fin = CANVAS, edgeColor, seamFin = TRIM, bucket = 'body',
+  }) {
+    const H = typeof half === 'number' ? () => half : (z) => interpSmooth(half, z);
+    const T = typeof top === 'number' ? () => top : (z) => interpSmooth(top, z);
+    const ribDip = (z) => {
+      if (!ribZs.length) return 0;
+      let d = 1e9;
+      for (let i = 0; i < ribZs.length; i++) d = Math.min(d, Math.abs(z - ribZs[i]));
+      const span = ribZs.length > 1 ? Math.abs(ribZs[1] - ribZs[0]) * 0.5 : 0.4;
+      const t = clamp(d / (span || 0.4), 0, 1);
+      return -Math.sin(t * Math.PI * 0.5) * sag + (d < 0.03 ? 0.008 * (1 - d / 0.03) : 0);
+    };
+    const pos = [], idx = [];
+    for (let j = 0; j <= nz; j++) {
+      const vz = j / nz, z = lerp(z0, z1, vz);
+      const hw = H(z), yt = T(z) + ribDip(z);
+      const endDrop = Math.min(vz, 1 - vz) < 0.08 ? (1 - Math.min(vz, 1 - vz) / 0.08) ** 2 * 0.055 : 0;
+      for (let i = 0; i <= nx; i++) {
+        const u = (i / nx) * 2 - 1;
+        const au = Math.abs(u);
+        const x = u * hw;
+        const arch = (1 - Math.pow(au, 2.35)) * 0.14 + (au > 0.88 ? -Math.pow((au - 0.88) / 0.12, 1.5) * sideDrop : 0);
+        pos.push(x, yt + arch - endDrop, z);
+      }
+    }
+    for (let j = 0; j < nz; j++) {
+      for (let i = 0; i < nx; i++) {
+        const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, dd = c + 1;
+        idx.push(a, c, b, b, c, dd);
+      }
+    }
+    // Outer shell
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    this.add(g, color, fin, { bucket, salt: 0.08, snow: 0.78, rust: 0 });
+    // Underside lining (dark cloth/canvas so looking up from inside looks real)
+    const ipos = pos.slice(), iidx = [];
+    for (let k = 1; k < ipos.length; k += 3) ipos[k] -= 0.016;
+    for (let k = 0; k < idx.length; k += 3) iidx.push(idx[k], idx[k + 2], idx[k + 1]);
+    const ig = new THREE.BufferGeometry();
+    ig.setAttribute('position', new THREE.Float32BufferAttribute(ipos, 3));
+    ig.setIndex(iidx);
+    ig.computeVertexNormals();
+    this.add(ig, trimColor ?? 0x1c1d20, CLOTH, { bucket, noWear: true, ao: 0.55 });
+    // Stitched side edge welt beading
+    if (edgeColor !== null) {
+      for (const s of [-1, 1]) {
+        const pts = [];
+        for (let j = 0; j <= 8; j++) {
+          const vz = j / 8, z = lerp(z0, z1, vz);
+          const endDrop = Math.min(vz, 1 - vz) < 0.08 ? (1 - Math.min(vz, 1 - vz) / 0.08) ** 2 * 0.055 : 0;
+          pts.push([s * (H(z) + 0.004), T(z) - sideDrop - endDrop, z]);
+        }
+        this.tube(pts, 0.012, edgeColor ?? BLACK, seamFin, { n: 10, seg: 4, bucket, noWear: true });
+      }
+    }
+  }
 }
 
 // ---------------------------------------------------------------- Realistic low-poly-budget wheels
@@ -754,29 +835,29 @@ export function wheelGeometry(radius, width, style, side) {
   const tyre = (cx, tw) => {
     // Max radius = R * 1.000 so wheelMin sits dead-on 0.000 on the ground!
     const prof = [
-      [rimR, -tw * 0.37],
-      [rimR + (R - rimR) * 0.30, -tw * 0.50],
-      [R * 0.89, -tw * 0.50],
-      [R * 0.968, -tw * 0.40],
-      [R * 1.000, -tw * 0.26],
-      [R * 0.980, -tw * 0.12],
-      [R * 1.000, -tw * 0.05],
-      [R * 1.000, tw * 0.05],
-      [R * 0.980, tw * 0.12],
-      [R * 1.000, tw * 0.26],
-      [R * 0.968, tw * 0.40],
-      [R * 0.89, tw * 0.50],
-      [rimR + (R - rimR) * 0.30, tw * 0.50],
-      [rimR, tw * 0.37],
+      [rimR, -tw * 0.36],
+      [rimR + (R - rimR) * 0.34, -tw * 0.50],
+      [R * 0.895, -tw * 0.50],
+      [R * 0.972, -tw * 0.39],
+      [R * 1.000, -tw * 0.25],
+      [R * 0.974, -tw * 0.13],
+      [R * 1.000, -tw * 0.04],
+      [R * 1.000, tw * 0.04],
+      [R * 0.974, tw * 0.13],
+      [R * 1.000, tw * 0.25],
+      [R * 0.972, tw * 0.39],
+      [R * 0.895, tw * 0.50],
+      [rimR + (R - rimR) * 0.34, tw * 0.50],
+      [rimR, tw * 0.36],
     ];
-    const segs = sport ? 34 : 20;
+    const segs = sport ? 34 : dual ? 12 : bikeLike ? 16 : 14;
     const g = new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), segs);
     g.rotateZ(-Math.PI / 2);
     g.translate(cx, 0, 0);
     b.add(g, (px, py, pz) => {
       const rr = Math.hypot(py, pz);
-      return rr > R * 0.955 ? 0x101215 : 0x1a1c20;
-    }, RUBBER, { salt: 0.48, rust: 0, snow: 0, ao: 0.92 });
+      return rr > R * 0.955 ? 0x121417 : 0x1d1f24;
+    }, RUBBER, { salt: 0.45, rust: 0, snow: 0, ao: 0.92 });
   };
 
   if (dual) {
@@ -788,9 +869,9 @@ export function wheelGeometry(radius, width, style, side) {
 
   const face = side * (dual ? width * 0.92 : width * 0.32);
   if (bikeLike) {
-    b.torus(rimR * 0.97, R * 0.032, 0, 0, 0, CHR, CHROME, { axis: 'x', seg: 20, rseg: 4, noWear: true });
-    b.cyl(R * 0.16, R * 0.16, w * 1.25, 0, 0, 0, STEELC, BRUSHED, { axis: 'x', seg: 10, noWear: true });
-    b.cyl(rimR * 0.52, rimR * 0.52, 0.012, side * w * 0.42, 0, 0, ALUM, BRAKE_DISC, { axis: 'x', seg: 14, noWear: true });
+    b.torus(rimR * 0.97, R * 0.032, 0, 0, 0, CHR, CHROME, { axis: 'x', seg: 16, rseg: 3, noWear: true });
+    b.cyl(R * 0.16, R * 0.16, w * 1.25, 0, 0, 0, STEELC, BRUSHED, { axis: 'x', seg: 8, noWear: true });
+    b.cyl(rimR * 0.52, rimR * 0.52, 0.012, side * w * 0.42, 0, 0, ALUM, BRAKE_DISC, { axis: 'x', seg: 10, noWear: true });
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2, s = i % 2 ? 1 : -1;
       b.bar(
@@ -800,12 +881,12 @@ export function wheelGeometry(radius, width, style, side) {
       );
     }
   } else {
-    const barrel = new THREE.CylinderGeometry(rimR, rimR, w * (dual ? 2.0 : 0.78), sport ? 34 : 16, 1, true);
+    const barrel = new THREE.CylinderGeometry(rimR, rimR, w * (dual ? 2.0 : 0.78), sport ? 34 : 12, 1, true);
     barrel.rotateZ(Math.PI / 2);
     b.add(barrel, 0x62676e, STEEL, { noWear: true, ao: 0.72 });
 
     if (style === 'alloy' || style === 'steel') {
-      b.cyl(rimR * 0.74, rimR * 0.74, 0.024, face - side * w * 0.24, 0, 0, 0x9aa0a6, BRAKE_DISC, { axis: 'x', seg: 12, noWear: true });
+      b.cyl(rimR * 0.74, rimR * 0.74, 0.024, face - side * w * 0.24, 0, 0, 0x9aa0a6, BRAKE_DISC, { axis: 'x', seg: 10, noWear: true });
       b.box(0.042, rimR * 0.34, rimR * 0.20, face - side * w * 0.2, rimR * 0.56, rimR * 0.16, style === 'alloy' ? 0x3b4048 : 0x565b62, CALIPER, { r: 0, seg: 0, noWear: true });
     }
 
@@ -824,7 +905,7 @@ export function wheelGeometry(radius, width, style, side) {
       b.cyl(rimR * 0.085, rimR * 0.085, 0.014, face - side * 0.004, 0, 0, CHR, CHROME, { axis: 'x', seg: 14, noWear: true });
       const out = mergeGeometries(b.b.body); wheelCache.set(key, out); return out;
     }
-    b.torus(rimR * 0.95, rimR * 0.08, face, 0, 0, style === 'alloy' ? ALUM : CHR, style === 'alloy' ? BRUSHED : CHROME, { axis: 'x', seg: 18, rseg: 4, noWear: true });
+    b.torus(rimR * 0.95, rimR * 0.08, face, 0, 0, style === 'alloy' ? ALUM : CHR, style === 'alloy' ? BRUSHED : CHROME, { axis: 'x', seg: 14, rseg: 3, noWear: true });
 
     if (style === 'alloy') {
       for (let i = 0; i < 5; i++) {
@@ -838,15 +919,21 @@ export function wheelGeometry(radius, width, style, side) {
         }
       }
     } else {
-      b.cyl(rimR * 0.95, rimR * 0.88, 0.026, face - side * w * 0.12, 0, 0, style === 'steelRed' ? 0x8e2824 : style === 'dual' ? 0x9aa0a6 : 0xaeb4ba, style === 'steelRed' ? PAINT_SOLID : BRUSHED, { axis: 'x', seg: 16, salt: 0.32, snow: 0 });
-      const holes = style === 'hubcap' ? 6 : 5;
+      const dishCol = style === 'steelRed' ? 0x8a2c26 : style === 'dual' ? 0x9aa0a6 : 0xb2b8be;
+      const dishFin = style === 'steelRed' ? PAINT_SOLID : BRUSHED;
+      // Deeper stamped dish disc
+      b.cyl(rimR * 0.94, rimR * 0.82, 0.036, face - side * w * 0.14, 0, 0, dishCol, dishFin, { axis: 'x', seg: 12, salt: 0.32, snow: 0 });
+      const holes = style === 'dual' ? 6 : 5;
       for (let i = 0; i < holes; i++) {
         const a = (i / holes) * Math.PI * 2;
-        b.cyl(rimR * 0.13, rimR * 0.13, 0.032, face - side * w * 0.11, Math.cos(a) * rimR * 0.62, Math.sin(a) * rimR * 0.62, BLACK, UNDERBODY, { axis: 'x', seg: 5, noWear: true });
+        b.cyl(rimR * 0.11, rimR * 0.11, 0.04, face - side * w * 0.125, Math.cos(a) * rimR * 0.64, Math.sin(a) * rimR * 0.64, BLACK, UNDERBODY, { axis: 'x', seg: 4, noWear: true });
+        // Lug nut ring
+        const la = a + Math.PI / holes;
+        b.cyl(rimR * 0.048, rimR * 0.048, 0.022, face - side * w * 0.04, Math.cos(la) * rimR * 0.36, Math.sin(la) * rimR * 0.36, CHR, CHROME, { axis: 'x', seg: 4, noWear: true });
       }
     }
-    b.cyl(rimR * 0.25, rimR * 0.24, w * 0.18, face - side * w * 0.03, 0, 0, style === 'dual' || style === 'steelRed' ? 0x942420 : CHARCOAL, style === 'dual' || style === 'steelRed' ? PAINT_SOLID : STEEL, { axis: 'x', seg: 10, noWear: true });
-    b.sphere(rimR * 0.145, face + side * w * 0.06, 0, 0, style === 'dual' ? 0xd49c1a : CHR, CHROME, { s: [0.55, 1, 1], seg: 6, h: 4, noWear: true });
+    b.cyl(rimR * 0.25, rimR * 0.24, w * 0.18, face - side * w * 0.03, 0, 0, style === 'dual' || style === 'steelRed' ? 0x3b3e44 : CHARCOAL, STEEL, { axis: 'x', seg: 8, noWear: true });
+    b.sphere(rimR * 0.14, face + side * w * 0.055, 0, 0, style === 'dual' ? 0x8e959c : CHR, CHROME, { s: [0.55, 1, 1], seg: 5, h: 3, noWear: true });
   }
 
   const geo = mergeGeometries(b.b.body);

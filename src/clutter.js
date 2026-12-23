@@ -367,7 +367,7 @@ export class Clutter {
 
     const cars = parkedShapes(), snowMat = new THREE.MeshStandardMaterial({ color: '#eef3fa', roughness: .9 });
     for (const id in cars) { const n = this.tier ? 100 : 200; this.meshes['car_' + id] = mk(cars[id].body, vmCar, n, this.tier === 2); this.meshes['snow_' + id] = mk(cars[id].snow, snowMat, n, false); }
-    parkedReal().then(o => { for (const id in cars) if (o?.[id]) { this.meshes['car_' + id].geometry = o[id]; if (o[id + '_snow']) this.meshes['snow_' + id].geometry = o[id + '_snow']; } });
+    parkedReal(!this.tier).then(o => { for (const id in cars) if (o?.[id]) { this.meshes['car_' + id].geometry = o[id]; if (o[id + '_snow']) this.meshes['snow_' + id].geometry = o[id + '_snow']; } });
     this.cars = new Map(); // 8 m grid of the parked cars, so nothing else is put on top of them
 
     // Dead prairie grass tufts & winter shrubs using procedural nature textures

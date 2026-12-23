@@ -236,6 +236,8 @@ const STYLES = {
   huracan: { kind: 'lux' }, p911: { kind: 'lux' }, g63: { kind: 'lux' },
 };
 const INDIAN = new Set(['rickshaw', 'chakdo', 'tempo', 'truck', 'bus', 'scooter', 'bike']);
+// open machines: sit a little back and look down enough to see the bars [up, forward, pitch]
+const SIT = { rickshaw: [-.1, -.1, .13], scooter: [.05, -.22, .27], bike: [.05, -.24, .27], chakdo: [.02, -.16, .24] };
 const _eye = { x: 0, z: 0 };
 const _v = new THREE.Vector3(), _t = new THREE.Vector3();
 
@@ -378,21 +380,19 @@ export class Cockpit {
       barSpin = new THREE.Group(); barSpin.position.set(0, d.y + .3, d.z + .5); barSpin.rotation.x = -.18; group.add(barSpin);
       const bput = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); barSpin.add(m); return m; };
       const barW = id === 'rickshaw' || id === 'chakdo' ? .56 : .62;
+      if (!rick) { // the three-wheelers keep their own bars, mirrors and meter
       bput(new THREE.CylinderGeometry(.016, .016, barW, 10), M.metal, 0, 0, 0, 0, 0, Math.PI / 2);
-      bput(new THREE.CylinderGeometry(.02, .02, .5, 10), M.metal, 0, -.22, .1, .5, 0, 0);
+      bput(new THREE.CylinderGeometry(.02, .02, .34, 10), M.metal, 0, -.17, .09, .5, 0, 0);
       for (const sx of [-1, 1]) bput(new THREE.CylinderGeometry(.021, .021, .13, 10), M.rubber, sx * (barW / 2 - .04), 0, -.01, 0, 0, Math.PI / 2);
       bput(new THREE.BoxGeometry(.17, .015, .03), M.metal, barW * .28, -.05, .07, .3, 0, .2); // lever hint
-      const podC = makeCanvas(256, 256); clusterTex = canvasTex(podC);
-      bput(new THREE.CylinderGeometry(.075, .075, .045, 20), M.trim, 0, .07, -.03, Math.PI / 2 - .35, 0, 0);
-      const pod = bput(new THREE.CircleGeometry(.066, 24), screenMat(clusterTex), 0, .085, -.055, -.35, Math.PI, 0); pod.rotation.order = 'YXZ';
-      for (const sx of [-1, 1]) { // stalk mirrors ride with the bars
-        bput(new THREE.CylinderGeometry(.006, .006, .22, 6), M.metal, sx * .3, .12, -.02, 0, 0, sx * -.5);
-        const hm = bput(new THREE.BoxGeometry(.13, .08, .018), M.trim, sx * .36, .22, -.03);
-        const mf = bput(new THREE.PlaneGeometry(.115, .065), mirrorMat, sx * .36, .22, -.04, 0, Math.PI, 0); mf.rotation.order = 'YXZ'; hm.castShadow = false;
       }
-      if (rick) { // fare meter box on the stem plus stickers on the inside of the cowl
-        box(.2, .13, .06, M.trim, 0, d.y + .42, d.z + .44, .4, 0, 0, .02);
-        plane(.4, .22, M.sticker, -.1, d.y + .02, d.z + .56, Math.PI, -.3);
+      const podC = makeCanvas(256, 256); clusterTex = canvasTex(podC);
+      bput(new THREE.CylinderGeometry(.075, .075, .045, 20), M.metal, 0, .07, -.03, Math.PI / 2 - .35, 0, 0);
+      const pod = bput(new THREE.CircleGeometry(.066, 24), screenMat(clusterTex), 0, .085, -.055, -.35, Math.PI, 0); pod.rotation.order = 'YXZ';
+      if (!rick) for (const sx of [-1, 1]) { // round stalk mirrors ride with the bars
+        bput(new THREE.CylinderGeometry(.006, .006, .22, 6), M.metal, sx * .3, .12, -.02, 0, 0, sx * -.5);
+        const hm = bput(new THREE.CylinderGeometry(.058, .05, .022, 20), M.rubber, sx * .36, .22, -.028, Math.PI / 2);
+        const mf = bput(new THREE.CircleGeometry(.051, 20), mirrorMat, sx * .36, .22, -.04, 0, Math.PI, 0); mf.rotation.order = 'YXZ'; hm.castShadow = false;
       }
       this._intKind = 'open';
     } else {
@@ -511,7 +511,7 @@ export class Cockpit {
     }
     finish();
     car.v.group.add(group);
-    this._shell = rick ? [] : this._shellMeshes(car); for (const m of this._shell) { m.userData._cv = m.visible; m.visible = false; }
+    this._shell = rick ? this._shellMeshes(car).filter(m => m.material?.transparent && m.renderOrder === 2) : this._shellMeshes(car); for (const m of this._shell) { m.userData._cv = m.visible; m.visible = false; }
     this._int = { group, spin, barSpin, wipers, glassRain, glassFrost, screenMats, clusterTex, centreTex, wideTexs, laptopTex, style, kind: this._intKind, id };
     this._car = car; this._fare = 25; this._dist = 0; this._scrT = 0; this._mirT = 0;
     if (laptopTex) paintLaptop(laptopTex.image.getContext('2d'), laptopTex.image.width, laptopTex.image.height, this._state(car));
@@ -638,15 +638,15 @@ export class Cockpit {
     if (!G.lookT) {
       const target = speed < -2 ? car.yaw + Math.PI : car.yaw;
       G.cy += angd(G.cy || 0, target) * (1 - Math.exp(-dt * 2.2));
-      G.cp += (.14 - (G.cp || 0)) * (1 - Math.exp(-dt * 1.6));
+      G.cp += ((SIT[car.id]?.[2] ?? .14) - (G.cp || 0)) * (1 - Math.exp(-dt * 1.6));
     }
     const accel = dt > 0 ? clamp((speed - this._pv) / dt, -9, 9) : 0; this._pv = speed;
     this._ax += (accel - this._ax) * (1 - Math.exp(-dt * 6));
     const lat = clamp((car.yr || 0) * speed, -6, 6); this._lat += (lat - this._lat) * (1 - Math.exp(-dt * 6));
     const localX = d.x + clamp(-this._lat * .005, -.035, .035);
-    const localZ = d.z + .12 + clamp(-this._ax * .004, -.03, .035);
+    const sit = SIT[car.id] || [0, 0]; const localZ = d.z + .12 + sit[1] + clamp(-this._ax * .004, -.03, .035);
     const vib = Math.sin((G.time || 0) * 27) * .0016 * clamp(Math.abs(speed) / 12, 0, 1);
-    const eyeY = d.y + .74 + vib + clamp(-this._ax * .002, -.015, .02);
+    const eyeY = d.y + .74 + sit[0] + vib + clamp(-this._ax * .002, -.015, .02);
     const sn = Math.sin(car.yaw), cs = Math.cos(car.yaw);
     const ex = car.x + localX * cs + localZ * sn, ez = car.z - localX * sn + localZ * cs;
     C.position.set(ex, eyeY + (car.y || 0), ez);

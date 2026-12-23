@@ -17,7 +17,7 @@ export const REAL = {
 export const CABS = {
   sedan: { eye: [.37, 1.21, -.18], cowl: [.99, 1.12], top: [1.42, .14], hw: .84, rw: .64 }, oldsedan: { eye: [.36, 1.23, .05], cowl: [1, .9], top: [1.43, .4], hw: .77, rw: .62 },
   hatch: { eye: [-.33, 1.36, -.02], cowl: [1.06, 1.15], top: [1.58, .28], hw: .78, rw: .63 }, suv: { eye: [.4, 1.47, -.12], cowl: [1.21, 1.12], top: [1.67, .2], hw: .87, rw: .68 },
-  pickup: { eye: [.45, 1.76, .3], cowl: [1.47, 1.18], top: [1.96, .84], hw: 1, rw: .9 }, truck: { eye: [-.55, 2.2, 2.62], cowl: [1.62, 3.42], top: [2.56, 3.36], hw: .97, rw: .93, flat: 1 },
+  pickup: { eye: [.45, 1.7, .3], cowl: [1.41, 1.18], top: [1.9, .84], hw: 1, rw: .9 }, truck: { eye: [-.55, 2.2, 2.62], cowl: [1.62, 3.42], top: [2.56, 3.36], hw: .97, rw: .93, flat: 1 },
   m5: { eye: [.35, 1.09, -.08], cowl: [.9, .88], top: [1.25, .28], hw: .7, rw: .53 }, gt63: { eye: [.37, 1.1, -.36], cowl: [.94, .56], top: [1.26, 0], hw: .78, rw: .6 },
   g63: { eye: [.4, 1.78, .14], cowl: [1.43, .95], top: [2.05, .6], hw: .88, rw: .8 }, p911: { eye: [.36, 1.08, -.12], cowl: [.93, .78], top: [1.25, .22], hw: .72, rw: .56 },
   huracan: { eye: [.36, .96, .02], cowl: [.86, 1.05], top: [1.11, .42], hw: .74, rw: .56 },
@@ -55,7 +55,7 @@ function bake(o) { // quantised + node transform -> plain metres, so damage and 
   out.setAttribute('position', new THREE.BufferAttribute(a, 3)); out.setAttribute('normal', new THREE.BufferAttribute(b, 3)); for (const k of ['uv', 'color']) if (g.attributes[k]) out.setAttribute(k, g.attributes[k]); out.setIndex(g.index); out.computeBoundingSphere(); g.dispose(); return out;
 }
 // the pickup model came on off-road tyres: road tyres and a lower body suit a Regina street
-const TYRE = .7, DROP = .24;
+const TYRE = .7, DROP = .3;
 const lowSet = scene => { scene.updateMatrixWorld(true); const o = {}; scene.traverse(m => { if (m.isMesh) o[m.name] = bake(m); }); return o; };
 async function build(name, mid) {
   const { scene } = await file(name + (mid ? '_m' : '') + '.glb'); scene.updateMatrixWorld(true); const t = { body: [], wheels: [], n: 0, at: 0, tex: new Set() }, hubs = new Map();
@@ -65,7 +65,7 @@ async function build(name, mid) {
     const g = bake(o), tex = k.startsWith('tex'); if (tex) for (const q of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) o.material[q] && t.tex.add(o.material[q]);
     if (tex && LEAN) { o.material.normalMap = null; } (nm ? hub.parts : t.body).push({ g, k: tex ? 'tex' : k, m: tex ? o.material : null });
   });
-  for (const h of hubs.values()) { const b = new THREE.Box3(); for (const p of h.parts) { p.g.computeBoundingBox(); b.union(p.g.boundingBox); } h.c = b.getCenter(new THREE.Vector3()); h.r = (b.max.y - b.min.y) / 2; h.w = b.max.x - b.min.x; h.front = h.nm[0] === 'f'; const k = name === 'pickup' ? TYRE : 1; for (const p of h.parts) { p.g.translate(-h.c.x, -h.c.y, -h.c.z); if (k < 1) p.g.scale(k, k, k); p.g.computeBoundingSphere(); } if (k < 1) { h.r *= k; h.w *= k; h.c.y = h.r; } t.wheels.push(h); }
+  for (const h of hubs.values()) { const b = new THREE.Box3(); for (const p of h.parts) { p.g.computeBoundingBox(); b.union(p.g.boundingBox); } h.c = b.getCenter(new THREE.Vector3()); h.r = (b.max.y - b.min.y) / 2; h.w = b.max.x - b.min.x; h.front = h.nm[0] === 'f'; const k = name === 'pickup' ? TYRE : 1; for (const p of h.parts) { p.g.translate(-h.c.x, -h.c.y, -h.c.z); if (k < 1) p.g.scale(k, k, k); p.g.computeBoundingSphere(); } if (k < 1) { h.r *= k; h.w *= k; h.c.y = h.r; h.c.x *= .88; } t.wheels.push(h); }
   if (name === 'pickup') for (const p of t.body) p.g.translate(0, -DROP, 0);
   const box = new THREE.Box3(); for (const p of t.body) { p.g.computeBoundingBox(); box.union(p.g.boundingBox); } t.box = box; t.spots = spots(t); return t;
 }
@@ -78,8 +78,8 @@ function spots(t) {
 function take(name, mid) { const k = name + (mid ? '_m' : ''); let e = got.get(k); if (!e) { e = { k, t: null }; e.p = build(name, mid).then(t => { e.t = t; return t; }, () => { e.bad = 1; return null; }); got.set(k, e); } return e; }
 let tick = 0; const KEEP = LEAN ? 5 : 14;
 function drop(e) { e.t.n--; e.t.at = ++tick; const idle = [...got.values()].filter(q => q.t && q.t.n < 1).sort((a, b) => a.t.at - b.t.at); while (idle.length > KEEP) { const q = idle.shift(); got.delete(q.k); for (const p of [...q.t.body, ...q.t.wheels.flatMap(h => h.parts)]) { p.g.dispose(); p.m?.dispose(); } for (const x of q.t.tex) x.dispose(); } }
-let lows = null; const low = () => lows ||= file('low.glb?v=2').then(({ scene }) => lowSet(scene), () => ({}));
-export const parkedReal = () => file(LEAN ? 'low.glb?v=2' : 'park.glb?v=2').then(({ scene }) => lowSet(scene), () => null);
+let lows = null; const low = () => lows ||= file('low.glb?v=3').then(({ scene }) => lowSet(scene), () => ({}));
+export const parkedReal = small => file(LEAN || small ? 'low.glb?v=3' : 'park.glb?v=3').then(({ scene }) => lowSet(scene), () => null);
 
 const halo = (() => { let t = null; return () => { if (t) return t; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 1, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return t = new THREE.CanvasTexture(c); }; })();
 const quad = new THREE.PlaneGeometry(1, 1), bar = new THREE.BoxGeometry(1, 1, 1);
