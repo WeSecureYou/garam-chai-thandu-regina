@@ -1,5 +1,7 @@
 // Original procedural vehicles for Garam Chai, Thandu Regina. Forward = +Z, origin on ground at centre, metres.
 // Public API preserved: VEHICLES, createVehicle(id, { color, seed }) -> { id, spec, group, wheels, setSteer, spin, setLights, setDamage, dispose }
+import { LEAN } from './lean.js';
+import { freeLod } from './lod.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
@@ -54,14 +56,25 @@ function template(id, color, variant) {
   if (templates.has(key)) return templates.get(key);
   const akey = `${id}|${variant}`;
   let atlas = atlases.get(akey);
-  if (!atlas) atlases.set(akey, (atlas = new Atlas(...ATLAS[id])));
+  if (!atlas) atlases.set(akey, (atlas = new Atlas(LEAN ? Math.round(ATLAS[id][0] * .62) : ATLAS[id][0], LEAN ? ATLAS[id][1] * .62 : ATLAS[id][1])));
   const b = new Builder(atlas);
   const info = BUILD[id](b, color, variant);
   const geo = {};
   for (const [k, v] of Object.entries(b.b)) geo[k] = merge(v);
-  const t = { geo, info, atlas };
+  const t = { geo, info, atlas, n: 0, at: 0 };
   templates.set(key, t);
   return t;
+}
+
+// Shapes are shared by every vehicle that looks the same. The ones no vehicle uses any more are kept for a while, then freed.
+let tick = 0;
+const IDLE = LEAN ? 14 : 45;
+function release(t) {
+  t.n--; t.at = ++tick;
+  const idle = [...templates].filter(([, q]) => q.n < 1 && q.at);
+  if (idle.length <= IDLE) return;
+  idle.sort((a, b) => a[1].at - b[1].at);
+  for (const [k, q] of idle.slice(0, idle.length - IDLE)) { templates.delete(k); for (const g of Object.values(q.geo)) if (g) freeLod(g); }
 }
 
 export function createVehicle(id, { color, seed = 0 } = {}) {
@@ -71,7 +84,8 @@ export function createVehicle(id, { color, seed = 0 } = {}) {
   const palette = DEFAULT_COLOR[id];
   const rawCol = color === undefined || color === null ? palette[s % palette.length] : new THREE.Color(color).getHex();
   const col = id === 'police' || id === 'rickshaw' || id === 'plow' || spec.lux ? rawCol : muteCarColor(rawCol);
-  const { geo, info, atlas } = template(id, col, id === 'truck' || id === 'bus' ? s % 2 : s % 3);
+  const tpl = template(id, col, LEAN && !spec.lux ? 0 : id === 'truck' || id === 'bus' ? s % 2 : s % 3), { geo, info, atlas } = tpl;
+  tpl.n++;
 
   const group = new THREE.Group();
   group.name = 'vehicle:' + id;
@@ -195,6 +209,7 @@ export function createVehicle(id, { color, seed = 0 } = {}) {
       for (const g of damaged) g.dispose();
       lampMat.dispose();
       group.removeFromParent();
+      if (!this.freed) { this.freed = true; release(tpl); }
     },
   };
 }

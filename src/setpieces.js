@@ -1,5 +1,6 @@
 // Landmark setpieces for Garam Chai, Thandu Regina. Original designs only.
 // Shared rules (SPEC.md): metres, Y up, +Z forward (south), origin at ground centre.
+import { leanTex } from './lean.js';
 import { MELT, ICY, melty, onSeason } from './season.js';
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
@@ -376,7 +377,7 @@ function getAtlas(id) {
     textC(ctx, 'LITRE • લિટર', 896, 424, `700 24px ${FONT}`, '#1d3557');
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = leanTex(new THREE.CanvasTexture(canvas));
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0, roughness: 0.6, metalness: 0.04 });
   const entry = { tex, mat, rects }; _atlasCache.set(id, entry); return entry;

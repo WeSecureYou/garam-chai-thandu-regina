@@ -1,3 +1,4 @@
+import { LEAN } from './lean.js';
 import { Exhaust, SOUNDS } from './exhaust.js';
 // Garam Chai, Thandu Regina — fully synthesised WebAudio soundscape.
 // Everything here is generated live: no samples, no network, no known tunes.
@@ -1181,7 +1182,7 @@ export class GameAudio {
     const k = GameAudio.key(text), C = this._buf ||= new Map(); if (!this._clips?.[k] || !this.ready) return null;
     let p = C.get(k); if (p) { C.delete(k); C.set(k, p); return p; }
     p = fetch(`${this._vurl}${k}.mp3`).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(b => this.ctx.decodeAudioData(b)).catch(() => { C.delete(k); return null; });
-    C.set(k, p); if (C.size > 48) C.delete(C.keys().next().value); return p;
+    C.set(k, p); if (C.size > (LEAN ? 14 : 48)) C.delete(C.keys().next().value); return p;
   }
   preload(list) { for (const t of list) if (t) this._clip(t); }
   // Plays the recording of a line. Returns its length in seconds, or 0 when there is none.

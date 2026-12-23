@@ -22,9 +22,9 @@ Object.assign(CAST, {
 });
 for (const f of FRIENDS) { const D = ROOMIE[f.id]; ROOMMATES[f.id] = { gu: f.gu, en: f.en, from: X('વડોદરા, ગુજરાત', 'Vadodara, Gujarat'), job: f.tag, vibe: D.vibe, greet: D.at.home, morning: D.at.home, night: D.at.sleep, angry: D.cold, thanks: SMALL.thanks, moneyAsk: SMALL.yes }; }
 // when a real player is playing one of them, the roommate in the flat becomes someone else for that game
-const ALT = { brother: ['ભાવિન', 'Bhavin', 'm_vest', ['#3f6b8a', '#2c3140']], planner: ['નિરવ', 'Nirav', 'm_dhruvil', ['#7a2f45', '#2b2e36']], coder: ['હર્ષિલ', 'Harshil', 'm_track', ['#54703f', '#33415e']] }, ROOM = X('રૂમમેટ', 'Roommate');
-for (const [k, [gu, en, avatar, dye]] of Object.entries(ALT)) CAST[k + '2'] = { ...CAST[k], gu, en, avatar, dye };
+const ALT = { brother: ['ભાવિન', 'Bhavin', 'm_vest', ['#3f6b8a', '#2c3140']], planner: ['નિરવ', 'Nirav', 'm_dhruvil', ['#7a2f45', '#2b2e36']], coder: ['હર્ષિલ', 'Harshil', 'm_track', ['#54703f', '#33415e']], gym: ['રાજવીર', 'Rajveer', 'm_bhupat', ['#31536b', '#24272f']] }, ROOM = X('રૂમમેટ', 'Roommate');
 CAST.gym.dye = ['#a3283d', '#24272f'];
+for (const [k, [gu, en, avatar, dye]] of Object.entries(ALT)) CAST[k + '2'] = { ...CAST[k], gu, en, avatar, dye };
 export class Friends {
   constructor(G) { this.G = G; this.list = FRIENDS.map(f => { const A = ALT[f.id], on = () => A && G.played(f.id); return Object.defineProperties({ ...f, x: 0, z: 0, act: 'home', t: Math.random(), data: ROOMIE[f.id] }, { gu: { get: () => on() ? A[0] : f.gu }, en: { get: () => on() ? A[1] : f.en }, tag: { get: () => on() ? ROOM : f.tag }, look: { get: () => on() ? f.id + '2' : f.id } }); }); this.T = 0; }
   by(id) { return this.list.find(f => f.id === id); }

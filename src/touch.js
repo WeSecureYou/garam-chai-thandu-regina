@@ -8,7 +8,7 @@ const P = {
   horn: 'M4 10v4h3l7 4V6L7 10zM17 9c1.500 1.500 1.500 4.500 0 6M19.500 6.500c3 3 3 8 0 11', drift: 'M5 7c5-3 6 4 10 2 2-1 4 0 4 0M5 13c5-3 6 4 10 2 2-1 4 0 4 0M5 19c5-3 6 4 10 2 2-1 4 0 4 0', nos: 'M13 3L5 14h6l-1 7 8-11h-6z' };
 const ic = k => `<svg viewBox="0 0 24 24"><path d="${P[k]}"/></svg>`;
 const b = (k, i, gu, en, c = '') => `<button data-k="${k}" data-i="${i}" class="${c}" aria-label="${en}">${ic(i)}<span data-gu="${gu}" data-en="${en}">${gu}</span></button>`;
-export const TOUCH_HTML = `<div id="touch"><div id="tm">${b('KeyM', 'map', 'નકશો', 'Map')}${b('KeyP', 'phone', 'ફોન', 'Phone')}${b('KeyC', 'cam', 'કેમેરા', 'Camera', 'incar')}</div>
+export const TOUCH_HTML = `<div id="touch"><div id="tm">${b('KeyM', 'map', 'નકશો', 'Map')}${b('KeyP', 'phone', 'ફોન', 'Phone')}${b('KeyC', 'cam', 'કેમેરા', 'Camera', 'incar')}<button id="chb" data-k="KeyT" hidden aria-label="Chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg></button></div>
 <div id="stick" class="onfoot"><i></i></div><div id="btns" class="onfoot">${b('KeyF', 'enter', 'બેસો', 'Get in', 'act')}${b('KeyE', 'talk', 'વાત', 'Talk', 'act')}${b('Space', 'jump', 'કૂદો', 'Jump')}${b('ShiftLeft', 'run', 'દોડો', 'Run', 'big')}</div>
 <div id="steer" class="incar"><b>${'<svg viewBox="0 0 24 24"><path d="M15 5l-8 7 8 7z"/></svg>'}</b><i></i><b>${'<svg viewBox="0 0 24 24"><path d="M9 5l8 7-8 7z"/></svg>'}</b></div>
 <div id="aux" class="incar">${b('KeyF', 'exit', 'ઉતરો', 'Get out')}${b('KeyN', 'nos', 'નાઇટ્રો', 'Nitro')}${b('Space', 'drift', 'ડ્રિફ્ટ', 'Drift')}${b('KeyH', 'horn', 'હોર્ન', 'Horn')}</div>
@@ -35,7 +35,7 @@ export class Touch {
     return [x, this.brake ? -1 : this.gas];
   }
   update() {
-    const G = this.G, c = G.player.car, mode = G.talk ? 'talk' : c ? 'car' : 'foot', B = document.body.classList; if (this.mode !== mode) { this.mode = mode; for (const m of ['talk', 'car', 'foot']) B.toggle('t-' + m, m === mode); this.reset(); }
+    const G = this.G, c = G.player.car, mode = G.talk ? 'talk' : c ? 'car' : G.player.ride ? 'ride' : 'foot', B = document.body.classList; if (this.mode !== mode) { this.mode = mode; for (const m of ['talk', 'car', 'foot', 'ride']) B.toggle('t-' + m, m === mode); this.reset(); }
     const l = G.set.lang === 'en' ? 'en' : 'gu'; if (this.l !== l) { this.l = l; for (const s of this.el.querySelectorAll('span[data-gu]')) s.textContent = s.dataset[l]; }
     if (mode === 'car') { this.set('out', Math.abs(c.speed) < 6, this.out); this.set('nos', !!G.tune?.nitro(c), this.nos); }
     else if (mode === 'foot') { this.set('act', !!G.act, this.act); const near = !G.inside && !!(G.player.ride || G.lift || G.nearCar() || G.parkedCar()); this.set('car', near, this.car); }

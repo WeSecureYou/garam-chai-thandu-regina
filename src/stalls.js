@@ -1,3 +1,4 @@
+import { leanTex } from './lean.js';
 import { MELT, ICY, melty, onSeason } from './season.js';
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
@@ -1012,7 +1013,7 @@ function getStallAtlas(id) {
   ctx.font = '700 26px "Baloo Bhai 2", sans-serif';
   ctx.fillText('REGINA WINTER SPECIAL • NO UDHAR', 256, 926);
 
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = leanTex(new THREE.CanvasTexture(canvas));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   const mat = new THREE.MeshStandardMaterial({
@@ -1866,7 +1867,7 @@ function getPropSignMat(key, drawFn, cw = 512, ch = 256) {
   const canvas = makeCanvas(cw, ch);
   const ctx = canvas.getContext('2d');
   drawFn(ctx, cw, ch);
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = leanTex(new THREE.CanvasTexture(canvas));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.52, metalness: 0.08 });

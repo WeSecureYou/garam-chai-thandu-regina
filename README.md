@@ -21,7 +21,7 @@ An open-world browser game. A crew from Vadodara, Gujarat tries to make it throu
 | P | Phone |
 | Y / N | Answer or decline a call |
 | N | Nitro, in a car that has it |
-| ` | Admin panel |
+| T | Chat with everyone in your room |
 
 On a touch screen the buttons appear by themselves.
 
@@ -36,7 +36,7 @@ npm run dev
 
 ### Winter lighting
 
-Choose **Settings → Time of day** to compare the same street at four times. The game clock continues from your choice. Use **Admin → World → Freeze the clock** to hold it there.
+Choose **Settings → Time of day** to compare the same street at four times. The game clock continues from your choice.
 
 | Lighting | In-game time | Local preview |
 | --- | --- | --- |
