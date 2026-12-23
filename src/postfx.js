@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 const VS = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
-const DEPTH = 'uniform highp sampler2D tD;uniform float n,f;uniform vec2 px,pj;float Z(vec2 u){float d=texture2D(tD,u).r;return n*f/(f-d*(f-n));}vec3 P(vec2 u){float z=Z(u);return vec3((u*2.-1.)*pj*z,z);}';
+const DEPTH = 'uniform highp sampler2D tD;uniform float n,f;uniform vec2 px,pj;float Z(vec2 u){float d=textureLod(tD,u,0.).r;return n*f/(f-d*(f-n));}vec3 P(vec2 u){float z=Z(u);return vec3((u*2.-1.)*pj*z,z);}';
 
 export class CinematicPass extends Pass {
   constructor(cam, depthTex, { ssrSteps = 12, raySteps = 14 } = {}) {
@@ -48,18 +48,6 @@ export class CinematicPass extends Pass {
         uniform float uSunFacing, uSunVis, uWet, uNight, uInside, uSSR, uRays;
         ${DEPTH}
 
-        float hash21(vec2 p){
-          p = fract(p * vec2(123.34, 456.21));
-          p += dot(p, p + 45.32);
-          return fract(p.x * p.y);
-        }
-        float vnoise(vec2 p){
-          vec2 i = floor(p), u = fract(p);
-          u = u * u * (3. - 2. * u);
-          return mix(mix(hash21(i), hash21(i + vec2(1., 0.)), u.x),
-                     mix(hash21(i + vec2(0., 1.)), hash21(i + vec2(1., 1.)), u.x), u.y);
-        }
-
         void main(){
           float ph = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
           vec3 p = P(v);
@@ -82,7 +70,9 @@ export class CinematicPass extends Pass {
               suv += stepUV;
             }
             float distFade = 1. - smoothstep(0.0, 1.35, dl);
-            ray = (acc / float(RAY_STEPS)) * distFade * uSunFacing * uSunVis * uRays;
+            // A nearby solid surface has little intervening air to scatter light.
+            float path = smoothstep(.5, 62., p.z);
+            ray = (acc / float(RAY_STEPS)) * path * distFade * uSunFacing * uSunVis * uRays;
           }
 
           // 2. Screen-space wet asphalt & ice reflections (SSR)
@@ -97,11 +87,8 @@ export class CinematicPass extends Pass {
             float wNy = (uCamWorld * vec4(N.x, N.y, -N.z, 0.0)).y;
 
             if(wNy > 0.84 && wPos.y < 0.35){
-              // Match wet/puddle spatial variation so snowbanks stay dry while wet streets & ice reflect
-              float nCoarse = vnoise(wPos.xz * 0.055);
-              float nFine = vnoise(wPos.xz * 0.24);
-              float wetField = smoothstep(0.30, 0.72, nCoarse * 0.6 + nFine * 0.4);
-              float wetMask = clamp(uWet * (0.28 + 0.95 * wetField), 0., 1.);
+              // Opaque ground records its water film in the spare HDR alpha channel.
+              float wetMask = 1. - textureLod(tC, v, 0.).a;
               if(wetMask > 0.05){
                 vec3 V = normalize(p);
                 vec3 R = reflect(V, N);
@@ -139,10 +126,10 @@ export class CinematicPass extends Pass {
                   }
 
                   if(hit > 0.){
-                    vec3 rc = texture2D(tC, hitUV).rgb;
+                    vec3 rc = textureLod(tC, hitUV, 0.).rgb;
                     rc = min(rc, vec3(3.5)); // prevent single-pixel HDR fireflies
-                    float edge = smoothstep(0.0, 0.14, hitUV.x) * smoothstep(1.0, 0.86, hitUV.x)
-                               * smoothstep(0.0, 0.14, hitUV.y) * smoothstep(1.0, 0.86, hitUV.y);
+                    float edge = smoothstep(0.0, 0.14, hitUV.x) * (1.0 - smoothstep(0.86, 1.0, hitUV.x))
+                               * smoothstep(0.0, 0.14, hitUV.y) * (1.0 - smoothstep(0.86, 1.0, hitUV.y));
                     float fres = 0.08 + 0.92 * pow(1.0 - clamp(dot(-V, N), 0.0, 1.0), 3.2);
                     float distFade = 1.0 - smoothstep(65.0, 115.0, p.z);
                     float w = hit * edge * fres * wetMask * distFade * uSSR * 0.72;
@@ -182,8 +169,8 @@ export class CinematicPass extends Pass {
                   + texture2D(tFX, v - vec2(0., px.y)) * 0.15;
           float refLum = clamp(dot(fx.rgb, vec3(0.3, 0.59, 0.11)), 0.0, 0.52);
           vec3 col = base.rgb * (1.0 - refLum * 0.45) + fx.rgb;
-          col += uSunCol * fx.a * 0.42;
-          gl_FragColor = vec4(col, base.a);
+          col += uSunCol * fx.a * 0.17;
+          gl_FragColor = vec4(col, 1.);
         }`,
       depthTest: false,
       depthWrite: false,
@@ -213,15 +200,11 @@ export class CinematicPass extends Pass {
     if (sunWorldDir) {
       V_FWD.set(0, 0, -1).applyQuaternion(this.cam.quaternion);
       const dotF = V_FWD.dot(sunWorldDir);
-      this.sunFacing = THREE.MathUtils.clamp((dotF + 0.25) / 1.25, 0, 1);
-      // Project far point along sun direction to screen UV
-      V_SUN.copy(this.cam.position).addScaledVector(sunWorldDir, 1000).project(this.cam);
-      if (dotF < -0.05) {
-        // Mirror projection smoothly if sun is slightly behind the plane
-        V_SUN.x = -V_SUN.x;
-        V_SUN.y = -V_SUN.y;
+      this.sunFacing = THREE.MathUtils.smoothstep(dotF, .25, .94);
+      if (this.sunFacing > 0) {
+        V_SUN.copy(this.cam.position).addScaledVector(sunWorldDir, 1000).project(this.cam);
+        this.sunUV.set(V_SUN.x * 0.5 + 0.5, V_SUN.y * 0.5 + 0.5);
       }
-      this.sunUV.set(V_SUN.x * 0.5 + 0.5, V_SUN.y * 0.5 + 0.5);
     }
   }
 

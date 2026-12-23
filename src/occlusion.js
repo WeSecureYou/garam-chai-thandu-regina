@@ -1,13 +1,20 @@
 // Screen-space GTAO + sun contact shadows: half resolution, edge-aware bilateral blur, cool shadow bounce.
 import * as THREE from 'three';
-import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 const VS = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
-const DEPTH = 'uniform highp sampler2D tD;uniform float n,f;uniform vec2 px,pj;float Z(vec2 u){float d=texture2D(tD,u).r;return n*f/(f-d*(f-n));}vec3 P(vec2 u){float z=Z(u);return vec3((u*2.-1.)*pj*z,z);}';
+const DEPTH = 'uniform highp sampler2D tD;uniform float n,f;uniform vec2 px,pj;float Z(vec2 u){float d=textureLod(tD,u,0.).r;return n*f/(f-d*(f-n));}vec3 P(vec2 u){float z=Z(u);return vec3((u*2.-1.)*pj*z,z);}';
 
-export class Occlusion extends Pass {
-  constructor(cam, taps = 12) {
-    super();
+// Capture the scene once. Later passes must keep this depth attachment even as
+// EffectComposer alternates between its two colour buffers.
+export class Occlusion extends RenderPass {
+  constructor(scene, cam, samples, taps = 12) {
+    super(scene, cam);
+    this.needsSwap = true;
+    this.capture = new THREE.WebGLRenderTarget(4, 4, {
+      type: THREE.HalfFloatType, samples, depthTexture: new THREE.DepthTexture(4, 4),
+    });
     this.cam = cam;
     this.sunView = new THREE.Vector3(0, 1, 0);
     this.sunVis = 1;
@@ -127,13 +134,16 @@ export class Occlusion extends Pass {
   }
 
   setSize(w, h) {
+    this.capture.setSize(w, h);
     this.w = Math.max(2, w >> 1);
     this.h = Math.max(2, h >> 1);
     this.a.setSize(this.w, this.h);
     this.b.setSize(this.w, this.h);
   }
 
-  render(r, out, inp) {
+  render(r, out) {
+    const inp = this.capture;
+    super.render(r, out, inp);
     const c = this.cam, d = inp.depthTexture, th = Math.tan(c.fov * Math.PI / 360);
     for (const m of [this.ao, this.bl]) {
       const u = m.uniforms;
@@ -160,7 +170,7 @@ export class Occlusion extends Pass {
   }
 
   dispose() {
-    for (const o of [this.a, this.b, this.ao, this.bl, this.mx, this.q]) o.dispose();
+    for (const o of [this.capture, this.a, this.b, this.ao, this.bl, this.mx, this.q]) o.dispose();
   }
 }
 

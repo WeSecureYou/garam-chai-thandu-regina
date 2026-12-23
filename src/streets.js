@@ -9,9 +9,82 @@ import { lod } from './lod.js';
 import { green } from './actors.js';
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3();
 const HARD = { elm: .28, spruce: .4, streetlight: .16, billboard: .3, sig: .2, cow: .8 };
+// A small pool of soft contact shadows for sky occlusion beneath people,
+// carts and chassis. Direct shadows still follow the sun or moon.
+class GroundContacts extends THREE.InstancedMesh {
+  constructor() {
+    const geometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const material = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      vertexShader: `
+        varying vec2 offset;
+        varying float opacity;
+        void main(){
+          offset = uv * 2. - 1.;
+          opacity = instanceMatrix[1].y;
+          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position,1.);
+        }`,
+      fragmentShader: `
+        varying vec2 offset;
+        varying float opacity;
+        void main(){
+          float r2 = dot(offset,offset);
+          float weight = max(0., 1.-r2);
+          gl_FragColor = vec4(0.,0.,0.,opacity*weight*weight);
+        }`,
+    });
+    super(geometry, material, 128);
+    this.frustumCulled = false;
+    this.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.renderOrder = 3;
+    this.count = 0;
+  }
+
+  addContact(x, z, yaw, width, length, strength) {
+    const distance = Math.hypot(x - this.cx, z - this.cz);
+    if (distance >= 42 || this.count >= this.instanceMatrix.count) return;
+    const fade = 1 - THREE.MathUtils.smoothstep(distance, 20, 42);
+    // The plane is flat, so its unused Y scale can carry per-instance attenuation.
+    M4.compose(V.set(x, .012, z), Q.setFromAxisAngle(UP, yaw), S.set(width, strength * fade, length));
+    this.setMatrixAt(this.count++, M4);
+  }
+
+  update(G) {
+    this.count = 0;
+    this.cx = G.focus.x;
+    this.cz = G.focus.z;
+    const p = G.player;
+    if (!p.car && p.y < 1) this.addContact(p.x, p.z, p.yaw, 1.24, .94, .52 * (1 - p.y));
+    for (const ped of G.peds.list) {
+      if (ped.y < 1) this.addContact(ped.x, ped.z, ped.yaw, 1.16, .88, .45 * (1 - ped.y));
+    }
+    for (const car of G.traffic.cars) {
+      this.addContact(car.x, car.z, car.yaw, car.spec.width * 1.65, car.spec.length * 1.44, .85);
+    }
+    for (const s of G.stalls.list) {
+      if (!s.o || s.d > 42) continue;
+      if (s.id !== 'dhaba') this.addContact(s.x, s.z, s.yaw, 3.35, 2.2, .59);
+      for (const c of s.cust || []) {
+        const v = c.group.position;
+        this.addContact(v.x, v.z, c.group.rotation.y, 1.18, .91, .47);
+      }
+    }
+    this.instanceMatrix.needsUpdate = true;
+  }
+}
+
 export class Props {
   constructor(G) { this.G = G; this.tiles = new Map(); this.types = {}; this.posts = new Map(); this.lx = 1e9; this.group = new THREE.Group(); G.scene.add(this.group);
-    const cap = G.q.props; for (const [id, near, far, nc] of [['elm', 90, 420, 120], ['spruce', 90, 520, 120], ['streetlight', 110, 330, 60], ['hydrant', 70, 0, 20], ['bench', 70, 0, 26], ['garbagebin', 70, 0, 30], ['blockheater', 45, 0, 30], ['busstop', 180, 0, 12], ['billboard', 330, 0, 10], ['cow', 160, 0, 8], ['toran', 200, 0, 12]]) { let parts, fp; try { parts = treeParts(id) || propParts(id); fp = treeParts(id, true); } catch (e) { console.warn('prop', id, e.message); continue; } if (!parts?.length) continue; const mk = (g, m, n, sh) => { const im = new THREE.InstancedMesh(g, m, n); im.count = 0; im.frustumCulled = false; im.castShadow = sh; im.receiveShadow = false; this.group.add(im); return im; }; this.types[id] = { near: near * cap, far: far * cap, nm: parts.map(p => mk(p.geometry, p.material, nc, true)), fm: far ? fp ? fp.map(p => mk(p.geometry, p.material, 1400, false)) : parts.map(p => mk(lod(p.geometry, id === 'streetlight' ? .16 : .3), p.material, 1400, false)) : [], nc }; }
+    this.streetLights = [];
+    this.contacts = new GroundContacts();
+    this.group.add(this.contacts);
+    const cap = G.q.props; for (const [id, near, far, nc] of [['elm', 90, 420, 120], ['spruce', 90, 520, 120], ['streetlight', 110, 330, 60], ['hydrant', 70, 0, 20], ['bench', 70, 0, 26], ['garbagebin', 70, 0, 30], ['blockheater', 45, 0, 30], ['busstop', 180, 0, 12], ['billboard', 330, 0, 10], ['cow', 160, 0, 8], ['toran', 200, 0, 12]]) { let parts, fp; try { parts = treeParts(id) || propParts(id); fp = treeParts(id, true); } catch (e) { console.warn('prop', id, e.message); continue; } if (!parts?.length) continue;
+      if (id === 'streetlight') {
+        // The stall bulbs share this atlas. Only the street fixtures follow the clock.
+        const lamp = parts.find(p => p.material.emissiveMap);
+        if (lamp) this.bulb = lamp.material = lamp.material.clone();
+      }
+      const mk = (g, m, n, sh) => { const im = new THREE.InstancedMesh(g, m, n); im.count = 0; im.frustumCulled = false; im.castShadow = sh; im.receiveShadow = sh; this.group.add(im); return im; }; this.types[id] = { near: near * cap, far: far * cap, nm: parts.map(p => mk(p.geometry, p.material, nc, true)), fm: far ? fp ? fp.map(p => mk(p.geometry, p.material, 1400, false)) : parts.map(p => mk(lod(p.geometry, id === 'streetlight' ? .16 : .3), p.material, 1400, false)) : [], nc }; }
     // signals
     const dark = new THREE.MeshStandardMaterial({ color: '#4b5358', metalness: .5, roughness: .5 }), yel = new THREE.MeshStandardMaterial({ color: '#d9a520', roughness: .6 }); const cy = (r, h, x, y, z, rz = 0) => new THREE.CylinderGeometry(r * .8, r, h, 10).rotateZ(rz).translate(x, y, z), bx = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z); const pole = mergeGeometries([cy(.13, 6.2, 0, 3.1, 0), cy(.09, 6, -3, 6, 0, Math.PI / 2), cy(.24, .3, 0, .15, 0), bx(.5, .7, .3, .28, 1.2, 0)]), head = mergeGeometries([-5.4, -2.9].flatMap(x => [bx(.4, 1.12, .28, x, 5.75, .12), ...[.36, 0, -.36].map(y => new THREE.CylinderGeometry(.15, .15, .2, 12, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).translate(x, 5.75 + y + .02, .36))]).map(g => g.index ? g.toNonIndexed() : g)); yel.side = THREE.DoubleSide; const lamp = new THREE.CircleGeometry(.125, 14); this.sig = [new THREE.InstancedMesh(pole, dark, 160), new THREE.InstancedMesh(head, yel, 160)]; this.lamp = new THREE.InstancedMesh(lamp, new THREE.MeshBasicMaterial({ toneMapped: false }), 960); for (const m of [...this.sig, this.lamp]) { m.frustumCulled = false; m.count = 0; this.group.add(m); } this.sig[0].castShadow = true; this.sigs = []; this.st = 0; const pc = document.createElement('canvas'); pc.width = pc.height = 128; const px = pc.getContext('2d'), gr = px.createRadialGradient(64, 64, 1, 64, 64, 63); gr.addColorStop(0, 'rgba(255,226,172,.92)'); gr.addColorStop(.24, 'rgba(255,204,132,.48)'); gr.addColorStop(.58, 'rgba(255,176,94,.16)'); gr.addColorStop(1, 'rgba(255,160,80,0)'); px.fillStyle = gr; px.fillRect(0, 0, 128, 128); const pt = new THREE.CanvasTexture(pc); pt.colorSpace = THREE.SRGBColorSpace; this.pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(23, 23).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: pt, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }), 420); this.pool.frustumCulled = false; this.pool.count = 0; this.pool.renderOrder = 2; this.group.add(this.pool); }
   gen(k) { const G = this.G, d = G.city.T.get(k), out = [], q = {}; if (!d) return out; const ok = (x, z, r, e) => { if (G.occupied(x, z, r + 1)) return false; const t = { x, z }; if (G.walls.push(t, r)) return false; if (G.walls.inside(G.M, x, z)) return false; const n = G.roads.near(x, z, null); return !n || n.d > n.e.w / 2 + (n.e === e ? .3 : 1.1); };
@@ -20,7 +93,13 @@ export class Props {
     for (const p of out) if (HARD[p.id]) this.post(p.x, p.z, HARD[p.id] * (p.s || 1)); return out; }
   post(x, z, r) { const k = Math.floor(x / 8) + ',' + Math.floor(z / 8); let a = this.posts.get(k); if (!a) this.posts.set(k, a = []); a.push([x, z, r]); }
   hit(p, r) { const i = Math.floor(p.x / 8), j = Math.floor(p.z / 8); let n = null; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const q of this.posts.get((i + a) + ',' + (j + b)) || []) { const dx = p.x - q[0], dz = p.z - q[1], R = r + q[2], d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { n = { x: dx / d, z: dz / d }; p.x += n.x * (R - d); p.z += n.z * (R - d); } } return n; }
-  update(x, z, dt) { this.pool.material.opacity = this.G.sky.U.night.value * .40; this.pool.visible = this.pool.material.opacity > .01; this.st -= dt; if (this.st < 0) { this.st = .25; this.lampUpdate(); } if (Math.hypot(x - this.lx, z - this.lz) < 24) return; this.lx = x; this.lz = z; let pn = 0; const c = {}, all = Object.entries(this.types); for (const [k] of all) c[k] = [0, 0]; const cx = Math.floor(x / TILE), cz = Math.floor(z / TILE); for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const k = (cx + i) + ',' + (cz + j); let t = this.tiles.get(k); if (!t) this.tiles.set(k, t = this.gen(k)); for (const p of t) { const T = this.types[p.id]; if (!T) continue; if (p.id === 'streetlight' && pn < 420) { M4.makeTranslation(p.x + Math.sin(p.ry) * 2.4, .06, p.z + Math.cos(p.ry) * 2.4); this.pool.setMatrixAt(pn++, M4); } const d = Math.hypot(p.x - x, p.z - z), n = d < T.near && c[p.id][0] < T.nc; if (!n && d > (T.far || 0)) continue; Q.setFromAxisAngle(UP, p.ry); M4.compose(V.set(p.x, 0, p.z), Q, S.setScalar(p.s)); const a = n ? T.nm : T.fm, q = n ? 0 : 1; if (!a.length || (q && c[p.id][1] >= 1400)) continue; const ix = c[p.id][q]++; for (const m of a) m.setMatrixAt(ix, M4); } } for (const [k, T] of all) { for (const m of T.nm) { m.count = c[k][0]; m.instanceMatrix.needsUpdate = true; } for (const m of T.fm) { m.count = c[k][1]; m.instanceMatrix.needsUpdate = true; } }
+  update(x, z, dt) {
+    this.contacts.update(this.G);
+    const night = this.G.sky.U.night.value;
+    if (this.bulb) this.bulb.emissiveIntensity = night * 6;
+    this.pool.material.opacity = night * .18; this.pool.visible = this.pool.material.opacity > .01; this.st -= dt; if (this.st < 0) { this.st = .25; this.lampUpdate(); } if (Math.hypot(x - this.lx, z - this.lz) < 24) return; this.lx = x; this.lz = z; this.streetLights.length = 0; let pn = 0; const c = {}, all = Object.entries(this.types); for (const [k] of all) c[k] = [0, 0]; const cx = Math.floor(x / TILE), cz = Math.floor(z / TILE); for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const k = (cx + i) + ',' + (cz + j); let t = this.tiles.get(k); if (!t) this.tiles.set(k, t = this.gen(k)); for (const p of t) { const T = this.types[p.id]; if (!T) continue; if (p.id === 'streetlight' && pn < 420) { const lx = p.x + Math.sin(p.ry) * 1.75, lz = p.z + Math.cos(p.ry) * 1.75;
+          if (Math.hypot(lx - x, lz - z) < 55) this.streetLights.push([lx, lz]);
+          M4.makeTranslation(lx, .06, lz); this.pool.setMatrixAt(pn++, M4); } const d = Math.hypot(p.x - x, p.z - z), n = d < T.near && c[p.id][0] < T.nc; if (!n && d > (T.far || 0)) continue; Q.setFromAxisAngle(UP, p.ry); M4.compose(V.set(p.x, 0, p.z), Q, S.setScalar(p.s)); const a = n ? T.nm : T.fm, q = n ? 0 : 1; if (!a.length || (q && c[p.id][1] >= 1400)) continue; const ix = c[p.id][q]++; for (const m of a) m.setMatrixAt(ix, M4); } } for (const [k, T] of all) { for (const m of T.nm) { m.count = c[k][0]; m.instanceMatrix.needsUpdate = true; } for (const m of T.fm) { m.count = c[k][1]; m.instanceMatrix.needsUpdate = true; } }
     this.pool.count = pn; this.pool.instanceMatrix.needsUpdate = true; this.sigs = []; const G = this.G, q = {}; for (const n of G.M.signals) { const nx = G.M.nodes[n * 2], nz = G.M.nodes[n * 2 + 1]; if (Math.hypot(nx - x, nz - z) > 280) continue; for (const e of G.M.adj[n]) { const into = e.b === n; if (e.one && !into) continue; if (e.len < 14 || e.c > 2 || this.sigs.length >= 158) continue; sampleEdge(e, into ? e.len - 2 : 2, q); const s = into ? 1 : -1, dx = q.dx * s, dz = q.dz * s, R = G.M.nr[n] + 1.2, rx = -dz, rz = dx, X = nx + dx * R + rx * (e.w / 2 + 1.6), Z = nz + dz * R + rz * (e.w / 2 + 1.6); Q.setFromAxisAngle(UP, Math.atan2(-dx, -dz)); M4.compose(V.set(X, 0, Z), Q, S.setScalar(1)); const i = this.sigs.length; this.sig[0].setMatrixAt(i, M4); this.sig[1].setMatrixAt(i, M4); for (let h = 0; h < 2; h++) for (let l = 0; l < 3; l++) { const L = new THREE.Matrix4().makeTranslation([-5.4, -2.9][h], 5.75 + .36 - l * .36, .275); this.lamp.setMatrixAt(i * 6 + h * 3 + l, L.premultiply(M4)); } this.sigs.push({ node: n, ns: Math.abs(dz) > Math.abs(dx) }); } } for (const m of this.sig) { m.count = this.sigs.length; m.instanceMatrix.needsUpdate = true; } this.lamp.count = this.sigs.length * 6; this.lamp.instanceMatrix.needsUpdate = true; this.lampUpdate(); }
   lampUpdate() { const c = new THREE.Color(); this.sigs.forEach((s, i) => { const g = green(this.G, s), y = !g && (this.G.time - 3.2, green({ ...this.G, time: this.G.time - 3, M: this.G.M }, s)); for (let h = 0; h < 2; h++) for (let l = 0; l < 3; l++) { const on = l === (g ? 2 : y ? 1 : 0); c.set(['#ff2a1c', '#ffb31c', '#24ff8c'][l]).multiplyScalar(on ? 2.4 : .07); this.lamp.setColorAt(i * 6 + h * 3 + l, c); } }); if (this.lamp.instanceColor) this.lamp.instanceColor.needsUpdate = true; }
 }

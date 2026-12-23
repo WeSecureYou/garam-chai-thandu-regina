@@ -4,10 +4,18 @@ import { SCAN_GLSL, scanUniforms } from './scans.js';
 const S = 512, C = S / 4;
 export const L = { siding: 0, brick: 1, shop: 2, apt: 3, glass: 4, metal: 5, stone: 6, snow: 7, shingle: 8, plain: 9, stucco: 10, bluglass: 11, curtain: 12, ribbon: 13, lime: 14, arch: 15 };
 let s = 7; const R = (a = 1, b = 0) => { s = (s * 16807) % 2147483647; return b + (s / 2147483647) * (a - b); };
-const cv = () => { const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }); return g; };
+const cv = size => {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.scale(size / S, size / S);
+  return g;
+};
 const speck = (g, n, col, a, m = 3) => { g.fillStyle = col; for (let i = 0; i < n; i++) { g.globalAlpha = R(a); g.fillRect(R(S), R(S), R(m, 1), R(m, 1)); } g.globalAlpha = 1; };
 // col = colour, h = height (grey), m = r:emissive g:roughness
-function layer(draw) { const col = cv(), h = cv(), m = cv(); h.fillStyle = '#808080'; h.fillRect(0, 0, S, S); m.fillStyle = 'rgb(0,225,255)'; m.fillRect(0, 0, S, S); draw(col, h, m); return [col, h, m]; }
+function layer(draw) { return size => {
+  const col = cv(size), h = cv(size), m = cv(size); h.fillStyle = '#808080'; h.fillRect(0, 0, S, S); m.fillStyle = 'rgb(0,225,255)'; m.fillRect(0, 0, S, S); draw(col, h, m); return [col, h, m];
+}; }
 const each = f => { for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) f(x * C, y * C, x, y); };
 const box = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
 function pane(col, h, m, x, y, w, ht, { frame = '#eceae4', fw = 5, bars = 1, sill = true, curtain = true, dark = '#26323c' } = {}) {
@@ -42,9 +50,11 @@ const LAYERS = [
 ];
 export function facadeArrays(aniso) {
   const n = LAYERS.length, OS = aniso > 2 ? 1024 : 512, A = new Uint8Array(OS * OS * 4 * n), M = new Uint8Array(OS * OS * 4 * n);
-  const up = document.createElement('canvas'); up.width = up.height = OS; const ug = up.getContext('2d', { willReadFrequently: true });
-  const grab = c => { if (OS === S) return c.getImageData(0, 0, S, S).data; ug.clearRect(0, 0, OS, OS); ug.imageSmoothingEnabled = true; ug.imageSmoothingQuality = 'high'; ug.drawImage(c.canvas, 0, 0, OS, OS); return ug.getImageData(0, 0, OS, OS).data; };
-  LAYERS.forEach(([c, h, m], k) => {
+  // Rasterize linework, glass masks and relief at the target resolution, one layer at a time.
+  s = 7;
+  const grab = c => c.getImageData(0, 0, OS, OS).data;
+  LAYERS.forEach((paint, k) => {
+    const [c, h, m] = paint(OS);
     const cd = grab(c), hd = grab(h), md = grab(m), o = k * OS * OS * 4;
     for (let y = 0; y < OS; y++) for (let x = 0; x < OS; x++) { const d = ((OS - 1 - y) * OS + x) * 4 + o, i = (y * OS + x) * 4; A[d] = cd[i]; A[d + 1] = cd[i + 1]; A[d + 2] = cd[i + 2]; A[d + 3] = md[i + 2];
       const l = hd[(y * OS + (x + OS - 1) % OS) * 4], r = hd[(y * OS + (x + 1) % OS) * 4], u = hd[(((y + OS - 1) % OS) * OS + x) * 4], b = hd[(((y + 1) % OS) * OS + x) * 4];
@@ -61,10 +71,13 @@ export function facadeMaterial(aniso, U) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       precision highp sampler2DArray; uniform sampler2DArray tCol,tAux; uniform float uNight; varying vec3 vT; varying float vNy; varying vec3 vWp,vWn; ${SCAN_GLSL} vec4 gAux; vec2 gSN; float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}`)
       .replace('#include <map_fragment>', `float lay=floor(vT.z+.5); diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.84); vec3 tc=vec3(vT.xy*.25,lay); gAux=texture(tAux,tc); vec4 tC=texture(tCol,tc); diffuseColor.rgb*=tC.rgb; gSN=vec2(0.);
+        float roomShade=1.;
+        float grain=0.;
         { int sc=-1; float ts=2.,am=1.,nm=1.; int li=int(lay);
           if(li==1||li==15){sc=5;ts=1.25;nm=1.25;} else if(li==5){sc=9;ts=1.7;nm=1.35;} else if(li==7){sc=0;ts=3.4;} else if(li==8){sc=8;ts=1.9;nm=1.2;} else if(li==0||li==9){sc=7;ts=1.8;am=.45;nm=.7;} else if(li==10){sc=7;ts=1.4;nm=1.1;} else if(li==2||li==3||li==13||li==6||li==14){sc=6;ts=2.7;nm=1.05;}
           if(sc>=0){ vec3 wn=normalize(vWn); float hz=max(1e-3,length(wn.xz)); vec2 tg=vec2(wn.z,-wn.x)/hz; vec2 p=abs(wn.y)>.97?vWp.xz:vec2(dot(vWp.xz,tg),vWp.y/max(.25,hz)); p/=ts; float fa=1.-smoothstep(65.,240.,distance(vWp,cameraPosition));
             float k=tC.a*am; if(li==8)k*=1.-smoothstep(.45,.8,tC.g); vec3 d=scD(p,sc); if(sc==0)d=clamp(mix(d,scD(p*.37+.4,0),.5),vec3(.7),vec3(1.18)); if(sc==5)d*=.86+.28*h21(floor(vWp.xz*.07)); diffuseColor.rgb*=mix(vec3(1.),d,k*mix(.45,1.,fa)); gSN=scN(p,sc)*k*nm*fa;
+            grain = clamp(dot(d, vec3(.3,.59,.11)) - 1., -.7, .7) * k * fa;
             // rain and salt streaks, darker under the eaves
             float st=texture(tSC,vec3(vec2(p.x*ts/5.,vWp.y/26.),6.)).g/uMean[6].g; if(abs(vNy)<.5&&li!=7)diffuseColor.rgb*=mix(1.,clamp(st,.56,1.15),.48*tC.a);
           } }
@@ -81,15 +94,22 @@ export function facadeMaterial(aniso, U) {
             vec3 ceilGlow=vec3(.92,.90,.86)*(.6+step(length(hp.xy-.5),.18)*.6);
             vec3 rc=k.y<=t+1e-4?(rd.y>0.?ceilGlow:vec3(.30,.22,.16)):k.z<=t+1e-4?wl*(.68+.32*step(.45,fract(hp.x*2.4+id*5.)))*(hp.y<.42?.58:1.):wl*.80;
             rc=mix(rc,vec3(.24,.26,.28),blind*.45);
+            // The sill, blinds and furniture obscure light inside the window.
+            float furniture = (1.-smoothstep(.28,.32,hp.y)) * step(.4,fract(id*7.3))
+              * smoothstep(.12,.17,hp.x) * (1.-smoothstep(.71,.78,hp.x));
+            float depthLight = .34 + .71 * hp.y + .12 * (1. - hp.z);
+            roomShade = mix(1., depthLight * (1.-blind*.47) * (1.-.68*furniture), 1.-smoothstep(50.,150.,ds));
             rc*=mix(.82,.26,hp.z)*(.55+.45*q.y); float fr=.14+.86*pow(1.-clamp(r.z,0.,1.),3.4); float a=(1.-smoothstep(45.,145.,ds))*(1.-fr)*(lay==2.?.82:.68); diffuseColor.rgb=mix(diffuseColor.rgb,rc,a);
           }
           #endif
         }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=(gAux.r>.5)?clamp(gAux.g*.75,.04,.22):gAux.g;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=(gAux.r>.5)?clamp(gAux.g*.75,.04,.22):clamp(gAux.g-grain*.19,.13,1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=(lay==11.||lay==4.||lay==12.||gAux.r>.5)?.42*(1.-gAux.g):0.;')
       .replace('#include <normal_fragment_maps>', 'if(abs(vNy)<.98){vec3 upv=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);vec3 T=normalize(cross(upv,normal));vec3 Bn=cross(normal,T);vec2 nn=(gAux.ba-.502)*2.15+vec2(gSN.x,gSN.y)*1.12;normal=normalize(normal+T*nn.x+Bn*nn.y);}')
-      .replace('#include <emissivemap_fragment>', `vec2 cel=floor(vT.xy); float hh=h21(cel+lay*7.31); float shop=lay==2.?1.:0.; float lit=step(1.-(shop>.5?.84:.46),hh);
-        vec3 wc=mix(vec3(1.,.64,.30),vec3(.78,.90,1.),step(.78,fract(hh*17.3))); wc=mix(wc,vec3(.45,.72,1.),step(.93,fract(hh*31.1))); totalEmissiveRadiance+=gAux.r*lit*uNight*wc*(.56+fract(hh*7.7)*.70)*(texture(tCol,tc).rgb*.85+.25)*(shop>.5?1.10:1.05);`);
-  }; m.customProgramCacheKey = () => 'fac3';
+      .replace('#include <emissivemap_fragment>', `vec2 cel=floor(vT.xy); float hh=h21(cel+lay*7.31); float shop=lay==2.?1.:0.; float occupancy=step(1.-(shop>.5?.87:.52),hh);
+        float onTime=fract(hh*19.53)*.50;
+        float lit=occupancy*smoothstep(onTime,onTime+.42,uNight);
+        vec3 wc=mix(vec3(1.,.64,.30),vec3(.78,.90,1.),step(.78,fract(hh*17.3))); wc=mix(wc,vec3(.45,.72,1.),step(.93,fract(hh*31.1))); totalEmissiveRadiance+=gAux.r*lit*wc*roomShade*(.66+fract(hh*7.7)*1.16)*(tC.rgb*.83+.30)*(shop>.5?1.45:1.05);`);
+  }; m.customProgramCacheKey = () => 'fac4';
   return m;
 }

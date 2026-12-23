@@ -40,4 +40,9 @@ function elm(far) {
     const m = n > 3 ? 4 : r() < .45 ? 3 : 2, ph = r() * 6.28; for (let i = 0; i < m; i++) { const a2 = ph + i / m * 6.283, sp = n > 3 ? .42 : .55, s = new V(Math.cos(a2), 0, Math.sin(a2)), c = d.clone().addScaledVector(s, sp * (.7 + r() * .6)); c.y += .12; grow(b, c.normalize(), l * (n > 3 ? .86 : .74 + r() * .14), w * (.72 - m * .045), n - 1); } };
   grow(new V(0, -.1, 0), up.clone(), 2.3, .2, 4); const g = mergeGeometries(T); T.forEach(t => t.dispose()); return [{ geometry: g, material: tex.wood }, { geometry: geo(P, N, U, I), material: far ? tex.far : tex.twig }];
 }
-export function treeParts(id, far) { return tex ? id === 'spruce' ? spruce(far) : elm(far) : null; }
+export function treeParts(id, far) {
+  if (!tex) return null;
+  if (id === 'spruce') return spruce(far);
+  if (id === 'elm') return elm(far);
+  return null;
+}
