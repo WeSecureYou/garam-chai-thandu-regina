@@ -574,9 +574,61 @@ function landmark(g, b, name) { const o = obb(b.p); if (!o) return; const am = (
 // ---------- signs
 const PAL = [['#b3202a', '#fff'], ['#14532d', '#fff8e1'], ['#0f3d73', '#fff'], ['#f3c614', '#1c1a12'], ['#fbf7ee', '#a3221f'], ['#22252b', '#ffd76a'], ['#7a1f4b', '#ffe9c9'], ['#0d6e6e', '#fff'], ['#e4571e', '#fff'], ['#f6f3ea', '#173a5e']];
 const CTX = { L, lin, SNOW, WHITE, DARK, STONE, dome, pip, hash }, named = (g, b) => { const o = obb(b.p); if (!o) return false; const n = [g.p.length, g.n.length, g.c.length, g.t.length, g.i.length]; try { return buildLandmark(g, b, o, CTX); } catch (e) { console.warn('landmark', b.name, e); g.p.length = n[0]; g.n.length = n[1]; g.c.length = n[2]; g.t.length = n[3]; g.i.length = n[4]; return false; } };
+// A ploughed curb is dirtier on the road side. Each slice is keyed to its
+// distance along the street, so banks meet even across streamed tile edges.
+const BANK_OFFSETS = [-.6, -.22, .12, .69], BANK_HEIGHTS = [0, .78, 1, 0];
+const BANK_COLORS = [lin('#b1a99f'), lin('#dbd9d5'), SNOW, lin('#e4e8ec')];
+// At a tight bend the inside edge can double back. Taper both ends of the gap.
+function curbFolds(a, b, width) {
+  const x = b.x - a.x, z = b.z - a.z;
+  const advance = Math.min(x * a.dx + z * a.dz, x * b.dx + z * b.dz);
+  const turn = Math.abs(a.dx * b.dz - a.dz * b.dx);
+  return advance <= (width / 2 + 1.5) * turn;
+}
+
+function snowbank(g, e, s, side, A, B, zones) {
+  const seed = e.id * 1.7 + side;
+  const height = (q, t) => {
+    if (q.clear) return 0;
+    // Leave a shovelled path from the road to each stall and its customers.
+    const curb = (e.w / 2 + .38) * side;
+    for (const [x, z, radius] of zones) {
+      if (Math.hypot(q.x - q.dz * curb - x, q.z + q.dx * curb - z) < radius + 2.8) return 0;
+    }
+    const drift = hash(seed, t / 4);
+    return drift < .22 ? 0 : .085 + .2 * drift;
+  };
+  const h0 = height(A, s), h1 = height(B, s + 4);
+  if (!h0 && !h1) return;
+
+  const slice = (q, t, h) => {
+    const nx = -q.dz * side, nz = q.dx * side;
+    const width = .84 + hash(seed, t / 4, 2) * .38;
+    const curb = e.w / 2 + .38 + (hash(seed, t / 4, 3) - .5) * .22;
+    for (let i = 0; i < 4; i++) {
+      const r = curb + BANK_OFFSETS[i] * width;
+      const a = Math.max(0, i - 1), b = Math.min(3, i + 1);
+      const slope = (BANK_HEIGHTS[a] - BANK_HEIGHTS[b]) * h / ((BANK_OFFSETS[b] - BANK_OFFSETS[a]) * width);
+      const inv = 1 / Math.hypot(1, slope);
+      g.v(q.x + nx * r, h * BANK_HEIGHTS[i] - .05, q.z + nz * r,
+        nx * slope * inv, inv, nz * slope * inv, BANK_COLORS[i], r / 2, t / 2, L.snow);
+    }
+  };
+  const first = g.p.length / 3;
+  slice(A, s, h0);
+  slice(B, s + 4, h1);
+  for (let i = 0; i < 3; i++) {
+    const a = first + i, b = a + 4;
+    // The lateral axis flips across the road. Keep both strips facing up.
+    if (side > 0) g.i.push(a, a + 1, b, b, a + 1, b + 1);
+    else g.i.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+}
+
 export class City {
   constructor(M, U, opt) {
     this.M = M; this.U = U; this.group = new THREE.Group();
+    this.zones = opt.zones || [];
     this.groundU = { qual: { value: (opt.view || 900) > 900 ? 1 : (opt.view || 900) > 600 ? .5 : 0 } };
     this.group.add(groundMesh(M, U, opt, this.groundU)); this.mat = facadeMaterial(opt.aniso, U); this.mat.shadowSide = THREE.FrontSide;
     this.tiles = new Map(); this.queue = []; const T = new Map(); const tk = (x, z) => Math.floor(x / TILE) + ',' + Math.floor(z / TILE); const at = k => { let t = T.get(k); if (!t) T.set(k, t = { b: [], e: [], s: [] }); return t; }; this.T = T; const far = new GB();
@@ -589,7 +641,21 @@ export class City {
   build(k) {
     const d = this.T.get(k), G = new THREE.Group(); if (!d) return G; const g = new GB();
     for (const b of d.b) { const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3); if (b.k === 0) house(g, b, r, r2); else if (b.k === 1) { const p = b.p, n = p.length / 2, c = HC[Math.floor(r * HC.length)]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.wall(p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1], 0, b.h, c, L.plain, 3, 3); } const o = obb(p); if (o) { const P = (a, h, q) => [a * o.ux - q * o.uz, h, a * o.uz + q * o.ux], m = (o.b0 + o.b1) / 2, e = .25, H = b.h + .9; g.quad([P(o.a0 - e, b.h, o.b1 + e), P(o.a1 + e, b.h, o.b1 + e), P(o.a1 + e, H, m), P(o.a0 - e, H, m)], SNOW, L.snow); g.quad([P(o.a1 + e, b.h, o.b0 - e), P(o.a0 - e, b.h, o.b0 - e), P(o.a0 - e, H, m), P(o.a1 + e, H, m)], SNOW, L.snow); g.quad([P(o.a0, b.h, o.b0), P(o.a0, b.h, o.b1), P(o.a0, H, m)], c, L.plain); g.quad([P(o.a1, b.h, o.b1), P(o.a1, b.h, o.b0), P(o.a1, H, m)], c, L.plain); } } else if (!named(g, b)) { block(g, b, r, r2, b.name); landmark(g, b, b.name); } }
-    const A = {}, B = {}; for (const [e, s] of d.e) { const r0 = Math.max(6, this.M.nr[e.a] + 6), r1 = Math.max(6, this.M.nr[e.b] + 6), s1 = Math.min(e.len, s + 4); if (s < r0 || s1 > e.len - r1) continue; sampleEdge(e, s, A); sampleEdge(e, s1, B); for (const sd of [-1, 1]) { const f = t => { const q = Math.round(t / 4), v = hash(e.id * 1.7 + sd, q); return v < .22 ? 0 : .12 + v * .55; }; const h0 = f(s), h1 = f(s + 4); if (!h0 && !h1) continue; const o = [e.w / 2 - .15, e.w / 2 + .35, e.w / 2 + .8, e.w / 2 + 1.25], k0 = [0, h0 * .85, h0, 0], k1 = [0, h1 * .85, h1, 0]; const ids = []; for (let i = 0; i < 4; i++) for (const [Q, kk] of [[A, k0], [B, k1]]) { const px = -Q.dz * sd, pz = Q.dx * sd, sl = [-.9, -.4, .4, .9][i], l = Math.hypot(sl, 1); ids.push(g.v(Q.x + px * o[i], kk[i] - .02, Q.z + pz * o[i], px * sl / l, 1 / l, pz * sl / l, SNOW, i * .15, (Q === A ? s : s1) / 4, L.snow)); } for (let i = 0; i < 3; i++) { const a = ids[i * 2], b = ids[i * 2 + 1], c = ids[i * 2 + 2], e2 = ids[i * 2 + 3]; sd > 0 ? g.i.push(a, b, c, b, e2, c) : g.i.push(a, c, b, b, c, e2); } } }
+    const [tx, tz] = k.split(',').map(Number);
+    const cx = (tx + .5) * TILE, cz = (tz + .5) * TILE;
+    // Include adjacent curbs whose centreline belongs to this tile.
+    const zones = this.zones.filter(([x, z, r]) => Math.max(Math.abs(x - cx), Math.abs(z - cz)) < TILE / 2 + r + 32);
+    const A = {}, B = {}, neighbor = {};
+    for (const [e, s] of d.e) {
+      const start = (this.M.nr[e.a] || 0) + 6, end = e.len - (this.M.nr[e.b] || 0) - 6;
+      if (s < start || s + 4 > end) continue;
+      sampleEdge(e, s, A);
+      sampleEdge(e, s + 4, B);
+      if (curbFolds(A, B, e.w)) continue;
+      A.clear = s - 4 < start || curbFolds(sampleEdge(e, s - 4, neighbor), A, e.w);
+      B.clear = s + 8 > end || curbFolds(B, sampleEdge(e, s + 8, neighbor), e.w);
+      for (const side of [-1, 1]) snowbank(g, e, s, side, A, B, zones);
+    }
     if (g.i.length) { const m = new THREE.Mesh(g.geo(), this.mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; G.add(m); }
     if (d.s.length) G.add(this.signs(d.s)); return G;
   }

@@ -9,8 +9,14 @@ import { lod } from './lod.js';
 import { green } from './actors.js';
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3();
 const HARD = { elm: .28, spruce: .4, streetlight: .16, billboard: .3, sig: .2, cow: .8 };
-// A small pool of soft contact shadows for sky occlusion beneath people,
-// carts and chassis. Direct shadows still follow the sun or moon.
+// Width, length and sky occlusion at the base of each prop in local space.
+const FOOTPRINT = {
+  spruce: [6.4, 6.4, .53], elm: [1.85, 1.85, .52], streetlight: [1.03, 1.03, .58],
+  hydrant: [.95, .95, .53], bench: [2.8, 1.35, .45], garbagebin: [1.4, 1.4, .58],
+  busstop: [4.2, 2.4, .42], blockheater: [.82, .82, .48],
+};
+const CONTACT_RANGE = 42, PROP_REFRESH = 24;
+// Soft ground contacts share a draw call. Direct shadows still follow the sun or moon.
 class GroundContacts extends THREE.InstancedMesh {
   constructor() {
     const geometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -37,13 +43,14 @@ class GroundContacts extends THREE.InstancedMesh {
     this.frustumCulled = false;
     this.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.renderOrder = 3;
+    this.nearby = [];
     this.count = 0;
   }
 
   addContact(x, z, yaw, width, length, strength) {
     const distance = Math.hypot(x - this.cx, z - this.cz);
-    if (distance >= 42 || this.count >= this.instanceMatrix.count) return;
-    const fade = 1 - THREE.MathUtils.smoothstep(distance, 20, 42);
+    if (distance >= CONTACT_RANGE || this.count >= this.instanceMatrix.count) return;
+    const fade = 1 - THREE.MathUtils.smoothstep(distance, 20, CONTACT_RANGE);
     // The plane is flat, so its unused Y scale can carry per-instance attenuation.
     M4.compose(V.set(x, .012, z), Q.setFromAxisAngle(UP, yaw), S.set(width, strength * fade, length));
     this.setMatrixAt(this.count++, M4);
@@ -68,6 +75,10 @@ class GroundContacts extends THREE.InstancedMesh {
         const v = c.group.position;
         this.addContact(v.x, v.z, c.group.rotation.y, 1.18, .91, .47);
       }
+    }
+    for (const prop of this.nearby) {
+      const [width, length, strength] = FOOTPRINT[prop.id];
+      this.addContact(prop.x, prop.z, prop.ry, width * prop.s, length * prop.s, strength);
     }
     this.instanceMatrix.needsUpdate = true;
   }
@@ -94,12 +105,44 @@ export class Props {
   post(x, z, r) { const k = Math.floor(x / 8) + ',' + Math.floor(z / 8); let a = this.posts.get(k); if (!a) this.posts.set(k, a = []); a.push([x, z, r]); }
   hit(p, r) { const i = Math.floor(p.x / 8), j = Math.floor(p.z / 8); let n = null; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const q of this.posts.get((i + a) + ',' + (j + b)) || []) { const dx = p.x - q[0], dz = p.z - q[1], R = r + q[2], d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { n = { x: dx / d, z: dz / d }; p.x += n.x * (R - d); p.z += n.z * (R - d); } } return n; }
   update(x, z, dt) {
-    this.contacts.update(this.G);
     const night = this.G.sky.U.night.value;
     if (this.bulb) this.bulb.emissiveIntensity = night * 6;
-    this.pool.material.opacity = night * .18; this.pool.visible = this.pool.material.opacity > .01; this.st -= dt; if (this.st < 0) { this.st = .25; this.lampUpdate(); } if (Math.hypot(x - this.lx, z - this.lz) < 24) return; this.lx = x; this.lz = z; this.streetLights.length = 0; let pn = 0; const c = {}, all = Object.entries(this.types); for (const [k] of all) c[k] = [0, 0]; const cx = Math.floor(x / TILE), cz = Math.floor(z / TILE); for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const k = (cx + i) + ',' + (cz + j); let t = this.tiles.get(k); if (!t) this.tiles.set(k, t = this.gen(k)); for (const p of t) { const T = this.types[p.id]; if (!T) continue; if (p.id === 'streetlight' && pn < 420) { const lx = p.x + Math.sin(p.ry) * 1.75, lz = p.z + Math.cos(p.ry) * 1.75;
+    this.pool.material.opacity = night * .18; this.pool.visible = this.pool.material.opacity > .01; this.st -= dt; if (this.st < 0) { this.st = .25; this.lampUpdate(); }
+    if (Math.hypot(x - this.lx, z - this.lz) < PROP_REFRESH) return this.contacts.update(this.G);
+    this.lx = x; this.lz = z;
+    this.streetLights.length = 0;
+    this.contacts.nearby.length = 0;
+    let pn = 0;
+    const c = {}, all = Object.entries(this.types);
+    for (const [k] of all) c[k] = [0, 0];
+    const cx = Math.floor(x / TILE), cz = Math.floor(z / TILE);
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+      const k = (cx + i) + ',' + (cz + j);
+      let t = this.tiles.get(k);
+      if (!t) this.tiles.set(k, t = this.gen(k));
+      for (const p of t) {
+        const T = this.types[p.id];
+        if (!T) continue;
+        if (p.id === 'streetlight' && pn < 420) {
+          const lx = p.x + Math.sin(p.ry) * 1.75, lz = p.z + Math.cos(p.ry) * 1.75;
           if (Math.hypot(lx - x, lz - z) < 55) this.streetLights.push([lx, lz]);
-          M4.makeTranslation(lx, .06, lz); this.pool.setMatrixAt(pn++, M4); } const d = Math.hypot(p.x - x, p.z - z), n = d < T.near && c[p.id][0] < T.nc; if (!n && d > (T.far || 0)) continue; Q.setFromAxisAngle(UP, p.ry); M4.compose(V.set(p.x, 0, p.z), Q, S.setScalar(p.s)); const a = n ? T.nm : T.fm, q = n ? 0 : 1; if (!a.length || (q && c[p.id][1] >= 1400)) continue; const ix = c[p.id][q]++; for (const m of a) m.setMatrixAt(ix, M4); } } for (const [k, T] of all) { for (const m of T.nm) { m.count = c[k][0]; m.instanceMatrix.needsUpdate = true; } for (const m of T.fm) { m.count = c[k][1]; m.instanceMatrix.needsUpdate = true; } }
+          M4.makeTranslation(lx, .06, lz);
+          this.pool.setMatrixAt(pn++, M4);
+        }
+        const d = Math.hypot(p.x - x, p.z - z), near = d < T.near && c[p.id][0] < T.nc;
+        if (!near && d > (T.far || 0)) continue;
+        const a = near ? T.nm : T.fm, q = near ? 0 : 1;
+        if (!a.length || (q && c[p.id][1] >= 1400)) continue;
+        Q.setFromAxisAngle(UP, p.ry);
+        M4.compose(V.set(p.x, 0, p.z), Q, S.setScalar(p.s));
+        const ix = c[p.id][q]++;
+        for (const m of a) m.setMatrixAt(ix, M4);
+        // Include the distance the player can move before we refresh the prop list.
+        if (d < CONTACT_RANGE + PROP_REFRESH && FOOTPRINT[p.id]) this.contacts.nearby.push(p);
+      }
+    }
+    this.contacts.update(this.G);
+    for (const [k, T] of all) { for (const m of T.nm) { m.count = c[k][0]; m.instanceMatrix.needsUpdate = true; } for (const m of T.fm) { m.count = c[k][1]; m.instanceMatrix.needsUpdate = true; } }
     this.pool.count = pn; this.pool.instanceMatrix.needsUpdate = true; this.sigs = []; const G = this.G, q = {}; for (const n of G.M.signals) { const nx = G.M.nodes[n * 2], nz = G.M.nodes[n * 2 + 1]; if (Math.hypot(nx - x, nz - z) > 280) continue; for (const e of G.M.adj[n]) { const into = e.b === n; if (e.one && !into) continue; if (e.len < 14 || e.c > 2 || this.sigs.length >= 158) continue; sampleEdge(e, into ? e.len - 2 : 2, q); const s = into ? 1 : -1, dx = q.dx * s, dz = q.dz * s, R = G.M.nr[n] + 1.2, rx = -dz, rz = dx, X = nx + dx * R + rx * (e.w / 2 + 1.6), Z = nz + dz * R + rz * (e.w / 2 + 1.6); Q.setFromAxisAngle(UP, Math.atan2(-dx, -dz)); M4.compose(V.set(X, 0, Z), Q, S.setScalar(1)); const i = this.sigs.length; this.sig[0].setMatrixAt(i, M4); this.sig[1].setMatrixAt(i, M4); for (let h = 0; h < 2; h++) for (let l = 0; l < 3; l++) { const L = new THREE.Matrix4().makeTranslation([-5.4, -2.9][h], 5.75 + .36 - l * .36, .275); this.lamp.setMatrixAt(i * 6 + h * 3 + l, L.premultiply(M4)); } this.sigs.push({ node: n, ns: Math.abs(dz) > Math.abs(dx) }); } } for (const m of this.sig) { m.count = this.sigs.length; m.instanceMatrix.needsUpdate = true; } this.lamp.count = this.sigs.length * 6; this.lamp.instanceMatrix.needsUpdate = true; this.lampUpdate(); }
   lampUpdate() { const c = new THREE.Color(); this.sigs.forEach((s, i) => { const g = green(this.G, s), y = !g && (this.G.time - 3.2, green({ ...this.G, time: this.G.time - 3, M: this.G.M }, s)); for (let h = 0; h < 2; h++) for (let l = 0; l < 3; l++) { const on = l === (g ? 2 : y ? 1 : 0); c.set(['#ff2a1c', '#ffb31c', '#24ff8c'][l]).multiplyScalar(on ? 2.4 : .07); this.lamp.setColorAt(i * 6 + h * 3 + l, c); } }); if (this.lamp.instanceColor) this.lamp.instanceColor.needsUpdate = true; }
 }
