@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { LAMP_GLSL } from './lights.js';
 import { L, facadeMaterial } from './citytex.js';
 import { SCAN_GLSL, scanUniforms } from './scans.js';
-import { addIcicleRow, addWindowRelief, addFireEscape, addDownpipe, addRoofClutter, addHouseDetails, addEntranceRecess, addWallDetails, addSkylinePlant } from './facade.js';
+import { addIcicleRow, addWindowRelief, addFireEscape, addDownpipe, addRoofClutter, addHouseDetails, addEntranceRecess, addWallDetails, addSkylinePlant, addOfficeFrame } from './facade.js';
 export const TILE = 250;
 export const hash = (x, z, k = 0) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
 const undelta = a => { const n = a.length / 2, o = new Float32Array(a.length); let x = 0, z = 0; for (let i = 0; i < n; i++) { x += a[i * 2]; z += a[i * 2 + 1]; o[i * 2] = x / 10; o[i * 2 + 1] = z / 10; } return o; };
@@ -1134,7 +1134,8 @@ function block(g, b, r, r2, name, meta) {
       if (le > 5) {
         trims(g, a, le, nx, nz, { k, H, sh, front: i === b.f, col, r, r2, ley, i });
         if ((k === 3 || k === 4 || k === 6) && i === b.f && (meta || H > 26)) addEntranceRecess(g, a, le, nx, nz, { k, H, front: true, col, sh, r });
-        if (meta && k !== 5 && !(k === 2 && H < 6) && ley !== L.bluglass && ley !== L.curtain && (front || (k === 2 && r > .45) || k === 6)) {
+        if ((meta || H > 26) && k === 4 && !mc) addOfficeFrame(g, a, le, nx, nz, { H, sh: sh && front ? sh : 0, fh, r });
+        else if (meta && k !== 5 && !(k === 2 && H < 6) && ley !== L.bluglass && ley !== L.curtain && (front || (k === 2 && r > .45) || k === 6)) {
           addWindowRelief(g, a, le, nx, nz, { y0: sh && front ? sh + .25 : 0, y1: H - .6, cw, fh, k, col, r });
         }
         if (meta && i === b.f && H < 14 && r > .45) {

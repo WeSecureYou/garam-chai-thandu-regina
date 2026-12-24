@@ -57,6 +57,20 @@ export function addIcicleRow(g, x0, z0, x1, z1, y, nx, nz, seed, maxLen = .46, s
   }
 }
 
+// Office blocks: a band at every floor, upright fins, corner piers, a stone base and a deep cornice, so the glass reads as floors
+const ALU = lin('#a3a9ae'), BRONZE = lin('#8a7660');
+export function addOfficeFrame(g, a, le, nx, nz, { H, sh, fh, r }) {
+  if (le < 4 || H < 7) return;
+  const ry = Math.atan2(nx, nz), tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le, at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d];
+  const band = r < .34 ? STONE : r < .7 ? ALU : BRONZE, y0 = sh || 0, n = Math.max(1, Math.round((H - y0) / fh)), step = (H - y0) / n, skip = n > 16 ? 2 : 1;
+  const run = (lo, hi, d, col, top = col, tl = L.plain) => { const m = at(le / 2, d / 2 - .03); g.box(m[0], m[1], le + d, d + .06, lo, hi, ry, col, L.plain, top, tl); };
+  for (let i = skip; i < n; i += skip) run(y0 + i * step - .24, y0 + i * step + .14, .14, band);
+  const bays = Math.max(1, Math.round(le / 6.4));
+  for (let i = 0; i <= bays; i++) { const end = i === 0 || i === bays, q = at(Math.min(le - .2, Math.max(.2, le * i / bays)), end ? .10 : .12); g.box(q[0], q[1], end ? .55 : .16, end ? .24 : .26, y0, H - .5, ry, end ? STONE : band, L.plain); }
+  if (sh) run(sh + .26, sh + .72, .22, STONE, SNOW, L.snow); else { run(0, 1.05, .22, STONE.map(v => v * .55)); run(1.05, 1.22, .30, STONE, SNOW, L.snow); }
+  run(H - .78, H - .46, .26, STONE); run(H - .46, H - .04, .48, STONE, SNOW, L.snow);
+}
+
 // Add projecting window sills, lintels & jamb reveals along a building facade edge
 export function addWindowRelief(g, a, le, nx, nz, { y0, y1, cw, fh, k, col, r }) {
   if (le < 4.5 || y1 - y0 < 2.2) return;
