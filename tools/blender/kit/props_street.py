@@ -9,27 +9,25 @@ def build_awning_striped(M, rect):
     """Wall-mounted sagging striped shop awning (flush at Y=0, extends to -Y)."""
     b = PropBuilder("awning_striped", seed=201)
     # Wall ledger bar
-    b.box((3.34, 0.06, 0.06), loc=(0, -0.03, 0.0), mat=M["iron"], bevel=0.004)
+    b.box((2.44, 0.06, 0.06), loc=(0, -0.03, 0.0), mat=M["iron"], bevel=0.004)
     # Side & center support arms
-    for sx in (-1.58, 0.0, 1.58):
+    for sx in (-1.18, 0.0, 1.18):
         b.tube([(sx, -0.03, 0.0), (sx, -1.28, -0.34)], radius=0.018, segs=6, mat=M["iron"])
         b.tube([(sx, -0.03, -0.52), (sx, -0.92, -0.24)], radius=0.014, segs=6, mat=M["iron"])
     # Sagging sloped striped canvas
-    b.grid_cloth(3.30, 1.32, nx=14, ny=8, sag=0.10, wave_amp=0.016, loc=(0, -0.68, -0.15), rot=(-0.26, 0, 0), mat=M["cloth_striped_red"], thickness=0.014)
-    # Front scalloped valance flap
-    b.grid_cloth(3.30, 0.24, nx=14, ny=3, sag=0.03, wave_amp=0.014, loc=(0, -1.30, -0.42), rot=(-math.pi * 0.48, 0, 0), mat=M["cloth_striped_red"], thickness=0.012)
+    b.canopy(2.40, -0.02, -1.28, 0.02, -0.34, [M["paint_red"], M["cream"]], cols=9, sag=0.07, valance=0.2)
     return b.finish(rect)
 
 
 def build_awning_tarp(M, rect):
     """Improvised sagging tarpaulin awning tied to crooked bamboo/iron poles (flush at Y=0)."""
     b = PropBuilder("awning_tarp", seed=202)
-    for sx, dz in ((-1.55, -0.32), (0.04, -0.38), (1.58, -0.28)):
+    for sx, dz in ((-1.15, -0.32), (0.04, -0.38), (1.18, -0.28)):
         b.bamboo_pole((sx, -0.02, 0.04), (sx + 0.04, -1.38, dz), radius=0.024, nodes=3, mat=M["bamboo"])
     # Sagging blue poly tarpaulin
-    b.grid_cloth(3.26, 1.36, nx=12, ny=8, sag=0.16, wave_amp=0.026, loc=(0, -0.70, -0.16), rot=(-0.23, 0, 0.02), mat=M["cloth_tarp_blue"], thickness=0.010)
+    b.grid_cloth(2.42, 1.36, nx=12, ny=8, sag=0.16, wave_amp=0.026, loc=(0, -0.70, -0.16), rot=(-0.23, 0, 0.02), mat=M["cloth_tarp_blue"], thickness=0.010)
     # Tie ropes at front corners
-    for sx in (-1.52, 1.54):
+    for sx in (-1.12, 1.14):
         b.tube([(sx, -1.34, -0.34), (sx - sx * 0.05, -1.05, -0.58)], radius=0.007, segs=5, mat=M["burlap"])
     return b.finish(rect)
 
@@ -376,70 +374,54 @@ def build_scaffold(M, rect):
     return b.finish(rect)
 
 
+def _lantern(M, rect, name, glow):
+    """Ribbed paper lantern with brass collars and tassel (origin at the hang loop)."""
+    b = PropBuilder(name, seed=215)
+    b.tube([(0, 0, 0.0), (0, 0, -0.10)], radius=0.006, segs=4, mat=M["iron"])
+    b.cyl(0.085, 0.075, 0.035, segs=10, loc=(0, 0, -0.115), mat=M["brass"])
+    b.sphere(0.20, u_segs=12, v_segs=9, loc=(0, 0, -0.29), scale=(1.0, 1.0, 0.92), mat=M[glow])
+    for rz, rr in ((-0.22, 0.188), (-0.29, 0.203), (-0.36, 0.188)):
+        b.tube([(math.cos(k / 12 * math.tau) * rr, math.sin(k / 12 * math.tau) * rr, rz) for k in range(13)], radius=0.004, segs=3, mat=M["brass"], closed_ends=False)
+    b.cyl(0.075, 0.085, 0.035, segs=10, loc=(0, 0, -0.465), mat=M["brass"])
+    b.cyl(0.024, 0.038, 0.12, segs=6, loc=(0, 0, -0.54), mat=M["saree_crimson"])
+    return b.finish(rect)
+
+
 def build_lantern(M, rect):
-    """Hanging ribbed paper lantern with brass collars, tassel, and glowing body (origin at top hang loop)."""
-    b = PropBuilder("lantern", seed=215)
-    # Hanging wire bail at Z=0
-    b.tube([(0, 0, 0.0), (0, 0, -0.10)], radius=0.006, segs=5, mat=M["iron"])
-    # Top brass collar
-    b.cyl(0.085, 0.075, 0.035, segs=14, loc=(0, 0, -0.115), mat=M["brass"])
-    # Glowing ribbed paper body (stacked slight bulge ribs)
-    b.sphere(0.20, u_segs=16, v_segs=10, loc=(0, 0, -0.29), scale=(1.0, 1.0, 0.92), mat=M["glow_lantern"])
-    for rz, rr in ((-0.20, 0.175), (-0.25, 0.198), (-0.30, 0.205), (-0.35, 0.195), (-0.40, 0.168)):
-        b.tube([(math.cos(k / 16 * math.tau) * rr, math.sin(k / 16 * math.tau) * rr, rz) for k in range(17)], radius=0.005, segs=4, mat=M["iron"], closed_ends=False)
-    # Bottom brass collar + hanging crimson silk tassel
-    b.cyl(0.075, 0.085, 0.035, segs=14, loc=(0, 0, -0.465), mat=M["brass"])
-    b.cyl(0.024, 0.038, 0.12, segs=8, loc=(0, 0, -0.54), mat=M["saree_crimson"])
+    return _lantern(M, rect, "lantern", "glow_red")
+
+
+def build_lantern_o(M, rect):
+    return _lantern(M, rect, "lantern_o", "glow_orange")
+
+
+def build_lantern_y(M, rect):
+    return _lantern(M, rect, "lantern_y", "glow_yellow")
+
+
+def build_cable(M, rect):
+    """One metre of 2.4 cm cable along +X from the origin."""
+    b = PropBuilder("cable", seed=216)
+    b.tube([(0, 0, 0), (1.0, 0, 0)], radius=0.012, segs=4, mat=M["rubber"], closed_ends=False)
     return b.finish(rect)
 
 
-def build_bulb_string(M, rect):
-    """4.0m sagging cable with 7 hanging warm glowing bulbs (endpoints at X=+-2.0, Z=0)."""
-    b = PropBuilder("bulb_string", seed=216)
-    pts = []
-    n_pts = 20
-    for i in range(n_pts + 1):
-        t = i / n_pts
-        x = (t - 0.5) * 4.0
-        z = -math.sin(t * math.pi) * 0.42
-        pts.append((x, 0.0, z))
-    b.tube(pts, radius=0.012, segs=6, mat=M["iron"])
-    # 7 hanging sockets + glowing Edison bulbs
-    for k in range(7):
-        t = (k + 0.5) / 7.0
-        x = (t - 0.5) * 4.0
-        z = -math.sin(t * math.pi) * 0.42
-        b.cyl(0.016, 0.014, 0.06, segs=8, loc=(x, 0.0, z - 0.04), mat=M["iron"])
-        b.sphere(0.042, u_segs=9, v_segs=6, loc=(x, 0.0, z - 0.105), scale=(0.85, 0.85, 1.3), mat=M["glow_warm"])
+def build_bulb(M, rect):
+    """A bulb hanging on a short flex below the cable."""
+    b = PropBuilder("bulb", seed=218)
+    b.tube([(0, 0, 0), (0, 0, -0.10)], radius=0.006, segs=4, mat=M["rubber"], closed_ends=False)
+    b.cyl(0.026, 0.022, 0.06, segs=8, loc=(0, 0, -0.12), mat=M["iron"])
+    b.sphere(0.055, u_segs=8, v_segs=6, loc=(0, 0, -0.205), scale=(0.9, 0.9, 1.2), mat=M["glow_warm"])
     return b.finish(rect)
 
 
-def build_bunting(M, rect):
-    """4.0m sagging festive cloth bunting cable with ruffled triangular pennants & 3 glowing lanterns."""
-    b = PropBuilder("bunting", seed=217)
-    pts = []
-    for i in range(25):
-        t = i / 24.0
-        x = (t - 0.5) * 4.0
-        z = -math.sin(t * math.pi) * 0.44
-        pts.append((x, 0.0, z))
-    b.tube(pts, radius=0.011, segs=6, mat=M["iron"])
-
-    flag_mats = [M["saree_saffron"], M["saree_magenta"], M["saree_emerald"], M["saree_crimson"], M["saree_peacock"]]
-    for k in range(13):
-        t = (k + 0.5) / 13.0
-        x = (t - 0.5) * 4.0
-        z = -math.sin(t * math.pi) * 0.44
-        fm = flag_mats[k % len(flag_mats)]
-        # Ruffled pennant cloth with fold crease
-        b.grid_cloth(0.22, 0.28, nx=3, ny=4, sag=0.02, wave_amp=0.016, loc=(x, 0.0, z - 0.14), rot=(math.pi * 0.5, 0, (k % 3 - 1) * 0.08), mat=fm, thickness=0.008)
-    # Three glowing lanterns along the sag
-    for t in (0.25, 0.50, 0.75):
-        x = (t - 0.5) * 4.0
-        z = -math.sin(t * math.pi) * 0.44
-        b.cyl(0.038, 0.034, 0.02, segs=8, loc=(x, 0.0, z - 0.04), mat=M["brass"])
-        b.sphere(0.085, u_segs=10, v_segs=7, loc=(x, 0.0, z - 0.14), scale=(1.0, 1.0, 1.25), mat=M["glow_lantern"])
-        b.cyl(0.034, 0.038, 0.02, segs=8, loc=(x, 0.0, z - 0.24), mat=M["brass"])
+def build_flags(M, rect):
+    """One metre of bunting: four cloth pennants hanging along +X."""
+    b = PropBuilder("flags", seed=217)
+    mats = [M["saree_saffron"], M["saree_magenta"], M["saree_emerald"], M["saree_peacock"]]
+    for k, m in enumerate(mats):
+        x, tip = 0.125 + k * 0.25, (k % 2) * 0.03 - 0.015
+        b.tri((x - 0.10, 0, 0), (x + 0.10, 0, 0), (x + tip, tip, -0.27), mat=m)
     return b.finish(rect)
 
 
