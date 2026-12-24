@@ -5,7 +5,7 @@ import fs from 'node:fs'; import path from 'node:path'; import sharp from 'sharp
 import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { MeshoptDecoder } from 'meshoptimizer';
 const DIR = process.argv[2], OUT = process.argv[3], only = process.argv[4]?.split(','); fs.mkdirSync(OUT, { recursive: true });
 await MeshoptDecoder.ready; const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
-const NAMES = ['sedan', 'oldsedan', 'hatch', 'suv', 'pickup', 'truck', 'm5', 'f10', 'rs6', 'gt63', 'g63', 'p911', 'huracan'];
+const NAMES = ['sedan', 'oldsedan', 'hatch', 'suv', 'pickup', 'truck', 'm5', 'f10', 'rs6', 'gt63', 'g63', 'p911', 'huracan', 'f90', 'm3c', 'm4c', 'x5m', 'gt634'];
 const W = 512, H = 256, K = 64, SS = 2, CAP = 11, MID = 26, AR = 40; // picture size, wheel size, samples, rows on each end, rows between, steps round
 const lin = c => Math.pow(c, 2.2), srgb = c => Math.round(255 * Math.pow(Math.min(1, Math.max(0, c)), 1 / 2.2));
 const GREY = { chrome: [.42, .43, .45], head: [.78, .82, .86], tail: [.34, .012, .012], glass: [.012, .016, .02] }, ROUGH = { paint: .34, glass: .07, chrome: .22, head: .14, tail: .22, trim: .62 };

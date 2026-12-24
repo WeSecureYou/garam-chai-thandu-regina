@@ -11,7 +11,7 @@ import { X } from './lifeui.js';
 import { clamp, rnd } from './actors.js';
 import { money } from './life.js';
 const TOP_GAIN = 0.095; // shared top-speed factor: max tune gains ~7.1% (GT 63 S ~339 km/h)
-const EXHAUST_MAP = { sedan: 'accord', suv: 'explorer', police: 'explorer', pickup: 'f150', hatch: 'nano', bike: 'bullet', citybus: 'bus', plow: 'truck' };
+const EXHAUST_MAP = { m3c: 'm3', m4c: 'm3', x5m: 'm5', sedan: 'accord', suv: 'explorer', police: 'explorer', pickup: 'f150', hatch: 'nano', bike: 'bullet', citybus: 'bus', plow: 'truck' };
 const SOUND_LABELS = {
   m3: X('BMW M3 (E36) I6', 'BMW M3 (E36) I6'),
   accord: X('હોન્ડા એકોર્ડ I4', 'Honda Accord I4'),
@@ -30,7 +30,10 @@ const soundLabel = n => SOUND_LABELS[n] || VEHICLES[n] || X(n, n);
 // Exhaust tip positions [x, y, zOff, sideYaw] in vehicle local space (+Z forward, -Z rear)
 const EXHAUST_TIPS = {
   m5: [[-.58, .33, -.02, 0], [-.44, .33, -.02, 0], [.44, .33, -.02, 0], [.58, .33, -.02, 0]],
-  gt63: [[-.72, .37, -.02, 0], [-.59, .37, -.02, 0], [.59, .37, -.02, 0], [.72, .37, -.02, 0]],
+  gt63: [[-.62, .38, -.02, 0], [-.49, .38, -.02, 0], [.49, .38, -.02, 0], [.62, .38, -.02, 0]],
+  m3c: [[-.37, .31, -.02, 0], [-.28, .31, -.02, 0], [.28, .31, -.02, 0], [.37, .31, -.02, 0]],
+  m4c: [[-.42, .33, -.02, 0], [-.3, .33, -.02, 0], [.3, .33, -.02, 0], [.42, .33, -.02, 0]],
+  x5m: [[-.64, .32, -.02, 0], [-.52, .32, -.02, 0], [.52, .32, -.02, 0], [.64, .32, -.02, 0]],
   rs6: [[-.63, .35, -.02, 0], [.63, .35, -.02, 0]],
   p911: [[-.46, .32, -.02, 0], [.46, .32, -.02, 0]],
   huracan: [[-.67, .39, -.02, 0], [-.54, .39, -.02, 0], [.54, .39, -.02, 0], [.67, .39, -.02, 0]],

@@ -30,3 +30,7 @@ Cabins (dashboards, seats and wheels seen from the driver's seat). The M5, F-150
 - "Mercedes E Class W212" by Peter_D, CC BY 4.0, https://sketchfab.com/3d-models/119c5e10733142b197aa53b86f6aeb04
 - "Audi A7 Sportback 2018 55 TFSI" by daelus, CC BY 4.0, https://sketchfab.com/3d-models/8a045bc6d5744992828026d7ff78c735
 - "2020 Porsche Taycan" by martin002, CC BY 4.0, https://sketchfab.com/3d-models/875072396ef541e3b106152e6dea6978
+- "BMW M3 Sedan topaz blue car" by stefrolland, CC BY 4.0, https://sketchfab.com/3d-models/981462d1149b48628fc3d8d993a3f959
+- "BMW M4 Competition" by samsidparty, CC BY 4.0, https://sketchfab.com/3d-models/1b9a4e0b06b546449a32c0b33d52b4ff
+- "2020 BMW X5 M Competition" by David_Holiday, CC BY 4.0, https://sketchfab.com/3d-models/9b211d525797457e988c903f67d0b753
+- "Mercedes AMG GT 63" by Saimon93, CC BY 4.0, https://sketchfab.com/3d-models/b61bc6ca29a44ebb8591588ca8e28565

@@ -37,6 +37,9 @@ export const VEHICLES = Object.fromEntries([
   V('police', 'પોલીસ ગાડી', 'Police SUV', 5.05, 1.98, 1.9, 3, 2100, 55.56, 8.41, 0.87, 5, 'police', 'car', 1, { x: 0.45, y: 0.85, z: 0.2 }, { pw: 70.3, tl: .9, brk: .998, eb: .6, sf: 1.02, rl: .075 }),
   V('m5', 'BMW M5 CS', 'BMW M5 CS', 5.00, 1.90, 1.47, 2.98, 1865, 84.72, 13.64, 1.0, 5, 'car', 'm5', 0, { x: 0.38, y: 0.42, z: 0.1 }, { lux: 1, price: 190000, yr: '2019 shape (F90)', pw: 192.7, tl: 1, brk: 1.16, eb: .9, sf: 1, rl: .034, dr: 2 }),
   V('m3', 'BMW M3 (E36)', 'BMW M3 (E36)', 4.43, 1.78, 1.32, 2.68, 1460, 69.44, 11.94, 0.98, 4, 'car', 'm5', 0, { x: 0.36, y: 0.36, z: 0.05 }, { lux: 1, price: 58000, pw: 77.2, tl: .86, brk: 1.066, eb: .75, sf: 1, rl: .038, dr: 1 }),
+  V('m3c', 'BMW M3 કોમ્પિટિશન', 'BMW M3 Competition', 4.671, 1.88, 1.42, 2.81, 1655, 77.8, 12.9, 1.0, 5, 'car', 'm3', 0, { x: 0.37, y: 0.4, z: 0 }, { lux: 1, price: 99000, pw: 128, tl: .9, brk: 1.12, eb: .85, sf: 1, rl: .034, dr: 1 }),
+  V('m4c', 'BMW M4 કોમ્પિટિશન', 'BMW M4 Competition', 4.794, 1.89, 1.39, 2.86, 1775, 80.6, 13.6, 1.04, 4, 'car', 'm3', 0, { x: 0.37, y: 0.4, z: 0 }, { lux: 1, price: 118000, pw: 145, tl: .96, brk: 1.15, eb: .85, sf: 1, rl: .032, dr: 2 }),
+  V('x5m', 'BMW X5 M કોમ્પિટિશન', 'BMW X5 M Competition', 4.938, 2.0, 1.75, 2.97, 2310, 80.6, 12.8, .97, 5, 'car', 'm5', 0, { x: 0.4, y: 0.7, z: 0 }, { lux: 1, price: 159000, pw: 143, tl: .95, brk: 1.09, eb: .85, sf: 1.02, rl: .052, dr: 2 }),
   V('gt63', 'મર્સિડીઝ-AMG GT 63', 'Mercedes-AMG GT 63 S', 5.05, 1.95, 1.45, 2.98, 2100, 87.5, 14.28, 1.03, 4, 'car', 'gt63', 0, { x: 0.38, y: 0.4, z: 0.1 }, { lux: 1, price: 219000, pw: 162.5, tl: .98, brk: 1.16, eb: .9, sf: 1, rl: .032, dr: 2 }),
   V('g63', 'મર્સિડીઝ-AMG G 63', 'Mercedes-AMG G 63', 4.87, 1.98, 1.97, 2.89, 2560, 61.11, 11.62, 0.88, 5, 'car', 'g63', 0, { x: 0.4, y: 0.85, z: 0.1 }, { lux: 1, price: 239000, pw: 113.4, tl: .85, brk: 1.011, eb: .8, sf: 1.04, rl: .095 }),
   V('rs6', 'ઓડી RS 6', 'Audi RS 6 Avant', 4.995, 1.95, 1.48, 2.93, 2075, 77.78, 14.64, 1.03, 5, 'car', 'rs6', 0, { x: 0.38, y: 0.42, z: 0.1 }, { lux: 1, price: 155000, pw: 147.1, tl: .86, brk: 1.143, eb: .85, sf: 1.02, rl: .036, dr: 2 }),
@@ -46,12 +49,12 @@ export const VEHICLES = Object.fromEntries([
 ]);
 
 for (const k in REAL) { const [x, y, z] = CABS[REAL[k].f[0]].eye; VEHICLES[k].driver = { x, y: y - .74, z: z - .12 }; } // sit where the real cabin has its seat
-const BUILD = { rickshaw, hatch, sedan, suv, scooter, bike, chakdo, tempo, truck, bus, citybus, police, plow, pickup: suv, m3: m5, m5, gt63, g63, rs6, p911, huracan };
+const BUILD = { rickshaw, hatch, sedan, suv, scooter, bike, chakdo, tempo, truck, bus, citybus, police, plow, pickup: suv, m3: m5, m3c: m5, m4c: m5, x5m: suv, m5, gt63, g63, rs6, p911, huracan };
 const ATLAS = {
   truck: [2048, 0.65], rickshaw: [1024, 0.68], bus: [1024, 0.78], citybus: [1024, 0.75],
   chakdo: [1024, 0.75], tempo: [1024, 0.72], plow: [1024, 0.78], police: [1024, 0.78],
   suv: [1024, 0.68], pickup: [1024, 0.68], m3: [512, 1], hatch: [512, 0.8], sedan: [512, 0.8], scooter: [512, 0.7], bike: [512, 0.7],
-  m5: [512, 1], gt63: [512, 1], g63: [512, 1], rs6: [512, 1], p911: [512, 1], huracan: [512, 1],
+  m5: [512, 1], m3c: [512, 1], m4c: [512, 1], x5m: [512, 1], gt63: [512, 1], g63: [512, 1], rs6: [512, 1], p911: [512, 1], huracan: [512, 1],
 };
 
 const atlases = new Map();

@@ -276,5 +276,85 @@
    "tex_4"
   ],
   "credit": "\"TATA 2515 truck\" by danieljorge435, CC BY 4.0, https://sketchfab.com/3d-models/be4e08a68a0441f8a41619c3abd73a3a"
+ },
+ "m3c": {
+  "file": "m3c.glb",
+  "mid": "m3c_m.glb",
+  "yaw": 0,
+  "wheels": [
+   "wheel_fl",
+   "wheel_rl",
+   "wheel_fr",
+   "wheel_rr"
+  ],
+  "materials": [
+   "paint",
+   "glass",
+   "head",
+   "tail",
+   "chrome",
+   "trim"
+  ],
+  "credit": "\"BMW M3 Sedan topaz blue car\" by stefrolland, CC BY 4.0, https://sketchfab.com/3d-models/981462d1149b48628fc3d8d993a3f959"
+ },
+ "m4c": {
+  "file": "m4c.glb",
+  "mid": "m4c_m.glb",
+  "yaw": 0,
+  "wheels": [
+   "wheel_fl",
+   "wheel_rl",
+   "wheel_fr",
+   "wheel_rr"
+  ],
+  "materials": [
+   "paint",
+   "glass",
+   "head",
+   "tail",
+   "chrome",
+   "trim"
+  ],
+  "credit": "\"BMW M4 Competition\" by samsidparty, CC BY 4.0, https://sketchfab.com/3d-models/1b9a4e0b06b546449a32c0b33d52b4ff"
+ },
+ "x5m": {
+  "file": "x5m.glb",
+  "mid": "x5m_m.glb",
+  "yaw": 0,
+  "wheels": [
+   "wheel_fl",
+   "wheel_rl",
+   "wheel_fr",
+   "wheel_rr"
+  ],
+  "materials": [
+   "paint",
+   "glass",
+   "head",
+   "tail",
+   "chrome",
+   "trim"
+  ],
+  "credit": "\"2020 BMW X5 M Competition\" by David_Holiday, CC BY 4.0, https://sketchfab.com/3d-models/9b211d525797457e988c903f67d0b753"
+ },
+ "gt634": {
+  "file": "gt634.glb",
+  "mid": "gt634_m.glb",
+  "yaw": 0,
+  "wheels": [
+   "wheel_fl",
+   "wheel_rl",
+   "wheel_fr",
+   "wheel_rr"
+  ],
+  "materials": [
+   "paint",
+   "glass",
+   "head",
+   "tail",
+   "chrome",
+   "trim"
+  ],
+  "credit": "\"Mercedes AMG GT 63\" by Saimon93, CC BY 4.0, https://sketchfab.com/3d-models/b61bc6ca29a44ebb8591588ca8e28565"
  }
 }

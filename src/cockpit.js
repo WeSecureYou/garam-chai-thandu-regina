@@ -234,7 +234,7 @@ const STYLES = {
   hatch: { kind: 'car' }, sedan: { kind: 'car' }, suv: { kind: 'suv' },
   tempo: { kind: 'tempo' }, truck: { kind: 'truck' }, bus: { kind: 'bus' }, citybus: { kind: 'bus' },
   police: { kind: 'police' }, plow: { kind: 'truck' },
-  m5: { kind: 'lux', wide: 1 }, gt63: { kind: 'lux', wide: 1 }, rs6: { kind: 'lux', wide: 1 },
+  m5: { kind: 'lux', wide: 1 }, m3c: { kind: 'lux', wide: 1 }, m4c: { kind: 'lux', wide: 1 }, x5m: { kind: 'lux', wide: 1 }, gt63: { kind: 'lux', wide: 1 }, rs6: { kind: 'lux', wide: 1 },
   huracan: { kind: 'lux' }, p911: { kind: 'lux' }, g63: { kind: 'lux' },
 };
 const INDIAN = new Set(['rickshaw', 'chakdo', 'tempo', 'truck', 'bus', 'scooter', 'bike']);

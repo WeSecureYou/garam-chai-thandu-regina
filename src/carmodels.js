@@ -12,7 +12,7 @@ const DIR = 'models/cars/', RICH = !LEAN;
 // file per vehicle; seats: where the driver sits; lamps: [x, y] of head and tail lights where the model has no lamp material
 export const REAL = {
   sedan: { f: ['sedan', 'sedan', 'oldsedan'] }, hatch: { f: ['hatch'], head: [.66, .62] }, suv: { f: ['suv'] }, police: { f: ['suv'], police: 1 }, pickup: { f: ['pickup'], head: [.8, 1.16] },
-  truck: { f: ['truck'], head: [.88, .55], tail: [.98, .38] }, m3: { f: ['m5'] }, m5: { f: ['f90'], def: 0x1e382a }, rs6: { f: ['rs6'] }, gt63: { f: ['gt63'] }, g63: { f: ['g63'] },
+  truck: { f: ['truck'], head: [.88, .55], tail: [.98, .38] }, m3: { f: ['m5'] }, m5: { f: ['f90'], def: 0x1e382a }, rs6: { f: ['rs6'] }, gt63: { f: ['gt634'] }, m3c: { f: ['m3c'] }, m4c: { f: ['m4c'] }, x5m: { f: ['x5m'] }, g63: { f: ['g63'] },
   p911: { f: ['p911'], head: [.68, .815], tail: [.6, .78] }, huracan: { f: ['huracan'] },
 };
 // cabin measurements taken from each shape: driver's eye [x,y,z], windscreen base and top [y,z], half widths at the doors and the roof
@@ -24,9 +24,13 @@ export const CABS = {
   g63: { eye: [.4, 1.6, .12], cowl: [1.27, .98], top: [1.85, .56], hw: .88, rw: .83 }, p911: { eye: [.36, 1.08, -.12], cowl: [.93, .78], top: [1.25, .22], hw: .72, rw: .56 },
   huracan: { eye: [.36, .99, -.02], cowl: [.91, 1.1], top: [1.17, .36], hw: .76, rw: .6 }, f10: { eye: [.37, 1.2, -.14], cowl: [1, 1.02], top: [1.41, .2], hw: .8, rw: .64 },
   rs6: { eye: [.38, 1.21, -.14], cowl: [1.01, 1.1], top: [1.42, .2], hw: .8, rw: .65 }, f90: { eye: [.37, 1.18, -.08], cowl: [.94, 1.06], top: [1.38, .29], hw: .81, rw: .62 },
+  m3c: { eye: [.37, 1.15, -.1], cowl: [.93, 1.06], top: [1.35, .32], hw: .79, rw: .62 }, m4c: { eye: [.37, 1.13, -.1], cowl: [.97, .98], top: [1.33, .32], hw: .78, rw: .63 },
+  x5m: { eye: [.4, 1.45, -.06], cowl: [1.12, 1.14], top: [1.64, .28], hw: .87, rw: .68 }, gt634: { eye: [.37, 1.18, -.16], cowl: [1.0, 1.07], top: [1.4, .22], hw: .81, rw: .64 },
 };
+// glare in front of the lamps: head x, y, z, width, tail x, y, z, width
+const LAMPS = { f90: [.64, .7, 2.29, .32, .62, .88, -2.37, .28], m3c: [.62, .64, 2.22, .32, .55, .87, -2.3, .3], m4c: [.62, .67, 2.2, .3, .58, .89, -2.29, .3], x5m: [.66, .78, 2.36, .32, .62, 1.04, -2.37, .34], gt634: [.68, .68, 2.38, .32, .56, .88, -2.48, .34] };
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), got = new Map(), v3 = new THREE.Vector3();
-const file = f => loader.loadAsync(DIR + f + '?v=6'); // raise when a model file changes
+const file = f => loader.loadAsync(DIR + f + '?v=7'); // raise when a model file changes
 
 // ---- shared materials
 const Paint = RICH ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial, paints = new Map();
@@ -68,7 +72,7 @@ function inside(name, body, mid) {
   const chair = (x, z, w, head) => { put(box(w, .16, .5, .06), x, seat - .02, z + .26, -.1, '#34373c'); put(box(w * .94, .62, .15, .06), x, seat + .3, z - .04, -.2, '#3a3d43'); if (head) put(box(w * .52, .19, .1, .05), x, seat + .7, z - .15, -.12, '#34373c'); };
   for (const x of [-ex, ex]) chair(x, ez - .32, .5, 1);
   { const g = new THREE.TorusGeometry(.185, .016, mid ? 4 : 8, mid ? 12 : 26); g.rotateX(-.42); put(g, ex, ey - .3, ez + .42, 0, '#141517'); put(box(.12, .1, .05), ex, ey - .3, ez + .43, -.42, '#1c1e21'); }
-  if (!van && !TWO.has(name) && ez - .32 - back > .75) { const z = Math.max(back + .32, ez - 1.18); put(box(W * 1.72, .16, .46, .06), 0, seat, z + .22, -.1, '#303338'); put(box(W * 1.66, .56, .14, .06), 0, seat + .3, z - .06, -.24, '#363a40'); if (/^(suv|g63|hatch|rs6|pickup)$/.test(name)) for (const x of [-ex, ex]) put(box(.26, .16, .1, .04), x, seat + .64, z - .16, -.1, '#303338'); if (z - .2 > back + .1) put(new THREE.BoxGeometry(W * 1.8, .05, z - .2 - back), 0, belt - .1, (z - .2 + back) / 2, 0, '#1b1d20'); }
+  if (!van && !TWO.has(name) && ez - .32 - back > .75) { const z = Math.max(back + .32, ez - 1.18); put(box(W * 1.72, .16, .46, .06), 0, seat, z + .22, -.1, '#303338'); put(box(W * 1.66, .56, .14, .06), 0, seat + .3, z - .06, -.24, '#363a40'); if (/^(suv|g63|hatch|rs6|pickup|x5m)$/.test(name)) for (const x of [-ex, ex]) put(box(.26, .16, .1, .04), x, seat + .64, z - .16, -.1, '#303338'); if (z - .2 > back + .1) put(new THREE.BoxGeometry(W * 1.8, .05, z - .2 - back), 0, belt - .1, (z - .2 + back) / 2, 0, '#1b1d20'); }
   else if (!van) put(box(W * 1.8, belt - lo, .1), 0, (belt + lo) / 2, Math.max(back, ez - .62), 0, '#1b1d20');
   return mergeGeometries(out);
 }
@@ -157,15 +161,16 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
     const ring = (r, x, y, z) => { const g = new THREE.TorusGeometry(r, Math.max(.006, r * .22), 6, 20); g.scale(1, .82, 1); piece(g, 1, DAYD, x, y, z); };
     for (const sg of [-1, 1]) {
       const ind = sg > 0 ? 3 : 2, hz = H0.z + .012, tz = T0.z - .012, pr = Math.min(.042, Math.max(.015, H0.h * .3)), X = o => sg * (H0.cx + o);
-      if (name === 'f90') {
+      if (LAMPS[name]) { // lamps with their own insides: only the soft glare is added
+        const [hx, hy, hz0, hw, tx, ty, tz0, tw0] = LAMPS[name];
         const quad = (x, y, z, w, h, front, kind, col) => { const g = new THREE.PlaneGeometry(1, 1); if (!front) g.rotateY(Math.PI); g.scale(w, h, 1); g.translate(x, y, z); const n = g.attributes.position.count; g.setAttribute('aKind', new THREE.BufferAttribute(new Float32Array(n).fill(kind), 1)); g.setAttribute('aDir', new THREE.BufferAttribute(new Float32Array(n).fill(front ? 1 : -1), 1)); const c = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.set(col, i * 3); g.setAttribute('aCol', new THREE.BufferAttribute(c, 3)); GP.push(g); };
-        quad(sg * .64, .70, 2.29, .32, .16, true, 0, [1, .92, .62]);
-        quad(sg * .62, .88, -2.37, .28, .12, false, 1, [1, .11, .06]);
+        quad(sg * hx, hy, hz0, hw, hw * .5, true, 0, name === 'f90' ? [1, .92, .62] : [1, .95, .85]);
+        quad(sg * tx, ty, tz0, tw0, tw0 * .43, false, 1, [1, .11, .06]); quad(sg * (hx + .1), hy, hz0 - .04, .14, .08, true, sg > 0 ? 3 : 2, [1, .55, .08]); quad(sg * (tx + .1), ty, tz0, .14, .08, false, sg > 0 ? 3 : 2, [1, .55, .08]);
         continue;
       }
       if (name === 'rs6') { seg(H0.w * .42, .017, 1, DAYD, X(-H0.w * .08), H0.cy + H0.h * .16, hz, sg * .48); seg(H0.w * .3, .015, 1, DAYD, X(H0.w * .14), H0.cy - H0.h * .22, hz, sg * .48); disc(pr * .8, 0, DAYP, X(-H0.w * .26), H0.cy - H0.h * .05, hz); disc(pr * .8, 0, DAYP, X(H0.w * .02), H0.cy - H0.h * .05, hz); }
-      else if (name === 'f10') { for (const o of [-H0.w * .17, H0.w * .17]) { ring(Math.max(pr * 1.2, H0.w * .15), X(o), H0.cy, hz); disc(pr * .55, 0, DAYP, X(o), H0.cy, hz); } }
-      else if (name === 'gt63') { seg(H0.w * .82, .018, 1, DAYD, X(0), H0.cy + H0.h * .34, hz, sg * .1); disc(pr, 0, DAYP, X(-H0.w * .16), H0.cy - H0.h * .14, hz); disc(pr, 0, DAYP, X(H0.w * .16), H0.cy - H0.h * .14, hz); }
+      else if (name === 'f10' || name === 'm3c') { for (const o of [-H0.w * .17, H0.w * .17]) { ring(Math.max(pr * 1.2, H0.w * .15), X(o), H0.cy, hz); disc(pr * .55, 0, DAYP, X(o), H0.cy, hz); } }
+      else if (name === 'gt634') { seg(H0.w * .82, .018, 1, DAYD, X(0), H0.cy + H0.h * .34, hz, sg * .1); disc(pr, 0, DAYP, X(-H0.w * .16), H0.cy - H0.h * .14, hz); disc(pr, 0, DAYP, X(H0.w * .16), H0.cy - H0.h * .14, hz); }
       else if (name === 'g63') { ring(pr * 1.5, X(0), H0.cy, hz); disc(pr * .75, 0, DAYP, X(0), H0.cy, hz); seg(H0.w * .5, .014, 1, DAYD, X(0), H0.cy - H0.h * .42, hz, 0); }
       else if (name === 'p911') { for (const [dx, dy] of [[-.03, .024], [.03, .024], [-.03, -.024], [.03, -.024]]) disc(.02, 0, DAYP, X(dx), H0.cy + dy, hz, 0, -.5); }
       else if (name === 'huracan') { seg(.018, H0.h * .95, 1, DAYD, X(0), H0.cy - H0.h * .1, hz, sg * .5); seg(H0.w * .3, .016, 1, DAYD, X(-H0.w * .13), H0.cy + H0.h * .3, hz, -sg * .75); seg(H0.w * .3, .016, 1, DAYD, X(H0.w * .13), H0.cy + H0.h * .3, hz, sg * .2); disc(pr * .8, 0, DAYP, X(0), H0.cy - H0.h * .18, hz); }

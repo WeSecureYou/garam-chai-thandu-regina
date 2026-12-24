@@ -8,7 +8,7 @@ import { LEAN, leanModel } from './lean.js';
 // file, instrument style, how much of the brown leather's colour to keep (nothing = as made), how much higher the eye sits
 const CABIN = {
   sedan: ['acc20', 'honda'], oldsedan: ['e34', 'classic'], hatch: ['nano', 'small'], suv: ['f150', 'ford'], police: ['f150', 'ford'], pickup: ['f150', 'ford'],
-  m3: ['f80', 'bmw'], m5: ['f80', 'bmw'], rs6: ['a7b', 'audi'], gt63: ['e212', 'pod', .06], g63: ['e212', 'pod'], p911: ['taycan', 'porsche'], huracan: ['avent', 'lambo', , .1],
+  m3: ['f80', 'bmw'], m3c: ['f80', 'bmw'], m4c: ['f80', 'bmw'], x5m: ['f80', 'bmw'], m5: ['f80', 'bmw'], rs6: ['a7b', 'audi'], gt63: ['e212', 'pod', .06], g63: ['e212', 'pod'], p911: ['taycan', 'porsche'], huracan: ['avent', 'lambo', , .1],
 };
 export const AMBIENT_PRESETS = [
   ['#2bd4ff', '#823bff', 'Ice Blue / M Violet'], ['#ff2838', '#e8eef5', 'M Red / White'],

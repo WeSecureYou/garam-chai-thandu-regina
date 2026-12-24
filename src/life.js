@@ -1,6 +1,7 @@
 // Everyday life: calendar, bank accounts, bills, homes, room-mates, jobs, investing, computers and crime.
 // All prices, fees and market moves are made up for the game, even where the company name is real.
 import { calendar, YEAR, SEASON_DAYS } from './season.js';
+import { fit } from './lines.js';
 import { JOBS, HOMES, ROOMMATES, EVENTS, MESSAGES, NEWS, CARDS, LADDERS, PROMO, HOLIDAYS, WORK_EVENTS } from './lifedata.js';
 import { hash } from './world.js';
 import { pick, rnd, clamp } from './actors.js';
@@ -233,7 +234,7 @@ export class Life {
     if (this.home.mates.length && s.evD !== s.d && Math.random() < .6) { s.ev = pick(EVENTS).id; s.evD = s.d; } for (const id of this.home.mates) s.bonds[id] = clamp((s.bonds[id] ?? 50) - 1, 0, 100); if (Math.random() < .45) this.msg(G.save.cash + this.availChq() < 40 ? 'broke' : this.worth > 20000 ? 'rich' : pick(['morning', 'any'])); s.news++; this.workDay(); G.showroom?.day(); G.persist();
   }
   evict() { const s = this.s; this.G.hud.big({ gu: 'ઘર ખાલી કરો!', en: 'Evicted!' }, this.G.hud.t({ gu: 'ભાડું ન ભર્યું એટલે સામાન બહાર. માસીનો સોફો તો છે જ.', en: 'Five days late. At least there is still the couch.' }, ' · '), true); s.home = 'couch'; s.bills = s.bills.filter(b => !/rent|wifi|power|gas/.test(b.k)); s.score = Math.max(300, s.score - 25); s.cred.bad += 1.5; s.ev = null; s.mood -= 25; if (this.G.inside?.kind === 'home') this.G.leave(); this.spots = null; }
-  msg(when) { const renting = this.s.home !== 'couch', mates = this.mates().map(m => m.en.split(' ')[0]), l = MESSAGES.filter(m => m.when === when && (renting || !/landlord/i.test(m.from.en)) && (!/room-?mate/i.test(m.from.en) || mates.some(n => m.from.en.includes(n)))); if (!l.length) return; const m = pick(l); this.s.msgs.unshift({ f: m.from, t: m.text, d: this.date.en, h: this.G.sky?.time || 10, u: 1 }); this.s.msgs.length = Math.min(30, this.s.msgs.length); if (!this.G.demo && this.G.hud) { this.G.hud.note({ gu: `${m.from.gu}: ${m.text.gu}`, en: `${m.from.en}: ${m.text.en}` }, 'msg'); this.G.sfx('phone'); } }
+  msg(when) { const renting = this.s.home !== 'couch', mates = this.mates().map(m => m.en.split(' ')[0]), l = MESSAGES.filter(m => m.when === when && (renting || !/landlord/i.test(m.from.en)) && (!/room-?mate/i.test(m.from.en) || mates.some(n => m.from.en.includes(n)))); if (!l.length) return; const m0 = pick(l), m = { from: m0.from, text: fit(m0.text, this.G) }; this.s.msgs.unshift({ f: m.from, t: { gu: m.text.gu, en: m.text.en }, d: this.date.en, h: this.G.sky?.time || 10, u: 1 }); this.s.msgs.length = Math.min(30, this.s.msgs.length); if (!this.G.demo && this.G.hud) { this.G.hud.note({ gu: `${m.from.gu}: ${m.text.gu}`, en: `${m.from.en}: ${m.text.en}` }, 'msg'); this.G.sfx('phone'); } }
   // ----- the clock
   tick(dt) {
     const s = this.s, G = this.G, t = G.sky.time; if (this.last === null) { this.last = t; this.hr = Math.floor(t); return; } let dh = t - this.last; if (dh < -1) { this.newDay(); dh += 24; } this.last = t; s.t = t; if (dh <= 0) return; if (s.jail) G.lifeui.jailTick(dh); const away = dh > 1.5; const run = !G.player.car && Math.hypot(G.player.vx, G.player.vz) > 4;
