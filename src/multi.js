@@ -12,6 +12,7 @@ import { SOUNDS } from './exhaust.js';
 import { PAINTS, GLOWS, underglow } from './tune.js';
 import { WHO, who } from './lobby.js';
 import { money } from './life.js';
+import { Together } from './together.js';
 const PRE = 'gctr-regina-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', ST = ['idle', 'walk', 'run', 'jump', 'punch', 'garba', 'wave', 'talk', 'drinkchai', 'fall', 'sit'];
 export const QUICK = [X('કેમ છો!', 'Kem cho!'), X('ચા પીવા આવો', 'Come for chai'), X('મારી પાછળ આવો', 'Follow me'), X('રેસ લગાવીએ?', 'Want to race?'), X('પોલીસ આવી!', 'Police!'), X('મસ્ત!', 'Nice one!')];
 const num = (v, d = 0) => Number.isFinite(v) ? v : d;
@@ -89,7 +90,7 @@ export class Multi {
   gone(id, soft) { if (this.hosting) { const c = this.conns.get(id); if (c && (!c.open || !soft)) { this.conns.delete(id); try { c.close(); } catch { /* already closed */ } } if (this.told) delete this.told[id]; } const o = this.others.get(id); if (!o) return; this.strip(o); this.others.delete(id); this.crew.delete(id); this.team.delete(id); if (this.on && !soft) { const l = X(`${o.d.n} નીકળી ગયા`, `${o.d.n} left`); this.G.hud.note(l, 'warn'); this.G.chat.sys(l); } this.refresh(); }
   label(t, say) { const c = document.createElement('canvas'); if (say) { c.width = 512; c.height = 128; const g = c.getContext('2d'); g.font = '600 27px "Hind Vadodara",sans-serif'; const w = Math.min(500, Math.max(g.measureText(say).width, 90) + 40); g.fillStyle = 'rgba(255,248,234,.96)'; g.beginPath(); g.roundRect(256 - w / 2, 18, w, 92, 24); g.fill(); g.textAlign = 'center'; g.fillStyle = '#b4531a'; g.font = '700 23px "Hind Vadodara",sans-serif'; g.fillText(t, 256, 50, 460); g.fillStyle = '#16202c'; g.font = '600 27px "Hind Vadodara",sans-serif'; g.fillText(say, 256, 86, 470); const m = new CanvasTexture(c); m.colorSpace = SRGBColorSpace; const s = new Sprite(new SpriteMaterial({ map: m, depthTest: false, transparent: true, fog: false })); s.renderOrder = 31; return s; } c.width = 256; c.height = 64; const g = c.getContext('2d'); g.font = '700 32px "Hind Vadodara",sans-serif'; const w = Math.min(240, g.measureText(t).width + 30); g.fillStyle = 'rgba(11,20,32,.78)'; g.beginPath(); g.roundRect(128 - w / 2, 8, w, 48, 16); g.fill(); g.fillStyle = '#fff4e0'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 128, 34, 220); const m = new CanvasTexture(c); m.colorSpace = SRGBColorSpace; const s = new Sprite(new SpriteMaterial({ map: m, depthTest: false, transparent: true, fog: false })); s.scale.set(1.5, .375, 1); s.renderOrder = 30; return s; }
   update(dt) {
-    if (!this.others.size) return; const G = this.G, S = G.scene, F = G.focus, P = G.player, now = performance.now(), night = G.U.night.value > .3 ? 1 : 0, here = this.here, seats = new Map(), loud = [];
+    (this.jam ||= new Together(this.G, this)).beat(dt); if (!this.others.size) return; const G = this.G, S = G.scene, F = G.focus, P = G.player, now = performance.now(), night = G.U.night.value > .3 ? 1 : 0, here = this.here, seats = new Map(), loud = [];
     for (const [id, o] of this.others) {
       const d = o.d; if (now - o.seen > 9000) { this.gone(id); continue; } const same = d.i && d.i === here, q0 = this.pose(o, now, dt), ox = o.x, oz = o.z;
       if (q0) { o.x = q0.x; o.z = q0.z; o.y = q0.y; o.yaw = q0.a; o.vx = q0.vx; o.vz = q0.vz; o.sa = q0.sa; } o.sp += (Math.hypot(o.x - ox, o.z - oz) / Math.max(dt, .001) - o.sp) * .15; const dist = o.dist = Math.hypot(o.x - F.x, o.z - F.z);
@@ -122,7 +123,7 @@ export class Multi {
   got(id, d) {
     if (d.t === 'char' && id === 'host' && !this.hosting && WHO[d.c]) { const G = this.G, w = who(d.c), was = who(G.set.char || 0); if ((G.set.char || 0) !== d.c) { G.setChar(d.c); G.hud.note(X(`${was[1]} કોઈએ લઈ લીધું છે. તું હવે ${w[1]}.`, `${was[2]} is taken in this room. You are ${w[2]} now.`), 'warn'); G.lobby.refresh(); this.send(); } return; }
     const o = this.others.get(id), G = this.G, n = o?.d.n; if (!o) return; const C = G.race.course(d.c, d.trk), i = Math.floor(num(d.i, -1)), M = MISSIONS[i], cur = G.missions.cur;
-    if (d.t === 'chat') return G.chat.heard(id, o, d.m);
+    if (d.t === 'chat') return G.chat.heard(id, o, d.m); if (d.t === 'mus' || d.t === 'musq') return this.jam?.got(id, d); if (d.t === 'box') return void G.cloud.box();
     if (d.t === 'rinv' && C) this.ask(o, X(`${n}: રેસ થઈ જાય?`, `${n} wants to race`), () => { this.tell('ryes', {}, id); G.hud.note(X('બધા તૈયાર થાય એટલે રેસ શરૂ', 'Starting when everyone is ready'), 'ok'); }, () => this.tell('rno', {}, id), G.lifeui.t(C));
     else if ((d.t === 'ryes' || d.t === 'rno') && this.lobby) { const L = this.lobby; L.wait.delete(id); if (d.t === 'ryes') { L.in.add(id); G.hud.note(X(`${n} તૈયાર`, `${n} is in`), 'ok'); } else G.hud.note(X(`${n}એ ના પાડી`, `${n} said no`), 'warn'); if (!L.wait.size) this.flag(); }
     else if (d.t === 'rgo' && C && Array.isArray(d.ids)) { const ids = d.ids.slice(0, 8).map(String), me = ids.indexOf(this.me); if (me >= 0 && !G.race.start(C.id, ids.filter(q => q !== this.me), me)) this.tell('fin', { v: 9e6 }); }

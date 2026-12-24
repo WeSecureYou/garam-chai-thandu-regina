@@ -388,7 +388,7 @@ export class Rail {
       }
     }
   }
-  hurt(n) { const G = this.G, P = G.player; P.hp = Math.max(0, P.hp - n); P.hurtT = 1; if (P.hp <= 0 && !G.dying) G.hosp.whiteout(UI.wasted, UI.hospitalSub); }
+  hurt(n) { const G = this.G, P = G.player; if (G.can('god')) return; P.hp = Math.max(0, P.hp - n); P.hurtT = 1; if (P.hp <= 0 && !G.dying) G.hosp.whiteout(UI.wasted, UI.hospitalSub); }
 
   // ---------- station
   placeStation() {

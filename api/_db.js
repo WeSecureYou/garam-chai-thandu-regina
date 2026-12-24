@@ -19,6 +19,10 @@ export const SCHEMA = [
   `create table if not exists saves (id text primary key, uid text not null references users on delete cascade, srv text references servers on delete cascade, name text not null default '', sum jsonb not null default '{}', data jsonb not null, rev int not null default 1, seen timestamptz not null default now())`,
   `create index if not exists saves_uid on saves (uid)`,
   `create unique index if not exists saves_srv on saves (uid, srv) where srv is not null`,
+  // pow: lasting powers the owner gave this player. gives: things on their way to a saved game; the row goes once it says it has them
+  `alter table saves add column if not exists pow jsonb`,
+  `create table if not exists gives (id text primary key, save text not null references saves on delete cascade, data jsonb not null, made timestamptz not null default now())`,
+  `create index if not exists gives_save on gives (save)`,
   `create table if not exists counts (id text primary key, n bigint not null default 0, till timestamptz not null)`,
   // every line Google has spoken for the game, so nothing is bought twice
   `create table if not exists clips (id text primary key, voice text, line text, audio bytea not null, bytes int not null, letters int not null, uses int not null default 0, made timestamptz not null default now(), used timestamptz not null default now())`,
