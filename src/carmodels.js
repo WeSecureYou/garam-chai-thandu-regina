@@ -13,7 +13,7 @@ const DIR = 'models/cars/', RICH = !LEAN;
 export const REAL = {
   sedan: { f: ['sedan', 'sedan', 'oldsedan'] }, hatch: { f: ['hatch'], head: [.66, .62] }, suv: { f: ['suv'] }, police: { f: ['suv'], police: 1 }, pickup: { f: ['pickup'], head: [.8, 1.16] },
   truck: { f: ['truck'], head: [.88, .55], tail: [.98, .38] }, m3: { f: ['m5'] }, m5: { f: ['f90'], def: 0x1e382a }, rs6: { f: ['rs6'] }, gt63: { f: ['gt634'] }, m3c: { f: ['m3c'] }, m4c: { f: ['m4c'] }, x5m: { f: ['x5m'] }, g63: { f: ['g63'] },
-  p911: { f: ['p911'], head: [.68, .815], tail: [.6, .78] }, huracan: { f: ['huracan'] },
+  p911: { f: ['p911'], head: [.68, .815], tail: [.6, .78] }, huracan: { f: ['huracan'] }, f1: { f: ['f1'], def: 0x0b1836 },
 };
 // cabin measurements taken from each shape: driver's eye [x,y,z], windscreen base and top [y,z], half widths at the doors and the roof
 export const CABS = {
@@ -26,6 +26,7 @@ export const CABS = {
   rs6: { eye: [.38, 1.21, -.14], cowl: [1.01, 1.1], top: [1.42, .2], hw: .8, rw: .65 }, f90: { eye: [.37, 1.18, -.08], cowl: [.94, 1.06], top: [1.38, .29], hw: .81, rw: .62 },
   m3c: { eye: [.37, 1.15, -.1], cowl: [.93, 1.06], top: [1.35, .32], hw: .79, rw: .62 }, m4c: { eye: [.37, 1.13, -.1], cowl: [.97, .98], top: [1.33, .32], hw: .78, rw: .63 },
   x5m: { eye: [.4, 1.45, -.06], cowl: [1.12, 1.14], top: [1.64, .28], hw: .87, rw: .68 }, gt634: { eye: [.37, 1.18, -.16], cowl: [1.0, 1.07], top: [1.4, .22], hw: .81, rw: .64 },
+  f1: { eye: [0, .82, .04], cowl: [.62, .42], top: [.92, -.3], hw: .3, rw: .24 },
 };
 // glare in front of the lamps: head x, y, z, width, tail x, y, z, width
 const LAMPS = { f90: [.64, .7, 2.29, .32, .62, .88, -2.37, .28], m3c: [.62, .64, 2.22, .32, .55, .87, -2.3, .3], m4c: [.62, .67, 2.2, .3, .58, .89, -2.29, .3], x5m: [.66, .78, 2.36, .32, .62, 1.04, -2.37, .34], gt634: [.68, .68, 2.38, .32, .56, .88, -2.48, .34] };
@@ -79,6 +80,7 @@ function inside(name, body, mid) {
 const plainColour = g => { const o = new THREE.BufferGeometry(), n = g.toNonIndexed(), P = n.attributes, k = P.position.count, a = new Float32Array(k * 3); for (let i = 0; i < k; i++) { a[i * 3] = P.color ? P.color.getX(i) : 1; a[i * 3 + 1] = P.color ? P.color.getY(i) : 1; a[i * 3 + 2] = P.color ? P.color.getZ(i) : 1; } o.setAttribute('position', P.position); o.setAttribute('normal', P.normal); o.setAttribute('color', new THREE.BufferAttribute(a, 3)); return o; };
 // it goes into the same mesh as the black trim, so it costs no extra draw
 function furnish(name, t, mid) {
+  if (name === 'f1') return;
   const g = inside(name, t.body, mid); if (!g) return; const own = t.body.find(p => p.k !== 'tex' && !['paint', 'glass', 'chrome', 'head', 'tail'].includes(p.k));
   let m = own ? mergeGeometries([plainColour(own.g), g]) : g; const n = m.attributes.position.count, I = n > 65535 ? new Uint32Array(n) : new Uint16Array(n); for (let i = 0; i < n; i++) I[i] = i; m.setIndex(new THREE.BufferAttribute(I, 1)); m.computeBoundingSphere();
   if (own) { own.g.dispose(); own.g = m; } else t.body.push({ g: m, k: 'trim', m: null });
@@ -152,6 +154,13 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
   const clear = () => { for (const q of made) if (q.m.geometry !== q.base) q.m.geometry.dispose(); made = []; for (const g of lampGeos) g.dispose(); lampGeos = []; root.clear(); S.wheels = []; if (held) { drop(held); held = null; } };
   const lights = t => { // lamp internals and soft glare, fitted into each lamp's own face; plus the police bar
     const s = t.spots, L = {}, DP = [], GP = [];
+    if (name === 'f1') { // open-wheel racer: only the rear FIA rain/brake light, zero front headlamps
+      const tz = t.box.min.z - .025; LAMP_AT.set(id, { h: [0, -100, 0], t: [0, .24, +tz.toFixed(3)] });
+      const g = new THREE.PlaneGeometry(.24, .32); g.rotateY(Math.PI); g.translate(0, .24, tz - .03);
+      const n = g.attributes.position.count; g.setAttribute('aKind', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1)); g.setAttribute('aDir', new THREE.BufferAttribute(new Float32Array(n).fill(-1), 1));
+      const c = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.set([1, .08, .04], i * 3); g.setAttribute('aCol', new THREE.BufferAttribute(c, 3));
+      lampGeos = [g]; const gm = new THREE.Mesh(g, L.glare = glareMat()); gm.userData.real = 1; gm.renderOrder = 4; gm.frustumCulled = false; root.add(gm); return L;
+    }
     const place = (sl, ov, front, dw, dh) => sl ? { cx: (sl.x0 + sl.x1) / 2, cy: (sl.y0 + sl.y1) / 2, w: Math.max(sl.x1 - sl.x0, .08), h: Math.max(sl.y1 - sl.y0, .05), z: sl.z } : { cx: ov?.[0] ?? s.half * .68, cy: ov?.[1] ?? s.H * .48, w: dw, h: dh, z: s.skin(ov?.[0] ?? s.half * .68, ov?.[1] ?? s.H * .48, front) };
     const H0 = place(R.head ? null : s.hf, R.head, true, .32, .18), T0 = place(R.tail ? null : s.tf, R.tail, false, .3, .2);
     { const q = LAMPS[name], r = v => +v.toFixed(3); LAMP_AT.set(id, q ? { h: [q[0], q[1], q[2]], t: [q[4], q[5], q[6]] } : { h: [r(H0.cx), r(H0.cy), r(H0.z)], t: [r(T0.cx), r(T0.cy), r(T0.z)] }); }

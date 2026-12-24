@@ -5,3 +5,4 @@ dist
 SPEC.md
 shots
 .worktrees
+__pycache__/

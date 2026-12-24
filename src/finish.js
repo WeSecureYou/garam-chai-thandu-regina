@@ -6,8 +6,8 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 // Phones draw everything in one pass, so the same film look sits in their tone mapping.
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
   vec3 c=sqrt(max(AgXToneMapping(color*1.22),0.)); c=pow(c,vec3(.93)); float l=dot(c,vec3(.299,.587,.114));
-  c=mix(vec3(l),c,1.13-clamp(max(0.,c.g-max(c.r,c.b))*1.2+max(0.,c.b-c.r)*.5,0.,.36));
-  c*=mix(vec3(1.0,1.0,1.02),vec3(1.05,1.0,.92),smoothstep(.10,.72,l)); c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),.40);
+  c=mix(vec3(l),c,1.09-clamp(max(0.,c.g-max(c.r,c.b))*1.1+max(0.,c.b-c.r)*.20,0.,.30));
+  c*=mix(vec3(.99,1.0,1.015),vec3(1.0,1.0,1.0),smoothstep(.12,.72,l)); c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),.34);
   return c*c; }`);
 
 export class Finish extends Pass {
@@ -39,15 +39,15 @@ void main(){
   }
   { vec2 e=uPx*.9; vec3 b=(texture2D(tDiffuse,v+vec2(e.x,0.)).rgb+texture2D(tDiffuse,v-vec2(e.x,0.)).rgb+texture2D(tDiffuse,v+vec2(0.,e.y)).rgb+texture2D(tDiffuse,v-vec2(0.,e.y)).rgb)*.25; vec3 m=texture2D(tDiffuse,v).rgb; c*=clamp(1.+(dot(m-b,vec3(.3,.59,.11)))/(dot(m+b,vec3(.3,.59,.11))+.02)*.13,.94,1.06); } // a touch crisper edges, no halos
   c=sRGBTransferOETF(vec4(AgXToneMapping(c),1.)).rgb;
-  c=pow(c,vec3(mix(.90,1.,uN))); // open shade by day
+  c=pow(c,vec3(mix(.93,1.,uN))); // open shade by day without washing out contrast
   float l=dot(c,vec3(.299,.587,.114));
-  c.b-=max(0.,c.b-max(c.r,c.g))*.48*(1.-smoothstep(.35,.8,l));
-  // Film grade: greens and blues calm down, reds and skin keep their colour, light falls warm and shade stays open.
+  // Film grade: calm neon greens, keep whites neutral and crisp, cool clean shade and natural contrast.
   float grn=max(0.,c.g-max(c.r,c.b)), blu=max(0.,c.b-c.r);
-  c=mix(vec3(l),c,mix(1.13,1.05,uN)-clamp(grn*1.2+blu*.5,0.,.36)*(1.-uN));
-  c=mix(c*mix(vec3(1.0,1.0,1.015),vec3(.97,1.0,1.04),uN),c*mix(vec3(1.055,1.0,.905),vec3(1.04,1.0,.94),uN),smoothstep(.10,.72,l));
-  c=mix(c,c*c*(3.-2.*c),mix(.40,.24,uN));
-  c=c*(1.-.018)+vec3(.018,.0165,.016)*(1.-uN);
+  c=mix(vec3(l),c,mix(1.09,1.03,uN)-clamp(grn*1.1+blu*.20,0.,.30)*(1.-uN));
+  c*=mix(mix(vec3(.99,1.0,1.015),vec3(.97,.99,1.03),uN),vec3(1.0),smoothstep(.12,.72,l));
+  c=clamp(c,0.,1.);
+  c=mix(c,c*c*(3.-2.*c),mix(.34,.22,uN));
+  c=c*(1.-.012)+vec3(.012)*(1.-uN);
   c*=1.-r2*mix(.46,.40,uN);
   c+=(fract(sin(dot(v+uT,vec2(12.9898,78.233)))*43758.5453)-.5)*.013;
   gl_FragColor=vec4(c,1.);
