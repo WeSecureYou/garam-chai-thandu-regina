@@ -954,10 +954,14 @@ export class Cockpit {
     const ex = car.x + localX * cs + localZ * sn, ez = car.z - localX * sn + localZ * cs;
     C.position.set(ex, eyeY + (car.y || 0), ez);
     this._eyeW.copy(C.position);
-    const cp = clamp(G.cp || 0, -1.3, 1.3) + (isF1 ? clamp(-this._ax * .0035, -.025, .028) : 0), fx = Math.sin(G.cy || 0), fz = Math.cos(G.cy || 0), co = Math.cos(cp);
+    // the driver glances into a bend: a few degrees, slow to come and slow to go, off while looking round or going slowly
+    const bend = G.lookT || speed < 1.5 || G.set?.glance === 'off' ? 0 : clamp((car.steer || 0) * .1 + (car.yr || 0) * .16, -.15, .15) * clamp((speed - 1.5) / 5) * (1 - .45 * clamp((speed - 14) / 25));
+    this._gl = (this._gl || 0) + (bend - (this._gl || 0)) * (1 - Math.exp(-dt * (Math.abs(bend) > Math.abs(this._gl || 0) ? 2.4 : 1.8))); const look = (G.cy || 0) + this._gl;
+    const cp = clamp(G.cp || 0, -1.3, 1.3) + (isF1 ? clamp(-this._ax * .0035, -.025, .028) : 0), fx = Math.sin(look), fz = Math.cos(look), co = Math.cos(cp);
+    this.head = angd(car.yaw, look);
     _t.set(ex + fx * co * 10, C.position.y - Math.sin(cp) * 10, ez + fz * co * 10);
     C.lookAt(_t);
-    C.rotateZ(clamp(-this._lat * (isF1 ? .011 : .008), -.05, .05) + (isF1 ? kerb * .8 : 0));
+    C.rotateZ(clamp(-this._lat * (isF1 ? .011 : .006), -.05, .05) - this._gl * .12 + (isF1 ? kerb * .8 : 0));
     G.headPos?.set(ex, C.position.y, ez);
     const it = this._int;
     if (it) {
