@@ -146,7 +146,7 @@ export class Props {
     sway.value += dt;
     const night = this.G.sky.U.night.value;
     if (this.bulb) this.bulb.emissiveIntensity = night * 6;
-    this.pool.material.opacity = night * .05; this.pool.visible = this.pool.material.opacity > .01; this.st -= dt; if (this.st < 0) { this.st = .25; this.lampUpdate(); }
+    this.pool.material.opacity = 0; this.pool.visible = this.pool.material.opacity > .01; this.st -= dt; if (this.st < 0) { this.st = .25; this.lampUpdate(); }
     if (Math.hypot(x - this.lx, z - this.lz) < PROP_REFRESH) return this.contacts.update(this.G);
     this.lx = x; this.lz = z;
     this.streetLights.length = 0;

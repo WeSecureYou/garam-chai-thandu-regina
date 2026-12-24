@@ -1,6 +1,7 @@
 // Screen-space wet asphalt & ice reflections (SSR) + volumetric crepuscular sun shafts (God Rays) in HDR linear space.
 import * as THREE from 'three';
 import { GLASS } from './lights.js';
+import { GLOW, GLOW_GLSL } from './glow.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 const VS = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
@@ -144,18 +145,35 @@ export class CinematicPass extends Pass {
       depthTest: false, depthWrite: false, toneMapped: false,
     });
 
+    // Air that glows: walk along the view ray through the city's light grid and add up what the haze scatters towards you.
+    this.airMat = new THREE.ShaderMaterial({
+      uniforms: { ...GLOW, tD: { value: null }, n: { value: .1 }, f: { value: 1 }, px: { value: new THREE.Vector2() }, pj: { value: new THREE.Vector2() }, uCamWorld: { value: new THREE.Matrix4() }, uAir: { value: 0 } },
+      vertexShader: VS,
+      fragmentShader: `
+        varying vec2 v; uniform mat4 uCamWorld; uniform float uAir; ${GLOW_GLSL} ${DEPTH}
+        void main(){
+          float ph=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 p=P(v), o=uCamWorld[3].xyz, w=(uCamWorld*vec4(p.x,p.y,-p.z,1.)).xyz-o; float L=length(w), M=min(L,75.); w/=L;
+          vec3 s=vec3(0.), dir; float t0=0.;
+          for(int i=0;i<9;i++){ float k=(float(i)+1.)/9., t1=M*k*k, t=mix(t0,t1,ph), dt=t1-t0; vec3 q=o+w*t; if(q.y>0.) s+=min(glowAt(q,dir),vec3(9.))*dt*exp(-q.y*.055-t*uAir*.35); t0=t1; }
+          gl_FragColor=vec4(s*uAir,min(p.z,900.));
+        }`, depthTest: false, depthWrite: false, toneMapped: false,
+    });
+
     this.compMat = new THREE.ShaderMaterial({
       uniforms: {
         tC: { value: null },
         tFX: { value: null },
         px: { value: new THREE.Vector2() },
         uSunCol: { value: this.sunCol },
+        tD: { value: null }, n: { value: .1 }, f: { value: 1 }, pj: { value: new THREE.Vector2() }, tAir: { value: null }, uAirOn: { value: 0 }, pa: { value: new THREE.Vector2() },
       },
       vertexShader: VS,
       fragmentShader: `
         varying vec2 v;
-        uniform sampler2D tC, tFX;
-        uniform vec2 px;
+        uniform sampler2D tC, tFX, tAir;
+        uniform vec2 pa; uniform float uAirOn; vec3 air; float airW;
+        ${DEPTH}
+        void tap(vec2 u, float z){ vec4 a=texture2D(tAir,u); float w=exp(-abs(a.a-z)/(z*.06+.15))+1e-4; air+=a.rgb*w; airW+=w; }
         uniform vec3 uSunCol;
         void main(){
           vec4 base = texture2D(tC, v);
@@ -169,6 +187,7 @@ export class CinematicPass extends Pass {
           float refLum = clamp(dot(fx.rgb, vec3(0.3, 0.59, 0.11)), 0.0, 0.6);
           vec3 col = max(base.rgb * (1.0 - refLum * 0.6) + fx.rgb, base.rgb * .22);
           col += uSunCol * fx.a * 0.17;
+          if(uAirOn > .5){ float z=min(Z(v),900.); air=vec3(0.); airW=0.; tap(v+pa*vec2(.5,1.3),z); tap(v+pa*vec2(-1.3,.5),z); tap(v+pa*vec2(-.5,-1.3),z); tap(v+pa*vec2(1.3,-.5),z); tap(v,z); col+=air/airW; }
           gl_FragColor = vec4(col, 1.);
         }`,
       depthTest: false,
@@ -182,16 +201,16 @@ export class CinematicPass extends Pass {
       magFilter: THREE.LinearFilter,
       depthBuffer: false,
     });
-    this.smRT = this.fxRT.clone();
+    this.smRT = this.fxRT.clone(); this.airRT = this.fxRT.clone();
     this.q = new FullScreenQuad();
     this.w = 2;
     this.h = 2;
   }
 
-  setState({ sunWorldDir, sunCol, sunVis, wet, night, inside, ssrStrength, rayStrength, rain, time, sky, skyK }) {
+  setState({ air, sunWorldDir, sunCol, sunVis, wet, night, inside, ssrStrength, rayStrength, rain, time, sky, skyK }) {
     if (sky) this.fxMat.uniforms.uSky.value.copy(sky);
     this.fxMat.uniforms.uSkyK.value = skyK || 0;
-    this.rain = rain || 0;
+    this.rain = rain || 0; this.air = air || 0;
     this.time = time || 0;
     this.sunVis = sunVis;
     this.wet = wet;
@@ -216,7 +235,7 @@ export class CinematicPass extends Pass {
     this.w = Math.max(2, w >> 1);
     this.h = Math.max(2, h >> 1);
     this.fxRT.setSize(this.w, this.h);
-    this.smRT.setSize(this.w, this.h);
+    this.smRT.setSize(this.w, this.h); this.airRT.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2));
   }
 
   render(r, out, inp) {
@@ -254,7 +273,11 @@ export class CinematicPass extends Pass {
       const su = this.smearMat.uniforms; su.tC.value = inp.texture; su.tFX.value = fx.texture; su.px.value.set(1 / this.w, 1 / this.h);
       this.q.material = this.smearMat; r.setRenderTarget(fx = this.smRT); this.q.render(r);
     }
-    const cu = this.compMat.uniforms;
+    const cu = this.compMat.uniforms, haze = !this.inside && GLOW.uGG.value[3] > .02 && this.air > .0002; cu.uAirOn.value = haze ? 1 : 0;
+    if (haze) {
+      const au = this.airMat.uniforms; au.tD.value = d; au.n.value = c.near; au.f.value = c.far; au.pj.value.copy(fu.pj.value); au.uCamWorld.value.copy(c.matrixWorld); au.uAir.value = this.air;
+      this.q.material = this.airMat; r.setRenderTarget(this.airRT); this.q.render(r); cu.tAir.value = this.airRT.texture; cu.tD.value = d; cu.n.value = c.near; cu.f.value = c.far; cu.pa.value.set(1 / this.airRT.width, 1 / this.airRT.height);
+    }
     cu.tC.value = inp.texture;
     cu.tFX.value = fx.texture;
     cu.px.value.set(1 / this.w, 1 / this.h);
@@ -267,7 +290,7 @@ export class CinematicPass extends Pass {
   dispose() {
     this.glRT?.dispose(); this.copyMat?.dispose(); GLASS.uHas.value = 0; GLASS.uS.value = null;
     this.fxRT.dispose();
-    this.smRT.dispose();
+    this.smRT.dispose(); this.airRT.dispose(); this.airMat.dispose();
     this.smearMat.dispose();
     this.fxMat.dispose();
     this.compMat.dispose();
