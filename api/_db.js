@@ -12,6 +12,8 @@ export const SCHEMA = [
   `create index if not exists sessions_uid on sessions (uid)`,
   `create table if not exists servers (id text primary key, name text not null, pass text, owner text not null references users on delete cascade, host text, host_at timestamptz, world jsonb not null default '{}', made timestamptz not null default now(), seen timestamptz not null default now())`,
   `create unique index if not exists servers_name on servers (lower(name))`,
+  // gift: { id, cash, cars } set by hand in the database; every player's game on that server takes it once
+  `alter table servers add column if not exists gift jsonb`,
   `create table if not exists members (srv text not null references servers on delete cascade, uid text not null references users on delete cascade, nick text, made timestamptz not null default now(), seen timestamptz not null default now(), primary key (srv, uid))`,
   `create index if not exists members_uid on members (uid)`,
   `create table if not exists saves (id text primary key, uid text not null references users on delete cascade, srv text references servers on delete cascade, name text not null default '', sum jsonb not null default '{}', data jsonb not null, rev int not null default 1, seen timestamptz not null default now())`,

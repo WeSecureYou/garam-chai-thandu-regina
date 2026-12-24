@@ -24,10 +24,12 @@ async function session(uid) { const t = id(32); await sql`insert into sessions (
 const saves = uid => sql`select v.id, v.name, v.sum, v.rev, v.srv, (extract(epoch from v.seen) * 1000)::float8 as t from saves v where v.uid = ${uid} order by v.seen desc`;
 const servers = uid => sql`select s.id, s.name, s.owner = ${uid} as mine, s.pass is not null as locked, (extract(epoch from s.seen) * 1000)::float8 as t, coalesce(s.host_at > now() - interval '75 seconds', false) as live, s.world -> 'on' as online, (select count(*)::int from members m where m.srv = s.id) as n, (select coalesce(json_agg(q.nick), '[]') from (select nick from members m where m.srv = s.id and nick is not null order by m.seen desc limit 6) q) as who from members b join servers s on s.id = b.srv where b.uid = ${uid} order by s.seen desc`;
 async function all(u) { const [S, V] = await Promise.all([saves(u.id), servers(u.id)]); return { me: { name: u.name, n: num(u.id), prefs: u.prefs || {}, ...(u.boss ? { own: 1 } : {}) }, saves: S, servers: V }; }
+// what the server gives each of its players, until their saved game says it has been taken
+async function gift(srv, d) { if (!srv) return {}; const [s] = await sql`select gift from servers where id = ${srv}`.catch(() => []), got = d?.save?.life?.got; return s?.gift?.id && !(Array.isArray(got) && got.includes(s.gift.id)) ? { gift: s.gift } : {}; }
 async function enter(u, s, by) { // everything a player needs to walk into a server
   await sql`insert into members (srv, uid, nick) values (${s.id}, ${u.id}, ${by}) on conflict (srv, uid) do update set seen = now(), nick = coalesce(excluded.nick, members.nick)`;
   const [v] = await sql`select id, name, sum, data, rev from saves where uid = ${u.id} and srv = ${s.id}`, who = await sql`select nick, uid, (extract(epoch from seen) * 1000)::float8 as t from members where srv = ${s.id} order by seen desc limit 40`;
-  return { srv: { id: s.id, name: s.name, mine: s.owner === u.id, world: s.world }, save: v || null, who: who.map(q => ({ nick: q.nick, n: num(q.uid), t: q.t })) };
+  return { srv: { id: s.id, name: s.name, mine: s.owner === u.id, world: s.world }, save: v || null, ...await gift(s.id, v?.data), who: who.map(q => ({ nick: q.nick, n: num(q.uid), t: q.t })) };
 }
 
 const OPEN = { // no sign-in needed
@@ -55,11 +57,11 @@ const SIGNED = {
   async save(b, u) {
     const k = isId(b.id), d = obj(b.data, 25e4), s = obj(b.sum || {}, 2000), n = tidy(b.name, 30), srv = b.srv ? isId(b.srv) : null, rev = Math.max(0, Math.floor(+b.rev) || 0);
     const [old] = await sql`select rev, uid, srv from saves where id = ${k}`; if (old && old.uid !== u.id) no('id', 403);
-    if (old) { if (old.rev > rev && !b.force) return { conflict: 1, rev: old.rev }; const [r] = await sql`update saves set data = ${d}::jsonb, sum = ${s}::jsonb, name = ${n}, rev = rev + 1, seen = now() where id = ${k} returning rev`; return { rev: r.rev }; }
+    if (old) { if (old.rev > rev && !b.force) return { conflict: 1, rev: old.rev }; const [r] = await sql`update saves set data = ${d}::jsonb, sum = ${s}::jsonb, name = ${n}, rev = rev + 1, seen = now() where id = ${k} returning rev, srv`; return { rev: r.rev, ...await gift(r.srv, b.data) }; }
     if (b.rev) no('gone', 404); // deleted on another device
     if (srv) { const [m] = await sql`select 1 as y from members where srv = ${srv} and uid = ${u.id}`; if (!m) no('member', 403); }
     else { const [c] = await sql`select count(*)::int as n from saves where uid = ${u.id} and srv is null`; if (c.n >= SLOTS) no('full', 409); }
-    const [r] = await sql`insert into saves (id, uid, srv, name, sum, data) values (${k}, ${u.id}, ${srv}, ${n}, ${s}::jsonb, ${d}::jsonb) on conflict do nothing returning rev`; return r ? { rev: r.rev } : { conflict: 1, rev: 0 };
+    const [r] = await sql`insert into saves (id, uid, srv, name, sum, data) values (${k}, ${u.id}, ${srv}, ${n}, ${s}::jsonb, ${d}::jsonb) on conflict do nothing returning rev`; return r ? { rev: r.rev, ...await gift(srv, b.data) } : { conflict: 1, rev: 0 };
   },
   async drop(b, u) { await sql`delete from saves where id = ${isId(b.id)} and uid = ${u.id} and srv is null`; return {}; },
   // ----- named servers
