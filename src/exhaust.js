@@ -204,7 +204,7 @@ export class Exhaust {
   }
 }
 // An automatic gearbox: which gear, neutral mode, rev limiter bounce, and short cut in power on each change.
-const GEARS = { m5: 8, m3c: 7, m4c: 8, x5m: 8, gt63: 9, g63: 9, rs6: 8, p911: 8, huracan: 7, m3: 6, accord: 6, explorer: 10, f150: 10 };
+const GEARS = { f1: 8, m5: 8, m3c: 7, m4c: 8, x5m: 8, gt63: 9, g63: 9, rs6: 8, p911: 8, huracan: 7, m3: 6, accord: 6, explorer: 10, f150: 10 };
 export class Gearbox {
   constructor(c) {
     const n = this.n = GEARS[c.id] || (c.spec.twoWheeler || c.id === 'rickshaw' || c.id === 'chakdo' ? 4 : 5), a = n > 6 ? .17 : .24;

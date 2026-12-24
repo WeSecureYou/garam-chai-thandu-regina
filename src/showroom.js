@@ -9,7 +9,7 @@ import { money } from './life.js';
 import { sampleEdge } from './world.js';
 import { esc } from './hud.js';
 
-const EXCLUDE = new Set(['police', 'rickshaw', 'plow', 'citybus']);
+const EXCLUDE = new Set(['f1', 'police', 'rickshaw', 'plow', 'citybus']);
 const ORDER_DESK = ['huracan', 'p911', 'm5', 'x5m', 'm3c', 'm4c', 'm3', 'sedan', 'hatch', 'suv', 'pickup', 'gt63', 'rs6', 'g63', 'bike', 'scooter', 'tempo', 'chakdo', 'truck', 'bus'];
 const ORDER_MOB = ['huracan', 'sedan', 'suv', 'p911', 'm5', 'x5m', 'm3c', 'm4c', 'm3', 'hatch', 'pickup', 'gt63', 'rs6', 'bike', 'g63', 'scooter', 'tempo', 'chakdo', 'truck', 'bus'];
 const DEF_COL = {

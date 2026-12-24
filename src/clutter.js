@@ -1,6 +1,7 @@
 // Streamed Regina winter clutter: lived-in streets, utility poles + sagging wires, yards, parking lots,
 // dead prairie grass, shrubs, rocks, fences, distant horizon treeline/grain elevators/silos/pylons,
 // festive string lights, steam/chimney/manhole plumes, and wheeling winter birds.
+import { onTrack, inVenue } from './track.js';
 import { SZ, SEASONS, onSeason, bareCaps } from './season.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -888,7 +889,7 @@ export class Clutter {
         if (h > (isOuter ? .78 : .52)) continue;
         const X = gx + (hash(gz, gx, 31) - .5) * grassStep * .85;
         const Z = gz + (hash(gx, gz, 37) - .5) * grassStep * .85;
-        if (G.onIce(X, Z) || G.walls.inside(G.M, X, Z) || G.zones.some(q => Math.hypot(q[0] - X, q[1] - Z) < q[2] + 1.8)) continue;
+        if (onTrack(X, Z, 9) || G.onIce(X, Z) || G.walls.inside(G.M, X, Z) || G.zones.some(q => Math.hypot(q[0] - X, q[1] - Z) < q[2] + 1.8)) continue;
         const rn = G.roads.near(X, Z, null);
         if (rn && rn.d < rn.e.w / 2 + 2.8) continue;
         // Skip parking lots
@@ -911,7 +912,7 @@ export class Clutter {
     if (isOuter && (!d || d.b.length < 4)) {
       const fz = z0 + 60;
       for (let fx = x0; fx < x0 + TILE; fx += 3.85) {
-        if (!G.onIce(fx, fz) && !G.walls.inside(G.M, fx, fz)) {
+        if (!inVenue(fx, fz) && !onTrack(fx, fz, 3) && !G.onIce(fx, fz) && !G.walls.inside(G.M, fx, fz)) {
           const rn = G.roads.near(fx, fz, null);
           if (!rn || rn.d > rn.e.w / 2 + 4) push('prairieFence', fx, fz, 0);
         }

@@ -8,31 +8,34 @@ import { setLod } from './lod.js';
 import { SZ } from './season.js';
 import { X } from './lifeui.js';
 import { money } from './life.js';
+import { redLeft, signalMap } from './actors.js';
+import { pilot } from './pilot.js';
 const FAST = ['m3c', 'm4c', 'gt63', 'm5', 'rs6', 'p911', 'huracan', 'm3', 'supra', 'gtr'], LOUD = [X('એ... હાલો હાલો! ઘુમાવ ભાઈ!', 'Come on, come on! Spin it, brother!'), X('બાપ રે! ટાયર તો ગયાં!', 'Oh man! Those tyres are gone!'), X('વડોદરાનો છોકરો લાગે છે, જોરદાર!', 'Must be a Vadodara boy. Unreal!'), X('વિડિયો ઉતાર, જલદી!', 'Film it, quick!'), X('પોલીસ આવે એ પહેલાં એક રાઉન્ડ વધારે!', 'One more round before the cops come!')], RUN = X('ભાગો! પોલીસ આવી!', 'Run! Police!');
 const S = Math.sin, C = Math.cos, ease = t => t * t * (3 - 2 * t);
 export class Nights {
-  constructor(G) { this.G = G; this.show = null; this.race = null; this.tT = 35; this.rT = 25; this.hype = 0; }
+  constructor(G) { this.G = G; this.show = null; this.race = null; this.tT = 35; this.rT = 25; this.qT = 14; this.hype = 0; }
+  get downtown() { const F = this.G.focus; return Math.hypot(F.x - 60, F.z + 130) < 1500; }
   get dark() { return this.G.U.night.value > .45; }
   get free() { const G = this.G; return !G.demo && !G.inside && !G.missions.cur && !G.police.stars && !G.race.on && !G.plane.on && !G.rail.riding && !G.life.s.jail && !G.dying; }
   car(id, x, z, yaw, glow) { const G = this.G, c = new Car(id, x, z, yaw, 'race', G, { color: pick(PAINTS)[0], seed: Math.floor(rnd(1e6)) }); c.keep = true; c.raged = 1; c.brain = () => {}; c.kit = { power: 1.1, top: 1.03, grip: 1.1, brake: 1.1 }; if (glow) underglow(c.v, c.spec, glow); G.traffic.add(c); c.dist = 99; c.sync(0); return c; }
   pool() { return FAST.filter(k => VEHICLES[k]); }
   free_(c) { if (!c || c.gone || c === this.G.player.car) { if (c) c.keep = false; return; } c.brain = null; c.keep = false; c.raged = 0; c.kit = null; c.burn = c.slip = c.ds = 0; c.mode = 'loose'; c.t = 2; c.path = 1; }
   update(dt) {
-    const G = this.G; if (G.demo) return; const T = this.show, R = this.race; if (T) this.takeover(T, dt); else if (this.dark && this.free && (this.tT -= dt) < 0) { this.tT = 9; if (this.open()) this.tT = rnd(260, 150); }
+    const G = this.G; if (G.demo) return; const T = this.show, R = this.race; if (T) this.takeover(T, dt); else if (this.free && this.downtown && (this.qT -= dt) < 0) { this.qT = 6; if (this.open(70, 1)) this.qT = LEAN ? rnd(110, 70) : rnd(60, 30); } else if (this.dark && this.free && (this.tT -= dt) < 0) { this.tT = 9; if (this.open()) this.tT = rnd(260, 150); }
     if (R) this.racing(R, dt); else if (this.free && !T && (this.rT -= dt * (this.dark ? 1 : .3)) < 0) { this.rT = 8; if (this.go()) this.rT = rnd(150, 70); }
   }
   // ----- a junction taken over
-  open(at) {
+  open(at, red = 0) {
     const G = this.G, M = G.M, F = G.focus, V = G.player, sn = S(G.cy), cs = C(G.cy); let best = null, bs = 1e9; const n = M.nodes.length / 2;
-    for (let i = 0; i < n; i++) { const x = M.nodes[i * 2], z = M.nodes[i * 2 + 1], d = Math.hypot(x - F.x, z - F.z); if (d > (at ? 400 : 260) || d < (at ?? 95)) continue; const A = M.adj[i]; if (!A || A.length < 4 || (M.nr[i] || 0) < 7) continue; const f = ((x - F.x) * sn + (z - F.z) * cs) / d, s = d - f * 90 - M.nr[i] * 6 + rnd(40); if (s < bs) { bs = s; best = i; } }
-    if (best === null) return false; const x = M.nodes[best * 2], z = M.nodes[best * 2 + 1], R = Math.max(10.5, Math.min(14, (M.nr[best] || 8) + 2)), T = this.show = { x, z, R, t: 0, end: rnd(130, 95), cars: [], stars: [], folk: [], lights: [], turn: 0, tt: 0 };
+    let cl = null; if (red) for (const q of signalMap(M).list) { const d = Math.hypot(q.x - F.x, q.z - F.z); if (d > 230 || d < at) continue; const f = ((q.x - F.x) * sn + (q.z - F.z) * cs) / d, s = d - f * 90 + rnd(40); if (s < bs) { bs = s; cl = q; best = q.nodes[0]; } } else for (let i = 0; i < n; i++) { const x = M.nodes[i * 2], z = M.nodes[i * 2 + 1], d = Math.hypot(x - F.x, z - F.z); if (d > (at ? 400 : 260) || d < (at ?? 95)) continue; const A = M.adj[i]; if (!A || A.length < 4 || (M.nr[i] || 0) < 7) continue; const f = ((x - F.x) * sn + (z - F.z) * cs) / d, s = d - f * 90 - M.nr[i] * 6 + rnd(40); if (s < bs) { bs = s; best = i; } }
+    if (best === null) return false; const x = cl ? cl.x : M.nodes[best * 2], z = cl ? cl.z : M.nodes[best * 2 + 1], R = Math.max(10.5, Math.min(14, (M.nr[best] || 8) + 2)), T = this.show = { x, z, R, t: 0, end: rnd(130, 95), cars: [], stars: [], folk: [], lights: [], turn: 0, tt: 0 }; if (red) { T.red = best; T.end = rnd(125, 85); T.calm = Math.random() < .7; }
     const L = G.traffic.cars; for (let i = L.length - 1; i >= 0; i--) { const c = L[i]; if (c !== V.car && c !== G.homeCar && !c.keep && ['ai', 'loose', 'parked'].includes(c.mode) && Math.hypot(c.x - x, c.z - z) < R + 17) { L.splice(i, 1); c.remove(); } }
-    const P = this.pool(), glow = () => pick(GLOWS.slice(1))[0], dirs = M.adj[best].slice(0, 5).map(q => { const e = q.e ?? q, E = M.edges[e] || e; const a = E.a === best, p = E.p, k = a ? 2 : p.length - 4; return { a: Math.atan2(p[k] - x, p[k + 1] - z), w: E.w || 10 }; });
+    const P = this.pool(), glow = () => pick(GLOWS.slice(1))[0], dirs = (cl ? cl.nodes.flatMap(n => M.adj[n].map(e => [n, e])).filter(([n, e]) => e.len > 14 && !(cl.nodes.includes(e.a) && cl.nodes.includes(e.b))) : M.adj[best].map(e => [best, e])).slice(0, red ? 4 : 5).map(([node, q]) => { const e = q.e ?? q, E = M.edges[e] || e; const a = E.a === node, p = E.p, k = a ? 2 : p.length - 4; return { a: Math.atan2(p[k] - x, p[k + 1] - z), w: E.w || 10 }; });
     // one car across every road in, nose to the middle, lamps on
-    for (const { a, w } of dirs) for (const o of w > 13 && !LEAN ? [-.24, .24] : [0]) { const r = R + 6, q = a + o; T.cars.push(this.car(pick(P), x + S(q) * r, z + C(q) * r, q + Math.PI + rnd(.5, -.5) + (o ? 0 : .7), glow())); }
-    for (let i = 0; i < (LEAN ? 1 : 2); i++) { const a = dirs[0].a + .8 + i * Math.PI, c = this.car(P[(i * 3 + Math.floor(rnd(P.length))) % P.length], x + S(a) * (R - 3.2), z + C(a) * (R - 3.2), a + Math.PI, glow()); if (!c.spec.open) c.addDriver(null, 71 + i); T.stars.push({ c, a, home: a, k: 0, dir: i % 2 ? -1 : 1 }); }
-    const m = LEAN ? 8 : 20; for (let i = 0; i < m; i++) { const a = i / m * 6.283 + rnd(.12, -.12); if (dirs.some(d => Math.abs(angd(d.a, a)) < .12)) continue; const r = R + rnd(1.6, .2), ch = G.takeChar(null, Math.floor(rnd(1e6)), l => (l.age || 30) < 42), p = { ch, a, r, x: x + S(a) * r, z: z + C(a) * r, st: 'film', t: 0, v: 0, yaw: a + Math.PI }; ch.group.position.set(p.x, 0, p.z); G.scene.add(ch.group); T.folk.push(p); }
-    G.hud.note(X('નજીકમાં સ્ટ્રીટ ટેકઓવર! ગાડીઓ ઘૂમે છે', 'Street takeover nearby! Cars are spinning'), 'msg'); this.hype = 0; return true;
+    for (const { a, w } of dirs) for (const o of w > 13 && !LEAN && !red ? [-.24, .24] : [0]) { const r = R + 6, q = a + o; T.cars.push(this.car(pick(P), x + S(q) * r, z + C(q) * r, q + Math.PI + rnd(.5, -.5) + (o ? 0 : .7), glow())); }
+    const ns = red ? LEAN ? 2 : 3 : LEAN ? 1 : 2; for (let i = 0; i < ns; i++) { const a = dirs[0].a + .8 + i * 6.283 / ns, c = this.car(P[(i * 3 + Math.floor(rnd(P.length))) % P.length], x + S(a) * (R - 3.2), z + C(a) * (R - 3.2), a + Math.PI, glow()); if (!c.spec.open) c.addDriver(null, 71 + i); T.stars.push({ c, a, home: a, k: 0, dir: i % 2 ? -1 : 1 }); }
+    const m = LEAN ? 8 : red ? 16 : 20; for (let i = 0; i < m; i++) { const a = i / m * 6.283 + rnd(.12, -.12); if (dirs.some(d => Math.abs(angd(d.a, a)) < .12)) continue; const r = R + rnd(1.6, .2), ch = G.takeChar(null, Math.floor(rnd(1e6)), l => (l.age || 30) < 42), p = { ch, a, r, x: x + S(a) * r, z: z + C(a) * r, st: 'film', t: 0, v: 0, yaw: a + Math.PI }; ch.group.position.set(p.x, 0, p.z); G.scene.add(ch.group); T.folk.push(p); }
+    G.hud.note(red ? X('લાલ સિગ્નલ પર ડોનટ ચાલુ! જોવા જા', 'Donuts at the red light up ahead!') : X('નજીકમાં સ્ટ્રીટ ટેકઓવર! ગાડીઓ ઘૂમે છે', 'Street takeover nearby! Cars are spinning'), 'msg'); this.hype = 0; return true;
   }
   spin(q, T, dt, on) { // donuts: the nose points in, the tail hangs out and smokes
     const c = q.c; if (c === this.G.player.car || c.gone) return; q.k = clamp(q.k + (on ? dt / 1.8 : -dt / 1.8), 0, 1); if (q.k <= 0) { c.burn = c.slip = c.vx = c.vz = 0; c.brake = true; return; }
@@ -40,21 +43,22 @@ export class Nights {
     c.yaw = q.a + q.dir * (Math.PI / 2 + .95); if (q.k < 1) c.yaw = q.home + Math.PI + angd(q.home + Math.PI, c.yaw) * e; c.vx = (c.x - ox) / Math.max(dt, .004); c.vz = (c.z - oz) / Math.max(dt, .004); c.steer = -q.dir * .5; c.lean = q.dir * .045 * e; c.burn = e; c.slip = 7 * e; c.brake = false; c.v.spin(14 * dt);
   }
   takeover(T, dt) {
-    const G = this.G, P = G.player, me = P.car, d = Math.hypot(P.x - T.x, P.z - T.z); T.t += dt; if (d > 420 || !this.dark && T.t > 20 || G.inside && T.t > 200) return this.close();
+    const G = this.G, P = G.player, me = P.car, d = Math.hypot(P.x - T.x, P.z - T.z); T.t += dt; if (d > 420 || !this.dark && T.red === undefined && T.t > 20 || G.inside && T.t > 200) return this.close();
     const inRing = me && Math.hypot(me.x - T.x, me.z - T.z) < T.R - 1, mine = inRing && (me.burn > .4 || me.ds); T.mine = clamp((T.mine || 0) + (inRing ? dt : -dt * .4), 0, 6); if (mine) this.hype += dt;
-    if (!T.raid) { if ((T.tt -= dt) < 0) { T.turn++; T.tt = rnd(17, 11); } T.stars.forEach((q, i) => this.spin(q, T, dt, T.mine < .5 && (T.turn % 3 === 2 || T.turn % T.stars.length === i))); } else T.stars.forEach(q => this.spin(q, T, dt, false));
+    // at a red light the crew goes one after another for as long as it stays red, and everybody waits through the green
+    if (!T.raid && T.red !== undefined) { const left = redLeft(G, T.red, 0), k = Math.floor((21 - left) / 21 * T.stars.length), on = left > 1.2; if (on && !T.on && d < 90) G.sfx('mission_pass'); T.on = on; T.stars.forEach((q, i) => this.spin(q, T, dt, on && i === k && T.mine < .5)); const w = T.stars[Math.floor(G.time / 5) % T.stars.length]; if (!on && w && w.k <= 0 && w.c !== me && G.time % 5 < 3.6) { w.c.burn = .75; w.c.slip = 4.5; w.c.v.spin(13 * dt); } } else if (!T.raid) { if ((T.tt -= dt) < 0) { T.turn++; T.tt = rnd(17, 11); } T.stars.forEach((q, i) => this.spin(q, T, dt, T.mine < .5 && (T.turn % 3 === 2 || T.turn % T.stars.length === i))); } else T.stars.forEach(q => this.spin(q, T, dt, false));
     // the crowd
     for (const p of T.folk) {
       const g = p.ch.group, pd = Math.hypot(p.x - G.cam.position.x, p.z - G.cam.position.z); let sp = 0, st = p.st, yaw = Math.atan2(T.x - p.x, T.z - p.z); if ((p.t -= dt) < 0) { p.t = rnd(9, 4); p.st = pick(mine || T.stars.some(q => q.k > .6) ? ['cheer', 'cheer', 'film', 'film', 'clap', 'dance', 'dance2', 'laugh'] : ['film', 'idle', 'idle', 'talk', 'dance', 'laugh', 'text']); }
-      let ax = 0, az = 0; if (T.raid) { ax = (p.x - T.x); az = (p.z - T.z); const l = Math.hypot(ax, az); ax /= l; az /= l; sp = 5.2; } else { for (const c of me ? [me] : []) { const x = p.x - c.x, z = p.z - c.z, l = Math.hypot(x, z); if (l < 4.2) { ax = x / l; az = z / l; sp = 3.4; } } if (!sp) { const r = Math.hypot(p.x - T.x, p.z - T.z), hx = T.x + S(p.a) * p.r - p.x, hz = T.z + C(p.a) * p.r - p.z, l = Math.hypot(hx, hz); if (l > .5) { ax = hx / l; az = hz / l; sp = 1.4; } } }
+      let ax = 0, az = 0; if (T.raid) { ax = (p.x - T.x); az = (p.z - T.z); const l = Math.hypot(ax, az); ax /= l; az /= l; sp = T.calm ? 1.5 : 5.2; } else { for (const c of me ? [me] : []) { const x = p.x - c.x, z = p.z - c.z, l = Math.hypot(x, z); if (l < 4.2) { ax = x / l; az = z / l; sp = 3.4; } } if (!sp) { const r = Math.hypot(p.x - T.x, p.z - T.z), hx = T.x + S(p.a) * p.r - p.x, hz = T.z + C(p.a) * p.r - p.z, l = Math.hypot(hx, hz); if (l > .5) { ax = hx / l; az = hz / l; sp = 1.4; } } }
       p.v += (sp - p.v) * (1 - Math.exp(-dt * 6)); if (sp) { p.x += ax * p.v * dt; p.z += az * p.v * dt; yaw = Math.atan2(ax, az); G.walls.push(p, .3); st = 'run'; } p.yaw += angd(p.yaw, yaw) * (1 - Math.exp(-dt * 7)); g.position.set(p.x, 0, p.z); g.rotation.y = p.yaw; g.visible = pd < 150; setLod(g, pd < 13 ? 0 : pd < 34 ? 1 : 2, [.028, .06]); p.sk = (p.sk || 0) + dt; if (pd < 40 || (p.f = !p.f)) { p.ch.update(p.sk, { speed: p.v > .1 ? p.v : 0, state: sp ? 'run' : st, talking: st === 'talk' }); p.sk = 0; }
     }
     // noise: engine on the limiter, tyres, a bass beat from an open boot
-    const star = T.stars.find(q => q.k > .5); if (d < 130 && star) { const id = star.c.spec.engine; if (!T.eng || T.eng.key !== id) { T.eng?.stop(); T.eng = G.audio.engine(id); if (T.eng) T.eng.key = id; } T.eng?.set({ rpm0to1: .82 + .12 * S(G.time * 9), throttle: 1, x: star.c.x, z: star.c.z }); if ((T.sk = (T.sk || 0) - dt) < 0) { T.sk = .85; G.sfx('skid', star.c); } } else if (T.eng) { T.eng.stop(); T.eng = null; }
+    const star = T.stars.find(q => q.k > .5 || q.c.burn > .5); if (d < 130 && star) { const id = star.c.spec.engine; if (!T.eng || T.eng.key !== id) { T.eng?.stop(); T.eng = G.audio.engine(id); if (T.eng) T.eng.key = id; } T.eng?.set({ rpm0to1: .82 + .12 * S(G.time * 9), throttle: 1, x: star.c.x, z: star.c.z }); if ((T.sk = (T.sk || 0) - dt) < 0) { T.sk = .85; G.sfx('skid', star.c); } } else if (T.eng) { T.eng.stop(); T.eng = null; }
     if (d < 85 && !T.raid && (T.bt = (T.bt || 0) - dt) < 0) { T.bt = .47; G.sfx('thump', T.cars[0]); }
     if (d < 45 && !T.raid && (T.say = (T.say ?? 2) - dt) < 0) { T.say = rnd(17, 10); const f = pick(T.folk); if (f) G.bark({ x: f.x, z: f.z, c: f.ch, ch: f.ch }, pick(LOUD)); }
     if (d < 60 && !T.told) { T.told = 1; G.hud.note(me ? X('વચ્ચે જઈને ડોનટ માર: W + Space દબાવી વળાંક આપ', 'Roll into the middle and do a donut: hold W + Space and steer') : X('ગાડી લઈને આવ અને વચ્ચે ડોનટ માર', 'Bring a car and do a donut in the middle'), 'msg'); }
-    if (!T.raid && T.t > T.end) { T.raid = 1; T.t = 0; T.end = 1e9; const f = pick(T.folk); if (d < 70) { if (f) G.bark({ x: f.x, z: f.z, c: f.ch, ch: f.ch }, RUN); G.hud.note(RUN, 'warn'); } if (this.hype > 5 && d < 70) G.crime(1); for (let i = 0; i < 2; i++) { const c = G.traffic.spawnAI(70, 170, 'police'); if (c) c.siren = 1; } for (const q of T.stars) setTimeout(() => this.free_(q.c), 1900 + rnd(900)); for (const c of T.cars) setTimeout(() => this.free_(c), rnd(5200, 1500)); }
+    if (!T.raid && T.t > T.end) { T.raid = 1; T.t = 0; T.end = 1e9; const f = pick(T.folk); if (d < 70 && !T.calm) { if (f) G.bark({ x: f.x, z: f.z, c: f.ch, ch: f.ch }, RUN); G.hud.note(RUN, 'warn'); } if (!T.calm && this.hype > 5 && d < 70) G.crime(1); for (let i = 0; i < (T.calm ? 0 : 2); i++) { const c = G.traffic.spawnAI(70, 170, 'police'); if (c) c.siren = 1; } for (const q of T.stars) setTimeout(() => this.free_(q.c), 1900 + rnd(900)); for (const c of T.cars) setTimeout(() => this.free_(c), rnd(5200, 1500)); }
     if (T.raid && T.t > 9) this.close();
   }
   close() { const G = this.G, T = this.show; if (!T) return; this.show = null; T.eng?.stop(); for (const p of T.folk) { G.scene.remove(p.ch.group); G.giveChar(p.ch); } for (const q of [...T.stars.map(q => q.c), ...T.cars]) if (q.mode === 'race') this.free_(q); this.tT = rnd(240, 140); }
@@ -69,10 +73,7 @@ export class Nights {
   }
   drive(r, dt) {
     const G = this.G, R = this.race, c = r.c; if (!R || c === G.player.car) return; if (R.t < 2.4) { c.drive(dt, 1, 0, true); c.vx *= .9; c.vz *= .9; return; } // smoke off the line
-    const L = R.L; G.race.follow(L, r); const v = Math.max(0, c.speed), q = G.race.at(L, Math.min(L.len, r.d + 8 + v * .55), r.lane), dy = angd(c.yaw, Math.atan2(q.x - c.x, q.z - c.z)), want = Math.min(41, L.v[Math.min(L.v.length - 1, r.i + Math.round(v * .12))]) * r.k * (1 - G.sky.w.cover * .3) * (1 - G.sky.w.rain * .12); let st = clamp(dy * 2.6, -1, 1), th = v < want ? 1 : v > want + 2 ? -1 : 0;
-    for (const o of G.traffic.cars) if (o !== c) { const dx = o.x - c.x, dz = o.z - c.z; if (Math.abs(dx) > 45 || Math.abs(dz) > 45) continue; const sn = S(c.yaw), cs = C(c.yaw), f = dx * sn + dz * cs, l = dx * cs - dz * sn; if (f > 0 && f < 9 + v * .95 && Math.abs(l) < c.r + o.r + .6) { st = clamp(st + (l > 0 ? -.4 : .4), -1, 1); if (f < 5 + v * .3) th = -.6; } }
-    if (v < 1) { r.jam = (r.jam || 0) + dt; if (r.jam > 2) { r.jam = 0; const p = G.race.at(L, r.d + 5, r.lane); c.x = p.x; c.z = p.z; c.yaw = p.yaw; c.vx = S(p.yaw) * 7; c.vz = C(p.yaw) * 7; } } else r.jam = 0;
-    c.drive(dt, th, st, false); if (Math.abs(st) > .55 && v > 11) c.slip = Math.max(c.slip, 3.6);
+    const L = R.L; G.race.follow(L, r); const v = Math.max(0, c.speed), want = Math.min(33, L.v[Math.min(L.v.length - 1, r.i + Math.round(v * .12))]) * r.k * (1 - G.sky.w.cover * .3) * (1 - G.sky.w.rain * .12); pilot(G, L, r, dt, want);
   }
   racing(R, dt) {
     const G = this.G, P = G.player, me = P.car; R.t += dt; const lead = R.all.reduce((a, b) => b.d > a.d ? b : a), near = R.all.reduce((a, b) => (b.c.dist ?? 1e9) < (a.c.dist ?? 1e9) ? b : a);

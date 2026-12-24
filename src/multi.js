@@ -10,7 +10,6 @@ import { SEASONS, seasonOf } from './season.js';
 import { WEATHER } from './sky.js';
 import { SOUNDS } from './exhaust.js';
 import { PAINTS, GLOWS, underglow } from './tune.js';
-import { COURSES } from './race.js';
 import { WHO, who } from './lobby.js';
 import { money } from './life.js';
 const PRE = 'gctr-regina-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', ST = ['idle', 'walk', 'run', 'jump', 'punch', 'garba', 'wave', 'talk', 'drinkchai', 'fall', 'sit'];
@@ -122,7 +121,7 @@ export class Multi {
   ask(o, title, yes, no, sub = '') { const G = this.G; if (this.busy()) return no(); G.sfx('phone'); let said = 0; const say = v => { if (!said) { said = 1; v ? yes() : no(); } }; G.lifeui.menu(title, sub, [{ k: 'hot', t: X('હા, ચાલ!', "I'm in!"), on: () => { G.play(); say(1); } }, { t: X('હમણાં નહીં', 'Not now'), on: () => { G.play(); say(0); } }], { close: () => setTimeout(() => { if (!said) { G.play(); say(0); } }) }); }
   got(id, d) {
     if (d.t === 'char' && id === 'host' && !this.hosting && WHO[d.c]) { const G = this.G, w = who(d.c), was = who(G.set.char || 0); if ((G.set.char || 0) !== d.c) { G.setChar(d.c); G.hud.note(X(`${was[1]} કોઈએ લઈ લીધું છે. તું હવે ${w[1]}.`, `${was[2]} is taken in this room. You are ${w[2]} now.`), 'warn'); G.lobby.refresh(); this.send(); } return; }
-    const o = this.others.get(id), G = this.G, n = o?.d.n; if (!o) return; const C = COURSES.find(c => c.id === d.c), i = Math.floor(num(d.i, -1)), M = MISSIONS[i], cur = G.missions.cur;
+    const o = this.others.get(id), G = this.G, n = o?.d.n; if (!o) return; const C = G.race.course(d.c, d.trk), i = Math.floor(num(d.i, -1)), M = MISSIONS[i], cur = G.missions.cur;
     if (d.t === 'chat') return G.chat.heard(id, o, d.m);
     if (d.t === 'rinv' && C) this.ask(o, X(`${n}: રેસ થઈ જાય?`, `${n} wants to race`), () => { this.tell('ryes', {}, id); G.hud.note(X('બધા તૈયાર થાય એટલે રેસ શરૂ', 'Starting when everyone is ready'), 'ok'); }, () => this.tell('rno', {}, id), G.lifeui.t(C));
     else if ((d.t === 'ryes' || d.t === 'rno') && this.lobby) { const L = this.lobby; L.wait.delete(id); if (d.t === 'ryes') { L.in.add(id); G.hud.note(X(`${n} તૈયાર`, `${n} is in`), 'ok'); } else G.hud.note(X(`${n}એ ના પાડી`, `${n} said no`), 'warn'); if (!L.wait.size) this.flag(); }
@@ -143,6 +142,6 @@ export class Multi {
   // whoever finishes a step first moves the whole team on
   stepped(c) { const i = MISSIONS.indexOf(c.m); if (i < 0) { this.team.clear(); return; } if (!this.quiet) for (const id of this.team) this.tell('step', { i, n: c.i }, id); if (c.i >= c.m.steps.length) this.team.clear(); }
   callJob() { const G = this.G, c = G.missions.cur; if (!c) return; this.tell('job', { i: MISSIONS.indexOf(c.m), n: c.i }); G.hud.note(X('આમંત્રણ મોકલ્યું', 'Invitation sent'), 'ok'); G.phone.close(); }
-  callRace(c) { if (!this.others.size) return; clearTimeout(this.lobby?.t); this.lobby = { c, wait: new Set(this.others.keys()), in: new Set(), t: setTimeout(() => this.flag(), 15000) }; this.tell('rinv', { c }); this.G.hud.note(X('આમંત્રણ મોકલ્યું. જવાબની રાહ…', 'Invitation sent. Waiting for answers…'), 'ok'); }
-  flag() { const L = this.lobby, G = this.G; if (!L) return; clearTimeout(L.t); this.lobby = null; const ids = [...L.in].filter(id => this.others.has(id)); if (!ids.length) return G.hud.note(X('કોઈ આવ્યું નહીં. હરીફો સાથે રમી લે.', 'Nobody could make it. Try the rivals instead.'), 'warn'); if (!G.race.start(L.c, ids, 0)) { for (const id of ids) this.tell('rcancel', {}, id); return; } this.tell('rgo', { c: L.c, ids: [this.me, ...ids] }); }
+  callRace(c) { if (!this.others.size) return; clearTimeout(this.lobby?.t); this.lobby = { c, wait: new Set(this.others.keys()), in: new Set(), t: setTimeout(() => this.flag(), 15000) }; this.tell('rinv', { c, trk: this.G.race.pack(c) }); this.G.hud.note(X('આમંત્રણ મોકલ્યું. જવાબની રાહ…', 'Invitation sent. Waiting for answers…'), 'ok'); }
+  flag() { const L = this.lobby, G = this.G; if (!L) return; clearTimeout(L.t); this.lobby = null; const ids = [...L.in].filter(id => this.others.has(id)); if (!ids.length) return G.hud.note(X('કોઈ આવ્યું નહીં. હરીફો સાથે રમી લે.', 'Nobody could make it. Try the rivals instead.'), 'warn'); if (!G.race.start(L.c, ids, 0)) { for (const id of ids) this.tell('rcancel', {}, id); return; } this.tell('rgo', { c: L.c, ids: [this.me, ...ids], trk: G.race.pack(L.c) }); }
 }
