@@ -92,3 +92,4 @@ body.touch #prompt{max-width:92vw;white-space:normal;text-align:center;line-heig
 @media(max-height:560px){#choose .mine input{height:38px}#choose .mine button{width:38px;height:38px}}
 #phone .callv kbd{display:none}#phone .callv .ks{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px}#phone .callv .ks button{flex:none}#phone .callv .mine button{border-radius:50%;padding:0;background:#fff;color:#111}
 body:has(#choose:not(:empty)) #bars{visibility:hidden}
+body.touch input[type=range]{height:44px;margin:-8px 0;touch-action:none}body.touch #phone .rw.vol input{max-width:none;flex:1.25}

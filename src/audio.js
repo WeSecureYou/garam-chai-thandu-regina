@@ -134,11 +134,11 @@ function buildMaster(ctx, outGain = 0.85) {
   shaper.curve = softCurve(1.35, 0.95); shaper.oversample = '2x';
   const out = gn(ctx, outGain);
   // Everything but speech goes through `bed`, so the whole city can step back while somebody talks.
-  const world = gn(ctx, 1), cab = bq(ctx, 'lowpass', 20000, 0.5), bed = gn(ctx, 1), voice = gn(ctx, 1), clear = bq(ctx, 'highpass', 110, 0.7), vc = ctx.createDynamicsCompressor();
+  const world = gn(ctx, 1), cab = bq(ctx, 'lowpass', 20000, 0.5), bed = gn(ctx, 1), fx = gn(ctx, 1), voice = gn(ctx, 1), clear = bq(ctx, 'highpass', 110, 0.7), vc = ctx.createDynamicsCompressor();
   vc.threshold.value = -20; vc.ratio.value = 3; vc.attack.value = 0.005; vc.release.value = 0.15;
-  world.connect(cab); cab.connect(bed); bed.connect(input); voice.connect(clear); clear.connect(vc); vc.connect(out);
+  world.connect(cab); cab.connect(fx); fx.connect(bed); bed.connect(input); voice.connect(clear); clear.connect(vc); vc.connect(out);
   input.connect(comp); comp.connect(lim); lim.connect(shaper); shaper.connect(out);
-  return { input: world, cab, bed, voice, comp, lim, shaper, out };
+  return { input: world, cab, fx, bed, voice, comp, lim, shaper, out };
 }
 
 /* ------------------------------------------------------------- percussion */
@@ -1124,7 +1124,7 @@ export class GameAudio {
           this._buildAmbience();
           this._radioBus = gn(ctx, 0); this._radioTone = bq(ctx, 'lowpass', 16000, 0.7);
           this._radioVol = gn(ctx, this.radioLevel ?? 0.8); this._scoreVol = gn(ctx, this.scoreLevel ?? 0.7); this._radioBus.connect(this._radioTone); this._radioTone.connect(this._radioVol); this._radioVol.connect(this.master.bed);
-          this._scoreBus = gn(ctx, 0); this._scoreBus.connect(this._scoreVol); this._scoreVol.connect(this.master.bed);
+          this.master.fx.gain.value = this.fxLevel ?? 1; this._scoreBus = gn(ctx, 0); this._scoreBus.connect(this._scoreVol); this._scoreVol.connect(this.master.bed);
           this._unlocked = true;
         } catch (err) {
           try { ctx.close(); } catch (_) {}
@@ -1157,7 +1157,8 @@ export class GameAudio {
     } catch (_) {}
   }
 
-  setLevels(radio, score) { this.radioLevel = radio; this.scoreLevel = score; if (!this.ready) return; const t = this.ctx.currentTime; this._radioVol.gain.setTargetAtTime(radio, t, 0.03); this._scoreVol.gain.setTargetAtTime(this._ducked ? 0 : score, t, 0.03); }
+  // Squared, so half way down the slider sounds like half as loud and the bottom is silence.
+  setLevels(radio, score, fx = this.fxLevel ?? 1) { this.radioLevel = radio; this.scoreLevel = score; this.fxLevel = fx; if (!this.ready) return; const t = this.ctx.currentTime; this.master.fx.gain.setTargetAtTime(fx, t, 0.03); this._radioVol.gain.setTargetAtTime(radio, t, 0.03); this._scoreVol.gain.setTargetAtTime(this._ducked ? 0 : score, t, 0.03); }
   // ----- speech: recorded clips on their own bus
   static key(text) { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); }
   async loadVoices(url = '/voice/') { this._vurl = url; try { const r = await fetch(url + 'index.json'); if (r.ok) this._clips = await r.json(); } catch { /* subtitles still work */ } }

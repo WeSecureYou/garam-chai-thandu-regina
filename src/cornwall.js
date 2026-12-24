@@ -51,7 +51,7 @@ function floorAt(x, z, y) {
 
 // soft synth chords while you shop
 function music(G) {
-  const ctx = G.audio.ctx; if (!ctx) return null; const out = ctx.createGain(); out.gain.value = .018 * (G.set.vol ?? .75); out.connect(ctx.destination); let n = 0;
+  const ctx = G.audio.ctx; if (!ctx) return null; const out = ctx.createGain(); out.gain.value = .03; out.connect(G.audio._scoreVol || ctx.destination); let n = 0;
   const CH = [[261.6, 329.6, 392, 493.9], [220, 261.6, 329.6, 392], [293.7, 349.2, 440, 523.3], [196, 246.9, 293.7, 349.2]];
   const play = () => CH[n++ % 4].forEach((f, i) => { const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + i * .28; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.7, t + .08); g.gain.exponentialRampToValueAtTime(.01, t + 2.2); o.connect(g).connect(out); o.start(t); o.stop(t + 2.3); });
   play(); const id = setInterval(() => { if (!document.hidden) play(); }, 2400);
