@@ -533,7 +533,7 @@ export function facadeMaterial(aniso, U) {
           }
           #ifdef ROOMS
           if(gAux.r>.5){ // rich 3D parallax interior-mapped room behind each glass pane (10 distinct shop types!)
-            vec3 wn=normalize(cross(dFdx(vWp),dFdy(vWp)));
+            vec3 wn=normalize(vWn); // the mesh's own normal: one rebuilt from derivatives jitters and speckles the glass
             vec3 vd=normalize(vWp-cameraPosition);
             if(dot(wn,vd)>0.)wn=-wn;
             float ds=distance(vWp,cameraPosition);
@@ -547,11 +547,11 @@ export function facadeMaterial(aniso, U) {
             bool office = lay==4. || lay==11. || lay==12. || lay==13.;
             bool shop = lay==2.;
 
-            // Group 2-3 adjacent shop bays into one coherent business interior (0..9)
+            // Each shop bay is its own business (0..9): the next bay always differs, shutters and to-let are rare
             float alongS=dot(vWp.xz,vec2(wn.z,-wn.x));
-            float shopGrp=floor(alongS/8.5);
-            float sHash=h21(vec2(shopGrp+floor(vWp.x*.05)*13.,floor(vWp.z*.05)*7.+lay*1.9));
-            int stype=shop?int(floor(sHash*10.)):0;
+            int bay=int(mod(cel.x*3.+floor(dot(vWp.xz,vWn.xz)*.21+.37)*5.,16.));
+            float sHash=h21(cel+vec2(17.,lay));
+            int stype=shop?(bay<14?bay-(bay/8)*8:bay-6):0;
             bool closedShop=shop&&(stype==8||stype==9);
 
             // Parallax ray-box intersection inside virtual room volume
@@ -621,7 +621,7 @@ export function facadeMaterial(aniso, U) {
                 shopLightCol=vec3(1.,.86,.68); shopEmitMul=1.12;
                 if(k.y<=t+1e-4) rc=rd.y>0.?vec3(.62,.59,.55)+vec3(1.,.9,.72)*smoothstep(.15,.0,abs(fract(hp.x*3.)-.5))*.32:vec3(.42,.38,.34);
                 else if(k.z<=t+1e-4){
-                  rc=vec3(.68,.64,.58);
+                  rc=vec3(.50,.46,.41);
                   float rack=step(.10,hp.x)*step(hp.x,.90)*step(.24,hp.y)*step(hp.y,.58);
                   float gi=floor(hp.x*22.), gh=h21(vec2(gi,sHash*31.));
                   vec3 gcol=mix(vec3(.22,.24,.28),vec3(.62,.28,.26),step(.35,gh));
@@ -636,12 +636,12 @@ export function facadeMaterial(aniso, U) {
                 shopLightCol=vec3(.80,.90,1.); shopEmitMul=.95;
                 if(k.y<=t+1e-4) rc=rd.y>0.?vec3(.68,.72,.76)*(0.62+.52*step(.3,fract(hp.x*2.))*step(.25,fract(hp.z*2.))):vec3(.28,.31,.35);
                 else if(k.z<=t+1e-4){
-                  rc=vec3(.58,.61,.64);
+                  rc=vec3(.40,.37,.33)*(.78+.22*step(.08,fract(hp.x*9.)));
                   float art=step(.32,hp.x)*step(hp.x,.68)*step(.48,hp.y)*step(hp.y,.78);
                   rc=mix(rc,vec3(.22,.28,.36),art);
                   float desk=step(.24,hp.x)*step(hp.x,.76)*step(hp.y,.30);
                   rc=mix(rc,vec3(.20,.22,.25),desk); rc=mix(rc,vec3(.76,.72,.66),step(.23,hp.x)*step(hp.x,.77)*step(abs(hp.y-.305),.012));
-                } else rc=vec3(.48,.52,.56)*(.85+.15*step(.5,fract(hp.z*2.)));
+                } else rc=vec3(.34,.36,.38)*(.85+.15*step(.5,fract(hp.z*2.)));
                 // Potted plant silhouette in corner
                 float pl=step(abs(q.x-.12),.04)*step(q.y,.22); float lf=1.-smoothstep(.05,.085,length((q-vec2(.12,.30))*vec2(1.,.9)));
                 rc=mix(rc,vec3(.32,.26,.20),pl); rc=mix(rc,vec3(.16,.34,.18),lf);
@@ -650,7 +650,7 @@ export function facadeMaterial(aniso, U) {
                 shopLightCol=vec3(.82,.92,1.); shopEmitMul=1.28;
                 if(k.y<=t+1e-4) rc=rd.y>0.?vec3(.84,.88,.92)*(.8+.25*step(.25,fract(hp.x*3.))):vec3(.62,.65,.68);
                 else if(k.z<=t+1e-4){
-                  rc=vec3(.78,.81,.85);
+                  rc=vec3(.46,.50,.56)*(.8+.2*step(.06,fract(hp.y*4.)));
                   float scr=step(.12,hp.x)*step(hp.x,.88)*step(.36,hp.y)*step(hp.y,.78);
                   float dv=step(.2,fract(hp.x*3.))*step(.08,hp.x)*scr;
                   vec3 glow=mix(vec3(.08,.36,.88),vec3(.08,.76,.88),hp.x);
@@ -658,7 +658,7 @@ export function facadeMaterial(aniso, U) {
                   // White minimalist table
                   rc=mix(rc,vec3(.92,.93,.95),step(.16,hp.x)*step(hp.x,.84)*step(hp.y,.28));
                   rc=mix(rc,vec3(.08,.10,.14),step(.22,hp.x)*step(hp.x,.78)*step(.28,hp.y)*step(hp.y,.31)*step(.45,fract(hp.x*8.)));
-                } else rc=vec3(.70,.74,.78);
+                } else rc=vec3(.36,.39,.44)*(.7+.3*step(.12,fract(hp.z*3.)));
               } else if(stype==4){
                 // 4: GROCER — bright aisles, stocked natural-toned shelves, cool fridge strip
                 shopLightCol=vec3(.96,.95,.88); shopEmitMul=1.08;
@@ -686,9 +686,9 @@ export function facadeMaterial(aniso, U) {
                     float mx=.28+float(mi)*.44;
                     float mBox=step(abs(hp.x-mx),.15)*step(.32,hp.y)*step(hp.y,.82);
                     float mRim=step(abs(hp.x-mx),.17)*step(.30,hp.y)*step(hp.y,.84)-mBox;
-                    rc=mix(rc,vec3(.66,.74,.78),mBox);
-                    rc=mix(rc,vec3(1.,.90,.66)*1.25,mRim);
-                    float chair=step(abs(hp.x-mx),.075)*step(hp.y,.30);
+                    rc=mix(rc,vec3(.24,.31,.36)+.22*smoothstep(.0,.1,.1-abs(hp.x-mx+hp.y*.4-.22)),mBox);
+                    rc=mix(rc,vec3(.30,.20,.12),mRim); rc=mix(rc,vec3(1.,.90,.66)*1.3,mRim*step(length(vec2(fract(hp.y*11.)-.5,(abs(hp.x-mx)-.16)*40.)),.34));
+                    float chair=max(step(abs(hp.x-mx),.07)*step(.14,hp.y)*step(hp.y,.42),max(step(abs(hp.x-mx),.11)*step(.20,hp.y)*step(hp.y,.26),step(abs(hp.x-mx),.018)*step(hp.y,.2)));
                     rc=mix(rc,vec3(.14,.14,.16),chair);
                   }
                 } else rc=vec3(.36,.34,.32);
@@ -738,7 +738,7 @@ export function facadeMaterial(aniso, U) {
             }
 
             // Depth attenuation + people silhouette
-            rc *= mix(.92, .32, clamp(hp.z, 0., 1.)) * (.56 + .44*q.y);
+            rc *= shop ? mix(1.12, .70, clamp(hp.z, 0., 1.)) * (.74 + .26*q.y) : mix(.92, .32, clamp(hp.z, 0., 1.)) * (.56 + .44*q.y);
             rc = mix(rc, vec3(.04,.04,.055)+.06*vec3(id,id2,fract(id*5.)), who);
 
             // Subtle front-glass stickers, hours card, frosting strip & lit door frame on open shops
@@ -756,28 +756,49 @@ export function facadeMaterial(aniso, U) {
               if(fract(cel.x/3.)<.34) doorFrame=smoothstep(.05,.0,min(q.x,1.-q.x))+smoothstep(.93,1.,q.y);
             }
 
+            // Upper windows: curtains, blinds and pot plants right behind the glass (wq = position inside the painted window)
+            float dress=0.;
+            if(!shop && !office){
+              float hw=lay==1.?.28:lay==6.?.23:lay==15.?.21:lay==3.?.37:.30;
+              vec2 wq=vec2((q.x-.5)/(2.*hw)+.5,(q.y-.23)/.54);
+              float d1=h21(cel*2.3+lay*5.1), d2=h21(cel*3.1+lay*2.7);
+              if(lay!=16. && d1<.46){ float e=min(wq.x,1.-wq.x)+.03*sin(wq.y*5.+d2*6.); float cur=1.-smoothstep(mix(.14,.40,d2)-.02,mix(.14,.40,d2),e);
+                vec3 cc=d2<.25?vec3(.55,.20,.17):d2<.5?vec3(.72,.66,.52):d2<.75?vec3(.24,.38,.36):vec3(.62,.62,.66);
+                rc=mix(rc,cc*(.66+.34*sin(e*75.+sin(wq.y*4.))),cur); dress=cur; }
+              else if(lay!=16. && d1<.70){ float dn=step(1.-mix(.25,.75,d2),wq.y); rc=mix(rc,(d2<.5?vec3(.70,.68,.60):vec3(.56,.60,.62))*(.62+.38*smoothstep(.1,.45,abs(fract(wq.y*14.)-.5)*2.)),dn); dress=dn; }
+              if(fract(d1*13.7)>.68){ float px=.22+.56*fract(d2*9.1); vec2 lf=(wq-vec2(px,.24))*vec2(1.,.8);
+                float leaf=1.-smoothstep(.10,.13,length(lf)+.04*sin(atan(lf.y,lf.x)*7.+d2*9.)), pot=step(abs(wq.x-px),.07)*step(wq.y,.15);
+                rc=mix(rc,vec3(.10,.27,.12)*(.8+.5*cn2(wq*22.)),leaf); rc=mix(rc,vec3(.50,.24,.14),pot); dress=max(dress,max(leaf,pot)); }
+            }
+
             // Blinds half down on offices & apartments
             float blind = (id2 > .38 && !shop && q.y > mix(.44,.76,id)) ? (office ? .58 : .42) : 0.;
             if(blind>0.) rc = mix(rc, vec3(.66,.64,.59)*(.68+.32*sin(q.y*96.)), blind);
 
             float fr=.14+.86*pow(1.-clamp(r.z,0.,1.),3.0);
             float a=(1.-smoothstep(40.,120.,ds))*(closedShop?.92:(1.-fr)*(shop?.88:lay==16.?.9:.66))*(1.-step(.05,gCur));
+            a=max(a,dress*.9*(1.-smoothstep(40.,120.,ds)));
             diffuseColor.rgb=mix(diffuseColor.rgb, rc, a);
+            // Daylight: shop lamps and dressing show through the reflection; upper panes mirror a broken sky
+            float day=1.-uNight;
+            if(shop){ gRef*=.35; if(!closedShop) gRef+=rc*a*.26*day; }
+            else if(lay!=16.){ float cl=cn2(vec2(alongS*.45+vWp.y*.6,vWp.y*.22)); gRef+=(rc*dress*.14+mix(vec3(.03,.05,.08),vec3(.20,.27,.36),smoothstep(.3,.85,cl+q.y*.3-.15))*fr*.9*(1.-dress*.7))*day*(1.-.6*uCloud); }
 
             // Stair core columns on apartments / offices (steady utilitarian glow every ~24m)
             float core=0.;
             if((lay==3.||lay==4.||lay==11.||lay==12.||lay==13.)&&abs(fract(alongS/24.)-.5)<.085) core=1.;
 
             // Night lighting: varied occupancy, warm/cool tones, TV flicker, blinds occlusion, no flat white rectangles
-            float floorOcc=step(.22,h21(vec2(floor(vWp.y/3.5),floor(alongS/20.))));
-            float litChance = closedShop ? 0. : shop ? .88 : core > .5 ? .92 : office ? (.32+.24*floorOcc) : .38;
+            float floorOcc=step(.22,h21(vec2(cel.y,floor(cel.x/5.))));
+            float litChance = closedShop ? 0. : shop ? .92 : core > .5 ? .92 : office ? (.32+.24*floorOcc) : .40;
             float isLit = step(1.-litChance, h21(cel+lay*7.31));
             float tv = (!office && !shop && !closedShop && id>.84 && isLit>.5) ? (.62+.38*sin(uTime*4.2+id*20.)*cos(uTime*2.1+id2*13.)) : 0.;
             vec3 warmC = mix(vec3(1.,.58,.24), vec3(1.,.78,.50), id2);
             vec3 coolC = vec3(.72,.86,1.);
+            if(!office && fract(id*13.7)>.74) warmC = coolC*.85; // some homes use white bulbs
             vec3 emitCol = shop ? shopLightCol : core>.5 ? vec3(.84,.88,.82) : tv > 0. ? mix(warmC, vec3(.34,.64,1.), .76) : office ? mix(coolC, warmC, step(.66, id2)) : warmC;
             float dim = (core>.5 ? .42 : 1.) * (1. - blind*.62) * (1.12 - .52*hp.z);
-            if(lay!=16.) gRoomEmis = emitCol * isLit * (rc*(shop?1.45*shopEmitMul:1.28)*(.5+.85*rc)+(shop?.025:.012)) * dim + shopLightCol*doorFrame*.28*(shop&&!closedShop?1.:0.);
+            if(lay!=16.) gRoomEmis = emitCol * isLit * ((shop?rc/(1.+rc*1.5)*2.5*shopEmitMul:rc*1.28*(.5+.85*rc))+(shop?.025:.012)) * dim + shopLightCol*doorFrame*.28*(shop&&!closedShop?1.:0.);
             if(lay==16.) gRoomEmis = isLit * (gCur>.05 ? mix(emitCol,tC.rgb*1.4,.35)*gCur*.40 : emitCol*(rc*1.45*(.55+.85*rc)+.02)*(1.12-.52*hp.z));
             if(closedShop && stype==8) gRoomEmis = vec3(.45,.52,.64)*doorFrame*.18;
           }
@@ -806,6 +827,6 @@ export function facadeMaterial(aniso, U) {
         #endif
       `);
   };
-  m.customProgramCacheKey = () => 'fac10' + (U.rooms ? 'r' : 'f');
+  m.customProgramCacheKey = () => 'fac11' + (U.rooms ? 'r' : 'f');
   return m;
 }

@@ -138,24 +138,29 @@ def build_menu_image():
 
 
 def build_stall_signs_image():
-    """Create 512x512 sheet of stall fascias (top half = food cart, bottom half = tea stall)."""
-    W, H = 512, 512
+    """1024x640 sheet of five painted name boards, top to bottom: food, tea, fruit, sarees, panipuri."""
+    W, H = 1024, 640
     c = np.zeros((H, W, 4), dtype=np.float32)
     c[:, :, 3] = 1.0
-
-    # Top half: Food cart fascia (saffron-red Indian street cart banner)
-    c[0:256, :, :3] = [0.76, 0.16, 0.09]
-    c[10:24, :, :3] = [0.95, 0.74, 0.16]
-    c[232:246, :, :3] = [0.95, 0.74, 0.16]
-    _paste_text(c, "જય અંબે નાસ્તા લારી", GU_FONT, 2, 50, W // 2, 86, (1.0, 0.96, 0.82), max_w=465)
-    _paste_text(c, "FAMOUS DABELI · VADA PAV · SAMOSA", EN_FONT, 0, 23, W // 2, 168, (1.0, 0.85, 0.32), max_w=465)
-
-    # Bottom half: Tea stall fascia (deep teal + cream)
-    c[256:512, :, :3] = [0.09, 0.33, 0.31]
-    c[266:280, :, :3] = [0.92, 0.62, 0.14]
-    c[488:502, :, :3] = [0.92, 0.62, 0.14]
-    _paste_text(c, "શ્રીજી કીટલી ચા", GU_FONT, 2, 52, W // 2, 340, (1.0, 0.94, 0.76), max_w=465)
-    _paste_text(c, "ADRAK CHAI · MASKA BUN · CUTTING", EN_FONT, 0, 23, W // 2, 424, (0.98, 0.76, 0.28), max_w=465)
+    rng = np.random.default_rng(7)
+    boards = [
+        ((0.72, 0.07, 0.05), (1.0, 0.95, 0.72), "જલેબી ફાફડા", "FAFDA · JALEBI · KHAMAN"),
+        ((0.03, 0.30, 0.36), (1.0, 0.92, 0.66), "રાજુ ચા સ્ટોલ", "RAJU TEA STALL"),
+        ((0.96, 0.72, 0.06), (0.10, 0.30, 0.10), "તાજા ફળ શાકભાજી", "FRESH FRUIT & VEG"),
+        ((0.55, 0.04, 0.32), (1.0, 0.86, 0.40), "લક્ષ્મી સાડી સેન્ટર", "LAXMI SAREE CENTRE"),
+        ((0.08, 0.20, 0.58), (1.0, 0.88, 0.22), "શ્રી પાણીપુરી", "PANI PURI · BHEL"),
+    ]
+    for i, (bg, fg, gu, en) in enumerate(boards):
+        y = i * 128
+        c[y:y + 128, :, :3] = bg
+        for t in (y + 7, y + 116):
+            c[t:t + 5, 10:W - 10, :3] = fg
+        _paste_text(c, gu, GU_FONT, 2, 58, W // 2, y + 46, fg, max_w=960)
+        _paste_text(c, en, EN_FONT, 0, 34, W // 2, y + 95, (1.0, 1.0, 0.96) if sum(bg) < 1.5 else (0.45, 0.05, 0.03), max_w=960)
+    # sun fade and street grime, heavier low down on each board
+    grime = rng.random((H // 8, W // 8)).repeat(8, 0).repeat(8, 1)
+    low = (np.arange(H) % 128 / 128.0)[:, None]
+    c[:, :, :3] *= (1.0 - grime * low * 0.22)[:, :, None].astype(np.float32)
     return _save_canvas_image("tex_stall_signs", c)
 
 

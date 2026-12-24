@@ -22,6 +22,31 @@ const FONT = '"Hind Vadodara","Baloo Bhai 2",sans-serif';
 export function needleAngle01(t01) { return (135 + 270 * clamp(t01)) * Math.PI / 180; }
 // Road-wheel steer (radians, about 0.62 at full lock) maps to a steering wheel turning up to 450 degrees each way.
 export const WHEEL_MAX = Math.PI * 2.5; // 450 degrees
+// Two gloved hands on the F1 grips, merged into one mesh per material: fingers curl round the front, thumbs rest on top.
+function gloveParts(black, pad, seam, suit) {
+  const M = new Map(), put = (m, g) => { if (!M.has(m)) M.set(m, []); M.get(m).push(g); }, V = (x, y, z) => new THREE.Vector3(x, y, z);
+  for (const s of [-1, 1]) {
+    const P = (x, y, z) => V(s * x, y, z), tube = (m, pts, r, n = 14) => put(m, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n, r, 8)), ball = (m, p, r) => put(m, new THREE.SphereGeometry(r, 8, 6).translate(p.x, p.y, p.z));
+    const limb = (m, a, b, r0, r1) => { const d = b.clone().sub(a), g = new THREE.CylinderGeometry(r1, r0, d.length(), 14); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); put(m, g); };
+    put(black, new THREE.CapsuleGeometry(.022, .042, 4, 12).scale(1, 1, .8).rotateZ(s * .14).translate(s * .152, -.01, -.012));
+    for (let f = 0; f < 4; f++) {
+      const y = .022 - f * .0168, r = .0082 - (f === 3 ? .0008 : 0), pts = [P(.156, y - .006, -.02), P(.143, y, -.033), P(.126, y + .001, -.035), P(.111, y, -.025)];
+      tube(black, pts, r); ball(black, pts[3], r);
+      ball(pad, P(.149, y - .002, -.0345), .0062); // knuckle
+      tube(seam, [P(.141, y + .0062, -.038), P(.127, y + .0068, -.0405), P(.116, y + .0055, -.036)], .0008, 8);
+    }
+    const thumb = [P(.152, .016, -.022), P(.136, .04, -.028), P(.118, .047, -.026), P(.102, .043, -.018)];
+    tube(black, thumb, .0098); ball(black, thumb[3], .0098);
+    tube(seam, [P(.155, .024, -.028), P(.137, .048, -.035), P(.119, .056, -.033)], .0009);
+    tube(pad, [P(.163, .02, -.024), P(.171, -.008, -.026), P(.166, -.038, -.026)], .0055);
+    tube(seam, [P(.156, .024, -.029), P(.163, -.006, -.033), P(.156, -.034, -.031)], .0009);
+    limb(black, P(.154, -.032, -.016), P(.166, -.056, -.034), .022, .023);
+    limb(pad, P(.166, -.056, -.034), P(.178, -.08, -.058), .0265, .027);
+    limb(seam, P(.1775, -.079, -.057), P(.1795, -.083, -.061), .0282, .0282);
+    limb(suit, P(.178, -.08, -.058), P(.245, -.19, -.21), .029, .045);
+  }
+  return [...M].map(([m, list]) => { const g = mergeGeometries(list); for (const x of list) x.dispose(); return [m, g]; });
+}
 export function wheelAngle(steer, lock = 0.62, maxWheel = WHEEL_MAX) { return clamp(steer / (lock || .62), -1, 1) * maxWheel; }
 // Rev counter already idles part-way up; keep that floor so a stopped engine still reads alive.
 export function rev01(rpm) { return clamp(0.12 + 0.88 * clamp(rpm)); }
@@ -673,19 +698,19 @@ export class Cockpit {
     }
     own.push(mir);
     // Small live side mirrors perched on the car's mirror pods (left & right), facing the driver
-    const mirHousing = new RoundedBoxGeometry(.118, .054, .016, 2, .006);
+    const mirHousing = new RoundedBoxGeometry(.134, .07, .016, 2, .008);
     for (const sx of [-1, 1]) {
-      const mx = sx * .445, my = .625, mz = .44, ry = sx * -.16;
+      const mx = sx * .485, my = .842, mz = .9, ry = sx * .44; // on the driver's side of the car's own mirror pods
       const box = new THREE.Mesh(mirHousing, carb); box.position.set(mx, my, mz); box.rotation.set(-.04, ry, 0); group.add(box);
-      const gl = new THREE.Mesh(new THREE.PlaneGeometry(.104, .042), mir);
+      const gl = new THREE.Mesh(new THREE.PlaneGeometry(.12, .056), mir);
       const uv = gl.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 1 - uv.getX(i), 1 - uv.getY(i));
-      gl.position.set(mx, my, mz - .01); gl.rotation.set(-.04, Math.PI + ry, 0, 'YXZ'); group.add(gl);
+      gl.position.set(mx - Math.sin(ry) * .0095, my, mz - Math.cos(ry) * .0095); gl.rotation.set(-.04, Math.PI + ry, 0, 'YXZ'); group.add(gl);
     }
     // Steering column shaft reaching forward into the tub bulkhead
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.016, .018, .28, 12), carb);
-    shaft.position.set(0, .615, .49); shaft.rotation.x = Math.PI / 2 - .24; group.add(shaft);
+    shaft.position.set(0, .66, .515); shaft.rotation.x = Math.PI / 2 - .24; group.add(shaft);
     // Rectangular F1 steering wheel pivot
-    const spin = new THREE.Group(); spin.position.set(0, .635, .365); spin.rotation.x = -.32; group.add(spin);
+    const spin = new THREE.Group(); spin.position.set(0, .678, .39); spin.rotation.x = .32; group.add(spin);
     const sg = new THREE.Group(); spin.add(sg); spin.userData.turn = sg;
     const put = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); sg.add(m); return m; };
     // Carbon butterfly faceplate + upper/lower brow bars
@@ -698,25 +723,22 @@ export class Cockpit {
       put(new RoundedBoxGeometry(.028, .034, .026, 2, .009), grip, sx * .115, .048, -.004, 0, 0, sx * -.35);
       // Shift paddle behind the grip
       put(new THREE.BoxGeometry(.044, .024, .005), metal, sx * .095, .012, .016, 0, 0, sx * -.12);
-      // Gloved hands & fingers wrapping around the grips (no torso/camera clipping)
-      put(new RoundedBoxGeometry(.046, .064, .036, 3, .014), glove, sx * .136, -.008, -.016, .18, 0, sx * .14);
-      put(new RoundedBoxGeometry(.044, .020, .034, 2, .008), cuff, sx * .148, -.044, -.026, .28, 0, sx * .30);
-      put(new RoundedBoxGeometry(.036, .052, .030, 2, .012), glove, sx * .162, -.074, -.054, .65, 0, sx * .38);
-      for (let f = 0; f < 4; f++) put(new RoundedBoxGeometry(.014, .011, .026, 2, .004), glove, sx * .114, .018 - f * .014, -.024, 0, sx * .25, 0);
-      put(new RoundedBoxGeometry(.013, .028, .014, 2, .005), glove, sx * .108, .026, -.016, .2, 0, sx * -.65); // thumb
     }
+    // racing gloves: black with saffron knuckle pad and cuff, pale seams, navy sleeves; they turn with the wheel
+    const pale = new THREE.MeshStandardMaterial({ color: '#c9ced6', roughness: .7 }), suit = new THREE.MeshStandardMaterial({ color: '#16264d', roughness: .9 }); own.push(pale, suit);
+    for (const [mat, geo] of gloveParts(glove, cuff, pale, suit)) sg.add(new THREE.Mesh(geo, mat));
     // Bright OLED display face (512x256)
     const cW = LEAN ? 256 : 512, cH = cW / 2, cScr = makeCanvas(cW, cH), clusterTex = canvasTex(cScr);
     const scrMat = new THREE.MeshBasicMaterial({ map: clusterTex, toneMapped: false }); own.push(clusterTex, scrMat);
-    const scrMesh = put(new THREE.PlaneGeometry(.114, .057), scrMat, 0, .011, -.0105, 0, Math.PI, 0);
+    const scrMesh = put(new THREE.PlaneGeometry(.124, .062), scrMat, 0, .012, -.0125, 0, Math.PI, 0);
     scrMesh.rotation.order = 'YXZ';
-    put(new RoundedBoxGeometry(.124, .067, .006, 2, .004), dark, 0, .011, -.0075);
+    put(new RoundedBoxGeometry(.132, .07, .006, 2, .004), dark, 0, .012, -.0075);
     // 15 individual glowing shift-light LEDs across top edge (5 green, 5 red, 5 blue)
     const shiftLeds = [];
     for (let i = 0; i < 15; i++) {
       const hex = i < 5 ? '#1ce060' : i < 10 ? '#ff2a22' : '#269dff';
       const lm = new THREE.MeshBasicMaterial({ color: '#14171c', toneMapped: false }); own.push(lm);
-      const led = put(new THREE.BoxGeometry(.0062, .0062, .005), lm, -.056 + i * .008, .058, -.0125);
+      const led = put(new THREE.BoxGeometry(.0072, .008, .005), lm, .063 - i * .009, .062, -.0125);
       shiftLeds.push({ mat: lm, onCol: new THREE.Color(hex), offCol: new THREE.Color('#14171c') });
       void led;
     }
@@ -735,6 +757,12 @@ export class Cockpit {
       put(new THREE.CylinderGeometry(.011, .012, .011, 14), km, kx, -.040, -.011, Math.PI / 2, 0, 0);
       put(new THREE.BoxGeometry(.003, .014, .004), dark, kx, -.040, -.017);
     }
+    // our own halo for this view: the model's one is cut away, the hoop rides above the eye line, the centre pillar stays thin
+    const halo = new THREE.Group(); group.add(halo);
+    const hoop = new THREE.CatmullRomCurve3([[-.34, -.22, -.3], [-.37, -.06, 0], [-.31, -.01, .36], [-.17, 0, .56], [0, 0, .62], [.17, 0, .56], [.31, -.01, .36], [.37, -.06, 0], [.34, -.22, -.3]].map(q => new THREE.Vector3(...q)));
+    halo.add(new THREE.Mesh(new THREE.TubeGeometry(hoop, 48, .024, 10), carb));
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 12).translate(0, -.5, 0), carb); pillar.position.z = .62; halo.add(pillar);
+    const cut = this._noHalo(car); group.add(...cut.add);
     // Visor-edge rain drops ring attached to camera (clear centre, drops only at helmet visor edge)
     const vm = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, depthTest: false,
@@ -760,11 +788,33 @@ export class Cockpit {
     const visor = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), vm);
     visor.frustumCulled = false; visor.renderOrder = 10; visor.visible = false;
     G.cam.add(visor); this._visor = visor;
-    // Note: intentionally do NOT call this._hide(car) — real f1.glb stays visible!
-    this._shell = null;
+    this._shell = cut.hide; for (const m of cut.hide) { m.userData._cv = m.visible; m.visible = false; }
     car.v.group.add(group); this._intKind = 'f1';
-    this._int = { group, spin, shiftLeds, visorMat: vm, clusterTex, screenMats: [], style: { kind: 'f1' }, kind: 'f1', id: 'f1', own, f1: 1, seat: { up: 0, top: .14 } };
+    this._int = { group, spin, halo, pillar, shiftLeds, visorMat: vm, clusterTex, screenMats: [], style: { kind: 'f1' }, kind: 'f1', id: 'f1', own, f1: 1, seat: { up: 0, top: .14 } };
     this._car = car; this._dist = 0; this._scrT = 0; this._mirT = 0; this._drawScreens(car);
+  }
+  // copies of the real bodywork without the halo triangles, so the rest of the car stays in view
+  _noHalo(car) {
+    const hide = [], add = [];
+    for (const o of car.v.real?.root.children || []) {
+      if (!o.isMesh || !o.geometry.index) continue; const g = o.geometry;
+      if (g.userData.noHalo === undefined) {
+        const P = g.attributes.position, I = g.index.array, keep = [];
+        for (let i = 0; i < I.length; i += 3) {
+          const a = I[i], b = I[i + 1], c = I[i + 2], x = Math.abs(P.getX(a) + P.getX(b) + P.getX(c)) / 3, y = (P.getY(a) + P.getY(b) + P.getY(c)) / 3, z = (P.getZ(a) + P.getZ(b) + P.getZ(c)) / 3;
+          const loop = x < (z > .85 ? .4 : .46) && y > .665 && y < .97 && z > -.3 && z < 1.3 && !(z < -.06 && x < .24), post = x < .08 && y > .62 && y < .97 && z > .2 && z < 1.3;
+          if (!loop && !post) keep.push(a, b, c);
+        }
+        let n = null; if (keep.length < I.length) { n = new THREE.BufferGeometry(); for (const k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setIndex(keep); n.computeBoundingSphere(); }
+        g.userData.noHalo = n;
+      }
+      if (!g.userData.noHalo) continue;
+      const m = new THREE.Mesh(g.userData.noHalo, o.material); m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale); m.userData.keep = m.userData.shared = 1; m.receiveShadow = true; m.castShadow = o.castShadow;
+      // the car group may carry the real model under an offset, so place the copy in the car's own space
+      o.updateWorldMatrix(true, false); car.v.group.updateWorldMatrix(true, false); m.matrix.copy(car.v.group.matrixWorld).invert().multiply(o.matrixWorld).decompose(m.position, m.quaternion, m.scale);
+      hide.push(o); add.push(m);
+    }
+    return { hide, add };
   }
   _drawScreens(car) {
     const it = this._int; if (!it) return;
@@ -801,7 +851,7 @@ export class Cockpit {
       this._rear ||= new THREE.PerspectiveCamera(62, 3, .1, 170);
       const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
       // look out from the back window, so the car's own roof and pillars never fill the glass
-      const e = this._eyeW, back = (car.spec?.l || car.len || 4.6) * .3;
+      const e = this._eyeW, back = it.f1 ? 2.7 : (car.spec?.l || car.len || 4.6) * .3;
       this._rear.position.set(car.x - fx * back, e.y + .1, car.z - fz * back);
       this._rear.lookAt(car.x - fx * (back + 10), e.y - .7, car.z - fz * (back + 10));
       it.group.visible = false; const pv = G.me?.group.visible; if (G.me?.group) G.me.group.visible = false;
@@ -904,10 +954,14 @@ export class Cockpit {
     const ex = car.x + localX * cs + localZ * sn, ez = car.z - localX * sn + localZ * cs;
     C.position.set(ex, eyeY + (car.y || 0), ez);
     this._eyeW.copy(C.position);
-    const cp = clamp(G.cp || 0, -1.3, 1.3) + (isF1 ? clamp(-this._ax * .0035, -.025, .028) : 0), fx = Math.sin(G.cy || 0), fz = Math.cos(G.cy || 0), co = Math.cos(cp);
+    // the driver glances into a bend: a few degrees, slow to come and slow to go, off while looking round or going slowly
+    const bend = G.lookT || speed < 1.5 || G.set?.glance === 'off' ? 0 : clamp((car.steer || 0) * .1 + (car.yr || 0) * .16, -.15, .15) * clamp((speed - 1.5) / 5) * (1 - .45 * clamp((speed - 14) / 25));
+    this._gl = (this._gl || 0) + (bend - (this._gl || 0)) * (1 - Math.exp(-dt * (Math.abs(bend) > Math.abs(this._gl || 0) ? 2.4 : 1.8))); const look = (G.cy || 0) + this._gl;
+    const cp = clamp(G.cp || 0, -1.3, 1.3) + (isF1 ? clamp(-this._ax * .0035, -.025, .028) : 0), fx = Math.sin(look), fz = Math.cos(look), co = Math.cos(cp);
+    this.head = angd(car.yaw, look);
     _t.set(ex + fx * co * 10, C.position.y - Math.sin(cp) * 10, ez + fz * co * 10);
     C.lookAt(_t);
-    C.rotateZ(clamp(-this._lat * (isF1 ? .011 : .008), -.05, .05) + (isF1 ? kerb * .8 : 0));
+    C.rotateZ(clamp(-this._lat * (isF1 ? .011 : .006), -.05, .05) - this._gl * .12 + (isF1 ? kerb * .8 : 0));
     G.headPos?.set(ex, C.position.y, ez);
     const it = this._int;
     if (it) {
@@ -915,6 +969,10 @@ export class Cockpit {
       if (it.shiftLeds) {
         const rpm = clamp(car.rpm ?? rev01(Math.abs(speed) / Math.max(1, spec.topSpeed))), lit = Math.round(15 * rpm), flash = rpm > .95 && ((G.time || 0) * 14 % 2 < 1);
         for (let i = 0; i < it.shiftLeds.length; i++) { const q = it.shiftLeds[i]; q.mat.color.copy(flash || i < lit ? q.onCol : q.offCol); }
+      }
+      if (it.halo) { // hoop's lower edge near the top tenth of the picture, pillar 3% of its width, on any screen
+        const tv = Math.tan(C.fov * Math.PI / 360), h = .58 * Math.tan(Math.atan(.9 * tv) - .06), top = d.y + .74 + sit[0] + lift + h;
+        it.halo.position.y = top; const r = .015 * 2 * .58 * tv * C.aspect; it.pillar.scale.set(Math.min(.024, r), top - .6, Math.min(.024, r));
       }
       if (it.barSpin) it.barSpin.rotation.y = (car.steer || 0) * 1.15;
       if (it.wheel) { const a = wheelAngle(car.steer || 0, .62); it.wheel.quaternion.setFromAxisAngle(it.wheel.userData.ax, a); this._hold(it, a); }

@@ -15,8 +15,13 @@ class PropBuilder:
         self.rng = random.Random(seed)
         self.bm = bmesh.new()
         self.uv_decal = self.bm.loops.layers.uv.new("UV_DECAL")
+        self.keep = self.bm.faces.layers.int.new("keep")  # flat or thin parts the far copy must not thin out
         self.mats = []
         self.mat_idx = {}
+
+    def hold(self, faces):
+        for f in faces:
+            f[self.keep] = 1
 
     def mat(self, material):
         if material.name not in self.mat_idx:
@@ -53,6 +58,7 @@ class PropBuilder:
             v.co = m @ v.co
         if mat is not None:
             self._tag(faces, self.mat(mat), smooth=smooth or bevel > 0)
+        self.hold(faces)
         return faces
 
     def decal_quad(self, w, h, loc=(0, 0, 0), rot=(0, 0, 0), mat=None, uv_rect=(0, 0, 1, 1)):
@@ -69,6 +75,7 @@ class PropBuilder:
             loop[self.uv_decal].uv = uv
         if mat is not None:
             self._tag([f], self.mat(mat), smooth=False)
+        self.hold([f])
         return [f]
 
     def cyl(self, r1, r2, depth, segs=12, loc=(0, 0, 0), rot=(0, 0, 0), mat=None, cap=True, smooth=True, dent=0.0):
@@ -84,6 +91,8 @@ class PropBuilder:
         faces = list({f for v in verts for f in v.link_faces})
         if mat is not None:
             self._tag(faces, self.mat(mat), smooth=smooth)
+        if depth > 0.5:
+            self.hold(faces)
         return faces
 
     def sphere(self, r, u_segs=12, v_segs=8, loc=(0, 0, 0), scale=(1, 1, 1), rot=(0, 0, 0), mat=None, jitter=0.0, smooth=True):
@@ -151,6 +160,8 @@ class PropBuilder:
             faces.append(self.bm.faces.new(rings[-1]))
         if mat is not None:
             self._tag(faces, self.mat(mat), smooth=smooth)
+        if not isinstance(radius, (list, tuple)) and radius >= 0.013:
+            self.hold(faces)
         return faces
 
     def grid_cloth(self, w, d, nx=10, ny=8, sag=0.12, wave_amp=0.02, loc=(0, 0, 0), rot=(0, 0, 0), mat=None, thickness=0.012):
@@ -189,18 +200,20 @@ class PropBuilder:
 
         if mat is not None:
             self._tag(faces, self.mat(mat), smooth=True)
+        self.hold(faces)
         return faces
 
     def spoked_wheel(self, radius, width=0.05, spokes=10, loc=(0, 0, 0), rot=(0, 0, 0), tire_mat=None, rim_mat=None):
         """Detailed spoked wheel (axis along X by default before rot)."""
+        first = len(self.bm.faces)
         m = Matrix.Translation(loc) @ Matrix.Rotation(rot[2], 4, "Z") @ Matrix.Rotation(rot[1], 4, "Y") @ Matrix.Rotation(rot[0], 4, "X")
         # Outer rim ring via tube circle
-        n_ring = 20
+        n_ring = 14
         ring_pts = []
         for k in range(n_ring + 1):
             a = k / n_ring * math.tau
             ring_pts.append(m @ Vector((0, math.cos(a) * radius, math.sin(a) * radius)))
-        self.tube(ring_pts, radius=width * 0.5, segs=6, mat=tire_mat, closed_ends=False)
+        self.tube(ring_pts, radius=width * 0.5, segs=5, mat=tire_mat, closed_ends=False)
         # Hub
         self.cyl(0.038, 0.038, width * 1.6, segs=10, loc=loc, rot=(rot[0], rot[1] + math.pi * 0.5, rot[2]), mat=rim_mat)
         # Spokes
@@ -209,6 +222,8 @@ class PropBuilder:
             p0 = m @ Vector((0, 0, 0))
             p1 = m @ Vector((0, math.cos(a) * (radius - width * 0.35), math.sin(a) * (radius - width * 0.35)))
             self.tube([p0, p1], radius=0.008, segs=4, mat=rim_mat, closed_ends=False)
+        self.bm.faces.ensure_lookup_table()
+        self.hold([self.bm.faces[i] for i in range(first, len(self.bm.faces))])
 
     def bamboo_pole(self, p0, p1, radius=0.035, nodes=4, mat=None, knot_mat=None):
         """Segmented bamboo pole with raised node rings."""
@@ -230,6 +245,62 @@ class PropBuilder:
                 t = i / nodes
                 p = v0.lerp(v1, t)
                 self.sphere(radius * 1.25, u_segs=8, v_segs=5, loc=p, scale=(1, 1, 0.5), mat=knot_mat)
+
+    def tri(self, a, b, c, mat=None):
+        f = self.bm.faces.new([self.bm.verts.new(Vector(p)) for p in (a, b, c)])
+        self._tag([f], self.mat(mat))
+        self.hold([f])
+
+    def drape(self, x, y, turn, top, drop, w, mat, border):
+        """Hanging saree: gathered at the rail, pleats opening downwards, a gold border at the hem."""
+        c, s = math.cos(turn), math.sin(turn)
+        levels = [(0.0, 0.55, 0.006), (0.3, 0.85, 0.022), (0.78, 1.0, 0.035), (0.86, 1.02, 0.036), (0.93, 1.03, 0.038), (1.0, 1.04, 0.04)]
+        rows = []
+        for f, wide, pleat in levels:
+            row = []
+            for i in range(9):
+                u, d = (i / 8 - 0.5) * w * wide, (pleat if i % 2 else -pleat)
+                row.append(self.bm.verts.new((x + u * c - d * s, y + u * s + d * c, top - drop * f - (0.015 if f == 1.0 and i % 2 else 0))))
+            rows.append(row)
+        for j in range(5):
+            self._tag([self.bm.faces.new((rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i])) for i in range(8)], self.mat(border if j in (2, 4) else mat))
+        self.hold([f for row in rows for v in row for f in v.link_faces])
+
+    def canopy(self, w, y0, y1, z0, z1, mats, cols=9, sag=0.08, valance=0.18, rows=4):
+        """Sagging striped cloth from edge y0,z0 to edge y1,z1: one material per stripe, scalloped flaps on both edges."""
+        def pt(u, v):
+            belly = math.sin(v * math.pi) * sag + abs(math.sin(u * math.pi * 3)) * sag * 0.45
+            return Vector(((u - 0.5) * w, y0 + (y1 - y0) * v, z0 + (z1 - z0) * v - belly))
+        for i in range(cols):
+            m = self.mat(mats[i % len(mats)])
+            us = (i / cols, (i + 0.5) / cols, (i + 1) / cols)
+            grid = [[self.bm.verts.new(pt(u, j / rows)) for u in us] for j in range(rows + 1)]
+            faces = [self.bm.faces.new((grid[j][k], grid[j][k + 1], grid[j + 1][k + 1], grid[j + 1][k])) for j in range(rows) for k in range(2)]
+            if valance:
+                for j in (0, rows):
+                    low = [self.bm.verts.new(grid[j][k].co + Vector((0, 0, -valance * (1.0 if k == 1 else 0.62)))) for k in range(3)]
+                    faces += [self.bm.faces.new((grid[j][k], grid[j][k + 1], low[k + 1], low[k])) for k in range(2)]
+            self._tag(faces, m, smooth=True)
+            self.hold(faces)
+
+    def umbrella(self, r, z, drop, mats, gores=12, loc=(0, 0), valance=0.14):
+        """Market umbrella: gores in turn colours, ribs sagging between, hanging edge."""
+        cx, cy = loc
+        def at(a, f, dz=0.0):
+            return (cx + math.cos(a) * r * f, cy + math.sin(a) * r * f, z - drop * f * f + dz)
+        for i in range(gores):
+            m = self.mat(mats[i % len(mats)])
+            a0, a1 = i / gores * math.tau, (i + 1) / gores * math.tau
+            am = (a0 + a1) / 2
+            top = self.bm.verts.new((cx, cy, z))
+            mid = [self.bm.verts.new(at(a, 0.55, d)) for a, d in ((a0, 0), (am, -0.03), (a1, 0))]
+            rim = [self.bm.verts.new(at(a, f, d)) for a, f, d in ((a0, 1.0, 0), (am, 0.95, -0.03), (a1, 1.0, 0))]
+            low = [self.bm.verts.new(v.co + Vector((0, 0, -valance * (1.0 if k == 1 else 0.6)))) for k, v in enumerate(rim)]
+            faces = [self.bm.faces.new((top, mid[0], mid[1])), self.bm.faces.new((top, mid[1], mid[2]))]
+            for k in range(2):
+                faces += [self.bm.faces.new((mid[k], rim[k], rim[k + 1], mid[k + 1])), self.bm.faces.new((rim[k], low[k], low[k + 1], rim[k + 1]))]
+            self._tag(faces, m, smooth=True)
+            self.hold(faces)
 
     def finish(self, atlas_rect=None, collection=None):
         """Create Blender object, clean normals, unwrap UVMap into atlas_rect (u0, v0, u1, v1)."""
@@ -264,7 +335,7 @@ def unwrap_into_rect(obj, rect):
 
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.025, area_weight=0.5, correct_aspect=True)
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.003, area_weight=0.5, correct_aspect=True)
     bpy.ops.object.mode_set(mode="OBJECT")
 
     # Rescale UVMap from [0..1] into rect with 6 px safety gutter
@@ -295,9 +366,20 @@ def tri_count(obj):
     return sum(max(1, len(p.vertices) - 2) for p in obj.data.polygons)
 
 
-def make_lo_copy(hi_obj, target_ratio=0.15, collection=None):
+def _only(mesh, keep):
+    """Cut a mesh down to the faces flagged keep (or to the others)."""
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    layer = bm.faces.layers.int.get("keep")
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if bool(f[layer]) != keep], context="FACES")
+    bm.to_mesh(mesh)
+    bm.free()
+
+
+def make_lo_copy(hi_obj, target_ratio=0.15, collection=None, held=False):
     """Create `<name>_lo` LOD with ~15% triangles while keeping UVMap and materials."""
     lo_mesh = hi_obj.data.copy()
+    target_ratio = 1.0 if tri_count(hi_obj) < 60 else target_ratio
     lo_mesh.name = hi_obj.name + "_lo"
     lo_obj = bpy.data.objects.new(hi_obj.name + "_lo", lo_mesh)
     lo_obj.location = hi_obj.location.copy()
@@ -305,6 +387,10 @@ def make_lo_copy(hi_obj, target_ratio=0.15, collection=None):
         collection = bpy.context.scene.collection
     collection.objects.link(lo_obj)
 
+    if held:
+        solid = hi_obj.data.copy()
+        _only(solid, True)
+        _only(lo_mesh, False)
     bpy.ops.object.select_all(action="DESELECT")
     lo_obj.select_set(True)
     bpy.context.view_layer.objects.active = lo_obj
@@ -316,5 +402,12 @@ def make_lo_copy(hi_obj, target_ratio=0.15, collection=None):
     mod.use_collapse_triangulate = True
     bpy.ops.object.modifier_apply(modifier=mod.name)
     lo_obj.data.validate(verbose=False)
+    if held:
+        bm = bmesh.new()
+        bm.from_mesh(lo_obj.data)
+        bm.from_mesh(solid)
+        bm.to_mesh(lo_obj.data)
+        bm.free()
+        bpy.data.meshes.remove(solid)
 
     return lo_obj

@@ -1097,6 +1097,7 @@ function stretch(ctx, b, k) {
   if (Math.abs(k - 1) < .015) return b; const x = b.getChannelData(0), sr = b.sampleRate, F = Math.round(sr * .03), H = F >> 1, R = Math.round(sr * .009), n = Math.floor(x.length * k), o = ctx.createBuffer(1, Math.max(F, n), sr), y = o.getChannelData(0); let prev = 0;
   for (let t = 0; t + F < n; t += H) { let p = Math.round(t / k); if (t) { const want = prev + H; let bs = -1e9, bp = p; for (let q = Math.max(0, p - R); q <= p + R && q + F < x.length; q += 6) { let c = 0, e = 1e-6; for (let i = 0; i < H; i += 9) { c += x[want + i] * x[q + i]; e += x[q + i] * x[q + i]; } c /= Math.sqrt(e); if (c > bs) { bs = c; bp = q; } } p = bp; } if (p + F >= x.length) break; prev = p; for (let i = 0; i < F; i++) y[t + i] += x[p + i] * (.5 - .5 * Math.cos(6.283185 * i / F)); } return o;
 }
+import { Surround } from './surround.js';
 export class GameAudio {
   constructor() {
     this.ctx = null;
@@ -1157,7 +1158,7 @@ export class GameAudio {
           this.ctx = ctx;
           this._buildAmbience();
           this._radioBus = gn(ctx, 0); this._radioTone = bq(ctx, 'lowpass', 16000, 0.7);
-          this._radioVol = gn(ctx, this.radioLevel ?? 0.8); this._scoreVol = gn(ctx, this.scoreLevel ?? 0.7); this._radioBus.connect(this._radioTone); this._radioTone.connect(this._radioVol); this._radioVol.connect(this.master.bed);
+          this._radioVol = gn(ctx, this.radioLevel ?? 0.8); this._scoreVol = gn(ctx, this.scoreLevel ?? 0.7); this._radioBus.connect(this._radioTone); this._radioTone.connect(this._radioVol); this.sur = new Surround(ctx, this.master.bed, matchMedia('(pointer: coarse)').matches); this._radioVol.connect(this.sur.dryM); this._radioVol.connect(this.sur.music); this.master.fx.disconnect(); this.master.fx.connect(this.sur.dryF); this.master.fx.connect(this.sur.fx);
           this.master.fx.gain.value = this.fxLevel ?? 1; this._scoreBus = gn(ctx, 0); this._scoreBus.connect(this._scoreVol); this._scoreVol.connect(this.master.bed);
           this._unlocked = true;
         } catch (err) {
@@ -1199,7 +1200,7 @@ export class GameAudio {
   }
 
   // While music plays, from the radio or YouTube, the cars and the street step well back.
-  mix() { if (this.ready) this.master.fx.gain.setTargetAtTime((this.fxLevel ?? 1) * (this._ducked || this._radioLoop ? .4 : 1), this.ctx.currentTime, .25); }
+  mix() { if (this.ready && this.sur) this.sur.fxVol.gain.setTargetAtTime((this.fxLevel ?? 1) * (this._ducked || this._radioLoop ? .4 : 1), this.ctx.currentTime, .25); if (this.ready) this.master.fx.gain.setTargetAtTime((this.fxLevel ?? 1) * (this._ducked || this._radioLoop ? .4 : 1), this.ctx.currentTime, .25); }
   // Squared, so half way down the slider sounds like half as loud and the bottom is silence.
   setLevels(radio, score, fx = this.fxLevel ?? 1) { this.radioLevel = radio; this.scoreLevel = score; this.fxLevel = fx; if (!this.ready) return; const t = this.ctx.currentTime; this.mix(); this._radioVol.gain.setTargetAtTime(radio, t, 0.03); this._scoreVol.gain.setTargetAtTime(this._ducked ? 0 : score, t, 0.03); }
   // ----- speech: recorded clips on their own bus
@@ -1306,7 +1307,7 @@ export class GameAudio {
       if (!own && sp.dist < 60 && busy.length >= 2) return;
       const bus = gn(ctx, sp.gain), lp = bq(ctx, 'lowpass', airCutoff(sp.dist), 0.6), pan = ctx.createStereoPanner(), extra = [bus, lp, pan];
       pan.pan.value = sp.pan;
-      bus.connect(lp); lp.connect(pan); pan.connect(own ? this.master.input : this.master.ext);
+      bus.connect(lp); lp.connect(pan); const place = this.sur?.on && !own && sp.dist > 2.5 ? this.sur.at(o.x - l.x, o.z - l.z) : null; if (place) { pan.pan.value = 0; pan.connect(place); extra.push(place); } else pan.connect(own ? this.master.input : this.master.ext);
       const seed = num(o.seed, 0), P = hornPlan(id, seed, dur);
       if (o.held && P.held) return this._heldHorn(P, bus, extra);
       // tall buildings downtown throw the sound back
@@ -1399,6 +1400,8 @@ export class GameAudio {
     if (v > .05 && sp.gain > .01 && now >= (this._clack || 0)) { this._clack = now + clamp(12 / Math.max(1, Math.abs(speed)), .3, 2); this.sfx('thump', pos); setTimeout(() => this.sfx('thump', pos), 110); }
   }
 
+  // the driver's seat of a closed car: its own surround system; anywhere else plain stereo
+  seat(on, yaw = 0, head = 0) { if (this.ready) this.sur?.set(on, yaw, head); }
   // inside a closed car the street is muffled; 0 is out in the open
   setCabin(k) { k = clamp(num(k, 0), 0, 1); if (!this.ready || k === this._cabin) return; this._cabin = k; this.master.cab.frequency.setTargetAtTime(20000 * Math.pow(1400 / 20000, k), this.ctx.currentTime, .12); }
 
@@ -1478,10 +1481,10 @@ export class GameAudio {
       if (sp.gain < 0.0005) return;
       const ctx = this.ctx, now = ctx.currentTime + 0.006;
       const bus = gn(ctx, sp.gain), pan = ctx.createStereoPanner();
-      pan.pan.value = sp.pan;
-      bus.connect(pan); pan.connect(this.master.input);
+      pan.pan.value = sp.pan; const place = this.sur?.on && sp.dist > 3 ? this.sur.at(o.x - this._listener.x, o.z - this._listener.z) : null;
+      bus.connect(pan); if (place) { pan.pan.value = 0; pan.connect(place); } else pan.connect(this.master.input);
       const voice = scheduleSfx(this._kit, bus, now, name, o.intensity ?? o.v ?? (name === 'crash' && sp.dist < 5 ? clamp((this._drvSpeed || 5) / 22, .18, 1) : undefined));
-      voice.nodes.push(bus, pan);
+      voice.nodes.push(bus, pan); if (place) voice.nodes.push(place);
       if (voice.sources.length) this._armVoice(voice);
       else { bus.disconnect(); pan.disconnect(); }
     } catch (_) {}

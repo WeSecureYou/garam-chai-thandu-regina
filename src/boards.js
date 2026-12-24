@@ -59,7 +59,7 @@ export class Boards {
     m.onBeforeCompile = s => { s.uniforms.uN = u.k; s.uniforms.uT = u.t;
       s.vertexShader = 'attribute vec2 kd; varying vec2 vK;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=kd;');
       s.fragmentShader = 'varying vec2 vK; uniform float uN,uT;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif(vK.x<-.5) diffuseColor.rgb=vec3(.035,.036,.04); else if(vK.x<.5) diffuseColor.rgb*=.55;')
-        .replace('#include <emissivemap_fragment>', `{ vec3 e=texture2D(emissiveMap,vEmissiveMapUv).rgb; float bad=step(.93,fract(vK.y*37.)), fl=1.-bad*step(.55,sin(uT*31.)*sin(uT*7.3+vK.y*50.))*.8, l=max(e.r,max(e.g,e.b)); totalEmissiveRadiance=vK.x<.5?vec3(0.):max(vec3(0.),mix(vec3(dot(e,vec3(.3,.59,.11))),e,1.75))*(.62+.95*l*l)*uN*fl; }`); };
+        .replace('#include <emissivemap_fragment>', `{ vec3 e=texture2D(emissiveMap,vEmissiveMapUv).rgb; float bad=step(.93,fract(vK.y*37.)), fl=1.-bad*step(.55,sin(uT*31.)*sin(uT*7.3+vK.y*50.))*.8, l=max(e.r,max(e.g,e.b)); vec3 c=max(vec3(0.),mix(vec3(dot(e,vec3(.3,.59,.11))),e,3.)); c*=l/max(.02,max(c.r,max(c.g,c.b))); totalEmissiveRadiance=vK.x<.5?vec3(0.):c*(.55+.75*l*l)*uN*fl; }`); };
     m.customProgramCacheKey = () => 'boards2'; delete this.P; const me = this.mesh = new THREE.Mesh(g, m); me.castShadow = !LEAN; me.receiveShadow = true; me.matrixAutoUpdate = false; me.frustumCulled = false; G.scene.add(me);
   }
 }
