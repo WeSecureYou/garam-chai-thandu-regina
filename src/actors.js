@@ -13,12 +13,12 @@ let uid = 1;
 export class Car {
   constructor(id, x, z, yaw, mode, G, look) {
     this.G = G; this.uid = uid++; this.id = id; this.spec = VEHICLES[id]; const pool = G.pool[id]; this.v = !look && pool?.length ? pool.pop() : createVehicle(id, look || { color: id === 'police' || id === 'citybus' || id === 'rickshaw' ? undefined : pick(LEAN ? FEW : COLORS), seed: Math.floor(rnd(1e6)) }); this.v.setDamage(0);
-    this.x = x; this.z = z; this.yaw = yaw; this.vx = this.vz = 0; this.yr = 0; this.steer = 0; this.mode = mode; this.dmg = 0; this.lean = 0; this.pitch = 0; this.y = 0; this.honkT = rnd(14, 3); this.blocked = 0; this.t = 0; this.crashT = 0; this.driver = null; this.acc = 0; this.ds = this.burn = this.slip = 0; this.lat = this.latV = this.latT = 0; this.bp = this.bpv = this.bl = this.blv = 0;
+    this.x = x; this.z = z; this.yaw = yaw; this.vx = this.vz = 0; this.yr = 0; this.steer = 0; this.mode = mode; this.dmg = 0; this.lean = 0; this.pitch = 0; this.y = 0; this.honkT = rnd(14, 3); this.blocked = 0; this.t = 0; this.crashT = 0; this.driver = null; const BR = { scooter: [.3, 1.02, .387], bike: [.335, 1.048, .314] }[this.id]; if (BR) this.v.group.userData.bars = [...BR, this.spec.driver.z]; this.acc = 0; this.ds = this.burn = this.slip = 0; this.lat = this.latV = this.latT = 0; this.bp = this.bpv = this.bl = this.blv = 0;
     const w = this.spec.width / 2, n = Math.max(1, Math.ceil(this.spec.length / this.spec.width)); this.r = w; this.cs = []; for (let i = 0; i < n; i++) this.cs.push(n === 1 ? 0 : -this.spec.length / 2 + w + (this.spec.length - 2 * w) * i / (n - 1)); this.rad = this.spec.length / 2 + .3;
     G.scene.add(this.v.group); this.sync(0);
   }
   get speed() { return this.vx * Math.sin(this.yaw) + this.vz * Math.cos(this.yaw); }
-  addDriver(who, seed) { if (this.driver) return; const c = this.G.takeChar(who, seed); this.driver = c; const d = this.spec.driver; c.group.position.set(d.x, d.y, d.z); c.group.rotation.set(0, 0, 0); this.v.group.add(c.group); return c; }
+  addDriver(who, seed) { if (this.driver) return; const c = this.G.takeChar(who, seed); this.driver = c; const d = this.spec.driver; c.group.position.set(d.x, d.y, d.z); c.group.rotation.set(0, 0, 0); this.v.group.add(c.group); c.update(.05, { speed: 0, state: this.spec.twoWheeler || this.id === 'chakdo' ? 'ride' : 'drive', talking: false }); return c; }
   dropDriver() { if (!this.driver) return; this.v.group.remove(this.driver.group); this.G.giveChar(this.driver); this.driver = null; }
   // Realistic-but-forgiving road model: power curve with a grip-limited launch, brakes that ease over the last
   // metre, grip-limited cornering with a speed-limited steering lock, slide on handbrake or (sports cars) excess

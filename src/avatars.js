@@ -621,12 +621,18 @@ export class RealisticAvatar {
       this.gaits(speed, stepDt);
       if (moving || state === 'eat' || state === 'drinkchai') this.fid = null;
       else { // someone standing about shifts, looks round, scratches, checks the phone
-        this.fidT -= stepDt; if (this.fidT < 0) { const L = talking ? ['listen'] : this.sex === 'f_' ? ['look', 'wait', 'text', 'idle2'] : ['look', 'face', 'scratch', 'leg', 'arms', 'wait', 'text']; this.fid = this.fid || this.lodLevel > 1 ? null : L[Math.random() * L.length | 0]; if (this.fid) { const a = this.action(this.fid); if (a) a.time = 0; this.fidT = (a?.getClip().duration || 3) - .5; } else this.fidT = 6 + Math.random() * 12; }
+        this.fidT -= stepDt; if (this.fidT < 0) { const L = talking ? ['listen'] : this.look.player ? ['idle2'] : ['look', 'wait', 'idle2', 'text']; this.fid = this.fid || this.lodLevel > 1 ? null : L[Math.random() * L.length | 0]; if (this.fid) { const a = this.action(this.fid); if (a) a.time = 0; this.fidT = (a?.getClip().duration || 3) - .5; } else this.fidT = 14 + Math.random() * 20; }
         if (this.fid) { for (const k in T) T[k] *= .05; T[this.fid] = 1; }
       }
     } else T[this.stand] = 1; // the hand-made poses start from standing
-    this.blend(1 - exp(-stepDt * (isSeated ? 30 : moving ? 9 : 6)));
+    this.blend(isSeated && (this.stateT < .1 || !this.posed) ? 1 : 1 - exp(-stepDt * (isSeated ? 30 : moving ? 9 : 6))); // whoever is put in a seat sits at once
+    if (isSeated && this.actions.sit) { const still = state !== 'sit'; this.actions.sit.timeScale = still ? 0 : 1; if (still) this.actions.sit.time = 0; } // hands stay on the wheel, no chatting gestures while driving
+    // The mixer leaves a bone alone while its clip holds still, so last frame's hand-made turns are taken off first;
+    // otherwise they pile up and arms and heads slowly wind round.
+    this.release(); const HB = this.held ||= [...this.bones.values()].filter((b) => !/Finger|Eye|Mouth|lip|Cheek|Jaw|Nub/i.test(b.name)).map((b) => ({ b, q: b.quaternion.clone() }));
+    if (this.posed) for (const h of HB) h.b.quaternion.copy(h.q);
     this.mixer.update(stepDt);
+    for (const h of HB) h.q.copy(h.b.quaternion); this.posed = true;
 
     // weight in the body: lean into a bend, forward when setting off, back when stopping
     if (parentGroup && FREE.has(state) && this.lodLevel < 2) {
@@ -666,6 +672,11 @@ export class RealisticAvatar {
       applyCharEuler(B.get('Bip01_R_Forearm'),  root, -0.28, 0.15, 0);
       applyCharEuler(B.get('Bip01_L_Thigh'), root, 0, 0.22, 0);
       applyCharEuler(B.get('Bip01_R_Thigh'), root, 0, -0.22, 0);
+      const bars = parentGroup?.parent?.userData.bars;
+      if (bars && this.lodLevel < 2 && abs(parentGroup.position.z - bars[3]) < .02) { // both hands closed round the handlebar
+        root.updateWorldMatrix(true, true); const V = this._hb ||= [0, 1, 2, 3].map(() => new THREE.Vector3()), q = parentGroup.parent.getWorldQuaternion(new THREE.Quaternion());
+        for (const [side, k] of [['L', 1], ['R', -1]]) { V[0].set(bars[0] * k, bars[1], bars[2]).applyMatrix4(parentGroup.parent.matrixWorld); this.grip(side, V[0], V[1].set(0, -.45, 1).normalize().applyQuaternion(q), V[2].set(-k, 0, .3).normalize().applyQuaternion(q), V[3].set(k * .7, -1, -.2).applyQuaternion(q)); }
+      }
     } else if (state === 'eat' || state === 'drinkchai') {
       if (state === 'drinkchai') prop = 'chai';
       // hand to mouth, bite, lower, chew; bowls sit in the left hand and the spoon does the travelling
