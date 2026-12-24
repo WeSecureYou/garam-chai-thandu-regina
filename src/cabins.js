@@ -8,8 +8,13 @@ import { LEAN, leanModel } from './lean.js';
 // file, instrument style, how much of the brown leather's colour to keep (nothing = as made), how much higher the eye sits
 const CABIN = {
   sedan: ['acc20', 'honda'], oldsedan: ['e34', 'classic'], hatch: ['nano', 'small'], suv: ['f150', 'ford'], police: ['f150', 'ford'], pickup: ['f150', 'ford'],
-  m3: ['f80', 'bmw'], m5: ['f10', 'bmw'], rs6: ['a7b', 'audi'], gt63: ['e212', 'pod', .06], g63: ['e212', 'pod'], p911: ['taycan', 'porsche'], huracan: ['avent', 'lambo', , .1],
+  m3: ['f80', 'bmw'], m5: ['f80', 'bmw'], rs6: ['a7b', 'audi'], gt63: ['e212', 'pod', .06], g63: ['e212', 'pod'], p911: ['taycan', 'porsche'], huracan: ['avent', 'lambo', , .1],
 };
+export const AMBIENT_PRESETS = [
+  ['#2bd4ff', '#823bff', 'Ice Blue / M Violet'], ['#ff2838', '#e8eef5', 'M Red / White'],
+  ['#ff9824', '#c96f18', 'Amber / Bronze'], ['#1fe08a', '#24b8ff', 'Emerald / Ice'],
+  ['#2488ff', '#18e0ff', 'Azure / Cyan'], ['#c058ff', '#3a7bff', 'Lilac / Blue'],
+];
 export const cabinOf = car => CABIN[car.v.real?.name === 'oldsedan' ? 'oldsedan' : car.id] || null;
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), got = new Map();
@@ -17,7 +22,7 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), got = new Map
 export function cabin(name) {
   let e = got.get(name); if (e) return e;
   e = { t: null, bad: 0 }; got.set(name, e);
-  e.p = loader.loadAsync(`models/cabins/${name}${LEAN ? '_m' : ''}.glb?v=1`).then(({ scene }) => { scene.updateMatrixWorld(true); leanModel(scene); return e.t = scene; }, () => { e.bad = 1; got.delete(name); return null; });
+  e.p = loader.loadAsync(`models/cabins/${name}${LEAN ? '_m' : ''}.glb?v=3`).then(({ scene }) => { scene.updateMatrixWorld(true); leanModel(scene); return e.t = scene; }, () => { e.bad = 1; got.delete(name); return null; });
   return e;
 }
 
@@ -50,9 +55,12 @@ export function cabinNight(n) { const k = 1 + n * 3.2; for (const m of [...Objec
 
 // One ready cabin. scr(node, w, h) gives the material for a screen, mir the mirror glass, paint the car's colour.
 export function fitCabin(t, name, grey, { scr, mir, paint }) {
-  const g = new THREE.Group(), out = { group: g, wheel: null, lit: [] }, add = (o, to, off) => {
-    const n = o.material.name, m = new THREE.Mesh(o.geometry, n === 'paint' ? paint : mats()[n] || dress(name, o.material, grey)); m.matrixAutoUpdate = false; m.matrix.copy(o.matrixWorld); if (off) m.matrix.premultiply(new THREE.Matrix4().makeTranslation(-off[0], -off[1], -off[2]));
-    m.userData.shared = m.userData.keep = 1; m.receiveShadow = true; to.add(m); if (n.startsWith('emi')) out.lit.push(m.material); return m;
+  const g = new THREE.Group(), out = { group: g, wheel: null, lit: [], amb: [], amb2: [] }, ambM = new Map(), add = (o, to, off) => {
+    const n = o.material.name, isAmb = n === 'amb' || n === 'amb2';
+    let mat = isAmb ? ambM.get(n) : n === 'paint' ? paint : mats()[n] || dress(name, o.material, grey);
+    if (isAmb && !mat) { const c = n === 'amb' ? AMBIENT_PRESETS[0][0] : AMBIENT_PRESETS[0][1]; mat = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1, roughness: .12, metalness: 0, toneMapped: false, side: THREE.DoubleSide }); ambM.set(n, mat); (n === 'amb' ? out.amb : out.amb2).push(mat); }
+    const m = new THREE.Mesh(o.geometry, mat); m.matrixAutoUpdate = false; m.matrix.copy(o.matrixWorld); if (off) m.matrix.premultiply(new THREE.Matrix4().makeTranslation(-off[0], -off[1], -off[2]));
+    m.userData.shared = m.userData.keep = 1; m.receiveShadow = !isAmb; to.add(m); if (n.startsWith('emi')) out.lit.push(m.material); return m;
   };
   t.traverse(o => {
     if (!o.isMesh) return; let q = o; while (q.parent && !/^(cabin|wheel|scr_\w+|mir_[clr])$/.test(q.name)) q = q.parent; const u = q.userData;
@@ -86,6 +94,38 @@ function tells(g, x, y, s, st) { // blinkers, high beam, hand brake
 const topOf = (st, step) => Math.max(step * 6, Math.ceil(st.topKmh * 1.08 / step) * step);
 export function instruments(kind, g, W, H, st, nav) {
   g.globalAlpha = 1; g.shadowBlur = 0; g.fillStyle = '#030405'; g.fillRect(0, 0, W, H); const rpm = .8 + cl(st.rpm) * 6.6, sp = Math.round(st.kmh), kmh = 'km/h', big = Math.min(H * .485, W * .245);
+  if (kind === 'bmwm') {
+    const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#040914'); bg.addColorStop(.5, '#03050a'); bg.addColorStop(1, '#0c0518'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    const bar = g.createLinearGradient(0, 0, W, 0); bar.addColorStop(0, '#2bd4ff'); bar.addColorStop(.5, '#1e42b0'); bar.addColorStop(1, '#e02430'); g.fillStyle = bar; g.fillRect(0, 0, W, H * .035);
+    nav(g, W * .30, H * .09, W * .40, H * .72);
+    const fL = g.createLinearGradient(W * .29, 0, W * .38, 0); fL.addColorStop(0, '#03060c'); fL.addColorStop(1, 'rgba(3,6,12,0)'); g.fillStyle = fL; g.fillRect(W * .29, H * .09, W * .10, H * .72);
+    const fR = g.createLinearGradient(W * .71, 0, W * .62, 0); fR.addColorStop(0, '#090412'); fR.addColorStop(1, 'rgba(9,4,18,0)'); g.fillStyle = fR; g.fillRect(W * .61, H * .09, W * .10, H * .72);
+    // M shift-light LEDs across top
+    const sn = 14, lit = Math.round(cl((rpm - 2.5) / 5) * sn);
+    for (let i = 0; i < sn; i++) { const mx = W * .31 + i * (W * .38 / sn); g.fillStyle = i < lit ? (i >= 10 ? '#ff2a2a' : i >= 6 ? '#ffb420' : '#2bd4ff') : 'rgba(90,110,140,.22)'; g.fillRect(mx, H * .055, W * .022, H * .028); }
+    // Left arc: speed (angular BMW M Live Cockpit)
+    const spMax = topOf(st, 40), sp01 = cl(st.kmh / spMax);
+    const arc = (cx, cy, r, a0, a1, frac, c1, c2) => {
+      g.strokeStyle = 'rgba(130,160,200,.18)'; g.lineWidth = H * .07; g.lineCap = 'butt'; g.beginPath(); g.arc(cx, cy, r, a0, a1, a1 < a0); g.stroke();
+      const grad = g.createLinearGradient(cx - r, cy + r, cx + r, cy - r); grad.addColorStop(0, c1); grad.addColorStop(1, c2);
+      g.strokeStyle = grad; g.lineWidth = H * .07; g.beginPath(); g.arc(cx, cy, r, a0, a0 + (a1 - a0) * frac, a1 < a0); g.stroke();
+    };
+    arc(W * .19, H * .56, H * .39, 2.38, 5.18, sp01, '#2bd4ff', '#6a5bff');
+    arc(W * .81, H * .56, H * .39, 0.76, -2.04, cl(rpm / 8), '#2bd4ff', rpm > 6.6 ? '#ff2a2a' : '#9c40ff');
+    // Speed ticks & big crisp numbers
+    words(g, String(sp), W * .185, H * .53, H * .26, '#fff', 'center', 700);
+    words(g, kmh, W * .185, H * .72, H * .075, '#8ad8ff', 'center', 600);
+    // Right tachometer readout & bold M gear badge
+    words(g, st.gear, W * .815, H * .49, H * .28, rpm > 6.5 ? '#ff5545' : '#e8f4ff', 'center', 800);
+    words(g, `${rpm.toFixed(1)}k RPM`, W * .815, H * .72, H * .072, '#c8a8ff', 'center', 600);
+    // M5 CS badge + M1/M2 indicators + temp + tells
+    words(g, 'M5 CS', W * .5, H * .14, H * .068, '#d8b976', 'center', 800);
+    g.fillStyle = 'rgba(220,30,38,.25)'; g.fillRect(W * .04, H * .84, W * .09, H * .1); words(g, 'M1', W * .085, H * .89, H * .06, '#ff6870', 'center', 700);
+    g.fillStyle = 'rgba(220,30,38,.85)'; g.fillRect(W * .14, H * .84, W * .09, H * .1); words(g, 'M2', W * .185, H * .89, H * .06, '#fff', 'center', 700);
+    words(g, `${Math.round(st.temp)}°C`, W * .86, H * .89, H * .072, '#9ec4e8', 'center', 600);
+    words(g, st.odo, W * .72, H * .89, H * .058, '#7b8fa8', 'center', 500);
+    tells(g, W * .5, H * .90, H * .032, st); return;
+  }
   if (kind === 'pod') { ring(g, W / 2, H / 2, Math.min(W, H) * .5, st.kmh, topOf(st, 40), 40, { sub: 4, needle: '#ff5a2c', in: '#20242a', text: String(sp), label: kmh, fs: .13 }); words(g, st.gear, W / 2, H * .8, H * .1, '#9fd0ff'); return; }
   if (kind === 'lambo') {
     const r = H * .62, x = W / 2, y = H * .66; ring(g, x, y, r, rpm, 9, 1, { a0: 3.35, a1: 6.08 + .0, red: 8, needle: '#ffd21e', glow: 'rgba(255,196,0,.22)', text: '', fs: .15 }); g.fillStyle = '#030405'; g.fillRect(0, H * .82, W, H); words(g, st.gear, x, H * .33, H * .2, '#ffd21e'); words(g, String(sp), x, H * .58, H * .34, '#fff', 'center', 700); words(g, kmh, x, H * .77, H * .09, '#a9b2bb');

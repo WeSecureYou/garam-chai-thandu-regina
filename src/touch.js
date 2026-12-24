@@ -5,18 +5,19 @@ import { sampleEdge } from './world.js';
 const P = {
   map: 'M9 4L4 6v14l5-2 6 2 5-2V4l-5 2zM9 4v14M15 6v14', phone: 'M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM10.500 18h3', cam: 'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z',
   run: 'M14 4.500a1.500 1.500 0 1 0 0 .1M7 11l4-3 3 1 2 3h3M11 8l-1 6 4 2v5M10 14l-2 3H4', jump: 'M12 20V6M6 12l6-6 6 6', talk: 'M4 5h16v11H10l-4 4v-4H4zM8 9h8M8 12h5', enter: 'M5 16v-4l2-5h10l2 5v4zM5 12h14M8 16v2M16 16v2', exit: 'M13 4H5v16h8M10 12h10M16 8l4 4-4 4',
-  horn: 'M4 10v4h3l7 4V6L7 10zM17 9c1.500 1.500 1.500 4.500 0 6M19.500 6.500c3 3 3 8 0 11', drift: 'M5 7c5-3 6 4 10 2 2-1 4 0 4 0M5 13c5-3 6 4 10 2 2-1 4 0 4 0M5 19c5-3 6 4 10 2 2-1 4 0 4 0', down: 'M12 4v14M6 12l6 6 6-6', nos: 'M13 3L5 14h6l-1 7 8-11h-6z' };
+  horn: 'M4 10v4h3l7 4V6L7 10zM17 9c1.500 1.500 1.500 4.500 0 6M19.500 6.500c3 3 3 8 0 11', drift: 'M5 7c5-3 6 4 10 2 2-1 4 0 4 0M5 13c5-3 6 4 10 2 2-1 4 0 4 0M5 19c5-3 6 4 10 2 2-1 4 0 4 0', down: 'M12 4v14M6 12l6 6 6-6', nos: 'M13 3L5 14h6l-1 7 8-11h-6z',
+  neutral: 'M7 19V5l10 14V5' };
 const ic = k => `<svg viewBox="0 0 24 24"><path d="${P[k]}"/></svg>`;
 const b = (k, i, gu, en, c = '') => `<button data-k="${k}" data-i="${i}" class="${c}" aria-label="${en}">${ic(i)}<span data-gu="${gu}" data-en="${en}">${gu}</span></button>`;
 export const TOUCH_HTML = `<div id="touch"><div id="tm">${b('KeyM', 'map', 'નકશો', 'Map')}${b('KeyP', 'phone', 'ફોન', 'Phone')}${b('KeyC', 'cam', 'કેમેરા', 'Camera', 'incar')}<button id="chb" data-k="KeyT" hidden aria-label="Chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg></button></div>
 <div id="stick" class="onfoot"><i></i></div><div id="btns" class="onfoot">${b('KeyF', 'enter', 'બેસો', 'Get in', 'act')}${b('KeyE', 'talk', 'વાત', 'Talk', 'act')}${b('Space', 'jump', 'કૂદો', 'Jump')}${b('KeyQ', 'down', 'નીચે', 'Down', 'off')}${b('ShiftLeft', 'run', 'દોડો', 'Run', 'big')}</div>
 <div id="steer" class="incar"><b>${'<svg viewBox="0 0 24 24"><path d="M15 5l-8 7 8 7z"/></svg>'}</b><i></i><b>${'<svg viewBox="0 0 24 24"><path d="M9 5l8 7-8 7z"/></svg>'}</b></div>
-<div id="aux" class="incar">${b('KeyF', 'exit', 'ઉતરો', 'Get out')}${b('KeyN', 'nos', 'નાઇટ્રો', 'Nitro')}${b('Space', 'drift', 'ડ્રિફ્ટ', 'Drift')}${b('KeyH', 'horn', 'હોર્ન', 'Horn')}</div>
+<div id="aux" class="incar">${b('KeyF', 'exit', 'ઉતરો', 'Get out')}${b('KeyN', 'neutral', 'N', 'Neutral')}${b('KeyX', 'nos', 'નાઇટ્રો', 'Nitro')}${b('Space', 'drift', 'ડ્રિફ્ટ', 'Drift')}${b('KeyH', 'horn', 'હોર્ન', 'Horn')}</div>
 <div id="pedals" class="incar"><button data-p="brake" aria-label="Brake"><span data-gu="બ્રેક" data-en="Brake">બ્રેક</span></button><button data-p="gas" aria-label="Gas"><span data-gu="ગેસ" data-en="Gas">ગેસ</span></button></div></div>`;
 export class Touch {
   constructor(G, press) {
-    this.G = G; this.gas = this.brake = 0; this.want = this.x = 0; const T = this.el = document.getElementById('touch'), q = s => T.querySelector(s); document.body.classList.add('touch'); this.c = {}; this.act = q('#btns [data-k=KeyE]'); this.car = q('#btns [data-k=KeyF]'); this.low = q('#btns [data-k=KeyQ]'); this.up = q('#btns [data-k=Space] span'); this.out = q('#aux [data-k=KeyF]'); this.nos = q('#aux [data-k=KeyN]');
-    for (const e of T.querySelectorAll('[data-k]')) { const up = () => { G.keys[e.dataset.k] = 0; e.classList.remove('on'); }; e.onpointerdown = v => { v.preventDefault(); e.classList.add('on'); press(e.dataset.k); }; e.onpointerup = e.onpointercancel = up; }
+    this.G = G; this.gas = this.brake = 0; this.want = this.x = 0; const T = this.el = document.getElementById('touch'), q = s => T.querySelector(s); document.body.classList.add('touch'); this.c = {}; this.act = q('#btns [data-k=KeyE]'); this.car = q('#btns [data-k=KeyF]'); this.low = q('#btns [data-k=KeyQ]'); this.up = q('#btns [data-k=Space] span'); this.out = q('#aux [data-k=KeyF]'); this.nos = q('#aux [data-k=KeyX]'); this.neu = q('#aux [data-k=KeyN]');
+    for (const e of T.querySelectorAll('[data-k]')) { const up = () => { G.keys[e.dataset.k] = 0; if (e !== this.neu) e.classList.remove('on'); }; e.onpointerdown = v => { v.preventDefault(); if (e !== this.neu) e.classList.add('on'); press(e.dataset.k); }; e.onpointerup = e.onpointercancel = up; }
     for (const e of T.querySelectorAll('[data-p]')) { const k = e.dataset.p; e.onpointerdown = v => { v.preventDefault(); this[k] = 1; e.classList.add('on'); }; e.onpointerup = e.onpointercancel = () => { this[k] = 0; e.classList.remove('on'); }; }
     // walking stick; pushing right past the rim runs
     const st = q('#stick'), nub = st.firstElementChild; let sid = null; const mv = e => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.hypot(x, y); this.dash = l > 1.3; if (l > 1) { x /= l; y /= l; } nub.style.transform = `translate(${x * 40}px,${y * 40}px)`; G.stick = [x, y]; };
@@ -37,7 +38,7 @@ export class Touch {
   update() {
     const G = this.G, c = G.player.car, mode = G.talk ? 'talk' : c ? 'car' : G.player.ride ? 'ride' : 'foot', B = document.body.classList; if (this.mode !== mode) { this.mode = mode; for (const m of ['talk', 'car', 'foot', 'ride']) B.toggle('t-' + m, m === mode); this.reset(); }
     const l = G.set.lang === 'en' ? 'en' : 'gu'; if (this.l !== l) { this.l = l; for (const s of this.el.querySelectorAll('span[data-gu]')) s.textContent = s.dataset[l]; }
-    if (mode === 'car') { this.set('out', Math.abs(c.speed) < 6, this.out); this.set('nos', !!G.tune?.nitro(c), this.nos); }
+    if (mode === 'car') { this.set('out', Math.abs(c.speed) < 6, this.out); this.set('nos', !!G.tune?.nitro(c), this.nos); this.neu?.classList.toggle('on', !!G.box?.neutral); }
     else if (mode === 'foot') { const f = !!G.dial.fly && !G.inside; this.set('low', f, this.low); if (this.f !== f) { this.f = f; Object.assign(this.up.dataset, f ? { gu: 'ઉપર', en: 'Up' } : { gu: 'કૂદો', en: 'Jump' }); this.up.textContent = this.up.dataset[l]; } this.set('act', !!G.act, this.act); const near = !G.inside && !!(G.player.ride || G.lift || G.nearCar() || G.parkedCar()); this.set('car', near, this.car); }
   }
 }

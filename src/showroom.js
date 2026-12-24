@@ -13,7 +13,7 @@ const EXCLUDE = new Set(['police', 'rickshaw', 'plow', 'citybus']);
 const ORDER_DESK = ['huracan', 'p911', 'm5', 'm3', 'sedan', 'hatch', 'suv', 'pickup', 'gt63', 'rs6', 'g63', 'bike', 'scooter', 'tempo', 'chakdo', 'truck', 'bus'];
 const ORDER_MOB = ['huracan', 'sedan', 'suv', 'p911', 'm5', 'm3', 'hatch', 'pickup', 'gt63', 'rs6', 'bike', 'g63', 'scooter', 'tempo', 'chakdo', 'truck', 'bus'];
 const DEF_COL = {
-  huracan: '#e5580e', p911: '#f0c312', m5: '#1b3f7a', gt63: '#5b6066', rs6: '#a31219', g63: '#0b0c0e',
+  huracan: '#e5580e', p911: '#f0c312', m5: '#0f5a34', gt63: '#5b6066', rs6: '#a31219', g63: '#0b0c0e',
   sedan: '#e9ecee', hatch: '#0a72c9', suv: '#0f5a34', bike: '#a31219', scooter: '#6ab01e', tempo: '#f0c312',
   chakdo: '#1b3f7a', truck: '#e5580e', bus: '#a31219',
 };
@@ -56,8 +56,8 @@ function signTex(G, id, col) {
     g.save(); g.translate(w / 2, 72); if (tw > mw) g.scale(mw / tw, 1); g.fillText(title, 0, 0); g.restore();
     g.fillStyle = '#ffb02e'; g.font = '800 44px "Baloo Bhai 2","Hind Vadodara",sans-serif';
     g.fillText(money(carPrice(v)), w / 2, 148);
-    g.fillStyle = '#bcd0e4'; g.font = '600 28px "Hind Vadodara",sans-serif';
-    g.fillText(`${stockHp(id)} hp  ·  ${topKmh(id)} km/h`, w / 2, 214);
+    g.fillStyle = '#bcd0e4'; g.font = '600 26px "Hind Vadodara",sans-serif';
+    g.fillText(`${v.yr ? v.yr + ' · ' : ''}${stockHp(id)} hp · ${topKmh(id)} km/h`, w / 2, 214);
     g.fillStyle = p[0]; g.beginPath(); g.arc(w / 2 - 90, 268, 12, 0, 7); g.fill();
     g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke();
     g.fillStyle = '#e5edf5'; g.font = '600 22px "Hind Vadodara",sans-serif';
@@ -423,7 +423,7 @@ export class Showroom {
   carMenu(slot, I) {
     const G = this.G, id = slot.id, v = VEHICLES[id], col = this.pickCol(id, slot.col);
     const owned = G.life.s.cars.includes(id), p = paintEntry(col);
-    const sub = `${stockHp(id)} hp · ${topKmh(id)} km/h · ${money(carPrice(v))} · ${G.hud.lang() === 'en' ? p[2] : p[1]}`;
+    const sub = `${v.yr ? v.yr + ' · ' : ''}${stockHp(id)} hp · ${topKmh(id)} km/h · ${money(carPrice(v))} · ${G.hud.lang() === 'en' ? p[2] : p[1]}`;
     const rows = [
       { t: X('આસપાસ જુઓ', 'Look around it'), d: X('નજીકથી ચારે બાજુ ફેરવી જુઓ', 'Orbit and inspect the car up close'), on: () => { I.inspect = slot; G.play(); } },
       { t: X('એન્જિનનો અવાજ સાંભળો', 'Hear its engine'), d: X('સાચો એન્જિન અવાજ', 'Rev the engine'), stay: true, on: () => G.tune.rev(id) },
@@ -925,7 +925,7 @@ export class Showroom {
       const trVal = this.tradeValue(tid), net = base - trVal, dueNow = Math.max(0, net), q = loanQuote(dueNow, s.score);
       const bar = (gu, en, val) => `<div class="hm"><span>${b(X(gu, en))}</span><div class="meter"><i style="transform:scaleX(${clamp(val, .04, 1).toFixed(3)})"></i></div></div>`;
       return ph.head(v.gu, v.en)
-        + `<div class="hero"><small>${b(X('રાજા મોટર્સ', 'Raja Motors'))}</small><b>${money(base)}</b><p>${stockHp(id)} hp · ${topKmh(id)} km/h · SGI ${money(40 + Math.round(v.topSpeed))}/mo</p>${bar('પાવર', 'Power', stockHp(id) / 900)}${bar('ઝડપ', 'Top speed', topKmh(id) / 360)}</div>`
+        + `<div class="hero"><small>${b(X('રાજા મોટર્સ', 'Raja Motors'))}${v.yr ? ' · ' + v.yr : ''}</small><b>${money(base)}</b><p>${stockHp(id)} hp · ${topKmh(id)} km/h · SGI ${money(40 + Math.round(v.topSpeed))}/mo</p>${bar('પાવર', 'Power', stockHp(id) / 900)}${bar('ઝડપ', 'Top speed', topKmh(id) / 360)}</div>`
         + ph.btn('અવાજ સાંભળો', 'Rev engine', `shrev:${id}`, { k: 'cta alt' })
         + `<h4>${b(X('રંગ પસંદ કરો', 'Paint colour'))}</h4><div class="tsw">${PAINTS.map(([c, gu, en]) => `<button class="${col === c ? 'on' : ''}" data-a="shcol:${id}:${c}"><i style="background:${c}"></i><span>${b(X(gu, en))}</span></button>`).join('')}</div>`
         + (!owned && tradable.length ? `<h4>${b(X('જૂની ગાડી ટ્રેડ-ઇન (૫૫%)', 'Trade-in (55%)'))}</h4><div class="chips"><button class="${!tid ? 'on' : ''}" data-a="shtrade:${id}:none">${b(X('નહીં', 'None'))}</button>${tradable.map(k => `<button class="${tid === k ? 'on' : ''}" data-a="shtrade:${id}:${k}">${b(VEHICLES[k])} (−${money(this.tradeValue(k))})</button>`).join('')}</div>` : '')

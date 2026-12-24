@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LEAN } from './lean.js';
 import { SZ } from './season.js';
 import { CABS } from './carmodels.js';
-import { cabinOf, cabin, cabinNight, fitCabin, instruments, navScreen } from './cabins.js';
+import { cabinOf, cabin, cabinNight, fitCabin, instruments, navScreen, AMBIENT_PRESETS } from './cabins.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
@@ -274,11 +274,13 @@ export class Cockpit {
   _drv(car) { const K = this._cab(car), d = car.spec.driver; return K ? { x: K.eye[0], y: K.eye[1] - .74, z: K.eye[2] - .12 } : d; }
   // the front of the real bodywork, from the windscreen base forward
   _bonnet(car, z0) {
-    const out = [], v = new THREE.Vector3(), w = new THREE.Vector3(), u = new THREE.Vector3();
+    const f90 = car.v.real?.name === 'f90', out = [], v = new THREE.Vector3(), w = new THREE.Vector3(), u = new THREE.Vector3();
     for (const o of car.v.real.root.children) {
-      if (!o.isMesh || o.material?.transparent || !o.geometry.index) continue; const g = o.geometry, P = g.attributes.position, I = g.index, keep = [];
+      if (!o.isMesh || o.material?.transparent || !o.geometry.index) continue; const g = o.geometry, P = g.attributes.position, I = g.index, keep = [], isC = f90 && o.material?.name === 'tex_carbon';
       // only the skin of the bonnet: grille slats, wiper stalks and engine-bay edges would stick up over the dashboard as loose splinters
-      for (let i = 0; i < I.count; i += 3) { const a = I.getX(i), b = I.getX(i + 1), c = I.getX(i + 2); v.fromBufferAttribute(P, a); let z = v.z, y = v.y; w.fromBufferAttribute(P, b); z += w.z; y += w.y; w.sub(v); u.fromBufferAttribute(P, c); z += u.z; y += u.y; u.sub(v); if (z / 3 > z0 && y > 1.65 && o.userData.k === 'paint') { w.cross(u); if (Math.abs(w.y) > .55 * w.length()) keep.push(a, b, c); } }
+      if (!f90 && o.userData.k !== 'paint') continue;
+      if (f90 && o.userData.k !== 'paint' && !isC) continue;
+      for (let i = 0; i < I.count; i += 3) { const a = I.getX(i), b = I.getX(i + 1), c = I.getX(i + 2); v.fromBufferAttribute(P, a); let x = v.x, z = v.z, y = v.y; w.fromBufferAttribute(P, b); x += w.x; z += w.z; y += w.y; w.sub(v); u.fromBufferAttribute(P, c); x += u.x; z += u.z; y += u.y; u.sub(v); if (f90 ? (z / 3 > z0 && y / 3 > .72 && y / 3 < 1.06 && Math.abs(x / 3) < .92) : (z / 3 > z0 && y > 1.65)) { w.cross(u); if (f90 ? (Math.abs(w.y) > .62 * w.length()) : (Math.abs(w.y) > .55 * w.length())) keep.push(a, b, c); } }
       if (!keep.length) continue; const n = new THREE.BufferGeometry(); for (const k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setIndex(keep); const m = new THREE.Mesh(n, o.material); m.userData.shared = 1; m.receiveShadow = true; out.push(m);
     }
     return out.length ? out : null;
@@ -301,9 +303,22 @@ export class Cockpit {
     // rain and frost on the glass, wipers that show up only when it is wet
     const a = [K.cowl[0], Math.max(K.cowl[1], zc - .1)], b = [Math.max(K.top[0] - .03, eye[1] + .24), K.top[1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]), tilt = Math.atan2(b[1] - a[1], b[0] - a[0]), sheet = frost => { const tex = glassSheet(frost), m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }); own.push(tex); mesh(new THREE.PlaneGeometry((K.hw + K.rw) * .92, len), m, 0, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, tilt); return m; };
     const glassRain = sheet(false), glassFrost = sheet(true), wipers = []; for (const sx of [.1, -1]) { const pv = new THREE.Group(); pv.position.set(sx * -K.hw * .62, a[0] - .02, a[1] + .03); pv.rotation.set(tilt, 0, 1.42); const arm = new THREE.Mesh(new THREE.BoxGeometry(.01, len * .5, .008), dark), bl = new THREE.Mesh(new THREE.BoxGeometry(.014, len * .62, .012), dark); arm.position.y = len * .25; bl.position.set(0, len * .5, .01); pv.add(arm, bl); pv.visible = false; group.add(pv); wipers.push({ pv, sx: 1, both: 1 }); }
+    const ambLights = [];
+    if (F.amb?.length || F.amb2?.length) {
+      const a0 = new THREE.PointLight(AMBIENT_PRESETS[0][0], .08, 1.9, 1.6), a1 = new THREE.PointLight(AMBIENT_PRESETS[0][1], .08, 1.9, 1.6);
+      a0.position.set(eye[0] - .30, eye[1] - .02, eye[2] + .28); a1.position.set(eye[0] - .26, eye[1] - .24, eye[2] + .16);
+      group.add(a0, a1); ambLights.push(a0, a1); own.push(...(F.amb || []), ...(F.amb2 || []));
+    }
     car.v.group.add(group); this._hide(car); this._intKind = 'cab';
-    this._int = { group, wipers, glassRain, glassFrost, screenMats, clusterTex: tx.cluster, centreTex: tx.map, laptopTex, style: { kind: 'real' }, kind: 'cab', id: car.id, real: kind, up, seat, wheel: F.wheel, lit: F.lit, own, n: 0 };
+    this._int = { group, wipers, glassRain, glassFrost, screenMats, clusterTex: tx.cluster, centreTex: tx.map, laptopTex, style: { kind: 'real' }, kind: 'cab', id: car.id, real: kind, up, seat, wheel: F.wheel, lit: F.lit, amb: F.amb, amb2: F.amb2, ambLights, own, n: 0 };
     this._car = car; this._dist = 0; this._scrT = 0; this._mirT = 0; if (laptopTex) paintLaptop(laptopTex.image.getContext('2d'), 320, 200, this._state(car)); this._drawScreens(car); this._drawScreens(car);
+  }
+  setAmbient(idx = 0) {
+    const it = this._int, p = AMBIENT_PRESETS[idx % AMBIENT_PRESETS.length]; if (!it || !p) return;
+    for (const m of it.amb || []) { m.color.set(p[0]); m.emissive.set(p[0]); }
+    for (const m of it.amb2 || []) { m.color.set(p[1]); m.emissive.set(p[1]); }
+    if (it.ambLights?.[0]) it.ambLights[0].color.set(p[0]);
+    if (it.ambLights?.[1]) it.ambLights[1].color.set(p[1]);
   }
   // How far to raise the eye so the road shows over the wheel and the dashboard, without putting the head in the roof
   _seat(t, w, h) {
@@ -600,7 +615,11 @@ export class Cockpit {
     }
     if (it.real) cabinNight(st.night);
     const glow = it.real ? 1.9 - st.night * 1.15 : .45 + st.night * 1.15;
-    for (const m of it.screenMats) m.emissiveIntensity = glow; for (const m of it.lit || []) m.emissiveIntensity = .7 - st.night * .25;
+    for (const m of it.screenMats) m.emissiveIntensity = glow;
+    for (const m of it.lit || []) m.emissiveIntensity = it.real === 'bmwm' ? (.65 + st.night * .95) : (.7 - st.night * .25);
+    const aGlow = .9 + st.night * 2.5, lGlow = .06 + st.night * .52;
+    for (const m of [...(it.amb || []), ...(it.amb2 || [])]) m.emissiveIntensity = aGlow;
+    for (const l of it.ambLights || []) l.intensity = lGlow;
     if (it.glassRain) it.glassRain.opacity = clamp(st.rain * .8);
     if (it.glassFrost) it.glassFrost.opacity = clamp(st.snow * clamp((3 - st.temp) / 10, 0, 1) * .9);
     if (this._staticMirror && !this._rt) { const c = this._staticMirror.canvas; this._mirT -= 1; if (this._mirT <= 0) { this._mirT = 90; paintMirrorStatic(c.getContext('2d'), c.width, c.height, st); this._staticMirror.tex.needsUpdate = true; } }

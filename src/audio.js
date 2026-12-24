@@ -133,12 +133,12 @@ function buildMaster(ctx, outGain = 0.85) {
   const shaper = ctx.createWaveShaper();
   shaper.curve = softCurve(1.35, 0.95); shaper.oversample = '2x';
   const out = gn(ctx, outGain);
-  // Everything but speech goes through `bed`, so the whole city can step back while somebody talks.
-  const world = gn(ctx, 1), cab = bq(ctx, 'lowpass', 20000, 0.5), bed = gn(ctx, 1), fx = gn(ctx, 1), voice = gn(ctx, 1), clear = bq(ctx, 'highpass', 110, 0.7), vc = ctx.createDynamicsCompressor();
+  // Everything but speech goes through `bed`; exterior-only city sounds go through `ext` so getting in a vehicle isolates them.
+  const world = gn(ctx, 1), ext = gn(ctx, 1), cab = bq(ctx, 'lowpass', 20000, 0.5), bed = gn(ctx, 1), fx = gn(ctx, 1), voice = gn(ctx, 1), clear = bq(ctx, 'highpass', 110, 0.7), vc = ctx.createDynamicsCompressor();
   vc.threshold.value = -20; vc.ratio.value = 3; vc.attack.value = 0.005; vc.release.value = 0.15;
-  world.connect(cab); cab.connect(fx); fx.connect(bed); bed.connect(input); voice.connect(clear); clear.connect(vc); vc.connect(out);
+  ext.connect(world); world.connect(cab); cab.connect(fx); fx.connect(bed); bed.connect(input); voice.connect(clear); clear.connect(vc); vc.connect(out);
   input.connect(comp); comp.connect(lim); lim.connect(shaper); shaper.connect(out);
-  return { input: world, cab, fx, bed, voice, comp, lim, shaper, out };
+  return { input: world, ext, cab, fx, bed, voice, comp, lim, shaper, out };
 }
 
 /* ------------------------------------------------------------- percussion */
@@ -565,7 +565,22 @@ function scheduleHorn(kit, out, t, id, dur, seed = 0, dop = null) {
 
 /* -------------------------------------------------------------------- sfx */
 
-function scheduleSfx(kit, out, t, name) {
+// Lazy-loaded real crash sprite (6 impacts) and real skid loops (asphalt, gravel, snow)
+const CRASH_SLICES = [[0, .65], [.75, .60], [1.45, .65], [2.20, .85], [3.15, .95], [4.20, 1.35]];
+let crashBuf = null, crashWait = 0;
+function loadCrashes(ctx) {
+  if (crashBuf || crashWait) return; crashWait = 1;
+  fetch('engine/crashes.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => ctx.decodeAudioData(b)).then(b => { crashBuf = b; }).catch(() => { crashWait = -1; });
+}
+const skidBufs = {}, skidWait = {};
+function loadSkid(ctx, kind) {
+  if (skidBufs[kind] || skidWait[kind]) return skidBufs[kind] || null;
+  skidWait[kind] = 1;
+  fetch(`engine/skid_${kind}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => ctx.decodeAudioData(b)).then(b => { skidBufs[kind] = b; }).catch(() => { skidWait[kind] = -1; });
+  return null;
+}
+
+function scheduleSfx(kit, out, t, name, intensity) {
   const { ctx } = kit, v = V();
   const noise = (type, f, q, peak, attack, dec, rate = 1) => {
     const ns = reg(v, noiseSrc(kit));
@@ -644,15 +659,33 @@ function scheduleSfx(kit, out, t, name) {
       break;
     }
     case 'crash': {
-      tone('sine', 105, 38, 0.52, 0.004, 0.3, 0.22);
-      noise('bandpass', 760, 0.5, 0.48, 0.003, 0.3);
-      noise('highpass', 3600, 0.7, 0.2, 0.002, 0.11);
-      const w = V();
-      // second crunch slightly later
-      const ns = reg(w, noiseSrc(kit)), bp = reg(w, bq(ctx, 'bandpass', 1500, 0.8)), g = reg(w, gn(ctx, 0));
-      perc(g.gain, t + 0.07, 0.22, 0.004, 0.16);
-      ns.connect(bp); bp.connect(g); g.connect(out); src(w, ns, t + 0.07, t + 0.26, kit.rand() * 1.5);
-      mergeVoice(v, w);
+      // 6 distinct layered impacts chosen by speed/intensity, never the same twice, with deep body thump
+      const k = clamp(num(intensity, .35 + kit.rand() * .65), .08, 1);
+      const bucket = clamp(Math.floor(k * 5.99), 0, 5), pick = clamp(bucket + (kit.rand() < .35 ? (kit.rand() < .5 ? -1 : 1) : 0), 0, 5);
+      // Always layer a deep body thump so collisions feel weighty
+      tone('sine', 78 + k * 42 + kit.rand() * 14, 28 + kit.rand() * 10, .38 + .42 * k, .003, .18 + .2 * k, .14 + .12 * k);
+      if (crashBuf) {
+        const [off, dur] = CRASH_SLICES[pick], bs = reg(v, ctx.createBufferSource()), g = reg(v, gn(ctx, 0));
+        bs.buffer = crashBuf; bs.playbackRate.value = .9 + kit.rand() * .2;
+        const lv = .48 + .52 * k;
+        g.gain.setValueAtTime(lv, t); g.gain.setValueAtTime(lv, t + Math.max(.05, dur - .08)); g.gain.exponentialRampToValueAtTime(.0002, t + dur);
+        bs.connect(g); g.connect(out);
+        v.sources.push(bs); if (t + dur > v.lastEnd) { v.lastEnd = t + dur; v.lastSrc = bs; } if (t + dur > v.end) v.end = t + dur;
+        bs.start(t, Math.min(off, Math.max(0, crashBuf.duration - .1)), Math.min(dur, Math.max(.05, crashBuf.duration - off)));
+      } else {
+        // Multi-tier procedural fallback: light scrape -> plastic crack -> bumper thud -> hard metal crunch + glass
+        if (pick <= 1) {
+          noise('bandpass', 1800 + kit.rand() * 1400, 1.4, .18 + k * .15, .002, .12 + kit.rand() * .1);
+          noise('highpass', 3200, .9, .1 + k * .1, .001, .04);
+        } else {
+          noise('bandpass', 520 + kit.rand() * 520, .55, .36 + k * .32, .002, .22 + k * .18);
+          noise('bandpass', 1300 + kit.rand() * 800, 1.1, .2 + k * .22, .004, .18 + k * .16);
+          if (pick >= 4) for (let i = 0; i < 3; i++) {
+            const w = V(), at = t + .04 + i * (.04 + kit.rand() * .07), ns = reg(w, noiseSrc(kit)), hp = reg(w, bq(ctx, 'highpass', 3600 + kit.rand() * 2400, 1.2)), g = reg(w, gn(ctx, 0));
+            perc(g.gain, at, .14 + kit.rand() * .12, .001, .04 + kit.rand() * .08); ns.connect(hp); hp.connect(g); g.connect(out); src(w, ns, at, at + .18, kit.rand() * 1.5); mergeVoice(v, w);
+          }
+        }
+      }
       break;
     }
     case 'punch': {
@@ -833,8 +866,9 @@ const ENGINE_SPEC = {
   bus: { f0: 15, f1: 50, t1: 'sawtooth', t2: 'square', r2: 0.5, ftype: 'lowpass', cut: 540, q: 1.25, noise: 0.72, gain: 1.05 },
 };
 export const ENGINE_ALIASES = {
-  hatch: 'car', sedan: 'car', suv: 'car', tempo: 'car', police: 'car', plow: 'truck',
+  hatch: 'car', sedan: 'car', suv: 'car', tempo: 'truck', police: 'car', plow: 'truck', diesel: 'truck',
   chakdo: 'bike', citybus: 'bus', auto: 'rickshaw', rick: 'rickshaw', motorcycle: 'bike', cycle: 'bike',
+  accord: 'car', explorer: 'car', f150: 'car', nano: 'car', bullet: 'bike', m3: 'car',
 };
 export function normalizeEngineId(id) {
   if (ENGINE_SPEC[id]) return id;
@@ -1210,6 +1244,16 @@ export class GameAudio {
     if (this.ready && this._engines.size) {
       for (const h of this._engines) if (h instanceof Exhaust) { if (h.buf) h.apply(); } else if (h._nodes) this._applyEngine(h);
     }
+    // Fade exterior sounds back in smoothly once the player leaves a vehicle
+    if (this.ready && this.master?.ext) {
+      const now = this.ctx.currentTime, inCar = now < (this._inCarUntil || 0);
+      if (inCar !== !!this._inCar) {
+        this._inCar = inCar;
+        this.master.ext.gain.cancelScheduledValues(now);
+        this.master.ext.gain.setTargetAtTime(inCar ? 0 : 1, now, inCar ? .09 : .18);
+        this._applyAmbience(inCar ? .1 : .25);
+      }
+    }
   }
 
   /* ------------------------------------------------------------ positioning */
@@ -1262,7 +1306,7 @@ export class GameAudio {
       if (!own && sp.dist < 60 && busy.length >= 2) return;
       const bus = gn(ctx, sp.gain), lp = bq(ctx, 'lowpass', airCutoff(sp.dist), 0.6), pan = ctx.createStereoPanner(), extra = [bus, lp, pan];
       pan.pan.value = sp.pan;
-      bus.connect(lp); lp.connect(pan); pan.connect(this.master.input);
+      bus.connect(lp); lp.connect(pan); pan.connect(own ? this.master.input : this.master.ext);
       const seed = num(o.seed, 0), P = hornPlan(id, seed, dur);
       if (o.held && P.held) return this._heldHorn(P, bus, extra);
       // tall buildings downtown throw the sound back
@@ -1299,7 +1343,7 @@ export class GameAudio {
   trainHorn(pos = {}) {
     if (!this.ready || this.ctx.currentTime < (this._trainUntil || 0)) return;
     const sp = this._far(pos.x, pos.z, 90, 900); if (sp.gain <= 0) return;
-    const ctx = this.ctx, now = ctx.currentTime + .02, v = V(), [bus, lp, pan] = this._chain(gn(ctx, sp.gain), bq(ctx, 'lowpass', airCutoff(sp.dist / 4), .6), ctx.createStereoPanner(), this.master.input);
+    const ctx = this.ctx, now = ctx.currentTime + .02, v = V(), [bus, lp, pan] = this._chain(gn(ctx, sp.gain), bq(ctx, 'lowpass', airCutoff(sp.dist / 4), .6), ctx.createStereoPanner(), this.master.ext);
     pan.pan.value = sp.pan;
     for (const [at, len] of TRAIN_PATTERN) hornReed(ctx, v, bus, now + at, len, TRAIN_CHORD.map((f, i) => ({ f, type: 'sawtooth', gain: .28, det: (i - 2) * 3 })), { drive: 2, bp: 850, q: .4, hp: 200, peak: .5, attack: .09, release: .18 });
     v.nodes.push(bus, lp, pan); this._trainUntil = v.end; this._armVoice(v);
@@ -1313,7 +1357,7 @@ export class GameAudio {
       let best = null, bg = 0; for (const [key, b] of B) { if (performance.now() > b.until) { B.delete(key); continue; } const sp = this._far(b.x, b.z, 30, 250); if (sp.gain > bg) { bg = sp.gain; best = sp; } }
       if (!B.size) { clearInterval(this._bellTimer); this._bellTimer = 0; return; }
       if (!best || !this.ready) return;
-      const ctx = this.ctx, t = ctx.currentTime + .01, v = V(), [bus, pan] = this._chain(gn(ctx, best.gain), ctx.createStereoPanner(), this.master.input); pan.pan.value = best.pan;
+      const ctx = this.ctx, t = ctx.currentTime + .01, v = V(), [bus, pan] = this._chain(gn(ctx, best.gain), ctx.createStereoPanner(), this.master.ext); pan.pan.value = best.pan;
       for (const [f, peak, dec] of [[1046, .2, .34], [1580, .1, .22], [2240, .07, .16]]) { const o = reg(v, osc(ctx, 'sine', f)), g = reg(v, gn(ctx, 0)); perc(g.gain, t, peak, .003, dec); o.connect(g); g.connect(bus); src(v, o, t, t + dec + .03); }
       v.nodes.push(bus, pan); this._armVoice(v);
     }, 420);
@@ -1348,6 +1392,7 @@ export class GameAudio {
     if (!this.ready) return;
     const ctx = this.ctx, now = ctx.currentTime, v = Math.min(1, Math.abs(speed) / 25), sp = this._far(pos.x, pos.z, 25, 350);
     const b = this._run ||= this._sustain(({ noise }) => ({ low: noise(this._brown, 'lowpass', 220, .8), hiss: noise(this._noise, 'bandpass', 2400, .7) }));
+    if (!b._ext && this.master?.ext) { b._ext = 1; b.pan.disconnect(); b.pan.connect(this.master.ext); }
     b.pan.pan.setTargetAtTime(sp.pan, now, .1);
     for (const [p, to] of [[b.out.gain, sp.gain * v], [b.extra.low.g, .9], [b.extra.hiss.g, .05]]) { p.cancelScheduledValues(now); p.setTargetAtTime(to, now, .15); }
     b.out.gain.setTargetAtTime(0, now + .7, .3);
@@ -1357,18 +1402,65 @@ export class GameAudio {
   // inside a closed car the street is muffled; 0 is out in the open
   setCabin(k) { k = clamp(num(k, 0), 0, 1); if (!this.ready || k === this._cabin) return; this._cabin = k; this.master.cab.frequency.setTargetAtTime(20000 * Math.pow(1400 / 20000, k), this.ctx.currentTime, .12); }
 
-  // the player's own car: tyres by surface, wind, brakes, indicator. Call each frame; silence follows when you stop.
+  // the player's own car: smooth surface-aware real skid loops, deep natural air rush & tyre roar, brakes, indicator.
   drive(s = {}) {
     if (!this.ready) return;
     const ctx = this.ctx, now = ctx.currentTime;
-    const b = this._drv ||= this._sustain(({ noise, tone }) => ({ tyre: noise(this._noise, 'bandpass', 650, .6), wind: noise(this._brown, 'lowpass', 600, .5), squeal: tone('sine', 2350) }));
-    const v = Math.abs(num(s.speed, 0)), k = Math.min(1, v / 35), wet = s.surface === 'water' || s.wet > .2, snow = !wet && (s.snow ?? SZ.sno.value) > .4;
-    const set = (p, to) => { p.cancelScheduledValues(now); p.setTargetAtTime(to, now, .08); p.setTargetAtTime(0, now + .35, .15); };
+    this._inCarUntil = now + .35;
+    if (!this._inCar && this.master?.ext) {
+      this._inCar = true;
+      this.master.ext.gain.cancelScheduledValues(now);
+      this.master.ext.gain.setTargetAtTime(0, now, .09);
+      this._applyAmbience(.1);
+    }
+    loadCrashes(ctx);
+    const v = Math.abs(num(s.speed, 0)); this._drvSpeed = v;
+    const slip = Math.max(0, num(s.slip, 0));
+    const sf = String(s.surface || 'road');
+    const wet = sf === 'water' || num(s.wet, 0) > .2;
+    const snow = !wet && (sf === 'snow' || sf === 'ice' || (s.snow ?? SZ.sno.value) > .4);
+    const gravel = !wet && !snow && /grass|dirt|gravel|park|sand/.test(sf);
+    const skidKind = snow ? 'snow' : gravel ? 'gravel' : 'asphalt';
+    const b = this._drv ||= this._sustain(({ noise }) => ({
+      tyre: noise(this._brown, 'bandpass', 240, .65),
+      tyreHi: noise(this._noise, 'bandpass', 920, .55),
+      wind: noise(this._brown, 'lowpass', 280, .5),
+      windAir: noise(this._noise, 'bandpass', 480, .55),
+      skidFb: noise(this._noise, 'bandpass', 1450, 2.2),
+    }));
+    // Soft, deep, natural tyre roar + air rush growing gently from ~90 km/h (25 m/s) upward; never covers the engine
+    const k = clamp(v / 70, 0, 1);
+    const hi = clamp((v - 22) / 48, 0, 1); // starts building gently near ~80-90 km/h
+    const set = (p, to, tau = .09) => { p.cancelScheduledValues(now); p.setTargetAtTime(to, now, tau); p.setTargetAtTime(0, now + .35, .14); };
     b.out.gain.cancelScheduledValues(now); b.out.gain.setValueAtTime(1, now);
-    b.extra.tyre.f.setTargetAtTime(wet ? 2800 : snow ? 1150 : 420 + 500 * k, now, .1);
-    set(b.extra.tyre.g, Math.min(1, v / 14) * (.02 + .07 * k) * (wet ? 1.5 : snow ? .7 + Math.random() * 1.1 : 1));
-    b.extra.wind.f.setTargetAtTime(350 + 1500 * k, now, .1); set(b.extra.wind.g, k * k * .4);
-    set(b.extra.squeal.g, s.brake && v > 1.5 && v < 9 && !wet && !snow ? .006 : 0);
+    b.extra.tyre.f.setTargetAtTime(wet ? 480 : snow ? 320 : 150 + 210 * k, now, .12);
+    set(b.extra.tyre.g, clamp(v / 22, 0, 1) * (.022 + .065 * hi) * (wet ? 1.35 : gravel ? 1.25 : 1));
+    b.extra.tyreHi.f.setTargetAtTime(wet ? 1850 : snow ? 1050 : 650 + 500 * k, now, .12);
+    set(b.extra.tyreHi.g, clamp(v / 24, 0, 1) * (wet ? .032 : snow ? .024 : gravel ? .02 : .008 * hi));
+    b.extra.wind.f.setTargetAtTime(170 + 340 * hi + 120 * k, now, .15);
+    set(b.extra.wind.g, hi * hi * .14 + k * .018);
+    b.extra.windAir.f.setTargetAtTime(340 + 520 * hi, now, .15);
+    set(b.extra.windAir.g, hi * hi * .038);
+    // Real continuous drift/skid loop chosen by surface (asphalt / gravel / snow)
+    const skAmt = clamp((slip - 1.35) / 5.5, 0, 1) * clamp((v - 2.2) / 6, 0, 1) + (s.brake && v > 4 && !wet ? .28 * clamp(v / 14, 0, 1) : 0);
+    const skVol = clamp(skAmt, 0, 1) * (wet ? .35 : snow ? .55 : gravel ? .65 : 1);
+    const skBuf = loadSkid(ctx, skidKind);
+    const skm = this._skid ||= { cur: null, src: {}, g: {} };
+    for (const kind of ['asphalt', 'gravel', 'snow']) {
+      if (skidBufs[kind] && !skm.src[kind]) {
+        const ss = ctx.createBufferSource(), sg = gn(ctx, 0), sf2 = bq(ctx, 'lowpass', kind === 'asphalt' ? 4200 : 2800, .6);
+        ss.buffer = skidBufs[kind]; ss.loop = true; ss.connect(sf2); sf2.connect(sg); sg.connect(b.out); ss.start(now, Math.random() * Math.max(.1, skidBufs[kind].duration));
+        skm.src[kind] = ss; skm.g[kind] = sg;
+      }
+      if (skm.g[kind]) {
+        const on = kind === skidKind ? skVol * (kind === 'asphalt' ? .26 : .30) : 0;
+        set(skm.g[kind].gain, on, .065);
+        skm.src[kind].playbackRate.setTargetAtTime(clamp(.78 + k * .48 + slip * .03, .7, 1.45), now, .08);
+      }
+    }
+    // Filtered fallback noise only until the real skid recording finishes loading
+    b.extra.skidFb.f.setTargetAtTime(snow ? 850 + k * 450 : gravel ? 1200 + k * 700 : 1250 + slip * 80, now, .08);
+    set(b.extra.skidFb.g, skBuf ? 0 : skVol * .09, .06);
     if (s.ind && now >= (this._tick || 0)) { this._tick = now + .38; this.sfx('tick'); }
     if (s.bump && now >= (this._bumpT || 0)) { this._bumpT = now + .25; this.sfx('thump'); }
   }
@@ -1388,7 +1480,7 @@ export class GameAudio {
       const bus = gn(ctx, sp.gain), pan = ctx.createStereoPanner();
       pan.pan.value = sp.pan;
       bus.connect(pan); pan.connect(this.master.input);
-      const voice = scheduleSfx(this._kit, bus, now, name);
+      const voice = scheduleSfx(this._kit, bus, now, name, o.intensity ?? o.v ?? (name === 'crash' && sp.dist < 5 ? clamp((this._drvSpeed || 5) / 22, .18, 1) : undefined));
       voice.nodes.push(bus, pan);
       if (voice.sources.length) this._armVoice(voice);
       else { bus.disconnect(); pan.disconnect(); }
@@ -1438,8 +1530,11 @@ export class GameAudio {
 
   /* ------------------------------------------------------------------ engines */
 
-  engine(id) {
-    if (SOUNDS.includes(id)) { const e = new Exhaust(this, id, this.engine('car')); this._engines.add(e); const stop = e.stop.bind(e); e.stop = () => { this._engines.delete(e); stop(); }; return e; }
+  engine(id, noLoop = false) {
+    if (!noLoop && SOUNDS.includes(id)) {
+      const fb = /truck|bus|tempo|plow/.test(id) ? 'truck' : /rickshaw/.test(id) ? 'rickshaw' : /scooter/.test(id) ? 'scooter' : /bullet|chakdo|bike/.test(id) ? 'bike' : 'car';
+      const e = new Exhaust(this, id, this.engine(fb, true)); this._engines.add(e); const stop = e.stop.bind(e); e.stop = () => { this._engines.delete(e); stop(); }; return e;
+    }
     const key = normalizeEngineId(id);
     const spec = ENGINE_SPEC[key];
     const self = this;
@@ -1449,7 +1544,7 @@ export class GameAudio {
       _p: { rpm: 0.12, throttle: 0, x: this._listener.x, z: this._listener.z },
       _nodes: null,
       _stopped: false,
-      mod(o) { h._mod = { ...h._mod, ...o }; },
+      mod(o) { h._mod = { ...h._mod, ...o }; if (h._nodes?.p && o?.own !== undefined) { try { h._nodes.p.disconnect(); h._nodes.p.connect(h._mod.own ? self.master.input : self.master.ext); } catch (_) {} } },
       crack() {},
       set(p) {
         if (h._stopped) return;
@@ -1488,7 +1583,7 @@ export class GameAudio {
       const ns = ctx.createBufferSource(); ns.buffer = nb; ns.loop = true;
       const flt = bq(ctx, spec.ftype, spec.cut, spec.q);
       const g = gn(ctx, 0), p = ctx.createStereoPanner();
-      o1.connect(flt); o2.connect(flt); ns.connect(flt); flt.connect(g); g.connect(p); p.connect(this.master.input);
+      o1.connect(flt); o2.connect(flt); ns.connect(flt); flt.connect(g); g.connect(p); p.connect(h._mod?.own ? this.master.input : this.master.ext);
       const ind = bq(ctx, 'bandpass', 1200, 1.6), gi = gn(ctx, 0); ns.connect(ind); ind.connect(gi); gi.connect(p);
       const now = ctx.currentTime;
       o1.start(now); o2.start(now); ns.start(now, Math.random() * 1.0);
@@ -1548,11 +1643,12 @@ export class GameAudio {
     this.setCabin(this._amb.indoor < 1 ? this._amb.indoor : 0);
     this._applyAmbience(0.3);
     const a = this._amb;
-    if (this.ready && SZ.sno.value < .2 && !a.indoor && a.rain < .2 && Math.random() < .14) this._chirp();
+    if (this.ready && !this._inCar && SZ.sno.value < .2 && !a.indoor && a.rain < .2 && Math.random() < .14) this._chirp();
   }
 
   _chirp() {
-    const ctx = this.ctx, v = V(), pan = ctx.createStereoPanner(); pan.pan.value = Math.random() * 1.6 - .8; pan.connect(this.master.input); v.nodes.push(pan);
+    if (this._inCar) return;
+    const ctx = this.ctx, v = V(), pan = ctx.createStereoPanner(); pan.pan.value = Math.random() * 1.6 - .8; pan.connect(this.master.ext); v.nodes.push(pan);
     const f = 2600 + Math.random() * 2000, n = 2 + Math.floor(Math.random() * 4);
     for (let i = 0; i < n; i++) { const t = ctx.currentTime + .02 + i * (.09 + Math.random() * .05), o = reg(v, osc(ctx, 'sine', f)), g = reg(v, gn(ctx, 0)); o.frequency.setValueAtTime(f * (.85 + Math.random() * .2), t); o.frequency.exponentialRampToValueAtTime(f * (1.05 + Math.random() * .3), t + .06); perc(g.gain, t, .016, .012, .06); o.connect(g); g.connect(pan); src(v, o, t, t + .09); }
     this._armVoice(v);
@@ -1561,8 +1657,8 @@ export class GameAudio {
   // 12 persistent nodes: wind (noise + bandpass + gain + LFO + 2 depths),
   // traffic rumble (noise + lowpass + gain), snow hiss (noise + highpass + gain).
   _buildAmbience() {
-    const ctx = this.ctx, inp = this.master.input;
-    const send = (src, filter, gain) => { src.connect(filter); filter.connect(gain); gain.connect(inp); };
+    const ctx = this.ctx, inp = this.master.ext;
+    const send = (src, filter, gain, to = inp) => { src.connect(filter); filter.connect(gain); gain.connect(to); };
     const windSrc = ctx.createBufferSource(); windSrc.buffer = this._noise; windSrc.loop = true;
     const bp = bq(ctx, 'bandpass', 420, 0.85), gW = gn(ctx, 0);
     send(windSrc, bp, gW);
@@ -1575,7 +1671,7 @@ export class GameAudio {
     const hp = bq(ctx, 'highpass', 4200, 0.8), gS = gn(ctx, 0);
     send(snSrc, hp, gS);
     const t0 = ctx.currentTime;
-    const roof = bq(ctx, 'bandpass', 750, 1.1), gR = gn(ctx, 0); send(snSrc, roof, gR);
+    const roof = bq(ctx, 'bandpass', 620, 1.0), gR = gn(ctx, 0); send(snSrc, roof, gR, this.master.input);
     const crowd = bq(ctx, 'bandpass', 480, 1.4), gC = gn(ctx, 0), murmur = osc(ctx, 'sine', 3.1), dC = gn(ctx, 0); send(trSrc, crowd, gC); murmur.connect(dC); dC.connect(gC.gain);
     windSrc.start(t0); lfo.start(t0); trSrc.start(t0); snSrc.start(t0, 0.4); murmur.start(t0);
     this._ambNodes = { windSrc, trSrc, snSrc, lfo, gW, gT, gS, bp, lp, hp, dAmp, dFreq, gR, gC, dC };
@@ -1586,8 +1682,8 @@ export class GameAudio {
     const n = this._ambNodes;
     if (!this.ready || !n) return;
     try {
-      const a = this._amb, now = this.ctx.currentTime, damp = 1 - 0.8 * a.indoor;
-      const winter = SZ.sno.value, wind = a.wind * damp * (1 + .35 * winter), traffic = a.traffic * damp * damp, snow = a.snow * (1 - 0.7 * a.indoor);
+      const a = this._amb, now = this.ctx.currentTime, inCar = !!this._inCar, damp = inCar ? 0 : 1 - 0.8 * a.indoor;
+      const winter = SZ.sno.value, wind = a.wind * damp * (1 + .35 * winter), traffic = a.traffic * damp * damp, snow = inCar ? 0 : a.snow * (1 - 0.7 * a.indoor);
       const st = (p, v) => p.setTargetAtTime(v, now, tau);
       st(n.gW.gain, wind * 0.2);
       st(n.dAmp.gain, wind * 0.13);
@@ -1595,11 +1691,11 @@ export class GameAudio {
       st(n.bp.frequency, 340 + wind * 190 + (1 - a.indoor) * 40);
       st(n.gT.gain, traffic * 0.24);
       st(n.lp.frequency, 150 + traffic * 110 - a.indoor * 60);
-      const rain = (a.rain || 0) * (1 - 0.6 * a.indoor);
+      const rain = inCar ? 0 : (a.rain || 0) * (1 - 0.6 * a.indoor);
       st(n.gS.gain, Math.max(snow * 0.035, rain * 0.13));
       st(n.hp.frequency, rain > 0.05 ? 1500 - a.indoor * 500 : 4200);
-      st(n.gR.gain, a.indoor > 0 ? (a.rain || 0) * 0.16 : 0);
-      const shop = a.indoor >= 1 ? 1 : 0; st(n.gC.gain, shop * 0.12); st(n.dC.gain, shop * 0.06);
+      st(n.gR.gain, inCar ? (a.rain || 0) * 0.045 : a.indoor > 0 ? (a.rain || 0) * 0.16 : 0);
+      const shop = !inCar && a.indoor >= 1 ? 1 : 0; st(n.gC.gain, shop * 0.12); st(n.dC.gain, shop * 0.06);
     } catch (_) {}
   }
 
@@ -1859,6 +1955,7 @@ export class GameAudio {
       if (this._siren) this._sirenStop();
       for (const e of [...this._voices]) { try { e.cleanup(); } catch (_) {} }
       clearInterval(this._bellTimer); this._bellTimer = 0; this._run?.stop(); this._drv?.stop(); this._run = this._drv = null;
+      if (this._skid) { for (const s of Object.values(this._skid.src)) { try { s.stop(); s.disconnect(); } catch (_) {} } for (const g of Object.values(this._skid.g)) { try { g.disconnect(); } catch (_) {} } this._skid = null; }
       const ctx = this.ctx;
       this._unlocked = false;
       this.ctx = null;

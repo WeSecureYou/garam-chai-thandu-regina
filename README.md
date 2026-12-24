@@ -20,7 +20,8 @@ An open-world browser game. A crew from Vadodara, Gujarat tries to make it throu
 | 1 2 3 | Choose a reply |
 | P | Phone |
 | Y / N | Answer or decline a call |
-| N | Nitro, in a car that has it |
+| N | Neutral gear while driving (free-rev engine) |
+| X | Nitro, in a car that has it |
 | T | Chat with everyone in your room |
 
 On a touch screen the buttons appear by themselves.
@@ -69,9 +70,9 @@ A named server is a shared world with a password. Whoever is in runs it, and the
 An original parody, not affiliated with any company, brand or public body shown in it. Names and logos belong to their owners. Prices, fees and job listings are invented.
 
 - The SaskTel logo is the vector file from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:SaskTel_logo.svg); the trademark belongs to SaskTel, which has no part in this game
-- Cars, cabins, the 777, the train and the cow are CC BY 4.0 models by Sketchfab artists, listed with links in [CREDITS.md](public/models/CREDITS.md)
+- Cars, cabins, the 777, the train and the cow are CC BY 4.0 models by Sketchfab artists, listed with links in [CREDITS.md](public/models/CREDITS.md). The BMW M5 CS (F90) exterior is adapted from "2021 Bmw M5cs" by RADMATTER12 (CC BY 4.0, https://sketchfab.com/3d-models/238f73474e984021ad598f483f197c1f)
 - Shops, airlines and Cornwall Centre are shown by name for realism only. They have not endorsed this game; menus, fares and prices are invented
 - Surfaces and trees use CC0 scans from [Poly Haven](https://polyhaven.com)
-- Exhaust sounds are cut from real recordings on Wikimedia Commons, all CC BY 3.0 (shortened, looped and pitched): BMW M5 F10 by 06GCars06; Mercedes-AMG C 63 and G 63 by Fi Exhaust and AMG GT by cabal_89 (used for the GT 63 and G 63); Audi RS 6 MTM by Hi_5; Porsche 911 Turbo S by ARMYTRIX; Lamborghini Huracán Performante by Auto-chippen.nl. The GT 63 has no recording of its own, so it uses the same V8 family
+- Exhaust, engine, skid, air-brake and crash sounds are cut from real openly licensed recordings on Wikimedia Commons and Freesound (CC BY 3.0, CC BY 4.0 and CC0): BMW M5 F90 & Competition Fi Exhaust by mjrk.39 and FiExhaust; BMW 330i & M3 Fi Exhaust by Foot to Pedal and FiExhaust; Mercedes-AMG C 63, G 63 and GT by FiExhaust and cabal_89; Audi RS 6 MTM by Hi_5; Porsche 911 Turbo S by ARMYTRIX; Lamborghini Huracán Performante by Auto-chippen.nl; Honda Accord by djindoe; Ford Taurus SHO 3.5L EcoBoost V6 by Karz Kreated; Ford Mustang GT 5.0L V8 & F-150 by Cestni dirkač, DigPro120 and kyles; Citroën 2CV & VW Polo by QuickSilver Sound Architects and Lettuce550; MAN SG 220 city bus by Work With Sounds and carthach; heavy diesel truck, air brakes, auto rickshaw, Vespa scooter, Royal Enfield 350cc Bullet, single-cylinder diesel, small diesel van, tyre squeal, gravel/snow skids and layered crash hits from Freesound CC0 contributors (kyles, YellowJacketStudios, rabbydaw, azdipu, derjuli, lartti, rsn267, ashimda, jameswrowles, Garuda1982, audible-edge, Bidone, magnuswaker, squareal, Logicogonist, qubodup)
 - The tuning garages are real Regina businesses shown by name only. They have not endorsed this game, and its parts and prices are invented
 - People are avatars from the [Microsoft Rocketbox library](https://github.com/microsoft/Microsoft-Rocketbox) (MIT licence, see public/people/LICENSE.txt)

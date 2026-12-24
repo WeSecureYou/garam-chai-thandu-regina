@@ -5,6 +5,7 @@ Models were re-oriented, simplified, recoloured and split into parts for this ga
 - "BMW E36 M3" by TinoD2, CC BY 4.0, https://sketchfab.com/3d-models/762b90efd3dc413cb61c3e3c8097b8ac
 - "Mercedes-AMG GT Black Series 2021" by GY4N, CC BY 4.0, https://sketchfab.com/3d-models/20db8f28297044ecb864c2e9e9dc19ad
 - "Porsche 911 C4S 2020 Aerokit" by JK3Dstudio, CC BY 4.0, https://sketchfab.com/3d-models/ee69c474a1cc4085944cde4cb7ae87db
+- "2021 Bmw M5cs" by RADMATTER12, CC BY 4.0, https://sketchfab.com/3d-models/238f73474e984021ad598f483f197c1f (adapted)
 - "Modified BMW M5 F10 With Valvetronic Exhaust!" by SpoonSports, CC BY 4.0, https://sketchfab.com/3d-models/9bbc36a35be1438eb9edc89591d4c596
 - "Audi RS 6 .fbx" by Mehmet Akif ÇAKIR, CC BY 4.0, https://sketchfab.com/3d-models/e56f674a5a754db1a54548d3b75848f5
 - "Lamborghini Huracan 3D Model" by AshotHovsepyan, CC BY 4.0, https://sketchfab.com/3d-models/01d282a83a864974b8798b833e6fedc1
