@@ -185,7 +185,7 @@ export class CinematicPass extends Pass {
           float m = clamp(1. - base.a, 0., 1.);
           fx.rgb *= m * 1.45;
           float refLum = clamp(dot(fx.rgb, vec3(0.3, 0.59, 0.11)), 0.0, 0.6);
-          vec3 col = max(base.rgb * (1.0 - refLum * 0.6) + fx.rgb, base.rgb * .22);
+          vec3 col = max(base.rgb * (1.0 - refLum * 0.6) + fx.rgb, base.rgb * .62);
           col += uSunCol * fx.a * 0.17;
           if(uAirOn > .5){ float z=min(Z(v),900.); air=vec3(0.); airW=0.; tap(v+pa*vec2(.5,1.3),z); tap(v+pa*vec2(-1.3,.5),z); tap(v+pa*vec2(-.5,-1.3),z); tap(v+pa*vec2(1.3,-.5),z); tap(v,z); col+=air/airW; }
           gl_FragColor = vec4(col, 1.);

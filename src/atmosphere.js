@@ -7,7 +7,7 @@ const prairie = (lean) => `
   ${lean ? '#define LEAN_SKY 1' : ''}
   uniform vec3 uHorizon, uMoon, uBolt;
   uniform float uGold, uDusk, uDark, uIce, uOvercast, uRain, uHaze;
-  uniform float uCumulus, uStratus, uStorm, uTorn, uCrisp, uAurora, uFlash;
+  uniform float uCumulus, uStratus, uStorm, uTorn, uCrisp, uAurora, uFlash, uFogK;
 
   vec3 prairieSky(vec3 d, vec3 sun, vec3 daylight, vec3 disc) {
     float y = max(d.y, 0.);
@@ -34,8 +34,8 @@ const prairie = (lean) => `
     sky = mix(sky, night, uDark);
     sky = mix(sky, uHorizon, .58 * exp(-y * 26.));
     // Neutral cool overcast & dark green-blue storm sky behind the cloud deck.
-    vec3 overcastSky = mix(uHorizon * (.62 + .38 * belt), vec3(.09, .125, .145) * (.55 + .45 * belt), uStorm * .78);
-    sky = mix(sky, overcastSky, uOvercast * .78);
+    vec3 overcastSky = mix(uHorizon * (.62 + .38 * belt), vec3(.17, .205, .225) * (.55 + .45 * belt), uStorm * .78);
+    sky = mix(sky, overcastSky, uOvercast * .78 + .2 * smoothstep(.72, .98, uOvercast)); // under full cloud no blue is left
 
     // Keep the solar disk in HDR; turn it deep orange in smoke and keep an icy bloom in ice fog.
     vec3 discCol = mix(min(disc, vec3(24., 22., 18.)), min(disc, vec3(14., 10., 6.)) * vec3(1.55, .40, .07), uHaze);
@@ -92,6 +92,7 @@ const prairie = (lean) => `
       }
       sky += uDark * (1. - uOvercast * .94) * (moon + starCol * stars + veil);
     }
+    sky = mix(sky, uHorizon, uFogK * exp(-max(y, 0.) * 2.6));
     return mix(uHorizon * .65, sky, smoothstep(-.1, .005, d.y));
   }
 `;
@@ -105,7 +106,7 @@ export function createAtmosphere(sun, moon, horizon, lean = false) {
     sunPosition: { value: sun }, uMoon: { value: moon }, uHorizon: { value: horizon },
     uBolt: { value: new THREE.Vector3(.2, .25, -.9) },
     uGold: { value: 0 }, uDusk: { value: 0 }, uDark: { value: 0 },
-    uOvercast: { value: 0 }, uIce: { value: 0 }, uRain: { value: 0 }, uHaze: { value: 0 },
+    uOvercast: { value: 0 }, uIce: { value: 0 }, uRain: { value: 0 }, uHaze: { value: 0 }, uFogK: { value: 0 },
     uCumulus: { value: 0 }, uStratus: { value: 0 }, uStorm: { value: 0 },
     uTorn: { value: 0 }, uCrisp: { value: 0 }, uAurora: { value: 0 }, uFlash: { value: 0 },
   });

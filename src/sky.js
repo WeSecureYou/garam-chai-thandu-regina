@@ -519,7 +519,7 @@ export class Sky {
       .lerp(C('#243040').lerp(C('#c4d3e3'), day), w.ice * .85)
       .lerp(C('#2e1c13').lerp(C('#b57d4a'), day), w.haze * .88)
       .lerp(C('#26323c').lerp(C('#6a7b88'), day), w.rain * (1 - w.storm * .5) * .68)
-      .lerp(C('#0f191e').lerp(C('#3c525c'), day), w.storm * .85)
+      .lerp(C('#0f191e').lerp(C('#6a7a82'), day), w.storm * .85)
       .lerp(C('#cddcff'), this.flash * .45);
 
     u.uGold.value = gold;
@@ -533,7 +533,7 @@ export class Sky {
     u.uTorn.value = w.torn;
     u.uCrisp.value = w.crisp;
     u.uAurora.value = night * (1 - overcast) * ss(.5, .9, sno) * (1 - w.snowy);
-    u.uFlash.value = this.flash;
+    u.uFlash.value = this.flash; u.uFogK.value = ss(.0014, .0058, w.fog);
 
     // Integrate cloud drift so wind changes do not shift the whole sky at once.
     u.time.value += dt * (.8 + w.wind * .8);
@@ -559,7 +559,7 @@ export class Sky {
     const clear = this.clear = day * (1 - overcast) * (1 - .42 * sno) * (1 - w.rain) * ss(.04, .25, y);
     this.sun.intensity = (sun * (1.42 + 1.28 * clear) + moon) * clouds + this.flash * 1.4;
     this.sunVisibility = ss(-.01, .06, y) * clouds * (1 - w.cloud * .48);
-    this.exposure = .91 + .20 * gold + .26 * twilight + .31 * night - .02 * overcast + .10 * w.storm * day - .04 * w.rain * day + .06 * clear;
+    this.exposure = .91 + .20 * gold + .26 * twilight + .31 * night - .02 * overcast + .30 * w.storm * day - .04 * w.rain * day + .06 * clear;
 
     const px = this.range * 2 / this.sun.shadow.mapSize.x * 4;
     const fx = Math.round(focus.x / px) * px;
