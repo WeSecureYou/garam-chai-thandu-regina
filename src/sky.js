@@ -355,7 +355,7 @@ export class Sky {
       if (roof) { this.ru.uRoof.value.set(roof[0], roof[1], roof[2], roof[3]); this.ru.uRoofY.value = roof[4]; } else this.ru.uRoofY.value = -1;
       const under = roof && cam.position.y < roof[4] && cam.position.x > roof[0] && cam.position.x < roof[2] && cam.position.z > roof[1] && cam.position.z < roof[3];
       this.lu.uA.value = sat((this.ru.uA.value - .45) * 1.9); this.lu.uAsp.value = cam.aspect;
-      this.lens.visible = !indoor && !under && this.lu.uA.value > .02;
+      this.lens.visible = !indoor && !under && !this.dry && this.lu.uA.value > .02; this.dry = false;
       this.dust.visible = !indoor && this.du.uA.value > .02;
       this.drift.visible = !indoor && this.bu.uA.value > .02;
     }

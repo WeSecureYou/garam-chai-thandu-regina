@@ -19,3 +19,13 @@ Models were re-oriented, simplified, recoloured and split into parts for this ga
 - "EMD SD40" by Heataker, CC BY 4.0, https://sketchfab.com/3d-models/7271826d3a584a22849c949a7755f79d
 - "Passenger wagon" by roughdominator, CC BY 4.0, https://sketchfab.com/3d-models/42875c098c33456b84bcfcdc4c7f1c58
 - "Zebu" by plinioranhel, CC BY 4.0, https://sketchfab.com/3d-models/edcd0d2bd8ba4294b49cb9092c21a30e
+
+Cabins (dashboards, seats and wheels seen from the driver's seat). The M5, F-150 and Nano cabins come from the models listed above.
+
+- "BMW M5 E34" by SpoonSports, CC BY 4.0, https://sketchfab.com/3d-models/caa41c228e7b45969c88d91174e25908
+- "BMW M3 Sedan 2013" by David_Holiday, CC BY 4.0, https://sketchfab.com/3d-models/3be9ac82a47e4639b7d0698e1697feb9
+- "Lamborghini Aventador with Interior" by BlackCube, CC BY 4.0, https://sketchfab.com/3d-models/36eb1fa54a0d4be695d4cd90c30f4ff1
+- "2020 Honda Accord Hybrid LX" by GT500Kicks!, CC BY 4.0, https://sketchfab.com/3d-models/fea3914433e148508c857ac578a0f331
+- "Mercedes E Class W212" by Peter_D, CC BY 4.0, https://sketchfab.com/3d-models/119c5e10733142b197aa53b86f6aeb04
+- "Audi A7 Sportback 2018 55 TFSI" by daelus, CC BY 4.0, https://sketchfab.com/3d-models/8a045bc6d5744992828026d7ff78c735
+- "2020 Porsche Taycan" by martin002, CC BY 4.0, https://sketchfab.com/3d-models/875072396ef541e3b106152e6dea6978

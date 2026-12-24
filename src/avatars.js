@@ -805,6 +805,14 @@ export class RealisticAvatar {
     const turn = (bone, from, to) => { IQ[0].setFromUnitVectors(from.normalize(), to.normalize()); bone.getWorldQuaternion(IQ[1]); bone.parent.getWorldQuaternion(IQ[2]).invert(); bone.quaternion.copy(IQ[2].multiply(IQ[0]).multiply(IQ[1])); bone.updateWorldMatrix(false, true); };
     turn(U, E.sub(S), IK[7].copy(E2).sub(S)); F.getWorldPosition(E); H.getWorldPosition(P); turn(F, P.sub(E), IK[7].copy(T2).sub(E));
   }
+  // closes a hand round a bar at world point P: fwd points away from the body, up along the bar towards the thumb
+  grip(side, P, fwd, up, elbow, close = 1) {
+    const B = this.bones, H = B.get(`Bip01_${side}_Hand`), g = this._gr ||= { x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(), t: new THREE.Vector3(), m: new THREE.Matrix4(), q: new THREE.Quaternion(), Z: new THREE.Vector3(0, 0, 1) }; if (!H) return;
+    g.z.copy(up).multiplyScalar(side === 'L' ? -1 : 1).normalize(); g.x.copy(fwd).addScaledVector(g.z, -fwd.dot(g.z)).normalize(); g.y.crossVectors(g.z, g.x); this.ik(side, g.t.copy(P).addScaledVector(g.x, -.085).addScaledVector(g.y, -.03), elbow);
+    H.parent.getWorldQuaternion(g.q).invert(); H.quaternion.copy(g.q.multiply(IQ[4].setFromRotationMatrix(g.m.makeBasis(g.x, g.y, g.z))));
+    this._fing ||= new Map(); for (let f = 1; f < 5; f++) for (const [s, a] of [['', .75], ['1', 1.25], ['2', .8]]) { const b = B.get(`Bip01_${side}_Finger${f}${s}`); if (!b) continue; if (!this._fing.has(b)) this._fing.set(b, b.quaternion.clone()); b.quaternion.setFromAxisAngle(g.Z, a * close); } H.updateWorldMatrix(false, true);
+  }
+  release() { if (this._fing) { for (const [b, q] of this._fing) b.quaternion.copy(q); this._fing = null; } }
   feed({ m, bowl, kind }) {
     const R = this.root, hd = this.bones.get('Bip01_Head'); if (!hd) return; R.updateWorldMatrix(true, true); const q = R.getWorldQuaternion(IQ[3]), k = this.scale, at = (v, x, y, z) => v.set(x * k, y * k, z * k).applyQuaternion(q).add(this._mo), tall = kind === 'glass' || kind === 'cup' || kind === 'stick', low = kind === 'chai' ? -.075 : -.07; this._mo ||= new THREE.Vector3(); hd.getWorldPosition(this._mo); // from the head joint, in body directions
     const L = this._ft ||= [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], e = m * m * (3 - 2 * m); at(L[0], -.1, -.3, .3); at(L[1], bowl ? -.085 : -.06, tall ? -.1 : low, bowl ? .2 : .175); L[0].lerp(L[1], e); L[2].set(-.55, -1, -.25).applyQuaternion(q); this.ik('R', L[0], L[2]); if (bowl) { at(L[3], .07, -.3, .27); L[2].set(.55, -1, -.25).applyQuaternion(q); this.ik('L', L[3], L[2]); }

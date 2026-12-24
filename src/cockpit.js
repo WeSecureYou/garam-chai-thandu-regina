@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LEAN } from './lean.js';
 import { SZ } from './season.js';
 import { CABS } from './carmodels.js';
+import { cabinOf, cabin, cabinNight, fitCabin, instruments, navScreen } from './cabins.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
@@ -281,14 +282,48 @@ export class Cockpit {
     }
     return out.length ? out : null;
   }
+  // A cabin taken from a real car file, set around the driver's eye. Same fields as the built one, so the rest of the class does not care.
+  _real(car, K, d, [name, kind, grey, up = 0], t) {
+    const G = this.G, eye = [d.x, d.y + .74 + up, d.z + .12], group = new THREE.Group(), own = [], st0 = { night: G.sky?.U?.night?.value || 0, rain: G.sky?.w?.rain || 0, snow: SZ.sno.value }; group.name = 'cockpit:' + car.id;
+    const useRT = !LEAN && G.set?.q === 'high'; let mir; this._staticMirror = null;
+    if (useRT) { this._rt ||= new THREE.WebGLRenderTarget(288, 96); this._rt.texture.colorSpace = THREE.SRGBColorSpace; this._rt.texture.repeat.set(1, -1); this._rt.texture.offset.set(0, 1); mir = new THREE.MeshBasicMaterial({ map: this._rt.texture, toneMapped: false, side: THREE.DoubleSide }); }
+    else { const tex = this._mirrorStaticTex(st0); tex.flipY = false; mir = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: THREE.DoubleSide }); this._staticMirror = { tex, canvas: tex.image }; own.push(tex); }
+    const screenMats = [], tx = {}, W0 = LEAN ? 420 : 768, scr = (k, w, h) => { const c = makeCanvas(W0, Math.max(64, Math.round(W0 * h / w))), x = tx[k] = canvasTex(c); x.flipY = false; const m = new THREE.MeshStandardMaterial({ color: '#050608', emissive: '#ffffff', emissiveMap: x, emissiveIntensity: .9, roughness: .34, envMapIntensity: .22, side: THREE.DoubleSide }); screenMats.push(m); own.push(x, m); return m; };
+    const pm = car.v.real?.root.children.find(o => o.userData.k === 'paint')?.material, paint = new THREE.MeshStandardMaterial({ color: pm?.color || '#5a6068', metalness: .35, roughness: .34, envMapIntensity: 1.1, side: THREE.DoubleSide }); own.push(mir, paint);
+    const F = fitCabin(t, name, grey, { scr, mir, paint }); F.group.position.set(...eye); group.add(F.group);
+    const mesh = (g, m, x, y, z, rx = 0, ry = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, 0, 'YXZ'); group.add(o); return o; }, dark = new THREE.MeshStandardMaterial({ color: '#0c0d0f', roughness: .8 });
+    if (!F.mirror) { mesh(new RoundedBoxGeometry(.25, .068, .02, 3, .01), dark, eye[0] - .36, eye[1] + .1, eye[2] + .56, -.08, .3); const q = mesh(new THREE.PlaneGeometry(.236, .054), mir, eye[0] - .357, eye[1] + .1, eye[2] + .548, 0, Math.PI + .3); const uv = q.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 1 - uv.getX(i), 1 - uv.getY(i)); }
+    let laptopTex = null; if (car.id === 'police') { const lc = makeCanvas(320, 200); laptopTex = canvasTex(lc); const lm = new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveMap: laptopTex, emissiveIntensity: .8, roughness: .3 }); own.push(laptopTex, lm); mesh(new THREE.PlaneGeometry(.27, .17), lm, eye[0] - .36, eye[1] - .4, eye[2] + .43, -.3, Math.PI - .45); mesh(new RoundedBoxGeometry(.29, .19, .014, 2, .006), dark, eye[0] - .357, eye[1] - .4, eye[2] + .44, -.3, Math.PI - .45); mesh(new RoundedBoxGeometry(.29, .016, .2, 2, .006), dark, eye[0] - .4, eye[1] - .49, eye[2] + .32, 0, Math.PI - .45); }
+    // the car's own bonnet starts where the dashboard ends, with the black scuttle panel between them
+    if (!t.userData.top) { const v = new THREE.Vector3(), C = t.getObjectByName('cabin'); t.userData.front = new THREE.Box3().setFromObject(C).max.z; let y = -9; C.traverse(o => { const p = o.geometry?.attributes.position; if (p) for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.z > t.userData.front - .22 && Math.abs(v.x) < .7 && v.y < 0 && v.y > y) y = v.y; } }); t.userData.top = y; } const zc = Math.max(K.cowl[1], eye[2] + t.userData.front - .14), nose = car.v.real && this._bonnet(car, zc); if (nose) group.add(...nose); mesh(new THREE.BoxGeometry(K.hw * 1.86, .02, .5), dark, 0, Math.min(K.cowl[0], eye[1] + t.userData.top) - .05, zc - .1);
+    // rain and frost on the glass, wipers that show up only when it is wet
+    const a = [K.cowl[0], Math.max(K.cowl[1], zc - .1)], b = [Math.max(K.top[0] - .03, eye[1] + .24), K.top[1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]), tilt = Math.atan2(b[1] - a[1], b[0] - a[0]), sheet = frost => { const tex = glassSheet(frost), m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }); own.push(tex); mesh(new THREE.PlaneGeometry((K.hw + K.rw) * .92, len), m, 0, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, tilt); return m; };
+    const glassRain = sheet(false), glassFrost = sheet(true), wipers = []; for (const sx of [.1, -1]) { const pv = new THREE.Group(); pv.position.set(sx * -K.hw * .62, a[0] - .02, a[1] + .03); pv.rotation.set(tilt, 0, 1.42); const arm = new THREE.Mesh(new THREE.BoxGeometry(.01, len * .5, .008), dark), bl = new THREE.Mesh(new THREE.BoxGeometry(.014, len * .62, .012), dark); arm.position.y = len * .25; bl.position.set(0, len * .5, .01); pv.add(arm, bl); pv.visible = false; group.add(pv); wipers.push({ pv, sx: 1, both: 1 }); }
+    car.v.group.add(group); this._hide(car); this._intKind = 'cab';
+    this._int = { group, wipers, glassRain, glassFrost, screenMats, clusterTex: tx.cluster, centreTex: tx.map, laptopTex, style: { kind: 'real' }, kind: 'cab', id: car.id, real: kind, up, wheel: F.wheel, lit: F.lit, own, n: 0 };
+    this._car = car; this._dist = 0; this._scrT = 0; this._mirT = 0; if (laptopTex) paintLaptop(laptopTex.image.getContext('2d'), 320, 200, this._state(car)); this._drawScreens(car); this._drawScreens(car);
+  }
+  _hide(car) { this._shell = this._shellMeshes(car); for (const m of this._shell) { m.userData._cv = m.visible; m.visible = false; } }
+  // the driver's hands on the rim, following it round until they have to slide
+  _hold(it, turn) {
+    const me = this.G.me, av = me?._avatar, w = it.wheel; if (!av?.grip || !w) return; const u = w.userData, h = clamp(turn, -.75, .75), V = this._hv ||= [0, 1, 2, 3, 4].map(() => new THREE.Vector3()), q = it.group.getWorldQuaternion(this._hq ||= new THREE.Quaternion()), d = this._drv(this._car);
+    me.group.position.set(d.x, d.y, d.z + clamp(w.position.z - .36, 0, .36)); me.group.updateMatrixWorld(true); // lean in far enough to reach
+    const two = Math.abs(turn) > .5 || Math.abs(this._car.speed) > 24 ? 1 : 0, r = it.rh = (it.rh ?? 0) + (two - (it.rh ?? 0)) * .09;
+    for (const [s, k] of [['L', -1], ['R', 1]]) {
+      const a = k * 1.36 - h, sn = Math.sin(a), cs = Math.cos(a); V[0].copy(w.position).addScaledVector(u.up, cs * u.r); V[0].x -= sn * u.r; if (k > 0 && r < .995) { const e = r * r * (3 - 2 * r); V[4].set(w.position.x - .33, w.position.y - .27, w.position.z - .17); V[4].y += Math.sin(e * Math.PI) * .06; V[0].lerp(V[4], 1 - e); } w.parent.localToWorld(V[0]);
+      V[1].copy(u.ax).multiplyScalar(-1); V[1].x += k * .45; V[1].applyQuaternion(q); V[2].copy(u.up).multiplyScalar(sn * k); V[2].x += cs * k; V[2].applyQuaternion(q); V[3].set(-k * .55, -1, -.25).applyQuaternion(q); av.grip(s, V[0], V[1], V[2], V[3]);
+    }
+  }
   _clearCar() {
+    if (this._int?.wheel) { const G = this.G, g = G.me?.group; G.me?._avatar?.release?.(); if (this._car && G.player?.car === this._car && g) { const d = this._car.spec.driver; g.position.set(d.x, d.y, d.z); } }
     if (this._car && this._shell) for (const m of this._shell) m.visible = m.userData._cv !== false;
     this._shell = null;
     if (this._int) {
       const it = this._int; this._int = null;
       it.group.parent?.remove(it.group);
+      if (it.own) for (const x of it.own) x.dispose();
       it.group.traverse(o => {
-        o.geometry?.dispose?.(); if (o.userData.shared) return;
+        if (o.userData.keep) return; o.geometry?.dispose?.(); if (o.userData.shared) return;
         for (const m of [].concat(o.material || [])) { if (m.userData?.rt) continue; m.map?.dispose?.(); if (m.emissiveMap && m.emissiveMap !== m.map) m.emissiveMap.dispose?.(); m.dispose?.(); }
       });
     }
@@ -310,6 +345,11 @@ export class Cockpit {
   }
   _mirrorStaticTex(st0) { const c = makeCanvas(LEAN ? 128 : 256, LEAN ? 48 : 96); paintMirrorStatic(c.getContext('2d'), c.width, c.height, st0); return canvasTex(c); }
   _build(car) {
+    const real = cabinOf(car), K0 = real && CABS[car.v.real?.name];
+    if (K0) { // the real one; for the moment it takes to load, just the open road
+      const e = cabin(real[0]); if (e.t) return this._real(car, K0, this._drv(car), real, e.t);
+      if (!e.bad) { this._hide(car); this._car = car; e.p.then(() => { if (this._car === car && !this._int) this._clearCar(); }); return; }
+    }
     const G = this.G, id = car.id, spec = car.spec, K = this._cab(car), d = this._drv(car), style = STYLES[id] || { kind: 'car' };
     const W = K ? K.hw * 2 : spec.width, RW = K ? K.rw * 2 : W, Hh = spec.height, L = spec.length;
     const atlas = this._atlas ||= makeAtlas();
@@ -536,14 +576,19 @@ export class Cockpit {
   _drawScreens(car) {
     const it = this._int; if (!it) return;
     const st = this._state(car);
-    if (it.kind === 'open') { const c = it.clusterTex.image; paintCluster(c.getContext('2d'), c.width, c.height, st); it.clusterTex.needsUpdate = true; }
+    if (it.real) { // small phones draw one of the two screens at a time
+      it.n++; const a = it.clusterTex?.image, b = it.centreTex?.image, nav = (g, x, y, w, h) => navScreen(this.G, g, x, y, w, h, 1);
+      if (a && (!LEAN || it.n & 1)) { instruments(it.real, a.getContext('2d'), a.width, a.height, st, nav); it.clusterTex.needsUpdate = true; }
+      if (b && (!LEAN || !(it.n & 1))) { navScreen(this.G, b.getContext('2d'), 0, 0, b.width, b.height); it.centreTex.needsUpdate = true; }
+    } else if (it.kind === 'open') { const c = it.clusterTex.image; paintCluster(c.getContext('2d'), c.width, c.height, st); it.clusterTex.needsUpdate = true; }
     else if (it.wideTexs) { const c = it.wideTexs[0].image; paintWide(c.getContext('2d'), c.width, c.height, st); for (const t of it.wideTexs) t.needsUpdate = true; }
     else {
       const a = it.clusterTex.image; paintCluster(a.getContext('2d'), a.width, a.height, st); it.clusterTex.needsUpdate = true;
       const b = it.centreTex.image; paintCentre(b.getContext('2d'), b.width, b.height, st); it.centreTex.needsUpdate = true;
     }
-    const glow = .45 + st.night * 1.15;
-    for (const m of it.screenMats) m.emissiveIntensity = glow;
+    if (it.real) cabinNight(st.night);
+    const glow = it.real ? 1.9 - st.night * 1.15 : .45 + st.night * 1.15;
+    for (const m of it.screenMats) m.emissiveIntensity = glow; for (const m of it.lit || []) m.emissiveIntensity = .7 - st.night * .25;
     if (it.glassRain) it.glassRain.opacity = clamp(st.rain * .8);
     if (it.glassFrost) it.glassFrost.opacity = clamp(st.snow * clamp((3 - st.temp) / 10, 0, 1) * .9);
     if (this._staticMirror && !this._rt) { const c = this._staticMirror.canvas; this._mirT -= 1; if (this._mirT <= 0) { this._mirT = 90; paintMirrorStatic(c.getContext('2d'), c.width, c.height, st); this._staticMirror.tex.needsUpdate = true; } }
@@ -553,12 +598,12 @@ export class Cockpit {
     try {
       this._rear ||= new THREE.PerspectiveCamera(68, 3, .1, 400);
       const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
-      this._rear.position.copy(this._eyeW);
-      this._rear.lookAt(this._eyeW.x - fx * 10, this._eyeW.y - 1.2, this._eyeW.z - fz * 10);
+      // look out from the back window, so the car's own roof and pillars never fill the glass
+      const e = this._eyeW, back = (car.spec?.l || car.len || 4.6) * .3;
+      this._rear.position.set(car.x - fx * back, e.y + .1, car.z - fz * back);
+      this._rear.lookAt(car.x - fx * (back + 10), e.y - .7, car.z - fz * (back + 10));
       it.group.visible = false; const pv = G.me?.group.visible; if (G.me?.group) G.me.group.visible = false;
-      for (const m of this._shell || []) m.visible = true;
       G.r.setRenderTarget(this._rt); G.r.render(G.scene, this._rear); G.r.setRenderTarget(null);
-      for (const m of this._shell || []) m.visible = false;
       it.group.visible = true; if (G.me?.group) G.me.group.visible = pv;
     } catch { /* mirror falls back to whatever texture it already has */ }
   }
@@ -578,6 +623,7 @@ export class Cockpit {
     let handled = false;
     if (car) handled = this._carCam(dt, P, C, car); else handled = this._footCam(dt, P, C);
     if (handled) {
+      if (car && G.sky && this._int?.kind !== 'open') G.sky.dry = true; // no raindrops on the lens behind a windscreen
       if (Math.abs(C.fov - wantFov) > .05) { C.fov += (wantFov - C.fov) * (1 - Math.exp(-dt * 4)); }
       if (Math.abs(C.near - .05) > 1e-4) C.near = .05;
       C.updateProjectionMatrix();
@@ -646,7 +692,7 @@ export class Cockpit {
     const localX = d.x + clamp(-this._lat * .005, -.035, .035);
     const sit = SIT[car.id] || [0, 0]; const localZ = d.z + .12 + sit[1] + clamp(-this._ax * .004, -.03, .035);
     const vib = Math.sin((G.time || 0) * 27) * .0016 * clamp(Math.abs(speed) / 12, 0, 1);
-    const eyeY = d.y + .74 + sit[0] + vib + clamp(-this._ax * .002, -.015, .02);
+    const eyeY = d.y + .74 + (this._int?.up || 0) + sit[0] + vib + clamp(-this._ax * .002, -.015, .02);
     const sn = Math.sin(car.yaw), cs = Math.cos(car.yaw);
     const ex = car.x + localX * cs + localZ * sn, ez = car.z - localX * sn + localZ * cs;
     C.position.set(ex, eyeY + (car.y || 0), ez);
@@ -660,8 +706,10 @@ export class Cockpit {
     if (it) {
       if (it.spin?.userData?.turn) it.spin.userData.turn.rotation.z = -wheelAngle(car.steer || 0, spec.twoWheeler ? .5 : .62);
       if (it.barSpin) it.barSpin.rotation.y = (car.steer || 0) * 1.15;
+      if (it.wheel) { const a = wheelAngle(car.steer || 0, .62); it.wheel.quaternion.setFromAxisAngle(it.wheel.userData.ax, a); this._hold(it, a); }
       const rain = G.sky?.w?.rain || 0;
       for (const w of it.wipers || []) {
+        if (w.both) { w.pv.visible = rain > .08; w.pv.rotation.z = lerp(1.42, -.12, (Math.sin((G.time || 0) * 5.2 - Math.PI / 2) + 1) / 2); continue; }
         if (rain > .08) { const s = (Math.sin((G.time || 0) * 5.2 - Math.PI / 2) + 1) / 2; w.pv.rotation.z = lerp(w.sx * -1.42, w.sx * .22, s); }
         else w.pv.rotation.z = w.sx * -1.42;
       }

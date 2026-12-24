@@ -16,7 +16,7 @@ export const REAL = {
 // cabin measurements taken from each shape: driver's eye [x,y,z], windscreen base and top [y,z], half widths at the doors and the roof
 export const CABS = {
   sedan: { eye: [.37, 1.21, -.18], cowl: [.99, 1.12], top: [1.42, .14], hw: .84, rw: .64 }, oldsedan: { eye: [.36, 1.23, .05], cowl: [1, .9], top: [1.43, .4], hw: .77, rw: .62 },
-  hatch: { eye: [-.33, 1.36, -.02], cowl: [1.06, 1.15], top: [1.58, .28], hw: .78, rw: .63 }, suv: { eye: [.42, 1.47, .04], cowl: [1.27, 1.2], top: [1.71, .4], hw: .92, rw: .7 },
+  hatch: { eye: [.33, 1.36, -.02], cowl: [1.06, 1.15], top: [1.58, .28], hw: .78, rw: .63 }, suv: { eye: [.42, 1.47, .04], cowl: [1.27, 1.2], top: [1.71, .4], hw: .92, rw: .7 },
   pickup: { eye: [.45, 1.56, .62], cowl: [1.4, 1.6], top: [1.78, 1], hw: .9, rw: .68 }, truck: { eye: [-.55, 2.2, 2.62], cowl: [1.62, 3.42], top: [2.56, 3.36], hw: .97, rw: .93, flat: 1 },
   m5: { eye: [.35, 1.09, -.08], cowl: [.9, .88], top: [1.25, .28], hw: .7, rw: .53 }, gt63: { eye: [.37, 1.1, -.36], cowl: [.94, .56], top: [1.26, 0], hw: .78, rw: .6 },
   g63: { eye: [.4, 1.6, .12], cowl: [1.27, .98], top: [1.85, .56], hw: .88, rw: .83 }, p911: { eye: [.36, 1.08, -.12], cowl: [.93, .78], top: [1.25, .22], hw: .72, rw: .56 },

@@ -28,5 +28,11 @@ export class Nav {
   html(R, c) { const G = this.G, en = G.hud.lang() === 'en', b = o => esc(en ? o.en : o.gu); if (this.re) return `<i>${ARROW('u')}</i><div><b>${b(X('નવો રસ્તો શોધાય છે…', 'Rerouting…'))}</b><span>${b(X('વાંધો નહીં, ચલાવ્યે રાખો', 'No problem, keep driving'))}</span></div>`;
     const s = R.steps.find(s => s.d > R.at + 4) || R.steps.at(-1), d = s.d - R.at, k = K[s.k], left = R.len - R.at, t = R.time * left / Math.max(1, R.len), next = R.steps[R.steps.indexOf(s) + 1], far = d > 450 && s.k !== 'end', name = s.n || '', v = far && R.start; const say = s.k === 'end' ? X('સ્ટોપ આગળ છે', 'Your stop is ahead') : X(k[0], k[1]);
     return `<i>${ARROW(far ? 'go' : s.k)}</i><div><b>${b(dist(d))}</b><strong>${b(say)}</strong>${name ? `<span>${esc(name)}</span>` : ''}${!far && next && next.d - s.d < 90 && next.k !== 'end' ? `<span>${b(X(`પછી તરત ${K[next.k][0]}`, `Then ${K[next.k][1].toLowerCase()}`))}</span>` : ''}<em>${b(mins(t))} · ${b(dist(left))}</em></div>`; }
+  // the same instruction as plain numbers and words, for the screen inside the car
+  now() {
+    const G = this.G, R = G.uber?.on ? G.uber.on === 'ride' ? G.uber.R : null : this.R; if (!R?.steps || !G.route || G.race.on) return null;
+    const s = R.steps.find(s => s.d > R.at + 4) || R.steps.at(-1), k = K[s.k], d = s.d - R.at, far = d > 450 && s.k !== 'end', left = R.len - R.at;
+    return { ang: far ? 0 : k[2], d: dist(d), say: far ? X('સીધા જાવ', 'Go straight') : X(k[0], k[1]), name: s.n || '', mins: mins(R.time * left / Math.max(1, R.len)), left: dist(left) };
+  }
   card(h) { const G = this.G; if (h !== G.hud.cache.nav) { G.hud.put('nav', h); document.body.classList.toggle('nav', !!h); } }
 }
