@@ -251,7 +251,7 @@ export function addHouseDetails(g, { x0, z0, dx, dz, le, nx, nz, ry, y, r, r2, d
   // Warm porch sconce beside front door
   if (le > 3) {
     const lp = at(dt + .88, .18);
-    g.box(lp[0], lp[1], .16, .16, 1.9, 2.18, ry, BULB_WARM, L.plain);
+    g.box(lp[0], lp[1], .1, .1, 1.92, 2.1, ry, BULB_WARM, L.plain); g.box(lp[0], lp[1], .15, .16, 2.1, 2.15, ry, DARK, L.plain); g.box(lp[0], lp[1], .13, .14, 1.88, 1.92, ry, DARK, L.plain);
   }
 
   // Register chimney plume anchor on ~58% of houses that have chimneys
@@ -278,7 +278,9 @@ export function addHouseDetails(g, { x0, z0, dx, dz, le, nx, nz, ry, y, r, r2, d
     const bp = at(dt, .68);
     g.box(bp[0], bp[1], 2.8, 1.0, 2.95, 3.08, ry, TRIM, L.plain, SNOW, L.snow);
     const bo = at(dt, 1.14);
-    g.box(bo[0], bo[1], 2.8, .06, 3.2, 3.9, ry, RAIL, L.plain);
+    g.box(bo[0], bo[1], 2.8, .06, 3.86, 3.93, ry, TRIM, L.plain); g.box(bo[0], bo[1], 2.8, .05, 3.16, 3.21, ry, TRIM, L.plain);
+    for (let i = 0; i <= 14; i++) { const q = at(dt - 1.38 + i * .197, 1.14), e = i % 14 ? .035 : .09; g.box(q[0], q[1], e, e, 3.06, i % 14 ? 3.88 : 4, ry, TRIM, L.plain); }
+    for (const s of [-1, 1]) { const q = at(dt + s * 1.37, .6); g.box(q[0], q[1], .05, 1.06, 3.86, 3.93, ry, TRIM, L.plain); for (let i = 0; i < 5; i++) { const e = at(dt + s * 1.37, .15 + i * .2); g.box(e[0], e[1], .035, .035, 3.06, 3.88, ry, TRIM, L.plain); } }
   }
 }
 

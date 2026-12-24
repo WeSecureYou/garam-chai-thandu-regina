@@ -1442,7 +1442,7 @@ export class GameAudio {
     b.extra.windAir.f.setTargetAtTime(340 + 520 * hi, now, .15);
     set(b.extra.windAir.g, hi * hi * .038);
     // Real continuous drift/skid loop chosen by surface (asphalt / gravel / snow)
-    const skAmt = clamp((slip - 1.35) / 5.5, 0, 1) * clamp((v - 2.2) / 6, 0, 1) + (s.brake && v > 4 && !wet ? .28 * clamp(v / 14, 0, 1) : 0);
+    const skAmt = num(s.burn, 0) * .8 + clamp((slip - 1.35) / 5.5, 0, 1) * clamp((v - 2.2) / 6, 0, 1) + (s.brake && v > 4 && !wet ? .28 * clamp(v / 14, 0, 1) : 0);
     const skVol = clamp(skAmt, 0, 1) * (wet ? .35 : snow ? .55 : gravel ? .65 : 1);
     const skBuf = loadSkid(ctx, skidKind);
     const skm = this._skid ||= { cur: null, src: {}, g: {} };

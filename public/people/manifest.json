@@ -1,1 +1,620 @@
-{"avatars":[{"id":"m_jigo","file":"m_jigo.glb","source":"Male_Adult_17","gender":"m","age":"young","skin":"brown","cloth":"jacket","hasCap":true,"rawHeight":1.812,"tris0":7084,"tris1":1984,"drawCalls":1,"bytes":355744},{"id":"m_dhruvil","file":"m_dhruvil.glb","source":"Male_Adult_04","gender":"m","age":"young","skin":"brown","cloth":"jacket","hasCap":true,"rawHeight":1.869,"tris0":8684,"tris1":2240,"drawCalls":2,"bytes":529024},{"id":"m_kirti","file":"m_kirti.glb","source":"Business_Male_05","gender":"m","age":"mid","skin":"brown","cloth":"suit","hasCap":false,"rawHeight":1.802,"tris0":7164,"tris1":2000,"drawCalls":1,"bytes":348604},{"id":"m_bhupat","file":"m_bhupat.glb","source":"Wood_Male_01","gender":"m","age":"mid","skin":"brown","cloth":"shirt","hasCap":true,"rawHeight":1.814,"tris0":7108,"tris1":1990,"drawCalls":1,"bytes":358344},{"id":"m_vest","file":"m_vest.glb","source":"Male_Adult_05","gender":"m","age":"old","skin":"light","cloth":"vest","hasCap":false,"rawHeight":1.812,"tris0":7836,"tris1":2200,"drawCalls":2,"bytes":489108},{"id":"m_elder","file":"m_elder.glb","source":"Male_Adult_03","gender":"m","age":"old","skin":"light","cloth":"tweed","hasCap":false,"rawHeight":1.807,"tris0":7200,"tris1":2154,"drawCalls":2,"bytes":558500},{"id":"m_track","file":"m_track.glb","source":"Male_Adult_10","gender":"m","age":"young","skin":"light","cloth":"track","hasCap":false,"rawHeight":1.831,"tris0":6732,"tris1":2018,"drawCalls":2,"bytes":426160},{"id":"m_hoodie","file":"m_hoodie.glb","source":"Male_Adult_18","gender":"m","age":"young","skin":"dark","cloth":"hoodie","hasCap":true,"rawHeight":1.813,"tris0":6434,"tris1":1802,"drawCalls":1,"bytes":318980},{"id":"m_office","file":"m_office.glb","source":"Male_Adult_07","gender":"m","age":"mid","skin":"light","cloth":"jacket","hasCap":false,"rawHeight":1.821,"tris0":7588,"tris1":2198,"drawCalls":2,"bytes":406928},{"id":"m_police","file":"m_police.glb","source":"Police_Male_03","gender":"m","age":"mid","skin":"light","cloth":"police","hasCap":true,"rawHeight":1.856,"tris0":8950,"tris1":1998,"drawCalls":1,"bytes":596032},{"id":"f_hetal","file":"f_hetal.glb","source":"Female_Adult_07","gender":"f","age":"young","skin":"light","cloth":"jacket","hasCap":false,"rawHeight":1.723,"tris0":8308,"tris1":2478,"drawCalls":2,"bytes":506884},{"id":"f_coat","file":"f_coat.glb","source":"Female_Adult_09","gender":"f","age":"mid","skin":"light","cloth":"coat","hasCap":false,"rawHeight":1.735,"tris0":8950,"tris1":2246,"drawCalls":2,"bytes":532776},{"id":"f_auntie","file":"f_auntie.glb","source":"Business_Female_01","gender":"f","age":"mid","skin":"brown","cloth":"suit","hasCap":false,"rawHeight":1.74,"tris0":8950,"tris1":2214,"drawCalls":2,"bytes":528272},{"id":"f_champa","file":"f_champa.glb","source":"Business_Female_02","gender":"f","age":"old","skin":"light","cloth":"blazer","hasCap":false,"rawHeight":1.729,"tris0":8640,"tris1":2354,"drawCalls":2,"bytes":578200}],"anims":{"idle":{"dur":4,"nativeSpeed":0.002,"keys":33},"walk":{"dur":1.2,"nativeSpeed":1.012,"keys":15},"run":{"dur":0.733,"nativeSpeed":2.88,"keys":11},"talk":{"dur":6,"nativeSpeed":0.003,"keys":49},"wave":{"dur":2.833,"nativeSpeed":0,"keys":29},"sit":{"dur":2,"nativeSpeed":0,"keys":9}}}
+{
+  "avatars": [
+    {
+      "id": "m_jigo",
+      "file": "m_jigo.glb",
+      "source": "Male_Adult_17",
+      "gender": "m",
+      "age": "young",
+      "skin": "brown",
+      "cloth": "jacket",
+      "hasCap": true,
+      "rawHeight": 1.812,
+      "tris0": 7084,
+      "tris1": 1984,
+      "drawCalls": 1,
+      "bytes": 538256
+    },
+    {
+      "id": "m_dhruvil",
+      "file": "m_dhruvil.glb",
+      "source": "Male_Adult_04",
+      "gender": "m",
+      "age": "young",
+      "skin": "brown",
+      "cloth": "jacket",
+      "hasCap": true,
+      "rawHeight": 1.869,
+      "tris0": 8684,
+      "tris1": 2240,
+      "drawCalls": 2,
+      "bytes": 689732
+    },
+    {
+      "id": "m_kirti",
+      "file": "m_kirti.glb",
+      "source": "Business_Male_05",
+      "gender": "m",
+      "age": "mid",
+      "skin": "brown",
+      "cloth": "suit",
+      "hasCap": false,
+      "rawHeight": 1.802,
+      "tris0": 7164,
+      "tris1": 2000,
+      "drawCalls": 1,
+      "bytes": 481756
+    },
+    {
+      "id": "m_bhupat",
+      "file": "m_bhupat.glb",
+      "source": "Wood_Male_01",
+      "gender": "m",
+      "age": "mid",
+      "skin": "brown",
+      "cloth": "shirt",
+      "hasCap": true,
+      "rawHeight": 1.814,
+      "tris0": 7108,
+      "tris1": 1990,
+      "drawCalls": 1,
+      "bytes": 566780
+    },
+    {
+      "id": "m_vest",
+      "file": "m_vest.glb",
+      "source": "Male_Adult_05",
+      "gender": "m",
+      "age": "old",
+      "skin": "light",
+      "cloth": "vest",
+      "hasCap": false,
+      "rawHeight": 1.812,
+      "tris0": 7836,
+      "tris1": 2200,
+      "drawCalls": 2,
+      "bytes": 659680
+    },
+    {
+      "id": "m_elder",
+      "file": "m_elder.glb",
+      "source": "Male_Adult_03",
+      "gender": "m",
+      "age": "old",
+      "skin": "light",
+      "cloth": "tweed",
+      "hasCap": false,
+      "rawHeight": 1.807,
+      "tris0": 7200,
+      "tris1": 2154,
+      "drawCalls": 2,
+      "bytes": 786020
+    },
+    {
+      "id": "m_track",
+      "file": "m_track.glb",
+      "source": "Male_Adult_10",
+      "gender": "m",
+      "age": "young",
+      "skin": "light",
+      "cloth": "track",
+      "hasCap": false,
+      "rawHeight": 1.831,
+      "tris0": 6732,
+      "tris1": 2018,
+      "drawCalls": 2,
+      "bytes": 537176
+    },
+    {
+      "id": "m_hoodie",
+      "file": "m_hoodie.glb",
+      "source": "Male_Adult_18",
+      "gender": "m",
+      "age": "young",
+      "skin": "dark",
+      "cloth": "hoodie",
+      "hasCap": true,
+      "rawHeight": 1.813,
+      "tris0": 6434,
+      "tris1": 1802,
+      "drawCalls": 1,
+      "bytes": 428492
+    },
+    {
+      "id": "m_office",
+      "file": "m_office.glb",
+      "source": "Male_Adult_07",
+      "gender": "m",
+      "age": "mid",
+      "skin": "light",
+      "cloth": "jacket",
+      "hasCap": false,
+      "rawHeight": 1.821,
+      "tris0": 7588,
+      "tris1": 2198,
+      "drawCalls": 2,
+      "bytes": 576776
+    },
+    {
+      "id": "m_police",
+      "file": "m_police.glb",
+      "source": "Police_Male_03",
+      "gender": "m",
+      "age": "mid",
+      "skin": "light",
+      "cloth": "police",
+      "hasCap": true,
+      "rawHeight": 1.856,
+      "tris0": 8950,
+      "tris1": 1998,
+      "drawCalls": 1,
+      "bytes": 803440
+    },
+    {
+      "id": "f_hetal",
+      "file": "f_hetal.glb",
+      "source": "Female_Adult_07",
+      "gender": "f",
+      "age": "young",
+      "skin": "light",
+      "cloth": "jacket",
+      "hasCap": false,
+      "rawHeight": 1.723,
+      "tris0": 8308,
+      "tris1": 2478,
+      "drawCalls": 2,
+      "bytes": 663368
+    },
+    {
+      "id": "f_coat",
+      "file": "f_coat.glb",
+      "source": "Female_Adult_09",
+      "gender": "f",
+      "age": "mid",
+      "skin": "light",
+      "cloth": "coat",
+      "hasCap": false,
+      "rawHeight": 1.735,
+      "tris0": 8950,
+      "tris1": 2246,
+      "drawCalls": 2,
+      "bytes": 698268
+    },
+    {
+      "id": "f_auntie",
+      "file": "f_auntie.glb",
+      "source": "Business_Female_01",
+      "gender": "f",
+      "age": "mid",
+      "skin": "brown",
+      "cloth": "suit",
+      "hasCap": false,
+      "rawHeight": 1.74,
+      "tris0": 8950,
+      "tris1": 2214,
+      "drawCalls": 2,
+      "bytes": 642336
+    },
+    {
+      "id": "f_champa",
+      "file": "f_champa.glb",
+      "source": "Business_Female_02",
+      "gender": "f",
+      "age": "old",
+      "skin": "light",
+      "cloth": "blazer",
+      "hasCap": false,
+      "rawHeight": 1.729,
+      "tris0": 8640,
+      "tris1": 2354,
+      "drawCalls": 2,
+      "bytes": 777900
+    },
+    {
+      "id": "m_denim",
+      "file": "m_denim.glb",
+      "source": "Male_Adult_12",
+      "gender": "m",
+      "age": "young",
+      "skin": "dark",
+      "cloth": "denim",
+      "hasCap": false,
+      "rawHeight": 1.807,
+      "tris0": 6722,
+      "tris1": 1882,
+      "drawCalls": 1,
+      "bytes": 552072
+    },
+    {
+      "id": "m_tee",
+      "file": "m_tee.glb",
+      "source": "Male_Adult_09",
+      "gender": "m",
+      "age": "young",
+      "skin": "light",
+      "cloth": "tee",
+      "hasCap": false,
+      "rawHeight": 1.822,
+      "tris0": 7428,
+      "tris1": 2192,
+      "drawCalls": 2,
+      "bytes": 612004
+    },
+    {
+      "id": "m_red",
+      "file": "m_red.glb",
+      "source": "Male_Adult_06",
+      "gender": "m",
+      "age": "young",
+      "skin": "brown",
+      "cloth": "jacket",
+      "hasCap": false,
+      "rawHeight": 1.831,
+      "tris0": 7456,
+      "tris1": 2130,
+      "drawCalls": 2,
+      "bytes": 674656
+    },
+    {
+      "id": "m_knit",
+      "file": "m_knit.glb",
+      "source": "Male_Adult_13",
+      "gender": "m",
+      "age": "young",
+      "skin": "light",
+      "cloth": "knit",
+      "hasCap": false,
+      "rawHeight": 1.806,
+      "tris0": 6710,
+      "tris1": 1878,
+      "drawCalls": 1,
+      "bytes": 517748
+    },
+    {
+      "id": "m_shirt",
+      "file": "m_shirt.glb",
+      "source": "Male_Adult_08",
+      "gender": "m",
+      "age": "mid",
+      "skin": "brown",
+      "cloth": "shirt",
+      "hasCap": false,
+      "rawHeight": 1.826,
+      "tris0": 7364,
+      "tris1": 2174,
+      "drawCalls": 2,
+      "bytes": 587144
+    },
+    {
+      "id": "m_kurta",
+      "file": "m_kurta.glb",
+      "source": "Male_Adult_15",
+      "gender": "m",
+      "age": "mid",
+      "skin": "brown",
+      "cloth": "kurta",
+      "hasCap": true,
+      "rawHeight": 1.819,
+      "tris0": 7292,
+      "tris1": 2000,
+      "drawCalls": 1,
+      "bytes": 502644
+    },
+    {
+      "id": "f_street",
+      "file": "f_street.glb",
+      "source": "Female_Adult_12",
+      "gender": "f",
+      "age": "young",
+      "skin": "light",
+      "cloth": "hoodie",
+      "hasCap": true,
+      "rawHeight": 1.727,
+      "tris0": 8774,
+      "tris1": 2196,
+      "drawCalls": 2,
+      "bytes": 652060
+    },
+    {
+      "id": "f_party",
+      "file": "f_party.glb",
+      "source": "Female_Adult_03",
+      "gender": "f",
+      "age": "young",
+      "skin": "brown",
+      "cloth": "top",
+      "hasCap": false,
+      "rawHeight": 1.739,
+      "tris0": 8950,
+      "tris1": 2328,
+      "drawCalls": 2,
+      "bytes": 711740
+    },
+    {
+      "id": "f_tee",
+      "file": "f_tee.glb",
+      "source": "Female_Adult_08",
+      "gender": "f",
+      "age": "young",
+      "skin": "light",
+      "cloth": "tee",
+      "hasCap": false,
+      "rawHeight": 1.735,
+      "tris0": 8276,
+      "tris1": 2268,
+      "drawCalls": 2,
+      "bytes": 672672
+    },
+    {
+      "id": "f_blue",
+      "file": "f_blue.glb",
+      "source": "Female_Adult_15",
+      "gender": "f",
+      "age": "mid",
+      "skin": "light",
+      "cloth": "jacket",
+      "hasCap": false,
+      "rawHeight": 1.739,
+      "tris0": 8950,
+      "tris1": 2308,
+      "drawCalls": 2,
+      "bytes": 742760
+    }
+  ],
+  "anims": {
+    "f_brisk": {
+      "dur": 1.033,
+      "nativeSpeed": 1.53,
+      "keys": 26,
+      "left": 0.233
+    },
+    "f_cheer": {
+      "dur": 5,
+      "nativeSpeed": 0.007,
+      "keys": 76
+    },
+    "f_cheer2": {
+      "dur": 3.167,
+      "nativeSpeed": 0,
+      "keys": 49
+    },
+    "f_clap": {
+      "dur": 5,
+      "nativeSpeed": 0.001,
+      "keys": 76
+    },
+    "f_cool": {
+      "dur": 1.2,
+      "nativeSpeed": 1.154,
+      "keys": 30,
+      "left": 0.25
+    },
+    "f_dance": {
+      "dur": 8,
+      "nativeSpeed": 0.014,
+      "keys": 121
+    },
+    "f_idle": {
+      "dur": 5,
+      "nativeSpeed": 0.004,
+      "keys": 51
+    },
+    "f_idle2": {
+      "dur": 5,
+      "nativeSpeed": 0.002,
+      "keys": 51
+    },
+    "f_jog": {
+      "dur": 0.833,
+      "nativeSpeed": 2.269,
+      "keys": 21,
+      "left": 0.25
+    },
+    "f_listen": {
+      "dur": 6,
+      "nativeSpeed": 0.006,
+      "keys": 61
+    },
+    "f_look": {
+      "dur": 4.467,
+      "nativeSpeed": 0,
+      "keys": 46
+    },
+    "f_run": {
+      "dur": 0.833,
+      "nativeSpeed": 3.157,
+      "keys": 21,
+      "left": 0.25
+    },
+    "f_sprint": {
+      "dur": 0.7,
+      "nativeSpeed": 5.379,
+      "keys": 18,
+      "left": 0.183
+    },
+    "f_stroll": {
+      "dur": 1.4,
+      "nativeSpeed": 0.926,
+      "keys": 35,
+      "left": 0.3
+    },
+    "f_talk": {
+      "dur": 6,
+      "nativeSpeed": 0.002,
+      "keys": 61
+    },
+    "f_talk2": {
+      "dur": 6,
+      "nativeSpeed": 0.011,
+      "keys": 61
+    },
+    "f_text": {
+      "dur": 6,
+      "nativeSpeed": 0.001,
+      "keys": 61
+    },
+    "f_wait": {
+      "dur": 5,
+      "nativeSpeed": 0.007,
+      "keys": 51
+    },
+    "f_walk": {
+      "dur": 1.233,
+      "nativeSpeed": 1.295,
+      "keys": 31,
+      "left": 0.25
+    },
+    "m_arms": {
+      "dur": 5,
+      "nativeSpeed": 0.008,
+      "keys": 51
+    },
+    "m_brisk": {
+      "dur": 1.067,
+      "nativeSpeed": 1.495,
+      "keys": 27,
+      "left": 0.717
+    },
+    "m_call": {
+      "dur": 6,
+      "nativeSpeed": 0.007,
+      "keys": 61
+    },
+    "m_cheer": {
+      "dur": 5,
+      "nativeSpeed": 0.017,
+      "keys": 76
+    },
+    "m_cheer2": {
+      "dur": 4.2,
+      "nativeSpeed": 0,
+      "keys": 64
+    },
+    "m_clap": {
+      "dur": 5,
+      "nativeSpeed": 0.012,
+      "keys": 76
+    },
+    "m_cool": {
+      "dur": 1.267,
+      "nativeSpeed": 1.048,
+      "keys": 31,
+      "left": 0.683
+    },
+    "m_dance": {
+      "dur": 8,
+      "nativeSpeed": 0.007,
+      "keys": 121
+    },
+    "m_dance2": {
+      "dur": 8,
+      "nativeSpeed": 0.008,
+      "keys": 121
+    },
+    "m_face": {
+      "dur": 5,
+      "nativeSpeed": 0,
+      "keys": 51
+    },
+    "m_film": {
+      "dur": 5,
+      "nativeSpeed": 0.002,
+      "keys": 51
+    },
+    "m_idle": {
+      "dur": 5,
+      "nativeSpeed": 0.002,
+      "keys": 51
+    },
+    "m_idle2": {
+      "dur": 5,
+      "nativeSpeed": 0.001,
+      "keys": 51
+    },
+    "m_jog": {
+      "dur": 0.767,
+      "nativeSpeed": 2.411,
+      "keys": 19,
+      "left": 0.733
+    },
+    "m_laugh": {
+      "dur": 5,
+      "nativeSpeed": 0.005,
+      "keys": 76
+    },
+    "m_leg": {
+      "dur": 4.467,
+      "nativeSpeed": 0,
+      "keys": 46
+    },
+    "m_listen": {
+      "dur": 6,
+      "nativeSpeed": 0.008,
+      "keys": 61
+    },
+    "m_look": {
+      "dur": 4.633,
+      "nativeSpeed": 0,
+      "keys": 47
+    },
+    "m_run": {
+      "dur": 0.767,
+      "nativeSpeed": 3.075,
+      "keys": 19,
+      "left": 0.25
+    },
+    "m_scratch": {
+      "dur": 4.967,
+      "nativeSpeed": 0,
+      "keys": 51
+    },
+    "m_sit": {
+      "dur": 5,
+      "nativeSpeed": 0,
+      "keys": 51
+    },
+    "m_sprint": {
+      "dur": 0.6,
+      "nativeSpeed": 5.839,
+      "keys": 15,
+      "left": 0.717
+    },
+    "m_stroll": {
+      "dur": 1.567,
+      "nativeSpeed": 0.693,
+      "keys": 39,
+      "left": 0.733
+    },
+    "m_talk": {
+      "dur": 6,
+      "nativeSpeed": 0.001,
+      "keys": 61
+    },
+    "m_talk2": {
+      "dur": 6,
+      "nativeSpeed": 0.003,
+      "keys": 61
+    },
+    "m_text": {
+      "dur": 6,
+      "nativeSpeed": 0.015,
+      "keys": 61
+    },
+    "m_wait": {
+      "dur": 5,
+      "nativeSpeed": 0.001,
+      "keys": 51
+    },
+    "m_walk": {
+      "dur": 1.067,
+      "nativeSpeed": 1.402,
+      "keys": 27,
+      "left": 0.217
+    },
+    "m_wave": {
+      "dur": 2.833,
+      "nativeSpeed": 0,
+      "keys": 43
+    }
+  }
+}

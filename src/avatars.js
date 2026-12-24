@@ -2,7 +2,7 @@
 // Lazy-loads and caches GLBs + shared animation clips, clones with SkeletonUtils,
 // blends idle/walk/run phase-locked by speed, poses seated/game states via bone overlays,
 // adds smooth winter accessories (beanie, turban, scarf, chai cup), and handles LOD + throttling.
-import { now, onSeason } from './season.js';
+import { now, onSeason, SZ } from './season.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { LEAN, leanModel } from './lean.js';
@@ -137,16 +137,19 @@ const CAST_MAP = {
 };
 
 const PED_POOLS = {
-  m_young_brown: ['m_track', 'm_dhruvil', 'm_hoodie', 'm_office'],
-  m_young_light: ['m_track', 'm_office', 'm_hoodie'],
-  m_mid_brown:   ['m_bhupat', 'm_kirti', 'm_dhruvil'],
-  m_mid_light:   ['m_office', 'm_vest', 'm_elder'],
-  m_old:         ['m_elder', 'm_vest', 'm_bhupat'],
-  f_young:       ['f_hetal', 'f_coat', 'f_auntie'],
-  f_mid_brown:   ['f_auntie', 'f_coat', 'f_hetal'],
-  f_mid_light:   ['f_coat', 'f_hetal', 'f_champa'],
+  m_young_brown: ['m_track', 'm_dhruvil', 'm_hoodie', 'm_red', 'm_denim', 'm_kurta', 'm_shirt'],
+  m_young_light: ['m_track', 'm_office', 'm_hoodie', 'm_knit', 'm_tee', 'm_red'],
+  m_mid_brown:   ['m_bhupat', 'm_kirti', 'm_dhruvil', 'm_kurta', 'm_shirt', 'm_denim'],
+  m_mid_light:   ['m_office', 'm_vest', 'm_elder', 'm_knit', 'm_tee'],
+  m_old:         ['m_elder', 'm_vest', 'm_bhupat', 'm_kurta'],
+  f_young:       ['f_hetal', 'f_coat', 'f_street', 'f_party', 'f_tee', 'f_blue'],
+  f_mid_brown:   ['f_auntie', 'f_coat', 'f_hetal', 'f_party', 'f_blue'],
+  f_mid_light:   ['f_coat', 'f_hetal', 'f_champa', 'f_blue', 'f_tee'],
   f_old:         ['f_champa', 'f_auntie', 'f_coat'],
 };
+const NODYE = new Set(['m_police', 'm_kurta', 'f_party', 'm_tee', 'm_shirt', 'f_tee', 'm_knit']); // patterned, white or open clothes keep their own colours
+const THIN = new Set(['m_tee', 'f_tee', 'f_party', 'm_shirt']); // nobody goes out like this in the snow
+
 
 function hashSeed(look, seed = 1) {
   let h = (seed | 0) * 2654435761;
@@ -169,7 +172,7 @@ export function pickAvatarId(look, seed = 1) {
   } else {
     pool = age >= 54 ? PED_POOLS.m_old : age < 32 ? (brown ? PED_POOLS.m_young_brown : PED_POOLS.m_young_light) : (brown ? PED_POOLS.m_mid_brown : PED_POOLS.m_mid_light);
   }
-  const h = hashSeed(look, seed);
+  const h = hashSeed(look, seed); if (SZ.sno.value > .3) pool = pool.filter((q) => !THIN.has(q));
   return pool[h % pool.length];
 }
 
@@ -438,6 +441,8 @@ function applyCharEuler(bone, root, x, y, z, order = 'YXZ') {
 const SEATED = new Set(['drive', 'sit', 'ride']);
 
 /* -------------------------------------------------- avatar instance */
+const GAITS = new Set(['walk', 'cool', 'stroll', 'brisk', 'jog', 'run', 'sprint']), FREE = new Set(['idle', 'walk', 'run', 'eat', 'drinkchai']);
+const CLIP = { wave: 'wave', film: 'film', dance: 'dance', dance2: 'dance2', text: 'text', call: 'call', clap: 'clap', laugh: 'laugh', listen: 'listen' }, ONCE = new Set(['wave', 'cheer', 'cheer2', 'film', 'laugh']);
 export class RealisticAvatar {
   constructor(loaded, look, seed = 1) {
     const { scene, meta, anims } = loaded;
@@ -476,7 +481,7 @@ export class RealisticAvatar {
         o.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.9);
         o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.9);
         const nm = o.name || o.parent?.name || '', dye = look.dye || (look.preset && meta.cloth !== 'suit' ? [look.top?.color, look.bottom?.type === 'jeans' ? look.bottom.color : null] : null);
-        if (dye && meta.id !== 'm_police' && !Array.isArray(o.material) && !o.material.name?.includes('hair')) { zones(o); o.material = dyed(o.material, meta.id, dye[0], dye[1]); }
+        if (dye && !NODYE.has(meta.id) && !Array.isArray(o.material) && !o.material.name?.includes('hair')) { zones(o); o.material = dyed(o.material, meta.id, dye[0], dye[1]); }
         if (nm.includes('lod1')) {
           o.visible = false;
           this.lod1.push(o);
@@ -504,16 +509,13 @@ export class RealisticAvatar {
     // Animation mixer
     const mixer = new THREE.AnimationMixer(root);
     this.mixer = mixer;
-    this.actions = {};
-    for (const [name, clip] of Object.entries(anims.clips)) {
-      const act = mixer.clipAction(clip);
-      act.enabled = true;
-      act.setEffectiveWeight(0);
-      act.play();
-      this.actions[name] = act;
-    }
-    this.weights = { idle: 1, walk: 0, run: 0, talk: 0, wave: 0, sit: 0 };
-    if (this.actions.idle) this.actions.idle.setEffectiveWeight(1);
+    this.actions = {}; // clips join the mixer the first time they are needed
+    this.sex = meta.gender === 'f' ? 'f_' : 'm_';
+    this.weights = {};
+    this.gait = look.id === 'jigo' || look.player ? 'cool' : ['walk', 'walk', 'cool', 'stroll', 'brisk'][(seed * 7 + meta.id.length) % 5 | 0] || 'walk';
+    this.stand = ['idle', 'idle2', 'wait', 'idle'][(seed * 3 + meta.id.length) % 4 | 0] || 'idle';
+    this.phase = (seed * .37) % 1; this.fidT = 4 + (seed * 5.3) % 11; this.lastYaw = null; this.turn = this.push = this.v0 = 0;
+    this.want = { [this.stand]: 1 }; this.blend(1); this.face = this.faceRig();
 
     // State
     this.t = ((seed * 1.37) % 17);
@@ -533,6 +535,38 @@ export class RealisticAvatar {
     mixer.update(0.001);
     this.root.updateMatrixWorld(true);
     this.applyLod(0);
+  }
+
+  action(k) {
+    let a = this.actions[k]; if (a !== undefined) return a; const c = this.anims.clips, clip = c[this.sex + k] || c['f_' + k] || c['m_' + k]; if (!clip) return this.actions[k] = null;
+    a = this.mixer.clipAction(clip); a.enabled = true; a.setEffectiveWeight(0); a.play(); a.time = GAITS.has(k) ? 0 : (this.t || 0) * 1.3 % clip.duration; a.info = this.anims.meta[clip.name] || {}; return this.actions[k] = a;
+  }
+  // eases every clip towards its wanted share; the shares always add up to one
+  blend(rate) { const W = this.weights, T = this.want; let sum = 0; for (const k in T) W[k] ??= 0; for (const k in W) { W[k] += ((T[k] || 0) - W[k]) * rate; if (W[k] < .004 && !T[k]) W[k] = 0; if (!this.action(k)) W[k] = 0; sum += W[k]; } for (const k in W) { const a = this.actions[k]; if (!a) continue; const w = sum > 1e-4 ? W[k] / sum : 0; if (w && !a.live && !GAITS.has(k)) a.time = ONCE.has(k) ? 0 : a.time; a.live = w > 0; a.setEffectiveWeight(w); } }
+  // walk, jog, run and sprint: two neighbours are mixed for the exact speed and stepped by one shared clock, so the
+  // feet of both land together and never slide
+  gaits(v, dt) {
+    const T = this.want, S = this.scale, walk = this.gait === 'stroll' && v > 1.25 * S ? 'walk' : v > 1.75 * S && this.gait !== 'brisk' ? 'brisk' : this.gait, L = [walk, 'jog', 'run', 'sprint'], N = L.map((k) => (this.action(k)?.info.nativeSpeed || 1.4) * S);
+    let i = 0; while (i < 2 && v > N[i + 1]) i++; const u = smooth(N[i] * (i ? 1 : 1.12), N[i + 1] * (i ? 1 : .94), v), go = smooth(.05, .5, v);
+    T[L[i]] = (T[L[i]] || 0) + go * (1 - u); if (u > 0) T[L[i + 1]] = (T[L[i + 1]] || 0) + go * u; T[this.stand] = (T[this.stand] || 0) + 1 - go;
+    const st = (k) => { const a = this.action(k); return (a?.info.nativeSpeed || 1.4) * S * (a?.info.dur || 1); }, stride = st(L[i]) * (1 - u) + st(L[i + 1]) * u; // metres in one full cycle
+    this.phase = (this.phase + dt * clamp(v / stride, .35, 2.4)) % 1;
+    for (const k in this.actions) if (GAITS.has(k) && this.actions[k]) { const a = this.actions[k], D = a.getClip().duration; a.timeScale = 0; a.time = ((this.phase + (a.info.left || 0)) % 1) * D * .9999; }
+  }
+  // mouth, brows and eyes: rest places plus the directions up, out and forward as each bone sees them
+  faceRig() {
+    const h = this.restWorldQ.get('Bip01_Head'); if (!h) return null; const q = h.clone().invert(), F = {}, up = new THREE.Vector3(0, 1, 0).applyQuaternion(q), out = new THREE.Vector3(1, 0, 0).applyQuaternion(q), fw = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+    for (const [k, n] of [['cl', 'LMouthCorner'], ['cr', 'RMouthCorner'], ['ul', 'LUpperlip'], ['ur', 'RUpperlip'], ['um', 'MUpperLip'], ['bm', 'MBottomLip'], ['bl', 'LMouthBottom'], ['br', 'RMouthBottom'], ['kl', 'LCheek'], ['kr', 'RCheek'], ['el', 'LInnerEyebrow'], ['er', 'RInnerEyebrow'], ['ol', 'LOuterEyebrow'], ['or', 'ROuterEyebrow'], ['em', 'MMiddleEyebrow']]) { const b = this.bones.get('Bip01_' + n); if (b && b.parent?.name === 'Bip01_Head') F[k] = { b, p: b.position.clone() }; }
+    const eye = ['LEye', 'REye'].map((n) => this.bones.get('Bip01_' + n)).filter(Boolean).map((b) => ({ b, q: b.quaternion.clone() }));
+    return { F, up, out, fw, eye, smile: 0, open: 0, round: 0, brow: 0, ex: 0, ey: 0, tx: 0, ty: 0, et: 0 };
+  }
+  mimic(dt, talking, mood, t) {
+    const R = this.face; if (!R) return; const e = 1 - exp(-dt * 16), slow = 1 - exp(-dt * 4), syl = talking ? clamp(.5 + .5 * sin(t * 13.1 + sin(t * 3.7) * 2) + .3 * sin(t * 7.3)) * smooth(-.75, -.35, sin(t * 1.9 + this.fidT)) : 0;
+    R.open += (syl * .8 + (mood > .8 ? .55 : 0) - R.open) * e; R.round += ((talking ? sin(t * 5.3 + 1) * .5 + .5 : 0) * syl - R.round) * e; R.smile += (mood - R.smile) * slow; R.brow += ((talking ? smooth(.4, .95, sin(t * 1.35)) : 0) + mood * .4 - R.brow) * slow;
+    const P = (k, u, o, f) => { const q = R.F[k]; if (q) q.b.position.copy(q.p).addScaledVector(R.up, u).addScaledVector(R.out, o).addScaledVector(R.fw, f); }, a = R.smile, w = R.round, o = R.open;
+    P('cl', a * .005 - o * .002, a * .005 - w * .005, w * .003 - a * .002); P('cr', a * .005 - o * .002, -a * .005 + w * .005, w * .003 - a * .002); P('ul', o * .0015 + a * .001, -w * .001, w * .004); P('ur', o * .0015 + a * .001, w * .001, w * .004); P('um', o * .0018, 0, w * .005);
+    P('bm', -o * .0035, 0, w * .004); P('bl', -o * .003, -w * .001, w * .003); P('br', -o * .003, w * .001, w * .003); P('kl', a * .003, a * .001, a * .002); P('kr', a * .003, -a * .001, a * .002); const b = R.brow * .005; P('el', b, 0, 0); P('er', b, 0, 0); P('ol', b * .7, 0, 0); P('or', b * .7, 0, 0); P('em', b * .8, 0, 0);
+    if ((R.et -= dt) < 0) { R.et = .5 + Math.random() * 2.2; R.tx = (Math.random() - .5) * .22; R.ty = (Math.random() - .5) * .09; } const j = 1 - exp(-dt * 40); R.ex += (R.tx - R.ex) * j; R.ey += (R.ty - R.ey) * j; for (const y of R.eye) { y.b.quaternion.copy(y.q); applyCharEuler(y.b, this.root, R.ey, R.ex, 0); }
   }
 
   applyLod(level) {
@@ -577,63 +611,30 @@ export class RealisticAvatar {
     root.rotation.set(0, 0, 0);
     root.position.set(0, 0, 0);
 
-    // Target blend weights for clip-driven states
-    const isSeated = SEATED.has(state);
-    const isLoco = state === 'idle' || state === 'walk' || state === 'run' || state === 'eat' || state === 'drinkchai';
-    let wIdle = 0, wWalk = 0, wRun = 0, wTalk = 0, wWave = 0, wSit = 0;
-
-    if (isSeated) {
-      wSit = 1;
-    } else if (state === 'talk') {
-      wTalk = 1;
-    } else if (state === 'wave') {
-      wWave = 1;
-    } else if (isLoco) {
-      const move = smooth(0.05, 0.55, speed);
-      const run = smooth(2.1, 3.6, speed);
-      wIdle = 1 - move;
-      wWalk = move * (1 - run);
-      wRun = move * run;
-    } else {
-      // Procedural-overlay states start from idle stance
-      wIdle = 1;
-    }
-
-    const blendRate = 1 - exp(-stepDt * 9);
-    const W = this.weights;
-    W.idle = lerp(W.idle, wIdle, blendRate);
-    W.walk = lerp(W.walk, wWalk, blendRate);
-    W.run  = lerp(W.run,  wRun,  blendRate);
-    W.talk = lerp(W.talk, wTalk, blendRate);
-    W.wave = lerp(W.wave, wWave, blendRate);
-    W.sit  = lerp(W.sit,  wSit,  blendRate);
-
-    // Normalize weights
-    let wSum = W.idle + W.walk + W.run + W.talk + W.wave + W.sit;
-    if (wSum < 1e-4) { W.idle = 1; wSum = 1; }
-    for (const k of Object.keys(W)) {
-      const act = this.actions[k];
-      if (!act) continue;
-      act.setEffectiveWeight(W[k] / wSum);
-    }
-
-    // Match walk/run playback rate to world speed so feet do not slide!
-    const aWalk = this.actions.walk;
-    const aRun = this.actions.run;
-    const natWalk = (this.anims.meta.walk?.nativeSpeed || 1.01) * this.scale;
-    const natRun  = (this.anims.meta.run?.nativeSpeed  || 2.88) * this.scale;
-    if (aWalk) aWalk.timeScale = speed > 0.05 ? clamp(speed / natWalk, 0.55, 1.95) : 1;
-    if (aRun)  aRun.timeScale  = speed > 0.05 ? clamp(speed / natRun,  0.65, 1.75) : 1;
-
-    // Phase-lock walk and run when cross-fading between them
-    if (aWalk && aRun && W.walk > 0.02 && W.run > 0.02) {
-      const dW = aWalk.getClip().duration;
-      const dR = aRun.getClip().duration;
-      if (W.walk >= W.run) aRun.time = (aWalk.time / dW) * dR;
-      else aWalk.time = (aRun.time / dR) * dW;
-    }
-
+    // Which clips this moment asks for
+    const isSeated = SEATED.has(state), T = this.want = {}, moving = speed > .12, sd = (this.t * .13 + this.fidT) | 0;
+    if (isSeated) T.sit = 1;
+    else if (state === 'talk') T[sd % 3 === 1 ? 'talk2' : 'talk'] = 1;
+    else if (state === 'cheer') T[['cheer', 'cheer2', 'clap', 'cheer'][(sd + this.meta.id.length) % 4]] = 1;
+    else if (CLIP[state] && !moving) T[CLIP[state]] = 1;
+    else if (FREE.has(state) || CLIP[state]) {
+      this.gaits(speed, stepDt);
+      if (moving || state === 'eat' || state === 'drinkchai') this.fid = null;
+      else { // someone standing about shifts, looks round, scratches, checks the phone
+        this.fidT -= stepDt; if (this.fidT < 0) { const L = talking ? ['listen'] : this.sex === 'f_' ? ['look', 'wait', 'text', 'idle2'] : ['look', 'face', 'scratch', 'leg', 'arms', 'wait', 'text']; this.fid = this.fid || this.lodLevel > 1 ? null : L[Math.random() * L.length | 0]; if (this.fid) { const a = this.action(this.fid); if (a) a.time = 0; this.fidT = (a?.getClip().duration || 3) - .5; } else this.fidT = 6 + Math.random() * 12; }
+        if (this.fid) { for (const k in T) T[k] *= .05; T[this.fid] = 1; }
+      }
+    } else T[this.stand] = 1; // the hand-made poses start from standing
+    this.blend(1 - exp(-stepDt * (isSeated ? 30 : moving ? 9 : 6)));
     this.mixer.update(stepDt);
+
+    // weight in the body: lean into a bend, forward when setting off, back when stopping
+    if (parentGroup && FREE.has(state) && this.lodLevel < 2) {
+      const yw = parentGroup.rotation.y, d = this.lastYaw === null ? 0 : atan2(sin(yw - this.lastYaw), cos(yw - this.lastYaw)); this.lastYaw = yw; const kk = 1 - exp(-stepDt * 7);
+      this.turn += (clamp(d / max(stepDt, .004), -5, 5) - this.turn) * kk; this.push += (clamp((speed - this.v0) / max(stepDt, .004), -9, 9) - this.push) * kk * .7; this.v0 = speed;
+      root.rotation.z = -clamp(this.turn * speed * .018, -.2, .2); root.rotation.x = clamp(this.push * .014, -.1, .12); const tw = clamp(this.turn * .06, -.24, .24);
+      if (abs(tw) > .004) { applyCharEuler(this.bones.get('Bip01_Spine1'), root, 0, tw * .5, 0); applyCharEuler(this.bones.get('Bip01_Neck'), root, 0, tw, 0); }
+    } else this.lastYaw = null;
 
     // Seated origin convention: group origin IS hip position (Bip01 at local y = 0)
     const bip = this.bones.get('Bip01');
@@ -693,15 +694,6 @@ export class RealisticAvatar {
         applyCharEuler(B.get('Bip01_R_Thigh'), root, -n(8) * .55 - .95 * crouch - .5 * k * (face < 0), 0, -.18 * k);
         applyCharEuler(B.get('Bip01_R_Calf'), root, abs(n(1)) * .7 + 1.6 * crouch + .85 * k * (face < 0), 0, 0);
       }
-    } else if (state === 'cheer') {
-      const p = sin(t * 6.5);
-      applyCharEuler(B.get('Bip01_Spine2'), root, -0.08, sin(t * 3.25) * 0.12, 0);
-      applyCharEuler(B.get('Bip01_Head'),   root, -0.18, 0, 0);
-      applyCharEuler(B.get('Bip01_L_UpperArm'), root, -2.2 + 0.18 * p, 0, 0.22);
-      applyCharEuler(B.get('Bip01_L_Forearm'),  root, -0.35 + 0.12 * p, 0, 0);
-      applyCharEuler(B.get('Bip01_R_UpperArm'), root, -2.2 - 0.18 * p, 0, -0.22);
-      applyCharEuler(B.get('Bip01_R_Forearm'),  root, -0.35 - 0.12 * p, 0, 0);
-      root.position.y += abs(sin(t * 6.5)) * 0.05;
     } else if (state === 'punch') {
       const c = (st % 0.72) / 0.72;
       const hit = smooth(0.08, 0.28, c) * (1 - smooth(0.42, 0.75, c));
@@ -787,7 +779,7 @@ export class RealisticAvatar {
       if (jawBone && this.jawRestQ) {
         const target = isTalking
           ? clamp(abs(sin(t * 10.5) * 0.7 + sin(t * 6.3 + 1) * 0.5) - 0.1) * 0.16
-          : state === 'cheer' ? 0.08 : state === 'eat' ? this.chew || 0 : 0;
+          : state === 'cheer' || state === 'laugh' ? 0.07 : state === 'eat' ? this.chew || 0 : 0;
         this.jaw += (target - this.jaw) * min(1, stepDt * 24);
         jawBone.quaternion.copy(this.jawRestQ);
         if (this.jaw > 0.003) applyCharEuler(jawBone, root, this.jaw, 0, 0);
@@ -795,6 +787,7 @@ export class RealisticAvatar {
       if (isTalking && state !== 'talk') {
         applyCharEuler(B.get('Bip01_Head'), root, sin(t * 3.1) * 0.04, sin(t * 1.4) * 0.05, sin(t * 0.9) * 0.03);
       }
+      if (this.lodLevel === 0) this.mimic(stepDt, isTalking, state === 'cheer' || state === 'laugh' ? 1 : state === 'dance' || state === 'wave' || state === 'garba' ? .7 : isTalking ? .25 : .08, t);
       // Subtle eye blink
       this.blinkT -= stepDt;
       if (this.blinkT < 0) { this.blinkT = 2.0 + Math.random() * 3.8; this.blink = 0.15; }

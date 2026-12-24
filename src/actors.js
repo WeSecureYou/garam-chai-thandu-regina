@@ -13,7 +13,7 @@ let uid = 1;
 export class Car {
   constructor(id, x, z, yaw, mode, G, look) {
     this.G = G; this.uid = uid++; this.id = id; this.spec = VEHICLES[id]; const pool = G.pool[id]; this.v = !look && pool?.length ? pool.pop() : createVehicle(id, look || { color: id === 'police' || id === 'citybus' || id === 'rickshaw' ? undefined : pick(LEAN ? FEW : COLORS), seed: Math.floor(rnd(1e6)) }); this.v.setDamage(0);
-    this.x = x; this.z = z; this.yaw = yaw; this.vx = this.vz = 0; this.yr = 0; this.steer = 0; this.mode = mode; this.dmg = 0; this.lean = 0; this.pitch = 0; this.y = 0; this.honkT = rnd(14, 3); this.blocked = 0; this.t = 0; this.crashT = 0; this.driver = null; this.acc = 0; this.lat = this.latV = this.latT = 0; this.bp = this.bpv = this.bl = this.blv = 0;
+    this.x = x; this.z = z; this.yaw = yaw; this.vx = this.vz = 0; this.yr = 0; this.steer = 0; this.mode = mode; this.dmg = 0; this.lean = 0; this.pitch = 0; this.y = 0; this.honkT = rnd(14, 3); this.blocked = 0; this.t = 0; this.crashT = 0; this.driver = null; this.acc = 0; this.ds = this.burn = this.slip = 0; this.lat = this.latV = this.latT = 0; this.bp = this.bpv = this.bl = this.blv = 0;
     const w = this.spec.width / 2, n = Math.max(1, Math.ceil(this.spec.length / this.spec.width)); this.r = w; this.cs = []; for (let i = 0; i < n; i++) this.cs.push(n === 1 ? 0 : -this.spec.length / 2 + w + (this.spec.length - 2 * w) * i / (n - 1)); this.rad = this.spec.length / 2 + .3;
     G.scene.add(this.v.group); this.sync(0);
   }
@@ -68,6 +68,7 @@ export class Car {
       const env = clamp((1 - surf.grip) / .28 + rain * .8 * (surf.grip > .95 ? 1 : 0) + surf.drag * 1.2, 0, 1);
       over = clamp((driveA / Math.max(aT, .01) - .3) / .5, 0, 1) * clamp((Math.abs(this.steer) / lock - .15) / .5, 0, 1) * (.3 + .7 * env) * (sport === 1 ? 1 : .72);
     }
+    if (!s.twoWheeler && this.skidding(dt, th, st, hb, { v, hold, aT, driveA, sport, wb, top })) return;
     const slide = clamp(Math.max(hbK, over), 0, 1);
     // yaw follows the steering through the bicycle model, lagged; understeer slip trims the request so heavy cars push gently
     const tb = brakeOn && th < 0 && f > 2 && !hb ? clamp(-th, 0, 1) * clamp(f / 8, 0, 1) : 0;
@@ -85,6 +86,31 @@ export class Car {
     this.lean += (clamp(lt, -lm, lm) - this.lean) * (1 - Math.exp(-dt * (two ? 8.5 : 6.5)));
     this.pitch += (clamp(-aReal * .0052 * pK, -.06, .062) - this.pitch) * (1 - Math.exp(-dt * 7));
     this.brake = brakeOn || hb; this.v.spin(f2 * dt);
+  }
+  // Drifts, burnouts and donuts. Returns true while the tyres are the ones deciding where the car goes.
+  // ds is the angle between the nose and the way the car really travels: a tug on the handbrake in a bend starts it, the
+  // throttle keeps it, steering in deepens it, steering out straightens it or flicks the car over to the other side.
+  skidding(dt, th, st, hb, { v, hold, aT, driveA, sport, wb, top }) {
+    const V0 = Math.hypot(this.vx, this.vz), fwd = this.speed; this.burn = 0;
+    if (hb && th > .55 && V0 < 7.5 && !this.ds) { // rear wheels spinning on the spot; with the wheel turned the tail swings round the nose
+      const k = this.spinUp = Math.min(1, (this.spinUp || 0) + dt * 1.8), w = st * 2.15 * k, r = wb * .5 + .9, sway = Math.sin(this.G.time * 5.3) * .05 * (1 - Math.abs(st)); this.yr += (w + sway - this.yr) * (1 - Math.exp(-dt * 4)); this.yaw += this.yr * dt;
+      const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), f = .35 * k + Math.abs(st) * 1.1 * k, l = -this.yr * r * .8, e = 1 - Math.exp(-dt * 6); this.vx += (sn * f + cs * l - this.vx) * e; this.vz += (cs * f - sn * l - this.vz) * e;
+      this.burn = k; this.slip = 5.5 * k; this.fwd = f; this.steer += (st * .5 - this.steer) * e; this.x += this.vx * dt; this.z += this.vz * dt; this.collide(dt);
+      this.lean += (clamp(this.yr * .018, -.05, .05) - this.lean) * e; this.pitch += (.012 * Math.sin(this.G.time * 31) * k - .02 * k - this.pitch) * e; this.brake = false; this.v.spin(15 * k * dt); return true;
+    }
+    this.spinUp = 0;
+    if (!this.ds) { // does one begin?
+      if (!hb || fwd < 6.5 || Math.abs(st) < .22 || th < 0) return false; this.ds = Math.sign(st) * .13; this.dsT = 0;
+    }
+    if (V0 < 4.2 || fwd < 1 || th < -.2) { this.ds = 0; return false; }
+    const s = Math.sign(this.ds), into = st * s, k = sport ? 1 : .82, keep = th > .15 || hb; let to = into > -.5 ? s * (.36 + .36 * into + (hb ? .1 : 0)) * k : st * .55 * k; if (!keep) to = 0;
+    this.dsT += dt; this.ds += (to - this.ds) * (1 - Math.exp(-dt * (keep ? into < -.5 ? 3.4 : 2.7 : 3.6))); if (Math.abs(this.ds) < .07 && (!keep || Math.abs(st) < .3 && this.dsT > .5) || this.dsT > .4 && Math.abs(this.ds) < .1 && Math.abs(st) < .15) { this.ds = 0; return false; }
+    const a = this.ds, A = Math.abs(a); let ph = Math.atan2(this.vx, this.vz); const w = clamp(a / .42, -1.25, 1.25) * hold * 1.22 / Math.max(7, V0); ph += w * dt;
+    let V = V0 + (Math.min(aT, driveA) * Math.max(0, th) * (sport ? .74 : .5) - A * (sport ? 7.6 : 9.5) * (.42 + V0 / 24) - (hb ? 3.2 : 0) - (keep ? 0 : 2.5)) * dt; V = Math.min(V, top);
+    const y0 = this.yaw, t = ph + a; this.yaw += angd(this.yaw, t) * (1 - Math.exp(-dt * 11)); this.yr = clamp(angd(y0, this.yaw) / dt, -3.2, 3.2); this.vx = Math.sin(ph) * V; this.vz = Math.cos(ph) * V; this.slip = Math.max(2.6, V * Math.sin(A) * 1.15); this.fwd = V * Math.cos(A);
+    this.steer += (clamp(-a * .95 + st * .16, -.62, .62) - this.steer) * (1 - Math.exp(-dt * 9)); // the front wheels point where the car is going
+    this.x += this.vx * dt; this.z += this.vz * dt; const hx = this.vx, hz = this.vz; this.collide(dt); if (Math.hypot(this.vx - hx, this.vz - hz) > 3) this.ds = 0;
+    const e = 1 - Math.exp(-dt * 6); this.lean += (clamp(a * V * .0052, -.075, .075) - this.lean) * e; this.pitch += (-.012 * Math.max(0, th) - this.pitch) * e; this.brake = !!hb; this.v.spin((this.fwd + 6 * Math.max(0, th)) * dt); return true;
   }
   collide() {
     const W = this.G.walls, sn = Math.sin(this.yaw), cs = Math.cos(this.yaw); for (const o of this.cs) { const p = { x: this.x + sn * o, z: this.z + cs * o }, ox = p.x, oz = p.z; let n = W.push(p, this.r); const h = this.G.hitPost(p, this.r); if (h) n = h; if (!n) continue; this.x += p.x - ox; this.z += p.z - oz; const vn = this.vx * n.x + this.vz * n.z; if (vn < 0) { const hard = -vn > 7, b = hard ? 1 : 1.15; this.vx -= n.x * vn * b; this.vz -= n.z * vn * b; const tx = -n.z, tz = n.x, vt = this.vx * tx + this.vz * tz, mu = hard ? .45 : Math.min(.14, .025 + -vn * .014); this.vx -= tx * vt * mu; this.vz -= tz * vt * mu; this.yr += clamp((cs * n.x - sn * n.z) * o * -vn * (hard ? .018 : .05), -1.6, 1.6); this.hit(-vn, p.x - n.x * this.r, p.z - n.z * this.r, n.x, n.z); } }

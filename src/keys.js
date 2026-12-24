@@ -19,7 +19,7 @@ export const ACTIONS = [
   { code: 'KeyA', group: 'move', def: ['KeyA', 'ArrowLeft'], gu: 'ડાબે / ડાબે વાળો', en: 'Left / steer left' },
   { code: 'KeyD', group: 'move', def: ['KeyD', 'ArrowRight'], gu: 'જમણે / જમણે વાળો', en: 'Right / steer right' },
   { code: 'ShiftLeft', group: 'move', def: ['ShiftLeft', 'ShiftRight'], gu: 'દોડવું', en: 'Sprint' },
-  { code: 'Space', group: 'move', def: ['Space', ''], gu: 'કૂદકો / હેન્ડબ્રેક', en: 'Jump / handbrake' },
+  { code: 'Space', group: 'move', def: ['Space', ''], gu: 'કૂદકો / હેન્ડબ્રેક / ડ્રિફ્ટ', en: 'Jump / handbrake / drift' },
 
   { code: 'KeyH', group: 'drive', def: ['KeyH', ''], gu: 'હોર્ન / મુસાફર બોલાવો', en: 'Horn / hail fare' },
   { code: 'KeyN', group: 'drive', def: ['KeyN', ''], gu: 'ન્યુટ્રલ ગિયર / કોલ કાપો', en: 'Neutral gear / decline call', noteGu: 'આવતો ફોન કાપવા પણ આ જ કી છે', noteEn: 'Also declines an incoming call' },

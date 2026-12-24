@@ -48,6 +48,16 @@ const AVATARS = [
   { id: 'f_coat',    src: 'Female_Adult_09',   gender: 'f', age: 'mid',   skin: 'light',  cloth: 'coat',    hasCap: false },
   { id: 'f_auntie',  src: 'Business_Female_01',gender: 'f', age: 'mid',   skin: 'brown',  cloth: 'suit',    hasCap: false },
   { id: 'f_champa',  src: 'Business_Female_02',gender: 'f', age: 'old',   skin: 'light',  cloth: 'blazer',  hasCap: false },
+  { id: 'm_denim',   src: 'Male_Adult_12',     gender: 'm', age: 'young', skin: 'dark',   cloth: 'denim',   hasCap: false },
+  { id: 'm_tee',     src: 'Male_Adult_09',     gender: 'm', age: 'young', skin: 'light',  cloth: 'tee',     hasCap: false },
+  { id: 'm_red',     src: 'Male_Adult_06',     gender: 'm', age: 'young', skin: 'brown',  cloth: 'jacket',  hasCap: false },
+  { id: 'm_knit',    src: 'Male_Adult_13',     gender: 'm', age: 'young', skin: 'light',  cloth: 'knit',    hasCap: false },
+  { id: 'm_shirt',   src: 'Male_Adult_08',     gender: 'm', age: 'mid',   skin: 'brown',  cloth: 'shirt',   hasCap: false },
+  { id: 'm_kurta',   src: 'Male_Adult_15',     gender: 'm', age: 'mid',   skin: 'brown',  cloth: 'kurta',   hasCap: true  },
+  { id: 'f_street',  src: 'Female_Adult_12',   gender: 'f', age: 'young', skin: 'light',  cloth: 'hoodie',  hasCap: true  },
+  { id: 'f_party',   src: 'Female_Adult_03',   gender: 'f', age: 'young', skin: 'brown',  cloth: 'top',     hasCap: false },
+  { id: 'f_tee',     src: 'Female_Adult_08',   gender: 'f', age: 'young', skin: 'light',  cloth: 'tee',     hasCap: false },
+  { id: 'f_blue',    src: 'Female_Adult_15',   gender: 'f', age: 'mid',   skin: 'light',  cloth: 'jacket',  hasCap: false },
 ];
 
 const CORE_BONES = [
@@ -58,6 +68,7 @@ const CORE_BONES = [
   'Bip01_L_Thigh', 'Bip01_L_Calf', 'Bip01_L_Foot', 'Bip01_L_Toe0',
   'Bip01_R_Thigh', 'Bip01_R_Calf', 'Bip01_R_Foot', 'Bip01_R_Toe0',
 ];
+for (const s of ['L', 'R']) for (let f = 0; f < 5; f++) for (const k of ['', '1', '2']) CORE_BONES.push(`Bip01_${s}_Finger${f}${k}`);
 const CORE_SET = new Set(CORE_BONES);
 
 /* ---------------------------------------------------------- GLB writer */
@@ -215,7 +226,7 @@ print(json.dumps(res))
 `;
 
 function packTextures(cfg) {
-  const out = execFileSync('python3', ['-c', PY_PACK, JSON.stringify(cfg)], { encoding: 'utf8' });
+  const out = execFileSync(process.env.PY || 'python3', ['-c', PY_PACK, JSON.stringify(cfg)], { encoding: 'utf8' });
   const lines = out.trim().split('\n');
   return JSON.parse(lines[lines.length - 1]);
 }
@@ -379,14 +390,14 @@ function convertAvatar(av) {
   const packedTex = packTextures({
     texDir: tdir,
     outDir: tmpTexDir,
-    atlasSize: hasEquip ? [1024, 1024] : [1024, 512],
-    normalSize: hasEquip ? [512, 512] : [512, 256],
-    roughSize: hasEquip ? [256, 256] : [256, 128],
+    atlasSize: hasEquip ? [2048, 2048] : [2048, 1024],
+    normalSize: hasEquip ? [1536, 1536] : [1536, 768],
+    roughSize: hasEquip ? [512, 512] : [512, 256],
     alphaSize: [512, 512],
     tiles,
     alphaTiles,
-    colQ: 78,
-    nrmQ: 72,
+    colQ: 80,
+    nrmQ: 74,
   });
 
   // Collect vertices grouped into 'opaque' and 'alpha' primitives
@@ -700,13 +711,13 @@ function resampleTracks(clip, tStart, tEnd, fps, stripZ = false, name = '') {
         vals[i * 4 + 3] = Math.fround(qCur.w);
       }
       // Blend end smoothly to start for looping clips
-      if (name === 'idle' || name === 'talk' || name === 'sit' || name === 'walk' || name === 'run') {
+      if (!/walk|cool|stroll|brisk|jog|run|sprint/.test(name)) {
         const q0 = new THREE.Quaternion(vals[0], vals[1], vals[2], vals[3]);
         const qLast = new THREE.Quaternion(vals[steps * 4], vals[steps * 4 + 1], vals[steps * 4 + 2], vals[steps * 4 + 3]);
         if (q0.dot(qLast) < 0) qLast.set(-qLast.x, -qLast.y, -qLast.z, -qLast.w);
         // Only softly close the loop over the final key (walk/run already loop natively)
-        if (name === 'idle' || name === 'talk' || name === 'sit') {
-          const blendN = Math.min(4, Math.floor(steps / 4));
+        {
+          const blendN = Math.min(Math.round(fps * .6), Math.floor(steps / 3));
           for (let b = 0; b < blendN; b++) {
             const idx = steps - blendN + 1 + b;
             const alpha = (b + 1) / blendN;
@@ -727,14 +738,11 @@ function resampleTracks(clip, tStart, tEnd, fps, stripZ = false, name = '') {
 }
 
 function buildAnimsGLB() {
-  const animSpecs = [
-    { name: 'idle', file: 'idle.fbx', start: 0, end: 4.0, fps: 8,  stripZ: true },
-    { name: 'walk', file: 'walk.fbx', start: 0, end: -1,  fps: 12, stripZ: true },
-    { name: 'run',  file: 'run.fbx',  start: 0, end: -1,  fps: 14, stripZ: true },
-    { name: 'talk', file: 'talk.fbx', start: 1.0, end: 7.0, fps: 8, stripZ: true },
-    { name: 'wave', file: 'wave.fbx', start: 0, end: -1,  fps: 10, stripZ: true },
-    { name: 'sit',  file: 'sit.fbx',  start: 0, end: 2.0, fps: 4,  stripZ: true },
-  ];
+  // m_ and f_ clips by name; gaits keep every key, the slower ones are thinned out
+  const animSpecs = fs.readdirSync(path.join(SRC, 'anims')).filter((f) => f.endsWith('.fbx')).sort().map((f) => {
+    const name = f.slice(0, -4), gait = /walk|cool|stroll|brisk|jog|run|sprint/.test(name);
+    return { name, file: f, start: 0, end: gait ? -1 : /dance/.test(name) ? 8 : /talk|listen|call|text/.test(name) ? 6 : 5, fps: gait ? 24 : /cheer|clap|dance|laugh|wave/.test(name) ? 15 : 10, stripZ: gait };
+  });
 
   // Minimal dummy nodes so glTF animation channels have valid target node indices by exact bone name
   const nodes = CORE_BONES.map(name => ({ name }));
@@ -760,13 +768,20 @@ function buildAnimsGLB() {
     for (const tr of rs.tracks) {
       const targetNode = nodeIdx.get(tr.bone);
       if (targetNode === undefined) continue;
-      const outAcc = packer.pushAccessor(tr.vals, 5126, tr.isQuat ? 'VEC4' : 'VEC3', undefined, false);
+      const outAcc = tr.isQuat ? packer.pushAccessor(Int16Array.from(tr.vals, (v) => Math.round(v * 32767)), 5122, 'VEC4', undefined, false) : packer.pushAccessor(tr.vals, 5126, 'VEC3', undefined, false);
+      if (tr.isQuat) packer.accessors[outAcc].normalized = true;
       const sIdx = samplers.length;
       samplers.push({ input: timeAcc, interpolation: 'LINEAR', output: outAcc });
       channels.push({ sampler: sIdx, target: { node: targetNode, path: tr.path } });
     }
     animations.push({ name: sp.name, samplers, channels });
     meta[sp.name] = { dur: +rs.dur.toFixed(3), nativeSpeed: rs.nativeSpeed, keys: rs.times.length };
+    if (sp.stripZ) { // where in the cycle the left foot is furthest ahead, so every gait can step together
+      const mx = new THREE.AnimationMixer(g), a = mx.clipAction(clip), L = new THREE.Vector3(), R = new THREE.Vector3(); a.play(); let best = -1e9, at = 0;
+      const dir = (t) => { mx.setTime(t); g.updateMatrixWorld(true); g.getObjectByName('Bip01_L_Foot').getWorldPosition(L); g.getObjectByName('Bip01_R_Foot').getWorldPosition(R); return L.z - R.z; };
+      for (let i = 0; i < 60; i++) { const d = dir(i / 60 * clip.duration * .9999); if (d > best) { best = d; at = i / 60; } }
+      meta[sp.name].left = +at.toFixed(3);
+    }
     console.log(`  anim ${sp.name.padEnd(6)} dur=${rs.dur.toFixed(2)}s  keys=${rs.times.length}  nativeSpeed=${rs.nativeSpeed.toFixed(2)} m/s  channels=${channels.length}`);
   }
 
@@ -788,8 +803,9 @@ function buildAnimsGLB() {
 
 /* --------------------------------------------------------------- Run! */
 console.log('Converting Rocketbox avatars from', SRC, '->', OUT);
-const avatarsMeta = [];
-for (const av of AVATARS) {
+const ONLY = args.includes('--anims');
+const avatarsMeta = ONLY ? JSON.parse(fs.readFileSync(path.join(OUT, 'manifest.json'))).avatars : [];
+for (const av of ONLY ? [] : AVATARS) {
   avatarsMeta.push(convertAvatar(av));
 }
 console.log('Converting shared animations...');

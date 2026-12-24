@@ -1,6 +1,7 @@
 // Tuning. Real Regina garages on the map do the kind of work they are known for; the phone app orders the same parts.
 // Prices and parts are made up for the game.
 import * as THREE from 'three';
+import { scans } from './scans.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { VEHICLES, createVehicle } from './vehicles.js';
 import { SOUNDS } from './exhaust.js';
@@ -67,7 +68,6 @@ const REV = [
   [[0, .03, 0], [.3, .7, 1], [.5, .3, 0], [.75, .75, 1], [.95, .35, 0], [1.2, .8, 1], [1.4, .4, 0], [1.65, .99, 1], [2.9, .03, 0]],
   [[0, .03, 0], [.3, .5, .5], [1.9, .52, .4], [2.3, .98, 1], [2.75, .05, 0]]];
 const NEW = () => ({ eng: 0, tur: 0, exh: 0, brk: 0, tyr: 0, sus: 0, nos: 0, col: '', glow: '', note: '' });
-const glowTex = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 18, 64, 64, 64); q.addColorStop(0, '#fff'); q.addColorStop(.55, 'rgba(255,255,255,.55)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); };
 let GT = null, front = null;
 // Real layered volumetric exhaust flames: 1 InstancedMesh (crossed quads) + 1 shared PointLight, hidden when idle.
 class ExhaustFlames {
@@ -186,9 +186,22 @@ class ExhaustFlames {
     } else this.light.intensity = 0;
   }
 }
+// LED tubes under the sills and the light they throw on the road: strongest right below the edge of the car, gone within a
+// step, and it lights the grain of the asphalt instead of covering it.
 export function underglow(v, spec, col) {
-  if (v.glow) { v.group.remove(v.glow); v.glow.geometry.dispose(); v.glow.material.dispose(); v.glow = null; } if (!col) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(spec.width + 1.7, spec.length + 1.5), new THREE.MeshBasicMaterial({ map: GT ||= glowTex(), color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -4 }));
-  m.rotation.x = -Math.PI / 2; m.position.y = .05; m.renderOrder = 3; v.group.add(m); v.glow = m;
+  if (v.glow) { v.group.remove(v.glow); v.glow.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); v.glow = null; } if (!col) return;
+  const c = new THREE.Color(col), w = spec.width / 2, l = spec.length / 2, m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    uniforms: { c: { value: c }, k: { value: 1 }, h: { value: new THREE.Vector2(w - .16, l - .3) }, tSC: scans.col },
+    vertexShader: 'varying vec2 q; varying vec3 w; void main(){ q=position.xy; vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }',
+    fragmentShader: `precision highp sampler2DArray; uniform sampler2DArray tSC; uniform vec3 c; uniform vec2 h; uniform float k; varying vec2 q; varying vec3 w;
+      void main(){ vec2 d=abs(q)-h; float o=length(max(d,0.))+min(max(d.x,d.y),0.); // metres from the line of tubes, on the road
+        float f=.021/(.028+o*o)*smoothstep(1.25,.25,o); f*=mix(.55,1.,smoothstep(-.9,0.,o));
+        float g=dot(texture(tSC,vec3(w.xz/2.6,2.)).rgb,vec3(.33)); g=mix(.55,1.6,smoothstep(.03,.24,g));
+        gl_FragColor=vec4(c*f*g*k,0.); }` });
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(spec.width + 2.4, spec.length + 2.2), m); p.rotation.x = -Math.PI / 2; p.position.y = .045; p.renderOrder = 6.5; m.opacity = 1; p.onBeforeRender = () => { m.uniforms.k.value = m.opacity * .62; };
+  const led = new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(2.6) }), y = Math.max(.13, (spec.driver?.y || .5) * .3), tube = (sx, sz, x, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, .018, sz), led); b.position.set(x, -z, y - .045); b.rotation.x = Math.PI / 2; p.add(b); };
+  for (const s of [-1, 1]) { tube(.022, l * .98, s * (w - .13), 0); tube(w * 1.1, .022, 0, s * (l - .34)); }
+  v.group.add(p); v.glow = p;
 }
 function workshop() {
   if (!front) { const G = [], box = (w, h, d, x, y, z, c) => { const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z), n = g.attributes.position.count, k = new THREE.Color(c), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); G.push(g); }, tyre = (x, y, z) => { const g = new THREE.TorusGeometry(.25, .1, 8, 18).rotateX(Math.PI / 2).translate(x, y, z), n = g.attributes.position.count, a = new Float32Array(n * 3).fill(.012); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); G.push(g); };
