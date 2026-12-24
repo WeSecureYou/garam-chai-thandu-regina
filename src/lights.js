@@ -11,7 +11,7 @@ const vec4s = n => Array.from({ length: n }, () => new THREE.Vector4());
 // uLP: x, y, z, strength · uLC: colour, and the way a signal faces (in turns; 9 shines all round) · uCarW: lamp height and half the space between a car's lamps
 export const lampUniforms = () => ({ lampP: { value: vec4s(LAMPS) }, lampC: { value: vec4s(LAMPS) }, lampN: { value: 0 }, carW: { value: Array.from({ length: 8 }, () => new THREE.Vector2(.7, .6)) }, rain: { value: 0 } });
 
-const SODIUM = [1, .66, .34], SIG = { 0: [1, .06, .03], 1: [1, .55, .06], 2: [.10, 1, .42] }, M = new THREE.Matrix4(), V = new THREE.Vector3(), F = new THREE.Vector3();
+const STREET = [1, .87, .69], SIG = { 0: [1, .06, .03], 1: [1, .55, .06], 2: [.10, 1, .42] }, M = new THREE.Matrix4(), V = new THREE.Vector3(), F = new THREE.Vector3();
 const ss = THREE.MathUtils.smoothstep;
 
 export class NightLights {
@@ -44,7 +44,7 @@ export class NightLights {
   pick(C) {
     const G = this.G, P = G.props, L = []; G.cam.getWorldDirection(F);
     const score = (x, z, far) => { const dx = x - C.x, dz = z - C.z, d = Math.hypot(dx, dz), f = dx * F.x + dz * F.z; return d > far ? 1e9 : f < -14 ? d * 5 + 60 : d * (f < d * .5 ? 1.7 : 1); };
-    for (const [x, z] of P.streetLights) { const s = score(x, z, 185); if (s < 1e9) L.push({ s, x, y: 6.2, z, c: SODIUM, k: 1, yaw: 9 }); }
+    for (const [x, z] of P.streetLights) { const s = score(x, z, 185); if (s < 1e9) L.push({ s, x, y: 6.2, z, c: STREET, k: 1, yaw: 9 }); }
     if (G.neon) for (const q of G.neon.lamps) { const s = score(q.x, q.z, 90); if (s < 1e9) L.push({ s: s * 1.1 + 6, x: q.x, y: q.y, z: q.z, c: q.c, k: .5, yaw: 9, neon: 1 }); }
     const sg = P.sig;
     for (const q of P.sigs) { const on = q.on ?? 0; for (let h = 0; h < q.n; h++) { sg.lamp.getMatrixAt((q.first + h) * 3 + on, M); const e = M.elements, s = score(e[12], e[14], 150); if (s > 1e8) continue; const nx = e[8], nz = e[10], fc = (C.x - e[12]) * nx + (C.z - e[14]) * nz; if (fc <= 0) continue; L.push({ s: s * 1.15 + (h ? 30 : 0), x: e[12], y: e[13], z: e[14], c: SIG[on], k: .34, yaw: Math.atan2(nx, nz), sig: 1 }); } }
@@ -60,7 +60,7 @@ export class NightLights {
     for (const q of N) {
       if (i < LAMPS) { const k = (q.sig || q.neon ? q.k : 1) * n * (1 - ss(q.s, cut * .72, cut)); U.lampP.value[i].set(q.x, q.y, q.z, k); U.lampC.value[i].set(q.c[0], q.c[1], q.c[2], q.yaw); i++; }
       if (q.neon) continue;
-      if (q.sig) this.put(q.x, q.y, q.z, .34, ...q.c, 1.15 * n, .5); else this.put(q.x, q.y - .05, q.z, .75, 1, .74, .44, 1.25 * n, 1);
+      if (q.sig) this.put(q.x, q.y, q.z, .34, ...q.c, 1.15 * n, .5); else this.put(q.x, q.y - .05, q.z, .75, 1, .88, .70, 1.25 * n, 1);
     }
     U.lampN.value = i;
     { // the lamp nearest to the player throws the close shadows; it fades out where the next one takes over

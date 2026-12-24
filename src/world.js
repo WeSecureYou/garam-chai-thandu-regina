@@ -243,7 +243,7 @@ vec2 pudRip(vec2 p,float t,float hi){
             if(st>.5){ vec2 pU=vW/1.45; vec3 pd=scD(pU,5); pN=sN(pU,5)*.7; pv=mix(vec3(.225,.112,.082),vec3(.30,.165,.118),n2.g*.7+n3.r*.3)*mix(pd,vec3(1.),.25+gFar*.5); jl=0.; }
             else { vec2 pU=vW/2.6+warp*.1; vec3 pd=scD(pU,4); pN=sN(pU,4)*.6; vec2 sl=abs(fract(vW/1.2)-.5); jl=max(bnd(.5-sl.x,0.,.010),bnd(.5-sl.y,0.,.010))*(1.-gFar*.5); pv=mix(vec3(.205,.19,.17),vec3(.315,.295,.262),n2.g)*(.90+.2*h21g(floor(vW/1.2)))*mix(pd,vec3(1.),gFar*.5)*(1.-jl*.45); }
             pv*=.84+.30*n1.r; // old stains and foot traffic
-            float w2=gWl*SOAK(smoothstep(.38,.66,n2.r*.7+n1.b*.3)), p2=gWl*smoothstep(.60,.675,n1.r*.52+n2.g*.42+n3.g*.06);
+            float w2=gWl*SOAK(smoothstep(.38,.66,n2.r*.7+n1.b*.3)), p2=gWl*smoothstep(.60,.675,n1.r*.56+n2.g*.44);
             pv*=mix(1.,.55,max(w2*.6,p2*.9)); gc=mix(gc,pv,tw);
             gcN=mix(gcN,pN*(1.-gFar*.8)*mix(1.,.35,w2)*mix(1.,.06,p2)+pudRip(vW,uTime,hi)*p2*(1.-gFar),tw);
             gTw=tw; gTR=mix(mix(.80,.36,w2),.045,p2); gTP=p2*tw; gTF=w2*tw;
@@ -324,7 +324,7 @@ vec2 pudRip(vec2 p,float t,float hi){
             // Where walkways meet untouched snow, let the wind break up the straight tile boundary.
             float bank = w > 0. ? 1. - smoothstep(.025, .58, w*.5-abs(u) + (n3.r-.5)*.26) : 0.;
             bank=mix(bank,1.-smoothstep(.28,.30+pixelFootprint,w*.5-abs(u)),w>0.?gTw:0.); cover=mix(smoothstep(.35,.62,big+.07)*.88, 1., bank)*sm; verge=bank;
-            float p2=gWl*smoothstep(.61-uSoak*.12,.685-uSoak*.09,n1.r*.52+n2.g*.42+n3.g*.06)*(1.-smoothstep(.05,.30,cover));
+            float p2=gWl*smoothstep(.61-uSoak*.12,.685-uSoak*.09,n1.r*.56+n2.g*.44)*(1.-smoothstep(.05,.30,cover));
             float w2=gWl*(1.-smoothstep(.15,.72,cover))*SOAK(smoothstep(.38,.68,n2.r*.7+n1.b*.3));
             gPud=p2; gWet=w2;
             float wetAgg=(1.-smoothstep(.18,.72,aggH))*w2;
@@ -375,7 +375,7 @@ vec2 pudRip(vec2 p,float t,float hi){
               float pLine=bnd(q.x,0.,.055)*step(5.5,abs(q.y-8.5))*.62;
               gPaint=pLine;
               asp=mix(asp,vec3(.76,.75,.72),pLine);
-              float p2=gWl*smoothstep(.60-uSoak*.12,.675-uSoak*.09,n1.r*.52+n2.g*.42+n3.g*.06)*(1.-smoothstep(.05,.30,cover));
+              float p2=gWl*smoothstep(.60-uSoak*.12,.675-uSoak*.09,n1.r*.56+n2.g*.44)*(1.-smoothstep(.05,.30,cover));
               float w2=gWl*(1.-smoothstep(.15,.72,cover))*SOAK(smoothstep(.38,.66,n2.r*.7+n1.b*.3));
               gPud=p2; gWet=w2;
               float wetAgg=(1.-smoothstep(.22,.72,aggH))*w2;
@@ -394,7 +394,7 @@ vec2 pudRip(vec2 p,float t,float hi){
               asp*=mix(1.,.74,tr*.5);
               baseR=mix(baseR,.64,tr*.4);
               gWet=gWl*(1.-smoothstep(.1,.65,cover))*SOAK(smoothstep(.34,.66,n2.r*.7+n1.b*.3+tr*.12));
-              gPud=gWl*smoothstep(.595-uSoak*.12,.67-uSoak*.09,n1.r*.52+n2.g*.42+n3.g*.06+tr*.08)*(1.-smoothstep(.05,.30,cover));
+              gPud=gWl*smoothstep(.595-uSoak*.12,.67-uSoak*.09,n1.r*.56+n2.g*.44+tr*.08)*(1.-smoothstep(.05,.30,cover));
               asp*=mix(1.,.42,max(gWet*.68,gPud)); baseR=mix(baseR,mix(.42,.14,(1.-smoothstep(.16,.76,aggH))*gWet),gWet); baseR=mix(baseR,.045,gPud);
               aN=aN*mix(1.,.38,gWet)*mix(1.,.05,gPud)+pudRip(vW,uTime,hi)*max(gPud,gWet*.35)*(1.-gFar);
             }
@@ -461,7 +461,7 @@ vec2 pudRip(vec2 p,float t,float hi){
               // Wet film (aggregate valleys hold water first) + deep puddles in wheel ruts
               float wetField=SOAK(smoothstep(.32,.66,n2.r*.68+n1.b*.32+tr*.10));
               gWet=gWl*(1.-smoothstep(.08,.62,cover))*wetField;
-              gPud=gWl*smoothstep(.595-uSoak*.12,.67-uSoak*.09,n1.r*.47+n2.g*.47+n3.g*.06+rutBias*.16)*(1.-smoothstep(.05,.30,cover));
+              gPud=gWl*smoothstep(.595-uSoak*.12,.67-uSoak*.09,n1.r*.52+n2.g*.48+rutBias*.16)*(1.-smoothstep(.05,.30,cover));
               float wetAgg=(1.-smoothstep(.16,.76,aggH))*gWet;
               float darkAmt=max(gWet*.68,gPud);
               // Porous asphalt darkens deeply when wet; thermoplastic road paint stays readable
@@ -627,8 +627,8 @@ vec2 pudRip(vec2 p,float t,float hi){
           }
         }`);
   };
-  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v7';
-  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v7';
+  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v8';
+  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v8';
   const base = new THREE.Mesh(new THREE.PlaneGeometry(36000, 36000).rotateX(-Math.PI / 2), bm); base.position.y = -.03; base.receiveShadow = true; base.renderOrder = 4.9;
   // The land is painted after everything that stands on it, so no work goes into ground hidden behind buildings, cars and
   // trees. Its layers are stacked in order without writing depth; this last invisible sheet gives them all one depth.

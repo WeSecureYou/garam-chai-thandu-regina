@@ -270,7 +270,7 @@ class Game {
       if (n > .02 && !this.inside) {
         for (const [x, z] of this.props.streetLights) {
           const dist = Math.hypot(x - F.x, z - F.z);
-          if (dist < 25) L.push([dist, x, 6.23, z, 0xffd29a, 36 * (1 - THREE.MathUtils.smoothstep(dist, 14, 25))]);
+          if (dist < 25) L.push([dist, x, 6.23, z, 0xffe4c4, 36 * (1 - THREE.MathUtils.smoothstep(dist, 14, 25))]);
         }
         const ad = (o, x, z, yaw) => { const cs = Math.cos(yaw), sn = Math.sin(yaw); for (const l of o.lights || []) { const p = Array.isArray(l.pos) ? l.pos : [l.pos.x, l.pos.y, l.pos.z], X = x + p[0] * cs + p[2] * sn, Z = z - p[0] * sn + p[2] * cs; L.push([Math.hypot(X - F.x, Z - F.z), X, p[1], Z, l.color]); } }; for (const s of this.stalls.list) if (s.o && s.d < 70) ad(s.o, s.x, s.z, s.yaw); for (const p of this.pieces.list) if (p.o && p.d < 90) ad(p.o, p.x, p.z, p.yaw); L.sort((a, b) => a[0] - b[0]);
       }
