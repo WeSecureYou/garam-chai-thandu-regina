@@ -1,4 +1,6 @@
-// Plays YouTube links through YouTube's own embedded player, which stays visible while it plays.
+// Plays YouTube links through YouTube's own embedded player. One player lives for the whole session in a
+// fixed box on <body>; the box is never moved in the DOM (that would reload it), it only slides over a
+// placeholder in the Music app or the CarPlay panel. With no placeholder open nothing is on screen.
 export const TUBE = [
   { id: 'LqN5TsZSPiU', t: 'Praful Dave jukebox', by: 'Tips Gujarati', gu: 'પ્રફુલ દવેનાં ગીતો' },
   { id: 'fiEVu20getY', t: 'Praful Dave bhajans', by: 'T-Series Gujarati', gu: 'પ્રફુલ દવેનાં ભજન' },
@@ -6,23 +8,166 @@ export const TUBE = [
   { id: 'qWxXYcfua7w', t: 'Hemu Gadhvi jukebox', by: 'Old Gujarati Songs', gu: 'હેમુ ગઢવીનાં લોકગીતો' },
   { id: 'qlhUwwrN5qY', t: 'Golden era love songs', by: 'Old Gujarati Songs', gu: 'જૂનાં પ્રેમગીતો' }];
 export function parseLink(s) { s = String(s).trim(); const l = s.match(/[?&]list=([\w-]{10,60})/)?.[1], v = s.match(/(?:youtu\.be\/|[?&]v=|\/(?:shorts|embed|live)\/)([\w-]{11})(?![\w-])/)?.[1] || s.match(/^([\w-]{11})$/)?.[1]; if (/^https?:/i.test(s) && !/^https?:\/\/([\w-]+\.)*(youtube\.com|youtu\.be|youtube-nocookie\.com)\//i.test(s)) return null; return v || l ? { id: v || '', list: l || '' } : null; }
+export const picOf = t => t?.pic || (t?.id ? `https://i.ytimg.com/vi/${t.id}/mqdefault.jpg` : '');
+export const fmtLen = s => { s = Math.round(+s || 0); if (!s) return ''; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' : '') + (h ? String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 let api; const ready = () => api ||= new Promise((ok, no) => { if (window.YT?.Player) return ok(); window.onYouTubeIframeAPIReady = ok; const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { api = null; no(new Error('offline')); }; document.head.append(s); });
+const same = (a, b) => a && b && a.id === b.id && (a.list || '') === (b.list || '');
 export class Tube {
-  constructor(G) { this.G = G; this.cur = null; }
+  constructor(G) {
+    this.G = G; this.cur = null; this.p = null; this.state = -1;
+    this.queue = []; this.context = []; this.ctxIdx = -1; this.history = [];
+    this.shuffle = false; this.repeat = 'off'; this.bad = 0; this.errRun = 0;
+    this.liveTitle = ''; this.liveAuthor = ''; this.lastToast = '';
+    this.listeners = new Set(); this.slots = new Map(); this.stack = [];
+    this.host();
+    addEventListener('resize', () => this.syncSlot());
+    addEventListener('scroll', () => this.syncSlot(), true);
+    addEventListener('visualViewport', () => this.syncSlot());
+  }
   get on() { return !!this.cur; }
-  async play(o) {
-    const G = this.G; this.stop(); this.cur = o; G.audio.radio?.off(); G.audio.duck(true); const d = this.el = document.createElement('div'); d.id = 'tube'; d.innerHTML = `<div class="bar"><span></span><button data-go="-1" aria-label="Previous">⏮</button><button data-go="1" aria-label="Next">⏭</button><button data-x aria-label="Stop">✕</button></div><div class="v"><div></div></div>`; d.querySelector('span').textContent = o.gu || o.t || 'YouTube'; document.body.append(d); d.querySelector('[data-x]').onclick = () => { this.stop(); G.phone.refresh(); }; for (const q of d.querySelectorAll('[data-go]')) q.onclick = () => this.skip(+q.dataset.go); const b = d.querySelector('.bar'); b.onpointerdown = e => { if (e.target.closest('button')) return; b.setPointerCapture(e.pointerId); const r = d.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; b.onpointermove = m => { d.style.left = Math.max(0, Math.min(innerWidth - r.width, m.clientX - x)) + 'px'; d.style.top = Math.max(0, Math.min(innerHeight - r.height, m.clientY - y)) + 'px'; d.style.right = 'auto'; }; b.onpointerup = () => b.onpointermove = null; };
-    try { await ready(); } catch { if (this.cur === o) { this.stop(); G.hud.note({ gu: 'YouTube ખૂલતું નથી. ઇન્ટરનેટ જોઈ લે.', en: 'YouTube did not load. Check your connection.' }, 'bad'); } return; } if (this.cur !== o) return;
-    this.p = new YT.Player(d.querySelector('.v>div'), { width: '100%', height: '100%', ...(o.id ? { videoId: o.id } : {}), playerVars: { autoplay: 1, playsinline: 1, rel: 0, ...(o.list ? { listType: 'playlist', list: o.list } : {}) }, events: { onReady: e => { this.vol(); e.target.playVideo(); }, onStateChange: e => { this.vol(); if (e.data === 1) { this.bad = 0; const t = e.target.getVideoData?.().title; if (t && !o.gu) { d.querySelector('span').textContent = t; if (!o.list) o.t = t; else if (!/·/.test(o.t)) o.t = 'Playlist · ' + t; G.persist(); } } if (e.data === 0 && !o.list) this.next(); }, onError: () => {
-      // one song in a playlist that may not be played outside YouTube is skipped, not the end of the list
-      if (o.list && this.p?.getPlaylist?.()?.length > 1 && (this.bad = (this.bad || 0) + 1) < 12) { this.p.nextVideo(); return; } this.stop(); G.hud.note({ gu: 'આ વીડિયો બીજી સાઇટ પર ચલાવવાની મનાઈ છે', en: 'The owner does not allow this video outside YouTube' }, 'bad'); } } });
+  host() {
+    if (this.el?.isConnected) return this.el;
+    const d = document.createElement('div'); d.id = 'tube'; d.innerHTML = '<div class="tv"><div></div></div>';
+    document.body.append(d); return this.el = d;
+  }
+  // the box slides over el (a placeholder in the phone Music app or the CarPlay panel); owners stack, last claimed wins
+  claimSlot(el, owner = 'x') { if (!el) return; this.host(); this.slots.set(owner, el); this.stack = this.stack.filter(o => o !== owner).concat(owner); this.syncSlot(); }
+  releaseSlot(owner) { this.slots.delete(owner); this.stack = this.stack.filter(o => o !== owner); this.syncSlot(); }
+  syncSlot() {
+    const d = this.el; if (!d?.isConnected) return;
+    let el = null;
+    for (let i = this.stack.length - 1; i >= 0 && !el; i--) { const q = this.slots.get(this.stack[i]); if (q?.isConnected && q.getBoundingClientRect().width > 2) el = q; }
+    if (!el) { d.classList.remove('on'); d.style.left = '-10000px'; d.style.top = '-10000px'; d.style.width = '320px'; d.style.height = '180px'; return; }
+    const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) { d.classList.remove('on'); return; }
+    d.classList.add('on'); d.style.left = r.left + 'px'; d.style.top = r.top + 'px'; d.style.width = r.width + 'px'; d.style.height = r.height + 'px';
+  }
+  notify() { for (const f of this.listeners) { try { f(this); } catch { /* a screen of ours */ } } }
+  async ensurePlayer(first) {
+    await ready();
+    if (this.p) return this.p;
+    this._pReady ||= new Promise(ok => {
+      this.p = new YT.Player(this.el.querySelector('.tv>div'), {
+        width: '100%', height: '100%', ...(first?.id && !first?.list ? { videoId: first.id } : first?.list && first?.id ? { videoId: first.id } : {}),
+        playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1, ...(first?.list ? { listType: 'playlist', list: first.list } : {}) },
+        events: {
+          onReady: e => { this.vol(); if (this.cur) e.target.playVideo(); ok(this.p); },
+          onStateChange: e => this.onState(e), onError: e => this.onErr(e),
+        } });
+    });
+    return this._pReady;
+  }
+  loadTrack(o) {
+    const p = this.p; if (!p) return;
+    if (o.list) p.loadPlaylist?.({ listType: 'playlist', list: o.list, index: 0, ...(o.id ? { suggestedFirstVideoId: o.id } : {}) });
+    else p.loadVideoById?.({ videoId: o.id, startSeconds: o.start || 0 });
+    this.vol();
+  }
+  async play(o, opts = {}) {
+    if (!o || (!o.id && !o.list)) return;
+    const G = this.G;
+    if (opts.context) { this.context = [...opts.context]; const i = opts.index ?? this.context.findIndex(q => same(q, o)); this.ctxIdx = i >= 0 ? i : 0; }
+    else if (!opts.keepContext) { this.context = [o]; this.ctxIdx = 0; }
+    else if (opts.index != null) this.ctxIdx = opts.index;
+    else { const i = this.context.findIndex(q => same(q, o)); if (i >= 0) this.ctxIdx = i; }
+    if (opts.fromQueue) { /* the context index stays where it was: after the queue, play carries on from there */ }
+    if (this.cur && this.cur !== o && !opts.noHist) this.history.push(this.cur);
+    this.history = this.history.slice(-50);
+    this.cur = o; this.liveTitle = ''; this.liveAuthor = ''; this.lastToast = ''; this.bad = 0;
+    G.audio.radio?.off(); G.audio.duck(true); this.notify();
+    try { await this.ensurePlayer(o); } catch { if (this.cur === o) { this.stop(); G.hud.note({ gu: 'YouTube ખૂલતું નથી. ઇન્ટરનેટ જોઈ લે.', en: 'YouTube did not load. Check your connection.' }, 'bad'); } return; }
+    if (this.cur !== o) return;
+    // the player was just made with this very track in the first-play case; loading again is harmless there
+    this.loadTrack(o); this.p?.playVideo?.();
+  }
+  playList(list, i = 0, opts = {}) { const t = list?.[i]; if (t) return this.play(t, { ...opts, context: list, index: i }); }
+  enqueue(t, front = false) { if (!t || same(t, this.cur)) return; front ? this.queue.unshift(t) : this.queue.push(t); this.notify(); }
+  playNext(t) { this.enqueue(t, true); }
+  removeQueue(i) { this.queue.splice(i, 1); this.notify(); }
+  clearQueue() { this.queue = []; this.notify(); }
+  onState(e) {
+    this.state = e.data; this.vol();
+    if (e.data === 1) {
+      this.errRun = 0;
+      let d = {}; try { d = this.p?.getVideoData?.() || {}; } catch { /* player gone */ }
+      const title = d.title || '';
+      if (title && this.cur) {
+        this.liveTitle = title; this.liveAuthor = d.author || this.cur.by || '';
+        if (!this.cur.list) { if (this.cur.t !== title) this.cur.t = title; if (d.author && this.cur.by !== d.author) this.cur.by = d.author; this.G.persist?.(); this.G.cloud?.own?.(); }
+        if (title !== this.lastToast) { this.lastToast = title; this.G.hud.nowPlaying?.({ t: title, by: this.liveAuthor, pic: this.cur.pic }); }
+      }
+      this.notify();
+    } else if (e.data === 2 || e.data === 3) this.notify();
+    else if (e.data === 0) this.ended();
+  }
+  onErr(e) {
+    // one song in a playlist that may not be played outside YouTube is skipped, not the end of the list
+    if (this.cur?.list && this.p?.getPlaylist?.()?.length > 1 && (this.bad = (this.bad || 0) + 1) < 12) { this.p.nextVideo(); return; }
+    if (++this.errRun > 8 || !this.advance(true)) { this.G.hud.note({ gu: 'આ વીડિયો બીજી સાઇટ પર ચલાવવાની મનાઈ છે', en: 'The owner does not allow this video outside YouTube' }, 'bad'); this.stop(); }
+  }
+  ended() {
+    if (!this.cur) return;
+    if (this.repeat === 'one' && !this.cur.list) { this.p?.seekTo?.(0, true); this.p?.playVideo?.(); return; }
+    if (this.cur.list) {
+      if (this.queue.length) return this.advance(true);
+      if (this.repeat === 'all') { try { this.p.playVideoAt?.(0); } catch { this.p?.playVideo?.(); } return; }
+      return this.stop();
+    }
+    this.advance(true);
+  }
+  jump(t, index) { return this.play(t, { keepContext: true, index }); }
+  advance(auto = false) {
+    if (!this.cur) return false;
+    if (this.queue.length) { const t = this.queue.shift(); this.jump(t); return true; }
+    const L = this.context; if (!L.length) return false;
+    if (L.length === 1) {
+      if (this.repeat === 'all' || !auto) { if (this.cur.list) { try { this.p.playVideoAt?.(0); return true; } catch { /* fall through */ } } const j = this.ctxIdx >= 0 ? L[this.ctxIdx] : this.cur; this.jump(j, this.ctxIdx >= 0 ? this.ctxIdx : 0); return true; }
+      this.stop(); return false;
+    }
+    if (this.shuffle) { let j = this.ctxIdx; for (let k = 0; k < 12 && j === this.ctxIdx; k++) j = Math.floor(Math.random() * L.length); this.jump(L[j], j); return true; }
+    let i = this.ctxIdx + 1;
+    if (i >= L.length) { if (auto && this.repeat !== 'all') { this.stop(); return false; } i = 0; }
+    this.jump(L[i], i); return true;
+  }
+  next() {
+    if (!this.cur) return;
+    if (this.queue.length) return this.advance(false);
+    if (this.cur.list && this.p?.nextVideo) { this.p.nextVideo(); return; }
+    this.advance(false);
+  }
+  prev() {
+    if (!this.cur) return;
+    if (this.getPos().t > 3) { this.seek(0); return; }
+    if (this.history.length) { const t = this.history.pop(); const i = this.context.findIndex(q => same(q, t)); this.play(t, { keepContext: true, index: i >= 0 ? i : undefined, noHist: true }); return; }
+    if (this.cur.list && this.p?.previousVideo) { this.p.previousVideo(); return; }
+    let i = this.ctxIdx - 1;
+    if (i < 0 && this.repeat === 'all' && this.context.length) i = this.context.length - 1;
+    if (i >= 0 && this.context[i]) return this.jump(this.context[i], i);
+    this.seek(0);
+  }
+  // left/right of the old box, kept for callers that still use skip()
+  skip(n) { return n > 0 ? this.next() : this.prev(); }
+  toggle() { if (!this.cur || !this.p) return; let s = -1; try { s = this.p.getPlayerState?.(); } catch { /* gone */ } s === 1 ? this.p.pauseVideo?.() : this.p.playVideo?.(); }
+  isPlaying() { try { return this.p?.getPlayerState?.() === 1; } catch { return false; } }
+  getPos() { let t = 0, d = this.cur?.len || 0; try { t = this.p?.getCurrentTime?.() || 0; d = this.p?.getDuration?.() || d; } catch { /* not ready */ } return { t: Math.max(0, +t || 0), d: Math.max(0, +d || 0) }; }
+  seek(sec) { try { this.p?.seekTo?.(Math.max(0, +sec || 0), true); } catch { /* not ready */ } }
+  seekFrac(f) { const d = this.getPos().d; if (d) this.seek(f * d); }
+  setShuffle(on) { this.shuffle = on !== undefined ? !!on : !this.shuffle; this.notify(); }
+  cycleRepeat() { this.repeat = this.repeat === 'off' ? 'all' : this.repeat === 'all' ? 'one' : 'off'; this.notify(); return this.repeat; }
+  keyControl(k) { if (k === 'KeyJ') this.prev(); else if (k === 'KeyK') this.toggle(); else if (k === 'KeyL') this.next(); }
+  async toggleCarPlay() {
+    try {
+      this._cp ||= (await import('./carplay.js')).createCarPlayPanel(this.G);
+      this._cp.toggle();
+    } catch (e) { console.warn('carplay', e?.message); }
   }
   list() { return [...TUBE, ...this.G.life.s.tube]; }
-  skip(n) { if (!this.cur) return; if (this.cur.list && this.p?.nextVideo) return n > 0 ? this.p.nextVideo() : this.p.previousVideo(); const L = this.list(), i = L.indexOf(this.cur); this.play(L[(i + n + L.length) % L.length]); }
-  next() { const L = this.list(), i = L.findIndex(q => q.id === this.cur?.id && (q.list || '') === (this.cur?.list || '')); this.play(L[(i + 1) % L.length]); }
   level() { const S = this.G.set; return Math.round(100 * (S.radio ?? .8) * S.vol * (this.low ? .15 : 1)); }
   hold(on) { if (on !== !!this.low) { this.low = on; this.vol(); } }
   // iPhones ignore the volume of a web player, but silence works there too
-  vol() { const p = this.p, v = this.level(); if (!p?.setVolume) return; p.setVolume(v); v < 1 ? p.mute() : p.unMute(); }
-  stop() { try { this.p?.destroy?.(); } catch { /* already gone */ } this.p = null; this.el?.remove(); this.el = null; if (this.cur) { this.cur = null; this.G.audio.duck(false); } }
+  vol() { const p = this.p, v = this.level(); if (!p?.setVolume) return; try { p.setVolume(v); v < 1 ? p.mute() : p.unMute(); } catch { /* not ready */ } }
+  stop() {
+    try { this.p?.stopVideo?.(); } catch { /* already gone */ }
+    this.state = -1; this.cur = null; this.context = []; this.ctxIdx = -1; this.queue = []; this.history = []; this.liveTitle = ''; this.liveAuthor = ''; this.lastToast = '';
+    this.G.audio.duck(false); this.notify();
+  }
 }

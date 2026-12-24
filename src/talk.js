@@ -5,6 +5,7 @@ import { CONVOS } from './talkdata.js';
 import { fit, fitGu } from './lines.js';
 import { Brain } from './ai.js';
 import { voiceOf } from './voices.js';
+import { keyName } from './keys.js';
 const X = (gu, en) => ({ gu, en });
 const clean = t => String(t ?? '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
 const BYE = X('ચાલો, પછી મળીએ!', 'Alright, see you later!'), HUH = X('શું કીધું? બરાબર સંભળાયું નહીં.', 'What was that? I did not catch it.'), LATE = X('ચાલો, મારે મોડું થાય છે. પછી વાત કરીએ!', 'I am running late. Let us talk later!');
@@ -55,7 +56,7 @@ export class Talk {
   get said() { return this.log.filter(q => q.me !== undefined).length; }
   // the replies to choose from: written ones, ones still on their way, or ones that just came in
   offer(l, a, P) {
-    const o = this.o, F = (o.ai.fixed || []).filter(q => !q.ok || q.ok()).concat({ t: BYE, k: 1, fn: t => t.end() }), show = (L, load) => { this.cur = { say: l, a: [...L, ...F], load }; this.mode = 'ask'; this.sel = L.length ? 0 : -1; this.age = 0; const en = this.G.hud.lang() === 'en'; this.inp.placeholder = matchMedia('(pointer:coarse)').matches || this.v !== this.world ? en ? 'Say anything…' : 'તારું પોતાનું લખ…' : en ? 'Press T and say anything…' : 'T દબાવીને પોતાનું લખ…'; this.draw(); };
+    const o = this.o, F = (o.ai.fixed || []).filter(q => !q.ok || q.ok()).concat({ t: BYE, k: 1, fn: t => t.end() }), show = (L, load) => { this.cur = { say: l, a: [...L, ...F], load }; this.mode = 'ask'; this.sel = L.length ? 0 : -1; this.age = 0; const en = this.G.hud.lang() === 'en', tk = keyName('KeyT'); this.inp.placeholder = matchMedia('(pointer:coarse)').matches || this.v !== this.world ? en ? 'Say anything…' : 'તારું પોતાનું લખ…' : en ? `Press ${tk} and say anything…` : `${tk} દબાવીને પોતાનું લખ…`; this.draw(); };
     show(a || [], !!P); if (a) { this.G.audio.preload(a.map(q => q.t.gu)); } P?.then(r => { if (this.o !== o || this.mode !== 'ask' || !this.cur.load) return; const L = (r?.a || []).map(q => ({ t: { gu: q.gu, en: q.en, k: q.k, live: 1 }, b: q.b })); if (!r && document.activeElement !== this.inp && !this.inp.value) return this.lost(); show(L); });
   }
   // only the reply the player is about to pick is fetched: voices for the other two would be paid for and never heard

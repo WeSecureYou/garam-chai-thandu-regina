@@ -10,7 +10,7 @@ import { clamp } from './actors.js';
 const X = (gu, en) => ({ gu, en });
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode or full */ } } };
 const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(36).padStart(2, '0')).join(''), nap = t => new Promise(r => setTimeout(r, t));
-const KEEP = ['vol', 'radio', 'fx', 'music', 'vox', 'vspd', 'vpit', 'vtone', 'lang', 'name', 'season', 'seat', 'live', 'voice', 'mblur'], MAX = 6;
+const KEEP = ['vol', 'radio', 'fx', 'music', 'vox', 'vspd', 'vpit', 'vtone', 'lang', 'name', 'season', 'seat', 'live', 'voice', 'mblur', 'keys', 'pad'], MAX = 6;
 const num = (v, d = 0) => Number.isFinite(v) ? v : d;
 const ERR = {
   name: X('નામ ૩ થી ૨૦ અક્ષરનું, જગ્યા વગર', 'A name needs 3 to 20 letters or numbers, no spaces'), pass: X('પાસવર્ડ ઓછામાં ઓછો ૬ અક્ષરનો', 'The password needs at least 6 characters'), taken: X('આ નામ કોઈએ લઈ લીધું છે', 'That name is taken'), login: X('નામ કે પાસવર્ડ ખોટો છે', 'Wrong name or password'), code: X('નામ કે કોડ ખોટો છે', 'Wrong name or recovery code'),
@@ -40,7 +40,7 @@ export class Cloud {
   sign(r) { if (r.token) { this.tok = r.token; LS.set('gctr-acct', r.token); this.lapsed = 0; } this.fill(r); }
   fill(r) { if (!r?.me) return; this.known = 1; this.me = { name: r.me.name, n: r.me.n }; LS.set('gctr-me', this.me); this.saves = r.saves || []; this.servers = r.servers || []; if (r.me.prefs && !this.prefs.t) this.take(r.me.prefs); else if (num(r.me.prefs?.t) > num(this.prefs.t)) this.take(r.me.prefs); }
   // ----- settings and playlists belong to the player, not to one saved game
-  take(p) { const G = this.G; this.prefs = p; LS.set('gctr-prefs', p); for (const k of KEEP) if (p.set?.[k] !== undefined) G.set[k] = p.set[k]; if (Array.isArray(p.tube)) G.life.s.tube = p.tube.slice(0, 60); G.levels?.(); G.persist(); }
+  take(p) { const G = this.G; this.prefs = p; LS.set('gctr-prefs', p); for (const k of KEEP) if (p.set?.[k] !== undefined) G.set[k] = p.set[k]; if (Array.isArray(p.tube)) G.life.s.tube = p.tube.slice(0, 60); G.levels?.(); G.applyKeys?.(); G.persist(); }
   own() { const G = this.G, set = {}; for (const k of KEEP) if (G.set[k] !== undefined) set[k] = G.set[k]; const tube = G.life.s.tube || []; const a = JSON.stringify([set, tube]); if (a !== JSON.stringify([this.prefs.set, this.prefs.tube])) { this.prefs = { set, tube, t: Date.now() }; LS.set('gctr-prefs', this.prefs); this.newPrefs = 1; } }
   // ----- the game as it is right now
   where() {

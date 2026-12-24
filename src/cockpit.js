@@ -7,6 +7,7 @@ import { LEAN } from './lean.js';
 import { SZ } from './season.js';
 import { CABS } from './carmodels.js';
 import { cabinOf, cabin, cabinNight, fitCabin, instruments, navScreen, AMBIENT_PRESETS } from './cabins.js';
+import { drawCarPlay } from './carplay.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
@@ -602,16 +603,16 @@ export class Cockpit {
   }
   _drawScreens(car) {
     const it = this._int; if (!it) return;
-    const st = this._state(car);
+    const st = this._state(car), centre = (g, w, h) => drawCarPlay(this.G, g, 0, 0, w, h);
     if (it.real) { // small phones draw one of the two screens at a time
       it.n++; const a = it.clusterTex?.image, b = it.centreTex?.image, nav = (g, x, y, w, h) => navScreen(this.G, g, x, y, w, h, 1);
       if (a && (!LEAN || it.n & 1)) { instruments(it.real, a.getContext('2d'), a.width, a.height, st, nav); it.clusterTex.needsUpdate = true; }
-      if (b && (!LEAN || !(it.n & 1))) { navScreen(this.G, b.getContext('2d'), 0, 0, b.width, b.height); it.centreTex.needsUpdate = true; }
+      if (b && (!LEAN || !(it.n & 1))) { centre(b.getContext('2d'), b.width, b.height); it.centreTex.needsUpdate = true; }
     } else if (it.kind === 'open') { const c = it.clusterTex.image; paintCluster(c.getContext('2d'), c.width, c.height, st); it.clusterTex.needsUpdate = true; }
     else if (it.wideTexs) { const c = it.wideTexs[0].image; paintWide(c.getContext('2d'), c.width, c.height, st); for (const t of it.wideTexs) t.needsUpdate = true; }
     else {
       const a = it.clusterTex.image; paintCluster(a.getContext('2d'), a.width, a.height, st); it.clusterTex.needsUpdate = true;
-      const b = it.centreTex.image; paintCentre(b.getContext('2d'), b.width, b.height, st); it.centreTex.needsUpdate = true;
+      const b = it.centreTex.image; centre(b.getContext('2d'), b.width, b.height); it.centreTex.needsUpdate = true;
     }
     if (it.real) cabinNight(st.night);
     const glow = it.real ? 1.9 - st.night * 1.15 : .45 + st.night * 1.15;

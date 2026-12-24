@@ -24,6 +24,8 @@ export const SCHEMA = [
   `create table if not exists visits (day date not null, who text not null, dev text, os text, app text, land text, q text, starts int not null default 0, secs int not null default 0, fps float8, low float8, crashes int not null default 0, made timestamptz not null default now(), seen timestamptz not null default now(), primary key (day, who))`,
   `create index if not exists visits_seen on visits (seen)`,
   `create table if not exists errs (id text primary key, msg text not null, at text, dev text, n int not null default 1, made timestamptz not null default now(), seen timestamptz not null default now())`,
+  // answers from the YouTube search in the game's Music app, kept for a week so a query is bought once
+  `create table if not exists yt (id text primary key, data jsonb not null, made timestamptz not null default now())`,
 ];
 // adds n to a counter that starts again after `secs`, and gives the new total
 export async function count(id, secs, n = 1) {

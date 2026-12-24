@@ -144,7 +144,7 @@ export function instruments(kind, g, W, H, st, nav) {
   const mid = W * .46 - big; words(g, st.gear, W / 2, H * .3, H * .2, kind === 'ford' ? '#8fd8ff' : '#fff'); words(g, String(sp), W / 2, H * .55, Math.min(H * .2, mid * 1.1), '#e9eef3'); words(g, `${Math.round(st.temp)}°C`, W / 2, H * .76, H * .085, '#aeb7c0'); tells(g, W / 2, H * .92, H * .032, st);
 }
 
-// The map screen: the same live map as the round one, with the next turn, minutes left and what is on the radio.
+// The map screen: the same live map as the round one, with the next turn and minutes left. Music lives in CarPlay (carplay.js).
 export function navScreen(G, g, x, y, W, H, bare) {
   const a = G.miniArgs; g.save(); g.beginPath(); g.rect(x, y, W, H); g.clip(); g.translate(x, y); g.fillStyle = '#17283b'; g.fillRect(0, 0, W, H); if (a) G.map.drawNav(g, x, y, W, H, a);
   if (!bare) {
@@ -153,7 +153,6 @@ export function navScreen(G, g, x, y, W, H, bare) {
       box(10 * u, 10 * u, 176 * u, 84 * u, 'rgba(8,60,44,.94)'); g.save(); g.translate(46 * u, 52 * u); g.rotate(n.ang * Math.PI / 180); g.strokeStyle = '#fff'; g.lineWidth = 8 * u; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, 22 * u); g.lineTo(0, -20 * u); g.moveTo(-14 * u, -6 * u); g.lineTo(0, -21 * u); g.lineTo(14 * u, -6 * u); g.stroke(); g.restore(); words(g, en ? n.d.en : n.d.gu, 82 * u, 38 * u, 34 * u, '#fff', 'left', 700); g.save(); g.beginPath(); g.rect(80 * u, 54 * u, 104 * u, 40 * u); g.clip(); words(g, n.name || (en ? n.say.en : n.say.gu), 82 * u, 72 * u, 20 * u, '#c9f2e0', 'left'); g.restore();
       const t = `${en ? n.mins.en : n.mins.gu} · ${en ? n.left.en : n.left.gu}`; g.font = `600 ${20 * u}px ${F}`; const w = g.measureText(t).width + 24 * u; box(W - w - 10 * u, H - 42 * u, w, 32 * u, 'rgba(10,18,28,.88)'); words(g, t, W - 22 * u, H - 25 * u, 20 * u, '#fff', 'right');
     }
-    const r = G.tube?.on && G.tube.cur ? G.tube.cur.gu || G.tube.cur.t : G.audio?.radio?.on ? (en ? G.audio.radio.name : G.audio.radio.nameGu) || G.audio.radio.name : ''; if (r) { g.save(); const w = n ? W * .5 : W * .62; box(10 * u, H - 42 * u, w, 32 * u, 'rgba(10,18,28,.88)'); g.beginPath(); g.rect(10 * u, H - 42 * u, w - 8 * u, 32 * u); g.clip(); words(g, '♪ ' + r, 22 * u, H - 25 * u, 19 * u, '#ffd9a0', 'left'); g.restore(); }
   }
   g.restore();
 }

@@ -220,7 +220,7 @@ export class Tune {
       // With low-end boost (+7.8 dB) + mid bark + saturation, loud=1.18 hits ~2.6-2.9x measured RMS vs stock.
       loud: [1, 1.06, 1.12, 1.18][t.exh] * (c.id === 'police' ? 1.12 : 1),
       pops: [.45, 1.0, 2.2, 3.6][t.exh],
-      sat: [0, .25, .55, .85][t.exh],
+      sat: [0, .06, .14, .24][t.exh],
       stage: t.exh,
       turbo: Math.max([0, .75, 1.35][t.tur], heavy ? .75 : bus ? .35 : 0),
       airbrake: heavy || bus ? 1 : 0,
