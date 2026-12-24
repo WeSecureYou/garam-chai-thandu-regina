@@ -241,9 +241,14 @@ export class Rail {
     }
     return out;
   }
+  // how far down a road the first of these crossings begins; at(d) gives the spot d metres ahead
+  edge(at, len, list = this.shut) {
+    for (let d = 2; d < len + 2; d += 2) { let p = at(d); if (!this.blocked(p.x, p.z, 0, list)) continue; let lo = d - 2, hi = d; for (let k = 0; k < 4; k++) { const m = (lo + hi) / 2; p = at(m); if (this.blocked(p.x, p.z, 0, list)) hi = m; else lo = m; } return lo; }
+    return null;
+  }
   // is this spot inside the stop lines of a closed crossing? Traffic waits outside it.
-  blocked(x, z, r = 0) {
-    for (const c of this.shut) { const dx = x - c.x, dz = z - c.z, a = dx * c.dx + dz * c.dz, l = dx * c.dz - dz * c.dx; if (Math.abs(l) < c.w / 2 + 1 + r && a > c.t0 - 5 - r && a < c.t1 + 5 + r) return true; }
+  blocked(x, z, r = 0, list = this.shut) {
+    for (const c of list) { const dx = x - c.x, dz = z - c.z, a = dx * c.dx + dz * c.dz, l = dx * c.dz - dz * c.dx; if (Math.abs(l) < c.w / 2 + 1 + r && a > c.t0 - 5 - r && a < c.t1 + 5 + r) return true; }
     return false;
   }
   crossingMesh(c) {
