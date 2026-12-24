@@ -2,6 +2,7 @@
 // Exported maths (needle/wheel) stay pure so they can be unit-tested in Node without a DOM.
 import * as THREE from 'three';
 import { GLASS } from './lights.js';
+import { weak } from './power.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LEAN } from './lean.js';
@@ -70,16 +71,19 @@ function atlasMat(atlas, tile, rough = .9, metal = 0) {
 function rainGlass(size, wipers) {
   const w = wipers.map(q => new THREE.Vector4(...q));
   return new THREE.ShaderMaterial({
-    uniforms: { uS: GLASS.uS, uHas: GLASS.uHas, uRes: GLASS.uRes, uSz: { value: new THREE.Vector2(...size) }, uW0: { value: w[0] }, uW1: { value: w[1] }, uR: { value: new THREE.Vector2(size[1] * .12, size[1] * .93) }, uPh: { value: 0 }, uHz: { value: .6 }, uT: { value: 0 }, uA: { value: 0 }, uN: { value: 0 }, uV: { value: 0 } },
+    uniforms: { uS: GLASS.uS, uHas: GLASS.uHas, uRes: GLASS.uRes, uSz: { value: new THREE.Vector2(...size) }, uW0: { value: w[0] }, uW1: { value: w[1] }, uR: { value: new THREE.Vector2(size[1] * .12, size[1] * .93) }, uPh: { value: 0 }, uHz: { value: .6 }, uT: { value: 0 }, uA: { value: 0 }, uN: { value: 0 }, uV: { value: 0 }, uHit: { value: 99 }, uHk: { value: 0 }, uHs: { value: 0 } },
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `uniform sampler2D uS; uniform float uHas, uPh, uHz, uT, uA, uN, uV; uniform vec2 uRes, uSz, uR; uniform vec4 uW0, uW1; varying vec2 vU;
+    fragmentShader: `uniform sampler2D uS; uniform float uHit, uHk, uHs, uHas, uPh, uHz, uT, uA, uN, uV; uniform vec2 uRes, uSz, uR; uniform vec4 uW0, uW1; varying vec2 vU;
       float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       // seconds since a blade last crossed this spot, 99 where none reaches
       float swept(vec2 p, vec4 w){ vec2 d = p - w.xy; float r = length(d), q = (atan(-d.x, d.y) - w.z) / (w.w - w.z); if(r < uR.x || r > uR.y || q < 0. || q > 1.) return 99.;
         float f = acos(1. - 2. * q) / 6.28319; return min(fract(uPh - f), fract(uPh + f)) / uHz; }
       float dryFor(vec2 p){ return min(swept(p, uW0), swept(p, uW1)); }
       vec3 scene(vec2 s){ if(uHas > .5) return texture2D(uS, clamp(s, .01, .99)).rgb; return mix(mix(vec3(.10, .11, .11), vec3(.62, .68, .73), smoothstep(.42, .62, s.y)), mix(vec3(.02), vec3(.05, .055, .07), smoothstep(.42, .62, s.y)), uN); }
+      float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + 1.), f.x), f.y); }
+      // a sheet of water thrown up by a tyre: it bursts, runs down in ropes and stays until the blade takes it
+      float sheet(vec2 p){ p.y += uHit * .05; p += uHs * 17.; return vn(p * vec2(7., 4.)) * .5 + vn(p * vec2(26., 11.) + 5.) * .32 + vn(p * vec2(70., 42.)) * .18; }
       // x, y: which way the drop's skin leans; z: how much of the pixel it covers
       vec3 bead(vec2 p, float cell, float fill, float sd, float px){
         vec2 g = p / cell, c = floor(g); float a = h(c + sd), b = h(c + sd + 5.7), k = h(c + sd + 11.3); if(a > fill) return vec3(0.);
@@ -97,6 +101,10 @@ function rainGlass(size, wipers) {
         if(b.z > .01) { float l = min(1., length(b.xy)), l2 = l * l; vec2 lean = b.xy * (.35 + .65 * l2);
           vec3 q = scene(s - lean * vec2(.075, .17)); q = q * mix(1.12, .48, smoothstep(.62, 1., l)) + scene(vec2(s.x, .8)) * .35 * smoothstep(.35, .8, -b.y) * (1. - smoothstep(.8, 1., l));
           float c = b.z * .92; col = mix(col * al, q, c) / max(.001, al * (1. - c) + c); al = al * (1. - c) + c; }
+        if(uHit < 5. && t > uHit){
+          float th = mix(.62, .40, uHk) + uHit * .07, n = sheet(p), m = smoothstep(th, th + .07, n) * smoothstep(5., 3., uHit) * smoothstep(0., .07, uHit + .02);
+          if(m > .01){ vec2 gr = vec2(sheet(p + vec2(.004, 0.)) - n, sheet(p + vec2(0., .004)) - n) * 26.; vec3 q = scene(s + clamp(gr * .05, -.14, .14)) * (1. - .34 * smoothstep(.0, 1.1, length(gr)) * (1. - smoothstep(th + .05, th + .14, n))) + scene(vec2(s.x, .85)) * .30 * smoothstep(.25, .9, dot(gr, vec2(-.4, .9))); float c = m * .94; col = mix(col * al, q, c) / max(.001, al * (1. - c) + c); al = al * (1. - c) + c; }
+        }
         if(al < .01) discard; gl_FragColor = vec4(col, al);
         #include <colorspace_fragment>
       }`,
@@ -328,8 +336,8 @@ export class Cockpit {
   // A cabin taken from a real car file, set around the driver's eye. Same fields as the built one, so the rest of the class does not care.
   _real(car, K, d, [name, kind, grey, up = 0], t) {
     const G = this.G, eye = [d.x, d.y + .74 + up, d.z + .12], group = new THREE.Group(), own = [], st0 = { night: G.sky?.U?.night?.value || 0, rain: G.sky?.w?.rain || 0, snow: SZ.sno.value }; group.name = 'cockpit:' + car.id;
-    const useRT = !LEAN && G.set?.q === 'high'; let mir; this._staticMirror = null;
-    if (useRT) { this._rt ||= new THREE.WebGLRenderTarget(288, 96); this._rt.texture.colorSpace = THREE.SRGBColorSpace; this._rt.texture.repeat.set(1, -1); this._rt.texture.offset.set(0, 1); mir = new THREE.MeshBasicMaterial({ map: this._rt.texture, toneMapped: false, side: THREE.DoubleSide }); }
+    const useRT = !LEAN && G.set?.q !== 'low'; let mir; this._staticMirror = null;
+    if (useRT) { this._rt ||= new THREE.WebGLRenderTarget(480, 160, { samples: 2 }); this._rt.texture.colorSpace = THREE.SRGBColorSpace; this._rt.texture.repeat.set(1, -1); this._rt.texture.offset.set(0, 1); mir = new THREE.MeshBasicMaterial({ map: this._rt.texture, toneMapped: false, side: THREE.DoubleSide }); }
     else { const tex = this._mirrorStaticTex(st0); tex.flipY = false; mir = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: THREE.DoubleSide }); this._staticMirror = { tex, canvas: tex.image }; own.push(tex); }
     const screenMats = [], tx = {}, W0 = LEAN ? 420 : 768, scr = (k, w, h) => { const c = makeCanvas(W0, Math.max(64, Math.round(W0 * h / w))), x = tx[k] = canvasTex(c); x.flipY = false; const m = new THREE.MeshBasicMaterial({ map: x, side: THREE.DoubleSide }); Object.defineProperty(m, 'emissiveIntensity', { set: v => m.color.setScalar(v), get: () => m.color.r }); screenMats.push(m); own.push(x, m); return m; };
     const pm = car.v.real?.root.children.find(o => o.userData.k === 'paint')?.material, paint = new THREE.MeshStandardMaterial({ color: pm?.color || '#5a6068', metalness: .35, roughness: .34, envMapIntensity: 1.1, side: THREE.DoubleSide }); own.push(mir, paint);
@@ -458,10 +466,10 @@ export class Cockpit {
     const screenMat = tex => { const m = new THREE.MeshStandardMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .5, roughness: .35, metalness: 0 }); screenMats.push(m); return m; };
     const plane = (w, h, mat, x, y, z, ry = Math.PI, rx = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0, 'YXZ'); group.add(m); return m; };
     const night0 = G.sky?.U?.night?.value || 0;
-    const useRT = !LEAN && G.set?.q === 'high' && closed;
+    const useRT = !LEAN && G.set?.q !== 'low' && closed;
     let mirrorMat;
     if (useRT) {
-      this._rt ||= new THREE.WebGLRenderTarget(192, 64); this._rt.texture.colorSpace = THREE.SRGBColorSpace;
+      this._rt ||= new THREE.WebGLRenderTarget(480, 160, { samples: 2 }); this._rt.texture.colorSpace = THREE.SRGBColorSpace;
       mirrorMat = new THREE.MeshBasicMaterial({ map: this._rt.texture, toneMapped: false }); mirrorMat.userData.rt = 1;
     } else {
       const st0 = { night: night0, rain: G.sky?.w?.rain || 0, snow: SZ.sno.value };
@@ -660,21 +668,22 @@ export class Cockpit {
     const aGlow = .9 + st.night * 2.5, lGlow = .06 + st.night * .52;
     for (const m of [...(it.amb || []), ...(it.amb2 || [])]) m.emissiveIntensity = aGlow;
     for (const l of it.ambLights || []) l.intensity = lGlow;
-    if (it.glassRain) { const u = it.glassRain.uniforms; u.uA.value = clamp(st.rain * 1.1); u.uN.value = st.night; it.glassRain.visible = st.rain > .03; }
+    if (it.glassRain) { const u = it.glassRain.uniforms; u.uA.value = clamp(st.rain * 1.1); u.uN.value = st.night; }
     if (it.glassFrost) it.glassFrost.opacity = clamp(st.snow * clamp((3 - st.temp) / 10, 0, 1) * .9);
     if (this._staticMirror && !this._rt) { const c = this._staticMirror.canvas; this._mirT -= 1; if (this._mirT <= 0) { this._mirT = 90; paintMirrorStatic(c.getContext('2d'), c.width, c.height, st); this._staticMirror.tex.needsUpdate = true; } }
   }
   _rearView(car) {
     const G = this.G, it = this._int; if (!it || !this._rt || !G.r) return;
     try {
-      this._rear ||= new THREE.PerspectiveCamera(68, 3, .1, 400);
+      this._rear ||= new THREE.PerspectiveCamera(62, 3, .1, 170);
       const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
       // look out from the back window, so the car's own roof and pillars never fill the glass
       const e = this._eyeW, back = (car.spec?.l || car.len || 4.6) * .3;
       this._rear.position.set(car.x - fx * back, e.y + .1, car.z - fz * back);
       this._rear.lookAt(car.x - fx * (back + 10), e.y - .7, car.z - fz * (back + 10));
       it.group.visible = false; const pv = G.me?.group.visible; if (G.me?.group) G.me.group.visible = false;
-      G.r.setRenderTarget(this._rt); G.r.render(G.scene, this._rear); G.r.setRenderTarget(null);
+      const sm = G.r.shadowMap.autoUpdate, su = G.r.shadowMap.needsUpdate, mu = G.scene.matrixWorldAutoUpdate; G.r.shadowMap.autoUpdate = G.r.shadowMap.needsUpdate = false; G.scene.matrixWorldAutoUpdate = false; this._rear.updateMatrixWorld();
+      G.r.setRenderTarget(this._rt); G.r.render(G.scene, this._rear); G.r.setRenderTarget(null); G.r.shadowMap.autoUpdate = sm; G.r.shadowMap.needsUpdate = su; G.scene.matrixWorldAutoUpdate = mu;
       it.group.visible = true; if (G.me?.group) G.me.group.visible = pv;
     } catch { /* mirror falls back to whatever texture it already has */ }
   }
@@ -779,14 +788,14 @@ export class Cockpit {
       if (it.barSpin) it.barSpin.rotation.y = (car.steer || 0) * 1.15;
       if (it.wheel) { const a = wheelAngle(car.steer || 0, .62); it.wheel.quaternion.setFromAxisAngle(it.wheel.userData.ax, a); this._hold(it, a); }
       const rain = G.sky?.w?.rain || 0;
-      if (it.glassRain) { const u = it.glassRain.uniforms; u.uT.value = (G.time || 0) % 3600; u.uV.value = Math.min(1, Math.hypot(car.vx || 0, car.vz || 0) / 26); GLASS.want = u.uA.value > .01 ? 1 : 0; }
+      if (it.glassRain) { const u = it.glassRain.uniforms; u.uT.value = (G.time || 0) % 3600; u.uV.value = Math.min(1, Math.hypot(car.vx || 0, car.vz || 0) / 26); u.uHit.value += dt; if (G.wetHit && u.uHit.value > 1.6) { u.uHit.value = 0; u.uHk.value = G.wetHit; u.uHs.value = Math.random(); if (rain <= .08) this._wp = Math.max(this._wp, .001); } G.wetHit = 0; it.glassRain.visible = u.uA.value > .03 || u.uHit.value < 5; GLASS.want = it.glassRain.visible ? 1 : 0; }
       const hz = rain > .75 ? .95 : .62, wn = this._wp + dt * hz; this._wp = rain > .08 ? wn % 1000 : this._wp && Math.floor(wn) === Math.floor(this._wp) ? wn : 0; const wiping = rain > .08 || this._wp > 0; const sweep = (1 - Math.cos(this._wp * Math.PI * 2)) / 2; if (it.glassRain) { it.glassRain.uniforms.uPh.value = this._wp; it.glassRain.uniforms.uHz.value = hz; }
       for (const w of it.wipers || []) {
         if (w.both) { w.pv.visible = wiping; w.pv.rotation.z = lerp(1.42, -.12, sweep); continue; }
         w.pv.rotation.z = lerp(w.sx * -1.42, w.sx * .22, sweep);
       }
       if ((this._scrT -= dt) <= 0) { this._scrT = 1 / 15; this._drawScreens(car); }
-      if (this._rt && ++this._fr % 4 === 0) this._rearView(car);
+      if (this._rt && (++this._fr % 2 === 0 || !weak)) this._rearView(car);
     }
     return true;
   }

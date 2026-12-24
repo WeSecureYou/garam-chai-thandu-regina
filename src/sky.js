@@ -1,6 +1,7 @@
 // Prairie winter sky, physically-inspired scattering, volumetric clouds, weather and falling snow.
 import { SZ, SEASONS, tell } from './season.js';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { daylight, smooth as ss } from './daylight.js';
 import { LAMPS } from './lights.js';
 import { createAtmosphere } from './atmosphere.js';
@@ -54,7 +55,7 @@ export class Sky {
     this.dome = createAtmosphere(this.sunDir, this.moonDir, this.horizon);
     this.u = this.dome.material.uniforms;
     this.u.cloudSpeed.value = .000017;
-    this.u.cloudScale.value = .00095;
+    this.u.cloudScale.value = .00042;
     this.u.sunSize.value = .86;
     this.u.rayleigh.value = 1.08;
     this.u.mieDirectionalG.value = .79;
@@ -94,6 +95,11 @@ export class Sky {
     this.groundEnv = new THREE.Mesh(new THREE.CircleGeometry(95, 32).rotateX(-Math.PI / 2), groundEnvMat);
     this.groundEnv.position.y = -4;
     this.envScene.add(this.groundEnv);
+
+    // a skyline for the car paint: without it every body would mirror an empty horizon
+    const sk = [], sr = i => { const q = Math.sin(i * 91.7) * 43758.5; return q - Math.floor(q); }; for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283, h = 3 + sr(i) * sr(i + 9) * 26, w = 7 + sr(i + 3) * 7; if (sr(i + 5) < .16) continue; const g = new THREE.BoxGeometry(w, h, 4).translate(0, h / 2 - 5, 0).rotateY(-a); g.translate(Math.sin(a) * 82, 0, -Math.cos(a) * 82); sk.push(g); }
+    this.skyline = new THREE.Mesh(mergeGeometries(sk), new THREE.ShaderMaterial({ uniforms: { uHor: this.u.uHorizon, uNight: this.u.uDark, uSun: { value: this.sunDir } }, vertexShader: 'varying vec3 vP,vN; void main(){ vP=position; vN=normal; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 vP,vN; uniform vec3 uHor,uSun; uniform float uNight; void main(){ float w=step(.45,fract(vP.y*.5))*step(.4,fract((vP.x+vP.z)*.32)); vec3 c=uHor*(.17+.30*max(0.,dot(normalize(vN),normalize(uSun))))*mix(1.,.55,w); c=mix(c,uHor*.8,smoothstep(1.,-5.,vP.y)*.25); c+=uNight*w*vec3(.5,.34,.16)*step(.55,fract(sin(dot(floor(vec2(vP.x+vP.z,vP.y)*vec2(.32,.5)),vec2(12.9,78.2)))*4375.5)); gl_FragColor=vec4(c,1.); }' }));
+    this.envScene.add(this.skyline);
 
     this.pm = new THREE.PMREMGenerator(renderer);
     this.pm.compileEquirectangularShader?.();
@@ -370,7 +376,7 @@ export class Sky {
     u.uIce.value = day * (1 - overcast) * ss(-28, -36, w.temp - 4);
     // Integrate cloud drift so wind changes do not shift the whole sky at once.
     u.time.value += dt * (.8 + w.wind * .8);
-    u.cloudCoverage.value = .32 + w.cloud * .65;
+    u.cloudCoverage.value = .355 + w.cloud * .615;
     u.cloudDensity.value = .32 + w.cloud * .33;
     u.mieCoefficient.value = .0035 + w.cloud * .003;
     this.scene.fog.color.copy(hor);
@@ -386,9 +392,9 @@ export class Sky {
     const clouds = 1 - overcast * .86 - w.cloud * .11 * (.5 + .5 * Math.sin(u.time.value * .09));
     // a clear day without snow: strong sun, deep shade. Snow throws light back everywhere, so winter stays soft.
     const clear = this.clear = day * (1 - overcast) * (1 - .75 * sno) * (1 - w.rain) * ss(.04, .25, y);
-    this.sun.intensity = (sun * (1.16 + .3 * clear) + moon) * clouds;
+    this.sun.intensity = (sun * (1.22 + .62 * clear) + moon) * clouds;
     this.sunVisibility = ss(-.01, .06, y) * clouds * (1 - w.cloud * .48);
-    this.exposure = .92 + .21 * gold + .28 * twilight + .33 * night + .15 * overcast - .24 * w.rain * day + .1 * clear;
+    this.exposure = .92 + .21 * gold + .28 * twilight + .33 * night + .15 * overcast - .24 * w.rain * day + .06 * clear;
 
     const px = this.range * 2 / this.sun.shadow.mapSize.x * 4;
     const fx = Math.round(focus.x / px) * px;
@@ -402,7 +408,7 @@ export class Sky {
     this.groundEnvU.uGr.value.set(SEASONS[this.season].bounce).multiplyScalar(.42);
     this.hemi.groundColor.set('#555f7c').lerp(C(SEASONS[this.season].bounce).multiplyScalar(mix(.62, 1, sno)), day)
       .lerp(C('#ffceab'), gold * .55).multiplyScalar(.77);
-    this.hemi.intensity = .57 + .52 * day + .65 * overcast * day * (1 - w.rain * .55) + .12 * twilight - .5 * clear + this.flash * 2.2;
+    this.hemi.intensity = .57 + .52 * day + .65 * overcast * day * (1 - w.rain * .55) + .12 * twilight - .36 * clear + this.flash * 2.2;
 
     this.wOff.set(1.2 + w.wind * 9, w.wind * 4);
     this.su.uW.value.copy(this.wOff);

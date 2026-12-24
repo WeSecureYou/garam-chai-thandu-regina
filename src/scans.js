@@ -3,7 +3,7 @@ import * as THREE from 'three';
 export const SC = { snow: 0, crust: 1, asphalt: 2, salted: 3, concrete: 4, brick: 5, cast: 6, plaster: 7, shingle: 8, metal: 9, grass: 10, leaves: 11 };
 const N = 12;
 // linear mean colour of each scan: dividing by it turns a photo into detail that any paint colour can wear
-const SRGB = [[166, 165, 167], [104, 104, 100], [91, 89, 85], [121, 116, 119], [106, 99, 88], [106, 83, 75], [141, 133, 111], [183, 182, 175], [87, 86, 82], [89, 88, 81], [159, 150, 141], [114, 87, 48]];
+const SRGB = [[166, 165, 167], [104, 104, 100], [91, 89, 85], [121, 116, 119], [106, 99, 88], [106, 83, 75], [141, 133, 111], [183, 182, 175], [87, 86, 82], [89, 88, 81], [97, 103, 70], [114, 87, 48]];
 const lin = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
 export const MEAN = SRGB.map(c => new THREE.Vector3(...c.map(lin)));
 async function grab(url, width, height = width) {

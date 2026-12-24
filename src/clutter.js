@@ -303,6 +303,7 @@ function driveTex(snowy = true) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
+const _kc = new THREE.Color(), S1 = new THREE.Vector3();
 export class Clutter {
   carAt(x, z, r) { const i = Math.floor(x / 8), j = Math.floor(z / 8); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const c of this.cars.get((i + a) + ',' + (j + b)) || []) if (Math.hypot(c.x - x, c.z - z) < r) return c; return null; }
   putCar(items, x, z, ry) {
@@ -495,7 +496,7 @@ export class Clutter {
         this.horizonMats.push(tm);
         const ring = new THREE.Mesh(tg, tm);
         ring.position.y = H * .42 - 1.5;
-        ring.renderOrder = -4;
+        ring.renderOrder = -4; ring.frustumCulled = false; (this.rings ||= []).push(ring); // stays this far from the player, or it would tower over the edge of town
         this.group.add(ring);
       }
     }
@@ -570,8 +571,24 @@ export class Clutter {
     this.group.add(pwm);
   }
 
+  // airliners high up with their white trails, and Uttarayan kites over the parks on dry, mild days
+  buildSkyLife() {
+    const G = this.G, trail = new THREE.PlaneGeometry(1, 1, 1, 24).rotateX(-Math.PI / 2).translate(0, 0, -.5);
+    this.trailM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uA: { value: 1 }, uC: { value: new THREE.Color(1, 1, 1) } }, vertexShader: 'varying vec2 u; void main(){ u = uv; vec3 p = position; p.x *= mix(.35, 1.6, uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }', fragmentShader: 'varying vec2 u; uniform float uA; uniform vec3 uC; void main(){ float s = 1. - abs(u.x * 2. - 1.), n = .75 + .25 * sin(u.y * 190. + sin(u.y * 61.) * 3.); float a = smoothstep(0., .8, s) * n * (1. - u.y) * smoothstep(0., .012, u.y) * uA * .8; if(a < .01) discard; gl_FragColor = vec4(uC, a);\n#include <colorspace_fragment>\n}' });
+    const body = mergeGeometries([new THREE.CylinderGeometry(2.6, 1.6, 52, 8).rotateX(Math.PI / 2), new THREE.BoxGeometry(56, .8, 7).translate(0, 0, -2), new THREE.BoxGeometry(20, .6, 4).translate(0, 1, -23), new THREE.BoxGeometry(.7, 9, 5).translate(0, 5, -23)].map(g => { g.deleteAttribute('uv'); return g; })), bm = new THREE.MeshBasicMaterial({ color: '#e9eef4', fog: false });
+    this.jets = [0, 1].map(i => { const g = new THREE.Group(), t = new THREE.Mesh(trail, this.trailM); t.scale.set(26, 1, 2100); t.position.z = -30; t.renderOrder = -5; const b = new THREE.Mesh(body, bm); b.scale.setScalar(1.25); g.add(b, t); g.traverse(o => { o.frustumCulled = false; }); this.group.add(g); return { g, u: i * 5200, h: .7 + i * 2.1, off: i ? -700 : 500 }; });
+    const kp = [0, .62, 0, .5, 0, 0, 0, -.62, 0, 0, .62, 0, 0, -.62, 0, -.5, 0, 0, .03, -.6, 0, .10, -1.7, .1, -.03, -.6, 0], kg = new THREE.BufferGeometry(); kg.setAttribute('position', new THREE.Float32BufferAttribute(kp, 3)); kg.computeVertexNormals();
+    const col = ['#e6322e', '#ffd23c', '#1f8fe0', '#26a35a', '#ff7a1a', '#c2309a'], P = ['victoriapark', 'legislature', 'wascanalake', 'university'].map(k => G.places[k]).filter(Boolean); this.kites = new THREE.InstancedMesh(kg, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), P.length * 7); this.kites.frustumCulled = false; this.kiteAt = [];
+    for (const p of P) for (let i = 0; i < 7; i++) { this.kites.setColorAt(this.kiteAt.length, new THREE.Color(col[i % 6])); this.kiteAt.push([p.x + Math.sin(i * 2.4) * (18 + i * 9), 24 + (i * 13) % 34, p.z + Math.cos(i * 2.4) * (18 + i * 9), i * 1.7]); } this.group.add(this.kites);
+  }
+  skyLife(dt, x, z) {
+    const S = this.G.sky, w = S.w, clear = Math.max(0, 1 - Math.max(w.rain * 3, w.fog * 160, Math.max(0, w.cloud - .55) * 3)), t = this.wireTime; this.trailM.uniforms.uA.value = clear * (.25 + .75 * S.day); this.trailM.uniforms.uC.value.set('#8fa0c0').lerp(_kc.set('#ffffff'), S.day).multiplyScalar(.35 + .75 * S.day);
+    for (const j of this.jets) { j.u = (j.u + dt * 95) % 10400; j.g.visible = clear > .05; const s = j.u - 5200, a = Math.sin(j.h), b = Math.cos(j.h); j.g.position.set(x + a * s + b * j.off, 1150, z + b * s - a * j.off); j.g.rotation.y = j.h; }
+    const on = this.kites.visible = S.day > .3 && w.rain < .05 && S.temp > 4; if (on) this.kiteAt.forEach((k, i) => { const q = t * .7 + k[3]; E.set(.5 + Math.sin(q * 1.3) * .2, k[3] + Math.sin(q * .4) * .8, Math.sin(q * 1.9) * .45); Q.setFromEuler(E); this.kites.setMatrixAt(i, M4.compose(V.set(k[0] + Math.sin(q) * 4, k[1] + Math.sin(q * 1.7) * 2.2, k[2] + Math.cos(q * .8) * 4), Q, S1.setScalar(2.1))); }); if (on) this.kites.instanceMatrix.needsUpdate = true;
+  }
+
   buildBirds() {
-    const N = this.tier === 2 ? 12 : this.tier === 1 ? 8 : 5;
+    const N = this.tier === 2 ? 58 : this.tier === 1 ? 44 : 16;
     // Simple sculpted raven/goose V-wing silhouette (2 angled triangles per wing + body)
     const p = [
       // Left wing
@@ -596,6 +613,7 @@ export class Clutter {
     this.birds.frustumCulled = false;
     this.birdData = Array.from({ length: N }, (_, i) => ({
       a: i * 1.15,
+      flock: i < 10 ? 0 : 1 + (i - 10) % 2, k: Math.floor((i - 10) / 2),
       r: 35 + (i % 5) * 28,
       y: 26 + (i % 4) * 11,
       spd: .06 + (i % 3) * .025,
@@ -604,6 +622,7 @@ export class Clutter {
       oz: (i % 3 - 1) * 25,
     }));
     this.group.add(this.birds);
+    this.buildSkyLife();
   }
 
   genTile(k) {
@@ -1042,15 +1061,19 @@ export class Clutter {
     for (let i = 0; i < this.birdData.length; i++) {
       const b = this.birdData[i];
       b.a += dt * b.spd;
-      const px = bx0 + b.ox + Math.cos(b.a) * b.r;
-      const pz = bz0 + b.oz + Math.sin(b.a) * b.r;
-      const py = b.y + Math.sin(b.a * 2.1 + i) * 2.4;
+      let px = bx0 + b.ox + Math.cos(b.a) * b.r, pz = bz0 + b.oz + Math.sin(b.a) * b.r, py = b.y + Math.sin(b.a * 2.1 + i) * 2.4;
       E.set(0, -b.a + Math.PI, Math.sin(b.a) * .22);
+      if (b.flock) { // geese in a V, crossing the sky and coming back from another side
+        const T = this.wireTime * 11 + b.flock * 410, leg = Math.floor(T / 900), u = T % 900 - 450, h = leg * 2.4 + b.flock * 1.3, dx = Math.sin(h), dz = Math.cos(h), side = b.k % 2 ? 1 : -1, row = Math.ceil(b.k / 2), off = (b.flock === 1 ? 50 : -130) + side * row * 3.1 + Math.sin(T * .02 + b.k) * .7, al = u - row * 3.4 + Math.cos(T * .03 + b.k * 2) * .6;
+        px = bx0 + dx * al + dz * off; pz = bz0 + dz * al - dx * off; py = 62 + b.flock * 22 + Math.sin(T * .015 + b.k * .5) * 1.4; E.set(0, h, 0);
+      }
       Q.setFromEuler(E);
       M4.compose(V.set(px, py, pz), Q, S.setScalar(b.s));
       this.birds.setMatrixAt(i, M4);
     }
     this.birds.instanceMatrix.needsUpdate = true;
+    this.skyLife(dt, x, z);
+    for (const r of this.rings || []) { r.position.x = x; r.position.z = z; }
 
     // Animate steam / smoke plumes drifting downwind from chimneys, HVAC vents & manholes
     const W = this.G.sky.U.uWind?.value || { x: 2, y: 1 };

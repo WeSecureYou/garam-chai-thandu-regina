@@ -30,12 +30,13 @@ void main(){
     vec2 oc=texture2D(tA,v).rg; float l=dot(c,vec3(.3,.59,.11));
     c*=mix(vec3(1.),mix(vec3(.11,.15,.23),vec3(1.),oc.r),.92-.36*smoothstep(1.2,3.2,l))*mix(1.,oc.g,.56*uSunVis);
   }
+  { vec2 e=uPx*.9; vec3 b=(texture2D(tDiffuse,v+vec2(e.x,0.)).rgb+texture2D(tDiffuse,v-vec2(e.x,0.)).rgb+texture2D(tDiffuse,v+vec2(0.,e.y)).rgb+texture2D(tDiffuse,v-vec2(0.,e.y)).rgb)*.25; vec3 m=texture2D(tDiffuse,v).rgb; c*=clamp(1.+(dot(m-b,vec3(.3,.59,.11)))/(dot(m+b,vec3(.3,.59,.11))+.02)*.34,.88,1.14); } // crisper edges, no halos
   c=sRGBTransferOETF(vec4(AgXToneMapping(c),1.)).rgb;
   float l=dot(c,vec3(.299,.587,.114));
   c.b-=max(0.,c.b-max(c.r,c.g))*.48*(1.-smoothstep(.35,.8,l));
-  c=mix(vec3(l),c,mix(1.10,1.03,uN));
+  c=mix(vec3(l),c,mix(1.24,1.05,uN));
   c=mix(c*vec3(.97,1.0,1.04),c*vec3(1.04,1.0,.94),smoothstep(.08,.76,l));
-  c=mix(c,c*c*(3.-2.*c),mix(.36,.22,uN));
+  c=mix(c,c*c*(3.-2.*c),mix(.50,.24,uN));
   c*=1.-r2*.40;
   c+=(fract(sin(dot(v+uT,vec2(12.9898,78.233)))*43758.5453)-.5)*.013;
   gl_FragColor=vec4(c,1.);

@@ -20,8 +20,8 @@ const mkTex = (c, w, srgb = true) => {
 const SPRIG = [[487, 412, 795, 345], [805, 458, 850, 340], [830, 40, 380, 300], [308, 40, 325, 245]];
 
 export async function loadNature() {
-  let tw, bk;
-  try { [tw, bk] = await Promise.all([img('twig.webp'), img('bark.webp')]); } catch { /* fallback below */ }
+  let tw, bk, as;
+  try { [tw, bk, as] = await Promise.all([img('twig.webp'), img('bark.webp'), img('ash.webp')]); } catch { /* fallback below */ }
   const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const r = rng(77);
 
@@ -90,13 +90,12 @@ export async function loadNature() {
       lf.strokeStyle = 'rgba(70,70,40,.35)'; lf.lineWidth = 1; lf.beginPath(); lf.moveTo(-L, 0); lf.lineTo(L, 0); lf.stroke(); lf.restore();
     }
     snow(E, e, 90, .46);
-    // a thick clump of leaves for the crown: dark inside, sunlit on top
-    const CL = cv(512, 512), lc = CL.getContext('2d');
-    for (let i = 0; i < 1500; i++) {
-      const f = i / 1500, a = r() * 6.28, q = Math.pow(r(), .55) * (214 + 26 * Math.sin(a * 5 + 1) + 16 * Math.sin(a * 11)), x = 256 + Math.cos(a) * q, y = 256 + Math.sin(a) * q * .94, L = 13 + r() * 13;
-      lc.save(); lc.translate(x, y); lc.rotate(r() * 6.28); lc.fillStyle = `hsl(${60 + r() * 14},${12 + r() * 16}%,${Math.min(97, 30 + f * 46 + r() * 14 + (256 - y) * .035)}%)`;
-      lc.beginPath(); lc.moveTo(-L, 0); lc.quadraticCurveTo(-L * .1, -L * .72, L, 0); lc.quadraticCurveTo(-L * .1, L * .72, -L, 0); lc.fill();
-      if (f > .5) { lc.strokeStyle = 'rgba(60,66,34,.3)'; lc.lineWidth = 1.2; lc.beginPath(); lc.moveTo(-L, 0); lc.lineTo(L, 0); lc.stroke(); } lc.restore();
+    // a thick clump for the crown, laid from photographed ash sprigs: the ones behind sit in the shade of the ones in front
+    const Q = matchMedia('(pointer: coarse)').matches ? 512 : 1024, CL = cv(Q, Q), lc = CL.getContext('2d');
+    if (as) for (let k = 0; k < 3; k++) {
+      const m = [16, 15, 12][k];
+      for (let i = 0; i < m; i++) { const a = (i + r() * .8) / m * 6.283, s = Q * (.40 - k * .035) * (.85 + r() * .3), q = Q * (.05 + r() * .07) * (k ? 1 : 1.5); lc.save(); lc.translate(Q / 2 + Math.sin(a) * q, Q / 2 - Math.cos(a) * q); lc.rotate(a + (r() - .5) * .5); if (r() < .5) lc.scale(-1, 1); lc.drawImage(as, -s * .37, -s, s * .74, s); lc.restore(); }
+      if (k < 2) { lc.globalCompositeOperation = 'source-atop'; lc.fillStyle = k ? 'rgba(10,16,8,.26)' : 'rgba(8,13,8,.5)'; lc.fillRect(0, 0, Q, Q); lc.globalCompositeOperation = 'source-over'; }
     }
 
     const card = (c, cut, leafy, vc) => {
@@ -112,13 +111,21 @@ export async function loadNature() {
             float lh=.5;
             #endif
             vLeaf=mix(uLA,uLB,lh)*(.82+.36*fract(lh*7.3));`);
-          s.fragmentShader = 'uniform float uSno;varying vec3 vLeaf;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb*=vLeaf;');
+          s.fragmentShader = 'uniform float uSno;varying vec3 vLeaf;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+ ${vc ? 'diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.25,.65,.1))),diffuseColor.rgb,.42)*4.5;' : ''} diffuseColor.rgb*=vLeaf;`)
+            // sunlight that comes through the leaves when the sun is behind the tree
+            .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+ { float bk = pow(max(0., dot(normalize(vViewPosition), -directionalLights[0].direction)), 2.5), wr = max(0., .45 - dot(normal, directionalLights[0].direction)) * .5; reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * vec3(1.05, 1.12, .45) * (bk * .42 + wr * .10); }
+#endif`);
         }
         s.fragmentShader = s.fragmentShader
+          // leaves have no mirror edge: without this the rounded crown reflects the sky like a pale haze
+          .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90 = 0.; material.specularColorBlended *= .25;')
           .replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;')
           .replace('#include <alphatest_fragment>', 'diffuseColor.a*=1.+min(1.2,.10*length(fwidth(vMapUv*vec2(512.)))); diffuseColor.a=min(1.,diffuseColor.a);\n#include <alphatest_fragment>');
       };
-      m.customProgramCacheKey = () => 'card' + cut + (leafy ? 'l' : '') + (vc ? 'v' : '');
+      m.customProgramCacheKey = () => 'card2' + cut + (leafy ? 'l' : '') + (vc ? 'v' : '');
       return m;
     };
     const bark = mkTex((() => { const c = cv(512, 512); c.getContext('2d').drawImage(bk, 0, 0); return c; })(), true);
@@ -126,7 +133,7 @@ export async function loadNature() {
       fir: card(F, .42),
       twig: card(E, .34, true),
       far: card(E, .5, true),
-      leaf: card(CL, .42, true, true), leafFar: card(CL, .5, true, true),
+      leaf: card(CL, .40, true, true), leafFar: card(CL, .46, true, true),
       bark: new THREE.MeshStandardMaterial({ map: bark, color: '#b9aea6', roughness: 1 }),
       wood: new THREE.MeshStandardMaterial({ map: bark, color: '#8f857d', roughness: 1 }),
     };
@@ -351,10 +358,10 @@ function spruce(far) {
 // The leaves of the crown: clumps around the branch ends, lit as one soft round shape and darker towards the inside.
 function crown(tips, far, r) {
   const P = [], N = [], U = [], I = [], C = [], mid = new V(), box = new THREE.Box3(); for (const [b] of tips) box.expandByPoint(b); box.getCenter(mid); const half = box.getSize(new V()).multiplyScalar(.5).addScalar(1), n = new V(), d = new V(), a = new V(), b2 = new V();
-  for (const [b] of tips) for (let i = 0, m = far ? 1 : 2; i < m; i++) {
-    const w = (far ? 1.75 : 1.32) * (.8 + r() * .5), c = b.clone().add(new V((r() - .5) * .9, (r() - .35) * .8, (r() - .5) * .9)); n.set(r() - .5, (r() - .5) * .9, r() - .5).normalize(); a.crossVectors(n, new V(0, 1, .01)).normalize(); b2.crossVectors(a, n).normalize(); const k0 = P.length / 3, t = r() * 6.28, cs = Math.cos(t), sn = Math.sin(t);
+  for (const [b] of tips) for (let i = 0, m = far ? 1 : 3; i < m; i++) {
+    const w = (far ? 1.75 : 1.12) * (.8 + r() * .5), c = b.clone().add(new V((r() - .5) * .9, (r() - .35) * .8, (r() - .5) * .9)); n.set(r() - .5, (r() - .5) * .9, r() - .5).normalize(); a.crossVectors(n, new V(0, 1, .01)).normalize(); b2.crossVectors(a, n).normalize(); const k0 = P.length / 3, t = r() * 6.28, cs = Math.cos(t), sn = Math.sin(t);
     for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-      const u = (x * cs - y * sn) * w, v = (x * sn + y * cs) * w, p = c.clone().addScaledVector(a, u).addScaledVector(b2, v); P.push(p.x, p.y, p.z); d.copy(p).sub(mid).divide(half); const q = Math.min(1, d.length()); d.normalize(); d.y += .55; d.normalize(); N.push(d.x, d.y, d.z); U.push((x + 1) / 2, (y + 1) / 2); const l = .42 + .5 * q + .16 * Math.max(-.6, (p.y - mid.y) / half.y); C.push(l, l, l * .94);
+      const u = (x * cs - y * sn) * w, v = (x * sn + y * cs) * w, p = c.clone().addScaledVector(a, u).addScaledVector(b2, v); P.push(p.x, p.y, p.z); d.copy(p).sub(mid).divide(half); const q = Math.min(1, d.length()); d.normalize(); d.y += .55; d.normalize(); N.push(d.x, d.y, d.z); U.push((x + 1) / 2, (y + 1) / 2); const l = .42 + .54 * q + .16 * Math.max(-.6, (p.y - mid.y) / half.y); C.push(l, l, l * .94);
     }
     I.push(k0, k0 + 1, k0 + 2, k0, k0 + 2, k0 + 3);
   }

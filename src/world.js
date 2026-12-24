@@ -289,7 +289,7 @@ vec2 pudRip(vec2 p,float t,float hi){
             // Where walkways meet untouched snow, let the wind break up the straight tile boundary.
             float bank = w > 0. ? 1. - smoothstep(.025, .58, w*.5-abs(u) + (n3.r-.5)*.26) : 0.;
             cover=mix(smoothstep(.35,.62,big+.07)*.88, 1., bank)*sm; verge=bank;
-            float p2=uWet*smoothstep(.61,.685,n1.r*.52+n2.g*.42+n3.g*.06)*(1.-smoothstep(.05,.30,cover));
+            float p2=uWet*smoothstep(.61-uSoak*.12,.685-uSoak*.09,n1.r*.52+n2.g*.42+n3.g*.06)*(1.-smoothstep(.05,.30,cover));
             float w2=uWet*(1.-smoothstep(.15,.72,cover))*SOAK(smoothstep(.38,.68,n2.r*.7+n1.b*.3));
             gPud=p2; gWet=w2;
             float wetAgg=(1.-smoothstep(.18,.72,aggH))*w2;
@@ -340,7 +340,7 @@ vec2 pudRip(vec2 p,float t,float hi){
               float pLine=bnd(q.x,0.,.055)*step(5.5,abs(q.y-8.5))*.62;
               gPaint=pLine;
               asp=mix(asp,vec3(.76,.75,.72),pLine);
-              float p2=uWet*smoothstep(.60,.675,n1.r*.52+n2.g*.42+n3.g*.06)*(1.-smoothstep(.05,.30,cover));
+              float p2=uWet*smoothstep(.60-uSoak*.12,.675-uSoak*.09,n1.r*.52+n2.g*.42+n3.g*.06)*(1.-smoothstep(.05,.30,cover));
               float w2=uWet*(1.-smoothstep(.15,.72,cover))*SOAK(smoothstep(.38,.66,n2.r*.7+n1.b*.3));
               gPud=p2; gWet=w2;
               float wetAgg=(1.-smoothstep(.22,.72,aggH))*w2;
@@ -359,7 +359,7 @@ vec2 pudRip(vec2 p,float t,float hi){
               asp*=mix(1.,.74,tr*.5);
               baseR=mix(baseR,.64,tr*.4);
               gWet=uWet*(1.-smoothstep(.1,.65,cover))*SOAK(smoothstep(.34,.66,n2.r*.7+n1.b*.3+tr*.12));
-              gPud=uWet*smoothstep(.595,.67,n1.r*.52+n2.g*.42+n3.g*.06+tr*.08)*(1.-smoothstep(.05,.30,cover));
+              gPud=uWet*smoothstep(.595-uSoak*.12,.67-uSoak*.09,n1.r*.52+n2.g*.42+n3.g*.06+tr*.08)*(1.-smoothstep(.05,.30,cover));
               asp*=mix(1.,.42,max(gWet*.68,gPud)); baseR=mix(baseR,mix(.42,.14,(1.-smoothstep(.16,.76,aggH))*gWet),gWet); baseR=mix(baseR,.045,gPud);
               aN=aN*mix(1.,.38,gWet)*mix(1.,.05,gPud)+pudRip(vW,uTime,hi)*max(gPud,gWet*.35)*(1.-gFar);
             }
@@ -426,7 +426,7 @@ vec2 pudRip(vec2 p,float t,float hi){
               // Wet film (aggregate valleys hold water first) + deep puddles in wheel ruts
               float wetField=SOAK(smoothstep(.32,.66,n2.r*.68+n1.b*.32+tr*.10));
               gWet=uWet*(1.-smoothstep(.08,.62,cover))*wetField;
-              gPud=uWet*smoothstep(.595,.67,n1.r*.47+n2.g*.47+n3.g*.06+rutBias*.16)*(1.-smoothstep(.05,.30,cover));
+              gPud=uWet*smoothstep(.595-uSoak*.12,.67-uSoak*.09,n1.r*.47+n2.g*.47+n3.g*.06+rutBias*.16)*(1.-smoothstep(.05,.30,cover));
               float wetAgg=(1.-smoothstep(.16,.76,aggH))*gWet;
               float darkAmt=max(gWet*.68,gPud);
               // Porous asphalt darkens deeply when wet; thermoplastic road paint stays readable
@@ -462,8 +462,14 @@ vec2 pudRip(vec2 p,float t,float hi){
           gPaint*=1.-cv*.88;
           gMetal*=1.-cv;
           if(verge>0.&&uSno<.999){
-            float vg=verge*(1.-sm);
+            // a cut lawn edge, uneven by a few blades, with bare soil along the slab
+            float ve=verge+(n3.g-.5)*.03+(gcN.x+gcN.y)*.035, vw=.05+pixelFootprint*.5, vs=smoothstep(.5-vw,.5+vw,ve), vg=vs*(1.-sm);
+            c*=1.-.42*(1.-smoothstep(0.,.10+vw,abs(ve-.5)))*(1.-sm);
             c=mix(c,gc,vg); gN=mix(gN,gcN,vg); gR=mix(gR,.95,vg); gWet*=1.-vg; gPud*=1.-vg;
+          }
+          if((l==7.||l==8.)&&uSno<.999){ // the concrete kerb along the road, with the dark joint of the gutter
+            float k=w*.5-abs(u), kf=pixelFootprint*.6+.012, kb=(1.-smoothstep(.17-kf,.17+kf,k))*(1.-sm), gj=(1.-smoothstep(.02,.05+kf,abs(k-.20)))*(1.-sm)*min(1.,.05/kf);
+            c=mix(c,vec3(.34,.33,.31)*(.82+.36*n3.g)*mix(1.,.6,gWet),kb); c*=1.-.5*gj; gPaint*=1.-kb; gPud*=1.-kb;
           }
           if(uLit>.01&&(l==5.||l==7.||l==10.)){ // leaves blown along the kerb
             vec3 ld=scD(vW/1.5+warp*.3,11);
@@ -584,8 +590,8 @@ vec2 pudRip(vec2 p,float t,float hi){
           }
         }`);
   };
-  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v4';
-  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v4';
+  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v6';
+  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v6';
   const base = new THREE.Mesh(new THREE.PlaneGeometry(36000, 36000).rotateX(-Math.PI / 2), bm); base.position.y = -.03; base.receiveShadow = true; base.renderOrder = 4.9;
   // The land is painted after everything that stands on it, so no work goes into ground hidden behind buildings, cars and
   // trees. Its layers are stacked in order without writing depth; this last invisible sheet gives them all one depth.
@@ -756,7 +762,7 @@ export class City {
     const M = this.M, E = this.pend.get(k), B = M.outer.b[k]; if (E) { this.pend.delete(k); const t = this.at(k), q = {}, [i, j] = k.split(',').map(Number); for (const e of E) for (let s = 0; s < e.len; s += 4) { sampleEdge(e, s + .01, q); if (Math.floor(q.x / TILE) === i && Math.floor(q.z / TILE) === j) t.e.push([e, s]); } }
     if (B) { delete M.outer.b[k]; const t = this.at(k); for (const raw of B) { const b = mkBld(raw, M.blds.length, M.names); M.blds.push(b); this.walls?.house(b); t.b.push(b); } }
   }
-  bankY() { const s = SZ.sno.value; return s > .995 ? 1 : Math.max(0, (s - .15) / .85) * .9; }
+  bankY() { const s = SZ.sno.value; return s > .995 ? 1 : Math.max(0, (s - .7) / .3) * .9; }
   melt() { const y = this.bankY(); if (y === this.bankH) return; this.bankH = y; for (const m of this.banks) { m.scale.y = y; m.visible = y > .02; } }
   build(k) {
     const d = this.T.get(k), G = new THREE.Group(); if (!d) return G; const g = new GB(), meta = this.detail >= 2 ? { plumes: [], bulbs: [] } : null;

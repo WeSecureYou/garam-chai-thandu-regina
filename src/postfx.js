@@ -114,7 +114,7 @@ export class CinematicPass extends Pass {
                 rc *= 1. + uNight * 1.9 * smoothstep(.45, 1.3, l); // lamps and lit windows are far brighter than the screen can show
                 rc = min(rc, vec3(7.));
                 float edge = smoothstep(0., .05, hu.x) * (1. - smoothstep(.95, 1., hu.x)) * (1. - smoothstep(.90, 1., hu.y));
-                float fr = mix(.16, .07, uNight) + mix(.84, .93, uNight) * pow(1. - clamp(-wv.y, 0., 1.), mix(3., 4.2, uNight)); fr *= mix(1.5, 1., uNight);
+                float fr = mix(.24, .09, uNight) + mix(.76, .91, uNight) * pow(1. - clamp(-wv.y, 0., 1.), mix(3., 4.2, uNight)); fr *= mix(1.5, 1., uNight);
                 rc -= uSky * uSkyK; // the ground already mirrors open sky, so only the difference counts: a tree or a wall darkens it
                 ssr = rc * edge * fr * (1. - smoothstep(120., 190., p.z)) * uSSR;
               }
