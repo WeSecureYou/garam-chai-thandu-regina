@@ -1157,8 +1157,10 @@ export class GameAudio {
     } catch (_) {}
   }
 
+  // While music plays, from the radio or YouTube, the cars and the street step well back.
+  mix() { if (this.ready) this.master.fx.gain.setTargetAtTime((this.fxLevel ?? 1) * (this._ducked || this._radioLoop ? .4 : 1), this.ctx.currentTime, .25); }
   // Squared, so half way down the slider sounds like half as loud and the bottom is silence.
-  setLevels(radio, score, fx = this.fxLevel ?? 1) { this.radioLevel = radio; this.scoreLevel = score; this.fxLevel = fx; if (!this.ready) return; const t = this.ctx.currentTime; this.master.fx.gain.setTargetAtTime(fx, t, 0.03); this._radioVol.gain.setTargetAtTime(radio, t, 0.03); this._scoreVol.gain.setTargetAtTime(this._ducked ? 0 : score, t, 0.03); }
+  setLevels(radio, score, fx = this.fxLevel ?? 1) { this.radioLevel = radio; this.scoreLevel = score; this.fxLevel = fx; if (!this.ready) return; const t = this.ctx.currentTime; this.mix(); this._radioVol.gain.setTargetAtTime(radio, t, 0.03); this._scoreVol.gain.setTargetAtTime(this._ducked ? 0 : score, t, 0.03); }
   // ----- speech: recorded clips on their own bus
   static key(text) { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); }
   async loadVoices(url = '/voice/') { this._vurl = url; try { const r = await fetch(url + 'index.json'); if (r.ok) this._clips = await r.json(); } catch { /* subtitles still work */ } }
@@ -1637,7 +1639,7 @@ export class GameAudio {
     if (prev) {
       if (prev.timer) clearInterval(prev.timer);
       prev.timer = null;
-      this._radioLoop = null;
+      this._radioLoop = null; this.mix();
       const bag = prev.bag, now = this.ctx.currentTime;
       try {
         this._radioBus.gain.cancelScheduledValues(now);
@@ -1656,7 +1658,7 @@ export class GameAudio {
     if (prev) {
       if (prev.timer) clearInterval(prev.timer);
       prev.timer = null;
-      this._radioLoop = null;
+      this._radioLoop = null; this.mix();
       const bag = prev.bag;
       setTimeout(() => { for (const w of bag) disposeVoice(w); bag.length = 0; }, 130);
     }
@@ -1678,7 +1680,7 @@ export class GameAudio {
         this._radioBus.gain.setValueAtTime(0.0001, tnow);
         this._radioBus.gain.linearRampToValueAtTime(0.9, tnow + 0.1);
         const loop = { kind: 'radio', spec: st, bus: this._radioBus, bag: [], step: 0, nextTime: tnow + 0.1, timer: null };
-        this._radioLoop = loop;
+        this._radioLoop = loop; this.mix();
         this._startLoop(loop);
       } catch (_) {}
     }, prev ? 110 : 0);
