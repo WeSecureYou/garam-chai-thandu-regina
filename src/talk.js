@@ -28,7 +28,7 @@ class WorldView { // subtitles plus a numbered list of replies
 // who each conversation suits: gender, youngest, oldest
 const WHO = { student: ['m', 16, 32], hockey_mom: ['f', 24, 58], farmer: ['m', 50, 99], bus_driver: ['m', 28, 65], nurse: ['f', 22, 60], uncle: ['m', 42, 80], trucker: ['m', 25, 62], barista: ['f', 17, 40], shoveler: ['m', 14, 28], caregiver: ['f', 22, 62], artist: ['m', 22, 70], baker: ['f', 40, 80], realtor: ['f', 28, 60], jogger: ['f', 18, 45], chess_senior: ['m', 56, 99], tourist: ['m', 20, 70] };
 export class Talk {
-  constructor(G) { this.G = G; this.world = new WorldView(G); G.hud.choose.addEventListener('click', e => { const b = e.target.closest('button'); if (b?.dataset.i) this.pick(+b.dataset.i); }); this.form(); }
+  constructor(G) { this.G = G; this.world = new WorldView(G); G.hud.choose.addEventListener('click', e => { const b = e.target.closest('button'); if (b?.dataset.i) this.pick(+b.dataset.i); }); for (const k of ['pointerover', 'pointerdown']) document.addEventListener(k, e => { if (this.mode !== 'ask' || !this.o?.ai) return; const i = e.target.closest?.('button')?.querySelector('kbd')?.textContent; if (i) this.warm(this.cur?.a[i - 1]); }, { passive: true }); this.form(); }
   // the box for writing your own answer; the same one sits under street talks and calls
   form() {
     const G = this.G, f = this.box = document.createElement('form'); f.className = 'mine'; f.innerHTML = `<input maxlength="160" autocomplete="off" autocapitalize="sentences" enterkeyhint="send"><button type="submit" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M4 12 20 4l-5 16-3.500-6.500z" fill="currentColor"/></svg></button>`; const i = this.inp = f.firstChild;
@@ -56,9 +56,10 @@ export class Talk {
   // the replies to choose from: written ones, ones still on their way, or ones that just came in
   offer(l, a, P) {
     const o = this.o, F = (o.ai.fixed || []).filter(q => !q.ok || q.ok()).concat({ t: BYE, k: 1, fn: t => t.end() }), show = (L, load) => { this.cur = { say: l, a: [...L, ...F], load }; this.mode = 'ask'; this.sel = L.length ? 0 : -1; this.age = 0; const en = this.G.hud.lang() === 'en'; this.inp.placeholder = matchMedia('(pointer:coarse)').matches || this.v !== this.world ? en ? 'Say anything…' : 'તારું પોતાનું લખ…' : en ? 'Press T and say anything…' : 'T દબાવીને પોતાનું લખ…'; this.draw(); };
-    show(a || [], !!P); if (a) { this.G.audio.preload(a.map(q => q.t.gu)); this.warm(a); } P?.then(r => { if (this.o !== o || this.mode !== 'ask' || !this.cur.load) return; const L = (r?.a || []).map(q => ({ t: { gu: q.gu, en: q.en, k: q.k, live: 1 }, b: q.b })); if (!r && document.activeElement !== this.inp && !this.inp.value) return this.lost(); show(L); this.warm(L); });
+    show(a || [], !!P); if (a) { this.G.audio.preload(a.map(q => q.t.gu)); } P?.then(r => { if (this.o !== o || this.mode !== 'ask' || !this.cur.load) return; const L = (r?.a || []).map(q => ({ t: { gu: q.gu, en: q.en, k: q.k, live: 1 }, b: q.b })); if (!r && document.activeElement !== this.inp && !this.inp.value) return this.lost(); show(L); });
   }
-  warm(L) { const G = this.G; if (G.set.vox === 0 || G.set.vol === 0) return; const her = G.her; for (const q of L) if (q.t.live) G.audio.live(fitGu(q.t.gu, G), voiceOf('jigo', null, her), q.t.k); }
+  // only the reply the player is about to pick is fetched: voices for the other two would be paid for and never heard
+  warm(q) { const G = this.G; if (!q?.t?.live || G.set.vox === 0 || G.set.vol === 0) return; const her = G.her; G.audio.live(fitGu(q.t.gu, G), voiceOf('jigo', null, her), q.t.k); }
   draw() { const c = this.cur; this.v.ask(this.o.name, c.say, c.a, this.sel, { box: this.o.ai ? this.box : null, load: c.load }); }
   // the player says something, picked or typed; the answer is already being worked out while the line is spoken
   tell(c) {

@@ -1,6 +1,7 @@
 // Live answers for people in the game. The browser sends who is speaking, what is going on and the talk so far;
 // this function adds the rules and the key (GROQ_API_KEY, kept on Vercel) and returns one line plus replies to choose from.
 import { sign } from './_say.js';
+import { tally } from './_db.js';
 const RULES = `You voice one character in a comedy open-world game: Gujarati people from Vadodara who live in Regina, Canada. Stay in character. The other speaker is the player, a young Gujarati from Vadodara.
 You get JSON: who (your character), now (facts about this moment), before (short notes from earlier talks), talk (this conversation, oldest first; "you" is your character, "me" is the player).
 Answer the player's LAST line directly: react to what they really said, then move on with one new thought or question. If the last line is your own, do not add to it: return say as {"en":"","gu":""} and only write replies. Never repeat a line from talk. Use facts from now when they fit. Mention snow, ice, cold or winter things ONLY if now says snow on the ground or below zero.
@@ -45,8 +46,9 @@ export async function POST(req) {
       if (!r.ok) { console.log('groq', model, r.status); continue; }
       const j = JSON.parse((await r.json()).choices[0].message.content), say = line(j.say, 300), a = (Array.isArray(j.a) ? j.a : []).map(q => ({ ...line(q, 160), b: num(q?.b, -10, 10) })).filter(q => q.gu && !/[\u0a80-\u0aff][a-z]|[a-z][\u0a80-\u0aff]/i.test(q.gu)).slice(0, 3);
       if (!say && !a.length && !last || !say && talk.at(-1).me) continue;
+      await tally({ ['ai.' + model.split('/')[1]]: 1, 'ai.ok': 1, 'ai.ms': Date.now() - t });
       return out({ say, a: last || j.end === true ? [] : a, mood: num(j.mood, -2, 2), do: ['join', 'lend'].includes(j.do) && (now.can || []).includes(j.do) ? j.do : 'none', end: j.end === true || last, m: model.split('/')[1] });
     } catch (e) { console.log('talk', model, e?.name); }
   }
-  return out({ error: 'busy', wait: Math.round(wait) }, 503);
+  await tally({ 'ai.busy': 1 }); return out({ error: 'busy', wait: Math.round(wait) }, 503);
 }

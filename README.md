@@ -55,6 +55,10 @@ High uses 1024² normal maps baked from the Poly Haven scans with [FSRCNN ×2](h
 
 A named server is a shared world with a password. Whoever is in runs it, and the next player takes over when they leave; time, weather, chat, crew and each member's own progress are there when the group comes back.
 
+## Numbers
+
+`src/pulse.js` reports play time, frame rate, counters and errors every few minutes under a random device id: no names, no texts, no locations, no addresses. `api/pulse.js` adds them up and `stats.html` shows them to the owner. Lines spoken by the live voice are kept in the `clips` table, so no line is bought twice; run `tools/db.mjs` again after updating to add the new tables.
+
 ## Credits
 
 - Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL)

@@ -16,9 +16,22 @@ export const SCHEMA = [
   `create index if not exists saves_uid on saves (uid)`,
   `create unique index if not exists saves_srv on saves (uid, srv) where srv is not null`,
   `create table if not exists counts (id text primary key, n bigint not null default 0, till timestamptz not null)`,
+  // every line Google has spoken for the game, so nothing is bought twice
+  `create table if not exists clips (id text primary key, voice text, line text, audio bytea not null, bytes int not null, letters int not null, uses int not null default 0, made timestamptz not null default now(), used timestamptz not null default now())`,
+  `create index if not exists clips_used on clips (used)`,
+  // what the numbers page (stats.html) is made of: daily totals, one row per device per day, and errors
+  `create table if not exists stats (day date not null, k text not null, n float8 not null default 0, primary key (day, k))`,
+  `create table if not exists visits (day date not null, who text not null, dev text, os text, app text, land text, q text, starts int not null default 0, secs int not null default 0, fps float8, low float8, crashes int not null default 0, made timestamptz not null default now(), seen timestamptz not null default now(), primary key (day, who))`,
+  `create index if not exists visits_seen on visits (seen)`,
+  `create table if not exists errs (id text primary key, msg text not null, at text, dev text, n int not null default 1, made timestamptz not null default now(), seen timestamptz not null default now())`,
 ];
 // adds n to a counter that starts again after `secs`, and gives the new total
 export async function count(id, secs, n = 1) {
   const [r] = await sql`insert into counts (id, n, till) values (${id}, ${n}, now() + make_interval(secs => ${secs})) on conflict (id) do update set n = case when counts.till < now() then ${n} else counts.n + ${n} end, till = case when counts.till < now() then now() + make_interval(secs => ${secs}) else counts.till end returning n`;
   return Number(r.n);
+}
+// adds to today's totals (Regina time). Never gets in the way: a failed count is only a missing number.
+export async function tally(o) {
+  const k = Object.keys(o), n = Object.values(o); if (!k.length || !ready()) return;
+  try { await sql`insert into stats (day, k, n) select (now() at time zone 'America/Regina')::date, k, n from unnest(${k}::text[], ${n}::float8[]) as t(k, n) on conflict (day, k) do update set n = stats.n + excluded.n`; } catch (e) { console.log('tally', e?.message?.slice(0, 80)); }
 }
