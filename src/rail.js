@@ -10,7 +10,7 @@ import { UI } from './story.js';
 
 const X = (gu, en) => ({ gu, en });
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (x, a, b) => x < a ? a : x > b ? b : x;
-const RAIL = .18, GAUGE = .72, CELL = 200, STOPS = [9, 18], PV = 17;
+const RAIL = .18, GAUGE = .72, CELL = 200, STOPS = [6, 8, 10, 12, 14, 16, 18, 20, 22], PV = 17;
 const TICKETS = [[3, X('સેકન્ડ સિટિંગ', 'Second sitting')], [7, X('AC ચેર કાર', 'AC chair car')], [12, X('ફર્સ્ટ ક્લાસ, બારી વાળી સીટ', 'First class window seat')]];
 const M4 = new THREE.Matrix4(), M5 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0), COL = new THREE.Color();
 const A = { x: 0, z: 0, dx: 1, dz: 0 }, B = { x: 0, z: 0, dx: 1, dz: 0 };
@@ -163,7 +163,7 @@ const GLB = { loco: 'loco', coach: 'coach' };
 export class Rail {
   constructor(G) {
     this.G = G; this.lines = joinLines(G.M.rails); this.trains = []; this.riding = null; this.cells = new Map(); this.types = {}; this.models = {};
-    this.freightIn = rnd(40, 90); this.lastTime = G.sky?.time ?? 10; this.tick = 0; this.shut = [];
+    this.freightIn = rnd(12, 25); this.lastTime = G.sky?.time ?? 10; this.tick = 0; this.shut = [];
     this.bodyM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .3 });
     this.matteM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 });
     this.shineM = new THREE.MeshStandardMaterial({ color: '#b9bfc6', roughness: .22, metalness: .85 });
@@ -186,7 +186,9 @@ export class Rail {
   buildCell(list) {
     const group = new THREE.Group(), sl = [], bal = [], col = [], rails = [], o = {}, p = {};
     const quad = (v, a, b, c, d) => v.push(...a, ...b, ...c, ...a, ...c, ...d);
+    const st = this.station, taken = (L, s) => { if (!st || L === this.main) return false; at(L, s, o); const dx = o.x - st.x, dz = o.z - st.z, a = dx * st.nz - dz * st.nx, b = dx * st.nx + dz * st.nz; return Math.abs(a) < st.half + 5 && b > .5 && b < 15; };
     for (const [L, s] of list) {
+      if (taken(L, s + 2)) continue;
       const e = Math.min(L.len, s + 4); at(L, s, o); at(L, e, p); const nx = -o.dz, nz = o.dx, mx = -p.dz, mz = p.dx;
       const P = (u, y, far) => far ? [p.x + mx * u, y, p.z + mz * u] : [o.x + nx * u, y, o.z + nz * u];
       // ballast shoulder, crown, shoulder
@@ -385,8 +387,9 @@ export class Rail {
 
   // ---------- station
   placeStation() {
+    // sidings that run where the platform stands end at it, see buildCell
     const G = this.G, L = this.main, o = {}; let best = null;
-    const ok = (x, z) => !G.walls.inside(G.M, x, z) && !G.walls.push({ x, z }, 1) && !this.lines.some(q => q !== L && nearest(q, x, z).d < 2.4) && !(() => { const r = G.roads.near(x, z, e => e.c <= 4, 1); return r && r.d < r.e.w / 2 + .5; })();
+    const ok = (x, z) => !G.walls.inside(G.M, x, z) && !G.walls.push({ x, z }, 1) && !(() => { const r = G.roads.near(x, z, e => e.c <= 4, 1); return r && r.d < r.e.w / 2 + .5; })();
     for (const half of [36, 24, 16]) {
       const s0 = nearest(L, 309, -600).s;
       for (let d = -500; d <= 500; d += 12) for (const side of [1, -1]) {
@@ -490,7 +493,7 @@ export class Rail {
     const G = this.G, P = G.player, F = G.focus, st = this.station; G.rainy = G.sky.rainy;
     // timetable
     const t = G.sky.time; for (const h of STOPS) { const due = (h - 1 + 24) % 24; if ((t - due + 24) % 24 < .5 && (this.lastTime - due + 24) % 24 > 12) this.spawnPassenger(); } this.lastTime = t;
-    if ((this.freightIn -= dt) < 0) { if (this.trains.length) this.freightIn = 30; else { this.freightIn = rnd(360, 600); this.trains.push(this.make('freight', Math.random() < .5 ? 1 : -1)); } }
+    if ((this.freightIn -= dt) < 0) { if (this.trains.length) this.freightIn = 15; else { this.freightIn = rnd(110, 200); const T = this.make('freight', Math.random() < .5 ? 1 : -1), n = nearest(this.main, F.x, F.z); if (n.d < 900) T.s = clamp(n.s - T.dir * 750, 0, T.L.len); this.trains.push(T); } }
     for (let i = this.trains.length - 1; i >= 0; i--) {
       const T = this.trains[i]; this.move(T, dt);
       const gone = T.dir > 0 ? T.s - T.len > T.L.len + 50 : T.s + T.len < -50;
@@ -515,6 +518,8 @@ export class Rail {
     const d = Math.hypot(st.x - F.x, st.z - F.z);
     if (d < 250 && !this.built) this.buildStation(); else if (d > 300 && this.built) this.freeStation();
     if (!this.built) return;
+    // whoever waits on the platform never waits long
+    if (d < 70 && !P.car && !this.trains.some(t => t.kind === 'pass') && (this.soon = (this.soon ?? 12) - dt) < 0) { this.soon = 45; this.spawnPassenger(420); G.hud.note(X('ગાડી આવી રહી છે, પ્લેટફોર્મ પર રહેજો!', 'Train arriving, stay on the platform!')); }
     this.clockFace(); for (const c of this.built.people) c.update?.(dt, { speed: 0, state: 'idle' });
     if (G.act || G.talk || P.car || P.ride) return;
     const dx = P.x - st.x, dz = P.z - st.z, lx = dx * st.nz - dz * st.nx, lz = dx * st.nx + dz * st.nz;
@@ -539,7 +544,7 @@ Inside.prototype.station = function () {
   const board = document.createElement('canvas'); board.width = 512; board.height = 300; const g = board.getContext('2d');
   g.fillStyle = '#0d1116'; g.fillRect(0, 0, 512, 300); g.textBaseline = 'middle'; g.fillStyle = '#ffd35a'; g.font = '800 40px "Baloo Bhai 2"'; g.fillText('સમયપત્રક · DEPARTURES', 24, 38, 464);
   g.font = '700 30px "Hind Vadodara"';
-  STOPS.forEach((h, i) => { g.fillStyle = '#e9f2ff'; g.fillText(`${h}:00  વડોદરા એક્સપ્રેસ · Vadodara Express`, 24, 110 + i * 60, 464); });
+  [0, 1].map(i => STOPS[(Math.max(0, STOPS.findIndex(h => h > G.sky.time)) + i) % STOPS.length]).forEach((h, i) => { g.fillStyle = '#e9f2ff'; g.fillText(`${h}:00  વડોદરા એક્સપ્રેસ · Vadodara Express`, 24, 110 + i * 60, 464); });
   g.fillStyle = '#7fe0b0'; g.fillText(`આવતી ગાડી · Next train ${rail.nextTime()}`, 24, 250, 464);
   const tx = new THREE.CanvasTexture(board); tx.colorSpace = THREE.SRGBColorSpace;
   this.screen(3.2, 1.9, tx, 2.6, 2.2, -d / 2 + .08, 0);

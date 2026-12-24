@@ -40,6 +40,12 @@ export class Tube {
     if (!el) { d.classList.remove('on'); d.style.left = '-10000px'; d.style.top = '-10000px'; d.style.width = '320px'; d.style.height = '180px'; return; }
     const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) { d.classList.remove('on'); return; }
     d.classList.add('on'); d.style.left = r.left + 'px'; d.style.top = r.top + 'px'; d.style.width = r.width + 'px'; d.style.height = r.height + 'px';
+    // the box floats above the page, so cut it where the screen it belongs to would hide its placeholder
+    let t = r.top, b = r.bottom;
+    for (let q = el.parentElement; q && q !== document.body; q = q.parentElement) if (/auto|scroll|hidden/.test(getComputedStyle(q).overflowY)) { const c = q.getBoundingClientRect(); t = Math.max(t, c.top); b = Math.min(b, c.bottom); }
+    const ph = el.closest('.ph'); if (ph) { for (const q of ph.querySelectorAll('.stat, .brandbar')) t = Math.max(t, q.getBoundingClientRect().bottom); const f = ph.querySelector('.mus-foot > *'); if (f) b = Math.min(b, f.getBoundingClientRect().top - 4); }
+    const rad = getComputedStyle(el).borderTopLeftRadius;
+    d.style.clipPath = `inset(${Math.max(0, t - r.top)}px 0 ${Math.max(0, r.bottom - b)}px 0 round ${rad})`;
   }
   notify() { for (const f of this.listeners) { try { f(this); } catch { /* a screen of ours */ } } }
   async ensurePlayer(first) {
@@ -92,12 +98,18 @@ export class Tube {
       const title = d.title || '';
       if (title && this.cur) {
         this.liveTitle = title; this.liveAuthor = d.author || this.cur.by || '';
-        if (!this.cur.list) { if (this.cur.t !== title) this.cur.t = title; if (d.author && this.cur.by !== d.author) this.cur.by = d.author; this.G.persist?.(); this.G.cloud?.own?.(); }
+        if (!this.cur.list && (this.cur.t !== title || d.author && this.cur.by !== d.author)) this.rename(title, d.author || this.cur.by);
         if (title !== this.lastToast) { this.lastToast = title; this.G.hud.nowPlaying?.({ t: title, by: this.liveAuthor, pic: this.cur.pic }); }
       }
       this.notify();
     } else if (e.data === 2 || e.data === 3) this.notify();
     else if (e.data === 0) this.ended();
+  }
+  // a pasted link learns its real name; a saved song is replaced in a new list so cloud.js notices
+  rename(t, by) {
+    const old = this.cur, s = this.G.life.s, to = { ...old, t, by };
+    this.cur = to; this.context = this.context.map(q => q === old || same(q, old) ? to : q);
+    if (s.tube?.some(q => same(q, old))) { s.tube = s.tube.map(q => same(q, old) ? { ...q, t, by } : q); this.G.persist?.(); this.G.cloud?.own?.(); }
   }
   onErr(e) {
     // one song in a playlist that may not be played outside YouTube is skipped, not the end of the list

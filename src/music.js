@@ -26,7 +26,7 @@ const IC = {
   note: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 17.5A2.8 2.8 0 1 1 6.2 14.7c.5 0 1 .1 1.4.3V4.8L20 2.5v12.7a2.8 2.8 0 1 1-2.8-2.8c.5 0 1 .1 1.4.3V5.6L9.6 7.3v10.2z"/></svg>',
 };
 const store = G => { const s = G.life.s; s.music ||= { recent: [], playlists: [] }; s.music.recent ||= []; s.music.playlists ||= []; return s.music; };
-const st = phone => phone._mus ||= { tab: 'home', q: '', results: null, state: 'idle', err: '', menu: -1, plView: -1, link: '' };
+const st = phone => phone._mus ||= { tab: 'home', q: '', results: null, state: 'idle', err: '', menu: -1, lmenu: -1, plView: -1, link: '' };
 
 export async function searchYouTube(q) {
   let r;
@@ -78,9 +78,9 @@ function afterRender(phone) {
   });
   if (!phone._musTimer) phone._musTimer = setInterval(() => {
     if (!phone.el?.isConnected || phone.app !== 'radio') { clearInterval(phone._musTimer); phone._musTimer = null; G.tube.releaseSlot('phone'); return; }
+    G.tube.syncSlot();
     if (S.seeking) return;
     const T = G.tube, { t, d } = T.getPos(), pc = d ? Math.min(100, t / d * 100) : 0;
-    for (const e of phone.el.querySelectorAll('[data-mus-prog]')) e.style.width = pc + '%';
     const sk = phone.el.querySelector('[data-mus-seek]'); if (sk && document.activeElement !== sk) sk.value = Math.round(pc * 10);
     const lab = phone.el.querySelector('[data-mus-cur]'); if (lab) lab.textContent = fmtLen(t) || '0:00';
     const dl = phone.el.querySelector('[data-mus-dur]'); if (dl) dl.textContent = fmtLen(d);
@@ -99,7 +99,7 @@ function foot(phone) {
   const tabs = [['home', 'ઘર', 'Home', IC.home], ['search', 'શોધ', 'Search', IC.search], ['library', 'લાઈબ્રેરી', 'Library', IC.lib], ['radio', 'રેડિયો', 'Radio', IC.radio]];
   const mini = cur && S.tab !== 'now' ? `<button class="mus-mini" data-a="mus:tab:now">${picHtml({ ...cur, t: T.liveTitle || cur.t })}
     <span class="mus-tx"><b>${esc(T.liveTitle || (phone.G.hud.lang() === 'en' ? cur.t : cur.gu || cur.t) || 'YouTube')}</b><em>${esc(T.liveAuthor || cur.by || 'YouTube')}</em></span>
-    <span class="mus-minibtn" data-a="mus:toggle" role="button" aria-label="Play or pause">${T.isPlaying() ? IC.pause : IC.play}</span><i class="mus-prog" data-mus-prog style="width:${T.getPos().d ? T.getPos().t / T.getPos().d * 100 : 0}%"></i></button>` : '';
+    <span class="mus-minibtn" data-a="mus:toggle" role="button" aria-label="Play or pause">${T.isPlaying() ? IC.pause : IC.play}</span></button>` : '';
   return `<div class="mus-foot">${mini}<nav class="mus-tabs" aria-label="Music">${tabs.map(([k, gu, en, i]) => `<button data-a="mus:tab:${k}" class="${S.tab === k ? 'on' : ''}" aria-label="${en}">${i}<span>${phone.b(X(gu, en))}</span></button>`).join('')}</nav></div>`;
 }
 
@@ -152,14 +152,14 @@ function library(phone) {
     <h4>${esc(p.name)} · ${p.items.length}</h4>
     ${p.items.length ? p.items.map((t, i) => trackRow(phone, t, `plitem:${S.plView}:${i}`, `<button class="mus-sq" data-a="mus:plrm:${S.plView}:${i}" aria-label="Remove">✕</button>`)).join('') + `<button class="cta" data-a="mus:plplay:${S.plView}">${phone.b(X('આખી પ્લેલિસ્ટ વગાડો', 'Play the whole playlist'))}</button>` : `<p class="mut">${phone.b(X('આ પ્લેલિસ્ટ ખાલી છે. શોધમાંથી ગીત સાચવો, પછી અહીં ઉમેરો.', 'This playlist is empty. Save songs from Search, then add them here.'))}</p>`}`;
   }
-  const rows = saved.length ? saved.map((t, i) => trackRow(phone, t, `lib:${i}`,
-    `<button class="mus-sq sm" data-a="mus:up:${i}" ${i ? '' : 'disabled'} aria-label="Move up">↑</button><button class="mus-sq sm" data-a="mus:down:${i}" ${i < saved.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button><button class="mus-sq sm" data-a="mus:pladd:${i}" aria-label="Add to playlist">＋</button><button class="mus-sq sm" data-a="mus:del:${i}" aria-label="Remove">✕</button>`)).join('')
+  const rows = saved.length ? saved.map((t, i) => trackRow(phone, t, `lib:${i}`, `<button class="mus-sq" data-a="mus:lmenu:${i}" aria-label="More" aria-expanded="${S.lmenu === i}">${IC.dots}</button>`)
+    + (S.lmenu === i ? `<div class="mus-menu"><button data-a="mus:up:${i}" ${i ? '' : 'disabled'} aria-label="Move up">↑ ${phone.b(X('ઉપર', 'Up'))}</button><button data-a="mus:down:${i}" ${i < saved.length - 1 ? '' : 'disabled'} aria-label="Move down">↓ ${phone.b(X('નીચે', 'Down'))}</button><button data-a="mus:pladd:${i}">${phone.b(X('પ્લેલિસ્ટમાં', 'To playlist'))}</button><button data-a="mus:del:${i}">${phone.b(X('કાઢો', 'Remove'))}</button></div>` : '')).join('')
     : `<p class="mut">${phone.b(X('હજી કોઈ ગીત સાચવ્યું નથી. શોધમાંથી “લાઈબ્રેરીમાં ઉમેરો” દબાવો.', 'Nothing saved yet. Use “Add to library” in Search.'))}</p>`;
   const pls = m.playlists.map((p, i) => `<div class="mus-row"><button class="mus-main" data-a="mus:plopen:${i}"><span class="mus-picwrap"><i>${IC.note}</i></span><span class="mus-tx"><b>${esc(p.name)}</b><em>${p.items.length} ${phone.b(X('ગીતો', 'songs'))}</em></span></button><button class="mus-sq" data-a="mus:pldel:${i}" aria-label="Delete playlist">✕</button></div>`).join('');
   return head + rows + `<h4>${phone.b(X('પ્લેલિસ્ટ', 'Playlists'))}</h4>
   ${pls || `<p class="mut">${phone.b(X('હજી કોઈ પ્લેલિસ્ટ નથી.', 'No playlists yet.'))}</p>`}
   <form class="add" onsubmit="return false"><input id="muspl" type="text" maxlength="30" placeholder="${escQ(phone.b(X('નવી પ્લેલિસ્ટનું નામ', 'New playlist name')))}" aria-label="Playlist name"><button type="button" class="cta" data-a="mus:newpl">${phone.b(X('બનાવો', 'Create'))}</button></form>
-  <p class="fine">${phone.b(X('↑ ↓ થી ક્રમ બદલો. ＋ ગીત પહેલી પ્લેલિસ્ટમાં ઉમેરે છે.', 'Use ↑ ↓ to reorder. ＋ adds a song to the first playlist.'))}</p>`;
+  <p class="fine">${phone.b(X('ગીત પાસેનાં ત્રણ ટપકાંથી ક્રમ બદલો કે પહેલી પ્લેલિસ્ટમાં ઉમેરો.', 'Use the three dots to reorder a song or add it to your first playlist.'))}</p>`;
 }
 
 function radioView(phone) {
@@ -176,7 +176,7 @@ function nowView(phone) {
   if (!cur) return `<div class="mus-slot" data-mus-slot><span>${phone.b(X('હાલ કંઈ વાગતું નથી', 'Nothing is playing'))}</span></div><p class="mut">${phone.b(X('ઘર, શોધ કે લાઈબ્રેરીમાંથી ગીત પસંદ કરો.', 'Pick a song from Home, Search or Library.'))}</p>`;
   const { t, d } = T.getPos(), pc = d ? Math.min(1000, Math.round(t / d * 1000)) : 0, inLib = (s.tube || []).some(q => same(q, cur));
   const title = T.liveTitle || (G.hud.lang() === 'en' ? cur.t : cur.gu || cur.t) || 'YouTube';
-  return `<div class="mus-slot" data-mus-slot></div>
+  return `<div class="mus-np"><div class="mus-slot" data-mus-slot></div><div>
   <div class="mus-nowt"><h3>${esc(title)}</h3><p>${esc(T.liveAuthor || cur.by || 'YouTube')} · YouTube</p></div>
   <input type="range" class="mus-seek" min="0" max="1000" step="1" value="${pc}" data-mus-seek aria-label="Seek">
   <div class="mus-times"><span data-mus-cur>${fmtLen(t) || '0:00'}</span><span data-mus-dur>${fmtLen(d || cur.len)}</span></div>
@@ -186,7 +186,7 @@ function nowView(phone) {
     <button class="big" data-a="mus:toggle" aria-label="Play or pause">${T.isPlaying() ? IC.pause : IC.play}</button>
     <button data-a="mus:next" aria-label="Next">${IC.next}</button>
     <button data-a="mus:repeat" class="${T.repeat !== 'off' ? 'on' : ''}" aria-label="Repeat">${IC.repeat}<small>${T.repeat === 'one' ? '1' : T.repeat === 'all' ? phone.b(X('બધું', 'All')) : phone.b(X('બંધ', 'Off'))}</small></button>
-  </div>
+  </div></div></div>
   <label class="mus-vol"><span class="mus-vic">${IC.vol}</span><input type="range" min="0" max="1" step=".05" value="${G.set.radio ?? .8}" data-v="radio"><b>${Math.round((G.set.radio ?? .8) * 100)}</b></label>
   <div class="chips">${inLib ? `<button disabled>${phone.b(X('લાઈબ્રેરીમાં છે ✓', 'In library ✓'))}</button>` : `<button data-a="mus:addcur">${phone.b(X('લાઈબ્રેરીમાં ઉમેરો', 'Add to library'))}</button>`}<button data-a="mus:stop">${phone.b(X('બંધ કરો', 'Stop'))}</button></div>
   <h4>${phone.b(X('કતાર', 'Queue'))}${T.queue.length ? ' · ' + T.queue.length : ''}</h4>
@@ -207,7 +207,8 @@ function addLibrary(G, t) {
   const s = G.life.s; s.tube ||= [];
   if (s.tube.some(q => same(q, t))) { G.hud.note(X('લાઈબ્રેરીમાં પહેલેથી છે', 'Already in your library'), 'ok'); return false; }
   if (s.tube.length >= 60) { G.hud.note(X('લાઈબ્રેરી ભરાઈ છે (૬૦). પહેલાં એક ગીત કાઢો.', 'Library is full (60). Remove a song first.'), 'bad'); return false; }
-  s.tube.push(norm(t)); G.persist?.(); G.cloud?.own?.(); return true;
+  // a new list every time: cloud.js compares with the list it kept, so changing that one in place is never noticed
+  s.tube = [...s.tube, norm(t)]; G.persist?.(); G.cloud?.own?.(); return true;
 }
 async function doSearch(phone) {
   const G = phone.G, S = st(phone);
@@ -225,7 +226,7 @@ function playTrack(phone, t, list, i) { const G = phone.G; G.audio.unlock(); G.t
 export function musicDo(phone, a) {
   const G = phone.G, S = st(phone), T = G.tube, m = store(G), s = G.life.s;
   const k = a[0];
-  if (k === 'tab') { S.tab = a[1]; if (a[1] !== 'library') S.plView = -1; rerender(phone); return 1; }
+  if (k === 'tab') { S.tab = a[1]; if (a[1] !== 'library') S.plView = -1; rerender(phone); const sc = phone.el?.querySelector('.scr'); if (sc) sc.scrollTop = 0; return 1; } // a new tab starts at its top
   if (k === 'toggle') { T.toggle(); setTimeout(() => phone.el?.isConnected && phone.refresh(), 60); return 1; }
   if (k === 'prev') { T.prev(); return 1; }
   if (k === 'next') { T.next(); return 1; }
@@ -235,6 +236,7 @@ export function musicDo(phone, a) {
   if (k === 'stn') { T.stop(); G.audio.unlock(); G.audio.radio.play(+a[1]); G.buds = 1; rerender(phone); return 1; }
   if (k === 'search') { doSearch(phone); return 1; }
   if (k === 'try') { S.q = a.slice(1).join(':'); doSearch(phone); return 1; }
+  if (k === 'lmenu') { S.lmenu = S.lmenu === +a[1] ? -1 : +a[1]; rerender(phone); return 1; }
   if (k === 'menu') { S.menu = S.menu === +a[1] ? -1 : +a[1]; rerender(phone); return 1; }
   if (k === 'playres') { const r = S.results?.[+a[1]]; if (r) playTrack(phone, r, S.results, +a[1]); return 1; }
   if (k === 'nextres') { const r = S.results?.[+a[1]]; if (r) { T.playNext(norm(r)); G.hud.note(X('પછી વાગશે', 'Plays next'), 'ok'); } rerender(phone); return 1; }
@@ -257,10 +259,10 @@ export function musicDo(phone, a) {
   if (k === 'qclear') { T.clearQueue(); rerender(phone); return 1; }
   if (k === 'up' || k === 'down') {
     const i = +a[1], j = k === 'up' ? i - 1 : i + 1, arr = s.tube || [];
-    if (arr[i] && arr[j]) { [arr[i], arr[j]] = [arr[j], arr[i]]; G.persist?.(); G.cloud?.own?.(); }
+    if (arr[i] && arr[j]) { const next = [...arr]; [next[i], next[j]] = [arr[j], arr[i]]; s.tube = next; S.lmenu = j; G.persist?.(); G.cloud?.own?.(); }
     rerender(phone); return 1;
   }
-  if (k === 'del') { const q = (s.tube || []).splice(+a[1], 1)[0]; if (q && same(T.cur, q)) T.stop(); G.persist?.(); G.cloud?.own?.(); rerender(phone); return 1; }
+  if (k === 'del') { const q = (s.tube || [])[+a[1]]; s.tube = (s.tube || []).filter((_, i) => i !== +a[1]); S.lmenu = -1; if (q && same(T.cur, q)) T.stop(); G.persist?.(); G.cloud?.own?.(); rerender(phone); return 1; }
   if (k === 'pladd') {
     const t = (s.tube || [])[+a[1]];
     if (!m.playlists.length) G.hud.note(X('પહેલાં પ્લેલિસ્ટ બનાવો', 'Make a playlist first'), 'warn');

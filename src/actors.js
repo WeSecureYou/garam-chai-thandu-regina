@@ -37,9 +37,12 @@ export class Car {
     // grip on offer (dry road, stock = s.grip in g); surface, weather and tyres scale it
     const cover = G.sky.w.cover || 0, rain = G.sky.w.rain || 0, mu = s.grip * surf.grip * cg * (1 - cover * .16) * (1 - rain * .16), hold = mu * g0, aT = hold * tl * own;
     // steering: full lock asks for what the tyres can hold at this speed; eased in slowly when fast, snaps back quickly
-    const wb = s.wheelbase, sf = s.sf ?? 1, lock = Math.min(wb > 3.5 ? .68 : .62, Math.atan(wb * hold * sf / Math.max(4, v * v))), want = clamp(st, -1, 1) * lock;
+    const wb = s.wheelbase;
+    // real tyres make fast bends very wide, which feels stiff on keys and a thumb pad: cornering gets extra bite with speed (braking and launch do not)
+    const aid = 1 + (s.twoWheeler ? .3 : wb > 3.5 ? .25 : .7) * clamp((v - 11) / 24, 0, 1);
+    const sf = s.sf ?? 1, lock = Math.min(wb > 3.5 ? .68 : .62, Math.atan(wb * hold * aid * sf / Math.max(4, v * v))), want = clamp(st, -1, 1) * lock;
     const quick = Math.abs(want) < Math.abs(this.steer) || want * this.steer < 0;
-    this.steer += (want - this.steer) * (1 - Math.exp(-dt * (quick ? 13 : 9.5 / (1 + v * v / 784))));
+    this.steer += (want - this.steer) * (1 - Math.exp(-dt * (quick ? 13 : 10 / (1 + v * v / 2600))));
     // throttle power fades as it nears top speed; launch is capped by what the tyres can put down
     let a = 0, driveA = 0, brakeOn = false; const f0 = f;
     if (th > 0) {
@@ -72,7 +75,7 @@ export class Car {
     this.yr += (yrT - this.yr) * (1 - Math.exp(-dt * (s.twoWheeler ? 12 : wb > 4 ? 8 : 11) * (1 - .55 * slide))); this.yaw += this.yr * dt;
     // the body has turned; the tyres now pull the velocity round to match, up to the grip left on the driven axle
     const gx = sn * f + cs * l0, gz = cs * f - sn * l0, s2 = Math.sin(this.yaw), c2 = Math.cos(this.yaw); let f2 = gx * s2 + gz * c2, l2 = gx * c2 - gz * s2;
-    const cap = hold * (1 + .09 * tb) * (1 - .5 * hbK) * (1 - .4 * over), pull = Math.min(Math.abs(l2) * (1 - Math.exp(-dt * (14 - 8 * slide))), Math.max(0, cap) * dt), l3 = l2 - Math.sign(l2) * pull, keep = Math.sqrt(Math.max(0, f2 * f2 + (l2 * l2 - l3 * l3) * .8));
+    const cap = hold * aid * (1 + .09 * tb) * (1 - .5 * hbK) * (1 - .4 * over), pull = Math.min(Math.abs(l2) * (1 - Math.exp(-dt * (14 - 8 * slide))), Math.max(0, cap) * dt), l3 = l2 - Math.sign(l2) * pull, keep = Math.sqrt(Math.max(0, f2 * f2 + (l2 * l2 - l3 * l3) * .8));
     f2 = f2 < 0 ? -keep : keep; if (!f && Math.abs(f2) < .3) f2 = 0; l2 = l3;
     this.vx = s2 * f2 + c2 * l2; this.vz = c2 * f2 - s2 * l2; this.slip = Math.abs(l2); this.fwd = f2;
     this.x += this.vx * dt; this.z += this.vz * dt; this.collide(dt);
@@ -89,7 +92,7 @@ export class Car {
   // the body rocks on its springs away from the blow, bits fall off, and the metal stays bent
   hit(v, x = this.x, z = this.z, nx = 0, nz = 0) {
     if (v < 1.2) return; const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), soft = clamp(9 / Math.sqrt(this.spec.mass || 1200) * 4, .5, 1.6), k = Math.min(v, 14) * .055 * soft; this.bpv += (nx * sn + nz * cs) * -k; this.blv += (nx * cs - nz * sn) * k; if (v < 2.5) return;
-    if (this.G.time - this.crashT > .25) { this.crashT = this.G.time; this.G.sfx('crash', this, clamp(v / 14, .2, 1)); if (this.mode === 'player') { this.G.jolt(v, nx, nz); this.G.onCrash?.(v); } this.G.wreck.crash(x, .55, z, v, nx, nz, this.vx, this.vz); } this.dmg = clamp(this.dmg + (v - 2.5) * .012, 0, 1); this.v.setDamage(this.dmg);
+    if (this.G.time - this.crashT > .25) { this.crashT = this.G.time; this.G.sfx('crash', this, clamp(v / 14, .2, 1)); if (this.mode === 'player') { this.G.jolt(v, nx, nz); this.G.onCrash?.(v); } this.G.wreck.crash(x, .55, z, v, nx, nz, this.vx, this.vz); if (nx || nz) { const X = x - this.x, Z = z - this.z; this.v.dent?.(X * cs - Z * sn, X * sn + Z * cs, nx * cs - nz * sn, nx * sn + nz * cs, v); } } this.dmg = clamp(this.dmg + (v - 2.5) * .012, 0, 1); this.v.setDamage(this.dmg);
   }
   sync(dt) { if (dt) { this.bpv += (-this.bp * 95 - this.bpv * 9) * dt; this.bp += this.bpv * dt; this.blv += (-this.bl * 80 - this.blv * 8) * dt; this.bl += this.blv * dt; } const g = this.v.group; g.position.set(this.x, this.y - (this.kit?.low || 0), this.z); g.rotation.set(this.pitch + clamp(this.bp, -.12, .12), this.yaw, this.lean + clamp(this.bl, -.14, .14), 'YXZ'); this.v.setSteer(this.steer); }
   lights(night) { const sig = this.ind || 0, k = `${night > .25 ? 1 : 0}${this.brake ? 1 : 0}${sig}${this.siren ? 1 : 0}`; if (k !== this.lk || this.siren || sig) { this.lk = k; this.v.setLights({ head: night > .25 ? 1 : 0, brake: this.brake ? 1 : 0, indicator: sig, beacon: this.siren ? 1 : 0 }); } }

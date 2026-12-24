@@ -6,13 +6,13 @@
 #phone .mus-tabs button{min-height:52px;border-radius:15px;display:grid;justify-items:center;align-content:center;gap:2px;color:#a1a1a8;font-size:11.5px;font-weight:600}
 #phone .mus-tabs button svg{width:23px;height:23px}
 #phone .mus-tabs button.on{background:#fff;color:#000}
-#phone .mus-mini{display:grid;grid-template-columns:46px 1fr 46px;align-items:center;gap:10px;width:100%;text-align:left;background:#2c2c2e;color:#fff;border-radius:16px;padding:7px 10px;min-height:60px;position:relative;overflow:hidden}
+#phone .mus-mini{display:grid;grid-template-columns:46px 1fr 46px;align-items:center;gap:10px;width:100%;text-align:left;background:#2c2c2e;color:#fff;border-radius:16px;padding:7px 10px;min-height:60px}
 #phone .mus-mini .mus-picwrap{width:46px;height:46px;border-radius:10px}
 #phone .mus-mini b{font-size:14.5px;line-height:1.25}
 #phone .mus-minibtn{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:#3a3a3c}
 #phone .mus-minibtn svg{width:20px;height:20px}
-#phone .mus-prog{position:absolute;left:0;bottom:0;height:3px;background:#fff;width:0%}
 #phone .mus .mut{padding:2px 6px}
+#phone .ph .mus .chips button{min-height:44px}
 #phone .mus-cards{display:flex;gap:13px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none}
 #phone .mus-cards::-webkit-scrollbar{display:none}
 #phone .mus-card{flex:0 0 134px;display:grid;justify-items:start;gap:3px;text-align:left;color:inherit}
@@ -34,8 +34,7 @@
 #phone .mus-eq svg{width:19px;height:19px}
 #phone .mus-sq{flex:none;width:44px;min-height:44px;display:grid;place-items:center;border-radius:12px;color:#fff;font-size:19px;background:#2c2c2e;align-self:center}
 #phone .mus-sq svg{width:21px;height:21px}
-#phone .mus-sq.sm{width:44px;font-size:17px}
-#phone .mus-sq[disabled]{opacity:.35}
+#phone .mus-menu button[disabled]{opacity:.35}
 #phone .mus-menu{display:flex;flex-wrap:wrap;gap:7px;padding:2px 2px 10px 64px}
 #phone .mus-menu button{background:#2c2c2e;color:#fff;border-radius:999px;padding:10px 14px;font-size:13.5px;font-weight:600;min-height:44px}
 #phone .mus-search{display:flex;align-items:center;gap:7px;background:#2c2c2e;border-radius:14px;padding:5px 6px 5px 12px;margin-bottom:14px}
@@ -49,7 +48,7 @@
 #phone .mus-nowt{padding:2px 4px 6px}
 #phone .mus-nowt h3{font-size:21px;line-height:1.25}
 #phone .mus-nowt p{padding:3px 0 0;color:var(--mut);font-size:14px}
-#phone .mus-seek{width:100%;max-width:none;height:28px;accent-color:#fff}
+#phone .mus input.mus-seek{flex:none;width:100%;max-width:none;height:44px;margin:-6px 0;accent-color:#fff}
 #phone .mus-times{display:flex;justify-content:space-between;color:var(--mut);font-size:12.5px;font-variant-numeric:tabular-nums;padding:0 4px}
 #phone .mus-ctl{display:flex;justify-content:center;align-items:center;gap:8px;padding:10px 0 4px}
 #phone .mus-ctl button{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:#2c2c2e;color:#fff}
@@ -61,7 +60,7 @@
 #phone .mus-vol{display:flex;align-items:center;gap:10px;padding:8px 6px;color:#c7c7cc}
 #phone .mus-vic{display:grid;place-items:center;flex:none}
 #phone .mus-vic svg{width:22px;height:22px}
-#phone .mus-vol input{flex:1;max-width:none;min-width:0}
+#phone .mus .mus-vol input{flex:1;max-width:none;min-width:0}
 #phone .mus-vol b{font-size:13.5px;min-width:34px;text-align:right}
 /* large CarPlay panel over the game */
 #carplay{position:fixed;inset:0;z-index:25;display:grid;place-items:center;background:rgba(4,8,14,.55);padding:14px;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",Roboto,"Hind Vadodara",sans-serif}
@@ -71,7 +70,7 @@
 .cp-head b{font-size:21px;letter-spacing:-.01em}
 .cp-head span{color:#9aa7b4;font-size:13px}
 .cp-x{margin-left:auto;width:46px;height:46px;border-radius:50%;background:#232b36;color:#fff;display:grid;place-items:center;font-size:20px;flex:none}
-.cp-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:20px}
+.cp-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:20px}.cp-grid>div{min-width:0}
 .cp-slot{aspect-ratio:16/9;background:#000;border-radius:18px;overflow:hidden;display:grid;place-items:center;color:#8b98a5;margin-bottom:12px}
 .cp-now h3{font-size:24px;line-height:1.25;margin:2px 0 3px}
 .cp-now p{color:#9aa7b4;font-size:14.5px}
@@ -89,7 +88,7 @@
 .cp-vol b{font-size:13px;min-width:34px;text-align:right}
 .cp-sec{font-size:15px;font-weight:700;color:#c3ccd4;margin:18px 0 8px}
 .cp-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#171e28;border-radius:14px;padding:9px 12px;margin-bottom:6px;min-height:56px;color:#fff}
-.cp-row .tx{flex:1;min-width:0}
+.cp-row .tx{flex:1;min-width:0;min-height:44px;align-content:center}
 .cp-row b{display:block;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cp-row em{display:block;font-style:normal;font-size:13px;color:#9aa7b4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cp-row .pic{position:relative;flex:none;width:46px;height:46px;border-radius:10px;overflow:hidden;background:#232b36;display:grid;place-items:center;color:#c3ccd4}
@@ -108,4 +107,27 @@
 .cp-chips button.on{background:#fff;color:#000}
 .cp-menu{display:flex;flex-wrap:wrap;gap:7px;padding:2px 2px 10px 58px}
 .cp-menu button{background:#232b36;color:#fff;border-radius:999px;padding:10px 14px;font-size:13.5px;font-weight:600;min-height:44px}
-@media(max-width:640px){.cp-grid{grid-template-columns:1fr}.cp-box{padding:14px}}
+body.touch .cp-head span{display:none}
+@media(max-width:640px){.cp-grid{grid-template-columns:minmax(0,1fr)}.cp-box{padding:14px}}
+/* a phone held sideways: keep the video short enough that the buttons under it are on screen */
+@media(max-height:520px){#carplay{padding:8px max(8px,env(safe-area-inset-right,0px)) 8px max(8px,env(safe-area-inset-left,0px))}.cp-box{max-height:96dvh;padding:10px 14px 14px;border-radius:20px}.cp-head{margin-bottom:8px}.cp-slot{width:min(100%,calc(34dvh * 16 / 9));margin:0 auto 4px}.cp-now h3{font-size:16px;margin:0}.cp-now p{font-size:13px}.cp-seek{height:32px!important;margin:0}.cp-times{margin-top:-6px}.cp-x{width:44px;height:44px}.cp-ctl{padding:2px 0}.cp-ctl button{width:46px;min-height:46px}.cp-ctl button.big{width:56px;height:56px}}
+/* the same for the Music app: one low bar (now playing beside the tabs) and a video that fits */
+@media(max-height:520px){
+#phone .mus-foot{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:stretch;padding-top:6px}
+#phone .mus-mini{min-height:52px;padding:3px 8px}
+#phone .mus-tabs{padding:4px;border-radius:18px}
+#phone .mus-tabs button{min-height:44px;border-radius:14px}
+#phone .mus-tabs button svg{width:20px;height:20px}
+#phone .mus h4{margin-top:4px}
+#phone .mus-np{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);gap:14px;align-items:start}
+#phone .mus-np .mus-slot{margin:0}
+#phone .mus-nowt h3{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#phone .mus-nowt p{font-size:12.5px;padding:0}
+#phone .mus-nowt{padding-bottom:0}
+#phone .mus-np .mus-ctl{padding:4px 0}
+#phone .mus-np .mus-ctl button{width:46px;height:46px}
+#phone .mus-np .mus-ctl button.big{width:56px;height:56px}
+#phone .mus-card,#phone .mus-cardpic{width:104px;flex-basis:104px}
+#phone .mus-cardpic{height:104px}
+#phone .mus-card .mus-picwrap{width:104px;height:104px}
+}

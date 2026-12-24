@@ -174,16 +174,19 @@ export function createVehicle(id, { color, seed = 0 } = {}) {
     addWheel(-trackHalf, rz, false);
   }
 
-  // Dents: the hit corners give way in broad soft waves, and the light on them breaks up. Neighbouring panels move together, so
-  // nothing is torn into splinters.
+  // Dents: metal gives way only where something hit it, with a few creases inside the dent. The rest of the car keeps its shape.
+  let dents = [];
   const bend = (base, d, off = shell.position) => {
-    const g = base.clone(), p = g.attributes.position, n = g.attributes.normal, L = spec.length / 2, W = spec.width / 2;
+    const g = base.clone(), p = g.attributes.position, n = g.attributes.normal, D = dents.length ? dents : [{ x: spec.width * .4, y: spec.height * .4, z: spec.length / 2, nx: -.5, nz: -.85, r: .45, k: d * .14 }];
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), X = x + off.x, Y = y + off.y, Z = z + off.z;
-      const e = Math.max(0, Math.abs(Z) / L - 0.6) * 2.2 + Math.max(0, Math.abs(X) / W - 0.8) * 1.2; if (!e) continue;
-      const w = Math.sin(X * 2.6 + Y * 1.9 + 1) * Math.sin(Z * 2.3 - Y * 2.8), k = d * e * 0.1 * (0.55 + 0.45 * w);
-      p.setXYZ(i, x - Math.sign(X) * k * 0.6, y - k * 0.35 * Math.min(1, Math.max(0, Y - .3) * 2), z - Math.sign(Z) * k);
-      if (n) { const s = Math.min(.55, d * e * .8), a = n.getX(i) + s * Math.sin(Y * 11 + Z * 7), b = n.getY(i) + s * Math.sin(X * 9 + Z * 8 + 2), c = n.getZ(i) + s * Math.sin(X * 8 - Y * 10 + 4), q = Math.hypot(a, b, c) || 1; n.setXYZ(i, a / q, b / q, c / q); }
+      const X = p.getX(i) + off.x, Y = p.getY(i) + off.y, Z = p.getZ(i) + off.z; let mx = 0, my = 0, mz = 0, ax = 0, ay = 0, az = 0;
+      for (const q of D) {
+        const a = (X - q.x) / q.r, b = (Y - q.y) / (q.r * .8), c = (Z - q.z) / q.r, l = a * a + b * b + c * c; if (l >= 1) continue;
+        const f = (1 - l) * (1 - l), w = Math.sin(X * 21 + Y * 13 + q.x * 9) * Math.sin(Z * 19 - Y * 17), k = q.k * f * (1 + .22 * w), t = q.k / q.r * 2.6 * (1 - l) * (.8 + .5 * w);
+        mx += q.nx * k; mz += q.nz * k; my -= k * .12; ax += a * -t; ay += b * -t; az += c * -t;
+      }
+      if (!mx && !mz) continue; p.setXYZ(i, p.getX(i) + mx, p.getY(i) + my, p.getZ(i) + mz);
+      if (n) { const a = n.getX(i) + ax, b = n.getY(i) + ay, c = n.getZ(i) + az, q = Math.hypot(a, b, c) || 1; n.setXYZ(i, a / q, b / q, c / q); }
     }
     g.computeBoundingSphere(); return g;
   };
@@ -206,8 +209,14 @@ export function createVehicle(id, { color, seed = 0 } = {}) {
       Object.assign(state, o); real?.set(state);
       update();
     },
+    // a hit at x, z (seen from the car) pushing towards nx, nz with speed v; small bumps leave no mark
+    dent(x, z, nx, nz, v) {
+      if (v < 4.5) return; const y = spec.height * (.3 + Math.random() * .14), r = Math.min(.62, .26 + v * .02), near = dents.find(q => Math.hypot(q.x - x, q.z - z) < .4);
+      if (near) { near.k = Math.min(.2, near.k + (v - 4) * .006); near.r = Math.min(.7, Math.max(near.r, r)); } else { dents.push({ x: Math.max(-spec.width / 2, Math.min(spec.width / 2, x)), y, z: Math.max(-spec.length / 2, Math.min(spec.length / 2, z)), nx, nz, r, k: Math.min(.16, .02 + (v - 4) * .009) }); if (dents.length > 7) dents.shift(); }
+      if (real) real.stale = 1;
+    },
     setDamage(amount) {
-      const d = Math.max(0, Math.min(1, amount));
+      const d = Math.max(0, Math.min(1, amount)); if (!d) dents = [];
       for (const g of damaged) g.dispose();
       damaged = [];
       real?.damage(d); if (real?.on) return;

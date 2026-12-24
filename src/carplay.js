@@ -4,7 +4,7 @@
 import './music.css';
 import { navScreen } from './cabins.js';
 import { searchYouTube, MUS_ICONS as IC } from './music.js';
-import { picOf, fmtLen } from './radio.js';
+import { picOf, fmtLen, parseLink } from './radio.js';
 import { RADIO_STATIONS } from './audio.js';
 import { esc } from './hud.js';
 import { X } from './lifeui.js';
@@ -89,34 +89,27 @@ export function drawCarPlay(G, g, x, y, W, H) {
   g.save(); rr(g, pad, pad, mapW, H - 2 * pad, 16); g.clip(); navScreen(G, g, pad, pad, mapW, H - 2 * pad, 1); g.restore();
   // now-playing card
   g.save(); rr(g, cardX, pad, cardW, H - 2 * pad, 18); g.fillStyle = '#161d27'; g.fill(); g.clip();
-  const sPic = Math.min(cardW * .62, (H - 2 * pad) * .42), px = cardX + (cardW - sPic) / 2, py = pad + H * .055;
+  // stacked up from the bottom, so the controls are whole on a wide low screen too; the cover takes the rest
+  const cy2 = H - pad - H * .09, py2 = cy2 - H * .16, ay2 = py2 - H * .065, ty = ay2 - H * .075, ly = ty - H * .085;
+  const py = pad + H * .045, sPic = Math.min(cardW * .62, ly - H * .055 - py), px = cardX + (cardW - sPic) / 2;
   drawCover(g, px, py, sPic, cur, title);
-  let ty = py + sPic + H * .075;
-  g.textAlign = 'left'; g.fillStyle = '#8fa2ba'; g.font = `600 ${Math.max(10, H * .042)}px ${F}`;
-  g.fillText(en ? 'NOW PLAYING' : 'હવે વાગે છે', cardX + 14, ty); g.textAlign = 'right'; g.fillText('YouTube', cardX + cardW - 14, ty); g.textAlign = 'left';
-  ty += H * .085;
-  g.fillStyle = '#fff'; g.font = `700 ${Math.max(14, H * .068)}px ${F}`;
-  g.save(); g.beginPath(); g.rect(cardX + 14, ty - H * .05, cardW - 28, H * .1); g.clip(); g.fillText(fit(g, title, cardW - 28), cardX + 14, ty); g.restore();
-  ty += H * .075;
-  g.fillStyle = '#9fb2c8'; g.font = `500 ${Math.max(11, H * .05)}px ${F}`;
-  g.save(); g.beginPath(); g.rect(cardX + 14, ty - H * .04, cardW - 28, H * .08); g.clip(); g.fillText(fit(g, artist, cardW - 28), cardX + 14, ty); g.restore();
+  g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#8fa2ba'; g.font = `600 ${Math.max(10, H * .042)}px ${F}`;
+  g.fillText(en ? 'NOW PLAYING' : 'હવે વાગે છે', cardX + 14, ly); g.textAlign = 'right'; g.fillText('YouTube', cardX + cardW - 14, ly); g.textAlign = 'left';
+  g.fillStyle = '#fff'; g.font = `700 ${Math.max(14, H * .068)}px ${F}`; g.fillText(fit(g, title, cardW - 28), cardX + 14, ty);
+  g.fillStyle = '#9fb2c8'; g.font = `500 ${Math.max(11, H * .05)}px ${F}`; g.fillText(fit(g, artist, cardW - 28), cardX + 14, ay2);
   g.restore();
-  // progress + controls drawn under the card text (kept here so the clip above stays simple)
   const bw = cardW - 28, bx = cardX + 14;
-  let py2 = py + sPic + H * .075 + H * .085 + H * .075 + H * .07;
   g.fillStyle = '#2a3442'; rr(g, bx, py2, bw, Math.max(5, H * .022), 4); g.fill();
   const pc = dur ? Math.min(1, pos / dur) : 0;
   if (pc > 0) { g.fillStyle = '#fff'; rr(g, bx, py2, Math.max(8, bw * pc), Math.max(5, H * .022), 4); g.fill(); }
   g.fillStyle = '#8fa2ba'; g.font = `500 ${Math.max(10, H * .04)}px ${F}`; g.textAlign = 'left'; g.fillText(fmtLen(pos) || '0:00', bx, py2 + H * .055);
   g.textAlign = 'right'; g.fillText(fmtLen(dur), bx + bw, py2 + H * .055); g.textAlign = 'left';
-  const cy2 = py2 + H * .135, cs = H * .045;
+  const cs = H * .045;
   const dim = !cur && !stn ? 'rgba(160,175,195,.45)' : '#cfe0f2';
   sym(g, cardX + cardW * .3, cy2, cs, 'prev', dim);
   g.fillStyle = dim === '#cfe0f2' ? '#fff' : '#39434f'; g.beginPath(); g.arc(cardX + cardW * .5, cy2, H * .062, 0, 7); g.fill();
   sym(g, cardX + cardW * .5, cy2, cs * 1.2, playing ? 'pause' : 'play', dim === '#cfe0f2' ? '#11151b' : '#8fa2ba');
   sym(g, cardX + cardW * .7, cy2, cs, 'next', dim);
-  g.fillStyle = '#66788c'; g.font = `500 ${Math.max(9, H * .036)}px ${F}`; g.textAlign = 'center';
-  g.fillText(`${keyName('KeyU')} · CarPlay`, cardX + cardW / 2, H - pad - H * .045); g.textAlign = 'left';
   // slim right column: clock, temperature, apps
   const colX = cardX + cardW + gap;
   g.fillStyle = '#fff'; g.font = `700 ${Math.max(13, colW * .4)}px ${F}`; g.textAlign = 'center';
@@ -128,10 +121,11 @@ export function drawCarPlay(G, g, x, y, W, H) {
   g.fillStyle = '#8fa2ba'; g.font = `500 ${Math.max(9, colW * .2)}px ${F}`;
   const date = G.life?.date ? (en ? G.life.date.en : G.life.date.gu) : '';
   g.fillText(fit(g, date, colW - 4), colX + colW / 2, pad + H * .205);
-  const sz = colW * .74, ay = pad + H * .3;
+  const sz = colW * .74, ay = pad + H * .315;
   appIcon(g, colX + colW / 2, ay, sz, 'music', !!cur);
   appIcon(g, colX + colW / 2, ay + sz * 1.25, sz, 'nav', false);
   appIcon(g, colX + colW / 2, ay + sz * 2.5, sz, 'gear', false);
+  g.textAlign = 'center'; g.fillStyle = '#66788c'; g.font = `600 ${Math.max(9, colW * .2)}px ${F}`; if (!document.body.classList.contains('touch')) g.fillText(fit(g, keyName('KeyU'), colW), colX + colW / 2, ay + sz * 3.45); // opens the large panel
   g.restore();
 }
 
@@ -143,7 +137,7 @@ export function createCarPlayPanel(G) {
   const st = { q: '', results: null, state: 'idle', err: '', menu: -1, seeking: 0 };
   const el = document.createElement('div'); el.id = 'carplay'; el.hidden = true;
   document.body.append(el);
-  let timer = null, pending = false;
+  let timer = null, pending = false, car = null;
   const inPanelInput = () => el.contains(document.activeElement) && document.activeElement?.tagName === 'INPUT';
   function titleOf(t) { return en() ? (t.t || t.gu || '') : (t.gu || t.t || ''); }
   function row(t, main, extra = '') {
@@ -173,8 +167,7 @@ export function createCarPlayPanel(G) {
         <div class="cp-slot" data-cp-slot>${cur ? '' : `<span>${L('હાલ કંઈ વાગતું નથી', 'Nothing is playing')}</span>`}</div>
         ${cur ? `<div class="cp-now"><h3>${esc(T.liveTitle || titleOf(cur))}</h3><p>${esc(T.liveAuthor || cur.by || 'YouTube')} · YouTube</p></div>
         <input type="range" class="cp-seek" min="0" max="1000" step="1" value="${pc}" data-cp-seek aria-label="Seek">
-        <div class="cp-times"><span data-cp-cur>${fmtLen(pos) || '0:00'}</span><span data-cp-dur>${fmtLen(dur || cur.len)}</span></div>
-        <div class="cp-vol"><span class="cp-vic">${IC.vol}</span><input type="range" min="0" max="1" step=".05" value="${G.set.radio ?? .8}" data-cp-vol aria-label="Volume"><b data-cp-volb>${Math.round((G.set.radio ?? .8) * 100)}</b></div>` : `<p class="cp-note">${L('રેડિયો સ્ટેશન પસંદ કરો અથવા શોધમાંથી ગીત વગાડો.', 'Pick a radio station, or play a song from Search.')}</p>`}
+        <div class="cp-times"><span data-cp-cur>${fmtLen(pos) || '0:00'}</span><span data-cp-dur>${fmtLen(dur || cur.len)}</span></div>` : `<p class="cp-note">${L('રેડિયો સ્ટેશન પસંદ કરો અથવા શોધમાંથી ગીત વગાડો.', 'Pick a radio station, or play a song from Search.')}</p>`}
         <div class="cp-ctl">
           <button data-cp="shuffle" class="${T.shuffle ? 'on' : ''}" aria-label="Shuffle">${IC.shuffle}</button>
           <button data-cp="prev" aria-label="Previous">${IC.prev}</button>
@@ -182,6 +175,7 @@ export function createCarPlayPanel(G) {
           <button data-cp="next" aria-label="Next">${IC.next}</button>
           <button data-cp="repeat" class="${T.repeat !== 'off' ? 'on' : ''}" aria-label="Repeat">${IC.repeat}<small>${T.repeat === 'one' ? '1' : T.repeat === 'all' ? L('બધું', 'All') : L('બંધ', 'Off')}</small></button>
         </div>
+        ${cur ? `<div class="cp-vol"><span class="cp-vic">${IC.vol}</span><input type="range" min="0" max="1" step=".05" value="${G.set.radio ?? .8}" data-cp-vol aria-label="Volume"><b data-cp-volb>${Math.round((G.set.radio ?? .8) * 100)}</b></div>` : ''}
         <div class="cp-chips">${inLib ? `<button disabled>${L('લાઈબ્રેરીમાં છે ✓', 'In library ✓')}</button>` : cur ? `<button data-cp="addcur">${L('લાઈબ્રેરીમાં ઉમેરો', 'Add to library')}</button>` : ''}<button data-cp="stop">${L('બંધ કરો', 'Stop')}</button></div>
         <div class="cp-sec">${L('કતાર', 'Queue')}${T.queue.length ? ' · ' + T.queue.length : ''}</div>
         ${T.queue.length ? T.queue.map((q, i) => row(q, `qplay:${i}`, `<button class="cp-sq" data-cp="qrm:${i}" aria-label="Remove">✕</button>`)).join('') + `<div class="cp-chips"><button data-cp="qclear">${L('કતાર ખાલી કરો', 'Clear queue')}</button></div>` : `<p class="cp-note">${L('કતાર ખાલી છે.', 'Queue is empty.')}</p>`}
@@ -200,7 +194,7 @@ export function createCarPlayPanel(G) {
     if (s.tube.some(q => same(q, t))) { G.hud.note(X('લાઈબ્રેરીમાં પહેલેથી છે', 'Already in your library'), 'ok'); return; }
     if (s.tube.length >= 60) { G.hud.note(X('લાઈબ્રેરી ભરાઈ છે (૬૦).', 'Library is full (60).'), 'bad'); return; }
     const o = { id: t.id || '', t: t.t || '', by: t.by || 'YouTube' }; if (t.list) o.list = t.list; if (t.pic) o.pic = t.pic; if (t.len) o.len = +t.len || 0;
-    s.tube.push(o); G.persist?.(); G.cloud?.own?.(); G.hud.note(X('લાઈબ્રેરીમાં ઉમેર્યું', 'Added to library'), 'ok');
+    s.tube = [...s.tube, o]; G.persist?.(); G.cloud?.own?.(); G.hud.note(X('લાઈબ્રેરીમાં ઉમેર્યું', 'Added to library'), 'ok');
   }
   async function doSearch() {
     const inp = el.querySelector('#cpq'), q = (inp?.value ?? st.q).replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -228,13 +222,12 @@ export function createCarPlayPanel(G) {
     if (k === 'addcur') { if (T.cur) addLibrary(T.cur); render(); return; }
     if (k === 'addlink') {
       const inp = el.querySelector('#cplink');
-      import('./radio.js').then(({ parseLink }) => {
-        const q = parseLink(inp?.value || '');
-        if (!q) { G.hud.note(X('આ YouTube લિંક નથી', 'That is not a YouTube link'), 'bad'); return; }
-        q.t = 'YouTube ' + (q.list ? 'playlist' : q.id); q.by = 'YouTube';
-        G.audio.unlock(); T.play(q, {});
-      });
-      return;
+      const q = parseLink(inp?.value || '');
+      if (!q) { G.hud.note(X('આ YouTube લિંક નથી', 'That is not a YouTube link'), 'bad'); return; }
+      q.t = 'YouTube ' + (q.list ? 'playlist' : q.id); q.by = 'YouTube';
+      const had = (G.life.s.tube || []).find(o => same(o, q));
+      if (!had) addLibrary(q);
+      G.audio.unlock(); T.play(had || q, {}); return;
     }
     if (k === 'qplay') { const t = T.queue[+a[0]]; if (t) { T.queue.splice(+a[0], 1); T.play(t, { keepContext: true }); } return; }
     if (k === 'qrm') { T.removeQueue(+a[0]); render(); return; }
@@ -261,12 +254,13 @@ export function createCarPlayPanel(G) {
   T.listeners.add(() => { if (el.hidden) return; if (inPanelInput()) { pending = true; return; } render(); });
   function open() {
     if (!G.player?.car) return false; // the driver's own car only
-    el.hidden = false; render();
+    car = G.player.car; el.hidden = false; render();
     if (!matchMedia('(pointer:coarse)').matches && document.pointerLockElement) { G.lockT = performance.now(); try { document.exitPointerLock(); } catch { /* already out */ } }
     clearInterval(timer);
     timer = setInterval(() => {
       if (el.hidden) { clearInterval(timer); timer = null; return; }
-      if (!G.player?.car) { close(); return; }
+      if (G.player?.car !== car || G.paused || G.talk || G.phone.el?.isConnected) { close(); return; } // another car, on foot, or another screen is up
+      T.syncSlot();
       if (st.seeking) return;
       const { t: pos, d: dur } = T.getPos(), pc = dur ? Math.round(pos / dur * 1000) : 0;
       const sk = el.querySelector('[data-cp-seek]'); if (sk && document.activeElement !== sk) sk.value = pc;
