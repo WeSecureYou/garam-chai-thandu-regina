@@ -552,7 +552,7 @@ export class RealisticAvatar {
     this.headY = _vA.y + 0.08 * this.scale;
   }
 
-  update(dt, { speed = 0, state = "idle", talking = false, look, prop, prog = 0, rag } = {}, parentGroup) {
+  update(dt, { speed = 0, state = "idle", talking = false, look, prop, prog = 0, rag, cabin } = {}, parentGroup) {
     dt = min(dt, 0.1);
     this.t += dt;
     this.accDt += dt;
@@ -646,9 +646,11 @@ export class RealisticAvatar {
     const B = this.bones;
     const t = this.t, st = this.stateT;
 
+    if (cabin && state === 'sit' && this.lodLevel < 2 && parentGroup) this.pedals(parentGroup); // a passenger's feet stay above the floor too
     if (state === 'drive') {
       applyCharEuler(B.get('Bip01_Spine1'), root, -0.06, 0, 0);
       applyCharEuler(B.get('Bip01_Spine2'), root, -0.05, sin(t * 0.7) * 0.03, 0);
+      if (this.lodLevel < 2 && parentGroup && abs(parentGroup.position.x) > .05) this.pedals(parentGroup); // in the middle seat of a rickshaw the feet already stand on the floor
       const steer = sin(t * 0.65) * 0.08;
       applyCharEuler(B.get('Bip01_L_UpperArm'), root, -0.52, 0.14, 0.12);
       applyCharEuler(B.get('Bip01_L_Forearm'),  root, -0.45 + steer, -0.25, 0);
@@ -809,10 +811,19 @@ export class RealisticAvatar {
   }
 
   // two-bone reach: puts the hand of one arm at world point T with the elbow hanging down and out
-  ik(side, T, out) {
-    const B = this.bones, U = B.get(`Bip01_${side}_UpperArm`), F = B.get(`Bip01_${side}_Forearm`), H = B.get(`Bip01_${side}_Hand`); if (!U || !F || !H) return; U.updateWorldMatrix(true, true); const S = U.getWorldPosition(IK[0]), E = F.getWorldPosition(IK[1]), P = H.getWorldPosition(IK[2]), a = S.distanceTo(E), b = E.distanceTo(P), D = IK[3].copy(T).sub(S), d = clamp(D.length(), abs(a - b) + .01, (a + b) * .995); D.normalize(); const ca = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1), n = IK[4].copy(out).addScaledVector(D, -out.dot(D)).normalize(), E2 = IK[5].copy(S).addScaledVector(D, a * ca).addScaledVector(n, a * sqrt(1 - ca * ca)), T2 = IK[6].copy(S).addScaledVector(D, d);
+  ik(side, T, out, leg = 0) {
+    const B = this.bones, U = B.get(`Bip01_${side}_${leg ? 'Thigh' : 'UpperArm'}`), F = B.get(`Bip01_${side}_${leg ? 'Calf' : 'Forearm'}`), H = B.get(`Bip01_${side}_${leg ? 'Foot' : 'Hand'}`); if (!U || !F || !H) return; U.updateWorldMatrix(true, true); const S = U.getWorldPosition(IK[0]), E = F.getWorldPosition(IK[1]), P = H.getWorldPosition(IK[2]), a = S.distanceTo(E), b = E.distanceTo(P), D = IK[3].copy(T).sub(S), d = clamp(D.length(), abs(a - b) + .01, (a + b) * .995); D.normalize(); const ca = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1), n = IK[4].copy(out).addScaledVector(D, -out.dot(D)).normalize(), E2 = IK[5].copy(S).addScaledVector(D, a * ca).addScaledVector(n, a * sqrt(1 - ca * ca)), T2 = IK[6].copy(S).addScaledVector(D, d);
     const turn = (bone, from, to) => { IQ[0].setFromUnitVectors(from.normalize(), to.normalize()); bone.getWorldQuaternion(IQ[1]); bone.parent.getWorldQuaternion(IQ[2]).invert(); bone.quaternion.copy(IQ[2].multiply(IQ[0]).multiply(IQ[1])); bone.updateWorldMatrix(false, true); };
     turn(U, E.sub(S), IK[7].copy(E2).sub(S)); F.getWorldPosition(E); H.getWorldPosition(P); turn(F, P.sub(E), IK[7].copy(T2).sub(E));
+  }
+  // feet on the pedals: legs stretched forward and always above the car's floor, however low the seat is
+  pedals(seat) {
+    const R = this.root, B = this.bones, V = this._pd ||= [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Quaternion()]; if (!B.get('Bip01_L_Foot')) return; R.updateWorldMatrix(true, true); const q = R.getWorldQuaternion(V[3]), sy = seat.position.y, base = seat.getWorldPosition(V[2]).y - sy, sole = max(.27, sy - .04) + .125; // how high the ankle sits above the road
+    for (const [side, sg] of [['L', 1], ['R', -1]]) {
+      const T = B.get(`Bip01_${side}_Thigh`), F = B.get(`Bip01_${side}_Foot`), C = B.get(`Bip01_${side}_Calf`); T.getWorldPosition(V[0]); C.getWorldPosition(V[1]); const a = V[0].distanceTo(V[1]); F.getWorldPosition(V[2]); const L = (a + V[1].distanceTo(V[2])) * (side === 'L' ? .9 : .93), y = clamp(V[0].y - base - sole, -.04, L * .8), z = sqrt(L * L - y * y);
+      F.getWorldQuaternion(V[4]); V[1].set(sg * .05, -y, z).applyQuaternion(q).add(V[0]); V[2].set(sg * .12, 1, .15).applyQuaternion(q); this.ik(side, V[1], V[2], 1);
+      F.parent.getWorldQuaternion(V[3]).invert(); F.quaternion.copy(V[3].multiply(V[4])); applyCharEuler(F, R, -.5, 0, 0); R.getWorldQuaternion(q);
+    }
   }
   // closes a hand round a bar at world point P: fwd points away from the body, up along the bar towards the thumb
   grip(side, P, fwd, up, elbow, close = 1) {

@@ -30,7 +30,7 @@ export const CABS = {
 // glare in front of the lamps: head x, y, z, width, tail x, y, z, width
 const LAMPS = { f90: [.64, .7, 2.29, .32, .62, .88, -2.37, .28], m3c: [.62, .64, 2.22, .32, .55, .87, -2.3, .3], m4c: [.62, .67, 2.2, .3, .58, .89, -2.29, .3], x5m: [.66, .78, 2.36, .32, .62, 1.04, -2.37, .34], gt634: [.68, .68, 2.38, .32, .56, .88, -2.48, .34] };
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), got = new Map(), v3 = new THREE.Vector3();
-const file = f => loader.loadAsync(DIR + f + '?v=7'); // raise when a model file changes
+const file = f => loader.loadAsync(DIR + f + '?v=9'); // raise when a model file changes
 
 // ---- shared materials
 const Paint = RICH ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial, paints = new Map();
@@ -109,6 +109,7 @@ function spots(t) {
   const slab = (k, front) => { const pts = []; for (const p of t.body) if (p.k === k) { const P = p.g.attributes.position, N = p.g.attributes.normal; for (let i = 0; i < P.count; i++) { const x = P.getX(i), q = P.getZ(i); if (x > half * .2 && (q > 0) === !!front && N && (front ? N.getZ(i) > .5 : N.getZ(i) < -.5)) pts.push([x, P.getY(i), q]); } } if (pts.length < 8) return null; pts.sort((a, b) => a[1] - b[1]); const y0 = pts[Math.floor(pts.length * .12)][1], y1 = pts[Math.floor(pts.length * .92)][1]; let x0 = 1e9, x1 = -1e9, z = front ? -1e9 : 1e9; for (const [x, y, q] of pts) { if (y < y0 || y > y1) continue; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z = front ? Math.max(z, q) : Math.min(z, q); } return x1 < x0 ? null : { x0, x1, y0, y1, z }; };
   o.head = find('head', true); o.tail = find('tail', false); o.hf = slab('head', 1); o.tf = slab('tail', 0); o.skin = skin; o.half = half; o.H = H; return o;
 }
+export const LAMP_AT = new Map(); // where each car's lamps sit: half the space between them, height, how far out
 function take(name, mid) { const k = name + (mid ? '_m' : ''); let e = got.get(k); if (!e) { e = { k, t: null }; e.p = build(name, mid).then(t => { e.t = t; return t; }, () => { e.bad = 1; return null; }); got.set(k, e); } return e; }
 let tick = 0; const KEEP = LEAN ? 5 : 14;
 function drop(e) { e.t.n--; e.t.at = ++tick; const idle = [...got.values()].filter(q => q.t && q.t.n < 1).sort((a, b) => a.t.at - b.t.at); while (idle.length > KEEP) { const q = idle.shift(); got.delete(q.k); for (const p of [...q.t.body, ...q.t.wheels.flatMap(h => h.parts)]) { p.g.dispose(); p.m?.dispose(); } for (const x of q.t.tex) x.dispose(); } }
@@ -153,6 +154,7 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
     const s = t.spots, L = {}, DP = [], GP = [];
     const place = (sl, ov, front, dw, dh) => sl ? { cx: (sl.x0 + sl.x1) / 2, cy: (sl.y0 + sl.y1) / 2, w: Math.max(sl.x1 - sl.x0, .08), h: Math.max(sl.y1 - sl.y0, .05), z: sl.z } : { cx: ov?.[0] ?? s.half * .68, cy: ov?.[1] ?? s.H * .48, w: dw, h: dh, z: s.skin(ov?.[0] ?? s.half * .68, ov?.[1] ?? s.H * .48, front) };
     const H0 = place(R.head ? null : s.hf, R.head, true, .32, .18), T0 = place(R.tail ? null : s.tf, R.tail, false, .3, .2);
+    { const q = LAMPS[name], r = v => +v.toFixed(3); LAMP_AT.set(id, q ? { h: [q[0], q[1], q[2]], t: [q[4], q[5], q[6]] } : { h: [r(H0.cx), r(H0.cy), r(H0.z)], t: [r(T0.cx), r(T0.cy), r(T0.z)] }); }
     const tag = (g, ch, day) => { const n = g.attributes.position.count, a = new Float32Array(n).fill(ch), d = new Float32Array(n * 3); for (let i = 0; i < n; i++) d.set(day, i * 3); g.setAttribute('aCh', new THREE.BufferAttribute(a, 1)); g.setAttribute('aDay', new THREE.BufferAttribute(d, 3)); DP.push(g); };
     const piece = (g, ch, day, x, y, z, rz = 0, ry = 0, rx = 0) => { if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); if (rz) g.rotateZ(rz); g.translate(x, y, z); tag(g, ch, day); };
     const DAYP = [.16, .19, .22], DAYD = [.38, .42, .46], DAYI = [.3, .1, .015], DAYR = [.32, .33, .34], DAYB = [.2, .015, .012];

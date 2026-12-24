@@ -18,7 +18,7 @@ const winter = `
     vec3 afterglow = mix(vec3(.017, .041, .125), sunset, exp(-y * 6.));
     // Roll off the broad Mie aureole before it enters bloom and the reflections.
     float peak = max(daylight.r, max(daylight.g, daylight.b));
-    vec3 sky = mix(daylight / (1. + peak * .15), afterglow, uDusk * .84);
+    vec3 sky = mix(daylight / (1. + peak * .15), afterglow, uDusk * .84 * (1. - .85 * uRain));
     sky += vec3(.55, .178, .036) * uGold * west * exp(-y * 3.);
     sky = mix(sky, night, uDark);
     sky = mix(sky, uHorizon, .62 * exp(-y * 27.));
@@ -75,7 +75,7 @@ export function createAtmosphere(sun, moon, horizon) {
     .replace('texColor = mix( texColor, aerialCloud, alpha );', `
       // Moonlight and the city's reflected light keep the cloud base visible after sunset.
       vec3 nightCloud = mix(uHorizon, vec3(.021, .028, .054), hEff);
-      aerialCloud += nightCloud * uDark + vec3(.20,.071,.045) * uDusk * heightBounce;
+      aerialCloud += nightCloud * uDark + vec3(.20,.071,.045) * uDusk * heightBounce * (1. - .9 * uRain);
       aerialCloud = mix(aerialCloud, uHorizon * (.55 + .75 * hEff), uRain * .85);
       texColor = mix(texColor, aerialCloud, alpha);
     `);

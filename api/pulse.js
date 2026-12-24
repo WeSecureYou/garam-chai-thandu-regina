@@ -29,7 +29,8 @@ export async function POST(req) {
 export async function GET(req) {
   if (!ready()) return out({ error: 'off' }, 503); const k = (req.headers.get('authorization') || '').replace(/^Bearer /, '');
   try {
-    if (sha(k, 'hex') !== OWNER) { if (await count('look:' + ipOf(req), 900) > 20) return out({ error: 'slow' }, 429); return out({ error: 'key' }, 401); }
+    const mine = sha(k, 'hex') === OWNER || k.length > 20 && (await sql`select 1 from sessions s join users u on u.id = s.uid where s.id = ${sha(k)} and u.boss`).length > 0;
+    if (!mine) { if (await count('look:' + ipOf(req), 900) > 20) return out({ error: 'slow' }, 429); return out({ error: 'key' }, 401); }
     const today = sql`select (now() at time zone 'America/Regina')::date::text as d`;
     const [[t], days, news, [now], live, [tot], stats, dev, land, errs, [clip], lines, [size], [spent]] = await Promise.all([today,
       sql`select day::text as d, count(*)::int as players, sum(secs)::int as secs, sum(starts)::int as starts, sum(crashes)::int as crashes from visits where day > (now() at time zone 'America/Regina')::date - 30 group by day order by day`,

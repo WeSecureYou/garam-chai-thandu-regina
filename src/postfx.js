@@ -1,5 +1,6 @@
 // Screen-space wet asphalt & ice reflections (SSR) + volumetric crepuscular sun shafts (God Rays) in HDR linear space.
 import * as THREE from 'three';
+import { GLASS } from './lights.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 const VS = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
@@ -37,6 +38,10 @@ export class CinematicPass extends Pass {
         uInside: { value: 0 },
         uSSR: { value: 1 },
         uRays: { value: 1 },
+        uTime: { value: 0 },
+        uRain: { value: 0 },
+        uSky: { value: new THREE.Color() },
+        uSkyK: { value: 0 },
       },
       defines: { SSR_STEPS: ssrSteps, RAY_STEPS: raySteps },
       vertexShader: VS,
@@ -46,7 +51,10 @@ export class CinematicPass extends Pass {
         uniform mat4 uCamWorld;
         uniform vec2 uSunUV;
         uniform float uSunFacing, uSunVis, uWet, uNight, uInside, uSSR, uRays;
+        uniform float uTime, uRain, uSkyK; uniform vec3 uSky;
         ${DEPTH}
+        float h1(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float vn(vec2 p){ vec2 i = floor(p), g = fract(p); g = g * g * (3. - 2. * g); return mix(mix(h1(i), h1(i + vec2(1., 0.)), g.x), mix(h1(i + vec2(0., 1.)), h1(i + 1.), g.x), g.y); }
 
         void main(){
           float ph = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
@@ -75,67 +83,40 @@ export class CinematicPass extends Pass {
             ray = (acc / float(RAY_STEPS)) * path * distFade * uSunFacing * uSunVis * uRays;
           }
 
-          // 2. Screen-space wet asphalt & ice reflections (SSR)
+          // 2. What the wet ground mirrors. Water lies flat, so the mirror ray starts from a level surface with small
+          // ripples (not from the depth picture, which is noisy) and walks the screen in even steps up to its edge.
           vec3 ssr = vec3(0.);
-          if(uSSR > .01 && uInside < .5 && p.z < 115. && (uWet > .05 || uNight > .1)){
-            vec3 a = P(v + vec2(px.x, 0.)) - p, b = p - P(v - vec2(px.x, 0.));
-            vec3 c = P(v + vec2(0., px.y)) - p, d = p - P(v - vec2(0., px.y));
-            vec3 N = normalize(cross(abs(a.z) < abs(b.z) ? a : b, abs(c.z) < abs(d.z) ? c : d));
-            if(N.z > 0.) N = -N;
-
-            vec3 wPos = (uCamWorld * vec4(p.x, p.y, -p.z, 1.0)).xyz;
-            float wNy = (uCamWorld * vec4(N.x, N.y, -N.z, 0.0)).y;
-
-            if(wNy > 0.84 && wPos.y < 0.35){
-              // Opaque ground records its water film in the spare HDR alpha channel.
-              float wetMask = 1. - textureLod(tC, v, 0.).a;
-              if(wetMask > 0.05){
-                vec3 V = normalize(p);
-                vec3 R = reflect(V, N);
-                if(R.z > -0.22 && R.y > 0.01){
-                  float maxD = 36.0;
-                  float hit = 0.;
-                  vec2 hitUV = vec2(0.);
-                  float prevT = 0.2;
-                  for(int i = 0; i < SSR_STEPS; i++){
-                    float fi = (float(i) + 0.15 + ph * 0.85) / float(SSR_STEPS);
-                    float t = 0.22 + fi * fi * maxD;
-                    vec3 rp = p + R * t;
-                    if(rp.z <= 0.25) break;
-                    vec2 ruv = (rp.xy / (pj * rp.z)) * 0.5 + 0.5;
-                    if(ruv.x < 0.005 || ruv.x > 0.995 || ruv.y < 0.005 || ruv.y > 0.995) break;
-                    float sz = Z(ruv);
-                    float dz = rp.z - sz;
-                    float thick = mix(0.45, 2.9, fi);
-                    if(dz > 0.04 && dz < thick && sz < f * 0.95){
-                      // 2-step binary refinement
-                      float lo = prevT, hi = t;
-                      for(int k = 0; k < 2; k++){
-                        float mid = 0.5 * (lo + hi);
-                        vec3 mp = p + R * mid;
-                        vec2 muv = (mp.xy / (pj * mp.z)) * 0.5 + 0.5;
-                        float mz = Z(clamp(muv, vec2(0.002), vec2(0.998)));
-                        if(mp.z - mz > 0.04) hi = mid; else lo = mid;
-                      }
-                      vec3 fp = p + R * hi;
-                      hitUV = (fp.xy / (pj * fp.z)) * 0.5 + 0.5;
-                      hit = 1.0 - fi * 0.55;
-                      break;
-                    }
-                    prevT = t;
-                  }
-
-                  if(hit > 0.){
-                    vec3 rc = textureLod(tC, hitUV, 0.).rgb;
-                    rc = min(rc, vec3(3.5)); // prevent single-pixel HDR fireflies
-                    float edge = smoothstep(0.0, 0.14, hitUV.x) * (1.0 - smoothstep(0.86, 1.0, hitUV.x))
-                               * smoothstep(0.0, 0.14, hitUV.y) * (1.0 - smoothstep(0.86, 1.0, hitUV.y));
-                    float fres = 0.08 + 0.92 * pow(1.0 - clamp(dot(-V, N), 0.0, 1.0), 3.2);
-                    float distFade = 1.0 - smoothstep(65.0, 115.0, p.z);
-                    float w = hit * edge * fres * wetMask * distFade * uSSR * 0.72;
-                    ssr = rc * w;
-                  }
+          float wetMask = uSSR > .01 && uInside < .5 && p.z < 190. ? 1. - textureLod(tC, v, 0.).a : 0.;
+          if(wetMask > .03){
+            vec3 wp = (uCamWorld * vec4(p.x, p.y, -p.z, 1.)).xyz, wv = normalize(wp - uCamWorld[3].xyz);
+            if(wv.y < -.004){
+              float nr = 1. - smoothstep(8., 60., p.z);
+              vec2 rp = vec2(vn(wp.xz * 3.1 + uTime * .9) - .5, vn(wp.zx * 3.4 - uTime * .8 + 7.) - .5) * (.012 + .05 * uRain * nr);
+              vec3 N = normalize(vec3(rp.x, 1., rp.y)), wr = reflect(wv, N); wr.y = max(wr.y, .004);
+              vec3 R = (vec4(wr, 0.) * uCamWorld).xyz; R.z = -R.z;
+              float L = 170.; if(R.z < 0.) L = min(L, (p.z - .3) / -R.z);
+              vec3 e = p + R * L; vec2 u0 = v, u1 = e.xy / (pj * e.z) * .5 + .5, du = u1 - u0; float k0 = 1. / p.z, k1 = 1. / e.z;
+              // stop where the ray leaves the picture
+              float tm = 1.; if(du.y > 0.) tm = min(tm, (.998 - u0.y) / du.y); else if(du.y < 0.) tm = min(tm, (.002 - u0.y) / du.y);
+              if(du.x > 0.) tm = min(tm, (.998 - u0.x) / du.x); else if(du.x < 0.) tm = min(tm, (.002 - u0.x) / du.x);
+              float tp = 0., zp = p.z, hit = 0.; vec2 hu = v;
+              for(int i = 0; i < SSR_STEPS; i++){
+                float fi = (float(i) + .1 + ph * .9) / float(SSR_STEPS), t = tm * fi * mix(fi, 1., .45); vec2 uv = u0 + du * t; float z = 1. / mix(k0, k1, t), sz = Z(uv), dz = z - sz;
+                if(dz > .03 + z * .002 && dz < max(.7, (z - zp) * 1.6) && sz < f * .5){
+                  float lo = tp, hi = t;
+                  for(int k = 0; k < 4; k++){ float m = .5 * (lo + hi); if(1. / mix(k0, k1, m) > Z(u0 + du * m) + .03) hi = m; else lo = m; }
+                  hu = u0 + du * hi; hit = 1.; break;
                 }
+                tp = t; zp = z;
+              }
+              if(hit > .5){
+                vec4 h4 = textureLod(tC, hu, 0.); vec3 rc = h4.rgb; float l = max(rc.r, max(rc.g, rc.b));
+                rc *= 1. + uNight * 1.9 * smoothstep(.45, 1.3, l); // lamps and lit windows are far brighter than the screen can show
+                rc = min(rc, vec3(7.));
+                float edge = smoothstep(0., .05, hu.x) * (1. - smoothstep(.95, 1., hu.x)) * (1. - smoothstep(.90, 1., hu.y));
+                float fr = mix(.16, .07, uNight) + mix(.84, .93, uNight) * pow(1. - clamp(-wv.y, 0., 1.), mix(3., 4.2, uNight)); fr *= mix(1.5, 1., uNight);
+                rc -= uSky * uSkyK; // the ground already mirrors open sky, so only the difference counts: a tree or a wall darkens it
+                ssr = rc * edge * fr * (1. - smoothstep(120., 190., p.z)) * uSSR;
               }
             }
           }
@@ -145,6 +126,22 @@ export class CinematicPass extends Pass {
       depthTest: false,
       depthWrite: false,
       toneMapped: false,
+    });
+
+    // Rough water: pull every mirror image out into an upright streak. Puddles stay sharp, the thin film smears a lot.
+    this.smearMat = new THREE.ShaderMaterial({
+      uniforms: { tC: { value: null }, tFX: { value: null }, px: { value: new THREE.Vector2() }, uTime: { value: 0 } },
+      vertexShader: VS,
+      fragmentShader: `
+        varying vec2 v; uniform sampler2D tC, tFX; uniform vec2 px; uniform float uTime;
+        void main(){
+          vec4 c = texture2D(tFX, v); float m = 1. - textureLod(tC, v, 0.).a; if(m < .03){ gl_FragColor = vec4(0., 0., 0., c.a); return; }
+          float ph = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.00583715, .06711056)))) - .5, len = mix(.115, .012, smoothstep(.42, .85, m));
+          vec3 s = c.rgb; float w = 1.;
+          for(int i = 0; i < 12; i++){ float t = (float(i) - 5.5 + ph) / 6., k = exp(-t * t * 2.2); vec2 u = v + vec2(px.x * ph * 1.5, t * len); if(u.y < 0. || u.y > 1.) continue; k *= step(.03, 1. - textureLod(tC, u, 0.).a); s += texture2D(tFX, u).rgb * k; w += k; }
+          gl_FragColor = vec4(s / w, c.a);
+        }`,
+      depthTest: false, depthWrite: false, toneMapped: false,
     });
 
     this.compMat = new THREE.ShaderMaterial({
@@ -167,8 +164,10 @@ export class CinematicPass extends Pass {
                   + texture2D(tFX, v - vec2(px.x, 0.)) * 0.15
                   + texture2D(tFX, v + vec2(0., px.y)) * 0.15
                   + texture2D(tFX, v - vec2(0., px.y)) * 0.15;
-          float refLum = clamp(dot(fx.rgb, vec3(0.3, 0.59, 0.11)), 0.0, 0.52);
-          vec3 col = base.rgb * (1.0 - refLum * 0.45) + fx.rgb;
+          float m = clamp(1. - base.a, 0., 1.);
+          fx.rgb *= m * 1.45;
+          float refLum = clamp(dot(fx.rgb, vec3(0.3, 0.59, 0.11)), 0.0, 0.6);
+          vec3 col = max(base.rgb * (1.0 - refLum * 0.6) + fx.rgb, base.rgb * .22);
           col += uSunCol * fx.a * 0.17;
           gl_FragColor = vec4(col, 1.);
         }`,
@@ -183,12 +182,17 @@ export class CinematicPass extends Pass {
       magFilter: THREE.LinearFilter,
       depthBuffer: false,
     });
+    this.smRT = this.fxRT.clone();
     this.q = new FullScreenQuad();
     this.w = 2;
     this.h = 2;
   }
 
-  setState({ sunWorldDir, sunCol, sunVis, wet, night, inside, ssrStrength, rayStrength }) {
+  setState({ sunWorldDir, sunCol, sunVis, wet, night, inside, ssrStrength, rayStrength, rain, time, sky, skyK }) {
+    if (sky) this.fxMat.uniforms.uSky.value.copy(sky);
+    this.fxMat.uniforms.uSkyK.value = skyK || 0;
+    this.rain = rain || 0;
+    this.time = time || 0;
     this.sunVis = sunVis;
     this.wet = wet;
     this.night = night;
@@ -212,6 +216,7 @@ export class CinematicPass extends Pass {
     this.w = Math.max(2, w >> 1);
     this.h = Math.max(2, h >> 1);
     this.fxRT.setSize(this.w, this.h);
+    this.smRT.setSize(this.w, this.h);
   }
 
   render(r, out, inp) {
@@ -233,14 +238,25 @@ export class CinematicPass extends Pass {
     fu.uInside.value = this.inside;
     fu.uSSR.value = this.ssrStrength;
     fu.uRays.value = this.rayStrength;
+    fu.uTime.value = this.time % 600;
+    fu.uRain.value = this.rain;
 
+    if (GLASS.want) { // a small copy for the drops on the windscreen
+      GLASS.want = 0; const g = this.glRT ||= new THREE.WebGLRenderTarget(400, 232, { type: THREE.HalfFloatType, depthBuffer: false }); this.q.material = this.copyMat ||= new THREE.ShaderMaterial({ uniforms: { t: { value: null }, px: { value: new THREE.Vector2(1 / 800, 1 / 464) } }, vertexShader: VS, fragmentShader: 'varying vec2 v; uniform sampler2D t; uniform vec2 px; void main(){ gl_FragColor = vec4(min((texture2D(t, v + px).rgb + texture2D(t, v - px).rgb + texture2D(t, v + vec2(px.x, -px.y)).rgb + texture2D(t, v - vec2(px.x, -px.y)).rgb) * .25, vec3(6.)), 1.); }', depthTest: false, depthWrite: false });
+      this.copyMat.uniforms.t.value = inp.texture; r.setRenderTarget(g); this.q.render(r); GLASS.uS.value = g.texture; GLASS.uHas.value = 1; GLASS.uRes.value.set(inp.width, inp.height);
+    }
     this.q.material = this.fxMat;
     r.setRenderTarget(this.fxRT);
     this.q.render(r);
 
+    let fx = this.fxRT;
+    if (this.wet > .05 && this.ssrStrength > .01 && !this.inside) {
+      const su = this.smearMat.uniforms; su.tC.value = inp.texture; su.tFX.value = fx.texture; su.px.value.set(1 / this.w, 1 / this.h);
+      this.q.material = this.smearMat; r.setRenderTarget(fx = this.smRT); this.q.render(r);
+    }
     const cu = this.compMat.uniforms;
     cu.tC.value = inp.texture;
-    cu.tFX.value = this.fxRT.texture;
+    cu.tFX.value = fx.texture;
     cu.px.value.set(1 / this.w, 1 / this.h);
 
     this.q.material = this.compMat;
@@ -249,7 +265,10 @@ export class CinematicPass extends Pass {
   }
 
   dispose() {
+    this.glRT?.dispose(); this.copyMat?.dispose(); GLASS.uHas.value = 0; GLASS.uS.value = null;
     this.fxRT.dispose();
+    this.smRT.dispose();
+    this.smearMat.dispose();
     this.fxMat.dispose();
     this.compMat.dispose();
     this.q.dispose();
@@ -281,14 +300,17 @@ export class MotionBlurPass extends Pass {
         uCarR: { value: new THREE.Vector2() },
         uCarZ: { value: new THREE.Vector2() },
         uTurn: { value: new THREE.Vector2() },
+        uGlow: { value: 0 },
       },
       defines: { TAPS: taps },
       vertexShader: VS,
       fragmentShader: `
         varying vec2 v;
         uniform sampler2D tC, tD;
-        uniform float uAmt, uTime, uFP, uN, uF, uAsp;
+        uniform float uAmt, uTime, uFP, uN, uF, uAsp, uGlow;
         uniform vec2 uVP, uCarC, uCarR, uCarZ, uTurn;
+        // by day a bright pixel must not smear; in the dark that is exactly what a passing lamp does
+        float lw(vec3 c){ float m = max(c.r, max(c.g, c.b)); return mix(1. / (1. + m * 2.), .5 + min(m, 5.) * .8, uGlow); }
         float linZ(vec2 u){ float d = texture2D(tD, clamp(u, vec2(0.), vec2(1.))).r; return uN * uF / max(uF - d * (uF - uN), 1e-4); }
         void main(){
           vec4 base = texture2D(tC, v);
@@ -306,7 +328,7 @@ export class MotionBlurPass extends Pass {
             sharp = max(sharp, 1. - smoothstep(1.15, 2.2, z));
           } else if(uCarR.x > 0.){
             vec2 e = (v - uCarC) / uCarR;
-            float ell = 1. - smoothstep(.62, 1., dot(e, e));
+            e *= e; float ell = 1. - smoothstep(.62, 1., dot(e, e)); // a rounded box: the bumper and the exhaust tips stay sharp too
             float zin = smoothstep(uCarZ.x - 1.6, uCarZ.x + .6, z) * (1. - smoothstep(uCarZ.y - .6, uCarZ.y + 1.6, z));
             sharp = max(sharp, ell * zin);
           }
@@ -317,7 +339,7 @@ export class MotionBlurPass extends Pass {
           vec2 off = (dir * (uAmt * wgt * .052) + (tang * uTurn.x + vec2(0., 1.) * uTurn.y) * turnW * .030) * ef * (1. - sharp);
           if(dot(off, off) < 1e-9){ gl_FragColor = base; return; }
           float ph = fract(52.9829189 * fract(dot(gl_FragCoord.xy + vec2(mod(uTime * 47., 173.), mod(uTime * 31., 149.)), vec2(.06711056, .00583715))));
-          float wb = 1. / (1. + max(base.r, max(base.g, base.b)) * 2.);
+          float wb = lw(base.rgb);
           vec3 col = base.rgb * wb;
           float ws = wb;
           vec2 px = 1. / vec2(textureSize(tD, 0)), od = normalize(off / px) * px * 1.5;
@@ -328,7 +350,7 @@ export class MotionBlurPass extends Pass {
             float dw = 1. - smoothstep(2.5, 11., abs(zs - z));
             if(z > 400. && zs > 400.) dw = 1.;
             vec3 cs = texture2D(tC, suv).rgb;
-            dw /= 1. + max(cs.r, max(cs.g, cs.b)) * 2.;
+            dw *= lw(cs);
             col += cs * dw;
             ws += dw;
           }
@@ -341,8 +363,9 @@ export class MotionBlurPass extends Pass {
     this.q = new FullScreenQuad();
   }
 
-  setBlur(amt, yawRate, pitchRate, car, fp, t) {
+  setBlur(amt, yawRate, pitchRate, car, fp, t, glow = 0) {
     const u = this.material.uniforms, cam = this.cam;
+    u.uGlow.value = glow;
     u.uAmt.value = amt;
     u.uTime.value = t;
     u.uFP.value = fp ? 1 : 0;
@@ -366,8 +389,8 @@ export class MotionBlurPass extends Pass {
       if (V_MB.z < 1 && Number.isFinite(V_MB.x)) {
         cc.set(V_MB.x * .5 + .5, V_MB.y * .5 + .5);
         cr.set(
-          THREE.MathUtils.clamp((car.spec.width * .5 + .3) / (2 * dist * th * cam.aspect) * 1.3, .05, .5),
-          THREE.MathUtils.clamp((car.spec.height * .55 + .3) / (2 * dist * th) * 1.35, .05, .5));
+          THREE.MathUtils.clamp((car.spec.width * .5 + .3) / (2 * dist * th * cam.aspect) * 1.42, .05, .5),
+          THREE.MathUtils.clamp((car.spec.height * .62 + .3) / (2 * dist * th) * 1.85, .05, .5));
         cz.set(dist - car.spec.length * .75, dist + car.spec.length * .75);
       }
     }

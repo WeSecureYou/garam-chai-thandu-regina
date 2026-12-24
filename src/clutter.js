@@ -329,6 +329,10 @@ export class Clutter {
     const A = buildAssets();
     const vm = vMat(.82, .08);
     const vmMetal = vMat(.55, .45);
+    // the iron lids in the road get wet with it: they write the same water mask as the ground, so they mirror lamps too
+    const wetIron = vMat(.45, .3), wi = wetIron.onBeforeCompile, wk = wetIron.customProgramCacheKey?.() || '';
+    wetIron.onBeforeCompile = (sh, r) => { wi.call(wetIron, sh, r); sh.uniforms.uWet = G.U.wet; sh.fragmentShader = 'uniform float uWet;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = 1. - .62 * uWet;'); };
+    wetIron.customProgramCacheKey = () => wk + 'wetiron';
     const vmCar = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .35, metalness: .38 });
     const vmSnow = new THREE.MeshStandardMaterial({ color: '#eef3fa', roughness: .82, metalness: 0 });
     const vmLot = vMat(.62, .35);
@@ -356,7 +360,7 @@ export class Clutter {
       bikeRack: mk(A.bikeRack, vmMetal, 55, false, 'bikeRack'),
       barricade: mk(A.barricade, vm, 45, false, 'barricade'),
       flag: mk(A.flag, vm, 90, false, 'flag'),
-      manhole: mk(A.manhole, vmMetal, 220, false, 'manhole'),
+      manhole: mk(A.manhole, wetIron, 220, false, 'manhole'),
       wheelie: mk(A.wheelie, vm, 260, false, 'wheelie'),
       fence: mk(A.fence, vm, 480, false, 'fence'),
       shed: mk(A.shed, vm, 150, false, 'shed'),

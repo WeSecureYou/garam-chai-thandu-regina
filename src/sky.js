@@ -2,6 +2,7 @@
 import { SZ, SEASONS, tell } from './season.js';
 import * as THREE from 'three';
 import { daylight, smooth as ss } from './daylight.js';
+import { LAMPS } from './lights.js';
 import { createAtmosphere } from './atmosphere.js';
 
 const mix = THREE.MathUtils.lerp;
@@ -148,22 +149,25 @@ export class Sky {
     scene.add(this.snow);
 
     // Rain: ribbons in three depth layers (near, middle, far), slanted by the wind
-    const RN = Math.round(N * .9), quad = () => { const q = new THREE.InstancedBufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); q.setIndex([0, 1, 2, 0, 2, 3]); return q; };
+    const RN = Math.round(N * 1.7), quad = () => { const q = new THREE.InstancedBufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); q.setIndex([0, 1, 2, 0, 2, 3]); return q; };
     const seeds = n => { const a = new Float32Array(n * 4); for (let i = 0; i < a.length; i++) a[i] = Math.random(); return new THREE.InstancedBufferAttribute(a, 4); };
     const rg = quad(); rg.setAttribute('k', seeds(RN)); rg.instanceCount = RN;
-    this.ru = { uO: { value: new THREE.Vector3() }, uT: { value: 0 }, uA: { value: 0 }, uW: { value: new THREE.Vector2() }, uCol: { value: C('#c8d4e0') }, uRoof: { value: new THREE.Vector4(1, 1, 0, 0) }, uRoofY: { value: 0 } };
+    this.ru = { uO: { value: new THREE.Vector3() }, uT: { value: 0 }, uA: { value: 0 }, uW: { value: new THREE.Vector2() }, uV: { value: new THREE.Vector3() }, uLP: U.lampP, uLC: U.lampC, uLN: U.lampN, uNight: U.night, uHead: { value: new THREE.Vector4() }, uCol: { value: C('#c8d4e0') }, uRoof: { value: new THREE.Vector4(1, 1, 0, 0) }, uRoofY: { value: 0 }, uPx1: { value: .001 } };
     const ROOF = 'uniform vec4 uRoof; uniform float uRoofY; float dry(vec3 q){ return q.x>uRoof.x&&q.x<uRoof.z&&q.z>uRoof.y&&q.z<uRoof.w&&q.y<uRoofY?0.:1.; }';
     this.rainM = new THREE.Mesh(rg, new THREE.ShaderMaterial({
       uniforms: this.ru, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      vertexShader: `attribute vec4 k; uniform vec3 uO; uniform float uT,uA; uniform vec2 uW; varying float vA; varying float vX; ${ROOF}
+      vertexShader: `attribute vec4 k; uniform vec3 uO; uniform float uT,uA,uNight; uniform vec2 uW; uniform float uPx1; uniform vec3 uV; uniform vec4 uLP[${LAMPS}],uLC[${LAMPS}],uHead; uniform int uLN; varying float vA; varying float vX; varying vec3 vL; ${ROOF}
         void main(){ float L = k.w<.3 ? 0. : k.w<.72 ? 1. : 2.; vec3 B = L<.5 ? vec3(12.,9.,12.) : L<1.5 ? vec3(34.,17.,34.) : vec3(80.,28.,80.);
           vec3 v0 = vec3(uW.x*.62, -(12.+fract(k.w*37.)*5.), uW.y*.62); vec3 q = k.xyz*B + v0*uT; q = mod(q-uO, B) - B*.5 + uO;
-          float len = L<.5 ? .034 : L<1.5 ? .05 : .085; vec3 p = q + v0*len*position.y; vec3 side = normalize(cross(v0, p-cameraPosition));
-          p += side*position.x*(L<.5 ? .006 : L<1.5 ? .013 : .03);
+          float len = L<.5 ? .022 : L<1.5 ? .034 : .055; vec3 rel = v0 - uV; vec3 p = q + rel*len*position.y; vec3 side = normalize(cross(rel, p-cameraPosition));
+          float w0 = (L<.5 ? .0011 : L<1.5 ? .0042 : .013)/(1.+length(uV)*.03), dz = distance(p, cameraPosition), w1 = max(w0, dz*uPx1*.62); p += side*position.x*w1;
+          // by night a drop only shows where a lamp or the headlights catch it
+          vL = vec3(0.); if(uNight>.04){ for(int i=0;i<uLN;i++){ vec3 d = uLP[i].xyz-q; float r2 = dot(d,d); if(r2<420.) vL += uLC[i].rgb*uLP[i].w*step(-.4,d.y)*9./(6.+r2); }
+            if(uHead.w>.1){ vec2 h = q.xz-uHead.xy; vec2 f = vec2(sin(uHead.z),cos(uHead.z)); float w = dot(h,f), b = abs(h.x*f.y-h.y*f.x); vL += vec3(1.,.93,.8)*uHead.w*smoothstep(1.,3.,w)*(1.-smoothstep(.4*w,.4*w+1.,b))*smoothstep(3.2,1.,q.y)*2.2/(1.+w*.12); } vL *= uNight; }
           vec4 v = viewMatrix*vec4(p,1.); gl_Position = projectionMatrix*v; float z = -v.z, far = L<.5 ? 6. : L<1.5 ? 17. : 40.;
-          vA = step(fract(k.w*91.3), uA) * smoothstep(.35, 1.2, z) * (1.-smoothstep(far*.6, far, z)) * (L<.5 ? .8 : L<1.5 ? .78 : .5) * (1.-position.y*.8) * dry(q); vX = position.x; }`,
-      fragmentShader: `uniform vec3 uCol; varying float vA; varying float vX;
-        void main(){ float a = vA*(1.-vX*vX); if(a<.01)discard; gl_FragColor=vec4(uCol,a);
+          vA = step(fract(k.w*91.3), uA) * smoothstep(.6, 1.8, z) * (1.-smoothstep(far*.6, far, z)) * (L<.5 ? .30 : L<1.5 ? .42 : .40)*sqrt(w0/w1) * (1.-position.y*.8) * (1. + min(1.2, dot(vL,vec3(.4)))) * dry(q); vX = position.x; }`,
+      fragmentShader: `uniform vec3 uCol; varying float vA; varying float vX; varying vec3 vL;
+        void main(){ float a = vA*(1.-vX*vX); if(a<.01)discard; gl_FragColor=vec4(uCol+vL,a);
 #include <colorspace_fragment>
 }`,
     }));
@@ -178,33 +182,15 @@ export class Sky {
       vertexShader: `attribute vec4 k; uniform vec3 uO; uniform float uT,uA; varying vec2 vP; varying float vA, vAge; ${ROOF}
         void main(){ float t = uT*(1.6+k.z) + k.w*9., n = floor(t); vAge = fract(t);
           vec2 h = fract(k.xy + n*vec2(.6180339,.4142135)), q = mod(h*26. - uO.xz, 26.) - 13. + uO.xz; vP = vec2(position.x, position.y*2.-1.);
-          float r = .03 + vAge*.17*(.6+k.z); vec3 p = vec3(q.x + vP.x*r, .035, q.y + vP.y*r);
+          float r = .02 + vAge*.095*(.6+k.z); vec3 p = vec3(q.x + vP.x*r, .035, q.y + vP.y*r);
           vA = step(k.w, uA) * (1.-vAge) * (1.-smoothstep(8., 13., length(q-uO.xz))) * dry(p); gl_Position = projectionMatrix*viewMatrix*vec4(p,1.); }`,
       fragmentShader: `uniform vec3 uCol; varying vec2 vP; varying float vA, vAge;
-        void main(){ float d = length(vP), a = smoothstep(.55,.85,d)*(1.-smoothstep(.85,1.,d)) + (vAge<.18 ? 1.-smoothstep(0.,.5,d) : 0.); a *= vA*.55; if(a<.01)discard; gl_FragColor=vec4(uCol,a);
+        void main(){ float d = length(vP), a = smoothstep(.55,.85,d)*(1.-smoothstep(.85,1.,d)) + (vAge<.18 ? 1.-smoothstep(0.,.5,d) : 0.); a *= vA*.34; if(a<.01)discard; gl_FragColor=vec4(uCol,a);
 #include <colorspace_fragment>
 }`,
     }));
     this.splash.frustumCulled = false; this.splash.renderOrder = 18; this.splash.visible = false;
     scene.add(this.splash);
-
-    // Drops on the lens in a downpour: one screen quad
-    this.lu = { uT: this.ru.uT, uA: { value: 0 }, uAsp: { value: 1.7 }, uCol: this.ru.uCol };
-    this.lens = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      uniforms: this.lu, transparent: true, depthTest: false, depthWrite: false,
-      vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.,1.); }',
-      fragmentShader: `uniform float uT,uA,uAsp; uniform vec3 uCol; varying vec2 vU;
-        float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-        void main(){ vec2 g = vec2(vU.x*uAsp, vU.y)*7.; vec2 c = floor(g); float t = uT*.22 + h(c)*6., n = floor(t), a = fract(t), r = h(c+n*7.3);
-          if(r > uA*.28) discard; vec2 o = vec2(h(c+n), h(c+n*1.7+3.))*.5+.25; o.y -= a*a*.12*step(r,.07);
-          vec2 d = fract(g)-o; d.y *= .85; float s = .07 + h(c+n*2.9)*.11, l = length(d)/s; if(l>1.) discard;
-          float rim = smoothstep(.55,1.,l)*(1.-smoothstep(.92,1.,l)), spot = 1.-smoothstep(0.,.35,length(d/s-vec2(-.3,.35)));
-          gl_FragColor = vec4(mix(uCol*.55, uCol*1.4, spot), (.07 + rim*.22 + spot*.4)*(1.-a*a));
-#include <colorspace_fragment>
-}`,
-    }));
-    this.lens.frustumCulled = false; this.lens.renderOrder = 999; this.lens.visible = false;
-    scene.add(this.lens);
 
     // Diamond dust (glittering ice crystals suspended in -30C air near camera)
     const DN = this.tier === 2 ? 950 : this.tier === 1 ? 520 : 220;
@@ -341,9 +327,11 @@ export class Sky {
     this.flash = Math.max(0, this.flash - dt * (this.flash > .55 ? 7 : 1.7));
     this.apply(dt, focus);
     if (cam) {
+      if (dt > 0) { // how fast the camera moves: rain streaks lean into it, and a jump (a new place, a new view) does not count
+        W.copy(cam.position).sub(this.camO ||= cam.position.clone()).divideScalar(Math.max(dt, 1 / 120)); this.camO.copy(cam.position); W.y = 0; const v = W.length(); if (!(v < 75)) W.setScalar(0); if (!Number.isFinite(this.camO.x)) this.camO = null; this.ru.uV.value.lerp(W, 1 - Math.exp(-dt * 9)); }
       this.su.uO.value.copy(cam.position); this.ru.uO.value.copy(cam.position);
       this.su.uPx.value = this.r.domElement.height / Math.tan(cam.fov * Math.PI / 360) * .5;
-      const px = this.su.uPx.value;
+      const px = this.su.uPx.value; this.ru.uPx1.value = 1 / px;
       this.du.uO.value.copy(cam.position); this.du.uPx.value = px;
       this.bu.uO.value.copy(focus); this.bu.uPx.value = px;
       // Hide ground drift & diamond dust if camera is indoors (far away near OX/OZ)
@@ -354,8 +342,7 @@ export class Sky {
       let roof = null; for (const r of this.roofs) if (cam.position.x > r[0] - 8 && cam.position.x < r[2] + 8 && cam.position.z > r[1] - 8 && cam.position.z < r[3] + 8) { roof = r; break; }
       if (roof) { this.ru.uRoof.value.set(roof[0], roof[1], roof[2], roof[3]); this.ru.uRoofY.value = roof[4]; } else this.ru.uRoofY.value = -1;
       const under = roof && cam.position.y < roof[4] && cam.position.x > roof[0] && cam.position.x < roof[2] && cam.position.z > roof[1] && cam.position.z < roof[3];
-      this.lu.uA.value = sat((this.ru.uA.value - .45) * 1.9); this.lu.uAsp.value = cam.aspect;
-      this.lens.visible = !indoor && !under && !this.dry && this.lu.uA.value > .02; this.dry = false;
+
       this.dust.visible = !indoor && this.du.uA.value > .02;
       this.drift.visible = !indoor && this.bu.uA.value > .02;
     }
@@ -373,8 +360,8 @@ export class Sky {
     this.U.wet.value = mix(sat(this.damp * .95), sat(.62 - w.cover * .92), sno);
 
     const hor = this.horizon.set('#20304b').lerp(C('#bfdcf6'), day)
-      .lerp(C('#f7a065'), gold * .78).lerp(C('#a76978'), twilight * .56)
-      .lerp(C('#3c4355').lerp(C('#c3cdd6'), day), overcast * .93)
+      .lerp(C('#f7a065'), gold * .78).lerp(C('#a76978'), twilight * .56 * (1 - .9 * w.rain))
+      .lerp(C('#262d3b').lerp(C('#c3cdd6'), day), overcast * .93)
       .lerp(C('#3a2a22').lerp(C('#d9ab78'), day), w.haze * .8).lerp(C('#66737f').multiplyScalar(.12 + .88 * day), w.rain * .62).lerp(C('#dfe6ff'), this.flash * .35);
     u.uGold.value = gold;
     u.uDusk.value = twilight;
@@ -422,7 +409,7 @@ export class Sky {
     this.su.uT.value += dt;
     const leaves = w.leaf > w.fall; this.su.uLf.value = leaves ? 1 : 0;
     this.su.uA.value = leaves ? w.leaf * .3 : w.fall;
-    this.ru.uW.value.copy(this.wOff); this.ru.uT.value += dt; this.ru.uA.value = w.rain; this.ru.uCol.value.set('#c4d0de').multiplyScalar(mix(.36, 1, day) + this.flash);
+    this.ru.uW.value.copy(this.wOff); this.ru.uT.value += dt; this.ru.uA.value = w.rain; this.ru.uCol.value.set('#c4d0de').multiplyScalar(mix(.17, 1, day) + this.flash);
     this.su.uCol.value.set('#ffffff').lerp(this.sun.color, .22 * day).multiplyScalar(mix(.52, 1, day));
 
     this.du.uW.value.copy(this.wOff);
@@ -453,4 +440,4 @@ export class Sky {
   }
 }
 
-const V = new THREE.Vector3();
+const V = new THREE.Vector3(), W = new THREE.Vector3();

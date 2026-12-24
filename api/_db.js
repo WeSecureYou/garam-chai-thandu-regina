@@ -5,6 +5,8 @@ export const sql = (s, ...v) => (q ||= globalThis.testSql || neon(process.env.DA
 export const ready = () => !!(globalThis.testSql || process.env.DATABASE_URL);
 export const SCHEMA = [
   `create table if not exists users (id text primary key, name text, pass text, rec text, prefs jsonb not null default '{}', made timestamptz not null default now(), seen timestamptz not null default now())`,
+  // boss: the owner's own account, set by hand in the database
+  `alter table users add column if not exists boss boolean not null default false`,
   `create unique index if not exists users_name on users (lower(name))`,
   `create table if not exists sessions (id text primary key, uid text not null references users on delete cascade, seen timestamptz not null default now())`,
   `create index if not exists sessions_uid on sessions (uid)`,

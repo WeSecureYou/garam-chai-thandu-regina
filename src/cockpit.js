@@ -1,6 +1,7 @@
 // First-person view: on foot at head height, and a real built cabin in every driven vehicle.
 // Exported maths (needle/wheel) stay pure so they can be unit-tested in Node without a DOM.
 import * as THREE from 'three';
+import { GLASS } from './lights.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LEAN } from './lean.js';
@@ -63,6 +64,44 @@ function atlasMat(atlas, tile, rough = .9, metal = 0) {
   return new THREE.MeshStandardMaterial({ map: t, roughness: rough, metalness: metal });
 }
 // Glass-edge weather sheets: droplets everywhere, frost creeping in from the edges only.
+// Rain on the windscreen. Every bead is a small lens that shows the road upside down. The shader knows the path of each wiper
+// blade, so a drop is gone the moment the blade passes and new ones land behind it; outside the wiped arcs the water stays
+// and runs off slowly. size: the sheet in metres. wipers: pivot x, pivot y (from the sheet's lower left middle), rest angle, end angle.
+function rainGlass(size, wipers) {
+  const w = wipers.map(q => new THREE.Vector4(...q));
+  return new THREE.ShaderMaterial({
+    uniforms: { uS: GLASS.uS, uHas: GLASS.uHas, uRes: GLASS.uRes, uSz: { value: new THREE.Vector2(...size) }, uW0: { value: w[0] }, uW1: { value: w[1] }, uR: { value: new THREE.Vector2(size[1] * .12, size[1] * .93) }, uPh: { value: 0 }, uHz: { value: .6 }, uT: { value: 0 }, uA: { value: 0 }, uN: { value: 0 }, uV: { value: 0 } },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform sampler2D uS; uniform float uHas, uPh, uHz, uT, uA, uN, uV; uniform vec2 uRes, uSz, uR; uniform vec4 uW0, uW1; varying vec2 vU;
+      float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+      // seconds since a blade last crossed this spot, 99 where none reaches
+      float swept(vec2 p, vec4 w){ vec2 d = p - w.xy; float r = length(d), q = (atan(-d.x, d.y) - w.z) / (w.w - w.z); if(r < uR.x || r > uR.y || q < 0. || q > 1.) return 99.;
+        float f = acos(1. - 2. * q) / 6.28319; return min(fract(uPh - f), fract(uPh + f)) / uHz; }
+      float dryFor(vec2 p){ return min(swept(p, uW0), swept(p, uW1)); }
+      vec3 scene(vec2 s){ if(uHas > .5) return texture2D(uS, clamp(s, .01, .99)).rgb; return mix(mix(vec3(.10, .11, .11), vec3(.62, .68, .73), smoothstep(.42, .62, s.y)), mix(vec3(.02), vec3(.05, .055, .07), smoothstep(.42, .62, s.y)), uN); }
+      // x, y: which way the drop's skin leans; z: how much of the pixel it covers
+      vec3 bead(vec2 p, float cell, float fill, float sd, float px){
+        vec2 g = p / cell, c = floor(g); float a = h(c + sd), b = h(c + sd + 5.7), k = h(c + sd + 11.3); if(a > fill) return vec3(0.);
+        vec2 o = c + .5 + (vec2(b, k) - .5) * .5; float s = dryFor(o * cell), born, r;
+        if(s < 50.) { born = b * 1.9 + .08; if(s < born) return vec3(0.); r = min(1., .45 + (s - born) * 1.4) * (.12 + .16 * k); }
+        else { float life = 6. + 9. * b, t = fract(uT / life + k); r = smoothstep(0., .12, t) * (.17 + .17 * k); o.y += (uV - .55) * smoothstep(.72, 1., t) * 2.2 * k; r *= 1. - smoothstep(.93, 1., t); }
+        vec2 d = (g - o) / max(r, .001); d.x += .16 * sin(d.y * 2.3 + a * 40.); d.y *= .86; float l = length(d), e = px / (cell * max(r, .001)); return vec3(d, 1. - smoothstep(1. - min(e, .6), 1. + e * .3, l)); }
+      void main(){
+        vec2 p = vec2((vU.x - .5) * uSz.x, vU.y * uSz.y), s = gl_FragCoord.xy / uRes; float px = max(length(dFdx(p)), length(dFdy(p))), on = min(1., uA * 1.5), t = dryFor(p);
+        vec3 col = vec3(0.); float al = 0.;
+        // the thin wet trail right behind the blade, and the blurred film where no blade reaches
+        if(t < .34) { vec2 q = p - (swept(p, uW0) < swept(p, uW1) ? uW0.xy : uW1.xy); float r = length(q), n = h(vec2(floor(r * 210.), 3.)) - .5; al = (1. - t / .34) * on * (.16 + .5 * abs(n)); col = scene(s + vec2(n * .02, .008 + n * .03)); }
+        else if(t > 50.) { al = .30 * on; col = scene(s + (vec2(h(floor(p * 300.)), h(floor(p * 300.) + 7.)) - .5) * .02); }
+        vec3 b = bead(p, .0085, on * .46, 1.3, px); vec3 b2 = bead(p + .31, .0150, on * .30, 4.1, px); if(b2.z > .01) b = b2; b2 = bead(p + .77, .0270, on * (t > 50. ? .34 : .10), 8.6, px); if(b2.z > .01) b = b2;
+        if(b.z > .01) { float l = min(1., length(b.xy)), l2 = l * l; vec2 lean = b.xy * (.35 + .65 * l2);
+          vec3 q = scene(s - lean * vec2(.075, .17)); q = q * mix(1.12, .48, smoothstep(.62, 1., l)) + scene(vec2(s.x, .8)) * .35 * smoothstep(.35, .8, -b.y) * (1. - smoothstep(.8, 1., l));
+          float c = b.z * .92; col = mix(col * al, q, c) / max(.001, al * (1. - c) + c); al = al * (1. - c) + c; }
+        if(al < .01) discard; gl_FragColor = vec4(col, al);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
 function glassSheet(frost) {
   const W = LEAN ? 256 : 512, H = W / 2, c = makeCanvas(W, H), g = c.getContext('2d');
   g.clearRect(0, 0, W, H);
@@ -246,7 +285,7 @@ const _v = new THREE.Vector3(), _t = new THREE.Vector3();
 export class Cockpit {
   constructor(G) {
     this.G = G; this._on = false; this._car = null; this._int = null; this._shell = null;
-    this._ph = 0; this._scrT = 0; this._mirT = 1; this._fr = 0; this._pv = 0; this._ax = 0; this._lat = 0;
+    this._ph = 0; this._wp = 0; this._scrT = 0; this._mirT = 1; this._fr = 0; this._pv = 0; this._ax = 0; this._lat = 0;
     this._fare = 25; this._dist = 0; this._rt = null; this._rear = null; this._atlas = null; this._eyeW = new THREE.Vector3();
   }
   active() { const G = this.G; return !!G && (G.camMode || 0) === 2 && !G.demo && !G.plane?.on; }
@@ -302,8 +341,8 @@ export class Cockpit {
     if (!t.userData.top) { const v = new THREE.Vector3(), C = t.getObjectByName('cabin'); t.userData.front = new THREE.Box3().setFromObject(C).max.z; let y = -9; C.traverse(o => { const p = o.geometry?.attributes.position; if (p) for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.z > t.userData.front - .22 && Math.abs(v.x) < .7 && v.y < 0 && v.y > y) y = v.y; } }); t.userData.top = y; } const zc = Math.max(K.cowl[1], eye[2] + t.userData.front - .14), nose = car.v.real && this._bonnet(car, zc); if (nose) group.add(...nose); mesh(new THREE.BoxGeometry(K.hw * 1.86, .02, .5), dark, 0, Math.min(K.cowl[0], eye[1] + t.userData.top) - .05, zc - .1);
     const seat = this._seat(t, F.wheel, eye[1]);
     // rain and frost on the glass, wipers that show up only when it is wet
-    const a = [K.cowl[0], Math.max(K.cowl[1], zc - .1)], b = [Math.max(K.top[0] - .03, eye[1] + .24), K.top[1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]), tilt = Math.atan2(b[1] - a[1], b[0] - a[0]), sheet = frost => { const tex = glassSheet(frost), m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }); own.push(tex); mesh(new THREE.PlaneGeometry((K.hw + K.rw) * .92, len), m, 0, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, tilt); return m; };
-    const glassRain = sheet(false), glassFrost = sheet(true), wipers = []; for (const sx of [.1, -1]) { const pv = new THREE.Group(); pv.position.set(sx * -K.hw * .62, a[0] - .02, a[1] + .03); pv.rotation.set(tilt, 0, 1.42); const arm = new THREE.Mesh(new THREE.BoxGeometry(.01, len * .5, .008), dark), bl = new THREE.Mesh(new THREE.BoxGeometry(.014, len * .62, .012), dark); arm.position.y = len * .25; bl.position.set(0, len * .5, .01); pv.add(arm, bl); pv.visible = false; group.add(pv); wipers.push({ pv, sx: 1, both: 1 }); }
+    const a = [K.cowl[0], Math.max(K.cowl[1], zc - .1)], b = [Math.max(K.top[0] - .03, eye[1] + .24), K.top[1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]), tilt = Math.atan2(b[1] - a[1], b[0] - a[0]), WP = [.1, -1].map(sx => [sx * -K.hw * .62, -.02 * Math.cos(tilt) + .03 * Math.sin(tilt), 1.42, -.12]), sheet = frost => { const tex = frost ? glassSheet(true) : null, m = !frost ? rainGlass([(K.hw + K.rw) * .92, len], WP) : new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }); own.push(tex || m); mesh(new THREE.PlaneGeometry((K.hw + K.rw) * .92, len), m, 0, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, tilt); return m; };
+    const glassRain = sheet(false), glassFrost = sheet(true), wipers = []; for (const sx of [.1, -1]) { const pv = new THREE.Group(); pv.position.set(sx * -K.hw * .62, a[0] - .02, a[1] + .03); pv.rotation.set(tilt, 0, 1.42); const arm = new THREE.Mesh(new THREE.BoxGeometry(.01, len * .5, .008), dark), bl = new THREE.Mesh(new THREE.BoxGeometry(.012, len * .81, .012), dark); arm.position.y = len * .25; bl.position.set(0, len * .525, .01); pv.add(arm, bl); pv.visible = false; group.add(pv); wipers.push({ pv, sx: 1, both: 1 }); }
     const ambLights = [];
     if (F.amb?.length || F.amb2?.length) {
       const a0 = new THREE.PointLight(AMBIENT_PRESETS[0][0], .08, 1.9, 1.6), a1 = new THREE.PointLight(AMBIENT_PRESETS[0][1], .08, 1.9, 1.6);
@@ -528,13 +567,13 @@ export class Cockpit {
       const bLen = Math.hypot(noseZ - wsBaseZ, noseY - dashTopY);
       const nose = K && this._bonnet(car, wsBaseZ); if (nose) group.add(...nose); else if (!K?.flat) box(W * .84, .035, bLen, M.body, 0, (dashTopY + noseY) / 2 - .01, (noseZ + wsBaseZ) / 2, Math.atan2(-(noseY - dashTopY), noseZ - wsBaseZ), 0, 0, .01);
       // windshield weather sheets just inside the glass
-      const mkGlass = frost => { const tex = glassSheet(frost); const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }); const mesh = new THREE.Mesh(new THREE.PlaneGeometry((W + RW) * .46, wsLen), m); mesh.position.set(0, (dashTopY + roofY) / 2, (wsBaseZ + wsTopZ) / 2 - .012); mesh.rotation.x = K ? Math.atan2(wsTopZ - wsBaseZ, wsDy) : wsTilt; mesh.renderOrder = 3; group.add(mesh); return m; };
+      const mkGlass = frost => { const tex = frost ? glassSheet(true) : null; const m = !frost ? rainGlass([(W + RW) * .46, wsLen], [-1, 1].map(sx => [sx * W * .16, -.03, sx * -1.42, sx * .22])) : new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }); const mesh = new THREE.Mesh(new THREE.PlaneGeometry((W + RW) * .46, wsLen), m); mesh.position.set(0, (dashTopY + roofY) / 2, (wsBaseZ + wsTopZ) / 2 - .012); mesh.rotation.x = K ? Math.atan2(wsTopZ - wsBaseZ, wsDy) : wsTilt; mesh.renderOrder = 3; group.add(mesh); return m; };
       glassRain = mkGlass(false); glassFrost = mkGlass(true);
       // wipers parked along the base
       for (const sx of [-1, 1]) {
         const pv = new THREE.Group(); pv.position.set(sx * W * .16, dashTopY - .03, wsBaseZ + .04); pv.rotation.set(wsTilt, 0, sx * -1.42); group.add(pv);
         const arm = new THREE.Mesh(new THREE.BoxGeometry(.012, wsLen * .55, .008), M.trim); arm.position.y = wsLen * .27; pv.add(arm);
-        const blade = new THREE.Mesh(new THREE.BoxGeometry(wsLen * .42, .016, .01), M.rubber); blade.position.set(0, wsLen * .55, .008); pv.add(blade);
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(.014, wsLen * .81, .012), M.rubber); blade.position.set(0, wsLen * .525, .008); pv.add(blade);
         wipers.push({ pv, sx });
       }
       // steering column and wheel (spin group turns with the road wheels)
@@ -621,7 +660,7 @@ export class Cockpit {
     const aGlow = .9 + st.night * 2.5, lGlow = .06 + st.night * .52;
     for (const m of [...(it.amb || []), ...(it.amb2 || [])]) m.emissiveIntensity = aGlow;
     for (const l of it.ambLights || []) l.intensity = lGlow;
-    if (it.glassRain) it.glassRain.opacity = clamp(st.rain * .8);
+    if (it.glassRain) { const u = it.glassRain.uniforms; u.uA.value = clamp(st.rain * 1.1); u.uN.value = st.night; it.glassRain.visible = st.rain > .03; }
     if (it.glassFrost) it.glassFrost.opacity = clamp(st.snow * clamp((3 - st.temp) / 10, 0, 1) * .9);
     if (this._staticMirror && !this._rt) { const c = this._staticMirror.canvas; this._mirT -= 1; if (this._mirT <= 0) { this._mirT = 90; paintMirrorStatic(c.getContext('2d'), c.width, c.height, st); this._staticMirror.tex.needsUpdate = true; } }
   }
@@ -655,7 +694,7 @@ export class Cockpit {
     let handled = false;
     if (car) handled = this._carCam(dt, P, C, car); else handled = this._footCam(dt, P, C);
     if (handled) {
-      if (car && G.sky && this._int?.kind !== 'open') G.sky.dry = true; // no raindrops on the lens behind a windscreen
+     
       if (Math.abs(C.fov - wantFov) > .05) { C.fov += (wantFov - C.fov) * (1 - Math.exp(-dt * 4)); }
       if (Math.abs(C.near - .05) > 1e-4) C.near = .05;
       C.updateProjectionMatrix();
@@ -740,10 +779,11 @@ export class Cockpit {
       if (it.barSpin) it.barSpin.rotation.y = (car.steer || 0) * 1.15;
       if (it.wheel) { const a = wheelAngle(car.steer || 0, .62); it.wheel.quaternion.setFromAxisAngle(it.wheel.userData.ax, a); this._hold(it, a); }
       const rain = G.sky?.w?.rain || 0;
+      if (it.glassRain) { const u = it.glassRain.uniforms; u.uT.value = (G.time || 0) % 3600; u.uV.value = Math.min(1, Math.hypot(car.vx || 0, car.vz || 0) / 26); GLASS.want = u.uA.value > .01 ? 1 : 0; }
+      const hz = rain > .75 ? .95 : .62, wn = this._wp + dt * hz; this._wp = rain > .08 ? wn % 1000 : this._wp && Math.floor(wn) === Math.floor(this._wp) ? wn : 0; const wiping = rain > .08 || this._wp > 0; const sweep = (1 - Math.cos(this._wp * Math.PI * 2)) / 2; if (it.glassRain) { it.glassRain.uniforms.uPh.value = this._wp; it.glassRain.uniforms.uHz.value = hz; }
       for (const w of it.wipers || []) {
-        if (w.both) { w.pv.visible = rain > .08; w.pv.rotation.z = lerp(1.42, -.12, (Math.sin((G.time || 0) * 5.2 - Math.PI / 2) + 1) / 2); continue; }
-        if (rain > .08) { const s = (Math.sin((G.time || 0) * 5.2 - Math.PI / 2) + 1) / 2; w.pv.rotation.z = lerp(w.sx * -1.42, w.sx * .22, s); }
-        else w.pv.rotation.z = w.sx * -1.42;
+        if (w.both) { w.pv.visible = wiping; w.pv.rotation.z = lerp(1.42, -.12, sweep); continue; }
+        w.pv.rotation.z = lerp(w.sx * -1.42, w.sx * .22, sweep);
       }
       if ((this._scrT -= dt) <= 0) { this._scrT = 1 / 15; this._drawScreens(car); }
       if (this._rt && ++this._fr % 4 === 0) this._rearView(car);

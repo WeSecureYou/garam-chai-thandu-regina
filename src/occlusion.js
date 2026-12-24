@@ -8,6 +8,8 @@ const DEPTH = 'uniform highp sampler2D tD;uniform float n,f;uniform vec2 px,pj;f
 
 // Capture the scene once. Later passes must keep this depth attachment even as
 // EffectComposer alternates between its two colour buffers.
+const V0 = new THREE.Vector3();
+
 export class Occlusion extends RenderPass {
   constructor(scene, cam, samples, taps = 12) {
     super(scene, cam);
@@ -18,6 +20,7 @@ export class Occlusion extends RenderPass {
     this.cam = cam;
     this.sunView = new THREE.Vector3(0, 1, 0);
     this.sunVis = 1;
+    this.lamp = new THREE.Vector4(); // the nearest street lamp, seen from the camera, and how strongly it throws shadows
 
     const u = () => ({
       tD: { value: null },
@@ -30,6 +33,7 @@ export class Occlusion extends RenderPass {
       dir: { value: new THREE.Vector2() },
       uSunV: { value: this.sunView },
       uSunVis: { value: 1 },
+      uLamp: { value: this.lamp },
     });
 
     const m = (fs, D) => new THREE.ShaderMaterial({
@@ -42,7 +46,7 @@ export class Occlusion extends RenderPass {
       toneMapped: false,
     });
 
-    this.ao = m(`varying vec2 v; uniform vec3 uSunV; uniform float uSunVis; ${DEPTH}
+    this.ao = m(`varying vec2 v; uniform vec3 uSunV; uniform vec4 uLamp; uniform float uSunVis; ${DEPTH}
       void main(){
         vec3 p = P(v);
         if(p.z > 165.){ gl_FragColor = vec4(1., 1., 0., 1.); return; }
@@ -90,6 +94,16 @@ export class Occlusion extends RenderPass {
           cs = 1. - hit * uSunVis * (1. - smoothstep(45., 75., p.z));
         }
 
+        // By night the nearest street lamp throws the shadow instead: longer, and softer the further it falls
+        if(uLamp.w > .02 && p.z < 60.){
+          vec3 tl = uLamp.xyz - p; float ld = length(tl), k = uLamp.w * (1. - smoothstep(9., 24., ld)) * max(0., dot(N, vec3(tl.xy, tl.z) / ld)) ; tl /= ld;
+          if(k > .02){ float hit = 0.; for(int i = 0; i < 10; i++){
+            float fi = (float(i) + .2 + ph * .8) / 10., st = fi * fi * min(3.6, ld * .8) + .03; vec3 rp = p + tl * st; if(rp.z <= .15) break;
+            vec2 ruv = rp.xy / (pj * rp.z) * .5 + .5; if(ruv.x < 0. || ruv.x > 1. || ruv.y < 0. || ruv.y > 1.) break;
+            float dz = rp.z - Z(ruv); if(dz > .02 + .0025 * rp.z && dz < .5 + .05 * rp.z){ hit = 1. - fi * .45; break; }
+          } cs = min(cs, 1. - hit * min(1., k * 1.5)); }
+        }
+
         gl_FragColor = vec4(ao, cs, 0., 1.);
       }`, { TAPS: taps });
 
@@ -125,8 +139,10 @@ export class Occlusion extends RenderPass {
     this.q = new FullScreenQuad();
   }
 
-  setSun(sunWorldDir, vis) {
-    this.sunVis = vis;
+  // lamp: the nearest street lamp at night, or nothing
+  setSun(sunWorldDir, vis, lamp, k = 0) {
+    if (lamp && k > .02) { V0.set(lamp.x, lamp.y, lamp.z).applyMatrix4(this.cam.matrixWorldInverse); this.lamp.set(V0.x, V0.y, -V0.z, k); } else this.lamp.w = 0;
+    this.sunVis = vis; this.shade = Math.max(vis, k);
     if (vis > 0.01) {
       const v = V0.copy(sunWorldDir).transformDirection(this.cam.matrixWorldInverse);
       this.sunView.set(v.x, v.y, -v.z).normalize();
@@ -154,7 +170,7 @@ export class Occlusion extends RenderPass {
       u.pj.value.set(th * c.aspect, th);
     }
     this.ao.uniforms.uSunVis.value = this.sunVis;
-    this.mx.uniforms.uSunVis.value = this.sunVis;
+    this.mx.uniforms.uSunVis.value = this.shade ?? this.sunVis;
 
     const go = (m, t) => { this.q.material = m; r.setRenderTarget(t); this.q.render(r); };
     go(this.ao, this.a);
@@ -175,4 +191,3 @@ export class Occlusion extends RenderPass {
   }
 }
 
-const V0 = new THREE.Vector3();

@@ -164,7 +164,7 @@ export class Props {
         if (!T) continue;
         if (p.id === 'streetlight' && pn < 420) {
           const lx = p.x + Math.sin(p.ry) * 1.75, lz = p.z + Math.cos(p.ry) * 1.75;
-          if (Math.hypot(lx - x, lz - z) < 55) this.streetLights.push([lx, lz]);
+          if (Math.hypot(lx - x, lz - z) < 215) this.streetLights.push([lx, lz]);
           M4.makeTranslation(lx, .06, lz);
           this.pool.setMatrixAt(pn++, M4);
         }
@@ -192,7 +192,7 @@ export class Props {
     for (const cl of signalMap(M).list) { if (Math.hypot(cl.x - x, cl.z - z) > 210) continue; for (const n of cl.nodes) for (const e of M.adj[n]) { if (e.c !== 3 || S0.post.count >= 64) continue; const q = stopSpot(M, G.roads, e, n); if (!q) continue; Q.setFromAxisAngle(UP, q.yaw); M4.compose(V.set(q.x, 0, q.z), Q, S.setScalar(1)); put(S0.post, M4); put(S0.stop, M4); } }
     for (const k in S0) S0[k].instanceMatrix.needsUpdate = true; this.lampUpdate();
   }
-  lampUpdate() { const S0 = this.sig, c = this.lc ||= new THREE.Color(); for (let i = 0; i < this.sigs.length; i++) { const s = this.sigs[i], v = sigState(this.G, s.node, s.ph), on = v === 'g' ? 2 : v === 'y' ? 1 : 0; for (let h = 0; h < s.n; h++) for (let l = 0; l < 3; l++) S0.lamp.setColorAt((s.first + h) * 3 + l, c.set(LAMP[l]).multiplyScalar(l === on ? 2.4 : .07)); S0.ped.setColorAt(i, c.set(v === 'g' ? '#f4f6ff' : '#ff7a1a').multiplyScalar(1.3)); } if (S0.lamp.instanceColor) S0.lamp.instanceColor.needsUpdate = true; if (S0.ped.instanceColor) S0.ped.instanceColor.needsUpdate = true; }
+  lampUpdate() { const S0 = this.sig, c = this.lc ||= new THREE.Color(); for (let i = 0; i < this.sigs.length; i++) { const s = this.sigs[i], v = sigState(this.G, s.node, s.ph), on = s.on = v === 'g' ? 2 : v === 'y' ? 1 : 0; for (let h = 0; h < s.n; h++) for (let l = 0; l < 3; l++) S0.lamp.setColorAt((s.first + h) * 3 + l, c.set(LAMP[l]).multiplyScalar(l === on ? 2.4 : .07)); S0.ped.setColorAt(i, c.set(v === 'g' ? '#f4f6ff' : '#ff7a1a').multiplyScalar(1.3)); } if (S0.lamp.instanceColor) S0.lamp.instanceColor.needsUpdate = true; if (S0.ped.instanceColor) S0.ped.instanceColor.needsUpdate = true; }
 }
 export class Stalls { // food carts placed along real streets near real eateries
   constructor(G) { this.G = G; this.list = []; const M = G.M, ids = ['sevusal', 'dabeli', 'khaman', 'panipuri', 'vadapav', 'paan', 'kulfi', 'undhiyu', 'chai', 'chai']; const chai = G.places.chaistall; this.add('chai', chai.x, chai.z, chai.yaw, true); this.placeDhaba(); let n = 0; for (const s of M.signs) { if (this.list.length > 58) break; const x = s[0] / 10, z = s[1] / 10; if (hash(x, z) > .62 || this.list.some(q => Math.hypot(q.x - x, q.z - z) < 85)) continue; const r = G.roads.near(x, z, e => e.main); if (!r || r.d > 55 || r.s < 16 || r.s > r.e.len - 16) continue; const q = sampleEdge(r.e, r.s, {}); for (const sd of [-1, 1]) { const nx = -q.dz * sd, nz = q.dx * sd, o = r.e.w / 2 + 3.1, X = q.x + nx * o, Z = q.z + nz * o; if (!G.clear(X, Z, 2.5)) continue; this.add(ids[n++ % ids.length], X, Z, Math.atan2(-nx, -nz)); break; } } }

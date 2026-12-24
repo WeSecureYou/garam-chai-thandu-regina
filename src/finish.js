@@ -45,7 +45,7 @@ void main(){
   render(r, out, inp) {
     const u = this.uniforms, o = this.occ; u.toneMappingExposure.value = r.toneMappingExposure;
     // nothing ran in between: read the captured scene itself and shade it here
-    u.uAO.value = o.direct ? 1 : 0; u.tA.value = o.a.texture; u.uSunVis.value = o.sunVis; u.tDiffuse.value = o.direct ? o.capture.texture : inp.texture;
+    u.uAO.value = o.direct ? 1 : 0; u.tA.value = o.a.texture; u.uSunVis.value = o.shade ?? o.sunVis; u.tDiffuse.value = o.direct ? o.capture.texture : inp.texture;
     r.setRenderTarget(this.renderToScreen ? null : out); this.quad.render(r);
   }
   dispose() { this.material.dispose(); this.quad.dispose(); }
