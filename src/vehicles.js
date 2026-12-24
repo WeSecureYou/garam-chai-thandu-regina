@@ -171,13 +171,16 @@ export function createVehicle(id, { color, seed = 0 } = {}) {
     addWheel(-trackHalf, rz, false);
   }
 
-  const bend = (base, d, off = shell.position) => { // crumple a shape towards the hit corners
-    const g = base.clone(), p = g.attributes.position, L = spec.length / 2, W = spec.width / 2;
+  // Dents: the hit corners give way in broad soft waves, and the light on them breaks up. Neighbouring panels move together, so
+  // nothing is torn into splinters.
+  const bend = (base, d, off = shell.position) => {
+    const g = base.clone(), p = g.attributes.position, n = g.attributes.normal, L = spec.length / 2, W = spec.width / 2;
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      const e = Math.max(0, Math.abs(z + off.z) / L - 0.55) * 2.2 + Math.max(0, Math.abs(x + off.x) / W - 0.75) * 1.2;
-      const k = d * e * 0.16 * (0.5 + 0.5 * Math.sin(x * 9 + y * 7) * Math.sin(z * 8 - y * 5));
-      p.setXYZ(i, x - Math.sign(x) * k * 0.7, y - k * 0.45, z - Math.sign(z) * k);
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), X = x + off.x, Y = y + off.y, Z = z + off.z;
+      const e = Math.max(0, Math.abs(Z) / L - 0.6) * 2.2 + Math.max(0, Math.abs(X) / W - 0.8) * 1.2; if (!e) continue;
+      const w = Math.sin(X * 2.6 + Y * 1.9 + 1) * Math.sin(Z * 2.3 - Y * 2.8), k = d * e * 0.1 * (0.55 + 0.45 * w);
+      p.setXYZ(i, x - Math.sign(X) * k * 0.6, y - k * 0.35 * Math.min(1, Math.max(0, Y - .3) * 2), z - Math.sign(Z) * k);
+      if (n) { const s = Math.min(.55, d * e * .8), a = n.getX(i) + s * Math.sin(Y * 11 + Z * 7), b = n.getY(i) + s * Math.sin(X * 9 + Z * 8 + 2), c = n.getZ(i) + s * Math.sin(X * 8 - Y * 10 + 4), q = Math.hypot(a, b, c) || 1; n.setXYZ(i, a / q, b / q, c / q); }
     }
     g.computeBoundingSphere(); return g;
   };

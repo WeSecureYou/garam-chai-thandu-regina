@@ -8,7 +8,8 @@ import { hash, sampleEdge, TILE, pip } from './world.js';
 import { getNatureExtra } from './nature.js';
 import { parkedShapes, PAINT } from './parked.js';
 import { signalMap, kerbDist } from './actors.js';
-import { parkedReal, parkedFar } from './carmodels.js';
+import { parkedSnow, parkedClose } from './carmodels.js';
+import { skinShape, skinCoat } from './carskin.js';
 import { AIRFIELD } from './plane.js';
 
 const M4 = new THREE.Matrix4();
@@ -371,7 +372,10 @@ export class Clutter {
     // Each kind has two meshes: `car_` for the few close to the camera and `far_` for the rest (see showCars)
     const NC = this.tier === 2 ? 100 : this.tier === 1 ? 62 : 32, one = (geo, mat, n, sh) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.castShadow = sh; m.receiveShadow = !sh; if (mat === vmCar) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); this.group.add(m); return m; };
     this.lots = {}; for (const id in cars) this.lots[id] = { max: NC, n: 0, m: new Float32Array(NC * 16), c: new Float32Array(NC * 3), top: new Uint8Array(NC), near: one(cars[id].body, vmCar, NC, this.tier === 2), far: one(cars[id].body, vmCar, NC, this.tier === 2), snow: one(cars[id].snow, snowMat, NC, false), fsnow: one(cars[id].snow, snowMat, NC, false) };
-    for (const [p, a, b] of [[parkedReal(!this.tier), 'near', 'snow'], [parkedFar(), 'far', 'fsnow']]) p.then(o => { for (const id in cars) if (o?.[id]) { this.lots[id][a].geometry = o[id]; if (o[id + '_snow']) this.lots[id][b].geometry = o[id + '_snow']; } });
+    for (const id in cars) Promise.all([skinShape(id), skinShape(id, 2), skinCoat(id)]).then(([a, b, m]) => { const L = this.lots[id]; L.near.geometry = a; L.far.geometry = b; L.near.material = L.far.material = m; }, () => {});
+    parkedSnow().then(o => { for (const id in cars) if (o?.[id + '_snow']) this.lots[id].snow.geometry = this.lots[id].fsnow.geometry = o[id + '_snow']; });
+    // and a third one for the few you can walk up to: the real car, with glass, seats and round wheels
+    this.nClose = [4, 8, 12][this.tier]; for (const id in cars) parkedClose(id).then(P => { if (!P) return; const n = this.nClose, im = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16), ic = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); this.lots[id].close = P.map(p => { const m = new THREE.InstancedMesh(p.g, p.m, n); m.instanceMatrix = im; if (p.k === 'paint') m.instanceColor = ic; m.count = 0; m.frustumCulled = false; m.castShadow = this.tier > 0 && (p.k === 'paint' || p.k === 'trim'); m.receiveShadow = p.k !== 'glass'; if (p.k === 'glass') m.renderOrder = 2; this.group.add(m); return m; }); this.lots[id].im = im; this.lots[id].ic = ic; }, () => {});
     this.cars = new Map(); // 8 m grid of the parked cars, so nothing else is put on top of them
 
     // Dead prairie grass tufts & winter shrubs using procedural nature textures
@@ -897,11 +901,13 @@ export class Clutter {
   // Every frame: only cars the camera can see, detailed ones close by and light ones beyond
   showCars() {
     const cam = this.G.cam, e = cam.matrixWorld.elements, X = e[12], Z = e[14], fx = -e[8], fz = -e[10], l = Math.hypot(fx, fz), side = l > .5 ? -.12 * l : -2, all = !!this.G.cockpit?._rt && this.G.cockpit._on, near = this.tier === 2 ? 40 : 14, D = this.tier === 2 ? 34 : this.tier === 1 ? 26 : 17;
+    const C = this._cl ||= [], R = [13, 22, 28][this.tier]; C.length = 0; for (const id in this.lots) { const L = this.lots[id]; L.on = 0; (L.cl ||= new Uint8Array(L.max)).fill(0); if (L.close) for (let i = 0; i < L.n; i++) { const d = Math.hypot(L.m[i * 16 + 12] - X, L.m[i * 16 + 14] - Z); if (d < R) C.push({ d, L, i }); } }
+    if (C.length > this.nClose) C.sort((a, b) => a.d - b.d); for (let q = 0; q < C.length && q < this.nClose; q++) { const { L, i } = C[q]; L.cl[i] = 1; L.im.array.set(L.m.subarray(i * 16, i * 16 + 16), L.on * 16); L.ic.array.set(L.c.subarray(i * 3, i * 3 + 3), L.on * 3); L.on++; }
     for (const id in this.lots) {
-      const L = this.lots[id], K = [L.near, L.far, L.snow, L.fsnow], n = [0, 0, 0, 0];
+      const L = this.lots[id], K = [L.near, L.far, L.snow, L.fsnow], n = [0, 0, 0, 0]; if (L.close) { for (const m of L.close) m.count = L.on; if (L.on) L.im.needsUpdate = L.ic.needsUpdate = true; }
       const put = (k, i) => { K[k].instanceMatrix.array.set(L.m.subarray(i * 16, i * 16 + 16), n[k]++ * 16); };
       for (let i = 0; i < L.n; i++) {
-        const dx = L.m[i * 16 + 12] - X, dz = L.m[i * 16 + 14] - Z, d = Math.hypot(dx, dz); if (!all && d > near && dx * fx + dz * fz < side * d) continue;
+        const dx = L.m[i * 16 + 12] - X, dz = L.m[i * 16 + 14] - Z, d = Math.hypot(dx, dz); if (L.cl[i]) { if (L.top[i]) put(2, i); continue; } if (!all && d > near && dx * fx + dz * fz < side * d) continue;
         const k = d < D ? 0 : 1; for (let q = 0; q < 3; q++) K[k].instanceColor.array[n[k] * 3 + q] = L.c[i * 3 + q]; put(k, i); if (L.top[i]) put(k + 2, i);
       }
       K.forEach((m, k) => { m.count = n[k]; if (!n[k]) return; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, n[k] * 16); m.instanceMatrix.needsUpdate = true; if (k < 2) { m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, n[k] * 3); m.instanceColor.needsUpdate = true; } });

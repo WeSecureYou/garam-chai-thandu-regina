@@ -274,10 +274,11 @@ export class Cockpit {
   _drv(car) { const K = this._cab(car), d = car.spec.driver; return K ? { x: K.eye[0], y: K.eye[1] - .74, z: K.eye[2] - .12 } : d; }
   // the front of the real bodywork, from the windscreen base forward
   _bonnet(car, z0) {
-    const out = [], v = new THREE.Vector3();
+    const out = [], v = new THREE.Vector3(), w = new THREE.Vector3(), u = new THREE.Vector3();
     for (const o of car.v.real.root.children) {
       if (!o.isMesh || o.material?.transparent || !o.geometry.index) continue; const g = o.geometry, P = g.attributes.position, I = g.index, keep = [];
-      for (let i = 0; i < I.count; i += 3) { const a = I.getX(i), b = I.getX(i + 1), c = I.getX(i + 2); v.fromBufferAttribute(P, a); let z = v.z, y = v.y; v.fromBufferAttribute(P, b); z += v.z; y += v.y; v.fromBufferAttribute(P, c); z += v.z; y += v.y; if (z / 3 > z0 && y > 1.65) keep.push(a, b, c); }
+      // only the skin of the bonnet: grille slats, wiper stalks and engine-bay edges would stick up over the dashboard as loose splinters
+      for (let i = 0; i < I.count; i += 3) { const a = I.getX(i), b = I.getX(i + 1), c = I.getX(i + 2); v.fromBufferAttribute(P, a); let z = v.z, y = v.y; w.fromBufferAttribute(P, b); z += w.z; y += w.y; w.sub(v); u.fromBufferAttribute(P, c); z += u.z; y += u.y; u.sub(v); if (z / 3 > z0 && y > 1.65 && o.userData.k === 'paint') { w.cross(u); if (Math.abs(w.y) > .55 * w.length()) keep.push(a, b, c); } }
       if (!keep.length) continue; const n = new THREE.BufferGeometry(); for (const k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setIndex(keep); const m = new THREE.Mesh(n, o.material); m.userData.shared = 1; m.receiveShadow = true; out.push(m);
     }
     return out.length ? out : null;
@@ -295,7 +296,7 @@ export class Cockpit {
     if (!F.mirror) { mesh(new RoundedBoxGeometry(.25, .068, .02, 3, .01), dark, eye[0] - .36, eye[1] + .1, eye[2] + .56, -.08, .3); const q = mesh(new THREE.PlaneGeometry(.236, .054), mir, eye[0] - .357, eye[1] + .1, eye[2] + .548, 0, Math.PI + .3); const uv = q.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 1 - uv.getX(i), 1 - uv.getY(i)); }
     let laptopTex = null; if (car.id === 'police') { const lc = makeCanvas(320, 200); laptopTex = canvasTex(lc); const lm = new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveMap: laptopTex, emissiveIntensity: .8, roughness: .3 }); own.push(laptopTex, lm); mesh(new THREE.PlaneGeometry(.27, .17), lm, eye[0] - .36, eye[1] - .4, eye[2] + .43, -.3, Math.PI - .45); mesh(new RoundedBoxGeometry(.29, .19, .014, 2, .006), dark, eye[0] - .357, eye[1] - .4, eye[2] + .44, -.3, Math.PI - .45); mesh(new RoundedBoxGeometry(.29, .016, .2, 2, .006), dark, eye[0] - .4, eye[1] - .49, eye[2] + .32, 0, Math.PI - .45); }
     // the car's own bonnet starts where the dashboard ends, with the black scuttle panel between them
-    if (!t.userData.top) { const v = new THREE.Vector3(), C = t.getObjectByName('cabin'); t.userData.front = new THREE.Box3().setFromObject(C).max.z; let y = -9; C.traverse(o => { const p = o.geometry?.attributes.position; if (p) for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.z > t.userData.front - .22 && Math.abs(v.x) < .7 && v.y < 0 && v.y > y) y = v.y; } }); t.userData.top = y; } const zc = Math.max(K.cowl[1], eye[2] + t.userData.front - .14), nose = car.v.real && this._bonnet(car, zc); if (nose) group.add(...nose); mesh(new THREE.BoxGeometry(K.hw * 1.86, .02, .5), dark, 0, Math.min(K.cowl[0], eye[1] + t.userData.top) - .05, zc - .1);
+    if (!t.userData.top) { const v = new THREE.Vector3(), C = t.getObjectByName('cabin'); t.userData.front = new THREE.Box3().setFromObject(C).max.z; let y = -9; C.traverse(o => { const p = o.geometry?.attributes.position; if (p) for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.z > t.userData.front - .22 && Math.abs(v.x) < .7 && v.y < 0 && v.y > y) y = v.y; } }); t.userData.top = y; } const zc = Math.max(K.cowl[1], eye[2] + t.userData.front - .14), nose = car.v.real && this._bonnet(car, zc + (car.id === 'gt63' ? .34 : 0)); if (nose) group.add(...nose); mesh(new THREE.BoxGeometry(K.hw * 1.86, .02, .5), dark, 0, Math.min(K.cowl[0], eye[1] + t.userData.top) - .05, zc - .1);
     const seat = this._seat(t, F.wheel, eye[1]);
     // rain and frost on the glass, wipers that show up only when it is wet
     const a = [K.cowl[0], Math.max(K.cowl[1], zc - .1)], b = [Math.max(K.top[0] - .03, eye[1] + .24), K.top[1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]), tilt = Math.atan2(b[1] - a[1], b[0] - a[0]), sheet = frost => { const tex = glassSheet(frost), m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }); own.push(tex); mesh(new THREE.PlaneGeometry((K.hw + K.rw) * .92, len), m, 0, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, tilt); return m; };
@@ -701,7 +702,7 @@ export class Cockpit {
     this._ax += (accel - this._ax) * (1 - Math.exp(-dt * 6));
     const lat = clamp((car.yr || 0) * speed, -6, 6); this._lat += (lat - this._lat) * (1 - Math.exp(-dt * 6));
     const localX = d.x + clamp(-this._lat * .005, -.035, .035);
-    const sit = SIT[car.id] || [0, 0]; const localZ = d.z + .12 + sit[1] + clamp(-this._ax * .004, -.03, .035);
+    const sit = SIT[car.id] || [0, 0]; const localZ = d.z + .12 + sit[1] + (this._int?.kind === 'cab' ? .07 : 0) + clamp(-this._ax * .004, -.03, .035);
     const vib = Math.sin((G.time || 0) * 27) * .0016 * clamp(Math.abs(speed) / 12, 0, 1);
     const st = this._int?.seat, lift = st ? clamp(st.up + ((G.set?.seat ?? .5) - .5) * .16, -.06, st.top) : ((G.set?.seat ?? .5) - .5) * .12; const eyeY = d.y + .74 + (this._int?.up || 0) + sit[0] + lift + vib + clamp(-this._ax * .002, -.015, .02);
     const sn = Math.sin(car.yaw), cs = Math.cos(car.yaw);

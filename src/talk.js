@@ -10,6 +10,10 @@ const clean = t => String(t ?? '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2
 const BYE = X('ચાલો, પછી મળીએ!', 'Alright, see you later!'), HUH = X('શું કીધું? બરાબર સંભળાયું નહીં.', 'What was that? I did not catch it.'), LATE = X('ચાલો, મારે મોડું થાય છે. પછી વાત કરીએ!', 'I am running late. Let us talk later!');
 // the answers: suggestions first, then short ones that do something in the game
 const answers = (h, n, sel, tag, load) => { const B = (a, i) => `<button ${tag(i)} class="${i === sel ? 'on' : ''}${a.k ? ' k' : ''}"><kbd>${i + 1}</kbd><span>${h.t(a.t)}</span></button>`, L = n.map(B), K = L.filter((_, i) => n[i].k); return `${load ? '<div class="dots"><i></i><i></i><i></i></div>' : ''}${L.filter((_, i) => !n[i].k).join('')}${K.length ? `<div class="ks">${K.join('')}</div>` : ''}`; };
+// "let's go", "ok", "bye": nothing more to settle
+const GO = /\b(let'?s (go|roll|move|do it|hit)|come (with|along)|shall we go|chalo|chaal)\b|ચાલો|ચાલ[, !.]|જઈએ/i, AGREE = /^(?=.{0,60}$).*(\b(let'?s (go|roll|move|do it)|ok(ay)?|sure|done|deal|cool|great|alright|bye|see you|chalo|coming)\b|ચાલો|જઈએ|ઓકે|ડન|પાક્કું|આવજો)/i;
+const words = t => new Set(String(t).toLowerCase().replace(/[^a-z0-9\u0a80-\u0aff ]/g, ' ').split(/\s+/).filter(w => w.length > 2)), same = (a, b) => { const A = words(a), B = words(b); if (!A.size || !B.size) return false; let n = 0; for (const w of A) if (B.has(w)) n++; return n / Math.min(A.size, B.size) > .74 && Math.min(A.size, B.size) > 1 || n && n === A.size && n === B.size; };
+const OUT = [X('બસ બસ, હવે વધારે બોલીશું તો ચા ઠંડી થઈ જશે. આવજે!', 'Enough, any more talking and the chai goes cold. Bye!'), X('આપણે બે તો રેડિયોની જેમ એક જ ગીત વગાડીએ છીએ. ચાલ, મળ્યા!', 'We two are like a radio stuck on one song. Right, see you!'), X('મમ્મીનો ફોન આવે છે. ન ઉપાડું તો ચપ્પલ કેનેડા સુધી આવશે. ભાગું!', 'Mum is calling. If I do not pick up, her slipper will reach Canada. Bye!'), X('વાતોથી પેટ ભરાતું હોત તો આપણે બે ગોળમટોળ હોત. ચાલ, આવજે!', 'If talking filled the belly we would both be round by now. Bye!'), X('અલ્યા, આટલી વાત તો મેં મારા લગ્નમાં પણ નહોતી કરી. આવજે!', 'Hey, I did not talk this much at my own wedding. Bye!'), X('મારા ફોનમાં બે ટકા બેટરી છે અને મારામાં એક ટકો. પછી મળીએ!', 'My phone has two percent battery and I have one. Catch you later!'), X('ચાલ, હું નીકળું. ઘરે ખીચડી મારી રાહ જુએ છે, અને ખીચડી કોઈની રાહ નથી જોતી!', 'I am off. The khichdi is waiting at home, and khichdi waits for nobody!'), X('બહુ થયું જ્ઞાન. હવે ઘરે જઈને થેપલાં પર ધ્યાન આપું. આવજે!', 'Enough wisdom. Time to go home and focus on thepla. Bye!')];
 const dur = l => 1.5 + Math.max(l.gu.length * .058, l.en.length * .046);
 class WorldView { // subtitles plus a numbered list of replies
   constructor(G) { this.G = G; }
@@ -42,12 +46,13 @@ export class Talk {
   // ----- live talks: the other person answers what was really said (see ai.js). When that is not possible the written talk takes over.
   // o.ai: { who(): { who, now }, can(): [], before: [], fixed: [], first: a written first question, keep(notes), act(what) }
   live(o) {
-    this.open(o); this.log = []; const f = o.ai.first; this.inp.value = '';
+    this.open(o); this.log = []; this.cap = o.via ? 4 : 3; const f = o.ai.first; this.inp.value = '';
     if (f) { const go = () => { this.hear(f.say); this.npc(f.say, () => this.offer(f.say, f.a)); }; if (!o.hi) return go(); this.hear(o.hi); return this.npc(o.hi, go); }
     const l = o.hi || (typeof o.start === 'string' ? o.nodes[o.start] : o.start).say; this.hear(l); const P = this.think(); this.npc(l, () => this.offer(l, null, P));
   }
   hear(l) { this.log.push({ you: fit(l, this.G).en }); }
-  think() { const A = this.o.ai, w = A.who(), can = A.can?.() || []; return this.G.brain.ask({ who: w.who, now: can.length ? { ...w.now, can } : w.now, via: this.o.via, before: A.before, talk: this.log }); }
+  think() { const A = this.o.ai, w = A.who(), can = A.can?.() || []; return this.G.brain.ask({ who: w.who, now: can.length ? { ...w.now, can } : w.now, via: this.o.via, before: A.before, turn: this.said, last: this.said >= this.cap, talk: this.log }); }
+  get said() { return this.log.filter(q => q.me !== undefined).length; }
   // the replies to choose from: written ones, ones still on their way, or ones that just came in
   offer(l, a, P) {
     const o = this.o, F = (o.ai.fixed || []).filter(q => !q.ok || q.ok()).concat({ t: BYE, k: 1, fn: t => t.end() }), show = (L, load) => { this.cur = { say: l, a: [...L, ...F], load }; this.mode = 'ask'; this.sel = L.length ? 0 : -1; this.age = 0; const en = this.G.hud.lang() === 'en'; this.inp.placeholder = matchMedia('(pointer:coarse)').matches || this.v !== this.world ? en ? 'Say anything…' : 'તારું પોતાનું લખ…' : en ? 'Press T and say anything…' : 'T દબાવીને પોતાનું લખ…'; this.draw(); };
@@ -61,8 +66,11 @@ export class Talk {
     this.me(c.t, () => { if (done) return this.answer(got); this.mode = 'wait'; this.age = 0; this.v.wait ? this.v.wait(o.name) : this.G.hud.put('sub', `<div class="w">${esc(o.name || '')}</div><div class="dots"><i></i><i></i><i></i></div>`); });
   }
   answer(r) {
-    if (!r?.say) return this.lost(1); const o = this.o, l = { gu: r.say.gu, en: r.say.en, k: r.say.k, live: 1 }; this.bond = clamp(this.bond + r.mood * 2.5, -24, 24); this.hear(l);
-    this.npc(l, () => { if (r.do !== 'none' && o.ai.act?.(r.do)) return this.end(); if (r.end) return this.end(); this.offer(l, r.a.map(q => ({ t: { gu: q.gu, en: q.en, k: q.k, live: 1 }, b: q.b }))); });
+    if (!r?.say) return this.lost(1); const o = this.o, me = this.log.at(-1)?.me || '', go = GO.test(me), was = this.log.filter(q => q.you).map(q => q.you), can = o.ai.can?.() || []; let say = r.say, act = r.do, end = r.end || this.said >= this.cap;
+    // the plan is made, or somebody starts repeating themselves: that is where a real talk ends
+    if (go && can.includes('join') && r.mood >= 0) { act = 'join'; end = true; } if (AGREE.test(me) && (AGREE.test(say.en) || was.some(q => AGREE.test(q)))) end = true; if (was.some(q => same(q, say.en)) || same(me, say.en)) { const q = pick(OUT); say = { gu: q.gu, en: q.en }; end = true; }
+    if (end && /\?\s*$/.test(say.en) && !act) act = 'none'; const l = { gu: say.gu, en: say.en, k: say.k, live: 1 }; this.bond = clamp(this.bond + r.mood * 2.5, -24, 24); this.hear(l);
+    this.npc(l, () => { if (act !== 'none' && o.ai.act?.(act)) return this.end(); if (end) return this.end(); this.offer(l, (r.a || []).filter(q => !this.log.some(p => p.me && same(p.me, q.en))).map(q => ({ t: { gu: q.gu, en: q.en, k: q.k, live: 1 }, b: q.b }))); });
   }
   // no answer came: early on the written talk starts, later the other person has to go
   lost(said) { const o = this.o; if (this.log.length > 3) return this.npc(LATE, () => this.end()); this.keep(); o.ai = null; said ? this.npc(HUH, () => this.node(o.start)) : this.node(o.start); }

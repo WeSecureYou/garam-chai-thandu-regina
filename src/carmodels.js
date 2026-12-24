@@ -1,11 +1,12 @@
 // Real car shapes (public/models/cars, credits in public/models/CREDITS.md). They load when first needed and lie over the
-// built-in shape of vehicles.js, which stays as the fallback. Three levels: full, mid, and one small merged mesh for far away.
+// built-in shape of vehicles.js, which stays as the fallback. Three levels: full, mid, and a sealed skin for far away (carskin.js).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LEAN, leanModel } from './lean.js';
+import { skinShape, skinCoat } from './carskin.js';
 
 const DIR = 'models/cars/', RICH = !LEAN;
 // file per vehicle; seats: where the driver sits; lamps: [x, y] of head and tail lights where the model has no lamp material
@@ -33,11 +34,10 @@ const Paint = RICH ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial, pa
 const lining = f => f.replace('#include <color_fragment>', '#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb = vec3(.014);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (!gl_FrontFacing) { roughnessFactor = 1.; metalnessFactor = 0.; }').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nif (!gl_FrontFacing) material.clearcoat = 0.;\n#endif');
 const lined = m => { m.onBeforeCompile = s => { s.fragmentShader = lining(s.fragmentShader); }; m.customProgramCacheKey = () => 'car-lined'; };
 const paint = (hex, police) => { const k = hex + '|' + !!police; let m = paints.get(k); if (m) return m; m = new Paint({ color: hex, metalness: .35, roughness: .36, envMapIntensity: 1.15, side: THREE.DoubleSide, shadowSide: THREE.BackSide }); if (RICH) { m.clearcoat = 1; m.clearcoatRoughness = .06; } lined(m); if (police) livery(m); if (paints.size > 40) paints.delete(paints.keys().next().value); paints.set(k, m); return m; };
-const glass = new Paint({ color: '#0b0f12', metalness: .1, roughness: .05, transparent: true, opacity: .8, envMapIntensity: 1.5, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false });
+export const glass = new Paint({ color: '#0b0f12', metalness: .1, roughness: .05, transparent: true, opacity: .8, envMapIntensity: 1.5, side: THREE.DoubleSide, forceSinglePass: true });
+glass.onBeforeCompile = s => { s.vertexShader = 'varying float vBack;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBack = position.z;'); s.fragmentShader = 'varying float vBack;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a = mix(.95, diffuseColor.a, smoothstep(-.75, -.45, vBack));'); }; // darker behind the front seats, as on real cars
 const trim = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .08, roughness: .6, side: THREE.DoubleSide });
 const chrome = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .92, roughness: .2, envMapIntensity: 1.3 });
-export const far = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .2, roughness: .4, side: THREE.DoubleSide });
-const fars = new Map(), farPaint = hex => { let m = fars.get(hex); if (!m) { m = far.clone(); m.color.set(hex); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb = min(vColor.r, min(vColor.g, vColor.b)) > .97 ? diffuseColor.rgb : vColor.rgb;'); }; m.customProgramCacheKey = () => 'car-far'; if (fars.size > 40) fars.delete(fars.keys().next().value); fars.set(hex, m); } return m; };
 
 // White police car with blue bands and lettering, laid on from the side so it follows the bodywork
 let badge = null;
@@ -68,7 +68,7 @@ function inside(name, body, mid) {
   const chair = (x, z, w, head) => { put(box(w, .16, .5, .06), x, seat - .02, z + .26, -.1, '#34373c'); put(box(w * .94, .62, .15, .06), x, seat + .3, z - .04, -.2, '#3a3d43'); if (head) put(box(w * .52, .19, .1, .05), x, seat + .7, z - .15, -.12, '#34373c'); };
   for (const x of [-ex, ex]) chair(x, ez - .32, .5, 1);
   { const g = new THREE.TorusGeometry(.185, .016, mid ? 4 : 8, mid ? 12 : 26); g.rotateX(-.42); put(g, ex, ey - .3, ez + .42, 0, '#141517'); put(box(.12, .1, .05), ex, ey - .3, ez + .43, -.42, '#1c1e21'); }
-  if (!van && !TWO.has(name) && ez - .32 - back > .75) { const z = Math.max(back + .32, ez - 1.18); put(box(W * 1.72, .16, .46, .06), 0, seat, z + .22, -.1, '#303338'); put(box(W * 1.66, .56, .14, .06), 0, seat + .3, z - .06, -.24, '#363a40'); for (const x of [-ex, ex]) put(box(.26, .16, .1, .04), x, seat + .64, z - .16, -.1, '#303338'); if (z - .2 > back + .1) put(new THREE.BoxGeometry(W * 1.8, .05, z - .2 - back), 0, belt - .1, (z - .2 + back) / 2, 0, '#1b1d20'); }
+  if (!van && !TWO.has(name) && ez - .32 - back > .75) { const z = Math.max(back + .32, ez - 1.18); put(box(W * 1.72, .16, .46, .06), 0, seat, z + .22, -.1, '#303338'); put(box(W * 1.66, .56, .14, .06), 0, seat + .3, z - .06, -.24, '#363a40'); if (/^(suv|g63|hatch|rs6|pickup)$/.test(name)) for (const x of [-ex, ex]) put(box(.26, .16, .1, .04), x, seat + .64, z - .16, -.1, '#303338'); if (z - .2 > back + .1) put(new THREE.BoxGeometry(W * 1.8, .05, z - .2 - back), 0, belt - .1, (z - .2 + back) / 2, 0, '#1b1d20'); }
   else if (!van) put(box(W * 1.8, belt - lo, .1), 0, (belt + lo) / 2, Math.max(back, ez - .62), 0, '#1b1d20');
   return mergeGeometries(out);
 }
@@ -107,10 +107,17 @@ function spots(t) {
 function take(name, mid) { const k = name + (mid ? '_m' : ''); let e = got.get(k); if (!e) { e = { k, t: null }; e.p = build(name, mid).then(t => { e.t = t; return t; }, () => { e.bad = 1; return null; }); got.set(k, e); } return e; }
 let tick = 0; const KEEP = LEAN ? 5 : 14;
 function drop(e) { e.t.n--; e.t.at = ++tick; const idle = [...got.values()].filter(q => q.t && q.t.n < 1).sort((a, b) => a.t.at - b.t.at); while (idle.length > KEEP) { const q = idle.shift(); got.delete(q.k); for (const p of [...q.t.body, ...q.t.wheels.flatMap(h => h.parts)]) { p.g.dispose(); p.m?.dispose(); } for (const x of q.t.tex) x.dispose(); } }
-let lows = null; const low = () => lows ||= file('low.glb').then(({ scene }) => lowSet(scene), () => ({}));
-// parked cars: a detailed body for the ones close by and a light one for the rest of the street
-export const parkedReal = small => file(LEAN || small ? 'low.glb' : 'park.glb').then(({ scene }) => lowSet(scene), () => null);
-export const parkedFar = () => file('far.glb').then(({ scene }) => lowSet(scene), () => null);
+// The proper body, wheels on, ready to be drawn many times over: one shape per material. For the parked cars right next to you.
+export async function parkedClose(name) {
+  const t = await take(name, true).p; if (!t) return null; t.n++; const by = new Map();
+  const put = (p, c) => { const k = p.k === 'tex' ? p.m : ['paint', 'glass', 'chrome', 'head', 'tail'].includes(p.k) ? p.k : 'trim', col = k === 'trim' || k === 'chrome', src = p.g, g = new THREE.BufferGeometry(), n = src.attributes.position.count; g.setIndex(src.index || [...Array(n).keys()]); g.setAttribute('position', c ? src.attributes.position.clone() : src.attributes.position); g.setAttribute('normal', src.attributes.normal); if (p.k === 'tex') { if (!src.attributes.uv) return; const u = new Float32Array(n * 2); for (let i = 0; i < n; i++) { u[i * 2] = src.attributes.uv.getX(i); u[i * 2 + 1] = src.attributes.uv.getY(i); } g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); } if (col) { const a = new Float32Array(n * 3).fill(1), q = src.attributes.color; if (q) for (let i = 0; i < n; i++) { a[i * 3] = q.getX(i); a[i * 3 + 1] = q.getY(i); a[i * 3 + 2] = q.getZ(i); } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); } if (c) g.translate(c.x, c.y, c.z); let l = by.get(k); if (!l) by.set(k, l = []); l.push(g); };
+  for (const p of t.body) put(p); for (const h of t.wheels) for (const p of h.parts) put(p, h.c);
+  const M = { paint: white ||= paint(0xffffff).clone(), glass, chrome, trim, head: new THREE.MeshStandardMaterial({ color: '#dfe6ea', roughness: .15, metalness: .3 }), tail: new THREE.MeshStandardMaterial({ color: '#6d0a0a', roughness: .25 }) }; if (white && !white.userData.ok) { lined(white); white.userData.ok = 1; }
+  return [...by].map(([k, l]) => { const g = l.length > 1 ? mergeGeometries(l) : l[0]; g.computeBoundingSphere(); return { g, k: typeof k === 'string' ? k : 'tex', m: typeof k === 'string' ? M[k] : k }; });
+}
+let white = null;
+// snow lying on the parked cars
+export const parkedSnow = () => file('snow.glb').then(({ scene }) => lowSet(scene), () => null);
 
 const halo = (() => { let t = null; return () => { if (t) return t; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 1, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return t = new THREE.CanvasTexture(c); }; })();
 const quad = new THREE.PlaneGeometry(1, 1), bar = new THREE.BoxGeometry(1, 1, 1);
@@ -137,15 +144,15 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
     if (lamps) for (const m of Object.values(lamps)) m.dispose(); lamps = lights(t); S.box = t.box; S.on = true; S.update(); if (dmg) S.damage(dmg); onReady();
   };
   S.show = async level => {
-    want = level; const lv = level > 1 ? 2 : LEAN ? 1 : level; if (lv === S.level) return; S.level = lv;
-    if (lv === 2) { const L = await low(), g = L[name]; if (gone || S.level !== 2 || !g) return; clear(); const m = new THREE.Mesh(g, farPaint(police ? 0xf2f4f6 : col)); m.userData.real = 1; root.add(m); S.on = true; onReady(); return; }
+    want = level; const lv = level > 1 ? Math.min(level, 3) : LEAN ? 1 : level; if (lv === S.level) return; S.level = lv;
+    if (lv > 1) { let g, c; try { [g, c] = await Promise.all([skinShape(name, lv - 1), skinCoat(name, police ? 0xf2f4f6 : col)]); } catch { /* no net */ } if (gone || S.level !== lv || !g) return; clear(); const m = new THREE.Mesh(g, c); m.userData.real = 1; root.add(m); S.on = true; onReady(); return; }
     const e = take(name, lv === 1); if (!e.t) await e.p; if (gone || S.level !== lv) return; if (!e.t) { S.level = -1; return; } dress(e.t, e);
   };
   S.steer = r => { steer = r; for (const w of S.wheels) if (w.h.front) w.g.rotation.y = r; };
   S.spin = d => { turn += d; for (const w of S.wheels) w.s.rotation.x = (w.s.rotation.x + d / w.h.r) % 6.2832; };
   let state = {}; S.set = s => { state = s; S.update(); };
   S.update = () => { const t = performance.now() / 1000, bl = t * 2.6 % 2 < 1.2, i = state.indicator || 0; mats.head.emissiveIntensity = state.head ? 2.4 : 0; mats.tail.emissiveIntensity = state.brake ? 3 : state.head ? .9 : .05; if (!lamps) return; lamps.head.opacity = state.head ? .85 : 0; lamps.tail.opacity = state.brake ? .9 : state.head ? .4 : 0; lamps.l.opacity = bl && (i === -1 || i === 2) ? .95 : 0; lamps.r.opacity = bl && (i === 1 || i === 2) ? .95 : 0; if (lamps.a) { const f = t * 8 % 8, on = a => state.beacon ? a && Math.floor(f) % 2 === 0 ? 5 : .5 : .05; lamps.a.emissiveIntensity = on(f < 4); lamps.b.emissiveIntensity = on(f >= 4); } };
-  S.damage = d => { if (d && made.length && shown === made && Math.abs(d - dmg) < .04) return; dmg = d; shown = made; for (const q of made) { if (q.m.geometry !== q.base) q.m.geometry.dispose(); q.m.geometry = q.base; if (d > .02) { q.m.geometry = deform(q.base, d * 1.9 / (1 + d * .9)); if (d > .12 && q.m.userData.k !== 'glass') q.m.geometry.computeVertexNormals(); } } };
+  S.damage = d => { if (d && made.length && shown === made && Math.abs(d - dmg) < .04) return; dmg = d; shown = made; for (const q of made) { if (q.m.geometry !== q.base) q.m.geometry.dispose(); q.m.geometry = q.base; if (d > .02) { q.m.geometry = deform(q.base, d * 1.9 / (1 + d * .9)); } } };
   S.dispose = () => { gone = true; clear(); for (const m of Object.values(mats)) m.dispose(); if (lamps) for (const m of Object.values(lamps)) m.dispose(); root.removeFromParent(); };
   return S;
 }

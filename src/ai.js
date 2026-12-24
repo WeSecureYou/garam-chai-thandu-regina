@@ -34,7 +34,7 @@ export class Brain {
   async ask(o) {
     if (!this.up) return null; const C = new AbortController(), T = setTimeout(() => C.abort(), 13000);
     try {
-      const r = await fetch('/api/talk', { method: 'POST', signal: C.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ who: o.who, now: this.facts(o), before: o.before, talk: o.talk }) });
+      const r = await fetch('/api/talk', { method: 'POST', signal: C.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ who: o.who, now: this.facts(o), before: o.before, turn: o.turn, last: o.last, talk: o.talk }) });
       if (!r.ok) { const j = await r.json().catch(() => ({})); this.off = performance.now() + Math.min(900, j.wait || (r.status === 404 || r.status === 403 ? 900 : 40)) * 1000; return null; }
       const d = await r.json(), bad = l => !l || wintry(l) && !wintertime(this.G); if (d.say && bad(d.say)) return null; d.a = (d.a || []).filter(q => !bad(q)); return d;
     } catch { this.off = performance.now() + 15000; return null; } finally { clearTimeout(T); }

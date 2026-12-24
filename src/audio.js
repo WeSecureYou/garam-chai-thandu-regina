@@ -1170,13 +1170,13 @@ export class GameAudio {
   setLevels(radio, score, fx = this.fxLevel ?? 1) { this.radioLevel = radio; this.scoreLevel = score; this.fxLevel = fx; if (!this.ready) return; const t = this.ctx.currentTime; this.mix(); this._radioVol.gain.setTargetAtTime(radio, t, 0.03); this._scoreVol.gain.setTargetAtTime(this._ducked ? 0 : score, t, 0.03); }
   // ----- speech: recorded clips on their own bus
   static key(text) { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); }
-  async loadVoices(url = '/voice/') { this._vurl = url; try { const r = await fetch(url + 'index.json?2'); if (r.ok) this._clips = await r.json(); } catch { /* subtitles still work */ } }
+  async loadVoices(url = '/voice/') { this._vurl = url; try { const r = await fetch(url + 'index.json?3'); if (r.ok) this._clips = await r.json(); } catch { /* subtitles still work */ } }
   get talking() { return performance.now() < (this._sayEnd || 0); }
   clipTime(text, her) { const k = GameAudio.key(text); return (her && this._clips?.['f_' + k] || this._clips?.[k] || 0) / 10; }
   _clip(text, her) {
     let k = GameAudio.key(text); if (her && this._clips?.['f_' + k]) k = 'f_' + k; const C = this._buf ||= new Map(); if (!this._clips?.[k] || !this.ready) return null;
     let p = C.get(k); if (p) { C.delete(k); C.set(k, p); return p; }
-    p = fetch(`${this._vurl}${k}.mp3?2`).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(b => this.ctx.decodeAudioData(b)).catch(() => { C.delete(k); return null; });
+    p = fetch(`${this._vurl}${k}.mp3?3`).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(b => this.ctx.decodeAudioData(b)).catch(() => { C.delete(k); return null; });
     C.set(k, p); if (C.size > (LEAN ? 14 : 48)) C.delete(C.keys().next().value); return p;
   }
   preload(list) { for (const t of list) if (t) this._clip(t); }

@@ -58,7 +58,7 @@ A named server is a shared world with a password. Whoever is in runs it, and the
 ## Credits
 
 - Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL)
-- Voices are AI-generated with Google Cloud Text-to-Speech (Chirp 3 HD, Gujarati). The written lines were recorded once with `tools/voice`; answers made up on the spot are spoken through `api/say.js`, which needs `GOOGLE_TTS_KEY` and stops at 900,000 letters a month
+- Recorded voices are AI-generated with [svara-tts-v1](https://huggingface.co/kenpath/svara-tts-v1) (Apache-2.0); the scripts are in `tools/voice`. Lines added later, the lines for women players and answers made up on the spot use Google Cloud Text-to-Speech (Chirp 3 HD, Gujarati): `tools/voice/google` and `api/say.js`, which needs `GOOGLE_TTS_KEY` and stops at 900,000 letters a month
 - Live conversations run on [Groq](https://groq.com) (gpt-oss-120b, then Qwen) through `api/talk.js`. Set `GROQ_API_KEY` on the server to use your own; without it people fall back to the written talks. What you type to a character is sent to Groq to get an answer
 - [three.js](https://threejs.org), [PeerJS](https://peerjs.com), Baloo Bhai 2, Hind Vadodara and Rasa fonts (OFL)
 
