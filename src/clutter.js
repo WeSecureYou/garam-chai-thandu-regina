@@ -865,7 +865,7 @@ export class Clutter {
         if (h > (isOuter ? .78 : .52)) continue;
         const X = gx + (hash(gz, gx, 31) - .5) * grassStep * .85;
         const Z = gz + (hash(gx, gz, 37) - .5) * grassStep * .85;
-        if (G.onIce(X, Z) || G.walls.inside(G.M, X, Z)) continue;
+        if (G.onIce(X, Z) || G.walls.inside(G.M, X, Z) || G.zones.some(q => Math.hypot(q[0] - X, q[1] - Z) < q[2] + 1.8)) continue;
         const rn = G.roads.near(X, Z, null);
         if (rn && rn.d < rn.e.w / 2 + 2.8) continue;
         // Skip parking lots

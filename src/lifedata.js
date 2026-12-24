@@ -771,6 +771,116 @@ export const JOBS = [
         ]
       }
     ]
+  },
+  {
+    id: 'hospital_porter',
+    employer: 'Regina General Hospital',
+    title: { gu: 'હોસ્પિટલ પોર્ટર (પાર્ટ ટાઇમ)', en: 'Hospital Porter (Part-time)' },
+    kind: 'stock',
+    wage: 18.50,
+    skill: 1,
+    tie: 'Regina General Hospital',
+    blurb: {
+      gu: 'વોર્ડ વચ્ચે દવા, સ્ટ્રેચર અને સામાન પહોંચાડવાનું કામ. શિયાળામાં અંદર ગરમી અને સારું પાર્ટ ટાઇમ કામ!',
+      en: 'Move supplies, linens, and gear smoothly between reception, pharmacy, and exam rooms. Warm indoor shifts.'
+    },
+    questions: [
+      {
+        q: { gu: 'દર્દીને વ્હીલચેરમાં લઈ જતી વખતે પહેલી કાળજી શું રાખશો?', en: 'When pushing a patient in a wheelchair, what comes first?' },
+        a: [
+          { t: { gu: 'બ્રેક લોક કરીને દર્દીને શાંતિથી બેસાડીશ અને ધીમેથી ચલાવીશ.', en: 'Lock the brakes for boarding, confirm comfort, and move smoothly.' }, s: 2 },
+          { t: { gu: 'રેસની જેમ ફટાફટ કોરિડોરમાં ભગાવીશ એટલે ટાઇમ બચે.', en: 'Sprint down the hallway to save time.' }, s: 0 },
+          { t: { gu: 'ચા પીતા પીતા એક હાથે ચલાવીશ.', en: 'Push with one hand while holding my chai.' }, s: 0 }
+        ]
+      },
+      {
+        q: { gu: 'કોરિડોરમાં પાણી ઢોળાયેલું દેખાય તો શું કરશો?', en: 'You spot a water spill near the exam rooms. What do you do?' },
+        a: [
+          { t: { gu: 'ઉપરથી કૂદીને આગળ નીકળી જઈશ.', en: 'Step over it and keep walking.' }, s: 0 },
+          { t: { gu: 'તરત વોર્નિંગ બોર્ડ મૂકીને સફાઈ ટીમને જાણ કરીશ.', en: 'Flag the hazard with a wet-floor sign and call housekeeping right away.' }, s: 2 },
+          { t: { gu: 'કોઈ લપસે પછી જોઈ લેશું.', en: 'Wait until someone reports a slip.' }, s: 0 }
+        ]
+      },
+      {
+        q: { gu: 'ફાર્મસીમાંથી બે અલગ વોર્ડનાં બોક્સ ભેગાં ન થાય એ માટે શું કરશો?', en: 'How do you avoid mixing up supply boxes between exam rooms and pharmacy?' },
+        a: [
+          { t: { gu: 'અંદાજે જે રૂમ ખાલી હોય ત્યાં મૂકી દઈશ.', en: 'Drop boxes at whichever door is closest.' }, s: 0 },
+          { t: { gu: 'દરેક બોક્સનું લેબલ અને રૂમ નંબર બે વાર ચેક કરીશ.', en: 'Double-check every label and room number before leaving the cart.' }, s: 2 },
+          { t: { gu: 'બધું રિસેપ્શન પર જ ઢગલો કરી દઈશ.', en: 'Leave everything piled at reception.' }, s: 1 }
+        ]
+      },
+      {
+        q: { gu: 'ઈમરજન્સીમાં કોરિડોરમાંથી સ્ટ્રેચર આવે તો?', en: 'An emergency stretcher rushes down the hall toward you. Your move?' },
+        a: [
+          { t: { gu: 'મારી ગાડી તરત બાજુમાં કરીને રસ્તો ખુલ્લો કરી આપીશ.', en: 'Pull my cart tightly against the wall and clear the lane immediately.' }, s: 2 },
+          { t: { gu: 'વચ્ચે ઊભા રહીને પૂછીશ કે શું થયું.', en: 'Stop in the middle and ask what happened.' }, s: 0 },
+          { t: { gu: 'મારો માલ પહેલાં પહોંચાડીશ.', en: 'Keep moving because my delivery is timed.' }, s: 0 }
+        ]
+      },
+      {
+        q: { gu: 'કોઈ દર્દીના પરિવારજન રસ્તો પૂછે તો કેવી રીતે જવાબ આપશો?', en: 'A worried visitor asks where the pharmacy counter is. How do you help?' },
+        a: [
+          { t: { gu: 'હાથથી આમતેમ બતાવીને જતો રહીશ.', en: 'Wave vaguely down the hall and walk off.' }, s: 1 },
+          { t: { gu: 'શાંતિથી સાચો રસ્તો સમજાવીશ અને જરૂર પડે તો ત્યાં સુધી મૂકી આવીશ.', en: 'Give calm, clear directions—or walk them right to the counter.' }, s: 2 },
+          { t: { gu: 'કહીશ કે હું તો ખાલી સામાન ઉપાડું છું.', en: 'Tell them I only move boxes.' }, s: 0 }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'ward_clerk',
+    employer: 'Pasqua Hospital',
+    title: { gu: 'વોર્ડ ક્લાર્ક (ફુલ ટાઇમ)', en: 'Ward Clerk (Full-time)' },
+    kind: 'support',
+    wage: 22.75,
+    skill: 2,
+    tie: 'Pasqua Hospital',
+    blurb: {
+      gu: 'રિસેપ્શન ડેસ્ક પર હેલ્થ કાર્ડ, ટિકિટ, ફોન અને દર્દીઓના રજિસ્ટર સાચવવાનું જવાબદાર કામ.',
+      en: 'Run the ward desk: check health cards, log triage tickets, answer calls, and keep patient info private.'
+    },
+    questions: [
+      {
+        q: { gu: 'કોઈ ફોન કરીને બીજા દર્દીની તબિયત વિશે પૂછે તો શું કહેશો?', en: 'A caller asks for details about another patient’s test results. What do you say?' },
+        a: [
+          { t: { gu: 'ઓળખ અને મંજૂરી વગર દર્દીની કોઈ માહિતી ન આપી શકાય.', en: 'Patient info is private—I cannot share details without proper consent and verification.' }, s: 2 },
+          { t: { gu: 'ધીમેથી કાનમાં કહી દઈશ.', en: 'Whisper the quick summary so nobody hears.' }, s: 0 },
+          { t: { gu: 'નામ સારું લાગે તો ફાઇલ વાંચી સંભળાવીશ.', en: 'Read the chart if they sound friendly.' }, s: 0 }
+        ]
+      },
+      {
+        q: { gu: 'ત્રણ દર્દી એક સાથે આવે અને એકને છાતીમાં દુખાવો હોય તો પહેલાં કોને મોકલશો?', en: 'Three people walk in at once; one reports chest pain. Who goes to triage first?' },
+        a: [
+          { t: { gu: 'લાઇનમાં પહેલો ઊભો હોય એને જ.', en: 'Whoever stood in line first.' }, s: 0 },
+          { t: { gu: 'છાતીના દુખાવાવાળા દર્દીને તરત નર્સ પાસે મોકલીશ.', en: 'Alert the triage nurse right away so the chest-pain patient is seen immediately.' }, s: 2 },
+          { t: { gu: 'બધાને ચા પીને આવવા કહીશ.', en: 'Ask all three to grab chai and come back.' }, s: 0 }
+        ]
+      },
+      {
+        q: { gu: 'નવા દર્દી પાસે સસ્કેચવન હેલ્થ કાર્ડ ન હોય તો શું કરશો?', en: 'A newcomer arrives without a Saskatchewan Health Card yet. How do you handle it?' },
+        a: [
+          { t: { gu: 'બહાર મોકલી દઈશ.', en: 'Turn them away at the door.' }, s: 0 },
+          { t: { gu: 'શાંતિથી નામ નોંધીશ અને કાર્ડ બનાવવાની સાચી પ્રક્રિયા સમજાવીશ.', en: 'Check them in calmly for care and explain how to register for a health card.' }, s: 2 },
+          { t: { gu: 'મારું પોતાનું કાર્ડ વાપરી લઈશ.', en: 'Put it under my own health card.' }, s: 0 }
+        ]
+      },
+      {
+        q: { gu: 'ડેસ્ક પરથી થોડી વાર ઊઠો ત્યારે કમ્પ્યુટર સ્ક્રીનનું શું કરશો?', en: 'You step away from the reception desk for one minute. What about your screen?' },
+        a: [
+          { t: { gu: 'ખુલ્લું જ રહેવા દઈશ, હમણાં જ આવું છું.', en: 'Leave it open since I will be right back.' }, s: 0 },
+          { t: { gu: 'હંમેશાં સ્ક્રીન લોક કરીને જ ઊઠીશ.', en: 'Always lock the workstation before stepping away.' }, s: 2 },
+          { t: { gu: 'ફક્ત મોનિટર પર કાગળ મૂકી દઈશ.', en: 'Tape a sheet of paper over the monitor.' }, s: 0 }
+        ]
+      },
+      {
+        q: { gu: 'દર્દીનું નામ અને જન્મતારીખ ક્યારે સરખાવશો?', en: 'When should you confirm a patient’s full name and date of birth?' },
+        a: [
+          { t: { gu: 'ફાઇલ ખોલતાં, ટિકિટ આપતાં અને દવા/લેબ મોકલતાં દર વખતે.', en: 'Every single time before checking in, printing labels, or updating records.' }, s: 2 },
+          { t: { gu: 'ખાલી પહેલી વાર જ.', en: 'Only if they look unfamiliar.' }, s: 1 },
+          { t: { gu: 'ક્યારેય નહીં, સમય બગડે છે.', en: 'Never—it slows down the desk.' }, s: 0 }
+        ]
+      }
+    ]
   }
 ];
 
@@ -2103,6 +2213,8 @@ export const LADDERS = {
   canada_post: R(['રિલીફ કેરિયર', 'Relief carrier'], ['લેટર કેરિયર', 'Letter carrier'], ['રૂટ કેરિયર', 'Route carrier'], ['ડિલિવરી સુપરવાઇઝર', 'Delivery supervisor'], ['પોસ્ટમાસ્ટર', 'Postmaster']),
   rasoi_kitchen: R(['કિચન હેલ્પર', 'Kitchen helper'], ['લાઇન કૂક', 'Line cook'], ['તંદૂર કૂક', 'Tandoor cook'], ['સૂ શેફ', 'Sous chef'], ['હેડ શેફ', 'Head chef']),
   wascana_compute: R(['જુનિયર ટેક', 'Junior tech'], ['ડેટા સેન્ટર ટેક', 'Data centre tech'], ['ડેવલપર', 'Developer'], ['સિનિયર ડેવલપર', 'Senior developer'], ['ઇન્ફ્રા લીડ', 'Infrastructure lead']),
+  hospital_porter: R(['ટ્રેઇની પોર્ટર', 'Trainee porter'], ['પોર્ટર', 'Porter'], ['સિનિયર પોર્ટર', 'Senior porter'], ['ટીમ લીડ', 'Team lead'], ['લોજિસ્ટિક્સ સુપરવાઇઝર', 'Logistics supervisor']),
+  ward_clerk: R(['જુનિયર ક્લાર્ક', 'Junior clerk'], ['વોર્ડ ક્લાર્ક', 'Ward clerk'], ['સિનિયર ક્લાર્ક', 'Senior clerk'], ['યુનિટ કોઓર્ડિનેટર', 'Unit coordinator'], ['ઓફિસ મેનેજર', 'Office manager']),
 };
 export const PROMO = { need: [5, 8, 12, 16], min: [65, 70, 75, 80] };
 export const REVIEW = [
