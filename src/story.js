@@ -1078,7 +1078,7 @@ export const TIPS = [
 
 export const UI = {
   title: { gu: 'ગરમ ચા, ઠંડું રેજાઈના', en: 'Garam Chai, Thandu Regina' },
-  subtitle: { gu: 'વડોદરાની ધમાલ, -૪૦° સસ્કેચવનમાં!', en: 'Vadodara Street Life in -40° Saskatchewan!' },
+  subtitle: { gu: 'વડોદરાની ધમાલ, સસ્કેચવનમાં!', en: 'Vadodara street life in Saskatchewan!' },
   menu: { gu: 'મેનુ', en: 'Menu' },
   start: { gu: 'નવી રમત શરૂ કરો', en: 'Start New Game' },
   resume: { gu: 'ચાલુ રાખો', en: 'Resume Game' },

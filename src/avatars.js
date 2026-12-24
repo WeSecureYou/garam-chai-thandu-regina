@@ -2,6 +2,7 @@
 // Lazy-loads and caches GLBs + shared animation clips, clones with SkeletonUtils,
 // blends idle/walk/run phase-locked by speed, poses seated/game states via bone overlays,
 // adds smooth winter accessories (beanie, turban, scarf, chai cup), and handles LOD + throttling.
+import { now, onSeason } from './season.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
@@ -219,6 +220,10 @@ function prepMerge(geo) {
   return g;
 }
 
+// knitted hats and scarves stay at home once the snow is gone
+const WOOL = { all: [], add(g) { this.all.push(g); g.visible = now.snowy || now.id === 'winter'; } };
+onSeason(({ snowy, id }) => { for (const g of WOOL.all) g.visible = snowy || id === 'winter'; });
+
 function getBeanieGeo() {
   if (GEO_CACHE.beanie) return GEO_CACHE.beanie;
   // Ordered bottom -> top so LatheGeometry outward normals face out
@@ -362,6 +367,7 @@ function attachAccessories(bones, restWorldQ, look, meta) {
       g.position.set(0, 0.120, -0.002);
       g.scale.set(1.07, 1.02, 1.15);
       g.rotateX(-0.18);
+      if (hat.type !== 'topi') WOOL.add(g);
     }
   }
 
@@ -374,6 +380,7 @@ function attachAccessories(bones, restWorldQ, look, meta) {
     m.castShadow = m.receiveShadow = true;
     g.add(m);
     g.position.set(0, -0.022, -0.014);
+    WOOL.add(g);
   }
 
   // Chai glass prop on right hand (toggled visible only in drinkchai state)

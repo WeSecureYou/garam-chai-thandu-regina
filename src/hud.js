@@ -1,3 +1,4 @@
+import { fit } from './lines.js';
 import { WEATHER } from './sky.js';
 import { SEASONS, YEAR } from './season.js';
 import { UI, MISSIONS, TIPS } from './story.js';
@@ -26,7 +27,7 @@ export class Hud {
   }
   lang() { return this.G.set.lang; }
   // people call the player by the name of the character they picked
-  me(o) { const G = this.G; if (!o || !G.set.char || !/જીગ|Jigo/.test(o.gu + o.en)) return o; const g = G.myName('gu'), e = G.myName('en'); return { ...o, gu: String(o.gu).replace(/જીગો(ભાઈ)?/g, g), en: String(o.en).replace(/Jigo(bhai)?/g, e) }; }
+  me(o) { const G = this.G; o = fit(o, G); if (!o || !G.set.char || !/જીગ|Jigo/.test(o.gu + o.en)) return o; const g = G.myName('gu'), e = G.myName('en'); return { ...o, gu: String(o.gu).replace(/જીગો(ભાઈ)?/g, g), en: String(o.en).replace(/Jigo(bhai)?/g, e) }; }
   t(o, sep = '<br>') { o = this.me(tap(o)); const l = o.gu === o.en ? 'en' : this.lang(); return l === 'en' ? esc(o.en) : l === 'gu' ? esc(o.gu) : esc(o.gu) + sep + '<small>' + esc(o.en) + '</small>'; }
   put(k, v, el = this[k]) { if (this.cache[k] !== v) { this.cache[k] = v; el.innerHTML = v; } }
   cool(v) { if (this._c !== v) { this._c = v; this.starEl.classList.toggle('cool', v); } }
@@ -39,11 +40,11 @@ export class Hud {
     const car = P.car; this.speed.hidden = !car; if (car) { this.put('sv', String(Math.round(Math.abs(car.speed) * 3.6)), this.speed.querySelector('.v')); this.put('sc', esc(c === 'en' ? car.spec.en : car.spec.gu), this.speed.querySelector('.c')); this.rpm.style.transform = `scaleX(${Math.min(1, .08 + (car.rpm || 0) * .92).toFixed(2)})`; this.put('su', `km/h${G.box ? `<em>${car.speed < -.5 ? 'R' : G.box.name}</em>` : ''}`, this.speed.querySelector('.u')); const nm = this.speed.querySelector('.nosm'), ni = G.tune.nitro(car); nm.hidden = !ni; if (ni) nm.firstChild.style.transform = `scaleX(${G.tune.tank.toFixed(2)})`; } const rn = G.tube.on ? '' : G.audio.radio?.nameGu || ''; this.radio.hidden = !rn; this.put('radio', esc(rn));
     if (this.subT > 0 && (this.subT -= dt) <= 0) this.put('sub', ''); G.pad?.update();
   }
-  sub_(who, l, k) { l = this.me(l); if (k) this.subT = 0; const c = this.lang(); this.put('sub', `<div class="w">${esc(who || '')}</div>${c !== 'en' ? `<div class="g">${esc(l.gu)}</div>` : ''}${c !== 'gu' ? `<div class="${c === 'en' ? 'g' : 'e'}">${esc(l.en)}</div>` : ''}${k ? `<div class="k">${coarse ? (c === 'en' ? 'Tap to continue' : 'આગળ વધવા ટેપ કરો') : `<kbd>E</kbd>${c === 'en' ? 'next' : 'આગળ'}`}</div>` : ''}`); }
+  sub_(who, l, k) { l = this.me(l); if (k) this.subT = 0; const c = l.gu === l.en ? 'en' : this.lang(); this.put('sub', `<div class="w">${esc(who || '')}</div>${c !== 'en' ? `<div class="g">${esc(l.gu)}</div>` : ''}${c !== 'gu' ? `<div class="${c === 'en' ? 'g' : 'e'}">${esc(l.en)}</div>` : ''}${k ? `<div class="k">${coarse ? (c === 'en' ? 'Tap to continue' : 'આગળ વધવા ટેપ કરો') : `<kbd>E</kbd>${c === 'en' ? 'next' : 'આગળ'}`}</div>` : ''}`); }
   say(who, l, t = 3.6) { if (this.G.talk) return; this.sub_(who, l); this.subT = t; }
   objective(t, o, n) { t = this.me(t); o = this.me(o); const c = this.lang(); this.put('obj', o ? `${t ? `<div class="t">${esc(c === 'en' ? t.en : t.gu)}</div>` : ''}<div class="o">${esc(c === 'en' ? o.en : o.gu)}</div>${c === 'both' ? `<div class="e">${esc(o.en)}</div>` : ''}${n ? `<div class="n">${n}</div>` : ''}` : ''); }
   hint(k, o) { if (o) o = { gu: cut(o.gu), en: cut(o.en) }; if (!o) { if (!this.prompt.hidden) this.prompt.hidden = true; return; } this.put('prompt', `<kbd>${k}</kbd>${esc(this.lang() === 'en' ? o.en : o.gu)}${this.lang() === 'both' && !coarse ? ' · ' + esc(o.en) : ''}`); this.prompt.hidden = false; }
-  big(a, b, bad, t = 3.6) { this.toast.hidden = true; void this.toast.offsetWidth; this.toast.className = 'sh' + (bad ? ' bad' : ''); this.toast.innerHTML = `<div class="a">${esc(this.lang() === 'en' ? a.en : a.gu)}</div><div class="b">${b || ''}</div>`; this.toast.hidden = false; clearTimeout(this.bt); this.bt = setTimeout(() => this.toast.hidden = true, t * 1000); }
+  big(a, b, bad, t = 3.6) { a = this.me(a); this.toast.hidden = true; void this.toast.offsetWidth; this.toast.className = 'sh' + (bad ? ' bad' : ''); this.toast.innerHTML = `<div class="a">${esc(this.lang() === 'en' ? a.en : a.gu)}</div><div class="b">${b || ''}</div>`; this.toast.hidden = false; clearTimeout(this.bt); this.bt = setTimeout(() => this.toast.hidden = true, t * 1000); }
   close() { this.sheet?.remove(); this.sheet = null; this.bk = null; const f = this.onClose; this.onClose = null; f?.(); }
   // a centred panel over the game; lock hides the close button until the task is finished
   card({ title, sub, body = '', close, cls = '', lock }) { const s = this.raw(`<div class="card ${cls}" role="dialog"><header><h3>${typeof title === 'string' ? esc(title) : this.t(title, '')}</h3>${lock ? '' : '<button class="x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'}</header>${sub ? `<div class="sub">${sub}</div>` : ''}${body}</div>`, close || (() => this.G.play())); s.locked = lock; const x = s.querySelector('.x'); if (x) x.onclick = () => this.close(); s.onclick = e => { if (e.target === s && !lock) this.close(); }; return s; }

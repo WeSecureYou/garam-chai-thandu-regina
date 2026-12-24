@@ -310,5 +310,5 @@ export class Life {
   buyUnit(k) { const u = this.s.gpu, S = SITES[u.site]; if (u[k] >= S.cap[k]) { this.G.hud.note({ gu: 'અહીં હવે જગ્યા નથી', en: 'No more room at this site' }, 'bad'); return; } if (this.spend(UNITS[k].cost, UNITS[k])) { u[k]++; this.msg('compute'); this.G.persist(); } }
   setSite(k) { const u = this.s.gpu; if (this.spend(SITES[k].cost, SITES[k])) { u.site = k; this.G.hud.note({ gu: `સર્વર હવે ${SITES[k].gu}માં`, en: `Servers moved to ${SITES[k].en.toLowerCase()}` }, 'ok'); } }
   launch() { const u = this.s.gpu; if (u.p < 100) return; u.live = 1; u.users = 60; this.G.hud.big({ gu: 'ચાGPT લોન્ચ!', en: 'ChaiGPT is live!' }, this.G.hud.t({ gu: 'હવે આખું સસ્કેચવન પૂછશે: ચા કેવી રીતે બનાવવી?', en: 'All of Saskatchewan can now ask how to make chai.' }, ' · ')); this.G.sfx('mission_pass'); this.G.persist(); }
-  headline() { return NEWS[this.s.news % NEWS.length]; }
+  headline() { const L = NEWS.filter(l => this.G.lines.ok(l)); return L[this.s.news % L.length]; }
 }

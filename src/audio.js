@@ -1739,6 +1739,17 @@ export class GameAudio {
   }
   hush() { this._sayId = (this._sayId || 0) + 1; this._sayEnd = 0; try { this._saySrc?.stop(); } catch (_) {} this._saySrc = null; try { globalThis.speechSynthesis?.cancel(); } catch (_) {} }
 
+  // Reads a line nobody has recorded, for answers made up on the spot. Returns roughly how long it takes, or 0 without a fitting voice.
+  tts(text, { pitch = 1, rate = 1, volume = 1, female } = {}) {
+    try {
+      const syn = globalThis.speechSynthesis, V = syn?.getVoices?.() || [], at = l => V.filter(v => String(v.lang).toLowerCase().replace('_', '-').startsWith(l)); if (!syn) return 0;
+      const guj = /[\u0a80-\u0aff]/.test(text), gu = guj && at('gu')[0], v = gu || (guj ? at('hi') : [...at('en-in'), ...at('en')]).sort((a, b) => /google|premium|enhanced/i.test(b.name) - /google|premium|enhanced/i.test(a.name))[0]; if (!v) return 0;
+      // Hindi voices read Gujarati well once the letters are Devanagari; the two scripts line up one to one
+      let say = GameAudio.spoken(text).slice(0, 400); if (guj && !gu) say = say.replace(/[\u0a80-\u0aff]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x180));
+      this.hush(); const id = this._sayId, u = new SpeechSynthesisUtterance(say), len = 1 + say.length * .078 / rate; u.voice = v; u.lang = v.lang; u.pitch = clamp(pitch * (female ? 1.08 : .74), .1, 2); u.rate = clamp(rate, .6, 1.5); u.volume = clamp(volume, 0, 1);
+      this._sayEnd = performance.now() + len * 1000 + 400; u.onend = u.onerror = () => { if (this._sayId === id) this._sayEnd = 0; }; this._speechUtter = u; syn.speak(u); return len;
+    } catch (_) { return 0; }
+  }
   speak(text, opts = {}) {
     const o = opts && typeof opts === 'object' ? opts : {};
     const onend = typeof o.onend === 'function' ? o.onend : null;

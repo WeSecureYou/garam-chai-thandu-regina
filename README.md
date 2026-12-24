@@ -53,6 +53,7 @@ High uses 1024² normal maps baked from the Poly Haven scans with [FSRCNN ×2](h
 
 - Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL)
 - Voices are AI-generated with [svara-tts-v1](https://huggingface.co/kenpath/svara-tts-v1) (Apache-2.0); the scripts are in `tools/voice`
+- Live conversations run on [Groq](https://groq.com) (gpt-oss-120b, then Qwen) through `api/talk.js`. Set `GROQ_API_KEY` on the server to use your own; without it people fall back to the written talks. What you type to a character is sent to Groq to get an answer
 - [three.js](https://threejs.org), [PeerJS](https://peerjs.com), Baloo Bhai 2, Hind Vadodara and Rasa fonts (OFL)
 
 An original parody, not affiliated with any company, brand or public body shown in it. Names and logos belong to their owners. Prices, fees and job listings are invented.
