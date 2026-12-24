@@ -93,6 +93,11 @@ def _add_ao_dirt_emit(nt, nodes, links, color_socket, dirt_strength=0.45, dirt_h
     return tex_coord, geom
 
 
+def deep(c):
+    """Palette colours are written as seen on screen; the bake wants linear."""
+    return tuple(v ** 1.9 for v in c)
+
+
 def make_wood(name, col_a, col_b, scale=10.0, dirt=0.45):
     """Procedural wood grain with edge wear and ground dirt."""
     mat = bpy.data.materials.new(name)
@@ -123,6 +128,7 @@ def make_wood(name, col_a, col_b, scale=10.0, dirt=0.45):
 
 def make_chipped_paint(name, paint_col, under_col=(0.24, 0.14, 0.08), chip_amt=0.24, tier="paint", dirt=0.42):
     """Painted wood/metal with chipped edges and surface flaking."""
+    paint_col = deep(paint_col)
     mat = bpy.data.materials.new(name)
     TIER_MAP[name] = tier
     nt, nodes, links = _clear_nodes(mat)
@@ -149,7 +155,7 @@ def make_chipped_paint(name, paint_col, under_col=(0.24, 0.14, 0.08), chip_amt=0
     # Combine Pointiness + Noise for edge chipping
     math_edge = nodes.new("ShaderNodeMath")
     math_edge.operation = "ADD"
-    links.new(geom.outputs["Pointiness"], math_edge.inputs[0])
+    math_edge.inputs[0].default_value = 0.5  # pointiness marks every box corner, so noise alone does the flaking
 
     mul_n = nodes.new("ShaderNodeMath")
     mul_n.operation = "MULTIPLY"
@@ -158,9 +164,9 @@ def make_chipped_paint(name, paint_col, under_col=(0.24, 0.14, 0.08), chip_amt=0
     links.new(mul_n.outputs["Value"], math_edge.inputs[1])
 
     ramp = nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].position = max(0.35, 0.82 - chip_amt)
+    ramp.color_ramp.elements[0].position = 0.99 - chip_amt
     ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
-    ramp.color_ramp.elements[1].position = min(0.98, 0.88 - chip_amt)
+    ramp.color_ramp.elements[1].position = 1.02 - chip_amt
     ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
     links.new(math_edge.outputs["Value"], ramp.inputs["Fac"])
 
@@ -221,6 +227,7 @@ def make_rust_metal(name, base_col=(0.54, 0.56, 0.58), rust_col=(0.34, 0.14, 0.0
 
 def make_cloth(name, col_a, col_b=None, striped=False, stripe_scale=5.0, dirt=0.22):
     """Faded woven cloth, striped awning, or patterned saree fabric."""
+    col_a, col_b = deep(col_a), deep(col_b) if col_b else None
     mat = bpy.data.materials.new(name)
     TIER_MAP[name] = "matte"
     nt, nodes, links = _clear_nodes(mat)
@@ -261,7 +268,7 @@ def make_cloth(name, col_a, col_b=None, striped=False, stripe_scale=5.0, dirt=0.
     # Subtle dusty sun-fade modulation
     fade_mix = nodes.new("ShaderNodeMix")
     fade_mix.data_type = "RGBA"
-    fade_mix.inputs[0].default_value = 0.14
+    fade_mix.inputs[0].default_value = 0.06
     fade_mix.inputs[7].default_value = (0.85, 0.80, 0.74, 1.0)
     links.new(base_sock, fade_mix.inputs[6])
 
@@ -271,6 +278,7 @@ def make_cloth(name, col_a, col_b=None, striped=False, stripe_scale=5.0, dirt=0.
 
 def make_plastic(name, col, tier="paint", dirt=0.35):
     """Worn moulded plastic or painted fibreglass."""
+    col = deep(col)
     mat = bpy.data.materials.new(name)
     TIER_MAP[name] = tier
     nt, nodes, links = _clear_nodes(mat)
@@ -319,10 +327,10 @@ def make_glass(name="bake_glass"):
     return mat
 
 
-def make_glow(name, col=(1.0, 0.68, 0.25)):
+def make_glow(name, col=(1.0, 0.68, 0.25), tier="glow"):
     """Warm paper lantern or bulb glow material."""
     mat = bpy.data.materials.new(name)
-    TIER_MAP[name] = "glow"
+    TIER_MAP[name] = tier
     nt, nodes, links = _clear_nodes(mat)
 
     tc = nodes.new("ShaderNodeTexCoord")
@@ -340,7 +348,7 @@ def make_glow(name, col=(1.0, 0.68, 0.25)):
     return mat
 
 
-def make_export_materials(atlas_img):
+def make_export_materials(atlas_img, sign_img):
     """Create the 5 shared PBR glTF export materials referencing the ONE baked atlas."""
     specs = {
         "matte": ("kit_matte", 0.88, 0.00, 1.0, False),
@@ -348,6 +356,8 @@ def make_export_materials(atlas_img):
         "metal": ("kit_metal", 0.30, 0.68, 1.0, False),
         "glass": ("kit_glass", 0.10, 0.15, 0.40, True),
         "glow": ("glow", 0.45, 0.00, 1.0, False),
+        "soft": ("glow_soft", 0.60, 0.00, 1.0, False),
+        "sign": ("kit_sign", 0.55, 0.00, 1.0, False),
     }
     out = {}
     for key, (mname, rough, metal, alpha, blend) in specs.items():
@@ -366,10 +376,10 @@ def make_export_materials(atlas_img):
             mat.blend_method = "BLEND"
 
         tex = nt.nodes.new("ShaderNodeTexImage")
-        tex.image = atlas_img
+        tex.image = sign_img if key == "sign" else atlas_img
         nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
 
-        if key == "glow":
+        if key in ("glow", "soft", "sign"):
             nt.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
             bsdf.inputs["Emission Strength"].default_value = 1.0
 

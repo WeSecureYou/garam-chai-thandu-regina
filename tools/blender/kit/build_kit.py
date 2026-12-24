@@ -50,8 +50,11 @@ from kit.props_street import (
     build_wall_pipes,
     build_scaffold,
     build_lantern,
-    build_bulb_string,
-    build_bunting,
+    build_lantern_o,
+    build_lantern_y,
+    build_cable,
+    build_bulb,
+    build_flags,
     build_flower_pots,
     build_elec_box,
 )
@@ -61,11 +64,15 @@ def clear_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
+SIGN = [None]
+
+
 def build_palette():
     """Create procedural weathered materials and HarfBuzz decal images."""
     TIER_MAP.clear()
     menu_img = build_menu_image()
     stall_img = build_stall_signs_image()
+    SIGN[0] = stall_img
     elec_img = build_elec_stickers_image()
 
     return {
@@ -131,12 +138,21 @@ def build_palette():
         "snack_brown": make_cloth("m_snack_brown", (0.58, 0.32, 0.12), (0.44, 0.22, 0.08), dirt=0.0),
 
         "decal_menu": make_decal("m_decal_menu", menu_img, tier="paint", dirt=0.18),
-        "decal_stall": make_decal("m_decal_stall", stall_img, tier="paint", dirt=0.10),
+        "decal_stall": make_decal("m_decal_stall", stall_img, tier="sign", dirt=0.10),
         "decal_elec": make_decal("m_decal_elec", elec_img, tier="paint", dirt=0.35),
 
         "glass": make_glass("m_glass"),
         "glow_warm": make_glow("m_glow_warm", (1.0, 0.78, 0.36)),
-        "glow_lantern": make_glow("m_glow_lantern", (0.98, 0.38, 0.12)),
+        "glow_red": make_glow("m_glow_red", (0.85, 0.05, 0.03), tier="soft"),
+        "glow_orange": make_glow("m_glow_orange", (0.98, 0.34, 0.02), tier="soft"),
+        "glow_yellow": make_glow("m_glow_yellow", (1.0, 0.72, 0.05), tier="soft"),
+
+        "cream": make_cloth("m_cream", (0.90, 0.84, 0.68), (0.84, 0.77, 0.60), dirt=0.12),
+        "jalebi": make_plastic("m_jalebi", (0.98, 0.42, 0.02), tier="paint", dirt=0.0),
+        "khaman": make_cloth("m_khaman", (0.99, 0.80, 0.10), (0.95, 0.72, 0.06), dirt=0.0),
+        "fafda": make_cloth("m_fafda", (0.90, 0.66, 0.24), (0.80, 0.52, 0.14), dirt=0.0),
+        "chai": make_plastic("m_chai", (0.62, 0.36, 0.17), tier="paint", dirt=0.0),
+        "chutney": make_plastic("m_chutney", (0.22, 0.44, 0.05), tier="paint", dirt=0.0),
     }
 
 
@@ -164,9 +180,10 @@ def atlas_rects():
         rects[name] = (i / 6.0, 368.0 / 2048.0, (i + 1) / 6.0, 752.0 / 2048.0)
 
     # Row 4 (368px -> v in [0 .. 368/2048]): 5 props
-    row4 = ["gas_cylinders", "sat_dish", "lantern", "bulb_string", "bunting"]
-    for i, name in enumerate(row4):
+    for i, name in enumerate(["gas_cylinders", "sat_dish"]):
         rects[name] = (i * 0.20, 0.0, (i + 1) * 0.20, 368.0 / 2048.0)
+    for i, name in enumerate(["lantern", "lantern_o", "lantern_y", "cable", "bulb", "flags"]):
+        rects[name] = (0.40 + i * 0.10, 0.0, 0.40 + (i + 1) * 0.10, 368.0 / 2048.0)
 
     return rects
 
@@ -194,8 +211,11 @@ BUILDERS = {
     "wall_pipes": build_wall_pipes,
     "scaffold": build_scaffold,
     "lantern": build_lantern,
-    "bulb_string": build_bulb_string,
-    "bunting": build_bunting,
+    "lantern_o": build_lantern_o,
+    "lantern_y": build_lantern_y,
+    "cable": build_cable,
+    "bulb": build_bulb,
+    "flags": build_flags,
     "flower_pots": build_flower_pots,
     "elec_box": build_elec_box,
 }
@@ -240,6 +260,14 @@ def remap_to_export_materials(objs, export_mats, collapse_glass=False):
     """Replace procedural bake materials with shared export PBR materials using TIER_MAP."""
     for obj in objs:
         mesh = obj.data
+        # Name boards keep their own sharp picture: their UVs come from UV_DECAL
+        if "UV_DECAL" in mesh.uv_layers:
+            signs = {i for i, m in enumerate(mesh.materials) if m and TIER_MAP.get(m.name) == "sign"}
+            src, dst = mesh.uv_layers["UV_DECAL"].data, mesh.uv_layers["UVMap"].data
+            for poly in mesh.polygons:
+                if poly.material_index in signs:
+                    for li in poly.loop_indices:
+                        dst[li].uv = src[li].uv
         # Remove UV_DECAL so only UVMap remains
         if "UV_DECAL" in mesh.uv_layers:
             mesh.uv_layers.remove(mesh.uv_layers["UV_DECAL"])
@@ -336,7 +364,11 @@ def main():
         t_hi = tri_count(hi)
         # Keep small props above ~100 tris in lo so silhouettes hold
         ratio = max(0.14, min(0.22, 140.0 / max(t_hi, 1))) if t_hi < 950 else 0.15
-        lo = make_lo_copy(hi, target_ratio=ratio)
+        if hi.name in ("food_cart", "tea_stall", "veg_stand", "cloth_stall", "handcart"):
+            ratio = 0.25
+        if hi.name in ("bulb", "lantern", "lantern_o", "lantern_y"):
+            ratio = 0.3
+        lo = make_lo_copy(hi, target_ratio=ratio, held=hi.name in ("food_cart", "tea_stall", "veg_stand", "cloth_stall", "handcart"))
         t_lo = tri_count(lo)
         total_hi += t_hi
         total_lo += t_lo
@@ -349,7 +381,7 @@ def main():
         o.location = (0.0, 0.0, 0.0)
 
     # Export full kit.glb (2048 atlas, hi + lo)
-    export_mats_hi = make_export_materials(atlas_2048)
+    export_mats_hi = make_export_materials(atlas_2048, SIGN[0])
     remap_to_export_materials(hi_objs, export_mats_hi, collapse_glass=False)
     remap_to_export_materials(lo_objs, export_mats_hi, collapse_glass=True)
 
@@ -362,7 +394,7 @@ def main():
     atlas_1024.scale(1024, 1024)
     for key, mat in export_mats_hi.items():
         for n in mat.node_tree.nodes:
-            if n.type == "TEX_IMAGE":
+            if n.type == "TEX_IMAGE" and key != "sign":
                 n.image = atlas_1024
 
     kit_s_glb = os.path.join(out_dir, "kit_s.glb")

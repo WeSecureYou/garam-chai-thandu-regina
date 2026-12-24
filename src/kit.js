@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { LEAN, leanGeo, leanTex } from './lean.js';
 import { hash, sampleEdge, pip, TILE } from './world.js';
 
+const unpack = g => { for (const k of ['position', 'normal', 'uv']) { const a = g.attributes[k]; if (!a || a.array instanceof Float32Array) continue; const n = a.itemSize, f = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) for (let j = 0; j < n; j++) f[i * n + j] = a.getComponent(i, j); g.setAttribute(k, new THREE.BufferAttribute(f, n)); } };
 const CELL = 40, HI_R = 28, LO_R = LEAN ? 60 : 140, TRI_MAX = LEAN ? 25000 : 350000;
 const CAPS = {
   food_cart: [16, 48], tea_stall: [16, 48], veg_stand: [16, 48], cloth_stall: [16, 48], handcart: [12, 40],
@@ -12,8 +13,10 @@ const CAPS = {
   gas_cylinders: [20, 64], sacks: [20, 64], flower_pots: [20, 64], elec_box: [20, 80],
   awning_striped: [24, 96], awning_tarp: [24, 96], wall_ac: [36, 160], balcony: [28, 120],
   clothes_line: [24, 96], sat_dish: [32, 140], wall_pipes: [28, 120], water_tank: [24, 120],
-  scaffold: [16, 48], lantern: [40, 140], bulb_string: [20, 72], bunting: [20, 72],
+  scaffold: [16, 48], lantern: [90, 240], lantern_o: [90, 240], lantern_y: [90, 240],
+  cable: [700, 900], bulb: [320, 500], flags: [260, 420],
 };
+const VENDOR_AT = ['food_cart', 'tea_stall', 'veg_stand', 'cloth_stall', 'handcart'], VENDORS = LEAN ? 1 : 3;
 const M4 = new THREE.Matrix4(), ID4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
 const STALL_IDS = ['food_cart', 'tea_stall', 'veg_stand', 'cloth_stall', 'handcart', 'food_cart', 'veg_stand', 'cloth_stall'];
 const ACC_IDS = ['menu_board', 'stools_table', 'crate_stack', 'sacks', 'gas_cylinders', 'rubbish_bin', 'flower_pots', 'box_pile'];
@@ -30,6 +33,7 @@ export class Kit {
     this.lights = [];
     this.models = {};
     this.glowMats = [];
+    this.vendors = new Map();
     this.checkedTiles = new Set();
     this.t = 0;
     this.dirty = false;
@@ -97,6 +101,7 @@ export class Kit {
       return e.c <= 3 && Math.abs(x0 - 203.7) < 14 && Math.abs(x1 - 203.7) < 14 && Math.max(z0, z1) > -312 && Math.min(z0, z1) < -88;
     };
     const q = {};
+    const roofAt = (x, z) => M.blds.find(b => Math.hypot(b.x - x, b.z - z) < b.r + 2 && pip(x, z, b.p))?.h || 0;
 
     // 1. MANGAL BAZAAR: 11th Ave (x -90..300) and Hamilton St (z -310..-90)
     for (const e of M.edges) {
@@ -158,23 +163,36 @@ export class Kit {
           const nx = -q.dz, nz = q.dx;
           const wL = G.walls.ray(q.x, q.z, -nx, -nz, 17);
           const wR = G.walls.ray(q.x, q.z, nx, nz, 17);
-          if (wL < 15.5 && wR < 15.5) {
+          const hL = wL < 15.5 ? roofAt(q.x - nx * (wL + 0.4), q.z - nz * (wL + 0.4)) : 0;
+          const hR = wR < 15.5 ? roofAt(q.x + nx * (wR + 0.4), q.z + nz * (wR + 0.4)) : 0;
+          if (Math.min(hL, hR) >= 5.2) {
             const span = wL + wR;
             const cx = q.x + nx * (wR - wL) * 0.5, cz = q.z + nz * (wR - wL) * 0.5;
-            const hBase = 6.2 + hash(e.id, os, 6) * 2.1; // 6.2..8.3 m
+            const hBase = Math.min(6.2 + hash(e.id, os, 6) * 2.1, Math.min(hL, hR) - 0.25); // tied below both roofs
             const ry = Math.atan2(-nz, nx); // rotates local +X to (nx, nz)
-            const kind = hash(os, e.id, 7) < 0.52 ? 'bunting' : 'bulb_string';
-            this.addPlace(kind, cx, hBase, cz, ry, span / 4.0, 1.0, 1.0, false, null);
-            // Hang lanterns & emit warm street glow lights along the catenary sag
-            const lCount = kind === 'bunting' ? 2 : 3;
+            const flags = hash(os, e.id, 7) < 0.52, sag = Math.min(0.85, 0.2 + span * 0.022);
+            const yAt = t => hBase - 4 * sag * t * (1 - t);
+            const at = (t, y, id, turn = ry, len = 1, pitch = 0) => { const off = (t - 0.5) * span; this.addPlace(id, cx + nx * off, y, cz + nz * off, turn, len).rz = pitch; };
+            const pieces = Math.max(6, Math.round(span));
+            for (let k = 0; k < pieces; k++) {
+              const t0 = k / pieces, t1 = (k + 1) / pieces, run = span / pieces, rise = yAt(t1) - yAt(t0), pitch = Math.atan2(rise, run), len = Math.hypot(run, rise);
+              at(t0, yAt(t0), 'cable', ry, len, pitch);
+              if (flags) at(t0, yAt(t0) - 0.01, 'flags', ry, len, pitch);
+              else if (!LEAN || k % 2) at((t0 + t1) / 2, yAt((t0 + t1) / 2), 'bulb');
+            }
+            // Paper lanterns in groups of three colours, and the warm light they throw on the street
+            const lCount = flags ? 2 : 3;
             for (let k = 0; k < lCount; k++) {
               const t = (k + 1) / (lCount + 1);
               const off = (t - 0.5) * span;
               const lx = cx + nx * off, lz = cz + nz * off;
-              const ly = hBase - Math.sin(t * Math.PI) * 0.43;
-              if (kind === 'bunting' || k === 1) this.addPlace('lantern', lx, ly - 0.04, lz, hash(lx, lz, k) * 6.28);
-              const col = kind === 'bunting' ? [1.0, 0.52, 0.22] : [1.0, 0.78, 0.42];
-              this.lights.push([lx, ly - 0.25, lz, col, 6.2, 8.5, 0, 0, 0]);
+              if (flags || k === 1) for (let i = -1; i <= 1; i++) {
+                const tt = t + i * 0.52 / span, id = ['lantern', 'lantern_o', 'lantern_y'][(i + 1 + k + Math.floor(os)) % 3];
+                at(tt, yAt(tt) - (i ? 0.02 : 0.24) - (flags ? 0.02 : 0), id, hash(lx, lz, i) * 6.28);
+                if (!i) at(tt, yAt(tt), 'cable', ry, 0.24, -Math.PI / 2);
+              }
+              const col = flags ? [1.0, 0.52, 0.22] : [1.0, 0.78, 0.42];
+              this.lights.push([lx, hBase - Math.sin(t * Math.PI) * 0.43 - 0.25, lz, col, 6.2, 8.5, 0, 0, 0]);
             }
           }
         }
@@ -243,13 +261,7 @@ export class Kit {
           const wx = mx + tx * sOff + nx * 0.02, wz = mz + tz * sOff + nz * 0.02;
           const rh = hash(wx, wz, 25 + sl), rh2 = hash(wz, wx, 31 + sl);
 
-          // Awnings above shopfronts/walls at 3.25-3.45 m in Mangal Bazaar
-          if (inBazaar && b.h >= 4.6 && rh < 0.46 && !nearWallProp(wx, 3.35, wz, 3.2)) {
-            const ay = 3.30 + rh2 * 0.15;
-            this.addPlace(rh2 < 0.55 ? 'awning_striped' : 'awning_tarp', wx, ay, wz, ry);
-            wallPlaced.push([wx, ay, wz]);
-            continue;
-          }
+          // No kit awnings: the buildings bring their own over shop windows and doors, and these hung on bare wall
 
           // Balconies on upper storeys (> 3.6 m) where no storefront sign blocks
           if (b.h >= 6.8 && rh < (inBazaar ? 0.62 : 0.35)) {
@@ -314,7 +326,9 @@ export class Kit {
         if (m) return m;
         m = src;
         if (LEAN && m.map) leanTex(m.map);
-        if (key === 'glow' || key.includes('glow')) {
+        if (key.includes('sign')) m.color.multiplyScalar(0.78);
+        if (key.includes('glow') || key.includes('sign')) {
+          m.userData.shine = key.includes('sign') ? 0.55 : key.includes('soft') ? 1.15 : 2.6;
           m.emissive.set('#ffffff');
           m.emissiveMap = m.map;
           m.emissiveIntensity = 0;
@@ -338,7 +352,8 @@ export class Kit {
         let tris = 0;
         node.traverse(c => {
           if (!c.isMesh) return;
-          const g = c.geometry;
+          const g = c.geometry.clone(); // near and far copies can share one: the node matrix must go in once
+          unpack(g);
           if (!c.matrixWorld.equals(ID4)) g.applyMatrix4(c.matrixWorld);
           if (LEAN) leanGeo(g);
           tris += g.index ? g.index.count / 3 : g.attributes.position.count / 3;
@@ -360,6 +375,24 @@ export class Kit {
       this.ready = true;
       this.dirty = true;
     }, undefined, e => console.warn('kit load', e.message));
+  }
+
+  // A seller behind the nearest stalls, on the kerb side, facing over the counter
+  staff(near) {
+    const G = this.G, want = new Set();
+    for (const [d, p] of near) {
+      if (d > 38 || want.size >= VENDORS) break;
+      if (VENDOR_AT.includes(p.id) && hash(p.x, p.z, 61) < 0.8) want.add(p);
+    }
+    for (const [p, v] of this.vendors) if (!want.has(p)) { G.scene.remove(v.group); v.group.rotation.set(0, 0, 0); G.giveChar(v); this.vendors.delete(p); }
+    for (const p of want) {
+      if (this.vendors.has(p)) continue;
+      const v = G.takeChar(null, 300 + Math.floor(hash(p.z, p.x, 62) * 900), l => (l.age || 30) < 55);
+      v.group.position.set(p.x - Math.sin(p.ry) * 0.78, 0, p.z - Math.cos(p.ry) * 0.78);
+      v.group.rotation.set(0, p.ry, 0);
+      G.scene.add(v.group);
+      this.vendors.set(p, v);
+    }
   }
 
   // Filter ground placements lazily once their Props & Clutter tiles are generated
@@ -405,7 +438,8 @@ export class Kit {
     if (G.inside || !this.ready) return;
 
     const night = G.U.night.value;
-    for (const m of this.glowMats) m.emissiveIntensity = night * 2.6;
+    for (const m of this.glowMats) m.emissiveIntensity = night * m.userData.shine;
+    for (const v of this.vendors.values()) v.update(dt, { speed: 0, state: 'idle' });
 
     this.t -= dt;
     if (this.t > 0 && !this.dirty) return;
@@ -427,6 +461,7 @@ export class Kit {
       }
     }
     near.sort((a, b) => a[0] - b[0]);
+    this.staff(near);
 
     const counts = {};
     for (const [id, m] of Object.entries(this.models)) {
@@ -455,7 +490,7 @@ export class Kit {
         tris += m.triLo;
       }
       if (!arr) continue;
-      Q.setFromEuler(E.set(0, p.ry, 0));
+      Q.setFromEuler(E.set(0, p.ry, p.rz || 0, 'YXZ'));
       M4.compose(P.set(p.x, p.y, p.z), Q, S.set(p.sx, p.sy, p.sz));
       for (const im of arr) im.setMatrixAt(idx, M4);
     }
