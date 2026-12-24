@@ -33,6 +33,7 @@ export class Occlusion extends RenderPass {
       dir: { value: new THREE.Vector2() },
       uSunV: { value: this.sunView },
       uSunVis: { value: 1 },
+      uNt: { value: 0 },
       uLamp: { value: this.lamp },
     });
 
@@ -120,14 +121,14 @@ export class Occlusion extends RenderPass {
         gl_FragColor = vec4(s / max(w, 1e-4), 0., 1.);
       }`);
 
-    this.mx = m(`varying vec2 v; uniform sampler2D tC, tA; uniform float uSunVis;
+    this.mx = m(`varying vec2 v; uniform sampler2D tC, tA; uniform float uSunVis, uNt;
       void main(){
         vec4 c = texture2D(tC, v);
         vec2 oc = texture2D(tA, v).rg;
         float ao = oc.r;
         float cs = mix(1., oc.g, .56 * uSunVis);
         float l = dot(c.rgb, vec3(.3, .59, .11));
-        vec3 aoTint = mix(vec3(.11, .15, .23), vec3(1.), ao);
+        vec3 aoTint = mix(mix(vec3(.17, .155, .15), vec3(.11, .15, .23), uNt), vec3(1.), ao);
         float strength = .92 - .36 * smoothstep(1.2, 3.2, l);
         vec3 res = c.rgb * mix(vec3(1.), aoTint, strength) * cs;
         gl_FragColor = vec4(res, c.a);
@@ -170,7 +171,7 @@ export class Occlusion extends RenderPass {
       u.pj.value.set(th * c.aspect, th);
     }
     this.ao.uniforms.uSunVis.value = this.sunVis;
-    this.mx.uniforms.uSunVis.value = this.shade ?? this.sunVis;
+    this.mx.uniforms.uSunVis.value = this.shade ?? this.sunVis; this.mx.uniforms.uNt.value = this.night || 0;
 
     const go = (m, t) => { this.q.material = m; r.setRenderTarget(t); this.q.render(r); };
     go(this.ao, this.a);

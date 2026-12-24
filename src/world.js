@@ -1,6 +1,6 @@
 // Regina from OpenStreetMap: ground, roads, buildings, storefront signs, snow, streamed in tiles.
 import { saskTel } from './sasktel.js';
-import { leanGeo, leanTex } from './lean.js';
+import { LEAN, leanGeo, leanTex } from './lean.js';
 import { SZ, SNOW_GLSL } from './season.js';
 import { buildLandmark } from './landmarks.js';
 import * as THREE from 'three';
@@ -67,13 +67,26 @@ function groundPart(M, c, mat) {
   for (const i of c.nodes) disc(M.nodes[i * 2], M.nodes[i * 2 + 1], M.nr[i] - .3, GL.joint); layer(3); return G;
 }
 class Ground {
-  constructor(M, U, opt, gU) { this.M = M; const { base, sheet, mat } = groundMats(U, opt, gU); this.mat = mat; this.group = new THREE.Group(); this.group.add(base, sheet); const C = this.C = new Map(), at = (x, z, b) => { const k = Math.floor(x / GC) + ',' + Math.floor(z / GC); let c = C.get(k); if (!c) C.set(k, c = { areas: [], rails: [], edges: [], nodes: [], bb: [1e9, 1e9, -1e9, -1e9], g: null }); if (b) { c.bb[0] = Math.min(c.bb[0], b[0]); c.bb[1] = Math.min(c.bb[1], b[1]); c.bb[2] = Math.max(c.bb[2], b[2]); c.bb[3] = Math.max(c.bb[3], b[3]); } return c; }, mid = b => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+  constructor(M, U, opt, gU) { this.M = M; const { base, sheet, mat } = groundMats(U, opt, gU, M); this.mat = mat; this.group = new THREE.Group(); this.group.add(base, sheet); const C = this.C = new Map(), at = (x, z, b) => { const k = Math.floor(x / GC) + ',' + Math.floor(z / GC); let c = C.get(k); if (!c) C.set(k, c = { areas: [], rails: [], edges: [], nodes: [], bb: [1e9, 1e9, -1e9, -1e9], g: null }); if (b) { c.bb[0] = Math.min(c.bb[0], b[0]); c.bb[1] = Math.min(c.bb[1], b[1]); c.bb[2] = Math.max(c.bb[2], b[2]); c.bb[3] = Math.max(c.bb[3], b[3]); } return c; }, mid = b => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
     for (const a of M.areas) { const b = boxOf(a); at(...mid(b), b).areas.push(a); } for (const l of M.rails) for (const r of pieces(l)) { const b = boxOf({ p: r }); at(...mid(b), b).rails.push(r); } for (const e of M.edges) { const b = boxOf(e); at(...mid(b), b).edges.push(e); } M.nr.forEach((r, i) => { if (r) { const x = M.nodes[i * 2], z = M.nodes[i * 2 + 1]; at(x, z, [x - 9, z - 9, x + 9, z + 9]).nodes.push(i); } }); this.list = [...C.values()]; }
   update(x, z, R) { // one new square per call, nearest first; everything within 500 m is there at once
     let best = null, bd = R; for (const c of this.list) { const b = c.bb, d = Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3])); if (c.g) { if (d > R + 500) { this.group.remove(c.g); for (const m of c.g.children) m.geometry.dispose(); c.g = null; } } else if (d < 500) this.put(c); else if (d < bd) { bd = d; best = c; } } if (best) this.put(best); return !!best; }
   put(c) { c.g = groundPart(this.M, c, this.mat); this.group.add(c.g); }
 }
-function groundMats(U, opt, gU) {
+// Where the ground is paved right up to the walls: a small picture of the city, light near shops and towers.
+let TOWN = null;
+export const paved = (x, z) => { if (!TOWN) return false; const { d, w, h, C, x0, z0 } = TOWN, i = Math.floor((x - x0) / C), j = Math.floor((z - z0) / C); return i >= 0 && j >= 0 && i < w && j < h && d[j * w + i] > 118; };
+function townMap(M) {
+  const C = LEAN ? 12 : 6, R = 15, P = M.places.cornwall || { x: 0, z: 0 }, L0 = []; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+  const take = (k, bb, name) => { const mx = (bb[0] + bb[2]) / 2, mz = (bb[1] + bb[3]) / 2, core = Math.abs(mx - P.x) < 720 && Math.abs(mz - P.z) < 620; if (!(k === 2 || k === 4 || core && k > 1) || /Legislat|Rosary|Museum/.test(name || '')) return; L0.push([bb, core ? R + 8 : R]); x0 = Math.min(x0, bb[0]); z0 = Math.min(z0, bb[1]); x1 = Math.max(x1, bb[2]); z1 = Math.max(z1, bb[3]); };
+  for (const b of M.blds) take(b.k, boxOf(b), b.name); for (const k in M.outer.b) for (const raw of M.outer.b[k]) if (raw[0] === 2 || raw[0] === 4) take(raw[0], boxOf({ p: undelta(raw[4]) }));
+  x0 -= 60; z0 -= 60; const w = Math.min(4096, Math.ceil((x1 + 60 - x0) / C)), h = Math.min(4096, Math.ceil((z1 + 60 - z0) / C)), d = new Uint8Array(w * h);
+  for (const [b, r] of L0) for (let j = Math.max(0, Math.floor((b[1] - r - z0) / C)); j <= Math.min(h - 1, (b[3] + r - z0) / C); j++) for (let i = Math.max(0, Math.floor((b[0] - r - x0) / C)); i <= Math.min(w - 1, (b[2] + r - x0) / C); i++) { const x = x0 + (i + .5) * C, z = z0 + (j + .5) * C, q = Math.max(b[0] - x, x - b[2], b[1] - z, z - b[3], 0), v = 255 * Math.max(0, Math.min(1, 1 - (q - r + 7) / 8)); if (v > d[j * w + i]) d[j * w + i] = v; }
+  TOWN = { d, w, h, C, x0, z0 }; const t = new THREE.DataTexture(d, w, h, THREE.RedFormat); t.unpackAlignment = 1; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return { t, box: new THREE.Vector4(x0, z0, 1 / (w * C), 1 / (h * C)) };
+}
+function groundMats(U, opt, gU, M) {
+  const town = townMap(M);
   const noise = noiseTex(); noise.anisotropy = opt?.view > 600 ? Math.min(8, opt?.aniso || 4) : 2;
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
   const inject = base => sh => {
@@ -81,7 +94,7 @@ function groundMats(U, opt, gU) {
     Object.assign(sh.uniforms, {
       tN: { value: noise },
       uSnow: U.snow, uSno: SZ.sno, uGA: SZ.gA, uGB: SZ.gB, uLit: SZ.lit,
-      uWet: U.wet,
+      uWet: U.wet, uPool: U.pool, tTown: { value: town.t }, uTown: { value: town.box },
       uTime: U.time || { value: 0 },
       uSun: U.sunDir || { value: new THREE.Vector3(0, 1, 0) },
       uNight: U.night,
@@ -99,7 +112,7 @@ ${base ? 'vec4 v1=vec4(-1.);vec4 v2=vec4(0.);' : 'varying vec4 v1,v2;'}
 varying vec2 vW;
 uniform sampler2D tN;
 #define SOAK(x) mix(x,1.,uSoak)
-float uSoak;
+float uSoak,gWl,gTw,gTP,gTF,gTR; uniform float uPool; uniform sampler2D tTown; uniform vec4 uTown;
 uniform float uSnow,uWet,uTime,uNight,uQual,uSno,uLit;
 uniform vec3 uGA,uGB;
 ${SNOW_GLSL}
@@ -151,6 +164,8 @@ vec2 pudRip(vec2 p,float t,float hi){
         gFar=smoothstep(38.,175.,gDCam);
         float blendFade=1.-smoothstep(.74,.92,gFar);
         float hi=uQual; uSoak=smoothstep(.62,.92,uWet)*.88;
+        gWl=max(uWet,uPool*smoothstep(.525,.60,n1.g*.62+n1.b*.24+n2.r*.14));
+        float tw=(l<-.5||l==5.)?smoothstep(.44,.56,texture2D(tTown,(vW-uTown.xy)*uTown.zw).r+(n2.g-.5)*.08)*(1.-smoothstep(0.,.35,uSno)):0.;
         vec2 warp=(n1.rg-.5)*.62;
         gSnow=1.; gWet=0.; gPud=0.; gIce=0.; gPaint=0.; gMetal=0.;
         // Macro prairie snow drift gradient (alias-free 0.35m finite difference, only 2 extra taps on snowy areas)
@@ -196,6 +211,7 @@ vec2 pudRip(vec2 p,float t,float hi){
         // Whatever the season left on the ground: grass, straw or fallen leaves
         float sm=snowAt(clamp(big*.85+(n3.g-.5)*.35+.06,0.,1.),uSno), verge=0.;
         vec3 gc=vec3(.1); vec2 gcN=vec2(0.);
+        gTw=0.; gTP=0.; gTF=0.; gTR=.8;
         if(uSno<.999&&(l<1.5||l==5.)){
           vec2 gU=vW/2.6+warp*.3;
           vec3 gd=scD(gU,10); gcN=sN(gU,10);
@@ -213,6 +229,16 @@ vec2 pudRip(vec2 p,float t,float hi){
             gcN=mix(gcN,sN(vW/1.7+warp*.2,11),lm*.8);
           }
           gcN*=1.-gFar*.82;
+          if(tw>.001){ // shop streets are paved from the kerb to the wall: clay pavers on some blocks, big slabs on others
+            vec2 bk=floor(vW/132.+.37); float st=step(.46,h21g(bk+7.)); vec3 pv; vec2 pN; float jl;
+            if(st>.5){ vec2 pU=vW/1.45; vec3 pd=scD(pU,5); pN=sN(pU,5)*.7; pv=mix(vec3(.225,.112,.082),vec3(.30,.165,.118),n2.g*.7+n3.r*.3)*mix(pd,vec3(1.),.25+gFar*.5); jl=0.; }
+            else { vec2 pU=vW/2.6+warp*.1; vec3 pd=scD(pU,4); pN=sN(pU,4)*.6; vec2 sl=abs(fract(vW/1.2)-.5); jl=max(bnd(.5-sl.x,0.,.010),bnd(.5-sl.y,0.,.010))*(1.-gFar*.5); pv=mix(vec3(.205,.19,.17),vec3(.315,.295,.262),n2.g)*(.90+.2*h21g(floor(vW/1.2)))*mix(pd,vec3(1.),gFar*.5)*(1.-jl*.45); }
+            pv*=.84+.30*n1.r; // old stains and foot traffic
+            float w2=gWl*SOAK(smoothstep(.38,.66,n2.r*.7+n1.b*.3)), p2=gWl*smoothstep(.60,.675,n1.r*.52+n2.g*.42+n3.g*.06);
+            pv*=mix(1.,.55,max(w2*.6,p2*.9)); gc=mix(gc,pv,tw);
+            gcN=mix(gcN,pN*(1.-gFar*.8)*mix(1.,.35,w2)*mix(1.,.06,p2)+pudRip(vW,uTime,hi)*p2*(1.-gFar),tw);
+            gTw=tw; gTR=mix(mix(.80,.36,w2),.045,p2); gTP=p2*tw; gTF=w2*tw;
+          }
         }
         vec3 c=snowCol; gR=snowR; gN=snN+driftN*1.65;
         if(l==0.){
@@ -288,9 +314,9 @@ vec2 pudRip(vec2 p,float t,float hi){
             baseR=mix(.84,.72,aggH);
             // Where walkways meet untouched snow, let the wind break up the straight tile boundary.
             float bank = w > 0. ? 1. - smoothstep(.025, .58, w*.5-abs(u) + (n3.r-.5)*.26) : 0.;
-            cover=mix(smoothstep(.35,.62,big+.07)*.88, 1., bank)*sm; verge=bank;
-            float p2=uWet*smoothstep(.61-uSoak*.12,.685-uSoak*.09,n1.r*.52+n2.g*.42+n3.g*.06)*(1.-smoothstep(.05,.30,cover));
-            float w2=uWet*(1.-smoothstep(.15,.72,cover))*SOAK(smoothstep(.38,.68,n2.r*.7+n1.b*.3));
+            bank=mix(bank,1.-smoothstep(.28,.30+pixelFootprint,w*.5-abs(u)),w>0.?gTw:0.); cover=mix(smoothstep(.35,.62,big+.07)*.88, 1., bank)*sm; verge=bank;
+            float p2=gWl*smoothstep(.61-uSoak*.12,.685-uSoak*.09,n1.r*.52+n2.g*.42+n3.g*.06)*(1.-smoothstep(.05,.30,cover));
+            float w2=gWl*(1.-smoothstep(.15,.72,cover))*SOAK(smoothstep(.38,.68,n2.r*.7+n1.b*.3));
             gPud=p2; gWet=w2;
             float wetAgg=(1.-smoothstep(.18,.72,aggH))*w2;
             asp*=mix(1.,.56,max(w2*.55,p2*.88));
@@ -312,7 +338,7 @@ vec2 pudRip(vec2 p,float t,float hi){
             asp=vec3(.23,.14,.11)*mix(bd,vec3(1.),gFar*.5);
             baseR=mix(.86,.68,clamp(dot(bd,vec3(.333))-.5,0.,1.));
             cover=smoothstep(.50,.76,big)*.58*sm;
-            float bw=uWet*(1.-smoothstep(.1,.65,cover))*SOAK(smoothstep(.38,.68,n2.g));
+            float bw=gWl*(1.-smoothstep(.1,.65,cover))*SOAK(smoothstep(.38,.68,n2.g));
             gWet=bw;
             asp*=mix(1.,.58,bw*.65);
             baseR=mix(baseR,.22,bw*.72);
@@ -330,8 +356,8 @@ vec2 pudRip(vec2 p,float t,float hi){
               aN=mix(aN,ROT1T*sN(aUv2,2),aMix);
             }
             aggH=clamp((dot(ad,vec3(.333))-.78)*1.85,0.,1.);
-            asp=mix(vec3(.048,.050,.055),vec3(.105,.108,.114),n2.b*.65+n1.r*.35)*mix(ad,vec3(1.),gFar*.52);
-            aN*=.62*(1.-gFar*.82);
+            asp=mix(vec3(.040,.040,.042),vec3(.088,.086,.085),n2.b*.65+n1.r*.35)*mix(ad,vec3(1.),.42+gFar*.35);
+            aN*=.40*(1.-gFar*.82);
             baseR=mix(.88,.76,aggH);
             if(l==2.){
               // Parking lot: stall lines, oil/tire lane wear, puddles + ripples
@@ -340,8 +366,8 @@ vec2 pudRip(vec2 p,float t,float hi){
               float pLine=bnd(q.x,0.,.055)*step(5.5,abs(q.y-8.5))*.62;
               gPaint=pLine;
               asp=mix(asp,vec3(.76,.75,.72),pLine);
-              float p2=uWet*smoothstep(.60-uSoak*.12,.675-uSoak*.09,n1.r*.52+n2.g*.42+n3.g*.06)*(1.-smoothstep(.05,.30,cover));
-              float w2=uWet*(1.-smoothstep(.15,.72,cover))*SOAK(smoothstep(.38,.66,n2.r*.7+n1.b*.3));
+              float p2=gWl*smoothstep(.60-uSoak*.12,.675-uSoak*.09,n1.r*.52+n2.g*.42+n3.g*.06)*(1.-smoothstep(.05,.30,cover));
+              float w2=gWl*(1.-smoothstep(.15,.72,cover))*SOAK(smoothstep(.38,.66,n2.r*.7+n1.b*.3));
               gPud=p2; gWet=w2;
               float wetAgg=(1.-smoothstep(.22,.72,aggH))*w2;
               float darkAmt=max(w2*.56,p2*.95);
@@ -358,8 +384,8 @@ vec2 pudRip(vec2 p,float t,float hi){
               cover*=(1.-tr*.58)*sm;
               asp*=mix(1.,.74,tr*.5);
               baseR=mix(baseR,.64,tr*.4);
-              gWet=uWet*(1.-smoothstep(.1,.65,cover))*SOAK(smoothstep(.34,.66,n2.r*.7+n1.b*.3+tr*.12));
-              gPud=uWet*smoothstep(.595-uSoak*.12,.67-uSoak*.09,n1.r*.52+n2.g*.42+n3.g*.06+tr*.08)*(1.-smoothstep(.05,.30,cover));
+              gWet=gWl*(1.-smoothstep(.1,.65,cover))*SOAK(smoothstep(.34,.66,n2.r*.7+n1.b*.3+tr*.12));
+              gPud=gWl*smoothstep(.595-uSoak*.12,.67-uSoak*.09,n1.r*.52+n2.g*.42+n3.g*.06+tr*.08)*(1.-smoothstep(.05,.30,cover));
               asp*=mix(1.,.42,max(gWet*.68,gPud)); baseR=mix(baseR,mix(.42,.14,(1.-smoothstep(.16,.76,aggH))*gWet),gWet); baseR=mix(baseR,.045,gPud);
               aN=aN*mix(1.,.38,gWet)*mix(1.,.05,gPud)+pudRip(vW,uTime,hi)*max(gPud,gWet*.35)*(1.-gFar);
             }
@@ -425,8 +451,8 @@ vec2 pudRip(vec2 p,float t,float hi){
               aN*=mix(1.,.55,paint);
               // Wet film (aggregate valleys hold water first) + deep puddles in wheel ruts
               float wetField=SOAK(smoothstep(.32,.66,n2.r*.68+n1.b*.32+tr*.10));
-              gWet=uWet*(1.-smoothstep(.08,.62,cover))*wetField;
-              gPud=uWet*smoothstep(.595-uSoak*.12,.67-uSoak*.09,n1.r*.47+n2.g*.47+n3.g*.06+rutBias*.16)*(1.-smoothstep(.05,.30,cover));
+              gWet=gWl*(1.-smoothstep(.08,.62,cover))*wetField;
+              gPud=gWl*smoothstep(.595-uSoak*.12,.67-uSoak*.09,n1.r*.47+n2.g*.47+n3.g*.06+rutBias*.16)*(1.-smoothstep(.05,.30,cover));
               float wetAgg=(1.-smoothstep(.16,.76,aggH))*gWet;
               float darkAmt=max(gWet*.68,gPud);
               // Porous asphalt darkens deeply when wet; thermoplastic road paint stays readable
@@ -464,12 +490,14 @@ vec2 pudRip(vec2 p,float t,float hi){
           if(verge>0.&&uSno<.999){
             // a cut lawn edge, uneven by a few blades, with bare soil along the slab
             float ve=verge+(n3.g-.5)*.03+(gcN.x+gcN.y)*.035, vw=.05+pixelFootprint*.5, vs=smoothstep(.5-vw,.5+vw,ve), vg=vs*(1.-sm);
-            c*=1.-.42*(1.-smoothstep(0.,.10+vw,abs(ve-.5)))*(1.-sm);
-            c=mix(c,gc,vg); gN=mix(gN,gcN,vg); gR=mix(gR,.95,vg); gWet*=1.-vg; gPud*=1.-vg;
+            if(gTw>.5){ ve=verge>.5?1.:0.; vs=ve; vg=ve*(1.-sm); }
+            c*=1.-mix(.42,.0,gTw)*(1.-smoothstep(0.,.10+vw,abs(ve-.5)))*(1.-sm);
+            c=mix(c,gc,vg); gN=mix(gN,gcN,vg); gR=mix(gR,mix(.95,gTR,gTw),vg); gWet=mix(gWet,gTF,vg); gPud=mix(gPud,gTP,vg);
           }
           if((l==7.||l==8.)&&uSno<.999){ // the concrete kerb along the road, with the dark joint of the gutter
             float k=w*.5-abs(u), kf=pixelFootprint*.6+.012, kb=(1.-smoothstep(.17-kf,.17+kf,k))*(1.-sm), gj=(1.-smoothstep(.02,.05+kf,abs(k-.20)))*(1.-sm)*min(1.,.05/kf);
-            c=mix(c,vec3(.34,.33,.31)*(.82+.36*n3.g)*mix(1.,.6,gWet),kb); c*=1.-.5*gj; gPaint*=1.-kb; gPud*=1.-kb;
+            float ky=l==8.&&min(s-abs(v2.y),v2.w-s-abs(v2.z))<15.?smoothstep(.30,.42,n3.g*.5+n2.r*.5):0.; // no stopping near a corner: worn yellow paint
+            c=mix(c,mix(vec3(.34,.33,.31),vec3(.60,.40,.055),ky*.88)*(.82+.36*n3.g)*mix(1.,.6,gWet),kb); c*=1.-.5*gj; gPaint*=1.-kb; gPud*=1.-kb;
           }
           if(uLit>.01&&(l==5.||l==7.||l==10.)){ // leaves blown along the kerb
             vec3 ld=scD(vW/1.5+warp*.3,11);
@@ -478,10 +506,10 @@ vec2 pudRip(vec2 p,float t,float hi){
             c=mix(c,vec3(.225,.118,.036)*clamp(ld,vec3(.2),vec3(3.2)),lm*(1.-gFar*.6)); gR=mix(gR,.9,lm);
           }
         }
-        if(l<1.5&&uSno<.999){ c=mix(gc,c,sm); gR=mix(.96,gR,sm); gN=mix(gcN*.9,gN,sm); gSnow=sm; }
+        if(l<1.5&&uSno<.999){ c=mix(gc,c,sm); gR=mix(mix(.96,gTR,gTw),gR,sm); gN=mix(gcN*.9,gN,sm); gSnow=sm; gPud=gTP*(1.-sm); gWet=gTF*(1.-sm); }
         diffuseColor.rgb=c;`)
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
-        gl_FragColor.a = 1. - clamp(max(gWet * .5, gPud) * (1. - gPaint * .3) + gIce * .90, 0., 1.);`)
+        gl_FragColor.a = 1. - clamp(max(gWet * mix(.24, .5, smoothstep(.1, .5, uWet)), gPud) * (1. - gPaint * .3) + gIce * .90, 0., 1.);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gMetal;')
       .replace('#include <normal_fragment_maps>', `{
@@ -590,8 +618,8 @@ vec2 pudRip(vec2 p,float t,float hi){
           }
         }`);
   };
-  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v6';
-  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v6';
+  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v7';
+  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v7';
   const base = new THREE.Mesh(new THREE.PlaneGeometry(36000, 36000).rotateX(-Math.PI / 2), bm); base.position.y = -.03; base.receiveShadow = true; base.renderOrder = 4.9;
   // The land is painted after everything that stands on it, so no work goes into ground hidden behind buildings, cars and
   // trees. Its layers are stacked in order without writing depth; this last invisible sheet gives them all one depth.

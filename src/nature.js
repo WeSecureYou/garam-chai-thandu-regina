@@ -116,16 +116,16 @@ export async function loadNature() {
             // sunlight that comes through the leaves when the sun is behind the tree
             .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
- { float bk = pow(max(0., dot(normalize(vViewPosition), -directionalLights[0].direction)), 2.5), wr = max(0., .45 - dot(normal, directionalLights[0].direction)) * .5; reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * vec3(1.05, 1.12, .45) * (bk * .42 + wr * .10); }
+ { float bk = pow(max(0., dot(normalize(vViewPosition), -directionalLights[0].direction)), 2.5), wr = max(0., .45 - dot(normal, directionalLights[0].direction)) * .5; reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * vec3(1.05, 1.12, .45) * (bk * .13 + wr * .06); }
 #endif`);
         }
         s.fragmentShader = s.fragmentShader
           // leaves have no mirror edge: without this the rounded crown reflects the sky like a pale haze
           .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90 = 0.; material.specularColorBlended *= .25;')
           .replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;')
-          .replace('#include <alphatest_fragment>', 'diffuseColor.a*=1.+min(1.2,.10*length(fwidth(vMapUv*vec2(512.)))); diffuseColor.a=min(1.,diffuseColor.a);\n#include <alphatest_fragment>');
+          .replace('#include <alphatest_fragment>', (vc ? 'diffuseColor.a*=smoothstep(.16,.46,abs(dot(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),normalize(vViewPosition))));' : '') + 'diffuseColor.a*=1.+min(1.2,.10*length(fwidth(vMapUv*vec2(512.)))); diffuseColor.a=min(1.,diffuseColor.a);\n#include <alphatest_fragment>');
       };
-      m.customProgramCacheKey = () => 'card2' + cut + (leafy ? 'l' : '') + (vc ? 'v' : '');
+      m.customProgramCacheKey = () => 'card3' + cut + (leafy ? 'l' : '') + (vc ? 'v' : '');
       return m;
     };
     const bark = mkTex((() => { const c = cv(512, 512); c.getContext('2d').drawImage(bk, 0, 0); return c; })(), true);
@@ -358,7 +358,7 @@ function spruce(far) {
 // The leaves of the crown: clumps around the branch ends, lit as one soft round shape and darker towards the inside.
 function crown(tips, far, r) {
   const P = [], N = [], U = [], I = [], C = [], mid = new V(), box = new THREE.Box3(); for (const [b] of tips) box.expandByPoint(b); box.getCenter(mid); const half = box.getSize(new V()).multiplyScalar(.5).addScalar(1), n = new V(), d = new V(), a = new V(), b2 = new V();
-  for (const [b] of tips) for (let i = 0, m = far ? 1 : 3; i < m; i++) {
+  for (const [b] of tips) for (let i = 0, m = far ? 1 : 4; i < m; i++) {
     const w = (far ? 1.75 : 1.12) * (.8 + r() * .5), c = b.clone().add(new V((r() - .5) * .9, (r() - .35) * .8, (r() - .5) * .9)); n.set(r() - .5, (r() - .5) * .9, r() - .5).normalize(); a.crossVectors(n, new V(0, 1, .01)).normalize(); b2.crossVectors(a, n).normalize(); const k0 = P.length / 3, t = r() * 6.28, cs = Math.cos(t), sn = Math.sin(t);
     for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       const u = (x * cs - y * sn) * w, v = (x * sn + y * cs) * w, p = c.clone().addScaledVector(a, u).addScaledVector(b2, v); P.push(p.x, p.y, p.z); d.copy(p).sub(mid).divide(half); const q = Math.min(1, d.length()); d.normalize(); d.y += .55; d.normalize(); N.push(d.x, d.y, d.z); U.push((x + 1) / 2, (y + 1) / 2); const l = .42 + .54 * q + .16 * Math.max(-.6, (p.y - mid.y) / half.y); C.push(l, l, l * .94);

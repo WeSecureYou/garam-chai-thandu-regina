@@ -5,7 +5,7 @@ import { onTrack, inVenue } from './track.js';
 import { SZ, SEASONS, onSeason, bareCaps } from './season.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hash, sampleEdge, TILE, pip } from './world.js';
+import { hash, sampleEdge, TILE, pip, paved } from './world.js';
 import { getNatureExtra } from './nature.js';
 import { parkedShapes, PAINT } from './parked.js';
 import { signalMap, kerbDist } from './actors.js';
@@ -59,6 +59,12 @@ const merge = list => {
 // Shared material helper
 const vMat = (rough = .85, metal = 0, extra = {}) => bareCaps(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal, ...extra }));
 
+// every second panel of a parasol, with its little valance
+function cloth(X, odd) {
+  const P = [], N = 8, R = 1.32, at = (i, r, y) => [X + Math.cos(i / N * 6.2832) * r, y, Math.sin(i / N * 6.2832) * r], tri = (a, b, c) => P.push(...a, ...b, ...c, ...a, ...c, ...b);
+  for (let i = odd; i < N; i += 2) { const t = [X, 2.72, 0], a = at(i, R, 2.24), b = at(i + 1, R, 2.24), c = at(i, R, 2.06), d = at(i + 1, R, 2.06); tri(t, b, a); tri(a, b, d); tri(a, d, c); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return normGeo(g, odd ? '#ffffff' : '#efe8d8');
+}
 // ----- Low-poly procedural asset library (muted, realistic Saskatchewan winter palette)
 function buildAssets() {
   const snow = '#eef3fa', wood = '#6a5643', woodD = '#4f3e30', iron = '#33383e', galv = '#9aa2a9', dark = '#2b2e33';
@@ -138,6 +144,13 @@ function buildAssets() {
       cy(.03, .05, .45, .14, 1.12, .08, '#4f3f30', 5, .25, -.4),
       cy(.03, .05, .42, -.12, 1.1, -.08, '#4f3f30', 5, -.2, .45),
     ]),
+    // a pavement cafe: two tables under parasols, wooden chairs; the coloured cloth is its own mesh so every place has its own
+    cafe: merge([-1.25, 1.25].flatMap(X => [cy(.36, .36, .035, X, .74, 0, '#7a5a3c', 14), cy(.03, .03, 2.5, X, 1.25, 0, '#e9e4d8', 6), cy(.24, .26, .06, X, .03, 0, '#3a3d40', 10),
+      ...[0, 2.1, 4.2].flatMap(a => { const x = X + Math.sin(a) * .74, z = Math.cos(a) * .74, r = a, p = (dx, dz) => [x + dx * Math.cos(r) + dz * Math.sin(r), z - dx * Math.sin(r) + dz * Math.cos(r)], b = (w, h, d, dx, y, dz, c) => { const [px, pz] = p(dx, dz); return bx(w, h, d, px, y, pz, c, 0, r); };
+        return [b(.40, .035, .40, 0, .45, 0, '#8a6644'), b(.40, .09, .03, 0, .82, .19, '#8a6644'), b(.40, .07, .03, 0, .66, .19, '#8a6644'), ...[-1, 1].flatMap(q => [b(.035, .45, .035, q * .17, .225, -.17, '#5d4430'), b(.035, .88, .035, q * .17, .44, .18, '#5d4430')])]; }),
+      cloth(X, 0)])),
+    parasol: merge([-1.25, 1.25].map(X => cloth(X, 1))),
+    tub: merge([bx(1.5, .52, .56, 0, .26, 0, '#6b4a30'), bx(1.56, .05, .62, 0, .50, 0, '#7d5a3c'), bx(1.38, .04, .46, 0, .52, 0, '#2b2018'), ...[-.5, 0, .5].map(x => bx(.03, .5, .585, x, .26, 0, '#4d3522'))]),
     bikeRack: merge([
       cy(.025, .025, .85, -.38, .425, 0, galv, 6),
       cy(.025, .025, .85, .38, .425, 0, galv, 6),
@@ -340,7 +353,7 @@ export class Clutter {
     const vmLot = vMat(.62, .35);
 
     const cap = this.tier === 2 ? 1.0 : this.tier === 1 ? .62 : .16;
-    const lowSkip = this.tier === 0 ? new Set(['dumpster', 'aBoard', 'planter', 'wheelie', 'shed', 'hoop', 'cart', 'trailer', 'fence', 'hedge', 'bikeRack', 'barricade', 'newsbox', 'mailbox', 'elecBox', 'manhole', 'flag']) : null;
+    const lowSkip = this.tier === 0 ? new Set(['cafe', 'parasol', 'tub', 'dumpster', 'aBoard', 'planter', 'wheelie', 'shed', 'hoop', 'cart', 'trailer', 'fence', 'hedge', 'bikeRack', 'barricade', 'newsbox', 'mailbox', 'elecBox', 'manhole', 'flag']) : null;
     const mk = (geo, mat, max, sh = false, key = '') => {
       const m = new THREE.InstancedMesh(geo, mat, lowSkip?.has(key) ? 0 : Math.max(4, Math.round(max * cap)));
       m.count = 0; m.frustumCulled = false; m.castShadow = sh; m.receiveShadow = !sh;
@@ -359,6 +372,7 @@ export class Clutter {
       streetSign: mk(A.streetSign, vmMetal, 110, false, 'streetSign'),
       aBoard: mk(A.aBoard, vm, 65, false, 'aBoard'),
       planter: mk(A.planter, vm, 85, false, 'planter'),
+      cafe: mk(A.cafe, vm, 70, this.tier >= 1, 'cafe'), parasol: mk(A.parasol, vMat(1, 0), 70, this.tier >= 1, 'parasol'), tub: mk(A.tub, vm, 160, this.tier >= 1, 'tub'),
       bikeRack: mk(A.bikeRack, vmMetal, 55, false, 'bikeRack'),
       barricade: mk(A.barricade, vm, 45, false, 'barricade'),
       flag: mk(A.flag, vm, 90, false, 'flag'),
@@ -374,6 +388,7 @@ export class Clutter {
       prairieFence: mk(A.prairieFence, vm, 240, false, 'prairieFence'),
     };
 
+    onSeason(({ snowy }) => { this.meshes.cafe.visible = this.meshes.parasol.visible = !snowy; });
     const cars = parkedShapes(), snowMat = new THREE.MeshStandardMaterial({ color: '#eef3fa', roughness: .9 });
     // Each kind has two meshes: `car_` for the few close to the camera and `far_` for the rest (see showCars)
     const NC = this.tier === 2 ? 100 : this.tier === 1 ? 62 : 32, one = (geo, mat, n, sh) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.castShadow = sh; m.receiveShadow = !sh; if (mat === vmCar) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); this.group.add(m); return m; };
@@ -733,6 +748,14 @@ export class Clutter {
           const nx = -q.dz * sd, nz = q.dx * sd;
           // Keep walking line (w/2 + 0.6 to +2.6) clear! Place on curb verge (~w/2 + 0.42) or building edge (~w/2 + 2.9..3.3)
           let id = null, o = 0, rad = .35;
+          if (e.c <= 3 && !(e.c === 3 && !e.main) && i % 3 === 0) { // shop streets: a terrace here, planters there
+            const ox = q.x + nx * (e.w / 2 + 4.3), oz = q.z + nz * (e.w / 2 + 4.3), t = hash(e.id * 7.7 + sd, i, 61), ry = Math.atan2(-nx, -nz);
+            if (t < .46 && paved(ox, oz)) {
+              if (t < .20 && okClear(ox, oz, 1.45, e)) { push('cafe', ox, oz, ry); push('parasol', ox, oz, ry, 1, 0, ['#a8322d', '#2f6b4f', '#c9772b', '#2f5f86', '#d8b23c', '#7f3550'][Math.floor(t * 991) % 6]); for (const u of [-1.25, 1.25]) G.props?.post?.(ox + q.dx * u, oz + q.dz * u, .55); continue; }
+              const tx = q.x + nx * (e.w / 2 + 3.15), tz = q.z + nz * (e.w / 2 + 3.15);
+              if (t >= .20 && okClear(tx, tz, .7, e)) { push('tub', tx, tz, ry); for (const u of [-.42, 0, .42]) { push(t < .36 ? 'shrub' : 'flower', tx + q.dx * u, tz + q.dz * u, u * 7 + t * 9, t < .36 ? .44 : .8, .46, t < .36 ? null : ['#e0553f', '#f0b429', '#d86a9c', '#f3efe4'][Math.floor(t * 377) % 4]); } G.props?.post?.(tx, tz, .55); continue; }
+            }
+          }
           if (e.c <= 1 && i % 5 === 1 && h < .55) { id = 'meter'; o = .46; rad = .14; }
           else if (e.c <= 2 && h > .968) { id = 'aBoard'; o = 3.05; rad = .38; }
           else if (e.c <= 2 && h > .950) { id = 'planter'; o = 3.15; rad = .62; }
@@ -901,6 +924,7 @@ export class Clutter {
         }
         if (inLot) continue;
         const s = .82 + h * 1.15;
+        if (paved(X, Z)) continue;
         push('grass', X, Z, h * 40, s);
         if (this.tier >= 1 && h < .42) push('grass', X + .85, Z - .55, h * 19, s * .78);
         if (this.tier >= 2 && h < .24) push('grass', X - .7, Z + .95, h * 31, s * .68);
@@ -958,7 +982,7 @@ export class Clutter {
     order.sort((a, b) => a[0] - b[0]);
 
     // On low tier, skip minor micro-props so clutter costs ~10 draw calls while keeping big silhouettes
-    const lowSkip = this.tier === 0 ? new Set(['aBoard', 'barricade', 'bikeRack', 'newsbox', 'mailbox', 'hoop', 'cart', 'flag', 'manhole', 'meter', 'planter', 'rock', 'wheelie', 'elecBox']) : null;
+    const lowSkip = this.tier === 0 ? new Set(['cafe', 'parasol', 'tub', 'aBoard', 'barricade', 'bikeRack', 'newsbox', 'mailbox', 'hoop', 'cart', 'flag', 'manhole', 'meter', 'planter', 'rock', 'wheelie', 'elecBox']) : null;
 
     for (const [, i, j] of order) {
       const tk = (cx + i) + ',' + (cz + j);

@@ -42,7 +42,7 @@ export class Neon {
           else if(q.x>.5){ float n=q.x-1.+t/7.+q.y, a=floor(n), f=fract(n), i=mod(a,6.); // six ads, one wiped over the other
             if(f>.94&&u.x<(f-.94)/.06)i=mod(i+1.,6.); vec2 p=vec2((mod(i,3.)+u.x*.992+.004)/3.,1.-(1228.+410.*(floor(i/3.)+1.-u.y*.985-.007))/2048.); o=vec4(texture2D(m,p).rgb,1.); o.rgb*=mix(.55,1.9,k);
             vec2 g=fract(u*vec2(240.,144.))-.5; float far=smoothstep(26.,9.,z); o.rgb*=mix(1.,1.5*smoothstep(.62,.2,length(g)),far); vec2 e=min(u,1.-u); if(min(e.x*1.66,e.y)<.012)o.rgb=vec3(.015); }
-          else { o=texture2D(m,u); float bad=step(.86,fract(q.y*37.)), fl=1.-bad*step(.55,sin(t*31.)*sin(t*7.3+q.y*50.))*.8; o.rgb*=on*mix(.8,2.5,k)*fl/max(o.a,.3); if(o.a<.02)discard; }
+          else { o=texture2D(m,u); float bad=step(.86,fract(q.y*37.)), fl=1.-bad*step(.55,sin(t*31.)*sin(t*7.3+q.y*50.))*.8; o.rgb*=on*mix(.8,2.5,k)*fl/max(o.a,.3); if(o.a<.02)discard; float gy=dot(o.rgb,vec3(.3,.59,.11)); o.rgb=mix(vec3(gy)*.7+o.rgb*.3,o.rgb,k); o.a*=mix(smoothstep(.45,.95,o.a),1.,k); } // by day only the unlit tubes show
           float h=exp(-z*z*fd*fd); gl_FragColor=abs(q.x)>.5?vec4(mix(fc,o.rgb,h),1.):vec4(o.rgb,o.a*h);
           #include <colorspace_fragment>
         }` }));
