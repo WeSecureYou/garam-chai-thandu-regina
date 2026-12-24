@@ -7,7 +7,7 @@ const rng = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 let tex = null;
 let extraTex = null;
 
-const img = u => fetch(import.meta.env.BASE_URL + 'scan/' + u).then(r => r.blob()).then(createImageBitmap);
+const img = u => fetch(import.meta.env.BASE_URL + 'scan/' + u + __SCAN__).then(r => r.blob()).then(createImageBitmap);
 const mkTex = (c, w, srgb = true) => {
   const t = new THREE.CanvasTexture(c);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;

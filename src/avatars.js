@@ -55,7 +55,7 @@ const avatarCache = new Map(); // id -> Promise<{ scene, meta }>
 
 function loadManifest() {
   if (!manifestP) {
-    manifestP = fetch(BASE + 'manifest.json')
+    manifestP = fetch(BASE + 'manifest.json' + __PEOPLE__)
       .then((r) => { if (!r.ok) throw new Error('manifest ' + r.status); return r.json(); })
       .catch((e) => { manifestP = null; throw e; });
   }
@@ -65,7 +65,7 @@ function loadManifest() {
 function loadAnims() {
   if (!animsP) {
     animsP = new Promise((resolve, reject) => {
-      loader.load(BASE + 'anims.glb', (gltf) => {
+      loader.load(BASE + 'anims.glb' + __PEOPLE__, (gltf) => {
         const clips = {};
         for (const c of gltf.animations) clips[c.name] = c;
         const meta = gltf.parser?.json?.asset?.extras?.anims || {};
@@ -82,7 +82,7 @@ function loadAvatar(id) {
     p = Promise.all([loadManifest(), loadAnims()]).then(([mf, anims]) => new Promise((resolve, reject) => {
       const meta = mf.avatars.find((a) => a.id === id);
       if (!meta) return reject(new Error('Unknown avatar ' + id));
-      loader.load(BASE + meta.file, (gltf) => {
+      loader.load(BASE + meta.file + __PEOPLE__, (gltf) => {
         leanModel(gltf.scene);
         // Tune materials once on the cached prototype (no uncanny plastic shine)
         gltf.scene.traverse((o) => {
