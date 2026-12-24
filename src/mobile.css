@@ -18,7 +18,7 @@ body.touch .over{padding:calc(12px + var(--st)) calc(12px + var(--sr)) calc(12px
 body.touch .card{max-height:100%}
 body.touch #full .back{top:auto;bottom:calc(20px + var(--sb));left:50%;transform:translateX(-50%);padding:14px 34px 11px;font-size:18px;box-shadow:0 8px 26px rgba(5,12,20,.45)}
 body.touch #full .h{top:calc(14px + var(--st))}
-body.touch #ring{top:calc(12px + var(--st))}
+body.touch #ring,body.touch #oncall{top:calc(12px + var(--st))}
 body.touch #prompt{top:auto;bottom:calc(196px + var(--sb));padding:11px 20px 9px;border-radius:18px;font-size:16px}
 body.touch.t-car #prompt{bottom:calc(238px + var(--sb))}
 /* on its side */

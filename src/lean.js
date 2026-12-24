@@ -3,9 +3,12 @@ export const LEAN = matchMedia('(pointer:coarse)').matches || new URLSearchParam
 export const leanTex = t => { if (!LEAN || !t) return t; const c = t.image; t.onUpdate = () => { t.onUpdate = null; if (c instanceof HTMLCanvasElement) c.width = c.height = 1; else if (t.image?.data) t.image.data = null; }; return t; };
 const drop = function () { this.array = new this.array.constructor(0); };
 export const leanGeo = g => { if (!LEAN || !g || g.userData.lean) return g; g.userData.lean = 1; g.computeBoundingSphere(); g.computeBoundingBox(); for (const k in g.attributes) g.attributes[k].onUpload?.(drop); g.index?.onUpload(drop); return g; };
+// Models carry bump and shine pictures that phones never use: they are skipped before they are unpacked (4 to 16 MB each).
+export const leanLoad = l => { if (LEAN) l.register(p => ({ name: 'lean', beforeRoot() { for (const m of p.json.materials || []) { const b = m.pbrMetallicRoughness; delete m.normalTexture; delete m.occlusionTexture; if (b?.metallicRoughnessTexture) { delete b.metallicRoughnessTexture; b.roughnessFactor = .78; } } return null; } })); return l; };
+export const CAP = { model: 512 };
 // Loaded models on phones: colour only, at a size that fits a phone screen. Bumps and shine maps are left out and the
 // unpacked pictures (4 MB each) are let go of at once.
-export const leanModel = (scene, max = 512) => {
+export const leanModel = (scene, max = CAP.model) => {
   if (!LEAN) return scene; const done = new Set();
   scene.traverse(o => { for (const m of [].concat(o.material || [])) {
     if (done.has(m)) continue; done.add(m);

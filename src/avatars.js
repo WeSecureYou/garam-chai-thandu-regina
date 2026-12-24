@@ -3,9 +3,10 @@
 // blends idle/walk/run phase-locked by speed, poses seated/game states via bone overlays,
 // adds smooth winter accessories (beanie, turban, scarf, chai cup), and handles LOD + throttling.
 import { now, onSeason, SZ } from './season.js';
+import { LITE } from './power.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { LEAN, leanModel } from './lean.js';
+import { LEAN, leanModel, leanLoad } from './lean.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -16,7 +17,11 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 /* ----------------------------------------------------------- caching */
-const loader = new GLTFLoader();
+// phones and tablets unpack one or two people at a time, not a whole crowd at once
+const SLOTS = LITE ? 1 : LEAN ? 2 : 99, line = []; let busy = 0;
+const next = () => { while (busy < SLOTS && line.length) { busy++; line.shift()().finally(() => { busy--; next(); }); } };
+const turn = f => new Promise((ok, no) => { line.push(() => f().then(ok, no)); next(); });
+const loader = leanLoad(new GLTFLoader());
 // Dark hair and wool should not mirror the sky; add warm skin SSS wrap and winter cloth rim sheen.
 const matte = function (sh) {
   const D = this.userData.dyes; if (D) { sh.uniforms.dyeTop = { value: D[0] }; sh.uniforms.dyeLeg = { value: D[1] }; sh.vertexShader = 'attribute float dyeZone; varying float vZone;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = dyeZone;'); sh.fragmentShader = 'uniform vec4 dyeTop; uniform vec4 dyeLeg; varying float vZone;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
@@ -79,7 +84,7 @@ function loadAnims() {
 function loadAvatar(id) {
   let p = avatarCache.get(id);
   if (!p) {
-    p = Promise.all([loadManifest(), loadAnims()]).then(([mf, anims]) => new Promise((resolve, reject) => {
+    p = Promise.all([loadManifest(), loadAnims()]).then(([mf, anims]) => turn(() => new Promise((resolve, reject) => {
       const meta = mf.avatars.find((a) => a.id === id);
       if (!meta) return reject(new Error('Unknown avatar ' + id));
       loader.load(BASE + meta.file + __PEOPLE__, (gltf) => {
@@ -109,7 +114,7 @@ function loadAvatar(id) {
         });
         resolve({ scene: gltf.scene, meta, anims });
       }, undefined, (e) => { avatarCache.delete(id); reject(e); });
-    }));
+    })));
     avatarCache.set(id, p);
   }
   return p;
@@ -147,6 +152,8 @@ const PED_POOLS = {
   f_mid_light:   ['f_coat', 'f_hetal', 'f_champa', 'f_blue', 'f_tee'],
   f_old:         ['f_champa', 'f_auntie', 'f_coat'],
 };
+// a device short of memory keeps a handful of people and dresses them in different colours
+const FEW = new Set(LITE > 1 ? ['m_denim', 'm_office', 'f_auntie', 'f_coat'] : ['m_denim', 'm_office', 'm_kurta', 'm_elder', 'm_hoodie', 'f_auntie', 'f_coat', 'f_blue']);
 const NODYE = new Set(['m_police', 'm_kurta', 'f_party', 'm_tee', 'm_shirt', 'f_tee', 'm_knit']); // patterned, white or open clothes keep their own colours
 const THIN = new Set(['m_tee', 'f_tee', 'f_party', 'm_shirt']); // nobody goes out like this in the snow
 
@@ -173,6 +180,7 @@ export function pickAvatarId(look, seed = 1) {
     pool = age >= 54 ? PED_POOLS.m_old : age < 32 ? (brown ? PED_POOLS.m_young_brown : PED_POOLS.m_young_light) : (brown ? PED_POOLS.m_mid_brown : PED_POOLS.m_mid_light);
   }
   const h = hashSeed(look, seed); if (SZ.sno.value > .3) pool = pool.filter((q) => !THIN.has(q));
+  if (LITE) { const few = pool.filter(q => FEW.has(q)); pool = few.length ? few : [g === 'f' ? 'f_coat' : 'm_office']; }
   return pool[h % pool.length];
 }
 

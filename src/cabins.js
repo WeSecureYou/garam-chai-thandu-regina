@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { LEAN, leanModel } from './lean.js';
+import { LEAN, leanModel, leanLoad } from './lean.js';
 
 // file, instrument style, how much of the brown leather's colour to keep (nothing = as made), how much higher the eye sits
 const CABIN = {
@@ -17,7 +17,7 @@ export const AMBIENT_PRESETS = [
 ];
 export const cabinOf = car => CABIN[car.v.real?.name === 'oldsedan' ? 'oldsedan' : car.id] || null;
 
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), got = new Map();
+const loader = leanLoad(new GLTFLoader()).setMeshoptDecoder(MeshoptDecoder), got = new Map();
 // The game keeps the last few cabins in memory; a cabin is a few hundred kilobytes.
 export function cabin(name) {
   let e = got.get(name); if (e) return e;

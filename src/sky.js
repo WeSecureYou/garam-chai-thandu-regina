@@ -93,7 +93,7 @@ for (const w of Object.values(WEATHER)) for (const k of KEYS) w[k] ??= 0;
 const C = h => new THREE.Color(h);
 
 // Rain comes in spells on some days of the warm seasons, not as a random slide on the weather wheel.
-const SPELLS = { spring: [.32, ['rain', 'rain', 'storm']], summer: [.3, ['storm', 'storm', 'rain']], fall: [.35, ['drizzle', 'drizzle', 'rain']] };
+const SPELLS = { spring: [.6, ['rain', 'rain', 'storm']], summer: [.5, ['storm', 'storm', 'rain']], fall: [.6, ['drizzle', 'drizzle', 'rain']] };
 
 export class Sky {
   constructor(scene, renderer, U, q, startHour = 10.2) {
@@ -410,8 +410,8 @@ export class Sky {
 
   set(kind, snap) {
     this.kind = kind;
-    // a wet spell lasts one to three game hours (a game hour is a real minute)
-    this.next = WEATHER[kind].rain ? 60 + Math.random() * 120 : 200 + Math.random() * 260;
+    // a wet spell lasts two to four game hours (a game hour is a real minute)
+    this.next = WEATHER[kind].rain ? 110 + Math.random() * 150 : 200 + Math.random() * 260;
     if (snap) { Object.assign(this.w, WEATHER[kind]); this.w.temp = this.tempOf(kind); this.damp = this.w.rain; this.envT = 0; }
   }
 
@@ -452,12 +452,13 @@ export class Sky {
 
   update(dt, focus, cam, freeze = false) {
     if (!freeze) this.time = (this.time + dt / 60) % 24;
+    const led = this.led && performance.now() - this.led < 15000; // a friend's game decides the weather for the room
     this.next -= dt;
     if (this.time < this.lastTime - 12) this.plan?.();
     this.lastTime = this.time;
     const sp = this.spell;
-    if (sp && !this.forced && this.time >= sp.at) { this.spell = null; this.set(sp.kind); }
-    if (this.next < 0) {
+    if (sp && !led && !this.forced && this.time >= sp.at) { this.spell = null; this.set(sp.kind); }
+    if (this.next < 0 && !led) {
       const wet = SPELLS[this.season];
       const o = SEASONS[this.season].wx.filter(k => k !== this.kind && !(wet && WEATHER[k].rain));
       this.set(o[Math.floor(Math.random() * o.length)]);

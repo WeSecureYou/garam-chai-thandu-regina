@@ -301,7 +301,7 @@ export function facadeArrays(aniso) {
   const grab = c => c.getImageData(0, 0, OS, OS).data;
   LAYERS.forEach((paint, k) => {
     const [c, h, m] = paint(OS);
-    const cd = grab(c), hd = grab(h), md = grab(m), o = k * OS * OS * 4;
+    const cd = grab(c), hd = grab(h), md = grab(m), o = k * OS * OS * 4; for (const q of [c, h, m]) q.canvas.width = q.canvas.height = 1;
     for (let y = 0; y < OS; y++) for (let x = 0; x < OS; x++) { const d = ((OS - 1 - y) * OS + x) * 4 + o, i = (y * OS + x) * 4; A[d] = cd[i]; A[d + 1] = cd[i + 1]; A[d + 2] = cd[i + 2]; A[d + 3] = md[i + 2];
       const l = hd[(y * OS + (x + OS - 1) % OS) * 4], r = hd[(y * OS + (x + 1) % OS) * 4], u = hd[(((y + OS - 1) % OS) * OS + x) * 4], b = hd[(((y + 1) % OS) * OS + x) * 4];
       M[d] = md[i]; M[d + 1] = md[i + 1]; M[d + 2] = Math.max(0, Math.min(255, 128 + (l - r) * .6)); M[d + 3] = Math.max(1, Math.min(255, 128 + (b - u) * .6)); }

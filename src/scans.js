@@ -7,7 +7,10 @@ const N = 12;
 const SRGB = [[166, 165, 167], [104, 104, 100], [91, 89, 85], [121, 116, 119], [106, 99, 88], [106, 83, 75], [141, 133, 111], [183, 182, 175], [87, 86, 82], [89, 88, 81], [97, 103, 70], [114, 87, 48]];
 const lin = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
 export const MEAN = SRGB.map(c => new THREE.Vector3(...c.map(lin)));
-async function grab(url, width, height = width) {
+// a device short of memory unpacks the pictures one after another
+let last = Promise.resolve();
+const grab = (...a) => { if (!LITE) return unpack(...a); const p = last.then(() => unpack(...a)); last = p.catch(() => {}); return p; };
+async function unpack(url, width, height = width) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(url);
   const bitmap = await createImageBitmap(await response.blob(), {
@@ -19,7 +22,7 @@ async function grab(url, width, height = width) {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(bitmap, 0, 0);
   bitmap.close();
-  return ctx.getImageData(0, 0, width, height).data;
+  const data = ctx.getImageData(0, 0, width, height).data; canvas.width = canvas.height = 1; return data;
 }
 
 const base = import.meta.env.BASE_URL + 'scan/';

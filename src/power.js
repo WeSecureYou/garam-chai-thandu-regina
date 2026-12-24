@@ -1,5 +1,5 @@
 // What this device can take: which graphics chip it has, the settings for each quality level, and what to do after a crash.
-import { LEAN } from './lean.js';
+import { LEAN, CAP } from './lean.js';
 
 const DESK = {
   low: { px: 1.5, shadow: 1024, range: 42, flakes: 1600, view: 480, traffic: 13, parked: 5, peds: 9, near: 85, props: .55, bloom: false, dancers: 6, samples: 0, ssr: 0, rays: 0, ssrSteps: 0, raySteps: 0 },
@@ -17,9 +17,11 @@ const LKEY = 'gctrLite', keep = o => { try { localStorage[LKEY] = JSON.stringify
 const tablet = LEAN && Math.min(screen.width, screen.height) > 600, floor = tablet ? 1 : 0;
 export let fell = ''; // what went wrong last time, for the owner's numbers page
 { const o = held(); if (o.open && Date.now() - o.open < 18e4) { fell = 'page killed while opening'; keep({ n: Math.min(3, Math.max(floor, o.n || 0) + 1), t: Date.now(), bad: (o.bad || 0) + 1 }); } else if (o.why) { fell = o.why; keep({ ...o, why: '' }); } }
-export const LITE = LEAN ? Math.max(floor, held().n || 0) : Math.max(0, (held().n || 0) - 1); // a computer gets a second chance first
-export const SPARE = [{ px: LEAN ? 1.6 : 99, tex: 0 }, { px: 1.05, tex: 512 }, { px: .75, tex: 384 }, { px: .5, tex: 256 }][LITE];
-if (LITE) for (const k in QUAL) { const q = QUAL[k], m = [0, 1, .75, .55][LITE]; if (LITE > 1 || k === 'low') Object.assign(q, { ...DESK.low, px: Math.min(q.px, 1.5), shadow: [0, 1024, 512, 256][LITE], range: [0, 38, 32, 26][LITE], view: Math.round(400 * m), traffic: Math.round(10 * m), peds: Math.round(8 * m), parked: 3, flakes: 900, props: .4, dancers: 4 }); }
+const ask = +new URLSearchParams(location.search).get('lite'); // ?lite=1 to 3 asks for a lighter game by hand
+export const LITE = ask >= 1 && ask <= 3 ? Math.floor(ask) : LEAN ? Math.max(floor, held().n || 0) : Math.max(0, (held().n || 0) - 1); // a computer gets a second chance first
+export const SPARE = [{ px: LEAN ? 1.6 : 99, tex: 0 }, { px: 1.05, tex: 512 }, { px: .75, tex: 512 }, { px: .5, tex: 512 }][LITE];
+if (LITE) CAP.model = [0, 384, 256, 256][LITE];
+if (LITE) for (const k in QUAL) { const q = QUAL[k], m = [0, 1, .75, .55][LITE]; if (LITE > 1 || k === 'low') Object.assign(q, { ...DESK.low, px: Math.min(q.px, 1.5), shadow: [0, 1024, 512, 256][LITE], range: [0, 38, 32, 26][LITE], view: [0, 400, 240, 200][LITE], traffic: Math.round(9 * m), peds: Math.round(7 * m), parked: 3, flakes: 900, props: .4, dancers: 4 }); }
 // called when loading starts, and again once the game has been on screen for a while
 export const opening = on => { const o = held(); keep({ n: o.n || 0, t: o.t || Date.now(), bad: on ? o.bad || 0 : 0, why: o.why || '', open: on ? Date.now() : 0 }); };
 export const sharp = (w, h, q) => Math.min(devicePixelRatio || 1, q, Math.sqrt(SPARE.px * 1e6 / (w * h)));
@@ -44,6 +46,8 @@ export const gaveUp = (low, words) => {
   if (lost) return; if (document.hidden) { addEventListener('visibilitychange', () => location.reload(), { once: true }); lost = true; return; } // put away in the background: nothing is wrong
   lost = true; const o = get() || {}, l = held(), bad = (l.bad || 0) + 1; keep({ n: low ? Math.min(LEAN ? 3 : 4, Math.max(floor, l.n || 0) + 1) : l.n || 0, t: Date.now(), bad, why: 'graphics chip gave up at step ' + LITE + (l.open ? ' while opening' : '') });
   try { sessionStorage[KEY] = JSON.stringify({ ...o, ok: 0, t: Date.now() }); } catch { /* private mode */ }
-  if (bad < 5) return location.reload(); // still failing after every step: say so instead of going round and round
+  for (const c of document.querySelectorAll('canvas')) if (c.id !== 'c') c.width = c.height = 1; dispatchEvent(new Event('gctr-stop'));
+  if (bad < 5) return void setTimeout(() => location.reload(), 1400); // a moment for the old page's memory to be handed back
+  // still failing after every step: say so instead of going round and round
   keep({ n: 3, t: Date.now(), bad: 0 }); const d = document.createElement('div'); d.id = 'load'; d.innerHTML = `<div class="logo"><b>ગરમ ચા,</b><b class="ic">ઠંડું રેજાઈના</b></div><p>${words}</p><button>ફરી ખોલ · Try again</button>`; document.getElementById('load')?.remove(); document.body.append(d); d.querySelector('button').onclick = () => location.reload();
 };

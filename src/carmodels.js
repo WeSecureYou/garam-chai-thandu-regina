@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LEAN, leanModel } from './lean.js';
+import { LEAN, leanModel, leanLoad } from './lean.js';
 import { skinShape, skinCoat } from './carskin.js';
 
 const DIR = 'models/cars/', RICH = !LEAN;
@@ -30,7 +30,7 @@ export const CABS = {
 };
 // glare in front of the lamps: head x, y, z, width, tail x, y, z, width
 const LAMPS = { f90: [.64, .7, 2.29, .32, .62, .88, -2.37, .28], m3c: [.62, .64, 2.22, .32, .55, .87, -2.3, .3], m4c: [.62, .67, 2.2, .3, .58, .89, -2.29, .3], x5m: [.66, .78, 2.36, .32, .62, 1.04, -2.37, .34], gt634: [.68, .68, 2.38, .32, .56, .88, -2.48, .34] };
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), got = new Map(), v3 = new THREE.Vector3();
+const loader = leanLoad(new GLTFLoader()).setMeshoptDecoder(MeshoptDecoder), got = new Map(), v3 = new THREE.Vector3();
 const file = f => loader.loadAsync(DIR + f + '?v=9'); // raise when a model file changes
 
 // ---- shared materials
