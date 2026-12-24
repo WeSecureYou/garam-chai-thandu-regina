@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LEAN } from './lean.js';
 import { SZ } from './season.js';
 import { CABS } from './carmodels.js';
-import { cabinOf, cabin, cabinNight, fitCabin, instruments, navScreen, AMBIENT_PRESETS } from './cabins.js';
+import { cabinOf, cabin, cabinNight, fitCabin, instruments, navScreen, paintF1Wheel, AMBIENT_PRESETS } from './cabins.js';
 import { drawCarPlay } from './carplay.js';
 
 const TAU = Math.PI * 2;
@@ -391,6 +391,7 @@ export class Cockpit {
   }
   _clearCar() {
     if (this._int?.wheel) { const G = this.G, g = G.me?.group; G.me?._avatar?.release?.(); if (this._car && G.player?.car === this._car && g) { const d = this._car.spec.driver; g.position.set(d.x, d.y, d.z); } }
+    if (this._visor) { this._visor.parent?.remove(this._visor); this._visor.geometry?.dispose?.(); this._visor.material?.dispose?.(); this._visor = null; }
     if (this._car && this._shell) for (const m of this._shell) m.visible = m.userData._cv !== false;
     this._shell = null;
     if (this._int) {
@@ -420,6 +421,7 @@ export class Cockpit {
   }
   _mirrorStaticTex(st0) { const c = makeCanvas(LEAN ? 128 : 256, LEAN ? 48 : 96); paintMirrorStatic(c.getContext('2d'), c.width, c.height, st0); return canvasTex(c); }
   _build(car) {
+    if (car.id === 'f1') return this._f1(car);
     const real = cabinOf(car), K0 = real && CABS[car.v.real?.name];
     if (K0) { // the real one; for the moment it takes to load, just the open road
       const e = cabin(real[0]); if (e.t) return this._real(car, K0, this._drv(car), real, e.t);
@@ -648,9 +650,130 @@ export class Cockpit {
       title, titleHint: title ? '' : (G.set?.lang === 'en' ? 'R: radio' : 'R · રેડિયો'),
     };
   }
+  // Open-cockpit F1 view: real car stays visible (nose, halo, front wishbones, spinning & steering tyres, front wing tips).
+  // No roof, no windscreen, no wipers, no big centre mirror. Only side mirrors, F1 wheel with shift LEDs + OLED, gloved hands, visor-edge rain.
+  _f1(car) {
+    const G = this.G, group = new THREE.Group(), own = []; group.name = 'cockpit:f1';
+    const carb = new THREE.MeshStandardMaterial({ color: '#17191f', roughness: .36, metalness: .22, envMapIntensity: 1.0 });
+    const grip = new THREE.MeshStandardMaterial({ color: '#1b1d22', roughness: .92, metalness: .02 });
+    const metal = new THREE.MeshStandardMaterial({ color: '#8f98a6', roughness: .28, metalness: .88 });
+    const glove = new THREE.MeshStandardMaterial({ color: '#15181e', roughness: .88, metalness: .04 });
+    const cuff = new THREE.MeshStandardMaterial({ color: '#f28a16', roughness: .62, metalness: .06 });
+    const dark = new THREE.MeshStandardMaterial({ color: '#0c0e12', roughness: .6, metalness: .15 });
+    own.push(carb, grip, metal, glove, cuff, dark);
+    const useRT = !LEAN && G.set?.q !== 'low'; let mir; this._staticMirror = null;
+    if (useRT) {
+      this._rt ||= new THREE.WebGLRenderTarget(480, 160, { samples: 2 });
+      this._rt.texture.colorSpace = THREE.SRGBColorSpace; this._rt.texture.repeat.set(1, -1); this._rt.texture.offset.set(0, 1);
+      mir = new THREE.MeshBasicMaterial({ map: this._rt.texture, toneMapped: false, side: THREE.DoubleSide });
+    } else {
+      const tex = this._mirrorStaticTex({ night: G.sky?.U?.night?.value || 0, rain: G.sky?.w?.rain || 0, snow: SZ.sno.value });
+      tex.flipY = false; mir = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: THREE.DoubleSide });
+      this._staticMirror = { tex, canvas: tex.image }; own.push(tex);
+    }
+    own.push(mir);
+    // Small live side mirrors perched on the car's mirror pods (left & right), facing the driver
+    const mirHousing = new RoundedBoxGeometry(.118, .054, .016, 2, .006);
+    for (const sx of [-1, 1]) {
+      const mx = sx * .445, my = .625, mz = .44, ry = sx * -.16;
+      const box = new THREE.Mesh(mirHousing, carb); box.position.set(mx, my, mz); box.rotation.set(-.04, ry, 0); group.add(box);
+      const gl = new THREE.Mesh(new THREE.PlaneGeometry(.104, .042), mir);
+      const uv = gl.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 1 - uv.getX(i), 1 - uv.getY(i));
+      gl.position.set(mx, my, mz - .01); gl.rotation.set(-.04, Math.PI + ry, 0, 'YXZ'); group.add(gl);
+    }
+    // Steering column shaft reaching forward into the tub bulkhead
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.016, .018, .28, 12), carb);
+    shaft.position.set(0, .615, .49); shaft.rotation.x = Math.PI / 2 - .24; group.add(shaft);
+    // Rectangular F1 steering wheel pivot
+    const spin = new THREE.Group(); spin.position.set(0, .635, .365); spin.rotation.x = -.32; group.add(spin);
+    const sg = new THREE.Group(); spin.add(sg); spin.userData.turn = sg;
+    const put = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); sg.add(m); return m; };
+    // Carbon butterfly faceplate + upper/lower brow bars
+    put(new RoundedBoxGeometry(.256, .134, .016, 2, .01), carb, 0, 0, 0);
+    put(new RoundedBoxGeometry(.175, .022, .018, 2, .006), carb, 0, .064, -.002);
+    put(new RoundedBoxGeometry(.165, .020, .016, 2, .006), carb, 0, -.062, -.001);
+    // Sculpted side grips (ergonomic matte alcantara)
+    for (const sx of [-1, 1]) {
+      put(new RoundedBoxGeometry(.032, .112, .030, 3, .012), grip, sx * .128, -.004, -.006, 0, 0, sx * .1);
+      put(new RoundedBoxGeometry(.028, .034, .026, 2, .009), grip, sx * .115, .048, -.004, 0, 0, sx * -.35);
+      // Shift paddle behind the grip
+      put(new THREE.BoxGeometry(.044, .024, .005), metal, sx * .095, .012, .016, 0, 0, sx * -.12);
+      // Gloved hands & fingers wrapping around the grips (no torso/camera clipping)
+      put(new RoundedBoxGeometry(.046, .064, .036, 3, .014), glove, sx * .136, -.008, -.016, .18, 0, sx * .14);
+      put(new RoundedBoxGeometry(.044, .020, .034, 2, .008), cuff, sx * .148, -.044, -.026, .28, 0, sx * .30);
+      put(new RoundedBoxGeometry(.036, .052, .030, 2, .012), glove, sx * .162, -.074, -.054, .65, 0, sx * .38);
+      for (let f = 0; f < 4; f++) put(new RoundedBoxGeometry(.014, .011, .026, 2, .004), glove, sx * .114, .018 - f * .014, -.024, 0, sx * .25, 0);
+      put(new RoundedBoxGeometry(.013, .028, .014, 2, .005), glove, sx * .108, .026, -.016, .2, 0, sx * -.65); // thumb
+    }
+    // Bright OLED display face (512x256)
+    const cW = LEAN ? 256 : 512, cH = cW / 2, cScr = makeCanvas(cW, cH), clusterTex = canvasTex(cScr);
+    const scrMat = new THREE.MeshBasicMaterial({ map: clusterTex, toneMapped: false }); own.push(clusterTex, scrMat);
+    const scrMesh = put(new THREE.PlaneGeometry(.114, .057), scrMat, 0, .011, -.0105, 0, Math.PI, 0);
+    scrMesh.rotation.order = 'YXZ';
+    put(new RoundedBoxGeometry(.124, .067, .006, 2, .004), dark, 0, .011, -.0075);
+    // 15 individual glowing shift-light LEDs across top edge (5 green, 5 red, 5 blue)
+    const shiftLeds = [];
+    for (let i = 0; i < 15; i++) {
+      const hex = i < 5 ? '#1ce060' : i < 10 ? '#ff2a22' : '#269dff';
+      const lm = new THREE.MeshBasicMaterial({ color: '#14171c', toneMapped: false }); own.push(lm);
+      const led = put(new THREE.BoxGeometry(.0062, .0062, .005), lm, -.056 + i * .008, .058, -.0125);
+      shiftLeds.push({ mat: lm, onCol: new THREE.Color(hex), offCol: new THREE.Color('#14171c') });
+      void led;
+    }
+    // Coloured tactile push buttons flanking the display
+    const btns = [
+      [-.084, .034, '#e02820'], [-.078, .010, '#2a78f0'], [-.084, -.016, '#f2c820'], [-.072, -.038, '#28c858'],
+      [.084, .034, '#24c8e8'], [.078, .010, '#e87818'], [.084, -.016, '#f2f4f8'], [.072, -.038, '#e02820'],
+    ];
+    for (const [bx, by, bc] of btns) {
+      const bm = new THREE.MeshStandardMaterial({ color: bc, emissive: bc, emissiveIntensity: .18, roughness: .35 }); own.push(bm);
+      put(new THREE.CylinderGeometry(.0065, .007, .008, 12), bm, bx, by, -.010, Math.PI / 2, 0, 0);
+    }
+    // 3 rotary encoder knobs along the bottom face
+    for (const [kx, kc] of [[-.036, '#e02820'], [0, '#2a98f0'], [.036, '#f28a16']]) {
+      const km = new THREE.MeshStandardMaterial({ color: kc, roughness: .38, metalness: .2 }); own.push(km);
+      put(new THREE.CylinderGeometry(.011, .012, .011, 14), km, kx, -.040, -.011, Math.PI / 2, 0, 0);
+      put(new THREE.BoxGeometry(.003, .014, .004), dark, kx, -.040, -.017);
+    }
+    // Visor-edge rain drops ring attached to camera (clear centre, drops only at helmet visor edge)
+    const vm = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, depthTest: false,
+      uniforms: { uT: { value: 0 }, uA: { value: 0 }, uV: { value: 0 } },
+      vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = vec4((uv * 2. - 1.), 0., 1.); }',
+      fragmentShader: `uniform float uT, uA, uV; varying vec2 vU;
+        float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        void main(){
+          if (uA < .03) discard;
+          vec2 p = vU * 2. - 1.; float r = length(p * vec2(.88, 1.05));
+          float edge = smoothstep(.68, 1.02, r);
+          if (edge < .01) discard;
+          vec2 dir = normalize(p + 1e-4);
+          vec2 flow = p - dir * uT * (.05 + uV * .24);
+          vec2 g = flow * vec2(18., 11.); vec2 c = floor(g), f = fract(g) - .5;
+          float a = h(c); if (a < .62) { gl_FragColor = vec4(0.); discard; }
+          float rad = .12 + .16 * h(c + 3.1); float d = length(f * vec2(1., .65));
+          float drop = (1. - smoothstep(rad * .5, rad, d)) * edge * min(1., uA * 1.4);
+          float spec = pow(max(0., 1. - length(f - vec2(-.04, .05)) / (rad * .7)), 3.) * drop;
+          gl_FragColor = vec4(vec3(.78, .86, .95) * .65 + vec3(spec * .8), drop * .46);
+        }`,
+    });
+    const visor = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), vm);
+    visor.frustumCulled = false; visor.renderOrder = 10; visor.visible = false;
+    G.cam.add(visor); this._visor = visor;
+    // Note: intentionally do NOT call this._hide(car) — real f1.glb stays visible!
+    this._shell = null;
+    car.v.group.add(group); this._intKind = 'f1';
+    this._int = { group, spin, shiftLeds, visorMat: vm, clusterTex, screenMats: [], style: { kind: 'f1' }, kind: 'f1', id: 'f1', own, f1: 1, seat: { up: 0, top: .14 } };
+    this._car = car; this._dist = 0; this._scrT = 0; this._mirT = 0; this._drawScreens(car);
+  }
   _drawScreens(car) {
     const it = this._int; if (!it) return;
     const st = this._state(car), centre = (g, w, h) => drawCarPlay(this.G, g, 0, 0, w, h);
+    if (it.f1) {
+      const a = it.clusterTex?.image; if (a) { paintF1Wheel(a.getContext('2d'), a.width, a.height, st); it.clusterTex.needsUpdate = true; }
+      if (this._staticMirror && !this._rt) { const c = this._staticMirror.canvas; this._mirT -= 1; if (this._mirT <= 0) { this._mirT = 90; paintMirrorStatic(c.getContext('2d'), c.width, c.height, st); this._staticMirror.tex.needsUpdate = true; } }
+      return;
+    }
     if (it.real) { // small phones draw one of the two screens at a time
       it.n++; const a = it.clusterTex?.image, b = it.centreTex?.image, nav = (g, x, y, w, h) => navScreen(this.G, g, x, y, w, h, 1);
       if (a && (!LEAN || it.n & 1)) { instruments(it.real, a.getContext('2d'), a.width, a.height, st, nav); it.clusterTex.needsUpdate = true; }
@@ -754,40 +877,49 @@ export class Cockpit {
     const G = this.G, spec = car.spec, d = this._drv(car);
     if (car.v.fresh) { car.v.fresh = 0; this._clearCar(); this._car = null; }
     if (this._car !== car) { this._clearCar(); try { this._build(car); } catch (err) { console.warn('cockpit build failed', err?.message); this._car = car; this._int = null; } }
+    const isF1 = this._int?.f1;
     this._setHead(true);
-    if (G.me?.group) G.me.group.visible = true; // driveMe hides the driver in this mode; the cockpit needs the arms
+    if (G.me?.group) G.me.group.visible = !isF1; // F1 uses sculpted gloved hands on the wheel grips so the torso never clips the low eye
     const speed = car.speed || 0;
     this._dist += Math.abs(speed) * dt;
     if (car.id === 'rickshaw' || car.id === 'chakdo') this._fare += Math.abs(speed) * dt * .018;
     // look recentres on the road 1.5 s after the last drag (G.lookT is set by the look input)
     G.lookT = Math.max(0, (G.lookT || 0) - dt);
     if (!G.lookT) {
-      const rest = SIT[car.id]?.[2] ?? (this._int?.seat ? .1 : .14); const target = speed < -2 ? car.yaw + Math.PI : car.yaw;
+      const rest = isF1 ? .06 : (SIT[car.id]?.[2] ?? (this._int?.seat ? .1 : .14)); const target = speed < -2 ? car.yaw + Math.PI : car.yaw;
       G.cy += angd(G.cy || 0, target) * (1 - Math.exp(-dt * 2.2));
       G.cp += (rest - (G.cp || 0)) * (1 - Math.exp(-dt * 1.6));
     }
-    const accel = dt > 0 ? clamp((speed - this._pv) / dt, -9, 9) : 0; this._pv = speed;
-    this._ax += (accel - this._ax) * (1 - Math.exp(-dt * 6));
-    const lat = clamp((car.yr || 0) * speed, -6, 6); this._lat += (lat - this._lat) * (1 - Math.exp(-dt * 6));
-    const localX = d.x + clamp(-this._lat * .005, -.035, .035);
-    const sit = SIT[car.id] || [0, 0]; const localZ = d.z + .12 + sit[1] + (this._int?.kind === 'cab' ? .07 : 0) + clamp(-this._ax * .004, -.03, .035);
-    const vib = Math.sin((G.time || 0) * 27) * .0016 * clamp(Math.abs(speed) / 12, 0, 1);
-    const st = this._int?.seat, lift = st ? clamp(st.up + ((G.set?.seat ?? .5) - .5) * .16, -.06, st.top) : ((G.set?.seat ?? .5) - .5) * .12; const eyeY = d.y + .74 + (this._int?.up || 0) + sit[0] + lift + vib + clamp(-this._ax * .002, -.015, .02);
+    const accel = dt > 0 ? clamp((speed - this._pv) / dt, -14, 14) : 0; this._pv = speed;
+    this._ax += (accel - this._ax) * (1 - Math.exp(-dt * (isF1 ? 9 : 6)));
+    const lat = clamp((car.yr || 0) * speed, -10, 10); this._lat += (lat - this._lat) * (1 - Math.exp(-dt * (isF1 ? 9 : 6)));
+    const kerb = isF1 ? clamp((car.bp || 0) * .18, -.018, .018) : 0;
+    const localX = d.x + clamp(-this._lat * (isF1 ? .008 : .005), -.05, .05);
+    const sit = SIT[car.id] || [0, 0]; const localZ = d.z + .12 + sit[1] + (this._int?.kind === 'cab' ? .07 : 0) + clamp(-this._ax * (isF1 ? .005 : .004), -.045, .045);
+    const sp01 = clamp(Math.abs(speed) / (isF1 ? 75 : 12), 0, 1);
+    const vib = isF1 ? (Math.sin((G.time || 0) * 39) * .0024 + Math.sin((G.time || 0) * 71) * .0014) * sp01 + kerb : Math.sin((G.time || 0) * 27) * .0016 * sp01;
+    const st = this._int?.seat, lift = isF1 ? ((G.set?.seat ?? .5) - .5) * .08 : (st ? clamp(st.up + ((G.set?.seat ?? .5) - .5) * .16, -.06, st.top) : ((G.set?.seat ?? .5) - .5) * .12);
+    const eyeY = d.y + .74 + (this._int?.up || 0) + sit[0] + lift + vib + clamp(-this._ax * (isF1 ? .0025 : .002), -.02, .02);
     const sn = Math.sin(car.yaw), cs = Math.cos(car.yaw);
     const ex = car.x + localX * cs + localZ * sn, ez = car.z - localX * sn + localZ * cs;
     C.position.set(ex, eyeY + (car.y || 0), ez);
     this._eyeW.copy(C.position);
-    const cp = clamp(G.cp || 0, -1.3, 1.3), fx = Math.sin(G.cy || 0), fz = Math.cos(G.cy || 0), co = Math.cos(cp);
+    const cp = clamp(G.cp || 0, -1.3, 1.3) + (isF1 ? clamp(-this._ax * .0035, -.025, .028) : 0), fx = Math.sin(G.cy || 0), fz = Math.cos(G.cy || 0), co = Math.cos(cp);
     _t.set(ex + fx * co * 10, C.position.y - Math.sin(cp) * 10, ez + fz * co * 10);
     C.lookAt(_t);
-    C.rotateZ(clamp(-this._lat * .008, -.04, .04));
+    C.rotateZ(clamp(-this._lat * (isF1 ? .011 : .008), -.05, .05) + (isF1 ? kerb * .8 : 0));
     G.headPos?.set(ex, C.position.y, ez);
     const it = this._int;
     if (it) {
-      if (it.spin?.userData?.turn) it.spin.userData.turn.rotation.z = -wheelAngle(car.steer || 0, spec.twoWheeler ? .5 : .62);
+      if (it.spin?.userData?.turn) it.spin.userData.turn.rotation.z = -wheelAngle(car.steer || 0, spec.twoWheeler ? .5 : .62, it.f1 ? Math.PI * .62 : WHEEL_MAX);
+      if (it.shiftLeds) {
+        const rpm = clamp(car.rpm ?? rev01(Math.abs(speed) / Math.max(1, spec.topSpeed))), lit = Math.round(15 * rpm), flash = rpm > .95 && ((G.time || 0) * 14 % 2 < 1);
+        for (let i = 0; i < it.shiftLeds.length; i++) { const q = it.shiftLeds[i]; q.mat.color.copy(flash || i < lit ? q.onCol : q.offCol); }
+      }
       if (it.barSpin) it.barSpin.rotation.y = (car.steer || 0) * 1.15;
       if (it.wheel) { const a = wheelAngle(car.steer || 0, .62); it.wheel.quaternion.setFromAxisAngle(it.wheel.userData.ax, a); this._hold(it, a); }
       const rain = G.sky?.w?.rain || 0;
+      if (it.visorMat) { it.visorMat.uniforms.uT.value = (G.time || 0) % 3600; it.visorMat.uniforms.uA.value = clamp(rain * 1.1); it.visorMat.uniforms.uV.value = clamp(Math.abs(speed) / 60); this._visor.visible = rain > .05; }
       if (it.glassRain) { const u = it.glassRain.uniforms; u.uT.value = (G.time || 0) % 3600; u.uV.value = Math.min(1, Math.hypot(car.vx || 0, car.vz || 0) / 26); u.uHit.value += dt; if (G.wetHit && u.uHit.value > 1.6) { u.uHit.value = 0; u.uHk.value = G.wetHit; u.uHs.value = Math.random(); if (rain <= .08) this._wp = Math.max(this._wp, .001); } G.wetHit = 0; it.glassRain.visible = u.uA.value > .03 || u.uHit.value < 5; GLASS.want = it.glassRain.visible ? 1 : 0; }
       const hz = rain > .75 ? .95 : .62, wn = this._wp + dt * hz; this._wp = rain > .08 ? wn % 1000 : this._wp && Math.floor(wn) === Math.floor(this._wp) ? wn : 0; const wiping = rain > .08 || this._wp > 0; const sweep = (1 - Math.cos(this._wp * Math.PI * 2)) / 2; if (it.glassRain) { it.glassRain.uniforms.uPh.value = this._wp; it.glassRain.uniforms.uHz.value = hz; }
       for (const w of it.wipers || []) {

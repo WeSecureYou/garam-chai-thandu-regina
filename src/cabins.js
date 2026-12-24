@@ -153,6 +153,42 @@ export function instruments(kind, g, W, H, st, nav) {
   const mid = W * .46 - big; words(g, st.gear, W / 2, H * .3, H * .2, kind === 'ford' ? '#8fd8ff' : '#fff'); words(g, String(sp), W / 2, H * .55, Math.min(H * .2, mid * 1.1), '#e9eef3'); words(g, `${Math.round(st.temp)}°C`, W / 2, H * .76, H * .085, '#aeb7c0'); tells(g, W / 2, H * .92, H * .032, st);
 }
 
+// Live OLED display built into the F1 steering wheel: gear, speed, revs, shift bar and telemetry.
+export function paintF1Wheel(g, W, H, st) {
+  const rpm = cl(st.rpm || 0), rpmK = (3.8 + rpm * 11.2).toFixed(1), sp = Math.round(st.kmh || 0), hot = rpm > .86, gear = String(st.gear ?? 'N');
+  g.globalAlpha = 1; g.shadowBlur = 0; g.fillStyle = '#07090d'; g.fillRect(0, 0, W, H);
+  // top rev bar matching the physical shift lights (green -> red -> blue)
+  const n = 15, lit = Math.round(n * rpm), flash = rpm > .95 && (st.t * 14 % 2 < 1);
+  const pw = (W * .92) / n, gap = W * .006;
+  for (let i = 0; i < n; i++) {
+    const col = i < 5 ? '#22e068' : i < 10 ? '#ff3028' : '#2ea8ff';
+    g.fillStyle = (flash || i < lit) ? col : 'rgba(90,105,125,.18)';
+    g.fillRect(W * .04 + i * pw, H * .04, pw - gap, H * .085);
+  }
+  // centre gear badge (bright, readable at a glance)
+  g.fillStyle = hot ? '#360c0e' : '#101622';
+  g.beginPath(); g.roundRect(W * .355, H * .17, W * .29, H * .62, H * .06); g.fill();
+  g.strokeStyle = hot ? '#ff3a2d' : '#2f4566'; g.lineWidth = Math.max(2, H * .016); g.stroke();
+  words(g, gear, W * .5, H * .49, H * .56, hot ? '#ff5c4a' : '#fff', 'center', 800);
+  // left column: speed km/h
+  words(g, 'KM/H', W * .175, H * .25, H * .09, '#7f93ad', 'center', 700);
+  words(g, String(sp), W * .175, H * .50, H * .34, '#f2f7ff', 'center', 800);
+  words(g, st.brake ? 'BRK' : 'DRS', W * .175, H * .75, H * .095, st.brake ? '#ff4433' : (sp > 200 ? '#24e070' : '#465870'), 'center', 800);
+  // right column: RPM & temps
+  words(g, 'RPM', W * .825, H * .25, H * .09, '#7f93ad', 'center', 700);
+  words(g, rpmK, W * .825, H * .47, H * .24, hot ? '#ff9d3b' : '#2ea8ff', 'center', 800);
+  words(g, 'x1000', W * .825, H * .62, H * .072, '#6f829a', 'center', 600);
+  words(g, `${Math.round(88 + rpm * 18)}°C`, W * .825, H * .75, H * .09, '#d6dde6', 'center', 700);
+  // bottom bar: team tag + charge/ERS bar
+  g.fillStyle = '#0e141f'; g.fillRect(W * .04, H * .84, W * .92, H * .12);
+  words(g, 'GCR-07', W * .07, H * .90, H * .08, '#f28a16', 'left', 800);
+  const bx = W * .30, bw = W * .42, bh = H * .055, by = H * .872;
+  g.fillStyle = 'rgba(130,150,180,.22)'; g.fillRect(bx, by, bw, bh);
+  g.fillStyle = st.brake ? '#ff9824' : '#24e08a'; g.fillRect(bx, by, bw * cl(.25 + rpm * .72), bh);
+  words(g, 'ERS', W * .75, H * .90, H * .072, '#8fa2ba', 'left', 700);
+  words(g, st.brake ? 'CHG' : 'DEP', W * .93, H * .90, H * .072, st.brake ? '#ffb02e' : '#24e08a', 'right', 800);
+}
+
 // The map screen: the same live map as the round one, with the next turn and minutes left. Music lives in CarPlay (carplay.js).
 export function navScreen(G, g, x, y, W, H, bare) {
   const a = G.miniArgs; g.save(); g.beginPath(); g.rect(x, y, W, H); g.clip(); g.translate(x, y); g.fillStyle = '#17283b'; g.fillRect(0, 0, W, H); if (a) G.map.drawNav(g, x, y, W, H, a);

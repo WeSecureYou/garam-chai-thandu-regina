@@ -43,24 +43,83 @@ const UV = { sign: uv(0, 0, 1024, 256), pylon: uv(0, 256, 512, 384), inside: uv(
 function paintInside(g, x, y, w, h, b) {
   const q = (c, ...p) => { g.fillStyle = c; g.beginPath(); g.moveTo(x + p[0] * w, y + p[1] * h); for (let i = 2; i < p.length; i += 2) g.lineTo(x + p[i] * w, y + p[i + 1] * h); g.fill(); };
   const r = (c, a, t, wd, ht) => { g.fillStyle = c; g.fillRect(x + a * w, y + t * h, wd * w, ht * h); };
-  const th = b.theme, food = /fastfood|coffee|pizza|restaurant/.test(th), warm = food ? '#7a5238' : '#cfd6d8';
-  r(warm, 0, 0, 1, 1); q(food ? '#4a3226' : '#b9c0c3', 0, 0, 1, 0, .78, .22, .22, .22); q(food ? '#8a684c' : '#9aa1a4', 0, 1, 1, 1, .78, .66, .22, .66); q(food ? '#5e4030' : '#d9dee0', 0, 0, .22, .22, .22, .66, 0, 1); q(food ? '#6a4836' : '#c6ccce', 1, 0, .78, .22, .78, .66, 1, 1);
-  r(food ? '#2a1d18' : '#e8eced', .22, .22, .56, .44);
-  for (let i = 0; i < 4; i++) { const k = i / 4; q('#fff3d0', .3 + k * .12, .03 + k * .16, .42 + k * .06, .03 + k * .16, .43 + k * .055, .06 + k * .16, .31 + k * .11, .06 + k * .16); }
-  const hues = ['#d9443a', '#f0b429', '#2f7fc1', '#3f9b5b', '#f4efe4', '#7b3f98', '#e87d2f'];
-  if (food) { // lit menu boards, counter, staff and tables
-    for (let i = 0; i < 3; i++) { r('#111', .26 + i * .17, .26, .15, .14); r(b.acc, .27 + i * .17, .27, .13, .03); for (let k = 0; k < 3; k++) { r('#ffd98a', .27 + i * .17, .31 + k * .025, .09, .012); } }
-    for (const a of [.34, .58]) { r(b.uni[0], a, .43, .06, .11); g.fillStyle = '#b9825c'; g.beginPath(); g.arc(x + (a + .03) * w, y + .405 * h, .028 * w, 0, 7); g.fill(); r(b.uni[1], a, .365, .06, .02); }
-    r(b.bg, .24, .52, .52, .14); r('#e9dcc6', .23, .51, .54, .025);
-    for (const [a, t, s] of [[.03, .74, 1], [.72, .74, 1], [.16, .63, .6], [.66, .63, .6]]) { r('#c08e5e', a, t, .24 * s, .035 * s); r('#222', a + .11 * s, t + .03 * s, .02 * s, .18 * s); r(b.acc, a - .02 * s, t + .02, .05 * s, .2 * s); r(b.acc, a + .21 * s, t + .02, .05 * s, .2 * s); }
-  } else if (th === 'clothing') { for (let i = 0; i < 16; i++) r(hues[i % 7], .24 + i * .033, .34, .028, .2); r('#666', .23, .33, .55, .012); for (const a of [.1, .84]) { r(b.acc === b.bg ? '#555' : b.bg, a, .5, .08, .24); g.fillStyle = '#e3d5c5'; g.beginPath(); g.arc(x + (a + .04) * w, y + .46 * h, .03 * w, 0, 7); g.fill(); r('#aaa', a + .035, .74, .01, .14); } }
-  else if (th === 'electronics') { for (let i = 0; i < 6; i++) { const a = .25 + (i % 3) * .175, t = .26 + (i / 3 | 0) * .17, gr = g.createLinearGradient(x + a * w, y + t * h, x + (a + .15) * w, y + (t + .13) * h); gr.addColorStop(0, '#1d4ed8'); gr.addColorStop(.5, '#22d3ee'); gr.addColorStop(1, '#a855f7'); r('#111', a, t, .16, .14); g.fillStyle = gr; g.fillRect(x + (a + .006) * w, y + (t + .008) * h, .148 * w, .124 * h); } r('#d8dadd', .06, .74, .88, .05); for (let i = 0; i < 9; i++) r('#16181c', .1 + i * .092, .69, .045, .055); }
-  else { // shelves running to the back, both sides and the far wall
-    for (let l = 0; l < 4; l++) { for (let i = 0; i < 17; i++) r(hues[(i * 3 + l * 5) % 7], .235 + i * .031, .27 + l * .09, .024, .06); r('#777', .22, .335 + l * .09, .56, .008); }
-    for (const s of [-1, 1]) for (let l = 0; l < 4; l++) for (let i = 0; i < 6; i++) { const k = i / 6, a = s < 0 ? .02 + k * .2 : .98 - k * .2 - .035, t = .14 + l * .17 + k * (.16 - l * .08), hh = .12 - k * .06; r(hues[(i + l * 2 + (s > 0 ? 3 : 0)) % 7], a, t, .032 - k * .012, hh); }
-    r(b.bg, .36, .56, .28, .1); r('#f4f1ea', .35, .55, .3, .02);
+  const th = b.theme || '';
+  const food = /fastfood|coffee|pizza|restaurant/.test(th);
+  const darkBase = th === 'bank' ? '#2c343c' : th === 'pharmacy' ? '#4a555e' : th === 'electronics' ? '#1c2430' : th === 'clothing' || th === 'boutique' ? '#36322f' : food ? '#2a1d16' : '#32383e';
+  const wallBack = th === 'bank' ? '#525b64' : th === 'pharmacy' ? '#9aa6ae' : th === 'electronics' ? '#263240' : th === 'clothing' || th === 'boutique' ? '#70655a' : food ? '#4e3528' : '#585e64';
+  const ceilC = th === 'bank' || th === 'pharmacy' ? '#6c747a' : th === 'electronics' ? '#242b33' : food ? '#2c1e16' : '#4a4f55';
+  const floorC = th === 'bank' ? '#3b4248' : th === 'electronics' ? '#2b3036' : th === 'pharmacy' ? '#667076' : food ? '#422c1e' : '#3c3f44';
+  r(darkBase, 0, 0, 1, 1);
+  q(ceilC, 0, 0, 1, 0, .78, .22, .22, .22);
+  q(floorC, 0, 1, 1, 1, .78, .66, .22, .66);
+  q(wallBack, 0, 0, .22, .22, .22, .66, 0, 1);
+  q(darkBase, 1, 0, .78, .22, .78, .66, 1, 1);
+  r(food ? '#231712' : wallBack, .22, .22, .56, .44);
+  // Warm pendant or linear LED ceiling fixtures
+  for (let i = 0; i < 4; i++) {
+    const k = i / 4;
+    if (food || th === 'boutique' || th === 'clothing') {
+      r('#444', .26 + i * .15, 0, .01, .16);
+      const gr = g.createRadialGradient(x + (.265 + i * .15) * w, y + .18 * h, 1, x + (.265 + i * .15) * w, y + .18 * h, .09 * w);
+      gr.addColorStop(0, '#ffe4a8'); gr.addColorStop(.35, 'rgba(255,195,110,.55)'); gr.addColorStop(1, 'rgba(255,170,80,0)');
+      g.fillStyle = gr; g.fillRect(x + (.17 + i * .15) * w, y + .08 * h, .2 * w, .22 * h);
+    } else {
+      q('#dceaf8', .3 + k * .12, .03 + k * .16, .42 + k * .06, .03 + k * .16, .43 + k * .055, .055 + k * .16, .31 + k * .11, .055 + k * .16);
+    }
   }
-  const gr = g.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, 'rgba(255,255,255,.22)'); gr.addColorStop(.35, 'rgba(255,255,255,0)'); gr.addColorStop(.7, 'rgba(190,220,255,.1)'); gr.addColorStop(1, 'rgba(0,0,0,.25)'); g.fillStyle = gr; g.fillRect(x, y, w, h);
+  const hues = ['#9a3d36', '#c29132', '#33648c', '#437352', '#c7bfb0', '#634373', '#b3662d'];
+  if (food) {
+    // Dark backlit menu boards, espresso/prep bar, counter, seated silhouettes & tables
+    for (let i = 0; i < 3; i++) {
+      r('#101215', .25 + i * .17, .25, .155, .13);
+      r(b.acc, .26 + i * .17, .26, .135, .022);
+      for (let k = 0; k < 3; k++) r('#ecd296', .265 + i * .17, .295 + k * .025, .095, .011);
+    }
+    for (const a of [.35, .58]) { r('#1c1e22', a, .43, .055, .1); g.fillStyle = '#9c6e4e'; g.beginPath(); g.arc(x + (a + .027) * w, y + .405 * h, .024 * w, 0, 7); g.fill(); }
+    r(b.bg, .23, .515, .54, .145); r('#c7b49b', .22, .505, .56, .022);
+    for (const [a, t, sc] of [[.04, .74, 1], [.72, .74, 1], [.18, .64, .6], [.64, .64, .6]]) {
+      r('#8c623d', a, t, .22 * sc, .03 * sc); r('#1c1e22', a + .1 * sc, t + .03 * sc, .02 * sc, .17 * sc);
+      r('#2c2420', a - .015 * sc, t + .02, .045 * sc, .18 * sc); r('#2c2420', a + .19 * sc, t + .02, .045 * sc, .18 * sc);
+    }
+  } else if (th === 'bank') {
+    // Teller line with glass dividers, glowing blue/green ATM/display screen, neat calm lobby
+    r('#1b222a', .26, .28, .48, .12);
+    r('#2563eb', .27, .29, .14, .1); r('#60a5fa', .28, .31, .11, .016); r('#dceeff', .28, .34, .09, .012);
+    r('#d4dbe0', .44, .31, .28, .018); r('#a3c4dc', .44, .34, .28, .014);
+    r('#3a424a', .22, .48, .56, .18); r('#8c96a0', .21, .47, .58, .024);
+    for (let i = 0; i < 3; i++) { r('#8da4b8', .29 + i * .16, .39, .008, .09); }
+    for (const a of [.06, .84]) { r('#2f4a34', a, .60, .09, .14); r('#5c4a38', a + .018, .74, .054, .09); }
+  } else if (th === 'clothing' || th === 'boutique') {
+    for (let i = 0; i < 14; i++) r(hues[i % 7], .24 + i * .037, .34, .031, .2);
+    r('#888', .23, .33, .55, .012);
+    for (const a of [.09, .83]) { r(b.acc === b.bg ? '#4a4e54' : b.bg, a, .5, .075, .24); g.fillStyle = '#cfc1b0'; g.beginPath(); g.arc(x + (a + .038) * w, y + .46 * h, .026 * w, 0, 7); g.fill(); r('#787878', a + .033, .74, .01, .14); }
+  } else if (th === 'electronics') {
+    for (let i = 0; i < 6; i++) {
+      const a = .25 + (i % 3) * .175, t = .26 + (i / 3 | 0) * .17;
+      const gr = g.createLinearGradient(x + a * w, y + t * h, x + (a + .15) * w, y + (t + .13) * h);
+      gr.addColorStop(0, '#1e3a8a'); gr.addColorStop(.5, '#0891b2'); gr.addColorStop(1, '#5b21b6');
+      r('#0d1014', a, t, .16, .14); g.fillStyle = gr; g.fillRect(x + (a + .006) * w, y + (t + .008) * h, .148 * w, .124 * h);
+    }
+    r('#c6cbd0', .08, .74, .84, .048); for (let i = 0; i < 8; i++) r('#15181d', .12 + i * .098, .695, .044, .05);
+  } else {
+    // Grounded retail shelves with muted natural packaging & back counter
+    for (let l = 0; l < 4; l++) {
+      r('#22262b', .22, .25 + l * .09, .56, .085);
+      for (let i = 0; i < 16; i++) r(hues[(i * 3 + l * 5) % 7], .232 + i * .033, .27 + l * .09, .024, .056);
+      r('#5d6268', .22, .33 + l * .09, .56, .009);
+    }
+    for (const s of [-1, 1]) for (let l = 0; l < 4; l++) for (let i = 0; i < 5; i++) {
+      const k = i / 5, a = s < 0 ? .025 + k * .19 : .975 - k * .19 - .032, t = .18 + l * .15 + k * (.14 - l * .06), hh = .1 - k * .045;
+      r(hues[(i + l * 2 + (s > 0 ? 3 : 0)) % 7], a, t, .03 - k * .01, hh);
+    }
+    r(b.bg, .34, .56, .32, .1); r('#beb8ae', .33, .55, .34, .02);
+  }
+  // Subtle interior glass reflection & vertical vignette
+  const gr = g.createLinearGradient(x, y, x + w, y + h);
+  gr.addColorStop(0, 'rgba(220,235,250,.18)'); gr.addColorStop(.32, 'rgba(255,255,255,0)'); gr.addColorStop(.68, 'rgba(170,205,235,.08)'); gr.addColorStop(1, 'rgba(0,0,0,.38)');
+  g.fillStyle = gr; g.fillRect(x, y, w, h);
+  // Subtle dark sill/header inner shadow
+  r('rgba(0,0,0,.32)', 0, 0, 1, .06); r('rgba(0,0,0,.28)', 0, .92, 1, .08);
 }
 function paintSheet(b, seed, gu) {
   const k = LEAN ? .5 : 1, c = canvas(1024 * k, 1024 * k), g = c.getContext('2d'); g.scale(k, k);
@@ -93,7 +152,7 @@ export class Storefronts {
     if ((this.t -= dt) < 0) { this.t = .25; this.stream(F); }
     const night = G.sky.U.night.value, M = sharedMats(); M.glow.color.setScalar(.45 + night * .75);
     for (const f of this.live.values()) {
-      f.sheet.art.emissiveIntensity = .14 + night * .85;
+      f.sheet.art.emissiveIntensity = .08 + night * .48;
       const d = Math.hypot(f.s.x - F.x, f.s.z - F.z), want = d < 3.4 && G.shops.open(f.s) ? 1 : 0;
       if (f.doors && Math.abs(f.open - want) > .001) { f.open += (want - f.open) * Math.min(1, dt * 5); f.doors[0].position.x = -.5 - f.open * .8; f.doors[1].position.x = .5 + f.open * .8; }
     }
