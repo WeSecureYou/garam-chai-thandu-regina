@@ -26,13 +26,13 @@ export function daylight(hour, cloud, dec = -.27) {
   const y = Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * meridian;
   const z = Math.sin(lat) * meridian - Math.cos(lat) * Math.sin(dec);
   const overcast = smooth(.38, .98, cloud);
-  const day = smooth(-.16, .23, y);
-  const night = 1 - smooth(-.18, -.015, y);
-  const gold = smooth(-.13, .025, y) * (1 - smooth(.055, .34, y)) * (1 - .9 * overcast);
-  const twilight = smooth(-.23, -.095, y) * (1 - smooth(-.05, .12, y));
-  const lamps = 1 - smooth(-.045, .115, y);
+  const day = smooth(-.20, .24, y);
+  const night = 1 - smooth(-.24, -.02, y);
+  const gold = smooth(-.16, .015, y) * (1 - smooth(.08, .44, y)) * (1 - .9 * overcast);
+  const twilight = smooth(-.28, -.10, y) * (1 - smooth(-.03, .16, y));
+  const lamps = 1 - smooth(-.045, .13, y);
   // The single shadow map changes direction only while both lights are dark.
   const sun = smooth(-.012, .105, y) * (2.25 + 2.05 * smooth(.05, .38, y));
-  const moon = .48 * (1 - smooth(-.175, -.035, y));
+  const moon = .48 * (1 - smooth(-.185, -.035, y));
   return { x, y, z, overcast, day, night, gold, twilight, lamps, sun, moon };
 }

@@ -20,6 +20,7 @@ Models were re-oriented, simplified, recoloured and split into parts for this ga
 - "EMD SD40" by Heataker, CC BY 4.0, https://sketchfab.com/3d-models/7271826d3a584a22849c949a7755f79d
 - "Passenger wagon" by roughdominator, CC BY 4.0, https://sketchfab.com/3d-models/42875c098c33456b84bcfcdc4c7f1c58
 - "Zebu" by plinioranhel, CC BY 4.0, https://sketchfab.com/3d-models/edcd0d2bd8ba4294b49cb9092c21a30e
+- "Formula 1 Car" by Steven Samuel, CC BY 4.0, https://sketchfab.com/3d-models/e89589184eac42c08028db5cba3f6499 (adapted, original Garam Chai Racing #7 livery & carbon/tyre textures)
 
 Cabins (dashboards, seats and wheels seen from the driver's seat). The M5, F-150 and Nano cabins come from the models listed above.
 
@@ -34,3 +35,19 @@ Cabins (dashboards, seats and wheels seen from the driver's seat). The M5, F-150
 - "2020 BMW X5 M Competition" by David_Holiday, CC BY 4.0, https://sketchfab.com/3d-models/9b211d525797457e988c903f67d0b753
 - "Mercedes C63 Coupe (1)" (base of the AMG GT 63 cabin, changed) by tdh082, CC BY 4.0, https://sketchfab.com/3d-models/0f8fa48d3d4b4387a81c86240d271b16
 - "Mercedes AMG GT 63" by Saimon93, CC BY 4.0, https://sketchfab.com/3d-models/b61bc6ca29a44ebb8591588ca8e28565
+
+## Fonts (used to render the night-market neon sign sheet)
+
+All fonts are licensed under the SIL Open Font License 1.1 (OFL), fetched from Google Fonts (https://github.com/google/fonts).
+
+- Kumar One by Indian Type Foundry (OFL 1.1)
+- Mogra by Lipi Raval (OFL 1.1)
+- Shrikhand by Jonny Pinhorn (OFL 1.1)
+- Farsan by Pooja Saxena (OFL 1.1)
+- Baloo Bhai 2 by Ek Type (OFL 1.1)
+- Bungee by David Jonathan Ross (OFL 1.1)
+- Bebas Neue by Ryoichi Tsunekawa (OFL 1.1)
+- Limelight by Nicole Fally, Sorkin Type (OFL 1.1)
+- Pacifico by Vernon Adams, Jacques Le Bailly, Botjo Nikoltchev, Ani Petrova (OFL 1.1)
+- Monoton by Vernon Adams (OFL 1.1)
+- Oswald by Vernon Adams, Kalapi Gajjar, Cyreal (OFL 1.1)

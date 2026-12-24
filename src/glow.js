@@ -50,7 +50,7 @@ export class Glow {
     for (const q of G.neon.lamps) if (q.k && near(q.x, q.z)) L.push([q.gx ?? q.x, q.sy ?? q.y, q.gz ?? q.z, q.c, q.k, q.k > 40 ? 24 : 15, 0, 0, 0]);
     for (const s of this.shops) if (near(s[0], s[1])) { const nx = Math.sin(s[2]), nz = Math.cos(s[2]), c = SHOP[Math.abs(Math.round(s[0] * 7 + s[1])) % 3]; L.push([s[0] + nx * .8, 1.9, s[1] + nz * .8, c, 6.5, 9, nx, nz, 0]); }
     for (const q of G.neon.boards.lights) if (near(q[0], q[2])) L.push(q);
-    for (const q of this.extra) if (near(q[0], q[2])) L.push(q);
+    for (const q of G.kit?.lights || this.extra) if (near(q[0], q[2])) L.push(q);
     return L;
   }
   update(dt) {
