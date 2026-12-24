@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clamp, angd } from './actors.js';
 import { X } from './lifeui.js';
 import { SZ } from './season.js';
-import { LEAN } from './lean.js';
+import { LEAN, leanModel } from './lean.js';
 
 // The real YQR runways, used when the map carries no aeroway data. Take-off and landing are on 08/26.
 const REAL = { runways: [[-4971.9, 2101.2, -3087.7, 2100.7, 45.7], [-4265.4, 866.5, -2655.8, 2657.2, 45.7]], terminal: [-3110.2, 1610] };
@@ -1113,7 +1113,7 @@ function tailTexture(airline) {
 
 let b777Load = null;
 export function loadB777() {
-  return b777Load ||= new Promise((res, rej) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(import.meta.env.BASE_URL + 'models/plane/b777.glb', res, undefined, rej)).then(g => {
+  return b777Load ||= new Promise((res, rej) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(import.meta.env.BASE_URL + 'models/plane/b777.glb', res, undefined, rej)).then(g => { leanModel(g.scene, 1024);
     const out = {}; g.scene.updateMatrixWorld(true);
     g.scene.traverse(o => {
       if (!o.isMesh) return;

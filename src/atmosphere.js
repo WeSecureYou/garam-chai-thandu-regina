@@ -55,7 +55,7 @@ const winter = `
 export function createAtmosphere(sun, moon, horizon) {
   const dome = new DaySky();
   dome.frustumCulled = false;
-  dome.renderOrder = -20;
+  dome.renderOrder = 4.8; // after the city, so only the open sky is worked out
   const m = dome.material;
   Object.assign(m.uniforms, {
     sunPosition: { value: sun }, uMoon: { value: moon }, uHorizon: { value: horizon },

@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LEAN } from './lean.js';
+import { LEAN, leanModel } from './lean.js';
 
 const DIR = 'models/cars/', RICH = !LEAN;
 // file per vehicle; seats: where the driver sits; lamps: [x, y] of head and tail lights where the model has no lamp material
@@ -28,8 +29,11 @@ const file = f => loader.loadAsync(DIR + f + '?v=4'); // raise when a model file
 
 // ---- shared materials
 const Paint = RICH ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial, paints = new Map();
-const paint = (hex, police) => { const k = hex + '|' + !!police; let m = paints.get(k); if (m) return m; m = new Paint({ color: hex, metalness: .35, roughness: .36, envMapIntensity: 1.15 }); if (RICH) { m.clearcoat = 1; m.clearcoatRoughness = .06; } if (police) livery(m); if (paints.size > 40) paints.delete(paints.keys().next().value); paints.set(k, m); return m; };
-const glass = new Paint({ color: '#0b0f12', metalness: .1, roughness: .05, transparent: true, opacity: .62, envMapIntensity: 1.5, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false });
+// the inside of the bodywork is dark lining, so a car is never an empty shell seen through its own windows
+const lining = f => f.replace('#include <color_fragment>', '#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb = vec3(.014);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (!gl_FrontFacing) { roughnessFactor = 1.; metalnessFactor = 0.; }').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nif (!gl_FrontFacing) material.clearcoat = 0.;\n#endif');
+const lined = m => { m.onBeforeCompile = s => { s.fragmentShader = lining(s.fragmentShader); }; m.customProgramCacheKey = () => 'car-lined'; };
+const paint = (hex, police) => { const k = hex + '|' + !!police; let m = paints.get(k); if (m) return m; m = new Paint({ color: hex, metalness: .35, roughness: .36, envMapIntensity: 1.15, side: THREE.DoubleSide, shadowSide: THREE.BackSide }); if (RICH) { m.clearcoat = 1; m.clearcoatRoughness = .06; } lined(m); if (police) livery(m); if (paints.size > 40) paints.delete(paints.keys().next().value); paints.set(k, m); return m; };
+const glass = new Paint({ color: '#0b0f12', metalness: .1, roughness: .05, transparent: true, opacity: .8, envMapIntensity: 1.5, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false });
 const trim = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .08, roughness: .6, side: THREE.DoubleSide });
 const chrome = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .92, roughness: .2, envMapIntensity: 1.3 });
 export const far = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .2, roughness: .4, side: THREE.DoubleSide });
@@ -44,9 +48,36 @@ function livery(m) {
   }
   m.onBeforeCompile = s => {
     s.uniforms.uBadge = { value: badge }; s.vertexShader = 'varying vec3 vP;varying vec3 vNo;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;vNo=normal;');
-    s.fragmentShader = 'uniform sampler2D uBadge;varying vec3 vP;varying vec3 vNo;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-if (abs(vNo.x) > .45) { vec2 q = vec2((vP.x > 0. ? -vP.z : vP.z) / 3.6 + .5, (vP.y - .42) / .62); if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { vec4 b = texture2D(uBadge, q); diffuseColor.rgb = mix(diffuseColor.rgb, b.rgb, b.a); } }`);
+    s.fragmentShader = 'uniform sampler2D uBadge;varying vec3 vP;varying vec3 vNo;\n' + lining(s.fragmentShader).replace('#include <color_fragment>', `#include <color_fragment>
+if (gl_FrontFacing && abs(vNo.x) > .45) { vec2 q = vec2((vP.x > 0. ? -vP.z : vP.z) / 3.6 + .5, (vP.y - .42) / .62); if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { vec4 b = texture2D(uBadge, q); diffuseColor.rgb = mix(diffuseColor.rgb, b.rgb, b.a); } }`);
   }; m.customProgramCacheKey = () => 'car-police';
+}
+
+// ---- seats, dash, wheel and floor for each shape, sized from its cabin measurements and its own windows
+const TWO = new Set(['huracan', 'p911']);
+function inside(name, body, mid) {
+  const C = CABS[name]; if (!C) return null; const [ex, ey, ez] = C.eye, [cy, cz] = C.cowl, belt = cy - .04, W = C.hw - .07, out = [], c = new THREE.Color();
+  let zr = 9; for (const p of body) if (p.k === 'glass') { const P = p.g.attributes.position; for (let i = 0; i < P.count; i++) if (P.getY(i) > belt + .06 && Math.abs(P.getX(i)) < W && P.getZ(i) < zr) zr = P.getZ(i); }
+  const van = C.flat, back = van ? ez - .62 : Math.max(zr > ez ? ez - 1.5 : zr + .06, ez - 2.1), seat = Math.max(.42, ey - .62);
+  const put = (g, x, y, z, rx, hex) => { if (g.index) g = g.toNonIndexed(); g.rotateX(rx || 0); g.translate(x, y, z); g.deleteAttribute('uv'); c.set(hex); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); out.push(g); };
+  const box = (w, h, d, r = .04) => mid ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1));
+  const front = cz - (van ? .2 : .32), lo = .34;
+  put(new THREE.BoxGeometry(W * 2, .1, front - back), 0, seat - .22, (front + back) / 2, 0, '#1a1b1d'); // floor
+  if (belt - .1 > seat) put(box(W * 1.94, belt - seat + .1, .36, .08), 0, (belt + seat) / 2 - .08, front + .02, -.12, '#24262a'); // dash
+  put(box(.22, .2, .9), 0, seat - .06, ez + .2, 0, '#202226'); // console
+  const chair = (x, z, w, head) => { put(box(w, .16, .5, .06), x, seat - .02, z + .26, -.1, '#34373c'); put(box(w * .94, .62, .15, .06), x, seat + .3, z - .04, -.2, '#3a3d43'); if (head) put(box(w * .52, .19, .1, .05), x, seat + .7, z - .15, -.12, '#34373c'); };
+  for (const x of [-ex, ex]) chair(x, ez - .32, .5, 1);
+  { const g = new THREE.TorusGeometry(.185, .016, mid ? 4 : 8, mid ? 12 : 26); g.rotateX(-.42); put(g, ex, ey - .3, ez + .42, 0, '#141517'); put(box(.12, .1, .05), ex, ey - .3, ez + .43, -.42, '#1c1e21'); }
+  if (!van && !TWO.has(name) && ez - .32 - back > .75) { const z = Math.max(back + .32, ez - 1.18); put(box(W * 1.72, .16, .46, .06), 0, seat, z + .22, -.1, '#303338'); put(box(W * 1.66, .56, .14, .06), 0, seat + .3, z - .06, -.24, '#363a40'); for (const x of [-ex, ex]) put(box(.26, .16, .1, .04), x, seat + .64, z - .16, -.1, '#303338'); if (z - .2 > back + .1) put(new THREE.BoxGeometry(W * 1.8, .05, z - .2 - back), 0, belt - .1, (z - .2 + back) / 2, 0, '#1b1d20'); }
+  else if (!van) put(box(W * 1.8, belt - lo, .1), 0, (belt + lo) / 2, Math.max(back, ez - .62), 0, '#1b1d20');
+  return mergeGeometries(out);
+}
+const plainColour = g => { const o = new THREE.BufferGeometry(), n = g.toNonIndexed(), P = n.attributes, k = P.position.count, a = new Float32Array(k * 3); for (let i = 0; i < k; i++) { a[i * 3] = P.color ? P.color.getX(i) : 1; a[i * 3 + 1] = P.color ? P.color.getY(i) : 1; a[i * 3 + 2] = P.color ? P.color.getZ(i) : 1; } o.setAttribute('position', P.position); o.setAttribute('normal', P.normal); o.setAttribute('color', new THREE.BufferAttribute(a, 3)); return o; };
+// it goes into the same mesh as the black trim, so it costs no extra draw
+function furnish(name, t, mid) {
+  const g = inside(name, t.body, mid); if (!g) return; const own = t.body.find(p => p.k !== 'tex' && !['paint', 'glass', 'chrome', 'head', 'tail'].includes(p.k));
+  let m = own ? mergeGeometries([plainColour(own.g), g]) : g; const n = m.attributes.position.count, I = n > 65535 ? new Uint32Array(n) : new Uint16Array(n); for (let i = 0; i < n; i++) I[i] = i; m.setIndex(new THREE.BufferAttribute(I, 1)); m.computeBoundingSphere();
+  if (own) { own.g.dispose(); own.g = m; } else t.body.push({ g: m, k: 'trim', m: null });
 }
 
 // ---- templates
@@ -57,7 +88,7 @@ function bake(o) { // quantised + node transform -> plain metres, so damage and 
 }
 const lowSet = scene => { scene.updateMatrixWorld(true); const o = {}; scene.traverse(m => { if (m.isMesh) o[m.name] = bake(m); }); return o; };
 async function build(name, mid) {
-  const { scene } = await file(name + (mid ? '_m' : '') + '.glb'); scene.updateMatrixWorld(true); const t = { body: [], wheels: [], n: 0, at: 0, tex: new Set() }, hubs = new Map();
+  const { scene } = await file(name + (mid ? '_m' : '') + '.glb'); leanModel(scene); scene.updateMatrixWorld(true); const t = { body: [], wheels: [], n: 0, at: 0, tex: new Set() }, hubs = new Map();
   scene.traverse(o => {
     if (!o.isMesh) return; let w = o; while (w && !/^(body|wheel_)/.test(w.name)) w = w.parent; const nm = w?.name.match(/^wheel_([a-z]+)/)?.[1], k = o.material.name; let hub = null;
     if (nm && !(hub = hubs.get(nm))) hubs.set(nm, hub = { nm, parts: [] });
@@ -65,7 +96,7 @@ async function build(name, mid) {
     if (tex && LEAN) { o.material.normalMap = null; } (nm ? hub.parts : t.body).push({ g, k: tex ? 'tex' : k, m: tex ? o.material : null });
   });
   for (const h of hubs.values()) { const b = new THREE.Box3(); for (const p of h.parts) { p.g.computeBoundingBox(); b.union(p.g.boundingBox); } h.c = b.getCenter(new THREE.Vector3()); h.r = (b.max.y - b.min.y) / 2; h.w = b.max.x - b.min.x; h.front = h.nm[0] === 'f'; for (const p of h.parts) { p.g.translate(-h.c.x, -h.c.y, -h.c.z); p.g.computeBoundingSphere(); } t.wheels.push(h); }
-  const box = new THREE.Box3(); for (const p of t.body) { p.g.computeBoundingBox(); box.union(p.g.boundingBox); } t.box = box; t.spots = spots(t); return t;
+  const box = new THREE.Box3(); for (const p of t.body) { p.g.computeBoundingBox(); box.union(p.g.boundingBox); } t.box = box; t.spots = spots(t); try { furnish(name, t, mid); } catch (e) { console.warn('car seats', e.message); } return t;
 }
 // Where the bodywork is at the lamp corners, found by looking at the shape itself
 function spots(t) {
@@ -77,7 +108,9 @@ function take(name, mid) { const k = name + (mid ? '_m' : ''); let e = got.get(k
 let tick = 0; const KEEP = LEAN ? 5 : 14;
 function drop(e) { e.t.n--; e.t.at = ++tick; const idle = [...got.values()].filter(q => q.t && q.t.n < 1).sort((a, b) => a.t.at - b.t.at); while (idle.length > KEEP) { const q = idle.shift(); got.delete(q.k); for (const p of [...q.t.body, ...q.t.wheels.flatMap(h => h.parts)]) { p.g.dispose(); p.m?.dispose(); } for (const x of q.t.tex) x.dispose(); } }
 let lows = null; const low = () => lows ||= file('low.glb').then(({ scene }) => lowSet(scene), () => ({}));
+// parked cars: a detailed body for the ones close by and a light one for the rest of the street
 export const parkedReal = small => file(LEAN || small ? 'low.glb' : 'park.glb').then(({ scene }) => lowSet(scene), () => null);
+export const parkedFar = () => file('far.glb').then(({ scene }) => lowSet(scene), () => null);
 
 const halo = (() => { let t = null; return () => { if (t) return t; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 1, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return t = new THREE.CanvasTexture(c); }; })();
 const quad = new THREE.PlaneGeometry(1, 1), bar = new THREE.BoxGeometry(1, 1, 1);

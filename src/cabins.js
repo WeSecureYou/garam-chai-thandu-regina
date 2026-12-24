@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { LEAN } from './lean.js';
+import { LEAN, leanModel } from './lean.js';
 
 // file, instrument style, how much of the brown leather's colour to keep (nothing = as made), how much higher the eye sits
 const CABIN = {
@@ -17,7 +17,7 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), got = new Map
 export function cabin(name) {
   let e = got.get(name); if (e) return e;
   e = { t: null, bad: 0 }; got.set(name, e);
-  e.p = loader.loadAsync(`models/cabins/${name}${LEAN ? '_m' : ''}.glb?v=1`).then(({ scene }) => { scene.updateMatrixWorld(true); return e.t = scene; }, () => { e.bad = 1; got.delete(name); return null; });
+  e.p = loader.loadAsync(`models/cabins/${name}${LEAN ? '_m' : ''}.glb?v=1`).then(({ scene }) => { scene.updateMatrixWorld(true); leanModel(scene); return e.t = scene; }, () => { e.bad = 1; got.delete(name); return null; });
   return e;
 }
 

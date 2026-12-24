@@ -1136,7 +1136,8 @@ export class GameAudio {
         else if (this._wantScore && this._musicState) this._startScore();
       }
       const ctx = this.ctx;
-      if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
+      if (this._rest?.size) { try { await ctx.suspend(); } catch (_) {} }
+      else if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
         try { await ctx.resume(); } catch (_) {}
       }
       return !!(this.ctx && this.master);
@@ -1146,9 +1147,15 @@ export class GameAudio {
     }
   }
 
+  // Switches the whole sound engine off while there is a reason to: the volume is at zero, the tab is in the background,
+  // or the game is playing in another tab. Nothing can be heard then, whatever the individual sounds are doing.
+  rest(why, on) {
+    const R = this._rest ||= new Set(), was = R.size; on ? R.add(why) : R.delete(why); if (on) this.hush(); if (!this.ctx || !was === !R.size) return;
+    clearTimeout(this._restT); if (R.size) this._restT = setTimeout(() => { if (R.size) this.ctx?.suspend().catch(() => {}); }, 120); else this.ctx.resume().catch(() => {});
+  }
   setMaster(v) {
     const n = typeof v === 'number' && isFinite(v) ? clamp(v, 0, 1) : 0.85;
-    this.masterLevel = n;
+    this.masterLevel = n; this.rest('vol', n < .0005);
     if (!this.ready) return;
     try {
       const now = this.ctx.currentTime;

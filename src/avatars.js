@@ -5,6 +5,7 @@
 import { now, onSeason } from './season.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { LEAN, leanModel } from './lean.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -82,6 +83,7 @@ function loadAvatar(id) {
       const meta = mf.avatars.find((a) => a.id === id);
       if (!meta) return reject(new Error('Unknown avatar ' + id));
       loader.load(BASE + meta.file, (gltf) => {
+        leanModel(gltf.scene);
         // Tune materials once on the cached prototype (no uncanny plastic shine)
         gltf.scene.traverse((o) => {
           if (!o.isMesh) return;
@@ -98,7 +100,7 @@ function loadAvatar(id) {
               m.metalness = 0;
               m.envMapIntensity = 0.4;
             } else {
-              m.roughness = 1.0; // multiplied by packed metallicRoughnessTexture (skin ~0.58, cloth ~0.88)
+              m.roughness = LEAN ? .8 : 1.0; // multiplied by packed metallicRoughnessTexture (skin ~0.58, cloth ~0.88)
               m.metalness = 0;
               m.envMapIntensity = 0.62;
               if (m.normalMap) m.normalScale?.set(1.0, 1.0);

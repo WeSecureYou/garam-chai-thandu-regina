@@ -164,6 +164,7 @@ export class Occlusion extends RenderPass {
     this.bl.uniforms.tA.value = this.b.texture;
     this.bl.uniforms.dir.value.set(0, 1 / this.h);
     go(this.bl, this.a);
+    if (this.direct) return; // the finishing pass applies it
     this.mx.uniforms.tC.value = inp.texture;
     this.mx.uniforms.tA.value = this.a.texture;
     go(this.mx, this.renderToScreen ? null : out);

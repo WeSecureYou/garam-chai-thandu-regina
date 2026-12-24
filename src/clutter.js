@@ -8,7 +8,7 @@ import { hash, sampleEdge, TILE, pip } from './world.js';
 import { getNatureExtra } from './nature.js';
 import { parkedShapes, PAINT } from './parked.js';
 import { signalMap, kerbDist } from './actors.js';
-import { parkedReal } from './carmodels.js';
+import { parkedReal, parkedFar } from './carmodels.js';
 import { AIRFIELD } from './plane.js';
 
 const M4 = new THREE.Matrix4();
@@ -368,8 +368,10 @@ export class Clutter {
     };
 
     const cars = parkedShapes(), snowMat = new THREE.MeshStandardMaterial({ color: '#eef3fa', roughness: .9 });
-    for (const id in cars) { const n = this.tier ? 100 : 200; this.meshes['car_' + id] = mk(cars[id].body, vmCar, n, this.tier === 2); this.meshes['snow_' + id] = mk(cars[id].snow, snowMat, n, false); }
-    parkedReal(!this.tier).then(o => { for (const id in cars) if (o?.[id]) { this.meshes['car_' + id].geometry = o[id]; if (o[id + '_snow']) this.meshes['snow_' + id].geometry = o[id + '_snow']; } });
+    // Each kind has two meshes: `car_` for the few close to the camera and `far_` for the rest (see showCars)
+    const NC = this.tier === 2 ? 100 : this.tier === 1 ? 62 : 32, one = (geo, mat, n, sh) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.castShadow = sh; m.receiveShadow = !sh; if (mat === vmCar) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); this.group.add(m); return m; };
+    this.lots = {}; for (const id in cars) this.lots[id] = { max: NC, n: 0, m: new Float32Array(NC * 16), c: new Float32Array(NC * 3), top: new Uint8Array(NC), near: one(cars[id].body, vmCar, NC, this.tier === 2), far: one(cars[id].body, vmCar, NC, this.tier === 2), snow: one(cars[id].snow, snowMat, NC, false), fsnow: one(cars[id].snow, snowMat, NC, false) };
+    for (const [p, a, b] of [[parkedReal(!this.tier), 'near', 'snow'], [parkedFar(), 'far', 'fsnow']]) p.then(o => { for (const id in cars) if (o?.[id]) { this.lots[id][a].geometry = o[id]; if (o[id + '_snow']) this.lots[id][b].geometry = o[id + '_snow']; } });
     this.cars = new Map(); // 8 m grid of the parked cars, so nothing else is put on top of them
 
     // Dead prairie grass tufts & winter shrubs using procedural nature textures
@@ -394,7 +396,7 @@ export class Clutter {
     dGeo.translate(0, .022, 0);
     this.meshes.driveway = mk(dGeo, this.driveMat = new THREE.MeshStandardMaterial({ map: driveTex(), roughness: .9, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 240, false);
     const driveM = [this.driveMat.map, driveTex(false)];
-    onSeason(({ snowy }) => { this.driveMat.map = driveM[snowy ? 0 : 1]; for (const id in cars) this.meshes['snow_' + id].visible = snowy; });
+    onSeason(({ snowy }) => { this.driveMat.map = driveM[snowy ? 0 : 1]; for (const id in cars) this.lots[id].snow.visible = this.lots[id].fsnow.visible = snowy; });
 
     // Soft warm pool glow under parking lot poles at night
     const pc = document.createElement('canvas'); pc.width = pc.height = 64;
@@ -892,7 +894,21 @@ export class Clutter {
     return { items, wirePos, wireIdx, manholes };
   }
 
+  // Every frame: only cars the camera can see, detailed ones close by and light ones beyond
+  showCars() {
+    const cam = this.G.cam, e = cam.matrixWorld.elements, X = e[12], Z = e[14], fx = -e[8], fz = -e[10], l = Math.hypot(fx, fz), side = l > .5 ? -.12 * l : -2, all = !!this.G.cockpit?._rt && this.G.cockpit._on, near = this.tier === 2 ? 40 : 14, D = this.tier === 2 ? 34 : this.tier === 1 ? 26 : 17;
+    for (const id in this.lots) {
+      const L = this.lots[id], K = [L.near, L.far, L.snow, L.fsnow], n = [0, 0, 0, 0];
+      const put = (k, i) => { K[k].instanceMatrix.array.set(L.m.subarray(i * 16, i * 16 + 16), n[k]++ * 16); };
+      for (let i = 0; i < L.n; i++) {
+        const dx = L.m[i * 16 + 12] - X, dz = L.m[i * 16 + 14] - Z, d = Math.hypot(dx, dz); if (!all && d > near && dx * fx + dz * fz < side * d) continue;
+        const k = d < D ? 0 : 1; for (let q = 0; q < 3; q++) K[k].instanceColor.array[n[k] * 3 + q] = L.c[i * 3 + q]; put(k, i); if (L.top[i]) put(k + 2, i);
+      }
+      K.forEach((m, k) => { m.count = n[k]; if (!n[k]) return; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, n[k] * 16); m.instanceMatrix.needsUpdate = true; if (k < 2) { m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, n[k] * 3); m.instanceColor.needsUpdate = true; } });
+    }
+  }
   rebuildVisible(x, z) {
+    for (const id in this.lots) this.lots[id].n = 0;
     const cx = Math.floor(x / TILE), cz = Math.floor(z / TILE);
     const R = this.tier === 2 ? 2 : 1;
     const counters = {};
@@ -921,6 +937,7 @@ export class Clutter {
 
       for (const [type, list] of Object.entries(t.items)) {
         if (lowSkip?.has(type)) continue;
+        if (type.startsWith('car_')) { const L = this.lots[type.slice(4)]; for (const it of list) { if (L.n >= L.max) break; const n = L.n++; M4.compose(V.set(it.x, it.y, it.z), Q.setFromAxisAngle(UP, it.ry), S.setScalar(1)).toArray(L.m, n * 16); COL.set(it.col).toArray(L.c, n * 3); L.top[n] = it.top ? 1 : 0; } continue; }
         const mesh = this.meshes[type];
         if (!mesh) continue;
         const max = mesh.instanceMatrix.count;

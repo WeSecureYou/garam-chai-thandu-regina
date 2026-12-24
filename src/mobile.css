@@ -22,7 +22,7 @@ body.touch #ring{top:calc(12px + var(--st))}
 body.touch #prompt{top:auto;bottom:calc(196px + var(--sb));padding:11px 20px 9px;border-radius:18px;font-size:16px}
 body.touch.t-car #prompt{bottom:calc(238px + var(--sb))}
 /* on its side */
-@media(orientation:landscape){body.touch #tm{top:calc(84px + var(--st));display:flex;gap:9px}body.touch #mini{top:calc(92px + var(--st))}body.touch #bars{top:calc(94px + var(--st))}body.touch #aux{bottom:calc(136px + var(--sb))!important}body.touch #prompt{bottom:calc(112px + var(--sb))!important}body.touch #steer{bottom:calc(12px + var(--sb))!important}}
+@media(orientation:landscape){body.touch #tm{top:calc(84px + var(--st));display:flex;gap:9px}body.touch #mini{top:calc(92px + var(--st))}body.touch #bars{top:calc(94px + var(--st))}body.touch #aux{bottom:calc(136px + var(--sb))!important}body.touch #prompt{bottom:calc(112px + var(--sb))!important}body.touch #steer{bottom:calc(12px + var(--sb))!important}body.t-car #sub{bottom:calc(84px + var(--sb))}}
 /* upright */
 @media(orientation:portrait){body.touch #mini{top:calc(118px + var(--st))}body.touch #bars{top:calc(122px + var(--st));left:calc(140px + var(--sl))}body.touch #tm{top:calc(118px + var(--st));display:grid}body.touch #speed{bottom:calc(230px + var(--sb));left:20px;right:auto;transform:none;text-align:left}body.touch #sub{bottom:calc(200px + var(--sb));max-width:92vw!important}body.t-talk #sub{bottom:calc(30px + var(--sb))!important}#steer{left:12px!important}#pedals,#aux{right:12px!important}}
 /* ---------- notifications: a small stack of banners that arrive, settle and leave */

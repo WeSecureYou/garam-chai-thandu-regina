@@ -1,0 +1,52 @@
+// The last step of the picture. Ambient shading, tone mapping and the colour grade used to be three full-screen passes;
+// here they are one, which is what laptops with built-in graphics need.
+import * as THREE from 'three';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+
+export class Finish extends Pass {
+  constructor(occ) {
+    super(); this.occ = occ; this.needsSwap = false;
+    this.uniforms = { tDiffuse: { value: null }, tA: { value: null }, tD: { value: occ.capture.depthTexture }, uAO: { value: 0 }, uSunVis: { value: 0 }, toneMappingExposure: { value: 1 }, uT: { value: 0 }, uN: { value: 0 }, uDof: { value: 0 }, uFoc: { value: 4 }, uNear: { value: .12 }, uFar: { value: 6000 }, uPx: { value: new THREE.Vector2(1 / 1280, 1 / 720) } };
+    this.material = new THREE.RawShaderMaterial({
+      uniforms: this.uniforms, depthTest: false, depthWrite: false, toneMapped: false,
+      vertexShader: 'precision highp float;attribute vec3 position;attribute vec2 uv;varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader: `precision highp float; varying vec2 v; uniform highp sampler2D tDiffuse,tD; uniform sampler2D tA; uniform float uT,uN,uDof,uFoc,uNear,uFar,uAO,uSunVis; uniform vec2 uPx;
+#include <tonemapping_pars_fragment>
+#include <colorspace_pars_fragment>
+float linZ(vec2 u){float d=texture2D(tD,u).r;return uNear*uFar/(uFar-d*(uFar-uNear));}
+void main(){
+  vec2 q=v-.5; float r2=dot(q,q);
+  vec2 ca=q*r2*.0032;
+  vec3 c=texture2D(tDiffuse,v).rgb; c.r=texture2D(tDiffuse,v+ca).r; c.b=texture2D(tDiffuse,v-ca).b;
+  if(uDof>.01){
+    float z=linZ(v), coc=smoothstep(uFoc+1.6,uFoc+16.,z)*uDof;
+    if(coc>.01){
+      vec2 rad=uPx*coc*3.2;
+      vec3 bk=(min(texture2D(tDiffuse,v+vec2(rad.x,rad.y*.5)).rgb,4.)+min(texture2D(tDiffuse,v+vec2(-rad.x,rad.y*.5)).rgb,4.)+min(texture2D(tDiffuse,v+vec2(rad.x*.5,-rad.y)).rgb,4.)+min(texture2D(tDiffuse,v+vec2(-rad.x*.5,-rad.y)).rgb,4.))*.25;
+      c=mix(c,bk,coc*.72);
+    }
+  }
+  if(uAO>.5){
+    vec2 oc=texture2D(tA,v).rg; float l=dot(c,vec3(.3,.59,.11));
+    c*=mix(vec3(1.),mix(vec3(.11,.15,.23),vec3(1.),oc.r),.92-.36*smoothstep(1.2,3.2,l))*mix(1.,oc.g,.56*uSunVis);
+  }
+  c=sRGBTransferOETF(vec4(AgXToneMapping(c),1.)).rgb;
+  float l=dot(c,vec3(.299,.587,.114));
+  c.b-=max(0.,c.b-max(c.r,c.g))*.48*(1.-smoothstep(.35,.8,l));
+  c=mix(vec3(l),c,mix(1.10,1.03,uN));
+  c=mix(c*vec3(.97,1.0,1.04),c*vec3(1.04,1.0,.94),smoothstep(.08,.76,l));
+  c=mix(c,c*c*(3.-2.*c),mix(.36,.22,uN));
+  c*=1.-r2*.40;
+  c+=(fract(sin(dot(v+uT,vec2(12.9898,78.233)))*43758.5453)-.5)*.013;
+  gl_FragColor=vec4(c,1.);
+}` });
+    this.quad = new FullScreenQuad(this.material);
+  }
+  render(r, out, inp) {
+    const u = this.uniforms, o = this.occ; u.toneMappingExposure.value = r.toneMappingExposure;
+    // nothing ran in between: read the captured scene itself and shade it here
+    u.uAO.value = o.direct ? 1 : 0; u.tA.value = o.a.texture; u.uSunVis.value = o.sunVis; u.tDiffuse.value = o.direct ? o.capture.texture : inp.texture;
+    r.setRenderTarget(this.renderToScreen ? null : out); this.quad.render(r);
+  }
+  dispose() { this.material.dispose(); this.quad.dispose(); }
+}

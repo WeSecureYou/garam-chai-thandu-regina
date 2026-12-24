@@ -296,12 +296,23 @@ export class Cockpit {
     let laptopTex = null; if (car.id === 'police') { const lc = makeCanvas(320, 200); laptopTex = canvasTex(lc); const lm = new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveMap: laptopTex, emissiveIntensity: .8, roughness: .3 }); own.push(laptopTex, lm); mesh(new THREE.PlaneGeometry(.27, .17), lm, eye[0] - .36, eye[1] - .4, eye[2] + .43, -.3, Math.PI - .45); mesh(new RoundedBoxGeometry(.29, .19, .014, 2, .006), dark, eye[0] - .357, eye[1] - .4, eye[2] + .44, -.3, Math.PI - .45); mesh(new RoundedBoxGeometry(.29, .016, .2, 2, .006), dark, eye[0] - .4, eye[1] - .49, eye[2] + .32, 0, Math.PI - .45); }
     // the car's own bonnet starts where the dashboard ends, with the black scuttle panel between them
     if (!t.userData.top) { const v = new THREE.Vector3(), C = t.getObjectByName('cabin'); t.userData.front = new THREE.Box3().setFromObject(C).max.z; let y = -9; C.traverse(o => { const p = o.geometry?.attributes.position; if (p) for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.z > t.userData.front - .22 && Math.abs(v.x) < .7 && v.y < 0 && v.y > y) y = v.y; } }); t.userData.top = y; } const zc = Math.max(K.cowl[1], eye[2] + t.userData.front - .14), nose = car.v.real && this._bonnet(car, zc); if (nose) group.add(...nose); mesh(new THREE.BoxGeometry(K.hw * 1.86, .02, .5), dark, 0, Math.min(K.cowl[0], eye[1] + t.userData.top) - .05, zc - .1);
+    const seat = this._seat(t, F.wheel, eye[1]);
     // rain and frost on the glass, wipers that show up only when it is wet
     const a = [K.cowl[0], Math.max(K.cowl[1], zc - .1)], b = [Math.max(K.top[0] - .03, eye[1] + .24), K.top[1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]), tilt = Math.atan2(b[1] - a[1], b[0] - a[0]), sheet = frost => { const tex = glassSheet(frost), m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }); own.push(tex); mesh(new THREE.PlaneGeometry((K.hw + K.rw) * .92, len), m, 0, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, tilt); return m; };
     const glassRain = sheet(false), glassFrost = sheet(true), wipers = []; for (const sx of [.1, -1]) { const pv = new THREE.Group(); pv.position.set(sx * -K.hw * .62, a[0] - .02, a[1] + .03); pv.rotation.set(tilt, 0, 1.42); const arm = new THREE.Mesh(new THREE.BoxGeometry(.01, len * .5, .008), dark), bl = new THREE.Mesh(new THREE.BoxGeometry(.014, len * .62, .012), dark); arm.position.y = len * .25; bl.position.set(0, len * .5, .01); pv.add(arm, bl); pv.visible = false; group.add(pv); wipers.push({ pv, sx: 1, both: 1 }); }
     car.v.group.add(group); this._hide(car); this._intKind = 'cab';
-    this._int = { group, wipers, glassRain, glassFrost, screenMats, clusterTex: tx.cluster, centreTex: tx.map, laptopTex, style: { kind: 'real' }, kind: 'cab', id: car.id, real: kind, up, wheel: F.wheel, lit: F.lit, own, n: 0 };
+    this._int = { group, wipers, glassRain, glassFrost, screenMats, clusterTex: tx.cluster, centreTex: tx.map, laptopTex, style: { kind: 'real' }, kind: 'cab', id: car.id, real: kind, up, seat, wheel: F.wheel, lit: F.lit, own, n: 0 };
     this._car = car; this._dist = 0; this._scrT = 0; this._mirT = 0; if (laptopTex) paintLaptop(laptopTex.image.getContext('2d'), 320, 200, this._state(car)); this._drawScreens(car); this._drawScreens(car);
+  }
+  // How far to raise the eye so the road shows over the wheel and the dashboard, without putting the head in the roof
+  _seat(t, w, h) {
+    const U = t.userData; if (U.lift === undefined) {
+      const v = new THREE.Vector3(); let dash = -9, roof = .3; t.updateMatrixWorld(true);
+      t.traverse(o => { const p = o.geometry?.attributes.position; if (!p) return; let q = o, wheel = 0; while (q) { if (q.name === 'wheel') wheel = 1; q = q.parent; } for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); const x = Math.abs(v.x); if (v.y > .03 && x < .2 && v.z > -.12 && v.z < .3) roof = Math.min(roof, v.y); else if (!wheel && v.y < .02 && x < .22 && v.z > .35) dash = Math.max(dash, v.y + v.z * .115); } });
+      U.roof = roof; U.lift = dash;
+    }
+    let need = U.lift; if (w) { const u = w.userData; need = Math.max(need, w.position.y + u.up.y * (u.r + .02) + (w.position.z + u.up.z * u.r) * .15); }
+    return { up: clamp(need, 0, Math.max(0, Math.min(.16, U.roof - .06))), top: Math.max(0, U.roof - .04) };
   }
   _hide(car) { this._shell = this._shellMeshes(car); for (const m of this._shell) { m.userData._cv = m.visible; m.visible = false; } }
   // the driver's hands on the rim, following it round until they have to slide
@@ -682,9 +693,9 @@ export class Cockpit {
     // look recentres on the road 1.5 s after the last drag (G.lookT is set by the look input)
     G.lookT = Math.max(0, (G.lookT || 0) - dt);
     if (!G.lookT) {
-      const target = speed < -2 ? car.yaw + Math.PI : car.yaw;
+      const rest = SIT[car.id]?.[2] ?? (this._int?.seat ? .1 : .14); const target = speed < -2 ? car.yaw + Math.PI : car.yaw;
       G.cy += angd(G.cy || 0, target) * (1 - Math.exp(-dt * 2.2));
-      G.cp += ((SIT[car.id]?.[2] ?? .14) - (G.cp || 0)) * (1 - Math.exp(-dt * 1.6));
+      G.cp += (rest - (G.cp || 0)) * (1 - Math.exp(-dt * 1.6));
     }
     const accel = dt > 0 ? clamp((speed - this._pv) / dt, -9, 9) : 0; this._pv = speed;
     this._ax += (accel - this._ax) * (1 - Math.exp(-dt * 6));
@@ -692,7 +703,7 @@ export class Cockpit {
     const localX = d.x + clamp(-this._lat * .005, -.035, .035);
     const sit = SIT[car.id] || [0, 0]; const localZ = d.z + .12 + sit[1] + clamp(-this._ax * .004, -.03, .035);
     const vib = Math.sin((G.time || 0) * 27) * .0016 * clamp(Math.abs(speed) / 12, 0, 1);
-    const eyeY = d.y + .74 + (this._int?.up || 0) + sit[0] + vib + clamp(-this._ax * .002, -.015, .02);
+    const st = this._int?.seat, lift = st ? clamp(st.up + ((G.set?.seat ?? .5) - .5) * .16, -.06, st.top) : ((G.set?.seat ?? .5) - .5) * .12; const eyeY = d.y + .74 + (this._int?.up || 0) + sit[0] + lift + vib + clamp(-this._ax * .002, -.015, .02);
     const sn = Math.sin(car.yaw), cs = Math.cos(car.yaw);
     const ex = car.x + localX * cs + localZ * sn, ez = car.z - localX * sn + localZ * cs;
     C.position.set(ex, eyeY + (car.y || 0), ez);

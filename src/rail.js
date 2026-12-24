@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Inside } from './inside.js';
-import { LEAN } from './lean.js';
+import { LEAN, leanModel } from './lean.js';
 import { knock } from './ragdoll.js';
 import { UI } from './story.js';
 
@@ -293,7 +293,7 @@ export class Rail {
   load(id) {
     if (id in this.models) return; this.models[id] = null;
     this.loader ||= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    this.loader.load(import.meta.env.BASE_URL + 'models/rail/' + GLB[id] + '.glb', g => {
+    this.loader.load(import.meta.env.BASE_URL + 'models/rail/' + GLB[id] + '.glb', g => { leanModel(g.scene);
       const parts = []; g.scene.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(g.scene);
       g.scene.traverse(o => { if (o.isMesh) parts.push({ geo: o.geometry, mat: o.material, local: o.matrixWorld.clone() }); });
       if (!parts.length) return; this.models[id] = { parts, len: bb.max.z - bb.min.z };
