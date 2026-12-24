@@ -365,8 +365,8 @@ export class Sky {
     this.U.night.value = mix(lamps, 1, ss(.0045, .008, w.fog) * .5);
     const sno = SZ.sno.value;
     this.U.snow.value = w.cover * sno;
-    // water that a shower or a sprinkler left behind: patches in the low spots, all through the warm seasons
-    if (this.U.pool) this.U.pool.value = (1 - ss(0, .3, sno)) * (this.w.temp > 31 ? .62 : .92);
+    // water that a shower left behind: patches in the low spots that dry up within a few minutes
+    this.left = Math.max(sat(w.rain * 1.5), (this.left || 0) - dt / 260); if (this.U.pool) this.U.pool.value = (1 - ss(0, .3, sno)) * ss(0, .45, this.left) * .92;
     this.U.wet.value = mix(sat(this.damp * .95), sat(.62 - w.cover * .92), sno);
 
     const hor = this.horizon.set('#20304b').lerp(C('#bfdcf6'), day)

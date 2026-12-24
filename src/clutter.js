@@ -913,8 +913,7 @@ export class Clutter {
         const X = gx + (hash(gz, gx, 31) - .5) * grassStep * .85;
         const Z = gz + (hash(gx, gz, 37) - .5) * grassStep * .85;
         if (onTrack(X, Z, 9) || G.onIce(X, Z) || G.walls.inside(G.M, X, Z) || G.zones.some(q => Math.hypot(q[0] - X, q[1] - Z) < q[2] + 1.8)) continue;
-        const rn = G.roads.near(X, Z, null);
-        if (rn && rn.d < rn.e.w / 2 + 2.8) continue;
+        if (!G.roads.open(G.M, X, Z)) continue;
         // Skip parking lots
         let inLot = false;
         for (const a of AR) {
@@ -925,9 +924,10 @@ export class Clutter {
         if (inLot) continue;
         const s = .82 + h * 1.15;
         if (paved(X, Z)) continue;
-        push('grass', X, Z, h * 40, s);
-        if (this.tier >= 1 && h < .42) push('grass', X + .85, Z - .55, h * 19, s * .78);
-        if (this.tier >= 2 && h < .24) push('grass', X - .7, Z + .95, h * 31, s * .68);
+        const wild = isOuter && !G.walls.push({ x: X, z: Z }, 15); // tall wild grass belongs outside town
+        if (wild) push('grass', X, Z, h * 40, s);
+        if (wild && this.tier >= 1 && h < .42) push('grass', X + .85, Z - .55, h * 19, s * .78);
+        if (wild && this.tier >= 2 && h < .24) push('grass', X - .7, Z + .95, h * 31, s * .68);
         if (h < .14) push('shrub', X + 1.5, Z - .9, h * 29, .78 + hash(Z, X) * .85);
         else if (h > .14 && h < .19 && isOuter) push('rock', X - 1.2, Z + 1.1, h * 17, .75 + hash(X, Z) * 1.2);
       }

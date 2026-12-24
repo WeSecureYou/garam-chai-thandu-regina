@@ -36,7 +36,9 @@ export class Meadow {
     onSeason(({ snowy }) => { this.m.visible = !snowy; });
   }
   ok(x, z) {
-    const G = this.G; if (paved(x, z)) return false; const n = G.roads.near(x, z, null); if (n && n.d < n.e.w / 2 + (n.e.c <= 3 ? 2.75 : .35)) return false;
+    const G = this.G; if (paved(x, z)) return false; if (!G.roads.open(G.M, x, z)) return false;
+    // house driveways and patios are laid by the clutter; until that block is planted, ask again later
+    const C = G.props.clutter; if (C?.tiles) { const i = Math.floor(x / TILE), j = Math.floor(z / TILE); if (!C.tiles.has(i + ',' + j)) return; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const d of C.tiles.get((i + a) + ',' + (j + b))?.items.driveway || []) { const dx = x - d.x, dz = z - d.z, s = Math.sin(d.ry), c = Math.cos(d.ry); if (Math.abs(dx * c - dz * s) < 1.75 && Math.abs(dx * s + dz * c) < 3.35 * (d.sz || 1)) return false; } }
     for (const a of G.M.areasIn(Math.floor(x / TILE) + ',' + Math.floor(z / TILE))) if (a.k !== 'p' && pip(x, z, a.p)) return false;
     return !G.paved?.(x, z) && !G.onIce(x, z) && !G.walls.push({ x, z }, .25) && !G.walls.inside(G.M, x, z);
   }
@@ -51,7 +53,7 @@ export class Meadow {
     if (!this.list || G.player.car && Math.hypot(G.player.car.vx, G.player.car.vz) > 14) return; const end = performance.now() + .9, A = this.m.instanceMatrix.array;
     while (this.at < this.list.length) { // under a millisecond per frame; places seen before are free
       const [i, j] = this.list[this.at], k = i * 131072 + j; let q = this.cells.get(k);
-      if (q === undefined) { if (performance.now() > end) return; const h = hash(i, j, 3), X = (i + h - .5) * STEP, Z = (j + hash(j, i, 4) - .5) * STEP; this.cells.set(k, q = this.ok(X, Z) ? [X, Z, h * 6.283, .7 + hash(i, j, 5) * .8] : null); }
+      if (q === undefined) { if (performance.now() > end) return; const h = hash(i, j, 3), X = (i + h - .5) * STEP, Z = (j + hash(j, i, 4) - .5) * STEP; const y = this.ok(X, Z); q = y ? [X, Z, h * 6.283, .7 + hash(i, j, 5) * .8] : null; if (y === undefined) this.lx = 1e9; else this.cells.set(k, q); }
       this.at++; if (!q) continue; const o = this.w++ * 16, c = Math.cos(q[2]) * q[3], s = Math.sin(q[2]) * q[3];
       A[o] = c; A[o + 1] = 0; A[o + 2] = -s; A[o + 3] = 0; A[o + 4] = 0; A[o + 5] = q[3]; A[o + 6] = 0; A[o + 7] = 0; A[o + 8] = s; A[o + 9] = 0; A[o + 10] = c; A[o + 11] = 0; A[o + 12] = q[0]; A[o + 13] = -.03; A[o + 14] = q[1]; A[o + 15] = 1;
     }

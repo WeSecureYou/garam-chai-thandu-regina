@@ -46,6 +46,15 @@ export const pip = (x, z, p) => { let c = false; const n = p.length / 2; for (le
 // ---------- road lookup
 export class RoadGrid {
   constructor(M) { this.C = 60; this.g = new Map(); for (const e of M.edges) for (let i = 1; i < e.cum.length; i++) { const x0 = e.p[i * 2 - 2], z0 = e.p[i * 2 - 1], x1 = e.p[i * 2], z1 = e.p[i * 2 + 1], n = Math.ceil((e.cum[i] - e.cum[i - 1]) / this.C) + 1; const seen = new Set(); for (let k = 0; k <= n; k++) { const q = Math.floor((x0 + (x1 - x0) * k / n) / this.C) + ',' + Math.floor((z0 + (z1 - z0) * k / n) / this.C); if (seen.has(q)) continue; seen.add(q); let a = this.g.get(q); if (!a) this.g.set(q, a = []); a.push([e, i]); } } }
+  // is this spot clear of every road, pavement, path and crossing? (the nearest one alone is not enough: a footpath beside a wide road)
+  open(M, x, z) {
+    const cx = Math.floor(x / this.C), cz = Math.floor(z / this.C);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [e, k] of this.g.get((cx + i) + ',' + (cz + j)) || []) {
+      const x0 = e.p[k * 2 - 2], z0 = e.p[k * 2 - 1], dx = e.p[k * 2] - x0, dz = e.p[k * 2 + 1] - z0; let t = ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1); t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = x - x0 - dx * t, ez = z - z0 - dz * t, r = e.w / 2 + (e.c <= 3 ? 2.8 : .4); if (ex * ex + ez * ez < r * r) return false;
+      for (const n of [e.a, e.b]) if (n >= 0 && M.nr[n]) { const r2 = M.nr[n] + 2.8; if ((M.nodes[n * 2] - x) ** 2 + (M.nodes[n * 2 + 1] - z) ** 2 < r2 * r2) return false; }
+    }
+    return true;
+  }
   near(x, z, f, R = 1) { let bd = 1e9, b = null; const cx = Math.floor(x / this.C), cz = Math.floor(z / this.C); for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) for (const [e, k] of this.g.get((cx + i) + ',' + (cz + j)) || []) { if (f && !f(e)) continue; const x0 = e.p[k * 2 - 2], z0 = e.p[k * 2 - 1], dx = e.p[k * 2] - x0, dz = e.p[k * 2 + 1] - z0, l = dx * dx + dz * dz || 1; let t = ((x - x0) * dx + (z - z0) * dz) / l; t = t < 0 ? 0 : t > 1 ? 1 : t; const d = Math.hypot(x - x0 - dx * t, z - z0 - dz * t); if (d < bd) { bd = d; b = { e, d, s: e.cum[k - 1] + Math.sqrt(l) * t, x: x0 + dx * t, z: z0 + dz * t }; } } return b; }
 }
 // ---------- ground
