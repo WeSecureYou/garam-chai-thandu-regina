@@ -256,5 +256,138 @@ export class CinematicPass extends Pass {
   }
 }
 
+// Racing-game speed blur: streaks stream away from the vanishing point and grow towards the edges and the
+// near ground, while the road ahead, the player's own car and (in first person) the cabin stay sharp. The
+// mask is by depth plus the projected shape of the player's car, so nothing ghosts across the bonnet or
+// the bodywork. Samples are jittered per pixel (animated) so the streaks do not band.
+export class MotionBlurPass extends Pass {
+  constructor(cam, depthTex, taps = 8) {
+    super();
+    this.cam = cam;
+    this.depthTex = depthTex;
+    this.needsSwap = true;
+    this.material = new THREE.ShaderMaterial({
+      uniforms: {
+        tC: { value: null },
+        tD: { value: depthTex },
+        uAmt: { value: 0 },
+        uTime: { value: 0 },
+        uFP: { value: 0 },
+        uN: { value: .12 },
+        uF: { value: 6000 },
+        uAsp: { value: 1 },
+        uVP: { value: new THREE.Vector2(.5, .5) },
+        uCarC: { value: new THREE.Vector2(.5, .5) },
+        uCarR: { value: new THREE.Vector2() },
+        uCarZ: { value: new THREE.Vector2() },
+        uTurn: { value: new THREE.Vector2() },
+      },
+      defines: { TAPS: taps },
+      vertexShader: VS,
+      fragmentShader: `
+        varying vec2 v;
+        uniform sampler2D tC, tD;
+        uniform float uAmt, uTime, uFP, uN, uF, uAsp;
+        uniform vec2 uVP, uCarC, uCarR, uCarZ, uTurn;
+        float linZ(vec2 u){ float d = texture2D(tD, clamp(u, vec2(0.), vec2(1.))).r; return uN * uF / max(uF - d * (uF - uN), 1e-4); }
+        void main(){
+          vec4 base = texture2D(tC, v);
+          float z = linZ(v);
+          vec2 c = v - uVP;
+          vec2 ca = vec2(c.x * uAsp, c.y);
+          float rad = length(ca);
+          vec2 dir = rad > 1e-4 ? normalize(vec2(ca.x / uAsp, ca.y)) : vec2(0., 1.);
+          float radialW = smoothstep(.10, .60, rad);
+          float nearW = 1. - smoothstep(2., 38., z);
+          float farW = smoothstep(120., 500., z) * .35;
+          float wgt = clamp(radialW * (.34 + .78 * nearW) + radialW * farW * .4, 0., 1.3);
+          float sharp = 0.;
+          if(uFP > .5){
+            sharp = max(sharp, 1. - smoothstep(1.15, 2.2, z));
+          } else if(uCarR.x > 0.){
+            vec2 e = (v - uCarC) / uCarR;
+            float ell = 1. - smoothstep(.62, 1., dot(e, e));
+            float zin = smoothstep(uCarZ.x - 1.6, uCarZ.x + .6, z) * (1. - smoothstep(uCarZ.y - .6, uCarZ.y + 1.6, z));
+            sharp = max(sharp, ell * zin);
+          }
+          float turnW = clamp(length(uTurn), 0., 1.) * smoothstep(.04, .5, rad);
+          float edgeD = min(min(v.x, 1. - v.x), min(v.y, 1. - v.y));
+          float ef = mix(.3, 1., smoothstep(0., .055, edgeD));
+          vec2 tang = vec2(-dir.y, dir.x);
+          vec2 off = (dir * (uAmt * wgt * .052) + (tang * uTurn.x + vec2(0., 1.) * uTurn.y) * turnW * .030) * ef * (1. - sharp);
+          if(dot(off, off) < 1e-9){ gl_FragColor = base; return; }
+          float ph = fract(52.9829189 * fract(dot(gl_FragCoord.xy + vec2(mod(uTime * 47., 173.), mod(uTime * 31., 149.)), vec2(.06711056, .00583715))));
+          float wb = 1. / (1. + max(base.r, max(base.g, base.b)) * 2.);
+          vec3 col = base.rgb * wb;
+          float ws = wb;
+          vec2 px = 1. / vec2(textureSize(tD, 0)), od = normalize(off / px) * px * 1.5;
+          for(int i = 0; i < TAPS; i++){
+            float tt = (float(i) + ph) / float(TAPS) - .5;
+            vec2 suv = (floor(clamp(v + off * tt, vec2(.0015), vec2(.9985)) / px) + .5) * px;
+            float zs = max(linZ(suv), linZ(suv + od * sign(tt))); // a pixel on an edge already holds some of what is behind it
+            float dw = 1. - smoothstep(2.5, 11., abs(zs - z));
+            if(z > 400. && zs > 400.) dw = 1.;
+            vec3 cs = texture2D(tC, suv).rgb;
+            dw /= 1. + max(cs.r, max(cs.g, cs.b)) * 2.;
+            col += cs * dw;
+            ws += dw;
+          }
+          gl_FragColor = vec4(col / ws, base.a);
+        }`,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    this.q = new FullScreenQuad();
+  }
+
+  setBlur(amt, yawRate, pitchRate, car, fp, t) {
+    const u = this.material.uniforms, cam = this.cam;
+    u.uAmt.value = amt;
+    u.uTime.value = t;
+    u.uFP.value = fp ? 1 : 0;
+    u.uN.value = cam.near;
+    u.uF.value = cam.far;
+    u.uAsp.value = cam.aspect;
+    u.uTurn.value.set(THREE.MathUtils.clamp(yawRate || 0, -3, 3) * .4, THREE.MathUtils.clamp(pitchRate || 0, -3, 3) * .4);
+    const vp = u.uVP.value;
+    vp.set(.5, .5);
+    if (car && Math.hypot(car.vx || 0, car.vz || 0) > 1) {
+      V_MB.set(car.x + car.vx * 4, cam.position.y, car.z + car.vz * 4).project(cam);
+      if (V_MB.z < 1 && V_MB.z > -1 && Number.isFinite(V_MB.x)) vp.set(THREE.MathUtils.clamp(V_MB.x * .5 + .5, .12, .88), THREE.MathUtils.clamp(V_MB.y * .5 + .5, .15, .85));
+    }
+    const cc = u.uCarC.value, cr = u.uCarR.value, cz = u.uCarZ.value;
+    cr.set(0, 0);
+    if (car && !fp) {
+      V_MB.set(car.x, .75, car.z);
+      const dist = Math.max(1, cam.position.distanceTo(V_MB));
+      const th = Math.tan(THREE.MathUtils.degToRad(cam.fov * .5));
+      V_MB.project(cam);
+      if (V_MB.z < 1 && Number.isFinite(V_MB.x)) {
+        cc.set(V_MB.x * .5 + .5, V_MB.y * .5 + .5);
+        cr.set(
+          THREE.MathUtils.clamp((car.spec.width * .5 + .3) / (2 * dist * th * cam.aspect) * 1.3, .05, .5),
+          THREE.MathUtils.clamp((car.spec.height * .55 + .3) / (2 * dist * th) * 1.35, .05, .5));
+        cz.set(dist - car.spec.length * .75, dist + car.spec.length * .75);
+      }
+    }
+  }
+
+  render(r, out, inp) {
+    const u = this.material.uniforms;
+    u.tC.value = inp.texture;
+    u.tD.value = this.depthTex;
+    this.q.material = this.material;
+    r.setRenderTarget(this.renderToScreen ? null : out);
+    this.q.render(r);
+  }
+
+  dispose() {
+    this.material.dispose();
+    this.q.dispose();
+  }
+}
+
+const V_MB = new THREE.Vector3();
 const V_FWD = new THREE.Vector3();
 const V_SUN = new THREE.Vector3();

@@ -10,7 +10,7 @@ import { clamp } from './actors.js';
 const X = (gu, en) => ({ gu, en });
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode or full */ } } };
 const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(36).padStart(2, '0')).join(''), nap = t => new Promise(r => setTimeout(r, t));
-const KEEP = ['vol', 'radio', 'fx', 'music', 'vox', 'vspd', 'vpit', 'vtone', 'lang', 'name', 'season', 'seat', 'live', 'voice'], MAX = 6;
+const KEEP = ['vol', 'radio', 'fx', 'music', 'vox', 'vspd', 'vpit', 'vtone', 'lang', 'name', 'season', 'seat', 'live', 'voice', 'mblur'], MAX = 6;
 const num = (v, d = 0) => Number.isFinite(v) ? v : d;
 const ERR = {
   name: X('નામ ૩ થી ૨૦ અક્ષરનું, જગ્યા વગર', 'A name needs 3 to 20 letters or numbers, no spaces'), pass: X('પાસવર્ડ ઓછામાં ઓછો ૬ અક્ષરનો', 'The password needs at least 6 characters'), taken: X('આ નામ કોઈએ લઈ લીધું છે', 'That name is taken'), login: X('નામ કે પાસવર્ડ ખોટો છે', 'Wrong name or password'), code: X('નામ કે કોડ ખોટો છે', 'Wrong name or recovery code'),
