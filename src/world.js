@@ -915,7 +915,7 @@ vec2 pudRip(vec2 p,float t,float hi){
         if(l<1.5&&uSno<.999){ c=mix(gc,c,sm); gR=mix(mix(.96,gTR,gTw),gR,sm); gN=mix(gcN*.9,gN,sm); gSnow=sm; gPud=gTP*(1.-sm); gWet=gTF*(1.-sm); }
         diffuseColor.rgb=c;`)
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
-        float wetAlpha=gWet*mix(mix(.12,.28,uNight),mix(.32,.50,uNight),smoothstep(.1,.5,uWet));
+        float wetAlpha=gWet*mix(mix(.12,.28,uNight),mix(.32,.68,uNight),smoothstep(.1,.5,uWet));
         gl_FragColor.a = 1. - clamp(max(wetAlpha, gPud) * (1. - gPaint * .3) + gIce * .90, 0., 1.);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gMetal;')
@@ -1025,8 +1025,8 @@ vec2 pudRip(vec2 p,float t,float hi){
           }
         }`);
   };
-  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v9';
-  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v9';
+  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v10';
+  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v10';
   const base = new THREE.Mesh(new THREE.PlaneGeometry(36000, 36000).rotateX(-Math.PI / 2), bm); base.position.y = -.03; base.receiveShadow = true; base.renderOrder = 4.9;
   // The land is painted after everything that stands on it, so no work goes into ground hidden behind buildings, cars and
   // trees. Its layers are stacked in order without writing depth; this last invisible sheet gives them all one depth.

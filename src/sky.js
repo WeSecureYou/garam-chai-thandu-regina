@@ -53,7 +53,7 @@ THREE.ShaderChunk.fog_fragment = /* glsl */`
     float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
   #endif
   vec3 fogCol = fogColor;
-  #if NUM_DIR_LIGHTS > 0
+  #if NUM_DIR_LIGHTS > 0 && defined( RE_Direct )
     vec3 fogRay = normalize( vFogDir );
     float fogSunCos = dot( fogRay, directionalLights[ 0 ].direction );
     float fogSunLum = dot( directionalLights[ 0 ].color, vec3( 0.3, 0.59, 0.11 ) );
@@ -559,7 +559,7 @@ export class Sky {
     const clear = this.clear = day * (1 - overcast) * (1 - .42 * sno) * (1 - w.rain) * ss(.04, .25, y);
     this.sun.intensity = (sun * (1.42 + 1.28 * clear) + moon) * clouds + this.flash * 1.4;
     this.sunVisibility = ss(-.01, .06, y) * clouds * (1 - w.cloud * .48);
-    this.exposure = .91 + .20 * gold + .26 * twilight + .31 * night - .02 * overcast - .18 * w.storm * day - .14 * w.rain * day + .06 * clear;
+    this.exposure = .91 + .20 * gold + .26 * twilight + .31 * night - .02 * overcast + .10 * w.storm * day - .04 * w.rain * day + .06 * clear;
 
     const px = this.range * 2 / this.sun.shadow.mapSize.x * 4;
     const fx = Math.round(focus.x / px) * px;
@@ -568,7 +568,7 @@ export class Sky {
     this.sun.position.set(fx + dir.x * 240, dir.y * 240, fz + dir.z * 240);
 
     // Cool skylight on the shaded side; deeper contrast under cars/awnings on cloudy & storm days.
-    this.hemi.color.set('#6886bc').lerp(C('#82b8ff'), day).lerp(C('#849ed2'), twilight)
+    this.hemi.color.set('#6886bc').lerp(C('#bcd0ea'), day).lerp(C('#849ed2'), twilight)
       .lerp(C('#b8c8da'), overcast * .78).lerp(C('#5a7882'), w.storm * .85);
     this.groundEnvU.uGr.value.set(SEASONS[this.season].bounce).multiplyScalar(.42);
     this.hemi.groundColor.set('#4c5774').lerp(C(SEASONS[this.season].bounce).multiplyScalar(mix(.58, .88, sno)), day)
@@ -576,7 +576,7 @@ export class Sky {
       .lerp(C('#3a424e'), overcast * .75)
       .lerp(C('#222e33'), w.storm * .85)
       .lerp(C('#d8a070'), Math.max(gold, clear * .65) * .52 * (1 - sno * .7) * (1 - overcast)).multiplyScalar(.76);
-    this.hemi.intensity = .54 + .42 * day + .18 * overcast * day * (1 - w.rain * .6) + .12 * twilight - .32 * clear - .18 * w.storm * day + this.flash * 2.4;
+    this.hemi.intensity = .54 + .42 * day + .18 * overcast * day * (1 - w.rain * .6) + .12 * twilight - .22 * clear + .16 * w.storm * day + this.flash * 2.4;
 
     this.wOff.set(1.2 + w.wind * 9, w.wind * 4);
     this.su.uW.value.copy(this.wOff);
@@ -614,7 +614,7 @@ export class Sky {
       this.scene.environment = this.env.texture;
       if (o) o.dispose();
     }
-    this.scene.environmentIntensity = mix(.72, .30 + .12 * overcast - .04 * this.clear, day);
+    this.scene.environmentIntensity = mix(.72, .36 + .12 * overcast - .04 * this.clear, day);
   }
 }
 

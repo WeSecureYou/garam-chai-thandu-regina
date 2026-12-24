@@ -6,6 +6,7 @@ import { LEAN } from './lean.js';
 import { hash } from './world.js';
 import SHEET from './signs.json';
 
+for (const s of SHEET) { const l = Math.min(...s.glow) * .8; s.glow = s.glow.map(v => (v - l) / (1 - l)); } // the colour a sign throws, without the white of its cores
 export const WIDE = SHEET.filter(s => s.kind === 'wide'), TALL = SHEET.filter(s => s.kind === 'tall'), SQ = SHEET.filter(s => s.kind === 'square'), PX = 4096;
 export const market = (x, z) => Math.abs(z + 260) < 24 && x > -95 && x < 305 || Math.abs(x - 203) < 24 && z > -315 && z < -85;
 const pic = (u, col, size) => { const t = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.flipY = false; 
@@ -58,7 +59,7 @@ export class Boards {
     m.onBeforeCompile = s => { s.uniforms.uN = u.k; s.uniforms.uT = u.t;
       s.vertexShader = 'attribute vec2 kd; varying vec2 vK;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=kd;');
       s.fragmentShader = 'varying vec2 vK; uniform float uN,uT;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif(vK.x<-.5) diffuseColor.rgb=vec3(.035,.036,.04); else if(vK.x<.5) diffuseColor.rgb*=.55;')
-        .replace('#include <emissivemap_fragment>', `{ vec3 e=texture2D(emissiveMap,vEmissiveMapUv).rgb; float bad=step(.93,fract(vK.y*37.)), fl=1.-bad*step(.55,sin(uT*31.)*sin(uT*7.3+vK.y*50.))*.8, l=max(e.r,max(e.g,e.b)); totalEmissiveRadiance=vK.x<.5?vec3(0.):e*(.75+2.1*l*l)*uN*fl*1.5; }`); };
-    m.customProgramCacheKey = () => 'boards1'; delete this.P; const me = this.mesh = new THREE.Mesh(g, m); me.castShadow = !LEAN; me.receiveShadow = true; me.matrixAutoUpdate = false; me.frustumCulled = false; G.scene.add(me);
+        .replace('#include <emissivemap_fragment>', `{ vec3 e=texture2D(emissiveMap,vEmissiveMapUv).rgb; float bad=step(.93,fract(vK.y*37.)), fl=1.-bad*step(.55,sin(uT*31.)*sin(uT*7.3+vK.y*50.))*.8, l=max(e.r,max(e.g,e.b)); totalEmissiveRadiance=vK.x<.5?vec3(0.):max(vec3(0.),mix(vec3(dot(e,vec3(.3,.59,.11))),e,1.75))*(.62+.95*l*l)*uN*fl; }`); };
+    m.customProgramCacheKey = () => 'boards2'; delete this.P; const me = this.mesh = new THREE.Mesh(g, m); me.castShadow = !LEAN; me.receiveShadow = true; me.matrixAutoUpdate = false; me.frustumCulled = false; G.scene.add(me);
   }
 }
