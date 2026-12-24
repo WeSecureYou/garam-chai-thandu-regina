@@ -90,9 +90,17 @@ export async function loadNature() {
       lf.strokeStyle = 'rgba(70,70,40,.35)'; lf.lineWidth = 1; lf.beginPath(); lf.moveTo(-L, 0); lf.lineTo(L, 0); lf.stroke(); lf.restore();
     }
     snow(E, e, 90, .46);
+    // a thick clump of leaves for the crown: dark inside, sunlit on top
+    const CL = cv(512, 512), lc = CL.getContext('2d');
+    for (let i = 0; i < 1500; i++) {
+      const f = i / 1500, a = r() * 6.28, q = Math.pow(r(), .55) * (214 + 26 * Math.sin(a * 5 + 1) + 16 * Math.sin(a * 11)), x = 256 + Math.cos(a) * q, y = 256 + Math.sin(a) * q * .94, L = 13 + r() * 13;
+      lc.save(); lc.translate(x, y); lc.rotate(r() * 6.28); lc.fillStyle = `hsl(${60 + r() * 14},${12 + r() * 16}%,${Math.min(97, 30 + f * 46 + r() * 14 + (256 - y) * .035)}%)`;
+      lc.beginPath(); lc.moveTo(-L, 0); lc.quadraticCurveTo(-L * .1, -L * .72, L, 0); lc.quadraticCurveTo(-L * .1, L * .72, -L, 0); lc.fill();
+      if (f > .5) { lc.strokeStyle = 'rgba(60,66,34,.3)'; lc.lineWidth = 1.2; lc.beginPath(); lc.moveTo(-L, 0); lc.lineTo(L, 0); lc.stroke(); } lc.restore();
+    }
 
-    const card = (c, cut, leafy) => {
-      const m = new THREE.MeshStandardMaterial({ map: mkTex(c), alphaTest: cut, side: THREE.DoubleSide, roughness: .92 });
+    const card = (c, cut, leafy, vc) => {
+      const m = new THREE.MeshStandardMaterial({ map: mkTex(c), alphaTest: cut, side: THREE.DoubleSide, roughness: .92, vertexColors: !!vc });
       m.onBeforeCompile = s => {
         if (leafy) { // each tree picks its own shade, and the crown moves a little in the wind
           Object.assign(s.uniforms, { uLA: SZ.lA, uLB: SZ.lB, uSno: SZ.sno, uT: SZ.time });
@@ -110,7 +118,7 @@ export async function loadNature() {
           .replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;')
           .replace('#include <alphatest_fragment>', 'diffuseColor.a*=1.+min(1.2,.10*length(fwidth(vMapUv*vec2(512.)))); diffuseColor.a=min(1.,diffuseColor.a);\n#include <alphatest_fragment>');
       };
-      m.customProgramCacheKey = () => 'card' + cut + (leafy ? 'l' : '');
+      m.customProgramCacheKey = () => 'card' + cut + (leafy ? 'l' : '') + (vc ? 'v' : '');
       return m;
     };
     const bark = mkTex((() => { const c = cv(512, 512); c.getContext('2d').drawImage(bk, 0, 0); return c; })(), true);
@@ -118,11 +126,12 @@ export async function loadNature() {
       fir: card(F, .42),
       twig: card(E, .34, true),
       far: card(E, .5, true),
+      leaf: card(CL, .42, true, true), leafFar: card(CL, .5, true, true),
       bark: new THREE.MeshStandardMaterial({ map: bark, color: '#b9aea6', roughness: 1 }),
       wood: new THREE.MeshStandardMaterial({ map: bark, color: '#8f857d', roughness: 1 }),
     };
     const firM = [tex.fir.map, mkTex(B)], elmM = [tex.twig.map, mkTex(LF)];
-    onSeason(({ snowy, id }) => { tex.fir.map = firM[snowy ? 0 : 1]; tex.twig.map = tex.far.map = elmM[SEASONS[id].leaf]; });
+    onSeason(({ snowy, id }) => { tex.fir.map = firM[snowy ? 0 : 1]; tex.twig.map = tex.far.map = elmM[SEASONS[id].leaf]; tex.leaf.visible = tex.leafFar.visible = !!SEASONS[id].leaf; });
   }
 
   // Build procedural prairie dead-grass tuft texture (straw/tan blades dusted with frost)
@@ -134,11 +143,11 @@ export async function loadNature() {
     const lean = (rg() - .5) * 95;
     const w = 3.2 + rg() * 4.5;
     const tone = rg();
-    const cr = Math.round((live ? 62 : 115) + tone * 65), cg = Math.round((live ? 98 : 92) + tone * 52), cb = Math.round((live ? 34 : 52) + tone * 34);
+    const cr = Math.round((live ? 44 : 115) + tone * 65), cg = Math.round((live ? 96 : 92) + tone * 52), cb = Math.round((live ? 34 : 52) + tone * 34);
     const grad = gg.createLinearGradient(x0, 256, x0 + lean, 256 - h);
     grad.addColorStop(0, `rgb(${Math.round(cr * .5)},${Math.round(cg * .48)},${Math.round(cb * .46)})`);
     grad.addColorStop(.55, `rgb(${cr},${cg},${cb})`);
-    grad.addColorStop(1, rg() > .62 ? live ? `rgb(172,176,92)` : `rgb(218,224,232)` : `rgb(${Math.min(255, cr + 25)},${Math.min(255, cg + 22)},${Math.min(255, cb + 16)})`);
+    grad.addColorStop(1, rg() > .62 ? live ? `rgb(128,160,66)` : `rgb(218,224,232)` : `rgb(${Math.min(255, cr + 25)},${Math.min(255, cg + 22)},${Math.min(255, cb + 16)})`);
     gg.strokeStyle = grad;
     gg.lineWidth = w;
     gg.lineCap = 'round';
@@ -254,7 +263,21 @@ export async function loadNature() {
     const s = SEASONS[id], live = id === 'spring' || id === 'summer';
     grassMat.map = grassM[live ? 1 : 0]; shrubMat.map = shrubM[s.leaf]; shrubMat.color.set(s.leaf ? id === 'fall' ? '#c06a3a' : s.lA : '#ffffff');
   });
-  extraTex = { grassMat, shrubMat, treeLineTex };
+  // Flowers for the beds: the petals are painted grey and take the colour of their row, the leaves stay green.
+  const FC = cv(256, 192), fc = FC.getContext('2d'), rf = rng(4021);
+  for (let i = 0; i < 150; i++) { const x = 14 + rf() * 228, h = 40 + rf() * 95; fc.strokeStyle = `hsl(${92 + rf() * 28},${42 + rf() * 18}%,${15 + rf() * 20}%)`; fc.lineWidth = 3 + rf() * 5; fc.lineCap = 'round'; fc.beginPath(); fc.moveTo(x, 192); fc.quadraticCurveTo(x + (rf() - .5) * 18, 192 - h * .6, x + (rf() - .5) * 44, 192 - h); fc.stroke(); }
+  for (let i = 0; i < 46; i++) {
+    const x = 18 + rf() * 220, y = 22 + Math.pow(rf(), .8) * 108, R = 9 + rf() * 6, n = 6, o = rf() * 6;
+    for (let k = 0; k < n; k++) { const a = o + k / n * 6.283, v = Math.round(178 + rf() * 77); fc.fillStyle = `rgb(${v},${v},${v})`; fc.beginPath(); fc.ellipse(x + Math.cos(a) * R * .56, y + Math.sin(a) * R * .5, R * .58, R * .42, a, 0, 6.283); fc.fill(); }
+    fc.fillStyle = '#e8b21c'; fc.beginPath(); fc.arc(x, y, R * .27, 0, 6.283); fc.fill();
+  }
+  const flowerMat = new THREE.MeshStandardMaterial({ map: mkTex(FC, false), alphaTest: .4, side: THREE.DoubleSide, roughness: .9 });
+  flowerMat.onBeforeCompile = s => {
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz); vec3 nonPerturbedNormal=normal;')
+      .replace('#include <color_fragment>', '#if defined(USE_COLOR)||defined(USE_INSTANCING_COLOR)||defined(USE_COLOR_ALPHA)\n float fq=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))-min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)); diffuseColor.rgb*=mix(vec3(1.),vColor.rgb,1.-smoothstep(.02,.07,fq));\n#endif');
+  };
+  flowerMat.customProgramCacheKey = () => 'flower';
+  extraTex = { grassMat, shrubMat, treeLineTex, flowerMat };
 }
 
 const V = THREE.Vector3;
@@ -325,11 +348,25 @@ function spruce(far) {
   return [{ geometry: geo(P, N, U, I), material: tex.fir }, { geometry: tube(new V(), new V(0, H - .6, 0), .17, .03, far ? 4 : 8), material: tex.bark }];
 }
 
+// The leaves of the crown: clumps around the branch ends, lit as one soft round shape and darker towards the inside.
+function crown(tips, far, r) {
+  const P = [], N = [], U = [], I = [], C = [], mid = new V(), box = new THREE.Box3(); for (const [b] of tips) box.expandByPoint(b); box.getCenter(mid); const half = box.getSize(new V()).multiplyScalar(.5).addScalar(1), n = new V(), d = new V(), a = new V(), b2 = new V();
+  for (const [b] of tips) for (let i = 0, m = far ? 1 : 2; i < m; i++) {
+    const w = (far ? 1.75 : 1.32) * (.8 + r() * .5), c = b.clone().add(new V((r() - .5) * .9, (r() - .35) * .8, (r() - .5) * .9)); n.set(r() - .5, (r() - .5) * .9, r() - .5).normalize(); a.crossVectors(n, new V(0, 1, .01)).normalize(); b2.crossVectors(a, n).normalize(); const k0 = P.length / 3, t = r() * 6.28, cs = Math.cos(t), sn = Math.sin(t);
+    for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const u = (x * cs - y * sn) * w, v = (x * sn + y * cs) * w, p = c.clone().addScaledVector(a, u).addScaledVector(b2, v); P.push(p.x, p.y, p.z); d.copy(p).sub(mid).divide(half); const q = Math.min(1, d.length()); d.normalize(); d.y += .55; d.normalize(); N.push(d.x, d.y, d.z); U.push((x + 1) / 2, (y + 1) / 2); const l = .42 + .5 * q + .16 * Math.max(-.6, (p.y - mid.y) / half.y); C.push(l, l, l * .94);
+    }
+    I.push(k0, k0 + 1, k0 + 2, k0, k0 + 2, k0 + 3);
+  }
+  const g = geo(P, N, U, I); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return g;
+}
+
 function elm(far) {
-  const r = rng(91), T = [], P = [], N = [], U = [], I = [], up = new V(0, 1, 0);
+  const r = rng(91), T = [], P = [], N = [], U = [], I = [], up = new V(0, 1, 0), tips = [], rl = rng(173);
   const grow = (a, d, l, w, n) => {
     const b = a.clone().addScaledVector(d, l);
     T.push(tube(a, b, w, w * .72, far ? 3 : n > 3 ? 9 : n > 1 ? 6 : 4));
+    if (n <= 2) tips.push([b, n]);
     if (n <= (far ? 2 : 1)) {
       const q = far ? 1 : 2;
       for (let i = 0; i < q; i++) {
@@ -347,7 +384,7 @@ function elm(far) {
   };
   grow(new V(0, -.1, 0), up.clone(), 2.3, .2, 4);
   const g = mergeGeometries(T); T.forEach(t => t.dispose());
-  return [{ geometry: g, material: tex.wood }, { geometry: geo(P, N, U, I), material: far ? tex.far : tex.twig }];
+  return [{ geometry: g, material: tex.wood }, { geometry: geo(P, N, U, I), material: far ? tex.far : tex.twig }, { geometry: crown(tips, far, rl), material: far ? tex.leafFar : tex.leaf }];
 }
 export function treeParts(id, far) {
   if (!tex) return null;

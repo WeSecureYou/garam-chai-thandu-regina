@@ -397,9 +397,11 @@ export class Sky {
     this.groundEnvU.uSunCol.value.copy(this.sun.color);
     if (w.haze > .01) this.sun.color.lerp(C('#ff8a3c'), w.haze * .5);
     const clouds = 1 - overcast * .86 - w.cloud * .11 * (.5 + .5 * Math.sin(u.time.value * .09));
-    this.sun.intensity = (sun * 1.16 + moon) * clouds;
+    // a clear day without snow: strong sun, deep shade. Snow throws light back everywhere, so winter stays soft.
+    const clear = this.clear = day * (1 - overcast) * (1 - .75 * sno) * (1 - w.rain) * ss(.04, .25, y);
+    this.sun.intensity = (sun * (1.16 + .3 * clear) + moon) * clouds;
     this.sunVisibility = ss(-.01, .06, y) * clouds * (1 - w.cloud * .48);
-    this.exposure = .92 + .21 * gold + .28 * twilight + .33 * night + .15 * overcast - .24 * w.rain * day;
+    this.exposure = .92 + .21 * gold + .28 * twilight + .33 * night + .15 * overcast - .24 * w.rain * day + .1 * clear;
 
     const px = this.range * 2 / this.sun.shadow.mapSize.x * 4;
     const fx = Math.round(focus.x / px) * px;
@@ -413,7 +415,7 @@ export class Sky {
     this.groundEnvU.uGr.value.set(SEASONS[this.season].bounce).multiplyScalar(.42);
     this.hemi.groundColor.set('#555f7c').lerp(C(SEASONS[this.season].bounce).multiplyScalar(mix(.62, 1, sno)), day)
       .lerp(C('#ffceab'), gold * .55).multiplyScalar(.77);
-    this.hemi.intensity = .57 + .52 * day + .65 * overcast * day * (1 - w.rain * .55) + .12 * twilight + this.flash * 2.2;
+    this.hemi.intensity = .57 + .52 * day + .65 * overcast * day * (1 - w.rain * .55) + .12 * twilight - .5 * clear + this.flash * 2.2;
 
     this.wOff.set(1.2 + w.wind * 9, w.wind * 4);
     this.su.uW.value.copy(this.wOff);

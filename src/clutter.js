@@ -253,6 +253,8 @@ function buildAssets() {
   };
 }
 
+// flowers that go well together, one list per garden
+const PETAL = [['#e23b5a', '#ffffff', '#f08fb0'], ['#7b4fd0', '#f4c21d', '#ffffff'], ['#ff7a1c', '#ffd21f', '#d92a2a'], ['#f06aa8', '#b45ae0', '#ffe9f2'], ['#e8262f', '#ffd24a', '#ffffff'], ['#4f6fe8', '#ffffff', '#f5b61f']];
 // Crossed-quad helper for prairie grass tufts & shrubs
 function crossedQuads(w, h) {
   const a = new THREE.PlaneGeometry(w, h); a.translate(0, h / 2 - .04, 0);
@@ -378,6 +380,14 @@ export class Clutter {
     this.meshes.shrub = nat
       ? mk(crossedQuads(1.72, 1.42), nat.shrubMat, 650, false)
       : mk(crossedQuads(1.35, 1.05), new THREE.MeshStandardMaterial({ color: '#58493c', roughness: .95, side: THREE.DoubleSide }), 320, false);
+
+    // Flower beds: rows of blooms in a round of dark soil with a stone rim. Only out in spring and summer.
+    if (nat) {
+      this.meshes.flower = mk(crossedQuads(.95, .66), nat.flowerMat, 3000, false);
+      const soil = new THREE.LatheGeometry([[0, .13], [.72, .11], [.93, .05], [.94, .14], [1, .14], [1.01, 0]].map(q => new THREE.Vector2(...q)).reverse(), 26), n = soil.attributes.position, c = []; for (let i = 0; i < n.count; i++) { const e = Math.hypot(n.getX(i), n.getZ(i)) > .935; c.push(...(e ? [.2, .185, .165] : [.045, .03, .02])); } soil.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+      this.meshes.bed = mk(soil, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }), 120, false);
+      onSeason(({ id }) => { this.meshes.flower.visible = this.meshes.bed.visible = id === 'spring' || id === 'summer'; });
+    }
 
     // Flat shovelled driveway strips (subtle concrete rectangle slightly above ground)
     const dGeo = new THREE.PlaneGeometry(3.2, 6.5).rotateX(-Math.PI / 2);
@@ -780,6 +790,10 @@ export class Clutter {
             const hx = fx + fdx * .22 + nx * 1.5, hz = fz + fdz * .22 + nz * 1.5;
             if (!G.walls.inside(G.M, hx, hz)) push('shrub', hx, hz, r * 6.28, .65 + r2 * .35);
           }
+          // Flowers along the front wall, on both sides of the door
+          if (r2 > .22) { const pal = PETAL[Math.floor(r * 97) % PETAL.length];
+            for (let v = 0; v < n; v++) { const w = (v + 1) % n, ax = p[v * 2], az = p[v * 2 + 1], ex = p[w * 2] - ax, ez = p[w * 2 + 1] - az, el = Math.hypot(ex, ez); if (el < 2 || (ez * nx - ex * nz) / el < .9) continue;
+              for (let t = .7, i = 0; t < el - .5; t += .74, i++) { if (v === f && (Math.abs(t - el / 2) < 1.2 || r2 < .72 && Math.abs(t - el * (r < .5 ? .2 : .8)) < 2)) continue; const X = ax + ex * t / el + nx * .55, Z = az + ez * t / el + nz * .55; push('flower', X, Z, t * 9, .8 + hash(X, Z) * .42, 0, pal[i % pal.length]); } } }
           // Small garden shed in backyard on ~22% of lots
           if (r2 > .78) {
             const sx = b.x - nx * (b.r + 5.6) + fdx / le * 2.5;
@@ -831,6 +845,10 @@ export class Clutter {
         }
       }
     }
+
+    // Round flower gardens in the parks
+    for (const a of AR) { if (a.k !== 'p') continue; const S5 = 38; for (let gx = Math.ceil(x0 / S5) * S5; gx < x0 + TILE; gx += S5) for (let gz = Math.ceil(z0 / S5) * S5; gz < z0 + TILE; gz += S5) { const h = hash(gx, gz, 71); if (h > .62) continue; const X = gx + (hash(gz, gx, 72) - .5) * 20, Z = gz + (hash(gx, gz, 73) - .5) * 20, R = 1.9 + h * 2.6; if (!pip(X, Z, a.p) || G.onIce(X, Z) || !okClear(X, Z, R + .8, null)) continue; const pal = PETAL[Math.floor(h * 971) % PETAL.length]; push('bed', X, Z, 0, R);
+      for (let q5 = .22, i = 0; q5 < .9; q5 += .72 / R, i++) { const n = Math.max(3, Math.round(6.283 * q5 * R / .78)); for (let w = 0; w < n; w++) { const an = w / n * 6.283 + i, f = hash(X + w, Z + i, 74); push('flower', X + Math.cos(an) * q5 * R, Z + Math.sin(an) * q5 * R, f * 6, 1.12 - q5 * .3 + f * .2, .06, pal[i % pal.length]); } } } }
 
     // 5. Empty prairie land & parks: clustered dead golden grass tufts, shrubs, field rocks, fence lines
     const isOuter = Math.hypot(x0 + TILE * .5, z0 + TILE * .5) > 900;
