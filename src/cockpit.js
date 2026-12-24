@@ -292,7 +292,7 @@ export class Cockpit {
     const useRT = !LEAN && G.set?.q === 'high'; let mir; this._staticMirror = null;
     if (useRT) { this._rt ||= new THREE.WebGLRenderTarget(288, 96); this._rt.texture.colorSpace = THREE.SRGBColorSpace; this._rt.texture.repeat.set(1, -1); this._rt.texture.offset.set(0, 1); mir = new THREE.MeshBasicMaterial({ map: this._rt.texture, toneMapped: false, side: THREE.DoubleSide }); }
     else { const tex = this._mirrorStaticTex(st0); tex.flipY = false; mir = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: THREE.DoubleSide }); this._staticMirror = { tex, canvas: tex.image }; own.push(tex); }
-    const screenMats = [], tx = {}, W0 = LEAN ? 420 : 768, scr = (k, w, h) => { const c = makeCanvas(W0, Math.max(64, Math.round(W0 * h / w))), x = tx[k] = canvasTex(c); x.flipY = false; const m = new THREE.MeshStandardMaterial({ color: '#050608', emissive: '#ffffff', emissiveMap: x, emissiveIntensity: .9, roughness: .34, envMapIntensity: .22, side: THREE.DoubleSide }); screenMats.push(m); own.push(x, m); return m; };
+    const screenMats = [], tx = {}, W0 = LEAN ? 420 : 768, scr = (k, w, h) => { const c = makeCanvas(W0, Math.max(64, Math.round(W0 * h / w))), x = tx[k] = canvasTex(c); x.flipY = false; const m = new THREE.MeshBasicMaterial({ map: x, side: THREE.DoubleSide }); Object.defineProperty(m, 'emissiveIntensity', { set: v => m.color.setScalar(v), get: () => m.color.r }); screenMats.push(m); own.push(x, m); return m; };
     const pm = car.v.real?.root.children.find(o => o.userData.k === 'paint')?.material, paint = new THREE.MeshStandardMaterial({ color: pm?.color || '#5a6068', metalness: .35, roughness: .34, envMapIntensity: 1.1, side: THREE.DoubleSide }); own.push(mir, paint);
     const F = fitCabin(t, name, grey, { scr, mir, paint }); F.group.position.set(...eye); group.add(F.group);
     const mesh = (g, m, x, y, z, rx = 0, ry = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, 0, 'YXZ'); group.add(o); return o; }, dark = new THREE.MeshStandardMaterial({ color: '#0c0d0f', roughness: .8 });
@@ -615,7 +615,7 @@ export class Cockpit {
       const b = it.centreTex.image; centre(b.getContext('2d'), b.width, b.height); it.centreTex.needsUpdate = true;
     }
     if (it.real) cabinNight(st.night);
-    const glow = it.real ? 1.9 - st.night * 1.15 : .45 + st.night * 1.15;
+    const glow = it.real ? 1.9 - st.night * .95 : .45 + st.night * 1.15;
     for (const m of it.screenMats) m.emissiveIntensity = glow;
     for (const m of it.lit || []) m.emissiveIntensity = it.real === 'bmwm' ? (.65 + st.night * .95) : (.7 - st.night * .25);
     const aGlow = .9 + st.night * 2.5, lGlow = .06 + st.night * .52;
