@@ -1,4 +1,5 @@
 import { LEAN } from './lean.js';
+import { LITE } from './power.js';
 import { boxOf, TILE } from './world.js';
 // GPS routing (A* on the real street graph) and the round radar plus full city map.
 const pt = (e, s) => { let i = 1; while (i < e.cum.length - 1 && e.cum[i] < s) i++; const t = (s - e.cum[i - 1]) / (e.cum[i] - e.cum[i - 1] || 1); return [e.p[i * 2 - 2] + (e.p[i * 2] - e.p[i * 2 - 2]) * t, e.p[i * 2 - 1] + (e.p[i * 2 + 1] - e.p[i * 2 - 1]) * t]; };
@@ -25,7 +26,7 @@ export function icon(g, k, x, y, s, col) {
   else if (k === 'waypoint') { g.arc(0, -4, 6.5, 2.6, .54); g.lineTo(0, 10); g.closePath(); g.stroke(); g.fill(); } else { g.arc(0, 0, k === 'place' ? 4.5 : 6.5, 0, 7); g.stroke(); g.fill(); } g.restore();
 }
 export class MapView {
-  constructor(M) { this.M = M; const [x0, z0, x1, z1] = M.bounds; this.b = [x0 - 150, z0 - 150, x1 + 150, z1 + 150]; this.base = this.paint(LEAN ? .12 : .19); this.LS = LEAN ? .42 : .62; }
+  constructor(M) { this.M = M; const [x0, z0, x1, z1] = M.bounds; this.b = [x0 - 150, z0 - 150, x1 + 150, z1 + 150]; this.base = this.paint(LITE ? .07 : LEAN ? .12 : .19); this.LS = LITE ? .3 : LEAN ? .42 : .62; }
   // sharp picture of the 2.4 km around you for the round radar; redrawn when you get near its edge
   local(x, z) { let L = this.loc; const N = 2400; if (L && Math.abs(x - L.x) < 480 && Math.abs(z - L.z) < 480) return L; const s = this.LS; if (!L) { L = this.loc = { c: document.createElement('canvas'), s }; L.c.width = L.c.height = Math.round(N * s); } L.x = x; L.z = z; L.x0 = x - N / 2; L.z0 = z - N / 2; const g = L.c.getContext('2d'); this.draw(g, -L.x0 * s, -L.z0 * s, s, [L.c.width, L.c.height]); return L; }
   // the next picture is drawn a little per frame while the old one is still in use

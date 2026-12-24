@@ -69,6 +69,12 @@ const SIGNED = {
     else { const [c] = await sql`select count(*)::int as n from saves where uid = ${u.id} and srv is null`; if (c.n >= SLOTS) no('full', 409); }
     const [r] = await sql`insert into saves (id, uid, srv, name, sum, data) values (${k}, ${u.id}, ${srv}, ${n}, ${s}::jsonb, ${d}::jsonb) on conflict do nothing returning rev`; return r ? { rev: r.rev, ...await owed(k, srv, b.data) } : { conflict: 1, rev: 0 };
   },
+  // a text for somebody on the same server who is not there: it waits with their saved game
+  async text(b, u, ip) {
+    const k = isId(b.srv), to = Math.floor(+b.to) || 0, m = tidy(b.m, 300); if (!m || !to) no('data'); if (await count('text:' + u.id, 600) > 40) no('slow', 429);
+    const L = await sql`select m.uid, v.id from members m left join saves v on v.srv = m.srv and v.uid = m.uid where m.srv = ${k}`; if (!L.some(q => q.uid === u.id)) no('member', 403); const T = L.find(q => q.uid !== u.id && num(q.uid) === to); if (!T?.id) no('gone', 404);
+    const [c] = await sql`select count(*)::int as n from gives where save = ${T.id} and data ? 'msg'`; if (c.n >= 20) no('full', 409); await sql`insert into gives (id, save, data) values (${'t' + id(9)}, ${T.id}, ${JSON.stringify({ msg: { n: num(u.id), by: tidy(b.by, 14) || '?', m, k: tidy(b.k, 12) } })}::jsonb)`; return { ok: 1 };
+  },
   // anything waiting for the game that is open right now
   async box(b, u) { const k = isId(b.id), [v] = await sql`select srv from saves where id = ${k} and uid = ${u.id}`; return v ? owed(k, v.srv, { save: { life: { got: b.got } } }) : {}; },
   // ----- the owner's own account only: see who plays and help them

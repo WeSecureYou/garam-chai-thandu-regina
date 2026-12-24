@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { LEAN, leanGeo, leanTex } from './lean.js';
+import { LEAN, leanGeo, leanTex, leanLoad } from './lean.js';
 import { hash, sampleEdge, pip, TILE } from './world.js';
 
 const unpack = g => { for (const k of ['position', 'normal', 'uv']) { const a = g.attributes[k]; if (!a || a.array instanceof Float32Array) continue; const n = a.itemSize, f = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) for (let j = 0; j < n; j++) f[i * n + j] = a.getComponent(i, j); g.setAttribute(k, new THREE.BufferAttribute(f, n)); } };
@@ -317,7 +317,7 @@ export class Kit {
 
   load() {
     const file = LEAN ? 'models/street/kit_s.glb' : 'models/street/kit.glb';
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(import.meta.env.BASE_URL + file, gltf => {
+    leanLoad(new GLTFLoader()).setMeshoptDecoder(MeshoptDecoder).load(import.meta.env.BASE_URL + file, gltf => {
       gltf.scene.updateMatrixWorld(true);
       const matCache = new Map();
       const getMat = src => {

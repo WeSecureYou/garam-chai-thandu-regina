@@ -7,7 +7,7 @@ import { propParts, createStall, STALLS } from './stalls.js';
 import { createSetpiece, SETPIECES } from './setpieces.js';
 import { paved, hash, sampleEdge, TILE, pip } from './world.js';
 import { lod } from './lod.js';
-import { LEAN } from './lean.js';
+import { LEAN, leanLoad } from './lean.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { sigState, signalMap, mastPlan, stopSpot, cowSpots, isExpressway } from './actors.js';
@@ -120,7 +120,7 @@ export class Props {
     this.clutter = new Clutter(G, this); }
   loadCow() {
     this.cowAsked = true;
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(import.meta.env.BASE_URL + 'models/animals/cow.glb', gltf => {
+    leanLoad(new GLTFLoader()).setMeshoptDecoder(MeshoptDecoder).load(import.meta.env.BASE_URL + 'models/animals/cow.glb', gltf => {
       const T = this.types.cow, parts = []; if (!T) return; gltf.scene.updateMatrixWorld(true);
       gltf.scene.traverse(o => { if (!o.isMesh) return; const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) if (o.geometry.attributes[k]) g.setAttribute(k, unpack(o.geometry.attributes[k])); g.setIndex(o.geometry.index); g.applyMatrix4(o.matrixWorld); g.computeBoundingSphere(); const m = o.material, img = m.map?.image;
         if (LEAN && img?.width > 512) { const c = document.createElement('canvas'); c.width = c.height = 512; c.getContext('2d').drawImage(img, 0, 0, 512, 512); m.map.image = c; img.close?.(); }

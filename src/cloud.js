@@ -69,7 +69,7 @@ export class Cloud {
   take_(r) {
     const G = this.G, s = G.life.s, L = [...(this.slot.srv && r?.gift ? [r.gift] : []), ...(r?.gives || [])].filter(g => g?.id && !(s.got ||= []).includes(g.id)), P = G.player; if (r?.pow) { const o = this.slot.pow || {}; this.slot.pow = r.pow; if (r.pow.calm && !o.calm) G.police.clear(); if ((r.pow.god && !o.god || r.pow.calm && !o.calm || r.pow.fed && !o.fed) && !G.demo) G.hud.note(X('તને નવો પાવર મળ્યો!', 'You have been given a new power!'), 'ok'); }
     if (!L.length) return; const en = G.hud.lang() === 'en', W = []; for (const g of L) {
-      s.got.push(g.id); if (g.cash) { const v = num(g.cash); G.save.cash = Math.max(0, Math.round((num(G.save.cash) + v) * 100) / 100); W.push(v < 0 ? en ? 'cash changed' : 'રોકડ બદલાઈ' : '$' + v.toLocaleString('en-CA')); }
+      s.got.push(g.id); if (g.msg) { G.calls.stored(g.msg, g.age); continue; } if (g.cash) { const v = num(g.cash); G.save.cash = Math.max(0, Math.round((num(G.save.cash) + v) * 100) / 100); W.push(v < 0 ? en ? 'cash changed' : 'રોકડ બદલાઈ' : '$' + v.toLocaleString('en-CA')); }
       const C = (g.cars || []).filter(k => VEHICLES[k] && !s.cars.includes(k)); if (C.length) { s.cars.push(...C); W.push(C.length === 1 ? en ? VEHICLES[C[0]].en : VEHICLES[C[0]].gu : `${C.length} ${en ? 'cars (Phone > Garage)' : 'ગાડી (ફોન > ગાડીઓ)'}`); }
       if (g.heal) { P.hp = P.warm = s.hunger = s.energy = s.mood = 100; W.push(en ? 'full health' : 'પૂરી તબિયત'); } if (g.clear) { G.police.clear(); W.push(en ? 'police called off' : 'પોલીસ હટી ગઈ'); } if (g.bills) { s.bills = []; s.cut = {}; W.push(en ? 'bills paid' : 'બિલ ભરાઈ ગયાં'); } if (g.fix && P.car) { P.car.dmg = 0; P.car.dead = 0; W.push(en ? 'car repaired' : 'ગાડી રિપેર'); }
       if (g.free && s.jail) { G.lifeui.free(X('તું આઝાદ છે!', 'You are free!')); W.push(en ? 'out of jail' : 'જેલમાંથી આઝાદી'); } if (Array.isArray(g.tp) && num(g.age) < 120 && !s.jail && !G.dying) { G.multi.getOff(); G.dials.tp(G.edge.clamp({ x: num(g.tp[0]), z: num(g.tp[1]) })); }
@@ -121,7 +121,7 @@ export class Cloud {
     if (!await this.need()) return { error: this.lapsed ? 'auth' : navigator.onLine === false ? 'net' : 'busy' }; const G = this.G, S = this.slot; if (S.srv?.id !== o.id || !o.id) await this.away(); const r = await this.call(op, { ...o, nick: G.myName('en').slice(0, 14) }); if (r.error) return r;
     const srv = { id: r.srv.id, name: r.srv.name, mine: r.srv.mine }, v = r.save; if (this.slot.srv?.id === srv.id && G.playing) { this.slot.srv = srv; } else if (this.slot.srv?.id === srv.id && (!v || v.rev <= this.slot.rev || v.sum?.dev === this.dev)) { this.slot.srv = srv; if (v) this.slot.rev = v.rev; LS.set('gctr-slot', this.slot); }
     else { const L = v && this.shelf(v.id), use = L && L.rev >= v.rev ? L : v; this.wear({ id: v?.id || newId(), name: srv.name, rev: v?.rev || 0, srv }, use?.data); }
-    if (!this.servers.some(q => q.id === srv.id)) this.servers.unshift({ ...srv, t: Date.now(), n: r.who.length, who: r.who.map(q => q.nick).filter(Boolean), live: false }); G.multi.enter(srv, r.srv.world || {}); this.take_(r); return r;
+    if (!this.servers.some(q => q.id === srv.id)) this.servers.unshift({ ...srv, t: Date.now(), n: r.who.length, who: r.who.map(q => q.nick).filter(Boolean), live: false }); this.who = r.who.filter(q => q.nick); G.multi.enter(srv, r.srv.world || {}); this.take_(r); return r;
   }
 
   // ----- screens
