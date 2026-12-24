@@ -1,13 +1,14 @@
 // Counts what is used and how smoothly the game runs, and reports it every few minutes for the owner's numbers page.
 // No names, no texts and no places on a map: a random id for this device, play time, frame rate, counters and errors.
 import { LEAN } from './lean.js';
+import { fell, LITE } from './power.js';
 const EVERY = 180, ua = navigator.userAgent;
 export class Pulse {
   constructor(G) {
     this.G = G; this.c = {}; this.e = new Map(); this.fr = []; this.n = this.ms = this.secs = 0; this.at = 15; this.first = 1; let id, was; try { id = localStorage.getItem('gctr-p'); if (!id) localStorage.setItem('gctr-p', id = crypto.randomUUID()); was = +localStorage.getItem('gctr-up'); localStorage.removeItem('gctr-up'); } catch { id = crypto.randomUUID(); } this.id = id;
     if (was && Date.now() - was < 6 * 36e5) this.crash = 1; // the last visit never said goodbye: the page was killed while playing
-    addEventListener('error', e => this.err(e.message, `${e.filename || ''}:${e.lineno || 0}:${e.colno || 0}`)); addEventListener('unhandledrejection', e => this.err(e.reason?.message || String(e.reason || 'rejected'), (e.reason?.stack || '').split('\n').find(l => /\.js/.test(l))?.trim() || '')); document.getElementById('c')?.addEventListener('webglcontextlost', () => this.err('graphics chip gave up', G.set?.q || ''));
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.mark(0); this.send(); } else this.mark(1); }); addEventListener('pagehide', () => { this.mark(0); this.send(); }); this.hook();
+    addEventListener('error', e => this.err(e.message, `${e.filename || ''}:${e.lineno || 0}:${e.colno || 0}`)); addEventListener('unhandledrejection', e => this.err(e.reason?.message || String(e.reason || 'rejected'), (e.reason?.stack || '').split('\n').find(l => /\.js/.test(l))?.trim() || '')); document.getElementById('c')?.addEventListener('webglcontextlost', () => this.err('graphics chip gave up', (G.set?.q || '') + ' step ' + LITE));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.mark(0); this.send(); } else this.mark(1); }); addEventListener('pagehide', () => { this.mark(0); this.send(); }); this.hook(); if (fell) this.err(fell, 'opening');
   }
   mark(on) { try { on && this.G.playing ? localStorage.setItem('gctr-up', Date.now()) : localStorage.removeItem('gctr-up'); } catch { /* private mode */ } }
   add(k, n = 1) { this.c[k] = (this.c[k] || 0) + n; }

@@ -10,6 +10,20 @@ const DESK = {
 const HAND = { low: { ...DESK.low, px: 1.5 }, med: { ...DESK.low, px: 1.75, shadow: 1536, range: 48, view: 540, traffic: 15, peds: 11, props: .7 }, high: { ...DESK.low, px: 2, shadow: 2048, range: 54, view: 600, flakes: 2400, traffic: 17, parked: 6, peds: 13, props: .8, dancers: 8 } };
 export const QUAL = LEAN ? HAND : DESK;
 
+// How far this device has to be spared, 0 to 3. A tablet starts at 1: a phone's memory behind a screen three times as big.
+// Each time the graphics chip gives up, or the page is killed while opening, it goes one step further, so the same
+// failure never comes round twice. px is the most pixels drawn (millions), tex the largest picture kept on the chip.
+const LKEY = 'gctrLite', keep = o => { try { localStorage[LKEY] = JSON.stringify(o); } catch { /* private mode */ } }, held = () => { try { const o = JSON.parse(localStorage[LKEY] || 'null'); return o && Date.now() - o.t < 5 * 864e5 ? o : {}; } catch { return {}; } };
+const tablet = LEAN && Math.min(screen.width, screen.height) > 600, floor = tablet ? 1 : 0;
+export let fell = ''; // what went wrong last time, for the owner's numbers page
+{ const o = held(); if (o.open && Date.now() - o.open < 18e4) { fell = 'page killed while opening'; keep({ n: Math.min(3, Math.max(floor, o.n || 0) + 1), t: Date.now(), bad: (o.bad || 0) + 1 }); } else if (o.why) { fell = o.why; keep({ ...o, why: '' }); } }
+export const LITE = LEAN ? Math.max(floor, held().n || 0) : Math.max(0, (held().n || 0) - 1); // a computer gets a second chance first
+export const SPARE = [{ px: LEAN ? 1.6 : 99, tex: 0 }, { px: 1.05, tex: 512 }, { px: .75, tex: 384 }, { px: .5, tex: 256 }][LITE];
+if (LITE) for (const k in QUAL) { const q = QUAL[k], m = [0, 1, .75, .55][LITE]; if (LITE > 1 || k === 'low') Object.assign(q, { ...DESK.low, px: Math.min(q.px, 1.5), shadow: [0, 1024, 512, 256][LITE], range: [0, 38, 32, 26][LITE], view: Math.round(400 * m), traffic: Math.round(10 * m), peds: Math.round(8 * m), parked: 3, flakes: 900, props: .4, dancers: 4 }); }
+// called when loading starts, and again once the game has been on screen for a while
+export const opening = on => { const o = held(); keep({ n: o.n || 0, t: o.t || Date.now(), bad: on ? o.bad || 0 : 0, why: o.why || '', open: on ? Date.now() : 0 }); };
+export const sharp = (w, h, q) => Math.min(devicePixelRatio || 1, q, Math.sqrt(SPARE.px * 1e6 / (w * h)));
+
 export const chip = (() => { try { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return ''; const e = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); return n; } catch { return ''; } })();
 // the browser is drawing on the processor: hardware acceleration is off
 export const noChip = /swiftshader|llvmpipe|software|basic render/i.test(chip);
@@ -23,4 +37,13 @@ let lost = false;
 export const died = (() => { const o = get(); try { delete sessionStorage[KEY]; } catch { /* private mode */ } return o && !o.ok && Date.now() - o.t < 18e4 ? o : null; })();
 export const mark = o => { if (!lost) try { sessionStorage[KEY] = JSON.stringify({ ...o, t: Date.now() }); } catch { /* private mode */ } };
 addEventListener('pagehide', e => { const o = get(); if (o && !lost && !e.persisted) { o.ok = 1; try { sessionStorage[KEY] = JSON.stringify(o); } catch { /* private mode */ } } });
-export const gaveUp = () => { lost = true; const o = get(); if (o) try { sessionStorage[KEY] = JSON.stringify({ ...o, ok: 0, t: Date.now() }); } catch { /* private mode */ } location.reload(); };
+// leaving on purpose is not a failure, unless it took so long to open that somebody gave up waiting
+document.addEventListener('visibilitychange', () => { if (document.hidden && !lost && held().open) opening(0); });
+addEventListener('pagehide', () => { const o = held(); if (o.open && !lost && Date.now() - o.open < 7e4) opening(0); });
+export const gaveUp = (low, words) => {
+  if (lost) return; if (document.hidden) { addEventListener('visibilitychange', () => location.reload(), { once: true }); lost = true; return; } // put away in the background: nothing is wrong
+  lost = true; const o = get() || {}, l = held(), bad = (l.bad || 0) + 1; keep({ n: low ? Math.min(LEAN ? 3 : 4, Math.max(floor, l.n || 0) + 1) : l.n || 0, t: Date.now(), bad, why: 'graphics chip gave up at step ' + LITE + (l.open ? ' while opening' : '') });
+  try { sessionStorage[KEY] = JSON.stringify({ ...o, ok: 0, t: Date.now() }); } catch { /* private mode */ }
+  if (bad < 5) return location.reload(); // still failing after every step: say so instead of going round and round
+  keep({ n: 3, t: Date.now(), bad: 0 }); const d = document.createElement('div'); d.id = 'load'; d.innerHTML = `<div class="logo"><b>ગરમ ચા,</b><b class="ic">ઠંડું રેજાઈના</b></div><p>${words}</p><button>ફરી ખોલ · Try again</button>`; document.getElementById('load')?.remove(); document.body.append(d); d.querySelector('button').onclick = () => location.reload();
+};
