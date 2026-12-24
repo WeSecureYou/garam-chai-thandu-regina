@@ -38,7 +38,7 @@ export async function POST(req) {
       const r = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(9000), headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' }, body: JSON.stringify({ model, messages: [{ role: 'system', content: RULES }, { role: 'user', content: ask }], temperature: .6, max_completion_tokens: max, response_format: { type: 'json_object' }, ...extra }) });
       if (r.status === 429) { const s = Math.min(3600, +r.headers.get('retry-after') || 20); rest.set(model, t + s * 1000); wait = Math.max(wait, s); console.log('limit', model, s, r.headers.get('x-ratelimit-remaining-requests')); continue; }
       if (!r.ok) { console.log('groq', model, r.status); continue; }
-      const j = JSON.parse((await r.json()).choices[0].message.content), say = line(j.say, 300), a = (Array.isArray(j.a) ? j.a : []).map(q => ({ ...line(q, 160), b: num(q?.b, -10, 10) })).filter(q => q.gu).slice(0, 3);
+      const j = JSON.parse((await r.json()).choices[0].message.content), say = line(j.say, 300), a = (Array.isArray(j.a) ? j.a : []).map(q => ({ ...line(q, 160), b: num(q?.b, -10, 10) })).filter(q => q.gu && !/[\u0a80-\u0aff][a-z]|[a-z][\u0a80-\u0aff]/i.test(q.gu)).slice(0, 3);
       if (!say && !a.length || !say && talk.at(-1).me) continue;
       return out({ say, a, mood: num(j.mood, -2, 2), do: ['join', 'lend'].includes(j.do) && (now.can || []).includes(j.do) ? j.do : 'none', end: j.end === true, m: model.split('/')[1] });
     } catch (e) { console.log('talk', model, e?.name); }
