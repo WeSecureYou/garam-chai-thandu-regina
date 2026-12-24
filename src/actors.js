@@ -1,5 +1,5 @@
 // Cars, traffic, pedestrians and police.
-import { LEAN } from './lean.js';
+import { LEAN } from './lean.js'; import { LITE } from './power.js';
 import * as THREE from 'three';
 import { VEHICLES, createVehicle } from './vehicles.js';
 import { createCharacter, randomPedLook } from './characters.js';
@@ -142,7 +142,7 @@ export class Car {
   }
   sync(dt) { if (dt) { this.bpv += (-this.bp * 95 - this.bpv * 9) * dt; this.bp += this.bpv * dt; this.blv += (-this.bl * 80 - this.blv * 8) * dt; this.bl += this.blv * dt; } const g = this.v.group; g.position.set(this.x, this.y - (this.kit?.low || 0), this.z); g.rotation.set(this.pitch + clamp(this.bp, -.12, .12), this.yaw, this.lean + clamp(this.bl, -.14, .14), 'YXZ'); this.v.setSteer(this.steer); }
   lights(night) { const sig = this.ind || 0, k = `${night > .25 ? 1 : 0}${this.brake ? 1 : 0}${sig}${this.siren ? 1 : 0}`; if (k !== this.lk || this.siren || sig) { this.lk = k; this.v.setLights({ head: night > .25 ? 1 : 0, brake: this.brake ? 1 : 0, indicator: sig, beacon: this.siren ? 1 : 0 }); } }
-  remove() { this.dropDriver(); this.G.scene.remove(this.v.group); !this.v.solo && !this.v.glow && (this.G.pool[this.id] ||= []).length < (LEAN ? 1 : 5) ? this.G.pool[this.id].push(this.v) : this.v.dispose(); this.gone = true; }
+  remove() { this.dropDriver(); this.G.scene.remove(this.v.group); !this.v.solo && !this.v.glow && (this.G.pool[this.id] ||= []).length < (LITE ? 0 : LEAN ? 1 : 5) ? this.G.pool[this.id].push(this.v) : this.v.dispose(); this.gone = true; }
 }
 // ---------- where the tarmac is: metres from the nearest kerb, negative on the road
 const HIT = { x: 0, z: 0, dx: 1, dz: 0, w: 0 };

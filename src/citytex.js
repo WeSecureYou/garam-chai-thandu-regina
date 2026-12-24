@@ -3,6 +3,7 @@
 // multi-type interior-mapped (parallax) rooms with blinds/curtains/TV glow, cloud shadows, and sun-tinted haze.
 import { SZ, SNOW_GLSL } from './season.js';
 import * as THREE from 'three';
+import { LITE } from './power.js';
 import { SCAN_GLSL, scanUniforms } from './scans.js';
 
 const S = 512, C = S / 4;
@@ -294,7 +295,7 @@ const LAYERS = [
 ];
 
 export function facadeArrays(aniso) {
-  const n = LAYERS.length, OS = aniso > 2 ? 1024 : 512, A = new Uint8Array(OS * OS * 4 * n), M = new Uint8Array(OS * OS * 4 * n);
+  const n = LAYERS.length, OS = LITE ? 256 : aniso > 2 ? 1024 : 512, A = new Uint8Array(OS * OS * 4 * n), M = new Uint8Array(OS * OS * 4 * n);
   // Rasterize linework, glass masks and relief at the target resolution, one layer at a time.
   s = 7;
   const grab = c => c.getImageData(0, 0, OS, OS).data;

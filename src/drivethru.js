@@ -2,7 +2,7 @@
 // short queue of cars. A lane is only built where the ground along a wall is really clear; other shops go without.
 import * as THREE from 'three';
 import { VEHICLES, createVehicle } from './vehicles.js';
-import { LEAN } from './lean.js';
+import { LEAN } from './lean.js'; import { LITE } from './power.js';
 import { MENUS, word } from './brands.js';
 import { orderFor } from './orders.js';
 import { money } from './life.js';
@@ -82,7 +82,7 @@ export class DriveThru {
     v.setLights({ head: this.G.sky.U.night.value > .25 ? 1 : 0, brake: 0, indicator: 0, beacon: 0 }); const c = { id, v, s, wait: 0, stop: 0 }; this.place(f, c); this.G.scene.add(v.group); f.cars.push(c);
   }
   place(f, c) { const q = f.q, g = c.v.group; g.position.set(q.x + q.hx * c.s, 0, q.z + q.hz * c.s); g.rotation.set(0, q.yaw, 0); g.visible = true; }
-  dropCar(c) { this.G.scene.remove(c.v.group); const P = this.G.pool; if (P && (P[c.id] ||= []).length < (LEAN ? 1 : 5)) P[c.id].push(c.v); else c.v.dispose(); }
+  dropCar(c) { this.G.scene.remove(c.v.group); const P = this.G.pool; if (P && (P[c.id] ||= []).length < (LITE ? 0 : LEAN ? 1 : 5)) P[c.id].push(c.v); else c.v.dispose(); }
   free(s, f) { this.G.scene.remove(f.g); for (const c of f.cars) this.dropCar(c); for (const g of f.geos) g.dispose(); f.t.dispose(); f.art.dispose(); this.live.delete(s); }
   stream(F) {
     this.list ||= this.G.shops.list.filter(s => s.brand?.drive);

@@ -1,5 +1,6 @@
 // Photo-scanned surfaces (Poly Haven, CC0) packed into two texture arrays shared by the ground, the walls and the trees.
 import * as THREE from 'three';
+import { LITE } from './power.js';
 export const SC = { snow: 0, crust: 1, asphalt: 2, salted: 3, concrete: 4, brick: 5, cast: 6, plaster: 7, shingle: 8, metal: 9, grass: 10, leaves: 11 };
 const N = 12;
 // linear mean colour of each scan: dividing by it turns a photo into detail that any paint colour can wear
@@ -78,8 +79,8 @@ const resolution = { low: 256, med: 512, high: 1024 };
 let generation = 0;
 export async function loadScans(quality) {
   const id = ++generation;
-  const size = resolution[quality], aniso = quality === 'low' ? 2 : 8;
-  const colorSize = quality === 'low' ? 512 : 1024;
+  const size = LITE > 1 ? 128 : resolution[quality], aniso = quality === 'low' ? 2 : 8;
+  const colorSize = LITE ? 256 : quality === 'low' ? 512 : 1024;
   const refreshColor = scans?.col.value.image.width !== colorSize;
   if (!refreshColor && scans.nor.value.image.width === size) return;
   const [col, nor] = await Promise.all([
