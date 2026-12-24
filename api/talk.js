@@ -1,5 +1,6 @@
 // Live answers for people in the game. The browser sends who is speaking, what is going on and the talk so far;
 // this function adds the rules and the key (GROQ_API_KEY, kept on Vercel) and returns one line plus replies to choose from.
+import { sign } from './_say.js';
 const RULES = `You voice one character in a comedy open-world game: Gujarati people from Vadodara who live in Regina, Canada. Stay in character. The other speaker is the player, a young Gujarati from Vadodara.
 You get JSON: who (your character), now (facts about this moment), before (short notes from earlier talks), talk (this conversation, oldest first; "you" is your character, "me" is the player).
 Answer the player's LAST line directly: react to what they really said, then move on with one new thought or question. If the last line is your own, do not add to it: return say as {"en":"","gu":""} and only write replies. Never repeat a line from talk. Use facts from now when they fit. Mention snow, ice, cold or winter things ONLY if now says snow on the ground or below zero.
@@ -20,7 +21,7 @@ const cut = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f\u202a-\u202e
 const num = (v, a, b) => Math.max(a, Math.min(b, Math.round(+v) || 0));
 const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 // a stray Hindi letter becomes the matching Gujarati one; a line in the wrong language is dropped
-const line = (o, n) => { const gu = cut(o?.gu, n).replace(/[\u0901-\u0963\u0966-\u096f]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x180)), en = cut(o?.en, n); return /[\u0a80-\u0aff]/.test(gu) && en && !/[\u0900-\u0aff]/.test(en) ? { gu, en } : null; };
+const line = (o, n) => { const gu = cut(o?.gu, n).replace(/[\u0901-\u0963\u0966-\u096f]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x180)), en = cut(o?.en, n); return /[\u0a80-\u0aff]/.test(gu) && en && !/[\u0900-\u0aff]/.test(en) ? { gu, en, k: sign(gu) } : null; };
 
 export async function POST(req) {
   const key = process.env.GROQ_API_KEY; if (!key) return out({ error: 'off' }, 503);

@@ -1,0 +1,143 @@
+// Saved games, accounts and named servers. Everything is kept on this device first, then copied to the database (api/cloud.js),
+// so the game still works without a connection and carries on from the same moment on any other device.
+import { esc } from './hud.js';
+import { who } from './lobby.js';
+import { MISSIONS } from './story.js';
+import { VEHICLES } from './vehicles.js';
+import { WEATHER } from './sky.js';
+import { clamp } from './actors.js';
+
+const X = (gu, en) => ({ gu, en });
+const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode or full */ } } };
+const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(36).padStart(2, '0')).join(''), nap = t => new Promise(r => setTimeout(r, t));
+const KEEP = ['vol', 'radio', 'fx', 'music', 'vox', 'vspd', 'vpit', 'vtone', 'lang', 'name', 'season', 'seat', 'live', 'voice'], MAX = 6;
+const num = (v, d = 0) => Number.isFinite(v) ? v : d;
+const ERR = {
+  name: X('નામ ૩ થી ૨૦ અક્ષરનું, જગ્યા વગર', 'A name needs 3 to 20 letters or numbers, no spaces'), pass: X('પાસવર્ડ ઓછામાં ઓછો ૬ અક્ષરનો', 'The password needs at least 6 characters'), taken: X('આ નામ કોઈએ લઈ લીધું છે', 'That name is taken'), login: X('નામ કે પાસવર્ડ ખોટો છે', 'Wrong name or password'), code: X('નામ કે કોડ ખોટો છે', 'Wrong name or recovery code'),
+  sname: X('સર્વરનું નામ ૩ થી ૨૪ અક્ષરનું', 'A server name needs 3 to 24 letters or numbers'), staken: X('આ નામનું સર્વર છે જ. બીજું નામ આપ.', 'A server with that name exists. Pick another name.'), nosrv: X('આવું સર્વર મળ્યું નહીં', 'No server with that name'), needpass: X('આ સર્વરને પાસવર્ડ જોઈએ', 'This server needs a password'), spass: X('સર્વરનો પાસવર્ડ ખોટો છે', 'Wrong server password'), sfull: X('સર્વર ભરાઈ ગયું છે', 'That server is full'), many: X('તારાં ઘણાં સર્વર છે. એક કાઢી નાખ.', 'You have a lot of servers. Delete one first.'),
+  full: X('છ ગેમ થઈ ગઈ. એક કાઢી નાખ.', 'You have six saved games. Delete one first.'), slow: X('થોડી વાર પછી ફરી કર', 'Too many tries. Wait a bit.'), gone: X('આ ગેમ હવે નથી', 'That game is gone'), net: X('ઇન્ટરનેટ નથી લાગતું', 'No connection right now'), busy: X('સર્વર જવાબ નથી આપતું. ફરી કર.', 'The server is not answering. Try again.'), auth: X('ફરી સાઇન ઇન કર', 'Please sign in again'), off: X('હમણાં ઑનલાઇન સેવ બંધ છે', 'Online saving is off right now'),
+};
+export const why = r => ERR[r?.error] || ERR.busy;
+const ago = t => { const m = Math.max(0, Math.round((Date.now() - t) / 6e4)); return m < 2 ? X('હમણાં જ', 'just now') : m < 60 ? X(`${m} મિનિટ પહેલાં`, `${m} min ago`) : m < 1440 ? X(`${Math.round(m / 60)} કલાક પહેલાં`, `${Math.round(m / 60)} h ago`) : X(`${Math.round(m / 1440)} દિવસ પહેલાં`, `${Math.round(m / 1440)} days ago`); };
+
+export class Cloud {
+  constructor(G) {
+    this.G = G; this.tok = LS.get('gctr-acct', null); this.me = LS.get('gctr-me', null); this.dev = LS.get('gctr-dev', null); if (!this.dev) LS.set('gctr-dev', this.dev = newId());
+    this.saves = []; this.servers = []; this.slot = LS.get('gctr-slot', null) || { id: newId(), name: '', rev: 0 }; this.prefs = LS.get('gctr-prefs', {}); this.t = 0; this.sent = ''; this.off = 0; this.known = 0; this.last = LS.get('gctr-solo', null);
+    const bye = () => { if (!G.demo && G.playing) { this.stash(); this.push(true); } }; document.addEventListener('visibilitychange', () => document.hidden && bye()); addEventListener('pagehide', () => { bye(); G.multi?.unhost(true); });
+  }
+  get named() { return !!this.me?.name; }
+  // ----- talking to the server
+  async call(op, o = {}, keep) {
+    if (performance.now() < this.off && op !== 'guest') return { error: 'off' };
+    try {
+      const r = await fetch('/api/cloud', { method: 'POST', keepalive: !!keep, headers: { 'content-type': 'application/json', ...(this.tok ? { authorization: 'Bearer ' + this.tok } : {}) }, body: JSON.stringify({ op, ...o }), signal: keep ? undefined : AbortSignal.timeout?.(12000) });
+      const j = await r.json().catch(() => ({ error: 'off' })); if (r.status === 404 && !j.error || j.error === 'off') this.off = performance.now() + 12e4; if (r.status === 401 && j.error === 'auth') { this.tok = null; LS.set('gctr-acct', null); if (this.named) this.lapsed = 1; } return j;
+    } catch { return { error: 'net' }; }
+  }
+  // a guest account is made quietly the first time there is something to keep; a name and password can be added later
+  async need() { if (this.tok) return true; if (this.lapsed) return false; const r = await (this.making ||= this.call('guest').finally(() => { this.making = null; })); if (r.error) return false; this.sign(r); return true; }
+  sign(r) { if (r.token) { this.tok = r.token; LS.set('gctr-acct', r.token); this.lapsed = 0; } this.fill(r); }
+  fill(r) { if (!r?.me) return; this.known = 1; this.me = { name: r.me.name, n: r.me.n }; LS.set('gctr-me', this.me); this.saves = r.saves || []; this.servers = r.servers || []; if (r.me.prefs && !this.prefs.t) this.take(r.me.prefs); else if (num(r.me.prefs?.t) > num(this.prefs.t)) this.take(r.me.prefs); }
+  // ----- settings and playlists belong to the player, not to one saved game
+  take(p) { const G = this.G; this.prefs = p; LS.set('gctr-prefs', p); for (const k of KEEP) if (p.set?.[k] !== undefined) G.set[k] = p.set[k]; if (Array.isArray(p.tube)) G.life.s.tube = p.tube.slice(0, 60); G.levels?.(); G.persist(); }
+  own() { const G = this.G, set = {}; for (const k of KEEP) if (G.set[k] !== undefined) set[k] = G.set[k]; const tube = G.life.s.tube || []; const a = JSON.stringify([set, tube]); if (a !== JSON.stringify([this.prefs.set, this.prefs.tube])) { this.prefs = { set, tube, t: Date.now() }; LS.set('gctr-prefs', this.prefs); this.newPrefs = 1; } }
+  // ----- the game as it is right now
+  where() {
+    const G = this.G, q = G.pos(), P = G.player, c = P.car, away = G.plane?.on || G.rail?.riding; if (away && this.slot.at) return this.slot.at;
+    return { x: +num(q.x).toFixed(1), z: +num(q.z).toFixed(1), yaw: +num(q.yaw).toFixed(2), hp: Math.max(20, Math.round(P.hp)), warm: Math.round(P.warm), h: +G.sky.time.toFixed(2), w: G.sky.kind, car: c && c === G.homeCar || !c && G.homeCar && !G.homeCar.gone && Math.hypot(G.homeCar.x - q.x, G.homeCar.z - q.z) < 60 ? G.homeCar.id : 0, in: c && c === G.homeCar ? 1 : 0 };
+  }
+  data() { const G = this.G, c = G.missions.cur, i = c ? MISSIONS.indexOf(c.m) : -1; return { v: 1, save: G.save, at: this.where(), char: G.set.char || 0, mi: i >= 0 ? { i, n: Math.max(0, c.i) } : null }; }
+  sum() { const G = this.G, s = G.life.s; return { d: s.d, cash: Math.round(G.life.worth), done: G.save.done.length, char: G.set.char || 0, min: Math.round(num(G.save.st?.min)), km: Math.round(num(G.save.st?.km)), dev: this.dev, t: Date.now() }; }
+  fresh() { const G = this.G; return !(G.save.done.length || G.save.cash !== 60 || G.life.s.d > 0 || num(G.save.st?.min) > 2); }
+  // on this device
+  stash() { const G = this.G; G.persist(); const d = this.data(); this.slot = { ...this.slot, at: d.at, mi: d.mi, char: d.char, sum: this.sum(), t: Date.now(), dirty: 1 }; LS.set('gctr-slot', this.slot); this.own(); }
+  tick(dt) {
+    const G = this.G; if (G.demo || !G.playing) return; const st = G.save.st ||= { min: 0, km: 0 }, P = G.player; if (!G.paused) { st.min = num(st.min) + dt / 60; if (P.car) st.km = num(st.km) + Math.abs(P.car.speed) * dt / 1000; }
+    if ((this.st = (this.st || 0) + dt) > 5) { this.st = 0; this.stash(); } if (!G.paused && (this.t += dt) > (this.slot.rev ? 60 : 45)) { this.t = 0; this.push(); }
+  }
+  // to the database. keep: the page is closing, so nobody waits for the answer
+  async push(keep) {
+    const G = this.G, S = this.slot; if (this.busy && !keep || S.stop || this.fresh() && !S.srv) return; const d = this.data(), js = JSON.stringify(d); if (js === this.sent) return; if (!this.tok && (keep || !await this.need())) return;
+    if (keep && js.length > 6e4) return; this.busy = 1; const body = { id: S.id, name: S.name || '', srv: S.srv?.id, data: d, sum: this.sum(), rev: S.rev }; let r;
+    if (this.newPrefs) { this.newPrefs = 0; this.call('prefs', { prefs: this.prefs }, keep); } r = await this.call('save', body, keep); this.busy = 0; if (S !== this.slot && S.id !== this.slot.id) return;
+    if (r.rev && !r.conflict) { this.sent = js; this.slot.rev = r.rev; this.slot.dirty = 0; LS.set('gctr-slot', this.slot); this.shelf(S.id, null); }
+    else if (r.conflict) { const c = await this.call('load', { id: S.id }); if (!c.save || c.save.sum?.dev === this.dev) this.slot.rev = r.rev; else { this.slot.stop = 1; G.hud.note(X('આ ગેમ બીજા ડિવાઇસ પર ચાલુ છે. હવે ત્યાંની ગેમ સેવ થશે.', 'This game is being played on another device. That one is being saved now.'), 'warn'); } }
+    else if (r.error === 'gone') { this.slot.rev = 0; this.slot.id = newId(); } else if (r.error === 'full' && !this.toldFull) { this.toldFull = 1; G.hud.note(ERR.full, 'warn'); } else if (r.error === 'member') { this.slot.srv = null; this.slot.id = newId(); this.slot.rev = 0; }
+  }
+  // saved games that could not be copied to the database yet wait here
+  shelf(id, v) { const L = LS.get('gctr-shelf', {}); if (v === undefined) return id ? L[id] : L; if (v === null) { if (!L[id]) return; delete L[id]; } else L[id] = v; LS.set('gctr-shelf', L); }
+  // at the start, before the city around the player is built
+  begin() { const S = this.slot; if (S.at) this.put(S.at); this.mi = S.mi; if (this.prefs.tube) this.G.life.s.tube = this.prefs.tube.slice(0, 60); if (S.srv) this.G.multi.srvWait = S.srv; }
+  put(at) {
+    const G = this.G, P = G.player; if (!at || !Number.isFinite(at.x + at.z) || G.life.s.jail) return; const q = G.edge.clamp({ x: at.x, z: at.z }); G.walls.push(q, .5); P.x = q.x; P.z = q.z; P.yaw = G.cy = num(at.yaw); P.vx = P.vz = P.vy = P.y = 0; P.hp = clamp(num(at.hp, 100), 20, 100); P.warm = clamp(num(at.warm, 85), 30, 100); G.places.start = { x: P.x, z: P.z, yaw: P.yaw, dx: 1, dz: 0 };
+    if (Number.isFinite(at.h)) G.sky.time = clamp(at.h, 0, 23.99); if (Object.hasOwn(WEATHER, at.w)) G.sky.set(at.w, true);
+    if (G.homeCar) { const c = G.homeCar; if (Math.hypot(c.x - P.x, c.z - P.z) > 40 || at.car && at.car !== c.id) { c.quit = 1; c.mode = 'ai'; c.path = null; c.mine = 0; const n = G.homeCar = G.deliverCar(at.car && VEHICLES[at.car] && (at.car === 'rickshaw' || G.life.s.cars.includes(at.car)) ? at.car : 'rickshaw', true); n.mine = 1; G.tune.fit(n); } }
+  }
+  // a mission that was under way carries on at the same step
+  resume() { const G = this.G, m = this.mi; this.mi = null; if (m && MISSIONS[m.i] && !G.missions.cur && !G.life.s.jail && !G.save.done.includes(MISSIONS[m.i].id)) setTimeout(() => { if (!G.missions.cur && !G.demo) G.missions.join(MISSIONS[m.i], clamp(num(m.n), 0, MISSIONS[m.i].steps.length - 1)); }, 1200); }
+  // ----- after the title is up: is there a newer version of this game from another device?
+  async boot() {
+    if (!this.tok) return; const r = await this.call('me'); if (r.error) return; this.fill(r); await this.fresher(); this.redraw();
+  }
+  async fresher() {
+    const G = this.G, S = this.slot, c = this.saves.find(v => v.id === S.id); if (!c) { if (S.rev) { S.rev = 0; S.id = newId(); } if (this.fresh() && !G.playing) { const L = this.saves.filter(v => !v.srv)[0]; if (L) await this.open(L.id, true); } return; }
+    if (c.rev === S.rev) return; if (c.sum?.dev === this.dev) { S.rev = c.rev; return; } if (G.playing) return;
+    if (S.dirty && num(S.t) > num(c.t)) { S.rev = c.rev; return; } if (S.dirty && !this.fresh() && this.saves.filter(v => !v.srv).length < MAX) { const id = newId(); this.shelf(id, { id, name: (S.name || 'Game') + ' (2)', rev: 0, sum: S.sum, t: S.t, data: this.data() }); } await this.open(S.id, true);
+  }
+  redraw() { const G = this.G; if (G.hud.sheet?.querySelector('.home') && !G.playing) G.hud.title(true); else G.lobby?.refresh(); }
+  // ----- moving between games
+  games() { const L = new Map(); for (const v of this.saves) if (!v.srv) L.set(v.id, v); for (const v of Object.values(this.shelf())) if (!v.srv && (!L.has(v.id) || v.t > L.get(v.id).t)) L.set(v.id, v); const S = this.slot; if (!S.srv && !this.fresh()) L.set(S.id, { ...L.get(S.id), id: S.id, name: S.name, sum: this.sum(), t: Date.now(), on: 1 }); return [...L.values()].sort((a, b) => (b.on || 0) - (a.on || 0) || b.t - a.t); }
+  // put the current game away safely
+  async away() { const G = this.G; if (G.demo && !G.playing || this.fresh() && !this.slot.srv) { if (this.fresh()) return; } if (G.playing) this.stash(); const S = this.slot, d = { ...this.data(), at: S.at || this.where() }; if (S.stop) return; this.shelf(S.id, { id: S.id, name: S.name, srv: S.srv, rev: S.rev, sum: this.sum(), t: Date.now(), data: d }); await Promise.race([this.push(), nap(5000)]); if (!S.srv) { this.last = S.id; LS.set('gctr-solo', S.id); } }
+  // start the given data as the current game
+  wear(meta, d) {
+    const G = this.G; G.multi.bye(); this.slot = { id: meta.id, name: meta.name || '', rev: meta.rev || 0, srv: meta.srv || undefined, at: d?.at, mi: d?.mi }; this.sent = ''; this.t = 0; this.toldFull = 0; const tube = this.prefs.tube || G.life.s.tube;
+    G.adopt(d?.save && typeof d.save === 'object' ? structuredClone(d.save) : null); if (tube?.length) G.life.s.tube = tube.slice(0, 60); if (who(d?.char) && Number.isInteger(d?.char) && d.char !== (G.set.char || 0)) G.setChar(d.char); if (d?.at) this.put(d.at); this.mi = d?.mi; G.persist(); LS.set('gctr-slot', this.slot); G.settle?.();
+  }
+  async open(id, quiet) {
+    if (!quiet) await this.away(); const local = this.shelf(id), c = this.saves.find(v => v.id === id); let v = null; if (!local || c && c.t > local.t + 3000) v = (await this.call('load', { id })).save; if (!v && local) v = local; if (!v) { if (!quiet) this.G.hud.note(ERR.net, 'bad'); return false; }
+    this.wear({ id, name: v.name, rev: c?.rev || v.rev || 0 }, v.data); return true;
+  }
+  async fresh_(name) { await this.away(); this.wear({ id: newId(), name }, null); this.last = this.slot.id; }
+  async drop(id) { this.shelf(id, null); this.saves = this.saves.filter(v => v.id !== id); if (this.tok) await this.call('drop', { id }); }
+  // back from a server to your own game
+  async home() { const id = this.last; await this.away(); if (id && (this.shelf(id) || this.saves.some(v => v.id === id))) { if (await this.open(id, true)) return; } this.wear({ id: newId(), name: '' }, null); }
+  // ----- servers
+  async refresh() { if (!this.tok) return; const r = await this.call('me'); if (!r.error) { this.fill(r); this.G.lobby.refresh(); } }
+  async server(op, o) { // make, join or enter
+    if (!await this.need()) return { error: this.lapsed ? 'auth' : navigator.onLine === false ? 'net' : 'busy' }; const G = this.G, S = this.slot; if (S.srv?.id !== o.id || !o.id) await this.away(); const r = await this.call(op, { ...o, nick: G.myName('en').slice(0, 14) }); if (r.error) return r;
+    const srv = { id: r.srv.id, name: r.srv.name, mine: r.srv.mine }, v = r.save; if (this.slot.srv?.id === srv.id && G.playing) { this.slot.srv = srv; } else if (this.slot.srv?.id === srv.id && (!v || v.rev <= this.slot.rev || v.sum?.dev === this.dev)) { this.slot.srv = srv; if (v) this.slot.rev = v.rev; LS.set('gctr-slot', this.slot); }
+    else { const L = v && this.shelf(v.id), use = L && L.rev >= v.rev ? L : v; this.wear({ id: v?.id || newId(), name: srv.name, rev: v?.rev || 0, srv }, use?.data); }
+    if (!this.servers.some(q => q.id === srv.id)) this.servers.unshift({ ...srv, t: Date.now(), n: r.who.length, who: r.who.map(q => q.nick).filter(Boolean), live: false }); G.multi.enter(srv, r.srv.world || {}); return r;
+  }
+
+  // ----- screens
+  b(o) { return this.G.lobby.b(o); }
+  line(v) { const s = v.sum || {}, en = this.G.hud.lang() === 'en'; return `${this.b(X(`દિવસ ${num(s.d) + 1}`, `Day ${num(s.d) + 1}`))} · $${num(s.cash).toLocaleString('en-CA')} · ${this.b(X(`${num(s.done)} મિશન`, `${num(s.done)} missions`))}${s.min ? ` · ${s.min < 60 ? s.min + (en ? ' min' : ' મિનિટ') : Math.round(s.min / 6) / 10 + (en ? ' h played' : ' કલાક')}` : ''}`; }
+  list() {
+    const G = this.G, h = G.hud, L = this.games(), s = h.open(`<h2>${this.b(X('સેવ કરેલી ગેમ', 'Saved games'))}</h2><div class="saves">${L.map(v => `<div class="sv${v.on ? ' on' : ''}"><div><b>${esc(v.name || (G.hud.lang() === 'en' ? 'My game' : 'મારી ગેમ'))}</b><span>${this.line(v)}</span><span>${esc(who(v.sum?.char)[G.hud.lang() === 'en' ? 2 : 1])} · ${v.on ? this.b(X('હમણાં આ ચાલુ છે', 'Open now')) : this.b(ago(v.t))}</span></div>${v.on ? `<button data-a="go" class="pri">${this.b(X('ચાલુ રાખો', 'Continue'))}</button>` : `<button data-a="load:${v.id}" class="pri">${this.b(X('ખોલો', 'Load'))}</button><button data-a="del:${v.id}">${this.b(X('કાઢો', 'Delete'))}</button>`}</div>`).join('') || `<p>${this.b(X('હજી કોઈ ગેમ નથી', 'No saved games yet'))}</p>`}</div>
+      <form class="nw"><input maxlength="30" autocomplete="off" placeholder="${this.b(X('નવી ગેમનું નામ', 'Name for a new game'))}" aria-label="Name"><button class="pri">${this.b(X('નવી ગેમ', 'New game'))}</button></form><p class="tip">${this.named ? this.b(X('બધું તારા એકાઉન્ટમાં સેવ થાય છે. કોઈ પણ ડિવાઇસ પર સાઇન ઇન કર.', 'Everything is saved to your account. Sign in on any device to carry on.')) : this.b(X('બીજા ફોન કે કમ્પ્યૂટર પર રમવા માટે મેનૂમાં એકાઉન્ટ બનાવ.', 'Make an account from the menu to carry on from another phone or computer.'))}</p>`); s.classList.add('main', 'lob');
+    h.back(s, () => h.title(!G.playing)); const f = s.querySelector('form'), play = () => { h.close(); G.play(); };
+    f.onsubmit = async e => { e.preventDefault(); if (this.games().length >= MAX) return G.hud.note(ERR.full, 'warn'); f.lastChild.disabled = true; await this.fresh_(f.firstChild.value.trim().slice(0, 30) || `${G.hud.lang() === 'en' ? 'Game' : 'ગેમ'} ${this.games().length + 1}`); play(); };
+    s.onclick = async e => { const b = e.target.closest('[data-a]'); if (!b) return; const [a, id] = b.dataset.a.split(':'); G.audio.unlock(); if (a === 'go') return play(); if (a === 'load') { b.disabled = true; b.textContent = '…'; if (await this.open(id)) play(); else this.list(); } if (a === 'del') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = this.G.hud.lang() === 'en' ? 'Sure?' : 'પાક્કું?'; return; } await this.drop(id); this.list(); } };
+  }
+  account(mode, msg, code) {
+    const G = this.G, h = G.hud; mode ||= this.named ? 'in' : 'new'; const inp = (n, gu, en, t = 'text', ac = 'off') => `<label><span>${this.b(X(gu, en))}</span><input name="${n}" type="${t}" autocomplete="${ac}" autocapitalize="off" spellcheck="false" maxlength="${n === 'pass' ? 100 : 24}"></label>`;
+    const err = msg ? `<p class="bad">${this.b(msg)}</p>` : '', st = G.save.st || {};
+    const body = code ? `<p class="big">${this.b(X('આ કોડ લખી રાખ', 'Write this code down'))}</p><b class="code sm">${code.replace(/(.{4})(?=.)/g, '$1-')}</b><p>${this.b(X('પાસવર્ડ ભૂલી જાય તો આ કોડથી જ ખાતું પાછું મળશે. ઇમેઇલ નથી એટલે બીજો રસ્તો નથી.', 'If you forget your password, this code is the only way back in. There is no email.'))}</p><button class="go" data-a="ok">${this.b(X('લખી લીધું', 'I wrote it down'))}</button>`
+      : mode === 'in' ? `<p class="big">${esc(this.me.name)}</p><p>${this.line({ sum: this.sum() })}${st.km >= 1 ? ` · ${Math.round(st.km)} km` : ''}</p><p>${this.b(X(`${this.games().length} ગેમ અને ${this.servers.length} સર્વર સેવ છે.`, `${this.games().length} saved game${this.games().length === 1 ? '' : 's'}, ${this.servers.length} server${this.servers.length === 1 ? '' : 's'}.`))}</p><div class="two"><button class="go" data-a="saves">${this.b(X('સેવ કરેલી ગેમ', 'Saved games'))}</button><button class="go alt" data-a="out">${this.b(X('સાઇન આઉટ', 'Sign out'))}</button></div>`
+      : `<div class="tabs"><button data-a="m:new" class="${mode === 'new' ? 'on' : ''}">${this.b(X('નવું એકાઉન્ટ', 'New account'))}</button><button data-a="m:log" class="${mode === 'log' ? 'on' : ''}">${this.b(X('સાઇન ઇન', 'Sign in'))}</button></div><form class="ac">${inp('name', 'નામ', 'Name', 'text', 'username')}${mode === 'rec' ? inp('code', 'લખી રાખેલો કોડ', 'Recovery code') : ''}${inp('pass', mode === 'rec' ? 'નવો પાસવર્ડ' : 'પાસવર્ડ', mode === 'rec' ? 'New password' : 'Password', 'password', mode === 'log' ? 'current-password' : 'new-password')}${err}<button class="go">${this.b(mode === 'new' ? X('એકાઉન્ટ બનાવો', 'Make account') : mode === 'log' ? X('સાઇન ઇન', 'Sign in') : X('પાસવર્ડ બદલો', 'Set new password'))}</button></form>${mode === 'log' ? `<button class="lk" data-a="m:rec">${this.b(X('પાસવર્ડ ભૂલી ગયો?', 'Forgot your password?'))}</button>` : mode === 'new' ? `<p>${this.b(X('અત્યાર સુધીની ગેમ એમની એમ રહેશે.', 'Your progress so far stays with you.'))}</p>` : ''}`;
+    const s = h.open(`<h2>${this.b(X('એકાઉન્ટ', 'Account'))}</h2><div class="lb acct">${body}</div><p class="tip">${this.b(X('ડેટાબેઝમાં શું રહે છે: નામ, વાંચી ન શકાય એવો પાસવર્ડ, ગેમની પ્રગતિ, પૈસા, સેટિંગ્સ, પ્લેલિસ્ટ અને સર્વર. ઇમેઇલ કે સાચું સરનામું નહીં.', 'Kept in the game database: your name, a scrambled password nobody can read, your progress, money, settings, playlists and servers. No email or real address.'))}</p>${this.tok && !code ? `<button class="lk" data-a="forget">${this.b(X('મારું બધું ડિલીટ કરો', 'Delete everything about me'))}</button>` : ''}`); s.classList.add('main', 'lob');
+    h.back(s, () => h.title(!G.playing)); const f = s.querySelector('form');
+    if (f) f.onsubmit = async e => {
+      e.preventDefault(); const v = Object.fromEntries(new FormData(f)), b = f.querySelector('.go'); b.disabled = true; let r; const had = !this.fresh() && !this.slot.srv;
+      if (mode === 'new') { if (!await this.need()) r = { error: 'busy' }; else { r = await this.call('signup', v); if (!r.error) { this.fill(r); this.push(); return this.account('in', null, r.code); } } }
+      else { if (had && G.playing) this.stash(); const old = this.tok; if (old) await this.push(); r = await this.call(mode === 'log' ? 'login' : 'recover', v); if (!r.error) { this.prefs.t = 0; const S = this.slot; this.saves = []; this.sign(r); if (this.saves.some(q => q.id === S.id)) await this.fresher(); else if (had) { this.slot = { ...S, id: newId(), rev: 0, srv: undefined }; this.sent = ''; LS.set('gctr-slot', this.slot); await this.push(); await this.refresh(); G.hud.note(X('આ ડિવાઇસની ગેમ પણ તારા એકાઉન્ટમાં ઉમેરાઈ', 'The game on this device was added to your account'), 'ok'); } else { const L = this.saves.filter(q => !q.srv)[0]; if (L) await this.open(L.id, true); else { this.slot = { id: newId(), name: '', rev: 0 }; LS.set('gctr-slot', this.slot); } } return this.account('in', null, r.code); } }
+      this.account(mode, why(r)); const g = G.hud.sheet.querySelector('form'); for (const k of ['name', 'code']) if (g?.elements[k]) g.elements[k].value = v[k] || '';
+    };
+    s.onclick = async e => { const b = e.target.closest('[data-a]'); if (!b) return; const [a, x] = b.dataset.a.split(':'); if (a === 'm') this.account(x); else if (a === 'ok') this.account('in'); else if (a === 'saves') this.list(); else if (a === 'out') { b.disabled = true; await this.away(); await this.call('logout'); this.leaveAll(); this.account('log'); } else if (a === 'forget') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = this.G.hud.lang() === 'en' ? 'This cannot be undone. Tap again to delete.' : 'પાછું નહીં આવે. ડિલીટ કરવા ફરી દબાવ.'; return; } const r = await this.call('forget'); if (r.error) return G.hud.note(why(r), 'bad'); this.leaveAll(); G.hud.note(X('બધું ડિલીટ થઈ ગયું', 'Everything was deleted'), 'ok'); h.title(true); } };
+  }
+  // sign out or delete: this device starts clean
+  leaveAll() { const G = this.G; this.tok = null; this.me = null; this.saves = []; this.servers = []; this.last = null; this.lapsed = 0; for (const k of ['gctr-acct', 'gctr-me', 'gctr-shelf', 'gctr-solo', 'gctr-prefs']) LS.set(k, null); this.prefs = {}; G.life.s.tube = []; this.wear({ id: newId(), name: '' }, null); G.demo = true; G.playing = false; }
+}

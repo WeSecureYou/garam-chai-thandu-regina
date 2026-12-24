@@ -49,10 +49,16 @@ The links assume Vite is listening on 127.0.0.1 port 5173. Omit `q=high` for aut
 
 High uses 1024² normal maps baked from the Poly Haven scans with [FSRCNN ×2](https://github.com/Saafke/FSRCNN_Tensorflow) (Apache-2.0). Medium and Low use 512² and 256² normals. The game loads the finished textures locally. To rebuild the optional High set, install NumPy and opencv-contrib-python and run `python tools/bake_normals.py`. The script downloads pinned model weights and checks their SHA-256 digest. Run `node --test tools/daylight.test.mjs` to check the clock and sky shader integration.
 
+## Accounts, saved games and servers
+
+`api/cloud.js` keeps accounts, saved games (money, home, jobs, cars, missions, settings, playlists) and named servers in Postgres ([Neon](https://neon.com)). Set `DATABASE_URL` and run `node --env-file=.env.local tools/db.mjs` once to make the tables. Passwords are stored as scrypt hashes, there is no email, and "Delete everything about me" removes the lot. Without a database the game still saves in the browser.
+
+A named server is a shared world with a password. Whoever is in runs it, and the next player takes over when they leave; time, weather, chat, crew and each member's own progress are there when the group comes back.
+
 ## Credits
 
 - Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL)
-- Voices are AI-generated with [svara-tts-v1](https://huggingface.co/kenpath/svara-tts-v1) (Apache-2.0); the scripts are in `tools/voice`
+- Voices are AI-generated with Google Cloud Text-to-Speech (Chirp 3 HD, Gujarati). The written lines were recorded once with `tools/voice`; answers made up on the spot are spoken through `api/say.js`, which needs `GOOGLE_TTS_KEY` and stops at 900,000 letters a month
 - Live conversations run on [Groq](https://groq.com) (gpt-oss-120b, then Qwen) through `api/talk.js`. Set `GROQ_API_KEY` on the server to use your own; without it people fall back to the written talks. What you type to a character is sent to Groq to get an answer
 - [three.js](https://threejs.org), [PeerJS](https://peerjs.com), Baloo Bhai 2, Hind Vadodara and Rasa fonts (OFL)
 

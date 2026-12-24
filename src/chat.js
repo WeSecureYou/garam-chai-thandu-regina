@@ -17,6 +17,8 @@ export class Chat {
   send(t) { const G = this.G, M = G.multi; t = clean(t); if (!t || !M.on) return; const now = performance.now(); if (now - (this.last || -1e9) < 450) return; this.last = now; M.tell('chat', { m: t }); this.add(M.me, G.myName(), t, 1); }
   // text from another player: cleaned, shortened, and slowed down if someone floods
   heard(id, o, t) { const now = performance.now(); o.ct = (o.ct || []).filter(q => now - q < 6000); if (o.ct.length > 7) return; o.ct.push(now); t = clean(t); if (!t) return; this.add(id, o.d.n, t); this.G.sfx('coin'); if (!t.startsWith('/')) { o.bub = t.length > 46 ? t.slice(0, 44) + '…' : t; o.bubT = now + 5500; this.G.multi.untag(o); } }
+  // what was said on a server before you came
+  past(L) { for (const q of L.slice(-25)) if (Array.isArray(q)) this.log.push({ id: 'past:' + clean(q[0]).slice(0, 14), n: clean(q[0]).slice(0, 14), t: clean(q[1]), act: !!q[2], past: 1, at: -1e9 }); }
   sys(l) { this.add('', '', this.G.hud.lang() === 'en' ? l.en : l.gu); }
   add(id, n, t, me) { const act = /^\/me\s+/i.test(t); this.log.push({ id, n, t: act ? t.replace(/^\/me\s+/i, '') : t, act, me, at: performance.now() }); if (this.log.length > 60) this.log.shift(); if (!this.open && !me && id) this.unread++; this.draw(); }
   fade() { const n = performance.now(); if (!this.open && this.log.some(q => q.on && n - q.at > 9000)) this.draw(); const b = document.getElementById('chb'); if (b) { const on = this.G.multi.on; if (b.hidden === on) b.hidden = !on; const u = this.unread ? String(Math.min(9, this.unread)) : ''; if (b.dataset.u !== u) b.dataset.u = u; } }

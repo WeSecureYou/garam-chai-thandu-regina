@@ -1170,19 +1170,28 @@ export class GameAudio {
   setLevels(radio, score, fx = this.fxLevel ?? 1) { this.radioLevel = radio; this.scoreLevel = score; this.fxLevel = fx; if (!this.ready) return; const t = this.ctx.currentTime; this.mix(); this._radioVol.gain.setTargetAtTime(radio, t, 0.03); this._scoreVol.gain.setTargetAtTime(this._ducked ? 0 : score, t, 0.03); }
   // ----- speech: recorded clips on their own bus
   static key(text) { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); }
-  async loadVoices(url = '/voice/') { this._vurl = url; try { const r = await fetch(url + 'index.json'); if (r.ok) this._clips = await r.json(); } catch { /* subtitles still work */ } }
-  clipTime(text) { return (this._clips?.[GameAudio.key(text)] || 0) / 10; }
-  _clip(text) {
-    const k = GameAudio.key(text), C = this._buf ||= new Map(); if (!this._clips?.[k] || !this.ready) return null;
+  async loadVoices(url = '/voice/') { this._vurl = url; try { const r = await fetch(url + 'index.json?2'); if (r.ok) this._clips = await r.json(); } catch { /* subtitles still work */ } }
+  get talking() { return performance.now() < (this._sayEnd || 0); }
+  clipTime(text, her) { const k = GameAudio.key(text); return (her && this._clips?.['f_' + k] || this._clips?.[k] || 0) / 10; }
+  _clip(text, her) {
+    let k = GameAudio.key(text); if (her && this._clips?.['f_' + k]) k = 'f_' + k; const C = this._buf ||= new Map(); if (!this._clips?.[k] || !this.ready) return null;
     let p = C.get(k); if (p) { C.delete(k); C.set(k, p); return p; }
-    p = fetch(`${this._vurl}${k}.mp3`).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(b => this.ctx.decodeAudioData(b)).catch(() => { C.delete(k); return null; });
+    p = fetch(`${this._vurl}${k}.mp3?2`).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(b => this.ctx.decodeAudioData(b)).catch(() => { C.delete(k); return null; });
     C.set(k, p); if (C.size > (LEAN ? 14 : 48)) C.delete(C.keys().next().value); return p;
   }
   preload(list) { for (const t of list) if (t) this._clip(t); }
   // Plays the recording of a line. Returns its length in seconds, or 0 when there is none.
-  say(text, { rate = 1, volume = 1, speed = 1, pitch = 1, tone = 'natural' } = {}) {
-    this.hush(); const p = this._clip(text); if (!p) return 0; speed *= rate; rate *= pitch; const id = this._sayId, len = this.clipTime(text) / speed; this._sayEnd = performance.now() + len * 1000 + 600;
-    p.then(b => { if (!b || id !== this._sayId || !this.ready) { if (id === this._sayId) this._sayEnd = 0; return; } b = stretch(this.ctx, b, rate / speed); const s = this.ctx.createBufferSource(), g = gn(this.ctx, volume * 1.25); s.buffer = b; s.playbackRate.value = rate; let out = s; for (const [type, f, v, q] of TONE[tone] || []) { const n = this.ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.gain.value = v; if (q) n.Q.value = q; out.connect(n); out = n; } out.connect(g); g.connect(this.master.voice); s.start(); this._sayEnd = performance.now() + b.duration / rate * 1000 + 150; this._saySrc = s; s.onended = () => { g.disconnect(); if (this._saySrc === s) { this._saySrc = null; this._sayEnd = 0; } }; });
+  // A line nobody recorded, spoken by the voice service (api/say.js). Fetched once and kept.
+  live(text, voice, sig) {
+    if (!this.ready || performance.now() < (this._liveOff || 0) || navigator.onLine === false || !/[a-z\u0a80-\u0aff]/i.test(text) || text.length > 320) return null;
+    const k = voice + '|' + text, C = this._buf ||= new Map(); let p = C.get(k); if (p) { C.delete(k); C.set(k, p); return p; }
+    p = fetch(`/api/say?v=${voice}&t=${encodeURIComponent(text)}${sig ? '&k=' + sig : ''}`, { signal: AbortSignal.timeout?.(8000) }).then(r => { if (!r.ok) { if (r.status !== 400) this._liveOff = performance.now() + (r.status === 429 ? 6e5 : r.status === 404 || r.status === 403 ? 36e5 : 6e4); throw r.status; } return r.arrayBuffer(); }).then(b => this.ctx.decodeAudioData(b)).catch(() => { C.delete(k); return null; });
+    C.set(k, p); if (C.size > (LEAN ? 14 : 48)) C.delete(C.keys().next().value); return p;
+  }
+  // clip: a sound already on its way (see live); miss runs when it does not arrive
+  say(text, { rate = 1, volume = 1, speed = 1, pitch = 1, tone = 'natural', clip, miss, her } = {}) {
+    this.hush(); const p = clip || this._clip(text, her); if (!p) return 0; speed *= rate; rate *= pitch; const id = this._sayId, len = (clip ? .7 + text.length * .068 : this.clipTime(text, her)) / speed; this._sayEnd = performance.now() + len * 1000 + (clip ? 5000 : 600);
+    p.then(b => { if (!b || id !== this._sayId || !this.ready) { if (id === this._sayId) { this._sayEnd = 0; if (!b) miss?.(); } return; } b = stretch(this.ctx, b, rate / speed); const s = this.ctx.createBufferSource(), g = gn(this.ctx, volume * 1.25); s.buffer = b; s.playbackRate.value = rate; let out = s; for (const [type, f, v, q] of TONE[tone] || []) { const n = this.ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.gain.value = v; if (q) n.Q.value = q; out.connect(n); out = n; } out.connect(g); g.connect(this.master.voice); s.start(); this._sayEnd = performance.now() + b.duration / rate * 1000 + 150; this._saySrc = s; s.onended = () => { g.disconnect(); if (this._saySrc === s) { this._saySrc = null; this._sayEnd = 0; } }; });
     return len;
   }
   get speaking() { return performance.now() < (this._sayEnd || 0) || !!this._speechUtter; }
