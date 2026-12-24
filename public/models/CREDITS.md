@@ -27,10 +27,10 @@ Cabins (dashboards, seats and wheels seen from the driver's seat). The M5, F-150
 - "BMW M3 Sedan 2013" by David_Holiday, CC BY 4.0, https://sketchfab.com/3d-models/3be9ac82a47e4639b7d0698e1697feb9
 - "Lamborghini Aventador with Interior" by BlackCube, CC BY 4.0, https://sketchfab.com/3d-models/36eb1fa54a0d4be695d4cd90c30f4ff1
 - "2020 Honda Accord Hybrid LX" by GT500Kicks!, CC BY 4.0, https://sketchfab.com/3d-models/fea3914433e148508c857ac578a0f331
-- "Mercedes E Class W212" by Peter_D, CC BY 4.0, https://sketchfab.com/3d-models/119c5e10733142b197aa53b86f6aeb04
 - "Audi A7 Sportback 2018 55 TFSI" by daelus, CC BY 4.0, https://sketchfab.com/3d-models/8a045bc6d5744992828026d7ff78c735
 - "2020 Porsche Taycan" by martin002, CC BY 4.0, https://sketchfab.com/3d-models/875072396ef541e3b106152e6dea6978
 - "BMW M3 Sedan topaz blue car" by stefrolland, CC BY 4.0, https://sketchfab.com/3d-models/981462d1149b48628fc3d8d993a3f959
 - "BMW M4 Competition" (car, M4 cabin, and the base of the M5 CS cabin, changed) by samsidparty, CC BY 4.0, https://sketchfab.com/3d-models/1b9a4e0b06b546449a32c0b33d52b4ff
 - "2020 BMW X5 M Competition" by David_Holiday, CC BY 4.0, https://sketchfab.com/3d-models/9b211d525797457e988c903f67d0b753
+- "Mercedes C63 Coupe (1)" (base of the AMG GT 63 cabin, changed) by tdh082, CC BY 4.0, https://sketchfab.com/3d-models/0f8fa48d3d4b4387a81c86240d271b16
 - "Mercedes AMG GT 63" by Saimon93, CC BY 4.0, https://sketchfab.com/3d-models/b61bc6ca29a44ebb8591588ca8e28565

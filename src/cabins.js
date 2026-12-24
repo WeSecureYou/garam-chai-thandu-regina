@@ -8,7 +8,7 @@ import { LEAN, leanModel } from './lean.js';
 // file, instrument style, how much of the brown leather's colour to keep (nothing = as made), how much higher the eye sits
 const CABIN = {
   sedan: ['acc20', 'honda'], oldsedan: ['e34', 'classic'], hatch: ['nano', 'small'], suv: ['f150', 'ford'], police: ['f150', 'ford'], pickup: ['f150', 'ford'],
-  m3: ['f80', 'bmw'], m3c: ['f80', 'bmw'], m4c: ['m4c', 'bmw'], x5m: ['f80', 'bmw'], m5: ['m5cs', 'bmwm'], rs6: ['a7b', 'audi'], gt63: ['e212', 'pod', .06], g63: ['e212', 'pod'], p911: ['taycan', 'porsche'], huracan: ['avent', 'lambo', , .1],
+  m3: ['f80', 'bmw'], m3c: ['f80', 'bmw'], m4c: ['m4c', 'bmw'], x5m: ['m4c', 'bmw'], m5: ['m5cs', 'bmwm'], rs6: ['a7b', 'audi'], gt63: ['gt63', 'amg'], g63: ['gt63', 'amg'], p911: ['taycan', 'porsche'], huracan: ['avent', 'lambo', , .1],
 };
 export const AMBIENT_PRESETS = [
   ['#2bd4ff', '#823bff', 'Ice Blue / M Violet'], ['#ff2838', '#e8eef5', 'M Red / White'],
@@ -22,7 +22,7 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), got = new Map
 export function cabin(name) {
   let e = got.get(name); if (e) return e;
   e = { t: null, bad: 0 }; got.set(name, e);
-  e.p = loader.loadAsync(`models/cabins/${name}${LEAN ? '_m' : ''}.glb?v=4`).then(({ scene }) => { scene.updateMatrixWorld(true); leanModel(scene); return e.t = scene; }, () => { e.bad = 1; got.delete(name); return null; });
+  e.p = loader.loadAsync(`models/cabins/${name}${LEAN ? '_m' : ''}.glb?v=5`).then(({ scene }) => { scene.updateMatrixWorld(true); leanModel(scene); return e.t = scene; }, () => { e.bad = 1; got.delete(name); return null; });
   return e;
 }
 
@@ -125,6 +125,15 @@ export function instruments(kind, g, W, H, st, nav) {
     words(g, `${Math.round(st.temp)}°C`, W * .86, H * .89, H * .072, '#9ec4e8', 'center', 600);
     words(g, st.odo, W * .72, H * .89, H * .058, '#7b8fa8', 'center', 500);
     tells(g, W * .5, H * .90, H * .032, st); return;
+  }
+  if (kind === 'amg') { // AMG Supersport look: big rev counter with the speed inside, map to the left, power and tells to the right
+    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0b0d11'); bg.addColorStop(1, '#030405'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    nav(g, W * .03, H * .1, W * .27, H * .8); const f = g.createLinearGradient(W * .2, 0, W * .31, 0); f.addColorStop(0, 'rgba(5,6,8,0)'); f.addColorStop(1, '#07090c'); g.fillStyle = f; g.fillRect(W * .2, H * .08, W * .12, H * .84);
+    ring(g, W * .5, H * .53, H * .47, rpm, 8, 1, { red: 6.8, needle: '#ff3b22', glow: rpm > 6.5 ? 'rgba(255,59,34,.9)' : 'rgba(255,196,40,.55)', text: '', fs: .15, in: '#1a1d22' });
+    words(g, String(sp), W * .5, H * .5, H * .27, '#fff', 'center', 700); words(g, kmh, W * .5, H * .68, H * .075, '#a9b2bb'); words(g, st.gear, W * .5, H * .85, H * .13, '#ffd21e', 'center', 700);
+    const bar = (y, t, v, c) => { words(g, t, W * .73, y - H * .085, H * .068, '#97a2ad', 'left', 500); g.fillStyle = 'rgba(150,165,180,.18)'; g.fillRect(W * .73, y - H * .02, W * .23, H * .045); g.fillStyle = c; g.fillRect(W * .73, y - H * .02, W * .23 * cl(v), H * .045); };
+    words(g, 'AMG', W * .775, H * .17, H * .12, '#eef2f5', 'center', 800); bar(H * .4, 'POWER', st.rpm, '#ff5a2c'); bar(H * .62, 'BOOST', st.rpm * st.rpm * 1.1, '#ffd21e');
+    words(g, `${Math.round(st.temp)}°C`, W * .73, H * .83, H * .085, '#dfe6ec', 'left'); words(g, st.odo, W * .96, H * .83, H * .062, '#97a2ad', 'right', 500); tells(g, W * .845, H * .94, H * .028, st); return;
   }
   if (kind === 'pod') { ring(g, W / 2, H / 2, Math.min(W, H) * .5, st.kmh, topOf(st, 40), 40, { sub: 4, needle: '#ff5a2c', in: '#20242a', text: String(sp), label: kmh, fs: .13 }); words(g, st.gear, W / 2, H * .8, H * .1, '#9fd0ff'); return; }
   if (kind === 'lambo') {
