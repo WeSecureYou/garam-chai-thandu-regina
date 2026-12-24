@@ -4,7 +4,7 @@ import { LOOPS, POPS } from './exhaustdata.js';
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, bufs = {};
 export const SOUNDS = Object.keys(LOOPS);
 export async function loadExhaust(ctx, id) { if (!LOOPS[id]) return null; return bufs[id] ||= fetch(`engine/${id}.mp3`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => ctx.decodeAudioData(b)).catch(() => { delete bufs[id]; return null; }); }
-const SPORT = new Set(['m5', 'gt63', 'g63', 'rs6', 'p911', 'huracan', 'm3']);
+const SPORT = new Set(['m5', 'gt63', 'g63', 'rs6', 'p911', 'huracan', 'm3c', 'm4c']);
 let popBuf = null, popWait = 0, hiss = null, abBuf = null, abWait = 0;
 const noise = ctx => { if (hiss) return hiss; const b = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return hiss = b; };
 const satCurves = new Map();

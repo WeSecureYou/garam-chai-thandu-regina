@@ -11,7 +11,7 @@ import { X } from './lifeui.js';
 import { clamp, rnd } from './actors.js';
 import { money } from './life.js';
 const TOP_GAIN = 0.095; // shared top-speed factor: max tune gains ~7.1% (GT 63 S ~339 km/h)
-const EXHAUST_MAP = { m3c: 'm3', m4c: 'm3', x5m: 'm5', sedan: 'accord', suv: 'explorer', police: 'explorer', pickup: 'f150', hatch: 'nano', bike: 'bullet', citybus: 'bus', plow: 'truck' };
+const EXHAUST_MAP = { m3: 'm3c', x5m: 'm5', sedan: 'accord', suv: 'explorer', police: 'explorer', pickup: 'f150', hatch: 'nano', bike: 'bullet', citybus: 'bus', plow: 'truck' };
 const SOUND_LABELS = {
   m3: X('BMW M3 (E36) I6', 'BMW M3 (E36) I6'),
   accord: X('હોન્ડા એકોર્ડ I4', 'Honda Accord I4'),
