@@ -25,11 +25,17 @@ const saves = uid => sql`select v.id, v.name, v.sum, v.rev, v.srv, (extract(epoc
 const servers = uid => sql`select s.id, s.name, s.owner = ${uid} as mine, s.pass is not null as locked, (extract(epoch from s.seen) * 1000)::float8 as t, coalesce(s.host_at > now() - interval '75 seconds', false) as live, s.world -> 'on' as online, (select count(*)::int from members m where m.srv = s.id) as n, (select coalesce(json_agg(q.nick), '[]') from (select nick from members m where m.srv = s.id and nick is not null order by m.seen desc limit 6) q) as who from members b join servers s on s.id = b.srv where b.uid = ${uid} order by s.seen desc`;
 async function all(u) { const [S, V] = await Promise.all([saves(u.id), servers(u.id)]); return { me: { name: u.name, n: num(u.id), prefs: u.prefs || {}, ...(u.boss ? { own: 1 } : {}) }, saves: S, servers: V }; }
 // what the server gives each of its players, until their saved game says it has been taken
-async function gift(srv, d) { if (!srv) return {}; const [s] = await sql`select gift from servers where id = ${srv}`.catch(() => []), got = d?.save?.life?.got; return s?.gift?.id && !(Array.isArray(got) && got.includes(s.gift.id)) ? { gift: s.gift } : {}; }
+async function owed(k, srv, d) {
+  const L = d?.save?.life?.got, got = (Array.isArray(L) ? L : []).filter(q => typeof q === 'string').slice(-300), out = {};
+  try {
+    if (srv) { const [s] = await sql`select gift from servers where id = ${srv}`; if (s?.gift?.id && !got.includes(s.gift.id)) out.gift = s.gift; }
+    if (k) { if (got.length) await sql`delete from gives where save = ${k} and id = any(${got})`; const [G, [v]] = await Promise.all([sql`select id, data, extract(epoch from now() - made)::int as age from gives where save = ${k} order by made limit 40`, sql`select pow from saves where id = ${k}`]); if (G.length) out.gives = G.map(g => ({ ...g.data, id: g.id, age: g.age })); out.pow = v?.pow || {}; }
+  } catch (e) { console.log('owed', e?.message?.slice(0, 80)); } return out; // never in the way of saving
+}
 async function enter(u, s, by) { // everything a player needs to walk into a server
   await sql`insert into members (srv, uid, nick) values (${s.id}, ${u.id}, ${by}) on conflict (srv, uid) do update set seen = now(), nick = coalesce(excluded.nick, members.nick)`;
   const [v] = await sql`select id, name, sum, data, rev from saves where uid = ${u.id} and srv = ${s.id}`, who = await sql`select nick, uid, (extract(epoch from seen) * 1000)::float8 as t from members where srv = ${s.id} order by seen desc limit 40`;
-  return { srv: { id: s.id, name: s.name, mine: s.owner === u.id, world: s.world }, save: v || null, ...await gift(s.id, v?.data), who: who.map(q => ({ nick: q.nick, n: num(q.uid), t: q.t })) };
+  return { srv: { id: s.id, name: s.name, mine: s.owner === u.id, world: s.world }, save: v || null, ...await owed(v?.id, s.id, v?.data), who: who.map(q => ({ nick: q.nick, n: num(q.uid), t: q.t })) };
 }
 
 const OPEN = { // no sign-in needed
@@ -57,12 +63,21 @@ const SIGNED = {
   async save(b, u) {
     const k = isId(b.id), d = obj(b.data, 25e4), s = obj(b.sum || {}, 2000), n = tidy(b.name, 30), srv = b.srv ? isId(b.srv) : null, rev = Math.max(0, Math.floor(+b.rev) || 0);
     const [old] = await sql`select rev, uid, srv from saves where id = ${k}`; if (old && old.uid !== u.id) no('id', 403);
-    if (old) { if (old.rev > rev && !b.force) return { conflict: 1, rev: old.rev }; const [r] = await sql`update saves set data = ${d}::jsonb, sum = ${s}::jsonb, name = ${n}, rev = rev + 1, seen = now() where id = ${k} returning rev, srv`; return { rev: r.rev, ...await gift(r.srv, b.data) }; }
+    if (old) { if (old.rev > rev && !b.force) return { conflict: 1, rev: old.rev }; const [r] = await sql`update saves set data = ${d}::jsonb, sum = ${s}::jsonb, name = ${n}, rev = rev + 1, seen = now() where id = ${k} returning rev, srv`; return { rev: r.rev, ...await owed(k, r.srv, b.data) }; }
     if (b.rev) no('gone', 404); // deleted on another device
     if (srv) { const [m] = await sql`select 1 as y from members where srv = ${srv} and uid = ${u.id}`; if (!m) no('member', 403); }
     else { const [c] = await sql`select count(*)::int as n from saves where uid = ${u.id} and srv is null`; if (c.n >= SLOTS) no('full', 409); }
-    const [r] = await sql`insert into saves (id, uid, srv, name, sum, data) values (${k}, ${u.id}, ${srv}, ${n}, ${s}::jsonb, ${d}::jsonb) on conflict do nothing returning rev`; return r ? { rev: r.rev, ...await gift(srv, b.data) } : { conflict: 1, rev: 0 };
+    const [r] = await sql`insert into saves (id, uid, srv, name, sum, data) values (${k}, ${u.id}, ${srv}, ${n}, ${s}::jsonb, ${d}::jsonb) on conflict do nothing returning rev`; return r ? { rev: r.rev, ...await owed(k, srv, b.data) } : { conflict: 1, rev: 0 };
   },
+  // anything waiting for the game that is open right now
+  async box(b, u) { const k = isId(b.id), [v] = await sql`select srv from saves where id = ${k} and uid = ${u.id}`; return v ? owed(k, v.srv, { save: { life: { got: b.got } } }) : {}; },
+  // ----- the owner's own account only: see who plays and help them
+  async people(b, u) { if (!u.boss) no('boss', 403); return { people: await sql`select v.id, m.nick, u.name, v.srv, s.name as server, (v.data->'save'->>'cash')::float8 as cash, coalesce(jsonb_array_length(case when jsonb_typeof(v.data->'save'->'life'->'cars') = 'array' then v.data->'save'->'life'->'cars' end), 0) as cars, coalesce(v.pow, '{}') as pow, v.seen > now() - interval '2 minutes' as "on" from saves v join users u on u.id = v.uid left join servers s on s.id = v.srv left join members m on m.srv = v.srv and m.uid = v.uid order by v.seen desc limit 60` }; },
+  async give(b, u) {
+    if (!u.boss) no('boss', 403); const a = b.act || {}, d = {}; if (Number.isFinite(a.cash) && a.cash) d.cash = Math.round(Math.max(-1e12, Math.min(1e9, a.cash))); if (Array.isArray(a.cars)) d.cars = a.cars.filter(c => /^\w{1,16}$/.test(c)).slice(0, 40); if (Array.isArray(a.tp) && a.tp.length === 2 && a.tp.every(Number.isFinite)) d.tp = a.tp; for (const k of ['heal', 'clear', 'free', 'fix', 'bills']) if (a[k]) d[k] = 1; if (!Object.keys(d).length) no('data');
+    const L = b.srv ? await sql`select id from saves where srv = ${isId(b.srv)}` : await sql`select id from saves where id = ${isId(b.id)}`; for (const q of L) await sql`insert into gives (id, save, data) values (${'v' + id(9)}, ${q.id}, ${JSON.stringify(d)}::jsonb)`; return { n: L.length };
+  },
+  async power(b, u) { if (!u.boss) no('boss', 403); if (!['god', 'calm', 'fed'].includes(b.k)) no('data'); const p = JSON.stringify({ [b.k]: b.on ? 1 : 0 }), L = b.srv ? await sql`update saves set pow = coalesce(pow, '{}') || ${p}::jsonb where srv = ${isId(b.srv)} returning id` : await sql`update saves set pow = coalesce(pow, '{}') || ${p}::jsonb where id = ${isId(b.id)} returning id`; return { n: L.length }; },
   async drop(b, u) { await sql`delete from saves where id = ${isId(b.id)} and uid = ${u.id} and srv is null`; return {}; },
   // ----- named servers
   async make(b, u, ip) {

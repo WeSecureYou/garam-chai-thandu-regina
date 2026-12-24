@@ -69,7 +69,7 @@ export class Tube {
     this.vol();
   }
   async play(o, opts = {}) {
-    if (!o || (!o.id && !o.list)) return;
+    if (!o || (!o.id && !o.list)) return; this.jam?.touch();
     const G = this.G;
     if (opts.context) { this.context = [...opts.context]; const i = opts.index ?? this.context.findIndex(q => same(q, o)); this.ctxIdx = i >= 0 ? i : 0; }
     else if (!opts.keepContext) { this.context = [o]; this.ctxIdx = 0; }
@@ -111,13 +111,16 @@ export class Tube {
     this.cur = to; this.context = this.context.map(q => q === old || same(q, old) ? to : q);
     if (s.tube?.some(q => same(q, old))) { s.tube = s.tube.map(q => same(q, old) ? { ...q, t, by } : q); this.G.persist?.(); this.G.cloud?.own?.(); }
   }
+  // in a friend's car the music follows whoever is playing it
+  get jam() { return this.G.multi?.jam; }
   onErr(e) {
+    if (this.jam?.following) return this.G.hud.note({ gu: 'આ ગીત તારા ડિવાઇસ પર નથી વાગતું', en: 'This song cannot play on your device' }, 'bad');
     // one song in a playlist that may not be played outside YouTube is skipped, not the end of the list
     if (this.cur?.list && this.p?.getPlaylist?.()?.length > 1 && (this.bad = (this.bad || 0) + 1) < 12) { this.p.nextVideo(); return; }
     if (++this.errRun > 8 || !this.advance(true)) { this.G.hud.note({ gu: 'આ વીડિયો બીજી સાઇટ પર ચલાવવાની મનાઈ છે', en: 'The owner does not allow this video outside YouTube' }, 'bad'); this.stop(); }
   }
   ended() {
-    if (!this.cur) return;
+    if (!this.cur || this.jam?.following) return;
     if (this.repeat === 'one' && !this.cur.list) { this.p?.seekTo?.(0, true); this.p?.playVideo?.(); return; }
     if (this.cur.list) {
       if (this.queue.length) return this.advance(true);
@@ -141,13 +144,13 @@ export class Tube {
     this.jump(L[i], i); return true;
   }
   next() {
-    if (!this.cur) return;
+    if (!this.cur) return; this.jam?.touch();
     if (this.queue.length) return this.advance(false);
     if (this.cur.list && this.p?.nextVideo) { this.p.nextVideo(); return; }
     this.advance(false);
   }
   prev() {
-    if (!this.cur) return;
+    if (!this.cur) return; this.jam?.touch();
     if (this.getPos().t > 3) { this.seek(0); return; }
     if (this.history.length) { const t = this.history.pop(); const i = this.context.findIndex(q => same(q, t)); this.play(t, { keepContext: true, index: i >= 0 ? i : undefined, noHist: true }); return; }
     if (this.cur.list && this.p?.previousVideo) { this.p.previousVideo(); return; }
@@ -158,10 +161,10 @@ export class Tube {
   }
   // left/right of the old box, kept for callers that still use skip()
   skip(n) { return n > 0 ? this.next() : this.prev(); }
-  toggle() { if (!this.cur || !this.p) return; let s = -1; try { s = this.p.getPlayerState?.(); } catch { /* gone */ } s === 1 ? this.p.pauseVideo?.() : this.p.playVideo?.(); }
+  toggle() { if (!this.cur || !this.p) return; this.jam?.touch(); let s = -1; try { s = this.p.getPlayerState?.(); } catch { /* gone */ } s === 1 ? this.p.pauseVideo?.() : this.p.playVideo?.(); }
   isPlaying() { try { return this.p?.getPlayerState?.() === 1; } catch { return false; } }
   getPos() { let t = 0, d = this.cur?.len || 0; try { t = this.p?.getCurrentTime?.() || 0; d = this.p?.getDuration?.() || d; } catch { /* not ready */ } return { t: Math.max(0, +t || 0), d: Math.max(0, +d || 0) }; }
-  seek(sec) { try { this.p?.seekTo?.(Math.max(0, +sec || 0), true); } catch { /* not ready */ } }
+  seek(sec) { this.jam?.touch(); try { this.p?.seekTo?.(Math.max(0, +sec || 0), true); } catch { /* not ready */ } }
   seekFrac(f) { const d = this.getPos().d; if (d) this.seek(f * d); }
   setShuffle(on) { this.shuffle = on !== undefined ? !!on : !this.shuffle; this.notify(); }
   cycleRepeat() { this.repeat = this.repeat === 'off' ? 'all' : this.repeat === 'all' ? 'one' : 'off'; this.notify(); return this.repeat; }
@@ -178,6 +181,7 @@ export class Tube {
   // iPhones ignore the volume of a web player, but silence works there too
   vol() { const p = this.p, v = this.level(); if (!p?.setVolume) return; try { p.setVolume(v); v < 1 ? p.mute() : p.unMute(); } catch { /* not ready */ } }
   stop() {
+    if (this.cur) this.jam?.touch();
     try { this.p?.stopVideo?.(); } catch { /* already gone */ }
     this.state = -1; this.cur = null; this.context = []; this.ctxIdx = -1; this.queue = []; this.history = []; this.liveTitle = ''; this.liveAuthor = ''; this.lastToast = '';
     this.G.audio.duck(false); this.notify();
