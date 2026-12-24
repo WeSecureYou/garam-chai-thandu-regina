@@ -1,6 +1,6 @@
 // The shops of Regina: how each one is recognised on the map, what its sign looks like and what it sells.
-// Every mark is drawn here with canvas shapes and lettering; nothing is copied from an image file.
-// No imports, so the name matching can be checked in Node.
+// Every mark is drawn here with canvas shapes and lettering, except the SaskTel logo, which has its own file.
+import { saskTel } from './sasktel.js';
 const X = (gu, en) => ({ gu, en });
 
 // ----- what they sell: hunger h, warmth w, energy e, mood m, health hp; prop is what ends up in the hand
@@ -196,7 +196,7 @@ shop('bathbody', 'Bath & Body Works', /bath ?& ?body/i, 'boutique', '#f4f1ea', '
 shop('riderstore', 'Rider Store', /rider store/i, 'clothing', '#006341', '#fff', '#ffffff', { show: 'RIDER STORE', font: 'cond', menu: 'sport' });
 shop('runningroom', 'Running Room', /running room/i, 'clothing', '#f4f1ea', '#0b3d91', '#d2232a', { sym: 'flag', menu: 'sport' });
 
-shop('sasktel', 'SaskTel', /sasktel/i, 'electronics', '#1a1446', '#fff', '#00b5e2', { sym: 'ring', show: 'SaskTel', font: 'round', menu: 'elec', hours: [9, 19] });
+shop('sasktel', 'SaskTel', /sasktel/i, 'electronics', '#ffffff', '#29567f', '#29567f', { logo: saskTel, uni: ['#17324d', '#29567f'], show: 'SaskTel', font: 'round', menu: 'elec', hours: [9, 19] });
 shop('telus', 'Telus', /telus/i, 'electronics', '#f4f1ea', '#4b286d', '#66cc00', { sym: 'leaf', show: 'TELUS', font: 'sans', wt: 800, menu: 'elec', hours: [9, 19] });
 shop('rogers', 'Rogers', /^rogers/i, 'electronics', '#da291c', '#fff', '#ffffff', { sym: 'ring', show: 'ROGERS', font: 'sans', wt: 800, menu: 'elec', hours: [9, 19] });
 shop('bell', 'Bell', /^bell$/i, 'electronics', '#00549a', '#fff', '#ffffff', { font: 'sans', wt: 800, menu: 'elec', hours: [9, 19] });
@@ -241,6 +241,7 @@ export function brandFor(name, t = 1) {
 
 // the sign's lettering and symbol on a see-through background
 export function drawSign(g, w, h, b) {
+  if (b.logo) return b.logo(g, w / 2, h / 2, Math.min(w * .82, h * 4.4));
   g.save(); const pad = 14, name = b.show, sym = b.sym && SYM[b.sym], r = h * (b.solo ? .46 : .4), symW = sym ? r * 2.15 : 0, mid = h / 2;
   if (b.arrows) { const W = word(g, name, w / 2, mid, h * .62, '#fff', { it: 1, max: w - h }); poly(g, b.acc, w / 2 - W / 2 - 46, mid, w / 2 - W / 2 - 6, mid - 30, w / 2 - W / 2 - 6, mid + 30); poly(g, b.acc, w / 2 + W / 2 + 46, mid, w / 2 + W / 2 + 6, mid - 30, w / 2 + W / 2 + 6, mid + 30); g.globalCompositeOperation = 'source-atop'; g.fillStyle = b.acc; g.fillRect(w / 2, 0, w / 2, h); g.restore(); return; }
   if (b.solo) { if (b.id === 'mcd') { sym(g, w * .2, mid, r, b); word(g, name, w * .6, mid, h * .42, b.fg, { font: 'round', max: w * .56 }); } else sym(g, w / 2, mid, r, b); g.restore(); return; }

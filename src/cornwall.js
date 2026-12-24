@@ -1,4 +1,5 @@
 // Inside the Cornwall Centre and the SaskTel lobby, plus their street signs and doors.
+import { saskTel, ST_BLUE, ST_NAVY } from './sasktel.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Inside, OX, OZ } from './inside.js';
@@ -21,7 +22,7 @@ function card(l, [u, v, w, h], W, H, width, height, x, y, z, ry) { const g = new
 // name, sign ground, lettering, window art, the kind of room behind the door
 const SHOPS = [
   ['H&M', '#ffffff', '#c8102e', 0, 'wear'], ['Bootlegger', '#1d1d1f', '#f2efe6', 0, 'wear'], ['Sport Chek', '#d3112a', '#ffffff', 5, 'wear'], ['Shoppers Drug Mart', '#c8102e', '#ffffff', 6, 'pharm'], ['TELUS', '#ffffff', '#4b286d', 2, 'tech'], ['Coles', '#111111', '#ffffff', 3, 'mart'],
-  ['SaskTel', '#14306b', '#ffffff', 2, 'sasktel'], ['Ardene', '#111111', '#ffffff', 1, 'wear'], ['EB Games', '#d0202c', '#ffffff', 4, 'tech'], ['Rogers', '#da291c', '#ffffff', 2, 'tech'], ['Dollar Store', '#2a7a3b', '#ffe14a', 6, 'mart'], ['Warehouse One', '#22262b', '#f0b429', 0, 'wear'],
+  ['SaskTel', '#ffffff', '#000000', 2, 'sasktel'], ['Ardene', '#111111', '#ffffff', 1, 'wear'], ['EB Games', '#d0202c', '#ffffff', 4, 'tech'], ['Rogers', '#da291c', '#ffffff', 2, 'tech'], ['Dollar Store', '#2a7a3b', '#ffe14a', 6, 'mart'], ['Warehouse One', '#22262b', '#f0b429', 0, 'wear'],
   ['H&M', '#ffffff', '#c8102e', 1, 'wear'], ['Roots', '#5a3a22', '#f3e9d6', 0], ['Urban Planet', '#0f0f10', '#7fffd0', 1], ["Claire's", '#5b2a86', '#ffffff', 7], ['Peoples Jewellers', '#0e2240', '#e8d9a8', 7], ['Mappins', '#f4efe4', '#3a2a12', 7],
   ['La Senza', '#2a0f1c', '#ffd1e0', 1], ['Bell', '#00549a', '#ffffff', 2], ['Showcase', '#f0b429', '#1c1a12', 4, 'mart'], ['કેમ છો ગિફ્ટ્સ · Gifts', '#7c1230', '#ffd76a', 3], ['Cornwall Barber', '#f6f3ea', '#a3221f', 6], ['Optical', '#0d6e6e', '#ffffff', 7],
 ];
@@ -65,7 +66,7 @@ Inside.prototype.mall = function (o) {
 
   // sign and window art atlases
   const names = [...SHOPS, ...COURT];
-  const atlas = canvas(1024, 1024, g => names.forEach(([n, bg, fg], i) => { const x = (i % 2) * 512, y = (i >> 1) * 64; g.fillStyle = bg; g.fillRect(x, y, 512, 64); g.fillStyle = fg; g.font = `800 42px ${F}`; g.fillText(n, x + 256, y + 34, 480); }), k);
+  const atlas = canvas(1024, 1024, g => names.forEach(([n, bg, fg], i) => { const x = (i % 2) * 512, y = (i >> 1) * 64; g.fillStyle = bg; g.fillRect(x, y, 512, 64); if (n === 'SaskTel') return saskTel(g, x + 256, y + 32, 270); g.fillStyle = fg; g.font = `800 42px ${F}`; g.fillText(n, x + 256, y + 34, 480); }), k);
   const cell = i => [(i % 2) * 512, (i >> 1) * 64, 512, 64];
   const art = canvas(1024, 512, g => {
     const pal = ['#e8ddd0', '#2a2d34', '#dfe9f5', '#efe2c4', '#1b1f3a', '#dde8e2', '#eef4f4', '#2b1c2e'];
@@ -224,7 +225,7 @@ function plans() {
 }
 
 Inside.prototype.sasktel = function () {
-  const G = this.G, w = 18, d = 13, h = 5.2, navy = '#14285a';
+  const G = this.G, w = 18, d = 13, h = 5.2, navy = ST_NAVY;
   this.room(w, d, { wall: '#d9dde2', accent: navy, floor: 'carpet', h, trim: '#9aa3ad', wins: [['w', 1.5, 4.5, 2.6], ['e', -3, 3, 2.6]] });
   for (const x of [-6, 0, 6]) for (const z of [-3, 3]) this.lamp(x, 4.2, z, '#eef4ff', 14, 11);
   // hexagon lines of light across the ceiling
@@ -237,18 +238,20 @@ Inside.prototype.sasktel = function () {
   }
   // reception, video wall and security gates
   this.counter(-2.5, -1.2, 3.4, navy, '#eef1f4'); this.person(-2.5, -2, 0, { seed: 611 }); this.person(3.4, -1, 0, { seed: 77, who: 'constable' });
-  const wallArt = canvas(1024, 360, (g, cw, ch) => { const gr = g.createLinearGradient(0, 0, cw, ch); gr.addColorStop(0, '#0a1a4a'); gr.addColorStop(.6, '#1f62c4'); gr.addColorStop(1, '#58c4e8'); g.fillStyle = gr; g.fillRect(0, 0, cw, ch); g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 3; for (let i = 0; i < 26; i++) { const x = (i * 167) % cw, y = (i * 89) % ch; g.beginPath(); for (let k = 0; k < 7; k++) g.lineTo(x + Math.cos(k * 1.047) * 46, y + Math.sin(k * 1.047) * 46); g.stroke(); } g.fillStyle = '#fff'; g.font = `800 130px ${F}`; g.fillText('SaskTel', cw / 2, 150); g.font = `600 44px ${F}`; g.fillText('જોડાયેલા રહો · Stay connected, Saskatchewan', cw / 2, 270, cw - 40); }, LEAN ? .5 : 1);
+  const wallArt = canvas(1024, 360, (g, cw, ch) => { const gr = g.createLinearGradient(0, 0, cw, ch); gr.addColorStop(0, ST_NAVY); gr.addColorStop(.6, ST_BLUE); gr.addColorStop(1, '#4f86b8'); g.fillStyle = gr; g.fillRect(0, 0, cw, ch); g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 3; for (let i = 0; i < 26; i++) { const x = (i * 167) % cw, y = (i * 89) % ch; g.beginPath(); for (let k = 0; k < 7; k++) g.lineTo(x + Math.cos(k * 1.047) * 46, y + Math.sin(k * 1.047) * 46); g.stroke(); } saskTel(g, cw / 2, 140, 700, '#fff'); g.fillStyle = '#fff'; g.font = `600 44px ${F}`; g.fillText('જોડાયેલા રહો · Stay connected, Saskatchewan', cw / 2, 270, cw - 40); }, LEAN ? .5 : 1);
   this.screen(6.4, 2.25, wallArt, -3, 3, -d / 2 + .08, 0);
   for (let x = -.2; x < w / 2 - .5; x += 1.3) { if (Math.abs(x - 2.4) < .1) continue; this.box(.18, 1.05, .9, this.mat('#c5ccd3', .25, .8), x, 0, -2.6, 0, .03); this.box(.14, .05, .5, this.mat('#39d98a', 1, 0, 1.2), x, 1.06, -2.6, 0, .01); this.hard(x, -2.6, .25, .9); }
   this.box(1.6, 2.6, .1, this.mat('#aeb6be', .25, .85), 5.6, 0, -d / 2 + .08, 0, .01); this.spot(5.6, -d / 2 + 1, 1.1, 'E', { gu: 'લિફ્ટ', en: 'Elevator' }, () => G.hud.note(X('ઉપર જવા માટે સ્ટાફ કાર્ડ જોઈએ.', 'You need a staff pass for the floors above.'), 'warn'));
+  // the logo on the reception desk, facing the door
+  this.pic(2.6, .56, canvas(768, 165, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 768, 165); saskTel(g, 384, 82, 690); }, LEAN ? .5 : 1), -2.5, .56, -.82, 0, .25);
   // glass meeting room
   const gm = new THREE.MeshStandardMaterial({ color: '#bfe0ee', roughness: .04, metalness: .2, transparent: true, opacity: .18, depthWrite: false }); this.junk.push(gm);
   for (const [bw, bd, x, z] of [[4.6, .05, -6.6, 1], [.05, 1.6, -4.3, 1.8], [.05, 1.6, -4.3, 5]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, 2.8, bd), gm); m.position.set(x, 1.4, z); this.g.add(m); this.junk.push(m.geometry); this.hard(x, z, Math.max(bw, .15), Math.max(bd, .15)); this.box(Math.max(bw, .06), .07, Math.max(bd, .06), this.mat('#444c55', .4, .6), x, 2.8, z, 0, 0); }
   this.table(-6.8, 3.5, 2.6, 1.2, '#e3dccf'); for (const x of [-7.6, -6, ]) { this.chair(x, 2.5, 0, navy); this.chair(x, 4.5, Math.PI, navy); }
   // phone shop corner
-  this.counter(6.4, 2.6, 2.6, '#1f62c4', '#ffffff'); this.till(6.9, 2.6); for (let i = 0; i < 4; i++) { this.box(.09, .19, .02, this.mat('#14161a', .2, .4), 5.4 + i * .35, 1.01, 2.7, 0, .008); }
-  this.shelf(w / 2 - .3, 3, 4, -Math.PI / 2, 3, ['#14285a', '#1f62c4', '#e9ecef', '#22262b']); this.person(6.4, 1.8, 0, { seed: 902 });
-  this.pic(2.6, .6, canvas(512, 120, g => { g.fillStyle = navy; g.fillRect(0, 0, 512, 120); g.fillStyle = '#fff'; g.font = `800 56px ${F}`; g.fillText('ફોન પ્લાન · Phones', 256, 62, 490); }), 6.4, 3.2, d / 2 - .06, Math.PI, .4);
+  this.counter(6.4, 2.6, 2.6, ST_BLUE, '#ffffff'); this.till(6.9, 2.6); for (let i = 0; i < 4; i++) { this.box(.09, .19, .02, this.mat('#14161a', .2, .4), 5.4 + i * .35, 1.01, 2.7, 0, .008); }
+  this.shelf(w / 2 - .3, 3, 4, -Math.PI / 2, 3, [ST_NAVY, ST_BLUE, '#e9ecef', '#22262b']); this.person(6.4, 1.8, 0, { seed: 902 });
+  this.pic(3, 1.05, canvas(512, 180, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 180); saskTel(g, 256, 62, 400); g.fillStyle = ST_BLUE; g.font = `700 40px ${F}`; g.fillText('ફોન પ્લાન · Phones', 256, 145, 490); }), 6.4, 3.2, d / 2 - .06, Math.PI, .4);
   this.spot(6.4, 3.8, 1.5, 'E', { gu: 'ફોન પ્લાન જુઓ', en: 'See phone plans' }, () => plans.call(G));
   this.plant(-w / 2 + .6, -d / 2 + .7, 1.6); this.plant(w / 2 - .6, -d / 2 + .7, 1.6); this.plant(3, d / 2 - .6, 1.3);
   for (const x of [1.4]) { this.sofa(x, 2.8, Math.PI / 2, navy); this.sofa(x - 2.4, 2.8, -Math.PI / 2, '#5a6472'); }
@@ -268,9 +271,13 @@ export class Downtown {
     };
     const hq = find('Sasktel');
     if (hq) {
-      for (const [nx, nz] of [[0, -1], [1, 0]]) { const e = wallAt(hq, hq.x + nx * 90, hq.z + nz * 90, nx, nz); if (e) this.signs.push({ text: 'sasktel', x: e.mx + e.nx * .35, y: 49.2, z: e.mz + e.nz * .35, nx: e.nx, nz: e.nz, w: Math.min(20, e.len * .5), h: 4 }); }
+      for (const [nx, nz] of [[0, -1], [1, 0]]) { const e = wallAt(hq, hq.x + nx * 90, hq.z + nz * 90, nx, nz); if (e) { const w = Math.min(24, e.len * .6); this.signs.push({ text: 'stNavy', x: e.mx + e.nx * .35, y: 51.9 - w * .1, z: e.mz + e.nz * .35, nx: e.nx, nz: e.nz, w, h: w * .2, box: ST_NAVY }); } }
       const f = wallAt(hq, hq.x, hq.z - 90, 0, -1); if (f) this.doors.push({ x: f.mx + f.nx * 1.6, z: f.mz + f.nz * 1.6, yaw: Math.atan2(f.nx, f.nz), kind: 'sasktel', name: 'SaskTel', label: X('SaskTel લોબીમાં જાવ', 'Enter the SaskTel lobby') });
+      // over the canopy, and a low sign beside the forecourt
+      if (f) { const tx = f.nz, tz = -f.nx; this.signs.push({ text: 'stWhite', x: f.mx + f.nx * 3.2, y: 4.62, z: f.mz + f.nz * 3.2, nx: f.nx, nz: f.nz, w: 5.6, h: 1.12, box: '#ffffff', two: 1 }, { text: 'stWhite', x: f.mx + f.nx * 5.2 + tx * 13, y: 1.25, z: f.mz + f.nz * 5.2 + tz * 13, nx: f.nx, nz: f.nz, w: 4.5, h: .9, box: '#ffffff', foot: 1, two: 1 }); }
     }
+    const ex = find('SaskTel'); // the exchange building on the next block
+    if (ex) for (const [nx, nz] of [[-1, 0], [0, -1]]) { const e = wallAt(ex, ex.x + nx * 60, ex.z + nz * 60, nx, nz); if (e) { const w = Math.min(11, e.len * .6); this.signs.push({ text: 'stWhite', x: e.mx + e.nx * .55, y: ex.h - 1.2 - w * .1, z: e.mz + e.nz * .55, nx: e.nx, nz: e.nz, w, h: w * .2, box: '#ffffff' }); } }
     const cc = find('Cornwall Centre');
     if (cc) for (const [x, z, nx, nz] of CORNWALL_DOORS) {
       const e = wallAt(cc, x, z, nx, nz); if (!e || e.d > 30) continue;
@@ -281,18 +288,24 @@ export class Downtown {
     this.center = hq || cc;
   }
   build() {
-    const g = this.g = new THREE.Group(); this.mats = [];
+    const g = this.g = new THREE.Group(); this.mats = []; this.solid = [];
     const tex = {
-      sasktel: canvas(1024, 210, g => { g.font = `800 190px ${F}`; g.lineJoin = 'round'; g.lineWidth = 16; g.strokeStyle = '#10214a'; g.textAlign = 'left'; const a = g.measureText('Sask').width, b = g.measureText('Tel').width, x = 512 - (a + b) / 2; g.strokeText('SaskTel', x, 112); g.fillStyle = '#ffffff'; g.fillText('Sask', x, 112); g.fillStyle = '#7cc4ff'; g.fillText('Tel', x + a, 112); }),
+      stNavy: canvas(1024, 205, g => { g.fillStyle = ST_NAVY; g.fillRect(0, 0, 1024, 205); saskTel(g, 512, 102, 930, '#fff'); }),
+      stWhite: canvas(1024, 205, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 1024, 205); saskTel(g, 512, 102, 930); }),
       cornwall: canvas(1024, 114, g => { g.fillStyle = '#f7f3e8'; g.font = `800 78px ${F}`; g.fillText('CORNWALL CENTRE', 512, 60, 990); }),
     };
     for (const s of this.signs) {
       const t = tex[s.text], m = new THREE.MeshStandardMaterial({ map: t, alphaTest: .3, roughness: .5, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .12 }), q = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), m);
       q.position.set(s.x, s.y, s.z); q.rotation.y = Math.atan2(s.nx, s.nz); g.add(q); this.mats.push(m);
+      if (!s.box) continue; // a lit sign cabinet: flat faces with a body behind them
+      const D = .24, bm = new THREE.MeshStandardMaterial({ color: '#c9ced3', roughness: .45, metalness: .5 }), put = (geo, y) => { const b = new THREE.Mesh(geo, bm); b.position.set(s.x - s.nx * (D / 2 + .012), y, s.z - s.nz * (D / 2 + .012)); b.rotation.y = q.rotation.y; b.castShadow = true; g.add(b); };
+      if (s.box !== '#ffffff') bm.color.set(s.box); this.solid.push(bm); put(new THREE.BoxGeometry(s.w + .1, s.h + .1, D), s.y);
+      if (s.foot) { const y = s.y - s.h / 2 - .05; put(new THREE.BoxGeometry(s.w * .86, y, D * 1.5), y / 2); }
+      if (s.two) { const r = q.clone(); r.position.set(s.x - s.nx * (D + .024), s.y, s.z - s.nz * (D + .024)); r.rotation.y += Math.PI; g.add(r); }
     }
     this.tex = tex; this.G.scene.add(g);
   }
-  free() { if (!this.g) return; this.G.scene.remove(this.g); for (const q of this.g.children) q.geometry.dispose(); this.mats.forEach(m => m.dispose()); Object.values(this.tex).forEach(t => t.dispose()); this.g = null; }
+  free() { if (!this.g) return; this.G.scene.remove(this.g); for (const q of this.g.children) q.geometry.dispose(); this.mats.forEach(m => m.dispose()); this.solid.forEach(m => m.dispose()); Object.values(this.tex).forEach(t => t.dispose()); this.g = null; }
   update() {
     const G = this.G, F_ = G.focus, P = G.player, c = this.center; if (!c) return;
     const d = Math.hypot(c.x - F_.x, c.z - F_.z), R = LEAN ? 380 : 650;

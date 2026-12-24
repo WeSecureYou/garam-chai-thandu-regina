@@ -81,3 +81,5 @@ body.touch #prompt{max-width:92vw;white-space:normal;text-align:center;line-heig
 #phone .a-dials .dli{width:32px;height:32px;flex:none;border-radius:8px;display:grid;place-items:center;color:#fff}#phone .a-dials .dli svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #phone .a-dials .dlc{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}#phone .a-dials .dlc button{color:#fff;min-height:42px}#phone .a-dials .rt{font-size:18px}#phone .a-dials .tog{display:block;flex:none}
 #phone .a-dials .dlr{display:grid;grid-template-columns:1fr auto;gap:10px 12px}#phone .a-dials .dlr b{font-weight:500;color:var(--mut)}#phone .a-dials .dlr input{grid-column:1/-1;width:100%;max-width:none;height:30px}
+
+#phone .a-bills .stl{--st:currentColor}#phone .stl{display:inline-block;max-width:100%}
