@@ -316,7 +316,7 @@ class Game {
     if (!q.bloom) return;
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
     const c = this.comp = new EffectComposer(r, rt);
-    const post = /[?&]aa=post\b/.test(location.search); // ?aa=post: no multisampling, edges are smoothed afterwards. Off unless asked for: it is being compared
+    const aa = new URLSearchParams(location.search).get('aa'), post = aa ? aa === 'post' : (devicePixelRatio || 1) >= 1.5; // on fine screens edges are smoothed afterwards instead of by multisampling: the sharpness then stays near full while driving. ?aa=msaa or ?aa=post to compare
     this.occ = new Occlusion(this.scene, this.cam, post ? 0 : q.samples, q.samples > 2 ? 10 : 8); this.occ.onScene = on => this.city.ground.front(on);
     c.addPass(this.occ);
     const depth = this.occ.capture.depthTexture;
