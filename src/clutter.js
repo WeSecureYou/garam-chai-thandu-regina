@@ -14,6 +14,8 @@ import { skinShape, skinCoat } from './carskin.js';
 import { snowLook, contactShadow } from './vehicles-look.js';
 import { AIRFIELD } from './plane.js';
 import { Dressing, dressSpot } from './dressing.js';
+import { LEAN } from './lean.js';
+import { LITE } from './power.js';
 
 const M4 = new THREE.Matrix4();
 const Q = new THREE.Quaternion();
@@ -105,15 +107,10 @@ function buildAssets() {
       bx(.04, .11, .062, .12, 2.38, .049, '#a62626'),
     ]),
     streetSign: merge([
-      cy(.035, .035, 2.8, 0, 1.4, 0, galv, 6),
-      bx(.86, .20, .03, .38, 2.72, 0, '#1e5238'),
-      bx(.80, .14, .036, .38, 2.72, 0, '#e8e6de'),
-      bx(.76, .11, .042, .38, 2.72, 0, '#1e5238'),
-      bx(.62, .055, .048, .38, 2.72, 0, '#ebe8df'),
-      bx(.86, .20, .03, 0, 2.50, .38, '#1e5238', 0, Math.PI / 2),
-      bx(.80, .14, .036, 0, 2.50, .38, '#e8e6de', 0, Math.PI / 2),
-      bx(.76, .11, .042, 0, 2.50, .38, '#1e5238', 0, Math.PI / 2),
-      bx(.62, .055, .048, 0, 2.50, .38, '#ebe8df', 0, Math.PI / 2),
+      cy(.035, .035, 2.46, 0, 1.23, 0, galv, 6),
+      cy(.046, .046, .04, 0, 2.46, 0, dark, 6),
+      // Narrow mounting bracket stem between lower and upper blade (no face occlusion)
+      cy(.018, .018, .05, 0, 2.675, 0, dark, 6),
     ]),
     barricade: merge([
       bx(1.8, .22, .05, 0, .85, 0, '#c76424'),
@@ -275,6 +272,193 @@ function driveTex(snowy = true) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
+// Canadian municipal street-name formatting & shared atlas helpers
+const STREET_ABBR = {
+  street: 'ST',
+  avenue: 'AVE',
+  drive: 'DR',
+  boulevard: 'BLVD',
+  road: 'RD',
+  crescent: 'CRES',
+  place: 'PL',
+  bay: 'BAY',
+};
+const STREET_RE = /\b(street|avenue|drive|boulevard|road|crescent|place|bay)\b/gi;
+function shortStreet(name) {
+  return String(name || '')
+    .trim()
+    .replace(STREET_RE, m => STREET_ABBR[m.toLowerCase()] || m)
+    .replace(/\s+/g, ' ')
+    .toUpperCase();
+}
+function edgeOutDir(e, nid) {
+  const p = e.p, n = p.length / 2;
+  if (n < 2) return null;
+  let dx, dz;
+  if (e.a === nid) { dx = p[2] - p[0]; dz = p[3] - p[1]; }
+  else if (e.b === nid) { dx = p[n * 2 - 4] - p[n * 2 - 2]; dz = p[n * 2 - 3] - p[n * 2 - 1]; }
+  else return null;
+  const l = Math.hypot(dx, dz);
+  return l > 0.01 ? [dx / l, dz / l] : null;
+}
+function pickJunctionBlades(M, nid) {
+  const adj = M.adj[nid];
+  if (!adj || adj.length < 3) return [];
+  const byName = new Map();
+  for (const e of adj) {
+    if (e.n < 0) continue;
+    const raw = M.names[e.n];
+    if (!raw) continue;
+    const label = shortStreet(raw);
+    if (!label) continue;
+    const dir = edgeOutDir(e, nid);
+    if (!dir) continue;
+    const prev = byName.get(label);
+    if (!prev || e.c < prev.c || (e.c === prev.c && (e.w || 0) > prev.w)) {
+      byName.set(label, { label, c: e.c, w: e.w || 0, dx: dir[0], dz: dir[1] });
+    }
+  }
+  const list = [...byName.values()].sort((a, b) => a.c - b.c || b.w - a.w);
+  if (!list.length) return [];
+  const s1 = list[0];
+  let s2 = null, bestDot = 0.85;
+  for (let i = 1; i < list.length; i++) {
+    const dot = Math.abs(s1.dx * list[i].dx + s1.dz * list[i].dz);
+    if (dot < bestDot) { bestDot = dot; s2 = list[i]; }
+  }
+  const chosen = s2 ? [s1, s2] : [s1];
+  return chosen.map(s => ({
+    label: s.label,
+    ry: Math.atan2(-s.dz, s.dx),
+    len: Math.max(0.62, Math.min(1.24, 0.24 + s.label.length * 0.068)),
+  }));
+}
+
+function buildStreetBladeGeo() {
+  const g = new THREE.BoxGeometry(1, 0.185, 0.024);
+  const uv = g.attributes.uv;
+  // Faces 0..3 (+X, -X, +Y, -Y) sample solid sign green in the bottom-left corner of the slot.
+  // Faces 4..5 (+Z front, -Z back) keep full upright 0..1 UVs so text reads left-to-right on both sides.
+  for (let i = 0; i < 16; i++) uv.setXY(i, 0.008, 0.025);
+  uv.needsUpdate = true;
+  return g;
+}
+
+class SignAtlas {
+  constructor(small = false, maxAniso = 4) {
+    this.cols = 4;
+    this.rows = 24;
+    this.cap = this.cols * this.rows; // 96 slots (max unique names in any 5x5 Regina tile window is 62)
+    this.W = small ? 512 : 1024;
+    this.H = small ? 512 : 1024;
+    this.sw = this.W / this.cols; // 256 (or 128 on LEAN/LITE)
+    this.sh = Math.floor(this.H / this.rows); // 42 (or 21 on LEAN/LITE)
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = this.W;
+    this.canvas.height = this.H;
+    this.ctx = this.canvas.getContext('2d');
+    this.ctx.fillStyle = '#11472c';
+    this.ctx.fillRect(0, 0, this.W, this.H);
+
+    this.tex = new THREE.CanvasTexture(this.canvas);
+    this.tex.colorSpace = THREE.SRGBColorSpace;
+    this.tex.generateMipmaps = true;
+    this.tex.minFilter = THREE.LinearMipmapLinearFilter;
+    this.tex.magFilter = THREE.LinearFilter;
+    this.tex.anisotropy = Math.min(8, maxAniso);
+    this.tex.needsUpdate = true;
+
+    this.slots = new Map(); // label -> { slot, lastUsed, len }
+    this.owner = new Array(this.cap).fill(null);
+    this.stamp = 0;
+    this.nextFree = 0;
+    this.dirty = false;
+  }
+
+  ensure(label) {
+    this.stamp++;
+    const hit = this.slots.get(label);
+    if (hit) {
+      hit.lastUsed = this.stamp;
+      return hit;
+    }
+    let idx = -1;
+    if (this.nextFree < this.cap) {
+      idx = this.nextFree++;
+    } else {
+      let oldest = Infinity;
+      for (let i = 0; i < this.cap; i++) {
+        const nm = this.owner[i];
+        const info = nm ? this.slots.get(nm) : null;
+        if (!info || info.lastUsed < oldest) {
+          oldest = info ? info.lastUsed : -1;
+          idx = i;
+        }
+      }
+      if (this.owner[idx]) this.slots.delete(this.owner[idx]);
+    }
+    const info = this._paint(idx, label);
+    this.owner[idx] = label;
+    this.slots.set(label, info);
+    this.dirty = true;
+    return info;
+  }
+
+  _paint(idx, label) {
+    const col = idx % this.cols, row = Math.floor(idx / this.cols);
+    const sx = col * this.sw, sy = row * this.sh;
+    const g = this.ctx, sw = this.sw, sh = this.sh;
+    const s = sw / 256;
+
+    // Solid municipal green background (fills full slot so mipmaps never bleed white)
+    g.fillStyle = '#11472c';
+    g.fillRect(sx, sy, sw, sh);
+
+    // Thin reflective white perimeter border
+    const bi = Math.max(1.5, 3 * s);
+    g.strokeStyle = '#dde4dc';
+    g.lineWidth = Math.max(1, 2 * s);
+    g.strokeRect(sx + bi, sy + bi, sw - bi * 2, sh - bi * 2);
+
+    // Crisp uppercase white street name using already-loaded Hind Vadodara font
+    const fontSize = Math.round(sh * 0.60);
+    const padX = Math.max(6, 14 * s);
+    const maxTextW = sw - padX * 2;
+    g.font = `700 ${fontSize}px "Hind Vadodara", sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = '#f4f7f2';
+
+    const measured = g.measureText(label).width;
+    const scaleX = measured > maxTextW ? maxTextW / measured : 1;
+    g.save();
+    g.translate(sx + sw * 0.5, sy + sh * 0.53);
+    if (scaleX < 1) g.scale(scaleX, 1);
+    g.fillText(label, 0, 0);
+    g.restore();
+
+    // Inset UV by 1 texel to prevent neighbor-slot filtering bleed
+    const u0 = (sx + 1) / this.W;
+    const v0 = 1 - (sy + sh - 1) / this.H;
+    const uS = (sw - 2) / this.W;
+    const vS = (sh - 2) / this.H;
+    const frac = Math.min(1, Math.max(0.45, (measured * scaleX + padX * 2.2) / sw));
+    return {
+      slot: idx,
+      lastUsed: this.stamp,
+      u0, v0, uS, vS,
+      // World blade length proportional to rendered text width (between 0.62 m and 1.24 m)
+      len: Math.max(0.62, Math.min(1.24, 0.34 + frac * 0.9)),
+    };
+  }
+
+  flush() {
+    if (!this.dirty) return;
+    this.tex.needsUpdate = true;
+    this.dirty = false;
+  }
+}
+
 const _kc = new THREE.Color(), S1 = new THREE.Vector3();
 export class Clutter {
   carAt(x, z, r) { const i = Math.floor(x / 8), j = Math.floor(z / 8); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const c of this.cars.get((i + a) + ',' + (j + b)) || []) if (Math.hypot(c.x - x, c.z - z) < r) return c; return null; }
@@ -344,6 +528,29 @@ export class Clutter {
       rock: mk(A.rock, vm, 180, false, 'rock'),
       prairieFence: mk(A.prairieFence, vm, 240, false, 'prairieFence'),
     };
+
+    // Street-name blades: 1 shared atlas + 1 instanced mesh (1 extra draw call total, compiled at load)
+    const maxAniso = G.r?.renderer?.capabilities?.getMaxAnisotropy?.() || 4;
+    this.signAtlas = new SignAtlas(LEAN || LITE > 0 || this.tier === 0, maxAniso);
+    const bladeMax = Math.max(8, Math.round(220 * cap));
+    const bladeGeo = buildStreetBladeGeo();
+    this.streetBladeSlots = new THREE.InstancedBufferAttribute(new Float32Array(bladeMax * 4), 4);
+    bladeGeo.setAttribute('aSlot', this.streetBladeSlots);
+    const bladeMat = new THREE.MeshStandardMaterial({ map: this.signAtlas.tex, roughness: .42, metalness: .16 });
+    bladeMat.onBeforeCompile = sh => {
+      sh.vertexShader = 'attribute vec4 aSlot;\n' + sh.vertexShader.replace(
+        '#include <uv_vertex>',
+        '#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv = aSlot.xy + vMapUv * aSlot.zw;\n#endif'
+      );
+    };
+    bladeMat.customProgramCacheKey = () => 'streetblade1';
+    this.streetBlades = new THREE.InstancedMesh(bladeGeo, bladeMat, bladeMax);
+    this.streetBlades.count = 0;
+    this.streetBlades.frustumCulled = true;
+    this.streetBlades.matrixAutoUpdate = false;
+    this.streetBlades.castShadow = false;
+    this.streetBlades.receiveShadow = true;
+    this.group.add(this.streetBlades);
 
     this.dress = new Dressing(G, this.group, this.tier === 0);
     const cars = parkedShapes(), snowMat = snowLook(new THREE.MeshStandardMaterial({ color: '#e6ecf4', roughness: .9 }));
@@ -770,7 +977,15 @@ export class Clutter {
             if (!G.M.signals.has(nid) && kerbDist(G.roads, sx, sz) > .5 && !signalMap(G.M).list.some(s => Math.hypot(s.x - nx0, s.z - nz0) < 30)) {
               push('stopSign', sx, sz, Math.atan2(nx0 - sx, nz0 - sz));
             }
-            push('streetSign', nx0 - r * .72, nz0 - r * .72, 0);
+            const blades = pickJunctionBlades(G.M, nid);
+            if (blades.length) {
+              const px = nx0 - r * .72, pz = nz0 - r * .72;
+              push('streetSign', px, pz, 0);
+              blades.forEach((b, bi) => {
+                const by = blades.length === 1 ? 2.57 : bi === 0 ? 2.78 : 2.57;
+                (items.streetBlade ||= []).push({ x: px, y: by, z: pz, ry: b.ry, len: b.len, label: b.label });
+              });
+            }
           }
         }
       }
@@ -960,6 +1175,8 @@ export class Clutter {
     for (const k of Object.keys(this.meshes)) counters[k] = 0;
     let poolCount = 0;
     let bulbCount = 0;
+    let bladeCount = 0;
+    const bladeMax = this.streetBlades.instanceMatrix.count;
     const wirePosAll = [];
     const wireIdxAll = [];
     const plumes = [];
@@ -982,6 +1199,18 @@ export class Clutter {
 
       yield; for (const [type, list] of Object.entries(t.items)) {
         if (lowSkip?.has(type)) continue;
+        if (type === 'streetBlade') {
+          for (const it of list) {
+            if (bladeCount >= bladeMax) break;
+            const info = this.signAtlas.ensure(it.label);
+            Q.setFromAxisAngle(UP, it.ry);
+            M4.compose(V.set(it.x, it.y, it.z), Q, S.set(info.len || it.len, 1, 1));
+            this.streetBlades.setMatrixAt(bladeCount, M4);
+            this.streetBladeSlots.setXYZW(bladeCount, info.u0, info.v0, info.uS, info.vS);
+            bladeCount++;
+          }
+          continue;
+        }
         if (type.startsWith('car_')) { const L = this.lots[type.slice(4)]; for (const it of list) { if (L.n >= L.max) break; const n = L.n++; M4.compose(V.set(it.x, it.y, it.z), Q.setFromAxisAngle(UP, it.ry), S.setScalar(1)).toArray(L.m, n * 16); COL.set(it.col).toArray(L.c, n * 3); L.top[n] = it.top ? 1 : 0; } continue; }
         const mesh = this.meshes[type];
         if (!mesh) continue;
@@ -1035,6 +1264,14 @@ export class Clutter {
       (mesh.boundingSphere ||= new THREE.Sphere()).set(new THREE.Vector3(x, 0, z), (R + 1.2) * TILE * 1.5);
       send(mesh.instanceMatrix, n); if (mesh.instanceColor) send(mesh.instanceColor, n);
       if ((sent += n * 76) > 3e5) { sent = 0; yield 'frame'; }
+    }
+    this.signAtlas.flush();
+    this.streetBlades.count = bladeCount;
+    this.streetBlades.visible = bladeCount > 0;
+    if (bladeCount > 0) {
+      (this.streetBlades.boundingSphere ||= new THREE.Sphere()).set(new THREE.Vector3(x, 0, z), (R + 1.2) * TILE * 1.5);
+      send(this.streetBlades.instanceMatrix, bladeCount);
+      send(this.streetBladeSlots, bladeCount);
     }
     this.lotPool.count = poolCount;
     this.lotPool.instanceMatrix.needsUpdate = true;
