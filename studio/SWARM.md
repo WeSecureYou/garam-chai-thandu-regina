@@ -55,3 +55,4 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - 03:04 week 85, session 71: from here at most 2 implementors. Merged admin Trouble (read the server code: owner only, names from a fixed list, numbers clamped, undo), cars (clear win, start spot free) and the v2 script. Building b-w3; load time, 2 drives and capture c5 running before v2 is redeployed.
 - v2: redeploy with `sh studio/v2/deploy.sh` from the repo on graphics-studio (it ships the committed HEAD). Its database got a one-time copy of accounts and saves so usual logins work: tell the owner. Voice and talk under /v2 use the live functions and their free limits.
 - Missing file, there before tonight: models/cars/skins/f1.webp and f1_n.webp (the racer seen from far away).
+- 03:04 tick: week 85, session 71, 80% on AC. Two implementors (speed, roofs), both healthy; combined test b-w3 queueing for the Mac.
