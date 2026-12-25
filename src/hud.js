@@ -1,3 +1,4 @@
+import { Gauges, needsHTML, driveHTML } from './gauges.js';
 import { fit } from './lines.js';
 import { WEATHER } from './sky.js';
 import { SEASONS, YEAR } from './season.js';
@@ -11,8 +12,6 @@ import { openControls } from './controls.js';
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 export const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.200l2.900 6.100 6.700.900-4.900 4.600 1.200 6.600L12 17.200l-5.900 3.200 1.200-6.600-4.900-4.600 6.700-.900z" fill="currentColor"/></svg>';
-const VI = { hp: 'M12 20C5 15 3 12 3 8.500a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1C21 12 19 15 12 20z', warm: 'M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2.500-6.500C10 8.500 11 9.500 11 10.500 12.500 8.500 13 6 12 3z', food: 'M4 12h16a8 8 0 0 1-16 0zM9 8c0-2 2-2 2-4M14 8c0-2 2-2 2-4', nrg: 'M13 3L5 14h6l-1 7 8-11h-6z' };
-const vital = k => `<div class="vt" id="${k}"><svg viewBox="0 0 24 24"><path d="${VI[k]}"/></svg><i><b></b></i></div>`;
 export const TONES = [['natural', 'કુદરતી', 'Natural'], ['warm', 'ઊંડો', 'Warm'], ['bright', 'તીણો', 'Bright'], ['radio', 'રેડિયો', 'Radio']];
 // key names mean nothing on a phone, so they are replaced or left out there
 const localTest = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && !!new URLSearchParams(location.search).get('q');
@@ -30,12 +29,10 @@ export class Hud {
       });
     });
     this.G = G; const ui = this.ui = document.getElementById('ui'); ui.innerHTML = `<div id="frost"></div><div id="hurt"></div><div id="mini"><canvas></canvas></div>
-    <div id="bars">${['hp', 'warm', 'food', 'nrg'].map(vital).join('')}</div>
-    <div id="top"><div id="cash"></div><div id="gain"></div><div id="clock"></div><div id="net"></div><div id="stars">${STAR.repeat(5)}</div></div><div id="obj"></div><div id="sub"></div><div id="choose"></div><div id="prompt" hidden></div><div id="speed" hidden><div class="v"></div><div class="u">km/h</div><div class="rpm"><b></b></div><div class="rpm nosm" hidden><b></b></div><div class="c"></div></div><div id="radio" hidden></div><div id="street"></div><div id="nav"></div><button id="trip"></button><div id="toast" hidden></div>
+    ${needsHTML}
+    <div id="top"><div id="cash"></div><div id="gain"></div><div id="clock"></div><div id="net"></div><div id="stars">${STAR.repeat(5)}</div></div><div id="obj"></div><div id="sub"></div><div id="choose"></div><div id="prompt" hidden></div>${driveHTML}<div id="radio" hidden></div><div id="street"></div><div id="nav"></div><button id="trip"></button><div id="toast" hidden></div>
     ${TOUCH_HTML}`;
-    for (const k of ['mini', 'hp', 'warm', 'food', 'nrg', 'cash', 'gain', 'clock', 'stars', 'obj', 'sub', 'choose', 'prompt', 'speed', 'street', 'nav', 'trip', 'toast', 'frost', 'hurt', 'radio']) this[k + (k === 'gain' ? 'El' : '')] = ui.querySelector('#' + k); this.starEl = this.stars; this.starEl.hidden = true; this.stars = n => { this.starEl.hidden = !n; [...this.starEl.children].forEach((s, i) => s.classList.toggle('on', i < n)); }; this.mc = this.mini.querySelector('canvas'); this.sheet = null; this.cache = {}; this.rpm = this.speed.querySelector('.rpm b');
-    this.spV = this.speed.querySelector('.v'); this.spC = this.speed.querySelector('.c'); this.spU = this.speed.querySelector('.u'); this.spN = this.speed.querySelector('.nosm'); this.spNb = this.spN.firstChild;
-    this.barB = {}; for (const k of ['hp', 'warm', 'food', 'nrg']) this.barB[k] = this[k].querySelector('b');
+    for (const k of ['mini', 'hp', 'warm', 'food', 'nrg', 'cash', 'gain', 'clock', 'stars', 'obj', 'sub', 'choose', 'prompt', 'speed', 'street', 'nav', 'trip', 'toast', 'frost', 'hurt', 'radio']) this[k + (k === 'gain' ? 'El' : '')] = ui.querySelector('#' + k); this.starEl = this.stars; this.starEl.hidden = true; this.stars = n => { this.starEl.hidden = !n; [...this.starEl.children].forEach((s, i) => s.classList.toggle('on', i < n)); }; this.mc = this.mini.querySelector('canvas'); this.sheet = null; this.cache = {}; this.gauges = new Gauges(this);
     this.notes = $('<div id="notes" aria-live="polite"></div>'); document.body.append(this.notes);
   }
   lang() { return this.G.set.lang; }
@@ -50,27 +47,13 @@ export class Hud {
   nowPlaying(tr) { if (!tr?.t) return; for (const q of this.notes.querySelectorAll('.nt.now')) q.remove(); const n = $(`<div class="nt now msg"><i>${tr.pic ? `<img src="${esc(tr.pic).replace(/"/g, '&quot;')}" alt="" style="width:30px;height:30px;border-radius:50%;object-fit:cover;display:block" onerror="this.remove()">` : '<svg viewBox="0 0 24 24"><path d="M9 17.5A2.8 2.8 0 1 1 6.2 14.7c.5 0 1 .1 1.4.3V4.8L20 2.5v12.7a2.8 2.8 0 1 1-2.8-2.8c.5 0 1 .1 1.4.3V5.6L9.6 7.3v10.2z" fill="currentColor"/></svg>'}</i><p>${esc(tr.t)}<small>${esc(tr.by || 'YouTube')} · YouTube</small></p></div>`); this.notes.append(n); while (this.notes.children.length > (matchMedia('(pointer:coarse)').matches ? 1 : 3)) this.notes.firstChild.remove(); setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 300); }, 3000); }
   tick(dt) {
     const G = this.G, P = G.player, s = G.sky, L = G.life, h = Math.floor(s.time), m = Math.floor(s.time % 1 * 60), m5 = m - m % 5, c = this.lang();
-    const bar = (k, v) => { const e = this[k]; if (Math.abs((e._v ?? -9) - v) > .4) { e._v = v; this.barB[k].style.transform = `scaleX(${Math.max(0, v) / 100})`; e.classList.toggle('low', v < 25); } };
-    bar('hp', P.hp); bar('warm', P.warm); bar('food', L.s.hunger); bar('nrg', L.s.energy);
+    this.gauges.tick(dt);
     const fr = Math.max(0, 1 - P.warm / 38) * .95, frQ = fr < .002 ? 0 : Math.round(fr * 200) / 200;
     if (this._fr !== frQ) { this._fr = frQ; this.frost.style.opacity = frQ; }
     const hu = Math.max(0, P.hurtT) * .7, huQ = hu < .002 ? 0 : Math.round(hu * 200) / 200;
     if (this._hu !== huQ) { this._hu = huQ; this.hurt.style.opacity = huQ; }
     const ck = `${h}:${m5}|${c}|${s.temp}|${s.windchill}|${L.date.en}`;
     if (this._ck !== ck) { this._ck = ck; this.put('clock', `<b>${h}:${String(m5).padStart(2, '0')}</b><span>${esc(c === 'en' ? L.date.en : L.date.gu)}</span><span>${String(s.temp).replace('-', '−')}°C, ${c === 'en' ? 'feels' : 'લાગે'} ${String(s.windchill).replace('-', '−')}°</span>`); }
-    const car = P.car || (P.ride?.net ? P.ride : null), spH = !car;
-    if (this.speed.hidden !== spH) this.speed.hidden = spH;
-    if (car) {
-      this.put('sv', String(Math.round(Math.abs(car.speed) * 3.6)), this.spV);
-      this.put('sc', esc(c === 'en' ? car.spec.en : car.spec.gu), this.spC);
-      const rp = Math.min(1, .08 + (car.rpm || 0) * .92).toFixed(2);
-      if (this._rp !== rp) { this._rp = rp; this.rpm.style.transform = `scaleX(${rp})`; }
-      const gName = G.box && P.car ? (car.speed < -.5 ? 'R' : G.box.name) : '';
-      if (this._gu !== gName) { this._gu = gName; this.put('su', `km/h${gName ? `<em>${gName}</em>` : ''}`, this.spU); }
-      const ni = !(P.car && G.tune.nitro(car));
-      if (this.spN.hidden !== ni) this.spN.hidden = ni;
-      if (!ni) { const nt = G.tune.tank.toFixed(2); if (this._nt !== nt) { this._nt = nt; this.spNb.style.transform = `scaleX(${nt})`; } }
-    }
     const rn = G.tube.on ? '' : G.audio.radio?.nameGu || '', rH = !rn;
     if (this.radio.hidden !== rH) this.radio.hidden = rH;
     this.put('radio', esc(rn));
