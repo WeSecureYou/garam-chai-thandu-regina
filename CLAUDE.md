@@ -46,5 +46,8 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - Run builds, captures and speed tests through `sh studio/mac.sh`: one at a time, all threads.
 - Run `studio/mac.sh` from inside the repo: elsewhere it waits 15 min for a lock it cannot take.
 - Parallel threads work when each owns its own files: only CREDITS.md clashed across four.
+- Time GPU work by reading back the target you drew into: timer queries and canvas readback gave wrong numbers here.
+- Driving frames are GPU-bound: in snow the ground shader under 2x MSAA is over half the scene. Start there, not on CPU.
 - Triangle and call counts swing with the shadow pass: compare min and max over 60 frames, one shot per run.
 - Editing `src/` during a capture reloads the page and kills it. Take before shots from a second worktree.
+- A shader built mid-drive: wrap renderBufferDirect to name the object; a late instanceColor or castShadow makes one.

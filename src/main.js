@@ -12,6 +12,7 @@ import './mobile.css';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { Finish } from './finish.js';
 import { LEAN } from './lean.js';
 import { QUAL, weak, noChip, died, mark, gaveUp, LITE, SPARE, opening, sharp } from './power.js';
@@ -127,7 +128,7 @@ class Game {
     if (!this.thin) for (const k of ['home', 'cafe']) { const I = new Inside(this, k, { home: this.life.home, name: 'Tim Hortons', seed: 3 }); this.cam.position.set(OX, 1.6, OZ + I.d / 2 - .4); this.cam.lookAt(OX, 1.2, OZ); this.cam.updateMatrixWorld(); this.r.compile(this.scene, this.cam); this.comp ? this.comp.render(.016) : this.r.render(this.scene, this.cam); I.dispose(); await tick(); }
     await Promise.race([this.me._avatarReady, new Promise(r => setTimeout(r, 6000))]); // the winter cloth compiles with the hero, not at the first passer-by
     const looks = await warmCars(); g.add(...looks);
-    g.position.set(this.player.x, -40, this.player.z); g.traverse(o => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; seen.push(o); } }); this.scene.add(g); this.camera(.016); await tick(); this.r.compile(this.scene, this.cam); this.comp ? this.comp.render(.016) : this.r.render(this.scene, this.cam); this.scene.remove(g); for (const o of seen) o.frustumCulled = true; g.position.set(0, 0, 0); await this.prewarmHidden(); for (const [id, v] of made) { g.remove(v.group); (this.pool[id] ||= []).push(v); } for (const s of [...st, ...sp]) { g.remove(s.group); s.dispose(); } g.remove(...looks); }
+    g.position.set(this.player.x, -40, this.player.z); g.traverse(o => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; seen.push(o); } }); const dim = []; g.traverse(o => { if (o.isMesh && !o.castShadow) { o.castShadow = true; dim.push(o); } }); /* a car's parts cast only when near: their shadow shaders are built here too */ this.r.shadowMap.needsUpdate = true; this.scene.add(g); this.camera(.016); await tick(); this.r.compile(this.scene, this.cam); this.comp ? this.comp.render(.016) : this.r.render(this.scene, this.cam); this.scene.remove(g); for (const o of seen) o.frustumCulled = true; for (const o of dim) o.castShadow = false; g.position.set(0, 0, 0); await this.prewarmHidden(); for (const [id, v] of made) { g.remove(v.group); (this.pool[id] ||= []).push(v); } for (const s of [...st, ...sp]) { g.remove(s.group); s.dispose(); } g.remove(...looks); }
   // what the first frames never show: the trains (their models load on demand) and everything culled, empty or hidden while loading.
   // Each is drawn once through the real render target and shadow pass, so no program is first built in the middle of a drive.
   async prewarmHidden() {
@@ -315,7 +316,8 @@ class Game {
     if (!q.bloom) return;
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
     const c = this.comp = new EffectComposer(r, rt);
-    this.occ = new Occlusion(this.scene, this.cam, q.samples, q.samples > 2 ? 10 : 8);
+    const post = /[?&]aa=post\b/.test(location.search); // ?aa=post: no multisampling, edges are smoothed afterwards. Off unless asked for: it is being compared
+    this.occ = new Occlusion(this.scene, this.cam, post ? 0 : q.samples, q.samples > 2 ? 10 : 8); this.occ.onScene = on => this.city.ground.front(on);
     c.addPass(this.occ);
     const depth = this.occ.capture.depthTexture;
     this.cinematic = new CinematicPass(this.cam, depth, { ssrSteps: q.ssrSteps, raySteps: q.raySteps });
@@ -324,7 +326,8 @@ class Game {
     c.addPass(this.blur);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .02, .39, 1.20);
     c.addPass(this.bloom);
-    c.addPass(this.grade = new Finish(this.occ)); }
+    c.addPass(this.grade = new Finish(this.occ));
+    if (post) { this.grade.needsSwap = true; c.addPass(new FXAAPass()); } }
   resize() { const w = innerWidth, h = innerHeight, P = sharp(w, h, this.q.px), p = P * (this.scale || 1), c = this.comp ? P : p, k = w + ' ' + h + ' ' + c; if (k !== this.canvasK) { this.canvasK = k; this.r.setDrawingBufferSize(w, h, c); } /* the page's own picture keeps its size (changing it stops the game for 70 ms): only the drawing inside gets smaller, and the last step stretches it */ this.r.inner = Math.round(h * p); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); if (this.comp) { this.comp._pixelRatio = p; this.comp.setSize(w, h); if (this.bloom) this.bloom.setSize(Math.max(2, (w * p) >> 1), Math.max(2, (h * p) >> 1)); } }
   // the season follows the calendar unless the player (or the friend hosting the city) picked one
   seasons(snap) {
