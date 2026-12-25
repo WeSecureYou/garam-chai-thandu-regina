@@ -12,5 +12,7 @@ while :; do
   sleep 5
 done
 rm -f "$me"
+# the owner is playing (a browser of theirs is working hard): wait, so that a job never makes their game lag
+n=0; while [ $n -lt 240 ] && [ "$(ps -Ao %cpu,command | awk '/(Brave|Google Chrome|Safari|WebKit|Arc|Firefox)/ && !/ms-playwright|headless|awk/ {s+=$1} END {print int(s)}')" -gt 45 ]; do n=$((n + 1)); sleep 10; done
 trap 'rmdir "$lock" 2>/dev/null' EXIT
 "$@"
