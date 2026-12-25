@@ -75,3 +75,4 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - 04:42 tick: week 87, session 87, on AC. Gemini on loading, round 2.
 - 04:47 Gemini loading round 2: menu only 0.2 s sooner and slightly more stutter after Play, by its own report. NOT merged, stopped (branch t3/faster-game-load kept). Real costs left: painting the wall pictures 1.1 s (could be made ahead and shipped as a file), rooms 0.9 s, cars 2 s.
 - 04:49 Gemini: street level of the big buildings, brick size, round cart wheel (45 min, until 05:35). For Claude after 05:10: the 11-16 small stops right after Play; the hard black rectangle under the parked truck in ride; trees along downtown kerbs.
+- 05:00 merged street level (clear win in ride; the pink window is a phone shop, not a bug). 2+2 interleaved drives on a cool Mac: new worst 21-24 ms, p99 18.6-19.4, sharpness 1.00, no freeze; the build before it 25-67. c7 check PASS, aerial 894 calls.
