@@ -62,7 +62,7 @@ const SIGNED = {
   // rev is the version this device started from; a newer one means the same game was played somewhere else since
   async save(b, u) {
     const k = isId(b.id), d = obj(b.data, 25e4), s = obj(b.sum || {}, 2000), n = tidy(b.name, 30), srv = b.srv ? isId(b.srv) : null, rev = Math.max(0, Math.floor(+b.rev) || 0);
-    const [old] = await sql`select rev, uid, srv from saves where id = ${k}`; if (old && old.uid !== u.id) no('id', 403);
+    const [old] = await sql`select rev, uid, srv from saves where id = ${k}`; if (old && old.uid !== u.id) no('id', 403); if (old?.srv && srv !== old.srv) no('srv', 409); // a server's game is never overwritten by a game played alone
     if (old) { if (old.rev > rev && !b.force) return { conflict: 1, rev: old.rev }; const [r] = await sql`update saves set data = ${d}::jsonb, sum = ${s}::jsonb, name = ${n}, rev = rev + 1, seen = now() where id = ${k} returning rev, srv`; return { rev: r.rev, ...await owed(k, r.srv, b.data) }; }
     if (b.rev) no('gone', 404); // deleted on another device
     if (srv) { const [m] = await sql`select 1 as y from members where srv = ${srv} and uid = ${u.id}`; if (!m) no('member', 403); }
