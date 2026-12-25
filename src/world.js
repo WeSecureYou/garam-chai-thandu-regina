@@ -1,5 +1,5 @@
 // Regina from OpenStreetMap: ground, roads, buildings, storefront signs, snow, streamed in tiles.
-import { saskTel } from './sasktel.js';
+import { brandFor, drawCabinet } from './brands.js';
 import { LEAN, leanGeo, leanTex } from './lean.js';
 import { LITE } from './power.js';
 import { SZ, SNOW_GLSL } from './season.js';
@@ -1647,11 +1647,28 @@ export class City {
     const kit = facadeKit(this.T.get(m.k)?.b, this.mat); if (kit) { G.add(kit); yield; }
     this.tileMeta.set(m.k, m.meta); return G;
   }
-  signs(list) { // one canvas atlas per tile
-    const cols = list.length > 12 ? 2 : 1, rows = Math.ceil(list.length / cols), W = 512 * cols, rh = 80, H = rows * rh, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), p = [], n = [], uv = [], ix = [];
-    list.forEach((s, i) => { const nm = this.M.names[s[5]], gu = this.gu[nm], w = s[3] / 10, h = gu ? .95 : .74, X = (i % cols) * 512, Y = Math.floor(i / cols) * rh, st = /^sasktel$/i.test(nm), q = Math.floor(hash(s[0], s[1]) * PAL.length), [bg, fg] = st ? ['#ffffff', '#c9d1d8'] : PAL[q]; const pw = Math.min(508, w / h * rh); x.fillStyle = bg; x.fillRect(X, Y, 512, rh); x.strokeStyle = fg; x.globalAlpha = .5; x.lineWidth = 2; x.strokeRect(X + 5, Y + 5, 502, rh - 10); x.globalAlpha = 1; x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; const sx = 508 / pw; const put = (t, y, sz, wt) => { x.save(); x.translate(X + 256, y); x.scale(sx, 1); x.font = `${wt} ${sz}px "Baloo Bhai 2",sans-serif`; const m = x.measureText(t).width; if (m > pw - 26) x.scale((pw - 26) / m, 1); x.fillText(t, 0, 0); x.restore(); }; if (st) { x.save(); x.translate(X + 256, Y + rh / 2); x.scale(sx, 1); saskTel(x, 0, 0, Math.min(pw - 30, 330)); x.restore(); } else if (gu) { put(gu, Y + 28, 40, 700); put(nm, Y + 61, 23, 600); } else put(nm, Y + 43, 42, 700);
-      const a = s[2] / 1000, nx = Math.sin(a), nz = Math.cos(a), rx = nz, rz = -nx, cx = s[0] / 10 + nx * .32, cz = s[1] / 10 + nz * .32, y = s[4] / 10 + .15; const o = p.length / 3; for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { p.push(cx + rx * u * w / 2, y + v * h, cz + rz * u * w / 2); n.push(nx, 0, nz); uv.push((X + 256 + u * 256) / W, 1 - (Y + (1 - v) * rh) / H); } ix.push(o, o + 1, o + 2, o, o + 2, o + 3); });
-    const t = leanTex(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, roughness: .5 }); m.emissiveIntensity = .08 + this.U.night.value * 1.1; this.signMat.push(m); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); const M = new THREE.Mesh(g, m); M.userData.sign = m; return M; }
+  signs(list) { // one canvas atlas per tile: real brand cabinets with 3D box depth (same single draw call)
+    const cols = list.length > 12 ? 2 : 1, rows = Math.ceil(list.length / cols), W = 512 * cols, rh = LEAN ? 80 : 128, H = rows * rh, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), p = [], n = [], uv = [], ix = [];
+    const quad = (pts, nn, u0, v0, u1, v1) => { const o = p.length / 3; for (const pt of pts) { p.push(pt[0], pt[1], pt[2]); n.push(nn[0], nn[1], nn[2]); } uv.push(u0, v0, u1, v0, u1, v1, u0, v1); ix.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+    list.forEach((s, i) => {
+      const nm = this.M.names[s[5]], gu = this.gu[nm], w = s[3] / 10, b = brandFor(nm, s[6] || 1), h = b.big ? 1.25 : gu ? 1.05 : .88;
+      const X = (i % cols) * 512, Y = Math.floor(i / cols) * rh;
+      x.save(); x.translate(X, Y); x.beginPath(); x.rect(0, 0, 512, rh); x.clip();
+      drawCabinet(x, 512, rh, b, gu || b.sub);
+      x.restore();
+      const a = s[2] / 1000, nx = Math.sin(a), nz = Math.cos(a), rx = nz, rz = -nx, d = LEAN ? 0 : .14, cx = s[0] / 10 + nx * (.28 + d), cz = s[1] / 10 + nz * (.28 + d), y = s[4] / 10 + .12;
+      const u0 = (X + 1) / W, u1 = (X + 511) / W, v0 = 1 - (Y + rh - 1) / H, v1 = 1 - (Y + 1) / H;
+      const pt = (u, v, z) => [cx + rx * u * w / 2 - nx * z, y + v * h, cz + rz * u * w / 2 - nz * z];
+      quad([pt(-1, 0, 0), pt(1, 0, 0), pt(1, 1, 0), pt(-1, 1, 0)], [nx, 0, nz], u0, v0, u1, v1);
+      if (!LEAN) { // anodized aluminum cabinet return sides/top/bottom sampling dark outer bezel corner
+        const eu = (X + 2) / W, ev = 1 - (Y + 2) / H;
+        quad([pt(-1, 1, 0), pt(1, 1, 0), pt(1, 1, d), pt(-1, 1, d)], [0, 1, 0], eu, ev, eu, ev);
+        quad([pt(-1, 0, d), pt(1, 0, d), pt(1, 0, 0), pt(-1, 0, 0)], [0, -1, 0], eu, ev, eu, ev);
+        quad([pt(-1, 0, d), pt(-1, 0, 0), pt(-1, 1, 0), pt(-1, 1, d)], [-rx, 0, -rz], eu, ev, eu, ev);
+        quad([pt(1, 0, 0), pt(1, 0, d), pt(1, 1, d), pt(1, 1, 0)], [rx, 0, rz], eu, ev, eu, ev);
+      }
+    });
+    const t = leanTex(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, roughness: .42, metalness: .16 }); m.emissiveIntensity = .08 + this.U.night.value * .95; this.signMat.push(m); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); const M = new THREE.Mesh(g, m); M.userData.sign = m; return M; }
   update(x, z, budget = 1, vx = 0, vz = 0) { this.lod.update(x, z); if (this.bankNew || !(Math.hypot(x - this.bx, z - this.bz) < 4)) { this.bankNew = false; this.bx = x; this.bz = z; for (const m of this.banks) bankDetail(m, x, z); } const whole = budget > 1; this.gN = (this.gN || 0) + 1; if (this.gN % 5 === 1 || budget > 1) this.ground.update(x, z, this.view > 1300 ? 3600 : this.view * 1.4 + 500); const cx = Math.floor(x / TILE), cz = Math.floor(z / TILE), R = Math.ceil(this.view / TILE); if (this.lx !== cx || this.lz !== cz || this.lv !== this.view) { this.lx = cx; this.lz = cz; this.lv = this.view; this.groundU.qual.value = this.view > 900 ? 1 : this.view > 600 ? .5 : 0; this.queue = []; for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { const k = (cx + i) + ',' + (cz + j), d = Math.hypot(i, j); if (d < 2.3) this.grow(k); if (d <= R + .3 && !this.tiles.has(k) && k !== this.job?.k && !this.sent?.has(k) && !this.back?.some(m => m.k === k) && this.T.has(k)) this.queue.push([d, k]); } this.queue.sort((a, b) => a[0] - b[0]);
       for (const [k, t] of this.tiles) { const [i, j] = k.split(',').map(Number); if (Math.hypot(i - cx, j - cz) > R + 1.6) { this.group.remove(t); t.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.userData.lod) this.lod.drop(o); if (o.userData.kit) kitDrop(o); if (o.userData.bank) this.banks.delete(o); if (o.userData.sign) { o.material.map.dispose(); o.material.dispose(); this.signMat.splice(this.signMat.indexOf(o.material), 1); } }); this.tiles.delete(k); this.tileMeta.delete(k); } } }
     // nearest tiles first, leaning towards where you are heading; anything close by is never left waiting
@@ -1665,5 +1682,5 @@ export class City {
     } else if (this.job || this.queue.length) { if (!this.hired) this.hire(); const end = performance.now() + (near < 1.3 ? 6 : 3); do { if (!this.job) { const k = this.queue.shift()[1]; this.job = { k, it: this.steps(k) }; } const r = this.job.it.next(); if (r.done) { put(this.job.k, r.value); this.job = null; if (!this.queue.length) break; } } while (performance.now() < end); }
     this.kitBusy = kitUpdate(x, z, this.view > 900 ? 70 : this.view > 600 ? 55 : 40, whole);
     return this.queue.length + (this.job ? 1 : 0) + (this.sent?.size || 0) + (this.back?.length || 0); }
-  night(v) { for (const m of this.signMat) m.emissiveIntensity = .08 + v * 1.1; }
+  night(v) { for (const m of this.signMat) m.emissiveIntensity = .08 + v * .95; }
 }

@@ -32,7 +32,7 @@ export const sharedMats = () => shared || (shared = {
   glass: new THREE.MeshStandardMaterial({ color: '#8fb6c4', roughness: .08, metalness: .4, transparent: true, opacity: .42, depthWrite: false }),
 });
 export const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-export const texture = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return leanTex(t); };
+export const texture = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return leanTex(t); };
 
 // ----- the painted sheet, 1024 x 1024: sign, pylon face, inside view, posters, hours
 const uv = (x, y, w, h) => [x / 1024, 1 - (y + h) / 1024, (x + w) / 1024, 1 - y / 1024];
@@ -93,10 +93,12 @@ function paintInside(g, x, y, w, h, b) {
     for (let i = 0; i < 6; i++) {
       const a = .25 + (i % 3) * .175, t = .26 + (i / 3 | 0) * .17;
       const gr = g.createLinearGradient(x + a * w, y + t * h, x + (a + .15) * w, y + (t + .13) * h);
-      gr.addColorStop(0, '#1e3a8a'); gr.addColorStop(.5, '#0891b2'); gr.addColorStop(1, '#5b21b6');
-      r('#0d1014', a, t, .16, .14); g.fillStyle = gr; g.fillRect(x + (a + .006) * w, y + (t + .008) * h, .148 * w, .124 * h);
+      gr.addColorStop(0, '#1f2937'); gr.addColorStop(.55, '#334155'); gr.addColorStop(1, '#475569');
+      r('#0f1318', a, t, .16, .14); g.fillStyle = gr; g.fillRect(x + (a + .006) * w, y + (t + .008) * h, .148 * w, .124 * h);
+      r('#cbd5e1', a + .055, t + .035, .05, .07);
     }
-    r('#c6cbd0', .08, .74, .84, .048); for (let i = 0; i < 8; i++) r('#15181d', .12 + i * .098, .695, .044, .05);
+    r('#b89a74', .08, .73, .84, .042); r('#6c727a', .08, .772, .84, .02);
+    for (let i = 0; i < 8; i++) { r('#15181d', .12 + i * .098, .688, .044, .048); r('#475569', .124 + i * .098, .693, .036, .036); }
   } else {
     for (let l = 0; l < 4; l++) {
       r('#22262b', .22, .25 + l * .09, .56, .085);
@@ -187,15 +189,201 @@ function paintSheet(b, seed, gu) {
   return c;
 }
 
+// ----- Smooth vector-extruded channel letters (pixel-free silhouette & 3D aluminum returns)
+function traceLoops(mask, W, H) {
+  const edges = new Map();
+  const add = (x0, y0, x1, y1) => {
+    const k = x0 + ',' + y0;
+    let l = edges.get(k); if (!l) { l = []; edges.set(k, l); }
+    l.push([x1, y1]);
+  };
+  for (let y = 1; y < H - 1; y++) {
+    const row = y * W;
+    for (let x = 1; x < W - 1; x++) {
+      if (!mask[row + x]) continue;
+      if (!mask[row - W + x]) add(x, y, x + 1, y);
+      if (!mask[row + x + 1]) add(x + 1, y, x + 1, y + 1);
+      if (!mask[row + W + x]) add(x + 1, y + 1, x, y + 1);
+      if (!mask[row + x - 1]) add(x, y + 1, x, y);
+    }
+  }
+  const loops = [];
+  for (const [k, list] of edges) {
+    while (list.length) {
+      const [sx, sy] = k.split(',').map(Number);
+      const pts = [[sx, sy]];
+      let [px, py] = [sx, sy];
+      let [cx, cy] = list.pop();
+      let guard = 0;
+      while ((cx !== sx || cy !== sy) && guard++ < 20000) {
+        pts.push([cx, cy]);
+        const nk = cx + ',' + cy;
+        const cand = edges.get(nk);
+        if (!cand || !cand.length) break;
+        let pick = 0;
+        if (cand.length > 1) {
+          const dx = cx - px, dy = cy - py;
+          // Prefer turning right (smallest signed turn keeping filled region on right)
+          let best = 9;
+          for (let i = 0; i < cand.length; i++) {
+            const ex = cand[i][0] - cx, ey = cand[i][1] - cy;
+            const score = (dx * ey - dy * ex > 0) ? 0 : (dx * ex + dy * ey > 0 ? 1 : 2);
+            if (score < best) { best = score; pick = i; }
+          }
+        }
+        px = cx; py = cy;
+        const nxt = cand.splice(pick, 1)[0];
+        cx = nxt[0]; cy = nxt[1];
+      }
+      if (pts.length >= 4) loops.push(pts);
+    }
+  }
+  return loops;
+}
+function rdp(pts, eps) {
+  if (pts.length < 4) return pts;
+  const n = pts.length, keep = new Uint8Array(n); keep[0] = keep[n - 1] = 1;
+  const stack = [[0, n - 1]], e2 = eps * eps;
+  while (stack.length) {
+    const [a, b] = stack.pop(); if (b - a < 2) continue;
+    const ax = pts[a][0], ay = pts[a][1], dx = pts[b][0] - ax, dy = pts[b][1] - ay, l2 = dx * dx + dy * dy || 1;
+    let maxD = -1, idx = -1;
+    for (let i = a + 1; i < b; i++) {
+      const t = Math.max(0, Math.min(1, ((pts[i][0] - ax) * dx + (pts[i][1] - ay) * dy) / l2));
+      const ex = pts[i][0] - (ax + t * dx), ey = pts[i][1] - (ay + t * dy), d = ex * ex + ey * ey;
+      if (d > maxD) { maxD = d; idx = i; }
+    }
+    if (maxD > e2 && idx >= 0) { keep[idx] = 1; stack.push([a, idx], [idx, b]); }
+  }
+  const out = []; for (let i = 0; i < n; i++) if (keep[i]) out.push(pts[i]); return out;
+}
+function chaikin(pts, passes = 2) {
+  let cur = pts;
+  for (let k = 0; k < passes; k++) {
+    const n = cur.length, nxt = [];
+    for (let i = 0; i < n; i++) {
+      const a = cur[i], b = cur[(i + 1) % n];
+      nxt.push([a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75]);
+    }
+    cur = nxt;
+  }
+  return cur;
+}
+function polyArea(pts) {
+  let a = 0; for (let i = 0, n = pts.length; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; a += p[0] * q[1] - q[0] * p[1]; } return a * .5;
+}
+function inPoly(x, y, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-9) + xi) inside = !inside;
+  }
+  return inside;
+}
+function buildChannelGeos(b) {
+  if (LEAN) return null;
+  const CW = 512, CH = 128, c = canvas(CW, CH), g = c.getContext('2d', { willReadFrequently: true });
+  drawSign(g, CW, CH, b);
+  const data = g.getImageData(0, 0, CW, CH).data;
+  const W = CW + 2, H = CH + 2, mask = new Uint8Array(W * H);
+  for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) if (data[(y * CW + x) * 4 + 3] > 148) mask[(y + 1) * W + (x + 1)] = 1;
+  const raw = traceLoops(mask, W, H);
+  if (!raw.length || raw.length > 140) return null;
+  const outers = [], holes = [];
+  for (const loop of raw) {
+    let pts = loop.filter((p, i) => {
+      const a = loop[(i + loop.length - 1) % loop.length], c2 = loop[(i + 1) % loop.length];
+      return (p[0] - a[0]) * (c2[1] - p[1]) !== (p[1] - a[1]) * (c2[0] - p[0]);
+    });
+    if (pts.length < 3) continue;
+    pts = rdp([...pts, pts[0]], 0.72); pts.pop();
+    if (pts.length < 3) continue;
+    pts = chaikin(pts, 2);
+    const area = polyArea(pts);
+    if (Math.abs(area) < 4) continue;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const p of pts) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
+    const item = { pts, area: Math.abs(area), bb: [x0, y0, x1, y1], holes: [] };
+    if (area > 0) outers.push(item); else holes.push(item);
+  }
+  if (!outers.length) return null;
+  // Nest holes inside smallest enclosing outer contour (canvas y-down means sign flips, handle either via winding check)
+  const swap = outers.length < holes.length;
+  const solids = swap ? holes : outers, cutouts = swap ? outers : holes;
+  solids.sort((a, b2) => a.area - b2.area);
+  for (const h of cutouts) {
+    const px = h.pts[0][0], py = h.pts[0][1];
+    for (const o of solids) {
+      if (px >= o.bb[0] && px <= o.bb[2] && py >= o.bb[1] && py <= o.bb[3] && inPoly(px, py, o.pts)) { o.holes.push(h.pts); break; }
+    }
+  }
+  const sx = x => (x - 1) / CW - 0.5;
+  const sy = y => 0.5 - (y - 1) / CH;
+  const shapes = solids.map(o => {
+    const sh = new THREE.Shape();
+    o.pts.forEach((p, i) => i ? sh.lineTo(sx(p[0]), sy(p[1])) : sh.moveTo(sx(p[0]), sy(p[1])));
+    sh.closePath();
+    for (const hp of o.holes) {
+      const path = new THREE.Path();
+      hp.forEach((p, i) => i ? path.lineTo(sx(p[0]), sy(p[1])) : path.moveTo(sx(p[0]), sy(p[1])));
+      path.closePath();
+      sh.holes.push(path);
+    }
+    return sh;
+  });
+  let ext;
+  try { ext = new THREE.ExtrudeGeometry(shapes, { depth: 1, bevelEnabled: false, curveSegments: 1 }); }
+  catch { return null; }
+  const pos = ext.attributes.position, nrm = ext.attributes.normal;
+  const fP = [], fN = [], fU = [], sP = [], sN = [];
+  const [u0, v0, u1, v1] = UV.sign;
+  for (let i = 0; i < pos.count; i += 3) {
+    const nz = (nrm.getZ(i) + nrm.getZ(i + 1) + nrm.getZ(i + 2)) / 3;
+    if (nz > 0.5) {
+      for (let j = 0; j < 3; j++) {
+        const vx = pos.getX(i + j), vy = pos.getY(i + j), vz = pos.getZ(i + j);
+        fP.push(vx, vy, vz); fN.push(0, 0, 1);
+        fU.push(u0 + (vx + 0.5) * (u1 - u0), v0 + (vy + 0.5) * (v1 - v0));
+      }
+    } else if (Math.abs(nz) < 0.5) {
+      for (let j = 0; j < 3; j++) {
+        sP.push(pos.getX(i + j), pos.getY(i + j), pos.getZ(i + j));
+        sN.push(nrm.getX(i + j), nrm.getY(i + j), nrm.getZ(i + j));
+      }
+    }
+  }
+  ext.dispose();
+  if (!fP.length) return null;
+  const front = new THREE.BufferGeometry();
+  front.setAttribute('position', new THREE.Float32BufferAttribute(fP, 3));
+  front.setAttribute('normal', new THREE.Float32BufferAttribute(fN, 3));
+  front.setAttribute('uv', new THREE.Float32BufferAttribute(fU, 2));
+  const fCol = new Float32Array(fP.length).fill(1);
+  front.setAttribute('color', new THREE.BufferAttribute(fCol, 3));
+  let side = null;
+  if (sP.length) {
+    side = new THREE.BufferGeometry();
+    side.setAttribute('position', new THREE.Float32BufferAttribute(sP, 3));
+    side.setAttribute('normal', new THREE.Float32BufferAttribute(sN, 3));
+    side.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((sP.length / 3) * 2), 2));
+    // Painted aluminum channel-letter side return matching the brand letter colour
+    const rc = new THREE.Color(b.fg || '#343942').lerp(new THREE.Color('#232830'), .45), sCol = new Float32Array(sP.length);
+    for (let i = 0; i < sP.length; i += 3) { sCol[i] = rc.r; sCol[i + 1] = rc.g; sCol[i + 2] = rc.b; }
+    side.setAttribute('color', new THREE.BufferAttribute(sCol, 3));
+  }
+  return { front, side };
+}
+
 const sheets = new Map();
 function takeSheet(b, seed) {
   let s = sheets.get(b.id); if (s) { s.n++; return s; }
   const t = texture(paintSheet(b, seed));
   const art = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: .2, vertexColors: true, alphaTest: .4, roughness: .48 });
   const side = new THREE.MeshLambertMaterial({ map: t, vertexColors: true, alphaTest: .4 });
-  s = { n: 1, t, art, side, id: b.id }; sheets.set(b.id, s); return s;
+  const ch = signTypeFor(b) === 'channel' ? buildChannelGeos(b) : null;
+  s = { n: 1, t, art, side, ch, id: b.id }; sheets.set(b.id, s); return s;
 }
-const giveSheet = s => { if (--s.n) return; s.t.dispose(); s.art.dispose(); s.side.dispose(); sheets.delete(s.id); };
+const giveSheet = s => { if (--s.n) return; s.t.dispose(); s.art.dispose(); s.side.dispose(); if (s.ch) { s.ch.front.dispose(); if (s.ch.side) s.ch.side.dispose(); } sheets.delete(s.id); };
 
 const THEME_WALL = { fastfood: '#8c8076', coffee: '#6e5546', pizza: '#a0503c', restaurant: '#4a4038', supermarket: '#cfc8ba', bigbox: '#b9b4aa', electronics: '#3d4450', pharmacy: '#e4e2dc', clothing: '#2f2f33', fuelshop: '#d8d4cb', furniture: '#d5cec2', boutique: '#b7a48e', bank: '#c9c6bf' };
 
@@ -281,9 +469,18 @@ export class Storefronts {
       }
     } else {
       // Raised channel letters standing off the fascia on aluminium raceways
-      for (const ry of [ly - lh * .26, ly + lh * .26]) k.box('#26292e', 0, ry, .425, lw * .88, .045, .035);
-      for (let i = 0; i < (LEAN ? 1 : 3); i++) k.quad('side', 0, ly, .44 + i * .022, lw, lh, UV.sign, 0, '#5a5a5a');
-      k.quad('art', 0, ly, .512, lw, lh, UV.sign);
+      for (const ry of [ly - lh * .26, ly + lh * .26]) k.box('#26292e', 0, ry, .422, lw * .88, .042, .032);
+      if (sheet.ch) {
+        const xf = M4.compose(P.set(0, ly, .432), Q.identity(), S.set(lw, lh, .068));
+        const fg = sheet.ch.front.clone(); fg.applyMatrix4(xf);
+        (k.parts.get('art') || k.parts.set('art', []).get('art')).push(fg);
+        if (sheet.ch.side) {
+          const sg = sheet.ch.side.clone(); sg.applyMatrix4(xf);
+          (k.parts.get('solid') || k.parts.set('solid', []).get('solid')).push(sg);
+        }
+      } else {
+        k.quad('art', 0, ly, .512, lw, lh, UV.sign);
+      }
     }
     for (let x = -W + .5; x <= W - .4; x += 1.1) k.box('#fff2cf', x, fb - .09, .4, .2, .03, .09, 0, 'glow');
 
@@ -313,7 +510,7 @@ export class Storefronts {
       k.quad('art', cx, 1.36, .05, ww, 1.9, crop);
       const n = Math.max(1, Math.round(ww / 1.3)); for (let i = 0; i <= n; i++) k.box('#2e3135', sd * (1.13 + i * ww / n), .41, .11, .055, 1.92, .1);
       k.box('#2e3135', cx, 2.3, .11, ww, .08, .1); k.box('#8e9398', cx, .38, .14, ww + .05, .07, .2); k.box('#2e3135', cx, 1.9, .09, ww, .035, .06);
-      for (let i = 0; i < Math.min(5, ww * 2.2 | 0); i++) { const x = sd * (1.4 + i * .42); if (b.theme === 'clothing') { k.cyl('#d8d2c8', x, .45, .09, .015, .7); k.box(['#c97b84', '#4a5a78', '#d9a441', '#8ba888'][i % 4], x, .85, .09, .26, .52, .09); k.ball('#d8c4ac', x, 1.52, .09, .09); } else if (!/coffee|fastfood|pizza|restaurant|bank/.test(b.theme)) { k.box('#cfd2d4', x, .45, .09, .36, .04, .1); k.box(['#d9443a', '#f0b429', '#2f7fc1', '#3f9b5b'][(i + s.seed) % 4], x, .49, .09, .24, .2 + (i % 3) * .08, .08); } }
+      for (let i = 0; i < Math.min(5, ww * 2.2 | 0); i++) { const x = sd * (1.4 + i * .42); if (b.theme === 'clothing') { k.cyl('#d8d2c8', x, .45, .09, .015, .7); k.box(['#3f4a5a', '#6e5c4d', '#2f353d', '#8c7a6b'][i % 4], x, .85, .09, .26, .52, .09); k.ball('#d8c4ac', x, 1.52, .09, .09); } else if (b.theme === 'electronics') { k.box('#b89a74', x, .45, .09, .34, .035, .1); k.box('#181c22', x, .485, .09, .18, .12 + (i % 2) * .06, .035); } else if (!/coffee|fastfood|pizza|restaurant|bank/.test(b.theme)) { k.box('#d4d0c8', x, .45, .09, .36, .04, .1); k.box([b.bg, b.acc, '#e8e4dc', '#4a525a'][(i + s.seed) % 4], x, .49, .09, .22, .18 + (i % 3) * .06, .075); } }
     }
     if (ww > 1) {
       k.quad('art', -(W - .75), 1.2, .17, .56, .7, UV.poster);
