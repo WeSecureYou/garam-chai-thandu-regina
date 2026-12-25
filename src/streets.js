@@ -149,6 +149,7 @@ export class Props {
         for (const sd of [-1, 1]) {
           let s = r0 + hash(e.id, sd, 73) * 3.0;
           for (let n = 0; s <= e.len - r1 && n < 80; n++, s += 9.0 + hash(e.id * 3.7 + sd, n, 53) * 4.8) {
+            if (++step % 3 === 0) yield; // small steps, so a new block never costs a frame
             if (hash(e.id * 2.3 + sd, n, 61) < .15) continue; // occasional natural gap
             // nudge off the dressSpot kerb-furniture marks (i % 4 == 1 meter, i % 4 == 3 props)
             let ss = s;

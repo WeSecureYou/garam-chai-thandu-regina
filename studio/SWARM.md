@@ -6,7 +6,7 @@ Baseline to beat: shots/studio/c2 (commit 3bfaaad).
 ## Running
 | Thread | Task | Branch | Deadline |
 |---|---|---|---|
-| mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | cheaper ground shader, then vertex size and an MSAA comparison | t3/night-speed: 100 ms frame, then shimmer test of aa=post | 04:25 |
+| mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | stops right after Play, then loading time (wall pictures made ahead) | t3/night-start | 06:10 |
 | mcp:c81531e7-8499-4e2d-b520-db31b7df24cd | idle: roofs and blank walls MERGED 03:38. Next after 05:10: houses, shed walls above the brick foot | | |
 | mcp:4bffd4fa-ebd2-4910-aec0-58ccac9f2c58 | idle: cars MERGED 03:04 | | |
 | 84b5ba21-8db0-4eb6-8eea-6827debdacfe | idle: v2 project is up at garam-chai-v2.vercel.app, script MERGED 03:04 | | |
@@ -77,3 +77,4 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - 04:49 Gemini: street level of the big buildings, brick size, round cart wheel (45 min, until 05:35). For Claude after 05:10: the 11-16 small stops right after Play; the hard black rectangle under the parked truck in ride; trees along downtown kerbs.
 - 05:00 merged street level (clear win in ride; the pink window is a phone shop, not a bug). 2+2 interleaved drives on a cool Mac: new worst 21-24 ms, p99 18.6-19.4, sharpness 1.00, no freeze; the build before it 25-67. c7 check PASS, aerial 894 calls.
 - 05:02 tick: week 87, session 89, on AC, no one running. /v2 holds 05:00 build. Gemini gets kerb trees + truck shadow (45 min); Claude starts the Play stutters after 05:10.
+- 05:14 session reset (0), week 87. Merged soft car shade + kerb trees (Gemini), with small steps added so new blocks cost no frame. 4+4 drive passes: new worst 23-27 ms, p99 19-20, sharpness 1.00, 0 freezes. c8 in budget (aerial 881). Now: Claude (night-speed, fresh) on stops right after Play and loading, 06:10.
