@@ -20,7 +20,7 @@ const plus = profile(1.07, .68, .035, .98, .56, 1.33, 1.065, 1.09, .72, 1.14, 2,
 const track = profile(1.1, .57, .02, .995, .4, 1.48, 1.088, 1.36, .62, 1.22, 3, .024);
 const standard = profile(1, 1, .075, .96, 1, 1, 1, 1, 1, 1, 1, 0);
 const modes = (names, ...maps) => ({ names: names ? names.split('/'): [], maps });
-const bm = modes('Efficient/Sport/Sport Plus', eco, sport, plus);
+const bm = modes('Comfort/Sport/Sport Plus/Efficient', road, sport, plus, eco);
 const lambo = modes('Strada/Sport/Corsa', road, sport, track);
 const none = modes('', standard);
 const programs = {
@@ -38,6 +38,12 @@ const programs = {
 export const driveModeNames = id => (programs[id] || none).names;
 export const driveIndex = (id, dm) => Number.isInteger(dm) && driveModeNames(id)[dm] ? dm : 0;
 export const driveProfile = (id, dm) => (programs[id] || none).maps[driveIndex(id, dm)];
+
+// What each real car left the factory with: a ambient light you can set, h head-up display, s heated seats, c climate control, t star roof.
+// The menu and the cabin only ever offer these; anything not listed (rickshaw, scooter, race car) has none of them.
+const HAS = { m5: 'ahsc', m3: 'sc', m3c: 'ahsc', m4c: 'ahsc', x5m: 'ahsc', gt63: 'ahsc', g63: 'asc', rs6: 'ahsc', p911: 'asc', huracan: 'sc', m2c: 'sc', c7: 'hsc', gtr: 'sc', r8: 'sc', urus: 'ahsc', ghost: 'ahsct',
+  sedan: 'sc', suv: 'sc', pickup: 'sc', police: 'c', hatch: 'c', truck: '', bus: '', citybus: 'c', plow: 'c' };
+export const has = (id, f) => (HAS[id] || '').includes(f);
 
 export function resolveAmbient(amb, carId) {
   if (Array.isArray(amb) && amb.length >= 2 && HEX_RE.test(amb[0]) && HEX_RE.test(amb[1])) {
@@ -57,16 +63,16 @@ export function carCfg(G, car) {
   const amb = (Array.isArray(tune.amb) && tune.amb.length >= 2 && HEX_RE.test(tune.amb[0]) && HEX_RE.test(tune.amb[1]))
     ? [tune.amb[0], tune.amb[1]]
     : (Number.isInteger(tune.amb) && tune.amb >= 0 && tune.amb < AMBIENT_PRESETS.length ? tune.amb : defAmb);
-  const ambb = typeof tune.ambb === 'number' ? clamp(tune.ambb, 0, 1.5) : 1;
+  const ambb = typeof tune.ambb === 'number' ? clamp(tune.ambb, 0, 1.5) : 1, lit = has(id, 'a');
   const ambm = tune.ambm === 'breathe' || tune.ambm === 'music' ? tune.ambm : 'solid';
   const dm = driveIndex(id, tune.dm);
-  const hud = typeof tune.hud === 'boolean' ? tune.hud : true;
+  const hud = has(id, 'h') && tune.hud !== false;
   const dome = !!car?._dome;
-  const seatH = Number.isInteger(tune.seatH) ? clamp(tune.seatH, 0, 3) : 0;
+  const seatH = has(id, 's') && Number.isInteger(tune.seatH) ? clamp(tune.seatH, 0, 3) : 0;
   const hvac = typeof tune.hvac === 'number' ? clamp(Math.round(tune.hvac), 16, 28) : 21;
   const lock = !!car?._lock;
-  const star = typeof tune.star === 'boolean' ? tune.star : (id === 'ghost');
-  return { amb, ambb, ambm, dm, hud, dome, seatH, hvac, lock, star };
+  const star = has(id, 't') && tune.star !== false;
+  return { amb, ambb: lit ? ambb : 0, ambm, dm, hud, dome, seatH, hvac, lock, star };
 }
 
 export function saveCarCfg(G, car, patch) {
@@ -253,7 +259,7 @@ export class WindscreenHUD {
     if (this._last.indL !== indL) { this._last.indL = indL; this._sigL.classList.toggle('on', indL); }
     if (this._last.indR !== indR) { this._last.indR = indR; this._sigR.classList.toggle('on', indR); }
 
-    const names = driveModeNames(st.id, kind);
+    const names = driveModeNames(st.id);
     const dmTxt = names[dm] || '';
     if (this._last.dmTxt !== dmTxt) { this._last.dmTxt = dmTxt; this._dm.textContent = dmTxt; }
   }
@@ -360,9 +366,8 @@ export function carTabHTML(G, car, kind = '') {
   const L = (gu, enS) => en ? esc(enS) : esc(gu);
   const cfg = carCfg(G, car);
   const [c1, c2, ambName] = resolveAmbient(cfg.amb, car?.id);
-  const modes = driveModeNames(car?.id, kind);
+  const modes = driveModeNames(car?.id);
   const isCustom = Array.isArray(cfg.amb);
-  const isGhost = car?.id === 'ghost';
   const it = G.cockpit?._int, noStrips = it?.kind === 'cab' && it.id === car?.id && !it.ambLights?.length;
 
   const swatches = AMBIENT_PRESETS.map((p, i) => {
@@ -370,10 +375,18 @@ export function carTabHTML(G, car, kind = '') {
     return `<button type="button" class="cp-sw${on ? ' on' : ''}" data-cfx="amb:${i}" title="${esc(p[2])}" aria-label="${esc(p[2])}" style="background:linear-gradient(135deg,${p[0]} 48%,${p[1]} 52%)"></button>`;
   }).join('');
 
+  const id = car?.id, M = driveProfile(id, cfg.dm), pct = v => `${v > 1 ? '+' : ''}${Math.round((v - 1) * 100)}%`;
+  const feel = [[L('તાકાત', 'Power'), pct(M.power)], [L('પકડ', 'Grip'), pct(M.grip)], [L('સ્ટિયરિંગ', 'Steering'), pct(M.steering)], [L('ગિયર બદલવાનો સમય', 'Shift time'), pct(M.shift)], [L('એક્ઝોસ્ટ', 'Exhaust'), pct(M.valve)]];
   return `<div class="cp-car">
-    <div class="cp-card span2">
+    ${modes.length > 1 ? `<div class="cp-card span2">
+      <h4>${L('ડ્રાઇવ મોડ', 'Drive mode')} <b>${esc(modes[cfg.dm])}</b></h4>
+      <div class="cp-seg">
+        ${modes.map((m, i) => `<button type="button" class="${cfg.dm === i ? 'on' : ''}" aria-pressed="${cfg.dm === i}" data-cfx="dm:${i}">${esc(m)}</button>`).join('')}
+      </div>
+      <dl class="cp-feel">${feel.map(([n, v]) => `<div><dt>${n}</dt><dd>${v}</dd></div>`).join('')}</dl>
+    </div>` : ''}
+    ${has(id, 'a') && !noStrips ? `<div class="cp-card span2">
       <h4>${L('એમ્બિયન્ટ લાઇટ', 'Ambient lighting')} <b>${esc(ambName)}</b></h4>
-      ${noStrips ? `<p class="cp-note">${L('આ ગાડીમાં એમ્બિયન્ટ પટ્ટીઓ નથી.', 'This car has no ambient strips.')}</p>` : ''}
       <div class="cp-swatches">${swatches}</div>
       <div class="cp-hexrow">
         <label>${L('પટ્ટી ૧', 'Primary')} <input type="color" data-cfx-c="0" value="${esc(c1)}"></label>
@@ -389,37 +402,29 @@ export function carTabHTML(G, car, kind = '') {
         <button type="button" class="${cfg.ambm === 'breathe' ? 'on' : ''}" data-cfx="ambm:breathe">${L('શ્વાસ', 'Breathe')}</button>
         <button type="button" class="${cfg.ambm === 'music' ? 'on' : ''}" data-cfx="ambm:music">${L('સંગીત', 'Music')}</button>
       </div>
-    </div>
-
-    <div class="cp-card">
-      <h4>${L('ડ્રાઇવ મોડ', 'Drive mode')} <b>${esc(modes[cfg.dm])}</b></h4>
-      <div class="cp-seg">
-        ${modes.map((m, i) => `<button type="button" class="${cfg.dm === i ? 'on' : ''}" data-cfx="dm:${i}">${esc(m)}</button>`).join('')}
-      </div>
-    </div>
-
-    <div class="cp-card">
-      <h4>${L('ક્લાઇમેટ અને સીટ', 'Climate & seats')} <b>${cfg.hvac}°C</b></h4>
+    </div>` : ''}
+    ${has(id, 'c') ? `<div class="cp-card span2">
+      <h4>${has(id, 's') ? L('ક્લાઇમેટ અને સીટ', 'Climate & seats') : L('ક્લાઇમેટ', 'Climate')} <b>${cfg.hvac}°C</b></h4>
       <div class="cp-hvac">
         <button type="button" data-cfx="hvac:-1" aria-label="Cooler">−</button>
         <b>${cfg.hvac}°C</b>
         <button type="button" data-cfx="hvac:1" aria-label="Warmer">+</button>
       </div>
-      <div class="cp-seg">
-        ${[0, 1, 2, 3].map(v => `<button type="button" class="${cfg.seatH === v ? 'on' : ''}" data-cfx="seatH:${v}">${v === 0 ? L('બંધ', 'Off') : '🔥'.repeat(v)}</button>`).join('')}
-      </div>
-    </div>
+      ${has(id, 's') ? `<div class="cp-seg" role="group" aria-label="Seat heating">
+        ${[0, 1, 2, 3].map(v => `<button type="button" class="${cfg.seatH === v ? 'on' : ''}" aria-pressed="${cfg.seatH === v}" data-cfx="seatH:${v}">${v ? L('સીટ ' + v, 'Seat heat ' + v) : L('સીટ બંધ', 'Seat heat off')}</button>`).join('')}
+      </div>` : ''}
+    </div>` : ''}
 
     <div class="cp-card span2">
       <h4>${L('ગાડીના નિયંત્રણો', 'Vehicle controls')}</h4>
       <div class="cp-toggles">
-        <button type="button" class="cp-tog${cfg.hud ? ' on' : ''}" data-cfx="hud"><span>${L('હેડ-અપ ડિસ્પ્લે', 'Head-up display')}</span><b>${cfg.hud ? L('ચાલુ', 'ON') : L('બંધ', 'OFF')}</b></button>
+        ${has(id, 'h') ? `<button type="button" class="cp-tog${cfg.hud ? ' on' : ''}" data-cfx="hud"><span>${L('હેડ-અપ ડિસ્પ્લે', 'Head-up display')}</span><b>${cfg.hud ? L('ચાલુ', 'ON') : L('બંધ', 'OFF')}</b></button>` : ''}
         <button type="button" class="cp-tog${cfg.dome ? ' on' : ''}" data-cfx="dome"><span>${L('છતની લાઇટ', 'Roof light')}</span><b>${cfg.dome ? L('ચાલુ', 'ON') : L('બંધ', 'OFF')}</b></button>
         <button type="button" class="cp-tog${cfg.lock ? ' on' : ''}" data-cfx="lock"><span>${L('દરવાજા લોક', 'Door locks')}</span><b>${cfg.lock ? L('લોક', 'LOCKED') : L('ખુલ્લા', 'OPEN')}</b></button>
         <button type="button" class="cp-tog warn${car._haz ? ' on' : ''}" data-cfx="haz"><span>${L('હેઝાર્ડ લાઇટ', 'Hazard lights')}</span><b>${car._haz ? L('ચાલુ', 'ON') : L('બંધ', 'OFF')}</b></button>
         <button type="button" class="cp-tog${car._indMan === -1 ? ' on' : ''}" data-cfx="ind:-1"><span>◄ ${L('ડાબું ઇન્ડિકેટર', 'Left signal')}</span><b>${car._indMan === -1 ? L('ચાલુ', 'ON') : L('બંધ', 'OFF')}</b></button>
         <button type="button" class="cp-tog${car._indMan === 1 ? ' on' : ''}" data-cfx="ind:1"><span>${L('જમણું ઇન્ડિકેટર', 'Right signal')} ►</span><b>${car._indMan === 1 ? L('ચાલુ', 'ON') : L('બંધ', 'OFF')}</b></button>
-        ${isGhost ? `<button type="button" class="cp-tog${cfg.star ? ' on' : ''}" data-cfx="star"><span>${L('સ્ટાર રૂફ', 'Star roof')}</span><b>${cfg.star ? L('ચાલુ', 'ON') : L('બંધ', 'OFF')}</b></button>` : ''}
+        ${has(id, 't') ? `<button type="button" class="cp-tog${cfg.star ? ' on' : ''}" data-cfx="star"><span>${L('સ્ટાર રૂફ', 'Star roof')}</span><b>${cfg.star ? L('ચાલુ', 'ON') : L('બંધ', 'OFF')}</b></button>` : ''}
       </div>
     </div>
   </div>`;
