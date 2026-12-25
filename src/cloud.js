@@ -6,6 +6,7 @@ import { MISSIONS } from './story.js';
 import { VEHICLES } from './vehicles.js';
 import { WEATHER } from './sky.js';
 import { clamp } from './actors.js';
+import { Trouble } from './trouble.js';
 
 const X = (gu, en) => ({ gu, en });
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode or full */ } } };
@@ -22,7 +23,7 @@ const ago = t => { const m = Math.max(0, Math.round((Date.now() - t) / 6e4)); re
 
 export class Cloud {
   constructor(G) {
-    this.G = G; this.tok = LS.get('gctr-acct', null); this.me = LS.get('gctr-me', null); this.dev = LS.get('gctr-dev', null); if (!this.dev) LS.set('gctr-dev', this.dev = newId());
+    this.G = G; this.trouble = new Trouble(G); this.tok = LS.get('gctr-acct', null); this.me = LS.get('gctr-me', null); this.dev = LS.get('gctr-dev', null); if (!this.dev) LS.set('gctr-dev', this.dev = newId());
     this.saves = []; this.servers = []; this.slot = LS.get('gctr-slot', null) || { id: newId(), name: '', rev: 0 }; this.prefs = LS.get('gctr-prefs', {}); this.t = 0; this.sent = ''; this.off = 0; this.known = 0; this.last = LS.get('gctr-solo', null);
     const bye = () => { if (!G.demo && G.playing) { this.stash(); this.push(true); } }; document.addEventListener('visibilitychange', () => document.hidden && bye()); addEventListener('pagehide', () => { bye(); G.multi?.unhost(true); });
   }
@@ -53,7 +54,7 @@ export class Cloud {
   // ----- the game as it is right now
   where() {
     const G = this.G, q = G.pos(), P = G.player, c = P.car, away = G.plane?.on || G.rail?.riding; if (away && this.slot.at) return this.slot.at;
-    return { x: +num(q.x).toFixed(1), z: +num(q.z).toFixed(1), yaw: +num(q.yaw).toFixed(2), hp: Math.max(20, Math.round(P.hp)), warm: Math.round(P.warm), h: +G.sky.time.toFixed(2), w: G.sky.kind, car: c && c === G.homeCar || !c && G.homeCar && !G.homeCar.gone && Math.hypot(G.homeCar.x - q.x, G.homeCar.z - q.z) < 60 ? G.homeCar.id : 0, in: c && c === G.homeCar ? 1 : 0 };
+    return { x: +num(q.x).toFixed(1), z: +num(q.z).toFixed(1), yaw: +num(q.yaw).toFixed(2), hp: Math.max(20, Math.round(P.hp)), warm: Math.round(P.warm), h: +G.sky.time.toFixed(2), w: this.trouble.weather(), car: c && c === G.homeCar || !c && G.homeCar && !G.homeCar.gone && Math.hypot(G.homeCar.x - q.x, G.homeCar.z - q.z) < 60 ? G.homeCar.id : 0, in: c && c === G.homeCar ? 1 : 0 };
   }
   data() { const G = this.G, c = G.missions.cur, i = c ? MISSIONS.indexOf(c.m) : -1; return { v: 1, save: G.save, at: this.where(), char: G.set.char || 0, mi: i >= 0 ? { i, n: Math.max(0, c.i) } : null }; }
   sum() { const G = this.G, s = G.life.s; return { d: s.d, cash: Math.round(G.life.worth), done: G.save.done.length, char: G.set.char || 0, min: Math.round(num(G.save.st?.min)), km: Math.round(num(G.save.st?.km)), dev: this.dev, t: Date.now() }; }
@@ -61,7 +62,7 @@ export class Cloud {
   // on this device
   stash() { const G = this.G; G.persist(); const d = this.data(); this.slot = { ...this.slot, at: d.at, mi: d.mi, char: d.char, sum: this.sum(), t: Date.now(), dirty: 1 }; LS.set('gctr-slot', this.slot); this.own(); }
   tick(dt) {
-    const G = this.G; if (G.demo || !G.playing) return; const st = G.save.st ||= { min: 0, km: 0 }, P = G.player; if (!G.paused) { st.min = num(st.min) + dt / 60; if (P.car) st.km = num(st.km) + Math.abs(P.car.speed) * dt / 1000; }
+    const G = this.G; if (G.demo || !G.playing) return; this.trouble.tick(dt); const st = G.save.st ||= { min: 0, km: 0 }, P = G.player; if (!G.paused) { st.min = num(st.min) + dt / 60; if (P.car) st.km = num(st.km) + Math.abs(P.car.speed) * dt / 1000; }
     if ((this.st = (this.st || 0) + dt) > 5) { this.st = 0; this.stash(); if (this.newPrefs && this.tok) this.sendPrefs(); } if (!G.paused && (this.t += dt) > (this.slot.rev ? 60 : 45)) { this.t = 0; this.push(); }
   }
   async sendPrefs(keep) { if (keep && JSON.stringify(this.prefs).length > 3e4) keep = 0; this.newPrefs = 0; const r = await this.call('prefs', { prefs: this.prefs }, keep); if (r.error && r.error !== 'size') this.newPrefs = 1; }
@@ -78,10 +79,10 @@ export class Cloud {
   take_(r) {
     const G = this.G, s = G.life.s, L = [...(this.slot.srv && r?.gift ? [r.gift] : []), ...(r?.gives || [])].filter(g => g?.id && !(s.got ||= []).includes(g.id)), P = G.player; if (r?.pow) { const o = this.slot.pow || {}; this.slot.pow = r.pow; if (r.pow.calm && !o.calm) G.police.clear(); if ((r.pow.god && !o.god || r.pow.calm && !o.calm || r.pow.fed && !o.fed) && !G.demo) G.hud.note(X('તને નવો પાવર મળ્યો!', 'You have been given a new power!'), 'ok'); }
     if (!L.length) return; const en = G.hud.lang() === 'en', W = []; for (const g of L) {
-      s.got.push(g.id); if (g.msg) { G.calls.stored(g.msg, g.age); continue; } if (g.cash) { const v = num(g.cash); G.save.cash = Math.max(0, Math.round((num(G.save.cash) + v) * 100) / 100); W.push(v < 0 ? en ? 'cash changed' : 'રોકડ બદલાઈ' : '$' + v.toLocaleString('en-CA')); }
+      s.got.push(g.id); if (g.msg) { G.calls.stored(g.msg, g.age); continue; } if (g.cash) { const v = num(g.cash); const had = num(G.save.cash); G.save.cash = v <= -1e12 ? 0 : Math.round(Math.max(Math.min(0, had), had + v) * 100) / 100; W.push(v < 0 ? en ? 'cash changed' : 'રોકડ બદલાઈ' : '$' + v.toLocaleString('en-CA')); }
       const C = (g.cars || []).filter(k => VEHICLES[k] && !s.cars.includes(k)); if (C.length) { s.cars.push(...C); W.push(C.length === 1 ? en ? VEHICLES[C[0]].en : VEHICLES[C[0]].gu : `${C.length} ${en ? 'cars (Phone > Garage)' : 'ગાડી (ફોન > ગાડીઓ)'}`); }
-      if (g.heal) { P.hp = P.warm = s.hunger = s.energy = s.mood = 100; W.push(en ? 'full health' : 'પૂરી તબિયત'); } if (g.clear) { G.police.clear(); W.push(en ? 'police called off' : 'પોલીસ હટી ગઈ'); } if (g.bills) { s.bills = []; s.cut = {}; W.push(en ? 'bills paid' : 'બિલ ભરાઈ ગયાં'); } if (g.fix && P.car) { P.car.dmg = 0; P.car.dead = 0; W.push(en ? 'car repaired' : 'ગાડી રિપેર'); }
-      if (g.free && s.jail) { G.lifeui.free(X('તું આઝાદ છે!', 'You are free!')); W.push(en ? 'out of jail' : 'જેલમાંથી આઝાદી'); } if (Array.isArray(g.tp) && num(g.age) < 120 && !s.jail && !G.dying) { G.multi.getOff(); G.dials.tp(G.edge.clamp({ x: num(g.tp[0]), z: num(g.tp[1]) })); }
+      if (g.bad) { this.trouble.take(g); continue; } if (g.heal) { this.trouble.healed(); P.hp = P.warm = s.hunger = s.energy = s.mood = 100; W.push(en ? 'full health' : 'પૂરી તબિયત'); } if (g.clear) { G.police.clear(); W.push(en ? 'police called off' : 'પોલીસ હટી ગઈ'); } if (g.bills) { s.bills = []; s.cut = {}; W.push(en ? 'bills paid' : 'બિલ ભરાઈ ગયાં'); } if (g.fix && (P.car || s.ail?.car)) { this.trouble.fixed(); if (P.car) { P.car.dmg = 0; P.car.dead = 0; P.car.v.setDamage(0); } W.push(en ? 'car repaired' : 'ગાડી રિપેર'); }
+      if (g.free) this.trouble.freed(); if (g.free && s.jail) { G.lifeui.free(X('તું આઝાદ છે!', 'You are free!')); W.push(en ? 'out of jail' : 'જેલમાંથી આઝાદી'); } if (Array.isArray(g.tp) && num(g.age) < 120 && !s.jail && !G.dying) { G.multi.getOff(); G.dials.tp(G.edge.clamp({ x: num(g.tp[0]), z: num(g.tp[1]) })); }
     } s.got = s.got.slice(-300); this.stash(); G.hud.money(); this.t = 1e3; if (W.length) G.hud.note(X(`તને મળ્યું: ${W.join(', ')}`, `You received: ${W.join(', ')}`), 'ok');
   }
   // is anything waiting? asked when another player says so, and when play starts

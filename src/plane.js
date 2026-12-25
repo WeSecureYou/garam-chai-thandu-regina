@@ -1909,7 +1909,7 @@ export class Plane {
 
     if (G.life?.spend) {
       if (!G.life.spend(fee, X('વિમાન રિપેર', 'Aircraft repair')) && G.save?.cash > 0) {
-        G.pay?.(-Math.min(G.save.cash, fee));
+        G.pay?.(-Math.max(0, Math.min(G.save.cash, fee)));
       }
     }
     G.hud?.big?.(X('ધડાકો થયો!', 'Crash!'), this._t(X(`વિમાન રિપેર ($${fee}) — એરપોર્ટ પર પાછા`, `Aircraft repaired ($${fee}) — back at the airport`)), true, 3.2);
