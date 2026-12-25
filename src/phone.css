@@ -1651,7 +1651,7 @@ body.touch #phone .walls { inset: 0; border-radius: 0; }
 
 /* ---------- On a real phone: the page ends where the status line and the dock begin, notch included. No mask here: it would switch the frosting off */
 body.touch #phone .homescr .pg { -webkit-mask-image: none; mask-image: none; margin-top: 44px; padding-top: 6px; }
-@media (orientation: portrait) { body.touch #phone .homescr .pg { padding-bottom: calc(130px + var(--sb, 0px)); } }
+@media (orientation: portrait) { body.touch #phone .homescr .pg { padding-bottom: calc(166px + var(--sb, 0px)); } }
 @media (orientation: landscape) {
   body.touch #phone .homescr .pg { padding: 6px 14px 40px calc(18px + var(--sl, 0px)); margin-right: calc(88px + var(--sr, 0px)); }
   body.touch #phone .homescr .dock { width: 64px; margin: 0; right: calc(12px + var(--sr, 0px)); }
