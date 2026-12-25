@@ -475,12 +475,12 @@ export function facadeMaterial(aniso, U) {
         diffuseColor.rgb*=tC.rgb; gSN=vec2(0.); gRoomEmis=vec3(0.);
         {
           int sc=-1; float ts=2.,am=1.,nm=1.; int li=int(lay);
-          if(li==1||li==15||li==20||li==22){sc=5;ts=1.25;} else if(li==17||li==19){sc=7;ts=2.2;am=.3;nm=.3;} else if(li==18){sc=7;ts=1.4;am=.7;} else if(li==21){sc=4;ts=2.2;} else if(li==5){sc=9;ts=1.7;nm=1.35;} else if(li==7){sc=0;ts=3.4;}
+          if(li==1||li==15||li==20||li==22){sc=5;ts=1.25;} else if(li==17||li==19){sc=7;ts=2.2;am=.3;nm=.3;} else if(li==18){sc=7;ts=1.4;am=.7;} else if(li==21){sc=4;ts=2.2;} else if(li==5){sc=9;ts=1.7;nm=1.35;} else if(li==7){sc=0;ts=2.1;nm=1.7;}
           else if(li==8){sc=8;ts=1.9;} if(bare){sc=pitched>.5?8:2;ts=pitched>.5?1.9:2.6;am=1.;nm=1.;} else if(li==0||li==9){sc=7;ts=1.8;am=.45;nm=.65;} else if(li==10){sc=7;ts=1.4;}
           else if(li==2||li==3||li==13||li==6||li==14){sc=6;ts=2.7;nm=.95;}
           if(sc>=0){
             vec3 wn=normalize(vWn); float hz=max(1e-3,length(wn.xz)); vec2 tg=vec2(wn.z,-wn.x)/hz;
-            vec2 p=abs(wn.y)>.97?vWp.xz:vec2(dot(vWp.xz,tg),vWp.y/max(.25,hz)); p/=ts;
+            vec2 p=abs(wn.y)>.97||(li==7&&wn.y>.3)?vWp.xz:vec2(dot(vWp.xz,tg),vWp.y/max(.25,hz)); p/=ts;
             float cdw=distance(vWp,cameraPosition);
             float fa=1.-smoothstep(65.,240.,cdw);
             float k=tC.a*am; if(li==8&&!bare)k*=1.-smoothstep(.45,.8,tC.g);
@@ -531,6 +531,15 @@ export function facadeMaterial(aniso, U) {
               diffuseColor.rgb*=mix(1.,clamp(st,.52,1.16),.58*tC.a)*(1.-sillS*.16*tC.a);
             }
           }
+        }
+        // No real wall is one colour: patchy weathering, and road salt splashed along the foot
+        if(abs(vNy)<.5&&gAux.r<.5&&int(lay)!=7&&int(lay)<22){
+          vec2 wq=vec2(dot(vWp.xz,vec2(wnG.z,-wnG.x)),vWp.y); float near=1.-smoothstep(35.,120.,distance(vWp,cameraPosition));
+          float blot=cn2(wq*.45)*.65+cn2(wq*1.9+5.)*.35, run=cn2(vec2(wq.x*2.6,wq.y*.22));
+          diffuseColor.rgb*=1.+((blot-.5)*.26+(run-.5)*.12)*(.4+.6*near);
+          float splash=(1.-smoothstep(.12,.55+.5*cn2(vec2(wq.x*1.7,.5)),wq.y))*(.55+.45*cn2(wq*7.));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.23,.215),splash*.55*uSno);
+          if(int(lay)==9||int(lay)==10) gLap+=vec2(cn2(wq*23.)-.5,cn2(wq*23.+11.)-.5)*.34*near;
         }
         // Subtle drifting cloud shadow modulation on building exteriors & roofs
         if(uCloud > .08){
@@ -837,10 +846,10 @@ export function facadeMaterial(aniso, U) {
             float fr=.14+.86*pow(1.-clamp(r.z,0.,1.),3.0);
             float a=(1.-smoothstep(40.,120.,ds))*(closedShop?.92:(1.-fr)*(shop?.88:lay==16.?.9:.72))*(1.-step(.05,gCur));
             a=max(a,max(dress,blind)*.9*(1.-smoothstep(40.,120.,ds)));
-            diffuseColor.rgb=mix(diffuseColor.rgb, rc, a);
+            diffuseColor.rgb=mix(diffuseColor.rgb, rc*mix(1., shop?.42:1., 1.-uNight), a); // by day a shop is darker inside than the street
             // Daylight: shop lamps and dressing show through the reflection; upper panes mirror a broken sky
             float day=1.-uNight;
-            if(shop){ gRef*=.35; if(!closedShop) gRef+=rc*a*.26*day; }
+            if(shop){ gRef=gRef*.8+mix(vec3(.02,.03,.05),vec3(.16,.22,.30),smoothstep(.2,.9,q.y))*fr*day*(1.-.6*uCloud); if(!closedShop) gRef+=rc*a*.07*day; }
             else if(lay!=16.){ float cl=cn2(vec2(alongS*.45+vWp.y*.6,vWp.y*.22)); gRef+=(rc*max(dress,blind*.5)*.14+mix(vec3(.03,.05,.08),vec3(.20,.27,.36),smoothstep(.3,.85,cl+q.y*.3-.15))*fr*.9*(1.-max(dress,blind)*.7))*day*(1.-.6*uCloud); }
 
             // Stair core columns on apartments / offices (steady utilitarian glow every ~24m)

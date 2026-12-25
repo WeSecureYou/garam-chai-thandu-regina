@@ -24,3 +24,47 @@ export function parkedShapes() { const out = {}; for (const [id, s] of Object.en
     ...[-1, 1].flatMap(x => [box(.34, .13, .09, x * s.w * .64, s.body[0][3] - .12, f - .01, '#ffffff'), box(.24, .18, .09, x * s.w * .72, s.body.at(-1)[3] - .16, -f + .01, '#b3170e'), box(.16, .11, .12, x * (s.w + .05), s.glass[0][2] + .1, s.glass[0][0] - .32, '#222529'), box(.012, .035, .16, x * (s.w + .004), s.body[2][3] - .14, -.2, '#2a2c2f'), box(.01, .5, .014, x * (s.w + .002), s.body[2][2] + .34, .42, '#1c1e20'), box(.01, .5, .014, x * (s.w + .002), s.body[2][2] + .34, -.42, '#1c1e20')])]);
   const snow = mergeGeometries([['top', .13], ['hood', .07], ['boot', .08]].filter(q => s[q[0]]).map(([k, t]) => loft(s[k].map(([z, w, y]) => [z, pad(w, y - .02, t)]).reverse(), '#ffffff', 1.4)));
   out[id] = { body, snow }; } return out; }
+
+// Snow lying on a car: a smooth blanket over a height map of the model, so it fits every skin and has no ragged triangle edges.
+// Where the metal is steep the blanket dips just under it, which cuts a soft edge; glass gets only a thin dusting.
+export function snowFrom(src, cell = .075) {
+  const P = src.attributes.position, I = src.index, n = I ? I.count : P.count;
+  src.computeBoundingBox(); const bb = src.boundingBox, floor = bb.min.y + (bb.max.y - bb.min.y) * .46;
+  const W = Math.ceil((bb.max.x - bb.min.x) / cell) + 1, D = Math.ceil((bb.max.z - bb.min.z) / cell) + 1, H = new Float32Array(W * D).fill(-1e9);
+  const q = [0, 0, 0].map(() => new THREE.Vector3());
+  for (let k = 0; k + 2 < n; k += 3) {
+    q.forEach((v, j) => v.fromBufferAttribute(P, I ? I.getX(k + j) : k + j));
+    const [a, b, c] = q, det = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z); if (Math.abs(det) < 1e-9) continue;
+    const i0 = Math.max(0, Math.ceil((Math.min(a.x, b.x, c.x) - bb.min.x) / cell)), i1 = Math.floor((Math.max(a.x, b.x, c.x) - bb.min.x) / cell);
+    const j0 = Math.max(0, Math.ceil((Math.min(a.z, b.z, c.z) - bb.min.z) / cell)), j1 = Math.floor((Math.max(a.z, b.z, c.z) - bb.min.z) / cell);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = bb.min.x + i * cell, z = bb.min.z + j * cell;
+      const u = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / det, v = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / det, w = 1 - u - v;
+      if (u < -.01 || v < -.01 || w < -.01) continue;
+      const y = u * a.y + v * b.y + w * c.y; if (y > H[j * W + i]) H[j * W + i] = y;
+    }
+  }
+  const at = (i, j) => i < 0 || j < 0 || i >= W || j >= D ? -1e9 : H[j * W + i];
+  let T = new Float32Array(W * D);
+  for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) {
+    const h = at(i, j); if (h < floor) continue;
+    // slope from the neighbours; a missing or far lower neighbour is the edge of the car
+    let gx = 0, gz = 0, edge = 0;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const o = at(i + di, j + dj), d = o - h; if (o < floor || d < -.16) edge = 1; else if (di) gx = Math.max(gx, Math.abs(d)); else gz = Math.max(gz, Math.abs(d)); }
+    const ny = 1 / Math.hypot(1, gx / cell, gz / cell), flat = THREE.MathUtils.smoothstep(ny, .72, .96);
+    T[j * W + i] = edge ? 0 : flat;
+  }
+  for (let pass = 0; pass < 2; pass++) { // round the blanket off
+    const o = T.slice();
+    for (let j = 1; j < D - 1; j++) for (let i = 1; i < W - 1; i++) { const k = j * W + i; if (H[k] >= floor) o[k] = (T[k] * 4 + (T[k - 1] + T[k + 1] + T[k - W] + T[k + W]) * 2 + T[k - W - 1] + T[k - W + 1] + T[k + W - 1] + T[k + W + 1]) / 16; }
+    T = o;
+  }
+  const pos = [], idx = [], id = new Int32Array(W * D).fill(-1);
+  const vert = k => { if (id[k] < 0) { const i = k % W, j = (k / W) | 0, x = bb.min.x + i * cell, z = bb.min.z + j * cell, t = T[k], lump = Math.sin(x * 9.1 + z * 4.3) * Math.sin(z * 7.7 - x * 3.1); id[k] = pos.length / 3; pos.push(x, H[k] - .006 + t * (.066 + .022 * lump), z); } return id[k]; };
+  for (let j = 0; j + 1 < D; j++) for (let i = 0; i + 1 < W; i++) {
+    const k = j * W + i, c = [k, k + W, k + 1, k + W + 1]; if (c.some(v => H[v] < floor)) continue;
+    const hs = c.map(v => H[v]); if (Math.max(...hs) - Math.min(...hs) > .2 || Math.max(...c.map(v => T[v])) < .06) continue;
+    const [a, b, d, e] = c.map(vert); idx.push(a, b, d, d, b, e);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}

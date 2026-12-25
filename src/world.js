@@ -1217,7 +1217,24 @@ function trims(g, a, le, nx, nz, { k, H, sh, front, col, r, r2, ley, i }) {
   const ry = Math.atan2(nx, nz), tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le, at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d], mid = at(le / 2, .14), dim = col.map(v => v * .8);
   if ((k === 2 || k === 6 || (k === 3 && ley === L.brick)) && H > 5) { const c = k === 6 ? STONE : r2 < .5 ? TRIM : dim; g.box(mid[0], mid[1], le + .34, .60, H - .55, H - .18, ry, c, L.plain, SNOW, L.snow); g.box(mid[0], mid[1], le + .12, .32, H - .95, H - .55, ry, dim); if (front && le < 45) for (let s = .5; s < le; s += 1.5) { const q = at(s, .32); g.box(q[0], q[1], .22, .32, H - .85, H - .55, ry, c); } }
   if ((k === 2 || k === 3) && H > 6 && le > 9) { const n = Math.min(9, Math.round(le / 7)); for (let q = 0; q <= n; q++) { const w = at(.35 + (le - .7) * q / n, .11); g.box(w[0], w[1], .62, .26, sh && front ? sh + .25 : 0, H - .95, ry, dim, L.plain); } }
-  if (k === 2 && front) { const c = AWN[Math.floor(r * 53) % AWN.length], n = Math.max(1, Math.round(le / 7.2)), y = Math.min(3, H - 1), w = le / n; for (let q = 0; q < n; q++) { if (hash(q, r * 99) < .25) continue; const A = at(w * q + .5, .12), B = at(w * (q + 1) - .5, .12), C = at(w * (q + 1) - .5, 1.35), D = at(w * q + .5, 1.35), y1 = y - .15, y0 = y - .85; g.quad([[D[0], y0, D[1]], [A[0], y1, A[1]], [B[0], y1, B[1]], [C[0], y0, C[1]]].reverse(), c, L.plain); g.quad([[D[0], y0, D[1]], [A[0], y1, A[1]], [B[0], y1, B[1]], [C[0], y0, C[1]]], c.map(v => v * .5), L.plain); g.quad([[D[0], y0 - .25, D[1]], [D[0], y0, D[1]], [C[0], y0, C[1]], [C[0], y0 - .25, C[1]]].reverse(), c.map(v => v * .85), L.plain); g.quad([[D[0], y0 - .25, D[1]], [D[0], y0, D[1]], [C[0], y0, C[1]], [C[0], y0 - .25, C[1]]], c.map(v => v * .6), L.plain); } }
+  if (k === 2 && front) { const c = AWN[Math.floor(r * 53) % AWN.length], n = Math.max(1, Math.round(le / 7.2)), y = Math.min(3, H - 1), w = le / n; for (let q = 0; q < n; q++) {
+    if (hash(q, r * 99) < .25) continue;
+    const s0 = w * q + .5, span = w - 1, m = Math.max(3, Math.round(span / .55)), y1 = y - .15, y0 = y - .85;
+    const P = (s, d, h) => { const p = at(s, d); return [p[0], h, p[1]]; };
+    const face = (pts, col, l = L.plain) => { g.quad(pts.slice().reverse(), col, l); g.quad(pts, col.map(v => v * .55), L.plain); };
+    for (let k = 0; k < m; k++) {
+      const u = s0 + span * k / m, v = s0 + span * (k + 1) / m, mu = (u + v) / 2, tone = c.map(x => x * (k % 2 ? .9 : 1.04));
+      for (const [e, f] of [[u, mu], [mu, v]]) {
+        const se = e === mu ? .07 : 0, sf = f === mu ? .07 : 0;
+        const ym = (y0 + y1) / 2;
+        face([P(f, 1.35, y0 - sf * .5), P(f, .74, ym - sf), P(e, .74, ym - se), P(e, 1.35, y0 - se * .5)].reverse(), tone);
+        face([P(f, .74, ym - sf), P(f, .12, y1), P(e, .12, y1), P(e, .74, ym - se)].reverse(), tone);
+        g.quad([P(e, .13, y1 + .05), P(e, .5 + .12 * hash(k, q), (y1 + ym) / 2 + .12 - se), P(f, .5 + .12 * hash(k + 1, q), (y1 + ym) / 2 + .12 - sf), P(f, .13, y1 + .05)], SNOW, L.snow);
+      }
+      face([P(u, 1.35, y0 - .17), P(u, 1.35, y0), P(mu, 1.35, y0 - .035), P(mu, 1.35, y0 - .27)], tone.map(x => x * .86));
+      face([P(mu, 1.35, y0 - .27), P(mu, 1.35, y0 - .035), P(v, 1.35, y0), P(v, 1.35, y0 - .17)], tone.map(x => x * .86));
+    }
+  } }
   // Apartment balconies: clean slab + slim handrail + corner posts + mid/picket bars (no solid floating cyan boxes)
   if (k === 3 && H > 6 && H < 45 && le > 12 && ley === L.apt) { const n = Math.min(4, Math.floor(le / 9)), fl = Math.floor(H / 3.4); for (let q = 0; q < n; q++) for (let f = 1; f < fl; f++) { const s = le * (q + .5) / n, w = at(s, .72), y = f * H / fl, o = at(s, 1.40); g.box(w[0], w[1], 3.3, 1.42, y - .10, y + .06, ry, TRIM, L.plain, SNOW, L.snow); g.box(o[0], o[1], 3.3, .06, y + .98, y + 1.04, ry, RAIL, L.plain); g.box(o[0], o[1], 3.3, .04, y + .16, y + .20, ry, RAIL, L.plain); for (const sd of [-1, 0, 1]) { const ep = at(s + sd * 1.6, 1.40); g.box(ep[0], ep[1], .06, .06, y + .06, y + 1.02, ry, RAIL, L.plain); } } }
   if (k === 5) { // Real paneled steel roll-up loading doors (no L.siding house window!) with hood, bollards & lamp
@@ -1245,8 +1262,8 @@ const PAL = [['#b3202a', '#fff'], ['#14532d', '#fff8e1'], ['#0f3d73', '#fff'], [
 const CTX = { L, lin, SNOW, WHITE, DARK, STONE, dome, pip, hash }, named = (g, b) => { const o = obb(b.p); if (!o) return false; const n = [g.p.length, g.n.length, g.c.length, g.t.length, g.i.length]; try { return buildLandmark(g, b, o, CTX); } catch (e) { console.warn('landmark', b.name, e); g.p.length = n[0]; g.n.length = n[1]; g.c.length = n[2]; g.t.length = n[3]; g.i.length = n[4]; return false; } };
 // A ploughed curb is dirtier on the road side. Each slice is keyed to its
 // distance along the street, so banks meet even across streamed tile edges.
-const BANK_OFFSETS = [-.6, -.22, .12, .69], BANK_HEIGHTS = [0, .78, 1, 0];
-const BANK_COLORS = [lin('#b1a99f'), lin('#dbd9d5'), SNOW, lin('#e4e8ec')];
+const BANK_OFFSETS = [-.62, -.44, -.24, -.04, .16, .4, .7], BANK_HEIGHTS = [0, .5, .82, 1, .84, .42, 0];
+const BANK_COLORS = [lin('#7d766d'), lin('#a49e96'), lin('#cfccc7'), SNOW, SNOW, lin('#eef1f5'), lin('#e4e8ec')];
 // At a tight bend the inside edge can double back. Taper both ends of the gap.
 function curbFolds(a, b, width) {
   const x = b.x - a.x, z = b.z - a.z;
@@ -1270,27 +1287,35 @@ function snowbank(g, e, s, side, A, B, zones) {
   const h0 = height(A, s), h1 = height(B, s + 4);
   if (!h0 && !h1) return;
 
-  const slice = (q, t, h) => {
-    const nx = -q.dz * side, nz = q.dx * side;
-    const width = (.84 + hash(seed, t / 4, 2) * .38) * (h ? 1 : .45); // banks taper off to a point
-    const curb = e.w / 2 + .38 + (hash(seed, t / 4, 3) - .5) * .22;
-    for (let i = 0; i < 4; i++) {
-      const r = curb + BANK_OFFSETS[i] * width;
-      const a = Math.max(0, i - 1), b = Math.min(3, i + 1);
-      const slope = (BANK_HEIGHTS[a] - BANK_HEIGHTS[b]) * h / ((BANK_OFFSETS[b] - BANK_OFFSETS[a]) * width);
-      const inv = 1 / Math.hypot(1, slope);
-      g.v(q.x + nx * r, h ? h * BANK_HEIGHTS[i] - .05 : -.07, q.z + nz * r,
-        nx * slope * inv, inv, nz * slope * inv, BANK_COLORS[i], r / 2, t / 2, L.snow);
+  // value noise along the street, the same on both sides of a tile edge
+  const vn = (t, k) => { const i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f); return hash(seed, i, k) * (1 - u) + hash(seed, i + 1, k) * u; };
+  const N = BANK_OFFSETS.length, rows = 7, first = g.p.length / 3, P = [];
+  for (let r = 0; r <= rows; r++) {
+    const f = r / rows, t = s + 4 * f, h = h0 + (h1 - h0) * f;
+    let dx = A.dx + (B.dx - A.dx) * f, dz = A.dz + (B.dz - A.dz) * f; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+    const x = A.x + (B.x - A.x) * f, z = A.z + (B.z - A.z) * f, nx = -dz * side, nz = dx * side;
+    const width = (.8 + vn(t / 2.6, 2) * .55) * (h ? 1 : .45); // banks taper off to a point
+    const curb = e.w / 2 + .38 + (vn(t / 5, 3) - .5) * .28, swell = .6 + .9 * vn(t / 2.3, 4), row = [];
+    for (let i = 0; i < N; i++) {
+      const inner = i && i < N - 1;
+      const off = curb + (BANK_OFFSETS[i] + (inner ? (vn(t * .9 + i * 7.3, 5) - .5) * .06 : (vn(t * 1.1 + i * 3.1, 6) - .5) * .1)) * width;
+      const y = h ? h * BANK_HEIGHTS[i] * swell - .05 + (inner ? (vn(t * 1.3 + i * 2.1, 7) - .5) * .07 : 0) : -.07;
+      row.push([x + nx * off, y, z + nz * off]);
     }
-  };
-  const first = g.p.length / 3;
-  slice(A, s, h0);
-  slice(B, s + 4, h1);
-  for (let i = 0; i < 3; i++) {
-    const a = first + i, b = a + 4;
+    P.push(row);
+  }
+  const a = new THREE.Vector3(), b = new THREE.Vector3();
+  for (let r = 0; r <= rows; r++) for (let i = 0; i < N; i++) {
+    const u0 = P[r][Math.max(0, i - 1)], u1 = P[r][Math.min(N - 1, i + 1)], v0 = P[Math.max(0, r - 1)][i], v1 = P[Math.min(rows, r + 1)][i];
+    a.set(u1[0] - u0[0], u1[1] - u0[1], u1[2] - u0[2]); b.set(v1[0] - v0[0], v1[1] - v0[1], v1[2] - v0[2]); a.cross(b).normalize(); if (a.y < 0) a.negate();
+    const p = P[r][i], t = s + 4 * r / rows, grit = vn(t * 1.6 + i * 5.1, 8), c = BANK_COLORS[i], k = i < 3 ? 1 - Math.max(0, grit - .42) * (i < 2 ? .85 : .4) : 1;
+    g.v(p[0], p[1], p[2], a.x, a.y, a.z, [c[0] * k, c[1] * k, c[2] * k * .99], i * .17, t / 2, L.snow);
+  }
+  for (let r = 0; r < rows; r++) for (let i = 0; i < N - 1; i++) {
+    const q = first + r * N + i, w = q + N;
     // The lateral axis flips across the road. Keep both strips facing up.
-    if (side > 0) g.i.push(a, a + 1, b, b, a + 1, b + 1);
-    else g.i.push(a, b, a + 1, b, b + 1, a + 1);
+    if (side > 0) g.i.push(q, q + 1, w, w, q + 1, w + 1);
+    else g.i.push(q, w, q + 1, w, w + 1, q + 1);
   }
 }
 

@@ -1,0 +1,3 @@
+{ "fps": 60, "duration": 10.0, "loop": false,
+  "beats": [ { "id": "hook", "t": 0.0, "visible": "hero lit, already moving" },
+             { "id": "impact", "t": 3.4, "visible": "prop lands", "sfx": "thud" } ] }

@@ -117,7 +117,7 @@ export class Sky {
     this.dome = createAtmosphere(this.sunDir, this.moonDir, this.horizon, lean);
     this.u = this.dome.material.uniforms;
     this.u.cloudSpeed.value = .000017;
-    this.u.cloudScale.value = .00042;
+    this.u.cloudScale.value = .00024;
     this.u.sunSize.value = .86;
     this.u.rayleigh.value = 1.15;
     this.u.mieDirectionalG.value = .78;

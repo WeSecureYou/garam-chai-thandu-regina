@@ -70,18 +70,21 @@ export async function loadNature() {
     }
 
     // 2. Bare twigs of a leafless tree with delicate hoarfrost/rime
-    const E = cv(512, 512), e = E.getContext('2d');
+    const E = cv(512, 512), e = E.getContext('2d'), TW = LOW ? 512 : 1024;
+    E.width = E.height = TW; e.scale(TW / 512, TW / 512);
+    const tips = [];
+    // many fine crooked shoots rather than a few thick ones: that is what a bare elm looks like against the sky
     const grow = (x, y, a, l, w, n) => {
       const X = x + Math.sin(a) * l, Y = y - Math.cos(a) * l;
-      e.strokeStyle = n > 3 ? '#3b322a' : '#53483f'; e.lineWidth = w; e.lineCap = 'round';
-      e.beginPath(); e.moveTo(x, y); e.quadraticCurveTo((x + X) / 2 + (r() - .5) * l * .2, (y + Y) / 2, X, Y); e.stroke();
+      e.strokeStyle = n > 3 ? '#37332f' : n > 1 ? '#4a4642' : '#625e59'; e.lineWidth = w; e.lineCap = 'round';
+      e.beginPath(); e.moveTo(x, y); e.quadraticCurveTo((x + X) / 2 + (r() - .5) * l * .36, (y + Y) / 2 + (r() - .5) * l * .2, X, Y); e.stroke();
+      if (w > 1.6 && r() < .3) { e.strokeStyle = 'rgba(214,220,228,.5)'; e.lineWidth = w * .3; e.beginPath(); e.moveTo(x, y - w * .3); e.lineTo(X, Y - w * .3); e.stroke(); }
       if (n <= 1) tips.push([X, Y]);
       if (n <= 0) return;
-      for (let i = 0; i < 2; i++) grow(x + (X - x) * (.55 + .45 * i / 2), y + (Y - y) * (.55 + .45 * i / 2), a + (i % 2 ? 1 : -1) * (.24 + r() * .42), l * (.66 + r() * .16), Math.max(1.1, w * .62), n - 1);
-      grow(X, Y, a + (r() - .5) * .3, l * .74, Math.max(1.1, w * .66), n - 1);
+      for (let i = 0; i < 2; i++) if (!i || r() < .8) grow(x + (X - x) * (.35 + .6 * r()), y + (Y - y) * (.35 + .6 * r()), a + (i % 2 ? 1 : -1) * (.3 + r() * .55), l * (.58 + r() * .2), Math.max(1.05, w * .55), n - 1);
+      grow(X, Y, a + (r() - .5) * .5, l * .72, Math.max(1.05, w * .62), n - 1);
     };
-    const tips = [];
-    grow(256, 512, 0, 150, 5.2, 4);
+    grow(256, 512, 0, 142, 5.2, 5);
     const LF = cv(512, 512), lf = LF.getContext('2d'); lf.drawImage(E, 0, 0);
     if (as) {
       for (let i = 0; i < tips.length; i++) {
@@ -101,7 +104,6 @@ export async function loadNature() {
         lf.beginPath(); lf.moveTo(-L, 0); lf.quadraticCurveTo(0, -L * .62, L, 0); lf.quadraticCurveTo(0, L * .62, -L, 0); lf.fill(); lf.restore();
       }
     }
-    snow(E, e, 90, .46);
 
     // 3. Leaf crown spray atlas (2x2 on desktop: top row = airy lacy Elm sprays, bottom row = Poplar aspen sprays; 1x1 on LEAN/LITE)
     const Q = LOW ? 512 : 1024, CL = cv(Q, Q), lc = CL.getContext('2d');
@@ -266,7 +268,7 @@ export async function loadNature() {
             diffuseColor.rgb *= vLeaf;
             ` : isTwig ? `
             float twLum = dot(diffuseColor.rgb, vec3(.28, .62, .10));
-            float hasLf = step(.14, diffuseColor.g - diffuseColor.b * .7);
+            float hasLf = step(.14, diffuseColor.g - diffuseColor.b * .7) * (1. - step(.5, uSno)); // frost on a winter twig is not a leaf
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(twLum) * 1.18, hasLf * vIsFall * .85);
             diffuseColor.rgb *= mix(vec3(1.), vLeaf * .98, hasLf);
             ` : `
@@ -283,7 +285,7 @@ export async function loadNature() {
               float rim = max(0., .50 - abs(dot(normal, lDir))) * .10;
               float sunPass = (1. - uSno * .85) * smoothstep(.45, .95, vAO);
               vec3 transCol = mix(vec3(1.06, 1.18, .34), vec3(1.25, .74, .18), step(.85, vLeaf.r / max(vLeaf.g, .01)));
-              reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * transCol * (bk + rim) * sunPass * ${isFir ? '.32' : '.62'};
+              reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * transCol * (bk + rim) * sunPass * ${isFir ? '.32' : isTwig ? '.12' : '.62'};
             }
 #endif`);
 
@@ -292,12 +294,13 @@ export async function loadNature() {
           .replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;')
           .replace('#include <alphatest_fragment>', (isLeaf ? 'diffuseColor.a*=smoothstep(.08,.28,abs(dot(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),normalize(vViewPosition))));' : '') + 'diffuseColor.a*=1.+min(.32,.04*length(fwidth(vMapUv*vec2(512.)))); diffuseColor.a=min(1.,diffuseColor.a);\n#include <alphatest_fragment>');
       };
-      m.customProgramCacheKey = () => 'tree3_' + kind + '_' + (LOW ? 'l' : 'h');
+      m.customProgramCacheKey = () => 'tree5_' + kind + '_' + (LOW ? 'l' : 'h');
       return m;
     };
 
     const barkMat = (col, isWood) => {
       const m = new THREE.MeshStandardMaterial({ map: mkTex((() => { const c = cv(512, 512); c.getContext('2d').drawImage(bk, 0, 0); return c; })(), true), color: col, roughness: 1 });
+      if (!LOW) { m.bumpMap = m.map; m.bumpScale = 5; }
       m.onBeforeCompile = s => {
         s.uniforms.uT = SZ.time;
         s.vertexShader = 'uniform float uT;varying float vIsPop,vLocY;\n'
@@ -329,7 +332,7 @@ export async function loadNature() {
             diffuseColor.rgb = mix(elmBark, popBark, vIsPop);
             diffuseColor.rgb *= mix(.64, 1., smoothstep(0., .75, vLocY));`);
       };
-      m.customProgramCacheKey = () => 'bark3_' + (isWood ? 'w' : 'b') + '_' + (LOW ? 'l' : 'h');
+      m.customProgramCacheKey = () => 'bark4_' + (isWood ? 'w' : 'b') + '_' + (LOW ? 'l' : 'h');
       return m;
     };
 
@@ -339,8 +342,8 @@ export async function loadNature() {
       far: card(E, .48, 'twig'),
       leaf: card(CL, .35, 'leaf'),
       leafFar: card(CL, .44, 'leaf'),
-      bark: barkMat('#b4a79d', false),
-      wood: barkMat('#8f857d', true),
+      bark: barkMat('#a29c97', false),
+      wood: barkMat('#807b77', true),
     };
     const firM = [tex.fir.map, mkTex(B)], elmM = [tex.twig.map, mkTex(LF)];
     onSeason(({ snowy, id }) => {
@@ -477,8 +480,16 @@ const geo = (P, N, UV, I) => {
   return g;
 };
 
-function tube(a, b, r0, r1, n = 6) {
-  const d = b.clone().sub(a), l = d.length(), g = new THREE.CylinderGeometry(r1, r0, l, n, 1, true).translate(0, l / 2, 0);
+function tube(a, b, r0, r1, n = 6, gnarl = 0) {
+  const d = b.clone().sub(a), l = d.length(), g = new THREE.CylinderGeometry(r1, r0, l, n, gnarl ? 3 : 1, true).translate(0, l / 2, 0);
+  if (gnarl) { // no two sides of a limb alike, and a slight crook between the joints
+    const p = g.attributes.position, q = a.x * 3.7 + a.z * 5.3 + a.y * 2.1;
+    for (let i = 0; i < p.count; i++) {
+      const t = p.getY(i) / l, th = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + gnarl * (.55 * Math.sin(th * 3 + q + t * 5) + .45 * Math.sin(th * 5 - q * 2 + t * 11)), bend = Math.sin(t * Math.PI) * l * .055;
+      p.setXYZ(i, p.getX(i) * k + Math.sin(q) * bend, p.getY(i), p.getZ(i) * k + Math.cos(q * 1.7) * bend);
+    }
+    g.computeVertexNormals();
+  }
   const uv = g.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.max(1, Math.round(r0 * 5)), uv.getY(i) * l / 1.4);
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), d.normalize()));
@@ -567,7 +578,7 @@ function buildDeciduous(far, isPoplar) {
   const grow = (a, d, l, w, n, isMain = false) => {
     const b = a.clone().addScaledVector(d, l);
     const segs = far ? 3 : n > 3 ? 8 : n > 1 ? 5 : 4;
-    T.push(tube(a, b, w, w * .72, segs));
+    T.push(tube(a, b, w, w * .72, segs, far || LOW ? 0 : .13));
     if (n <= 2) tips.push([b, n, d.clone()]);
     if (n <= (far ? 2 : 1)) {
       const q = far ? 1 : 2;

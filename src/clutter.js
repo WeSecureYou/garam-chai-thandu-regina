@@ -7,9 +7,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash, sampleEdge, TILE, pip, paved } from './world.js';
 import { getNatureExtra } from './nature.js';
-import { parkedShapes, PAINT } from './parked.js';
+import { parkedShapes, snowFrom, PAINT } from './parked.js';
 import { signalMap, kerbDist } from './actors.js';
-import { parkedSnow, parkedClose } from './carmodels.js';
+import { parkedClose } from './carmodels.js';
 import { skinShape, skinCoat } from './carskin.js';
 import { AIRFIELD } from './plane.js';
 
@@ -393,8 +393,7 @@ export class Clutter {
     // Each kind has two meshes: `car_` for the few close to the camera and `far_` for the rest (see showCars)
     const NC = this.tier === 2 ? 100 : this.tier === 1 ? 62 : 32, one = (geo, mat, n, sh) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = sh; m.receiveShadow = !sh; if (mat === vmCar) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); this.group.add(m); return m; };
     this.lots = {}; for (const id in cars) this.lots[id] = { max: NC, n: 0, m: new Float32Array(NC * 16), c: new Float32Array(NC * 3), top: new Uint8Array(NC), near: one(cars[id].body, vmCar, NC, this.tier === 2), far: one(cars[id].body, vmCar, NC, this.tier === 2), snow: one(cars[id].snow, snowMat, NC, false), fsnow: one(cars[id].snow, snowMat, NC, false) };
-    for (const id in cars) Promise.all([skinShape(id), skinShape(id, 2), skinCoat(id)]).then(([a, b, m]) => { const L = this.lots[id]; L.near.geometry = a; L.far.geometry = b; L.near.material = L.far.material = m; }, () => {});
-    parkedSnow().then(o => { for (const id in cars) if (o?.[id + '_snow']) this.lots[id].snow.geometry = this.lots[id].fsnow.geometry = o[id + '_snow']; });
+    for (const id in cars) Promise.all([skinShape(id), skinShape(id, 2), skinCoat(id)]).then(([a, b, m]) => { const L = this.lots[id]; L.near.geometry = a; L.far.geometry = b; L.near.material = L.far.material = m; L.snow.geometry = snowFrom(a, this.tier === 2 ? .075 : .14); L.fsnow.geometry = snowFrom(b, this.tier === 2 ? .18 : .32); }, () => {});
     // and a third one for the few you can walk up to: the real car, with glass, seats and round wheels
     this.nClose = [4, 8, 12][this.tier]; for (const id in cars) parkedClose(id).then(P => { if (!P) return; const n = this.nClose, im = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16), ic = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); this.lots[id].close = P.map(p => { const m = new THREE.InstancedMesh(p.g, p.m, n); m.instanceMatrix = im; if (p.k === 'paint') m.instanceColor = ic; m.count = 0; m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = this.tier > 0 && (p.k === 'paint' || p.k === 'trim'); m.receiveShadow = p.k !== 'glass'; if (p.k === 'glass') m.renderOrder = 2; this.group.add(m); return m; }); this.lots[id].im = im; this.lots[id].ic = ic; }, () => {});
     this.cars = new Map(); // 8 m grid of the parked cars, so nothing else is put on top of them

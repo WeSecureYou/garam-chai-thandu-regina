@@ -52,11 +52,12 @@ const prairie = (lean) => `
     if (uCrisp > .02 && y > .03 && uDark < .92) {
       vec2 cuv = d.xz / (y + .18) * .62 + vec2(time * .00035, time * .00012);
       vec2 cw = vec2(cuv.x * 2.1 + cuv.y * .85, cuv.y * .42 - cuv.x * .25);
-      float c1 = noise(cw * 26., 1.2);
-      float c2 = noise(cw * 54. + vec2(4.1, -1.6) + c1 * 1.4, 2.0);
-      float cirrus = smoothstep(.18, .68, c1 * .65 + c2 * .35) * smoothstep(.03, .22, y) * (1. - uOvercast);
+      float c1 = noise(cw * vec2(9., 30.), 1.2);
+      float c2 = noise(cw * vec2(19., 70.) + vec2(4.1, -1.6) + c1 * 2.2, 2.0);
+      float patches = smoothstep(.34, .72, noise(cuv * 5. + 7.3, .5));
+      float cirrus = smoothstep(.3, .92, c1 * .6 + c2 * .4) * patches * smoothstep(.03, .22, y) * (1. - uOvercast);
       vec3 cirCol = mix(vec3(.88, .93, 1.0), vec3(1.15, .70, .44), clamp(uGold * .75 + uDusk * .5, 0., 1.)) * (1. - .82 * uDark);
-      sky = mix(sky, max(sky, cirCol * .80), cirrus * uCrisp * .44);
+      sky = mix(sky, max(sky, cirCol * .80), cirrus * uCrisp * .34);
     }
     #endif
     if (uDark > .001) {
@@ -136,7 +137,7 @@ export function createAtmosphere(sun, moon, horizon, lean = false) {
       float localCov = clamp( cloudCoverage + weather * covEnv * 0.65 + rollMod, 0.0, 1.0 );
     `)
     .replace('micro = mix( wispy * 0.09, billow * 0.16, bodyMask );', `
-      micro = mix( wispy * mix(0.09, 0.16, uTorn), billow * mix(0.16, 0.25, uCumulus), bodyMask );
+      micro = mix( wispy * mix(0.035, 0.16, uTorn), billow * mix(0.09, 0.2, uCumulus), bodyMask );
     `)
     .replace('float baseAlbedo = mix( 0.42, 0.20, cloudDensity );', `
       float baseAlbedo = mix( 0.36, 0.14, clamp(cloudDensity + uStratus * .25 + uStorm * .35, 0., 1.) );

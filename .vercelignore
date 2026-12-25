@@ -2,3 +2,5 @@ dev
 SPEC.md
 dist
 node_modules
+studio
+.claude
