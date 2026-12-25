@@ -46,7 +46,7 @@ export class Glow {
   // every light in reach: x, y, z, colour, strength, reach, the way it faces (nx, nz) or 0,0 for all round, and 1 if it only shines down
   gather(x, z) {
     const G = this.G, R = SIZE / 2 + 14, L = [], near = (a, b) => Math.abs(a - x) < R && Math.abs(b - z) < R;
-    for (const [a, b] of G.props.streetLights) if (near(a, b)) L.push([a, 6, b, LAMP, 90, 20, 0, 0, 1]);
+    for (const [a, b] of G.props.streetLights) if (near(a, b)) L.push([a, 6, b, LAMP, 74, 20, 0, 0, 1]);
     for (const q of G.neon.lamps) if (q.k && near(q.x, q.z)) L.push([q.gx ?? q.x, q.sy ?? q.y, q.gz ?? q.z, q.c, q.k, q.k > 40 ? 24 : 15, 0, 0, 0]);
     for (const s of this.shops) if (near(s[0], s[1])) { const nx = Math.sin(s[2]), nz = Math.cos(s[2]), c = SHOP[Math.abs(Math.round(s[0] * 7 + s[1])) % 3]; L.push([s[0] + nx * .8, 1.9, s[1] + nz * .8, c, 11, 10, nx, nz, 0]); }
     for (const q of G.neon.boards.lights) if (near(q[0], q[2])) L.push(q);

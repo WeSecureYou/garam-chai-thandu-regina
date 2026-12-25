@@ -7,7 +7,7 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
   vec3 c=sqrt(max(AgXToneMapping(color*1.22),0.)); c=pow(c,vec3(.93)); float l=dot(c,vec3(.299,.587,.114));
   c=mix(vec3(l),c,1.02-clamp(max(0.,c.g-max(c.r,c.b))*1.1+max(0.,c.b-c.r)*.20,0.,.30));
-  c*=mix(vec3(.985,1.0,1.02),vec3(1.022,1.002,.966),smoothstep(.1,.62,l)); c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),.37);
+  c*=mix(vec3(.985,1.0,1.02),vec3(1.022,1.002,.966),smoothstep(.1,.62,l)); c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),.35); c=c*.988+.012; // the deepest tones stay readable on a small screen
   return c*c; }`);
 
 export class Finish extends Pass {
@@ -38,6 +38,7 @@ void main(){
     c*=mix(vec3(1.),mix(mix(vec3(.17,.155,.15),vec3(.11,.15,.23),uN),vec3(1.),oc.r),.92-.36*smoothstep(1.2,3.2,l))*mix(1.,oc.g,.56*uSunVis);
   }
   { vec2 e=uPx*.9; vec3 b=(texture2D(tDiffuse,v+vec2(e.x,0.)).rgb+texture2D(tDiffuse,v-vec2(e.x,0.)).rgb+texture2D(tDiffuse,v+vec2(0.,e.y)).rgb+texture2D(tDiffuse,v-vec2(0.,e.y)).rgb)*.25; vec3 m=texture2D(tDiffuse,v).rgb; c*=clamp(1.+(dot(m-b,vec3(.3,.59,.11)))/(dot(m+b,vec3(.3,.59,.11))+.02)*.13,.94,1.06); } // a touch crisper edges, no halos
+  c*=1.+.4*(1.-uN)*(1.-smoothstep(1.2,2.4,linZ(v))); // the eye opens up for what is within arm's reach (a car's cabin)
   c=sRGBTransferOETF(vec4(AgXToneMapping(c),1.)).rgb;
   c=pow(c,vec3(mix(.93,1.,uN))); // open shade by day without washing out contrast
   float l=dot(c,vec3(.299,.587,.114));
@@ -47,8 +48,8 @@ void main(){
   // cool in the shade, a touch warm where light falls: snow reads white, not blue
   c*=mix(mix(vec3(.985,1.0,1.02),vec3(.97,.99,1.035),uN),mix(vec3(1.022,1.002,.966),vec3(1.012,1.0,.985),uN),smoothstep(.1,.62,l));
   c=clamp(c,0.,1.);
-  c=mix(c,c*c*(3.-2.*c),mix(.38,.22,uN));
-  c=c*(1.-.012)+vec3(.012)*(1.-uN);
+  c=mix(c,c*c*(3.-2.*c),mix(.34,.22,uN));
+  c=c*(1.-.012)+vec3(.012)*(1.-.5*uN);
   c*=1.-r2*mix(.46,.40,uN);
   c+=(fract(sin(dot(v+uT,vec2(12.9898,78.233)))*43758.5453)-.5)*.013;
   gl_FragColor=vec4(c,1.);

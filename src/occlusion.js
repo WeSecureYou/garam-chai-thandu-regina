@@ -18,8 +18,8 @@ const CONTACT = `uniform mat4 uCamW; uniform vec4 uC[${NC}], uE[${NC}]; uniform 
     float open = 1.;
     for(int i = 0; i < ${NC}; i++){
       if(i >= uCN) break;
-      vec3 d = w - uC[i].xyz; if(d.y > .65 || d.y < -.4 || dot(d.xz, d.xz) > 20.) continue;
-      vec4 e = uE[i]; float sn = uC[i].w, cs = e.w; // the way it faces
+      vec3 d = w - uC[i].xyz; vec4 e = uE[i]; float R = e.x + e.y + .7; if(d.y > .7 || d.y < -.4 || dot(d.xz, d.xz) > R * R) continue; // R grows with a bus
+      float sn = uC[i].w, cs = e.w; // the way it faces
       vec2 q = abs(vec2(d.x * cs - d.z * sn, d.x * sn + d.z * cs)); // across and along
       float r = e.z > .5 ? .4 : min(e.x, e.y); vec2 o = q - (e.xy - r);
       float sd = length(max(o, 0.)) + min(max(o.x, o.y), 0.) - r, k;
@@ -95,6 +95,7 @@ export class Occlusion extends RenderPass {
         }
         float ao = pow(clamp(1. - o * 2.8 / float(TAPS), 0., 1.), 1.2);
         ao = mix(ao, 1., smoothstep(95., 165., p.z));
+        ao = mix(1., ao, mix(.5, 1., smoothstep(.8, 2.6, p.z))); // inside a car everything is close: half strength there
 
         // Screen-space sun contact shadow raymarch (tight, millimeter-accurate wheel/foot/curb grounding)
         float cs = 1.;
@@ -192,7 +193,7 @@ export class Occlusion extends RenderPass {
     if (!G.inside) {
       const me = G.me?.group; if (me?.visible && !G.player.car) this.touch(me.position.x, me.position.y, me.position.z, 0, .17, .17, 0, 30);
       for (const p of G.peds.list) { const g = p.c?.group; if (g?.visible) this.touch(g.position.x, g.position.y, g.position.z, 0, .17, .17, 0, 30); }
-      for (const c of G.traffic.cars) { const s = c.spec; if (s.twoWheeler) this.touch(c.x, c.y || 0, c.z, c.yaw, .22, s.length * .46, 0, 40); else this.touch(c.x, c.y || 0, c.z, c.yaw, s.width * .5, s.length * .5, 1, 55); }
+      for (const c of G.traffic.cars) { if (c === G.player.car && G.fp) continue; const s = c.spec; if (s.twoWheeler) this.touch(c.x, c.y || 0, c.z, c.yaw, .22, s.length * .46, 0, 40); else this.touch(c.x, c.y || 0, c.z, c.yaw, s.width * .5, s.length * .5, 1, 55); }
       const lots = G.props.clutter?.lots;
       for (const id in lots) {
         const L = lots[id]; if (!L.n) continue;
