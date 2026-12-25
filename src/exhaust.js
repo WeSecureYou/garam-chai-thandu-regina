@@ -11,7 +11,7 @@ let popBuf = null, popWait = 0, popPromise = null, hiss = null, abBuf = null, ab
 const noise = ctx => { if (hiss) return hiss; const b = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return hiss = b; };
 const satCurves = new Map();
 function satCurve(k) {
-  const key = Math.round(k * 10); if (satCurves.has(key)) return satCurves.get(key);
+  const key = Math.round(k * 100); if (satCurves.has(key)) return satCurves.get(key);
   const n = 1025, c = new Float32Array(n), a = 1 + k * 2.8, d = Math.tanh(a);
   for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; c[i] = k <= .01 ? x : (Math.tanh(a * (x + k * .14 * x * x)) / d); }
   satCurves.set(key, c); return c;
@@ -40,12 +40,18 @@ export class Exhaust {
     this.out = g(0, this.pan);
     this.lim = c.createDynamicsCompressor(); this.lim.threshold.value = -2; this.lim.knee.value = 3; this.lim.ratio.value = 20; this.lim.attack.value = .001; this.lim.release.value = .055; this.lim.connect(this.out);
     this.tone = c.createBiquadFilter(); this.tone.type = 'lowpass'; this.tone.frequency.value = 6000; this.tone.Q.value = .45; this.tone.connect(this.lim);
-    this.sat = c.createWaveShaper(); this.sat.oversample = '2x'; this.sat.curve = satCurve(this.m.sat || 0);
-    // load-dependent drive stage: more harmonics under throttle, clean off it
-    this.drv = c.createWaveShaper(); this.drv.oversample = '2x'; this.drv.curve = satCurve(0); this.dk = 0; this.sat.connect(this.drv); this.drv.connect(this.tone);
-    this.mid = c.createBiquadFilter(); this.mid.type = 'peaking'; this.mid.frequency.value = 340; this.mid.Q.value = 1.05; this.mid.gain.value = 0; this.mid.connect(this.sat);
-    this.low = c.createBiquadFilter(); this.low.type = 'lowshelf'; this.low.frequency.value = 115; this.low.gain.value = 2.5; this.low.connect(this.mid);
+    // Leave room for overlapping loops. Shape once, before the bass shelf so
+    // turning up the low end doesn't flatten the rest of the recording.
+    this.phone = matchMedia('(pointer: coarse)').matches;
+    this.sat = c.createWaveShaper(); this.sat.oversample = '2x'; this.sat.curve = this.engineCurve();
+    this.low = c.createBiquadFilter(); this.low.type = 'lowshelf'; this.low.frequency.value = 150; this.low.gain.value = 3;
+    this.mid = c.createBiquadFilter(); this.mid.type = 'peaking'; this.mid.frequency.value = this.phone ? 270 : 340; this.mid.Q.value = 1.05;
+    this.sat.connect(this.low); this.low.connect(this.mid); this.mid.connect(this.tone);
     this.syn?.stop(); this.syn = null; this.apply(1);
+  }
+  engineCurve() {
+    // A little extra harmonic content on speakers that roll off below 150 Hz.
+    return satCurve((this.phone ? .22 : .06) + .75 * this.m.sat);
   }
   mod(o) {
     const wasOwn = this.m.own, wasSat = this.m.sat;
@@ -53,7 +59,7 @@ export class Exhaust {
     if (this.m.airbrake && this.A.ready) loadAirbrake(this.A.ctx);
     if (this.buf) {
       if (o.own !== undefined && o.own !== wasOwn && this.pan) { try { this.pan.disconnect(); this.pan.connect(this._dest()); } catch { /* noop */ } }
-      if (o.sat !== undefined && o.sat !== wasSat && this.sat) this.sat.curve = satCurve(this.m.sat || 0);
+      if (o.sat !== undefined && o.sat !== wasSat && this.sat) this.sat.curve = this.engineCurve();
       if (this.poppy()) loadPops(this.A.ctx);
       this.apply(0);
     } else if (o.own !== undefined) this.syn?.mod?.({ own: o.own });
@@ -78,11 +84,11 @@ export class Exhaust {
       if (w < .02) return;
       const c = this.A.ctx, s = c.createBufferSource(), g = c.createGain();
       g.gain.value = 0; s.buffer = this.buf; s.loop = true; s.loopStart = l[2]; s.loopEnd = l[2] + l[3];
-      s.connect(g); g.connect(this.low); s.start(now, l[2] + Math.random() * l[3]);
+      s.connect(g); g.connect(this.sat); s.start(now, l[2] + Math.random() * l[3]);
       this.live.set(l, v = { s, g, t: now });
     }
     v.s.playbackRate.setTargetAtTime(clamp(r / l[1], .32, 2.5), now, .02);
-    v.g.gain.setTargetAtTime(w, now, .03);
+    v.g.gain.setTargetAtTime(.64 * w, now, .03);
     if (w > .02) v.t = now;
     else if (now - v.t > .5) { try { v.s.stop(); } catch { /* stopped */ } v.s.disconnect(); v.g.disconnect(); this.live.delete(l); }
   }
@@ -122,20 +128,17 @@ export class Exhaust {
     for (const l of this.off) this.voice(l, W.get(l) || 0, r, now);
     const sp = A._spatial(q.x, q.z), m = this.m, st = m.stage || 0, cutting = now < (this.dip || 0);
     // level: revs + load, with a short cut on every shift
-    const gain = .095 * m.loud * sp.gain * ((.42 + .24 * this.rpm) + t * (.3 + .22 * this.rpm)) * (cutting ? .42 : 1) * (this.A._inCar && !m.own ? 0 : 1);
+    const gain = .11 * m.loud * sp.gain * (.5 + .32 * this.rpm + .44 * t) * (cutting ? .64 : 1) * (A._inCar && !m.own ? 0 : 1);
     this.out.gain.setTargetAtTime(gain, now, cutting ? .012 : .04);
-    // on throttle fuller (more lows and mids) and brighter; off throttle duller and softer
-    this.low.gain.setTargetAtTime(2 + st * 2.4 + t * 3.2 + (m.firm ? 1.5 : 0), now, .05);
-    this.mid.gain.setTargetAtTime(.4 + st * 1.5 + t * 2.8 + (m.firm ? 2.2 : 0), now, .05);
-    const dk = Math.round((t * 2.6 + st * .5) * 4) / 4;
-    if (dk !== this.dk && this.drv) { this.dk = dk; this.drv.curve = satCurve(dk); }
+    this.low.gain.setTargetAtTime(3.8 + st * 1.65 + t * 1.6 + (m.firm ? 1.5 : 0), now, .05);
+    this.mid.gain.setTargetAtTime((this.phone ? 2 : 0) + st * .85 + t * .6 + (m.firm ? 2.2 : 0), now, .05);
     const cut = ((650 + 2500 * this.rpm) * (1 - .5 * t) + t * (2500 + 3600 * this.rpm)) * (.72 + .35 * Math.min(2.2, m.loud)) * (cutting ? .55 : 1);
     this.tone.frequency.setTargetAtTime(cut, now, cutting ? .015 : .045);
     this.pan.pan.setTargetAtTime(sp.pan, now, .04);
     // Intake roar under load: band rises with revs, level follows throttle squared
     if (!this.ind) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise(c); s.loop = true; f.type = 'bandpass'; f.Q.value = 1.3; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(this.pan); s.start(); this.ind = { s, f, g }; }
     this.ind.f.frequency.setTargetAtTime(520 + this.rpm * 2900, now, .08);
-    this.ind.g.gain.setTargetAtTime(.003 * t * sp.gain + .03 * t * t * (.35 + .65 * this.rpm) * Math.sqrt(m.loud) * sp.gain * (cutting ? .35 : 1), now, .07);
+    this.ind.g.gain.setTargetAtTime(.014 * t * t * (.15 + .85 * this.rpm) * Math.sqrt(m.loud) * sp.gain * (cutting ? .35 : 1), now, .07);
     // Lift-off: unburnt fuel burning in the pipes. Irregular clusters of small soft pops for 0.5 to 1.5 s,
     // dying with the revs; stronger with a tuned exhaust. Sporty cars only.
     const bl = this.popLevel(), lift = was > .45 && q.throttle < .15 && q.rpm > .4;
@@ -261,7 +264,7 @@ export class Exhaust {
       try { this.ind?.s.stop(); } catch { /* stopped */ }
       for (const n of Object.values(this.ind || {})) n.disconnect();
       try { this.wh?.stop(); } catch { /* stopped */ }
-      for (const n of [...(this.pb || []), this.wh, this.whg, this.low, this.mid, this.sat, this.drv, this.tone, this.lim, this.out, this.pan]) n?.disconnect();
+      for (const n of [...(this.pb || []), this.wh, this.whg, this.low, this.mid, this.sat, this.tone, this.lim, this.out, this.pan]) n?.disconnect();
     }, 360);
   }
 }
