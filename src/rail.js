@@ -315,7 +315,7 @@ export class Rail {
       if (g.length) parts.push({ geo: merge(g), mat: this.glowM });
       if (d.length) { this.decalM ||= new THREE.MeshStandardMaterial({ map: art(), transparent: false, alphaTest: .4, roughness: .7 }); parts.push({ geo: mergeGeometries(d), mat: this.decalM }); d.forEach(q => q.dispose()); }
     }
-    t = this.types[id] = { own, n: 0, meshes: parts.map(p => { const m = new THREE.InstancedMesh(p.geo, p.mat, cap); m.frustumCulled = false; m.castShadow = !LEAN; m.receiveShadow = true; m.count = 0; this.G.scene.add(m); return { m, local: p.local }; }) };
+    t = this.types[id] = { own, n: 0, meshes: parts.map(p => { const m = new THREE.InstancedMesh(p.geo, p.mat, cap); m.frustumCulled = false; m.castShadow = !LEAN; m.receiveShadow = true; m.count = 0; if (p.mat === this.bodyM) m.setColorAt(0, COL.set('#ffffff')); /* the colour list exists from the start, or the first train on screen builds a new shader mid-drive */ this.G.scene.add(m); return { m, local: p.local }; }) };
     return t;
   }
   dropType(t) { for (const { m } of t.meshes) { this.G.scene.remove(m); if (t.own) m.geometry.dispose(); m.dispose(); } }
