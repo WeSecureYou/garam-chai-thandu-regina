@@ -302,6 +302,34 @@ const SYM = {
     g.restore();
   },
   starMark(g, x, y, r, b) { star(g, x, y, r * .78, b.acc, 6, .45); },
+  dumbbell(g, x, y, r, b) {
+    g.save(); g.translate(x, y); g.rotate(-.32);
+    g.fillStyle = b.acc; g.fillRect(-r * .82, -r * .11, r * 1.64, r * .22);
+    for (const d of [-1, 1]) {
+      rrect(g, d * r * .5 - r * .11, -r * .58, r * .22, r * 1.16, r * .07, b.acc);
+      rrect(g, d * r * .76 - r * .08, -r * .42, r * .16, r * .84, r * .05, b.fg);
+    }
+    g.restore();
+  },
+  shield(g, x, y, r, b) {
+    g.fillStyle = b.acc; g.beginPath();
+    g.moveTo(x - r * .68, y - r * .78); g.lineTo(x + r * .68, y - r * .78);
+    g.lineTo(x + r * .68, y + r * .1); g.quadraticCurveTo(x + r * .68, y + r * .66, x, y + r * .88);
+    g.quadraticCurveTo(x - r * .68, y + r * .66, x - r * .68, y + r * .1); g.closePath(); g.fill();
+    g.strokeStyle = b.fg; g.lineWidth = r * .07; g.stroke();
+    line(g, b.bg, r * .14, x - r * .28, y + r * .04, x - r * .04, y + r * .28, x + r * .34, y - r * .22);
+  },
+  medical(g, x, y, r, b) {
+    disc(g, x, y, r * .84, b.acc);
+    g.fillStyle = b.fg;
+    g.fillRect(x - r * .18, y - r * .52, r * .36, r * 1.04);
+    g.fillRect(x - r * .52, y - r * .18, r * 1.04, r * .36);
+  },
+  keyHome(g, x, y, r, b) {
+    poly(g, b.acc, x - r * .86, y - r * .08, x, y - r * .8, x + r * .86, y - r * .08, x + r * .6, y - r * .08, x + r * .6, y + r * .72, x - r * .6, y + r * .72, x - r * .6, y - r * .08);
+    g.fillStyle = b.bg; g.fillRect(x - r * .18, y + r * .16, r * .36, r * .56);
+    g.fillRect(x - r * .22, y - r * .28, r * .44, r * .28);
+  },
   letter(g, x, y, r, b) { disc(g, x, y, r * .86, b.acc); word(g, b.name[0], x, y + r * .04, r * 1.05, b.bg, {}); },
 };
 
@@ -437,6 +465,11 @@ const KINDS = [
   [/computer|\bPC\b|wireless|audio|photo|vacuum/i, 'electronics', 'elec'],
   [/cloth|boutique|bridal|thrift|footwear|shoe|dress|fashion|tailor|jeans|wear\b|hockey|sport|jewel|goldsmith|threads?\b/i, 'clothing', 'clothes'],
   [/plumbing|automotive|supply|hardware|metals|glass|paint|depot|performance|garage|auto/i, 'bigbox', 'hardware'],
+  [/fitness|\bgym\b|yoga|crossfit|pilates|wellness|athletic|training/i, 'boutique', 'gift'],
+  [/insurance|financial|account|tax\b|law\b|legal|wealth|mortgage|invest|consulting|broker/i, 'bank', 'office'],
+  [/dental|dentist|clinic|medical|chiro|physio|optom|optical|vision|health|hearing/i, 'pharmacy', 'pharm'],
+  [/realty|real estate|property|homes\b|apartments|terrace|court|plaza|manor|suite/i, 'boutique', 'office'],
+  [/barber|salon|hair|beauty|nail|spa\b|lash|brow|tattoo|cabello/i, 'boutique', 'gift'],
   [/market|mart\b|grocer|foods|meats|fish|halal|bazaar|confection|convenience|c-store|korner|liquor|food\b|\bstore\b/i, 'fuelshop', 'mini'],
 ];
 const WALLS = [
@@ -466,10 +499,11 @@ export function brandFor(name, t = 1) {
     const [bg, fg, acc] = WALLS[h % WALLS.length];
     const isDesi = /india|dosa|rasoi|dawat|tandoor|paan|bazaar|chai|kirti|khajano|curry|saree|sweet|masala|gujarat/i.test(name);
     const style = isDesi ? 'truck_art' : LOCAL_STYLES[(h >> 3) % LOCAL_STYLES.length];
-    const sym = theme === 'coffee' ? 'cup' : theme === 'pizza' ? 'slice' : theme === 'pharmacy' ? 'cross' : theme === 'bigbox' ? 'wrench' : isDesi ? 'lotus' : /barber|salon|hair/i.test(name) ? 'scissors' : 'starMark';
+    const isFit = /fitness|\bgym\b|yoga|crossfit|pilates|athletic/i.test(name), isIns = /insurance|financial|account|tax\b|law\b|legal|wealth|mortgage|invest|broker/i.test(name), isClin = /dental|dentist|clinic|medical|chiro|physio|optom|optical|vision/i.test(name), isReal = /realty|real estate|property|terrace|court|apartments/i.test(name), isSalon = /barber|salon|hair|beauty|nail|spa\b|cabello/i.test(name);
+    const sym = isFit ? 'dumbbell' : isIns ? 'shield' : isClin ? 'medical' : isReal ? 'keyHome' : isSalon ? 'scissors' : theme === 'coffee' ? 'cup' : theme === 'pizza' ? 'slice' : theme === 'pharmacy' ? 'cross' : theme === 'bigbox' ? 'wrench' : isDesi ? 'lotus' : 'starMark';
     const font = style === 'heritage_gilt' || style === 'wood_gilt' ? 'serif' : style === 'truck_art' ? 'round' : ['heavy', 'round', 'serif', 'sans', 'cond'][(h >> 5) % 5];
     const signType = style === 'heritage_gilt' || style === 'wood_gilt' ? 'wood_gilt' : style === 'truck_art' ? 'lightbox' : (h & 1) ? 'channel' : 'lightbox';
-    const sub = isDesi ? 'REGINA · EST. LOCAL' : theme === 'coffee' ? 'COFFEE & PASTRY' : theme === 'pizza' ? 'FRESH DOUGH · DAILY' : theme === 'restaurant' ? 'KITCHEN & DINING' : theme === 'pharmacy' ? 'PHARMACY & HEALTH' : theme === 'bigbox' ? 'SALES & SERVICE' : 'LOCAL REGINA';
+    const sub = isFit ? 'FITNESS & TRAINING' : isIns ? 'INSURANCE & ADVISORY' : isClin ? 'HEALTH & CARE' : isReal ? 'REGINA · PROPERTIES' : isSalon ? 'HAIR & GROOMING' : isDesi ? 'REGINA · EST. LOCAL' : theme === 'coffee' ? 'COFFEE & PASTRY' : theme === 'pizza' ? 'FRESH DOUGH · DAILY' : theme === 'restaurant' ? 'KITCHEN & DINING' : theme === 'pharmacy' ? 'PHARMACY & HEALTH' : theme === 'bigbox' ? 'SALES & SERVICE' : 'LOCAL REGINA';
     b = { id: 'x' + h.toString(36), name, show: name, theme, menu, bg, fg, acc, chain: 0, font, wt: 700, sym, style, sub, signType, hours: theme === 'restaurant' ? [11, 23] : theme === 'coffee' ? [6, 21] : theme === 'fuelshop' ? [7, 23] : [9, 20], uni: [bg, acc], pylon: false };
   }
   cache.set(key, b); return b;
@@ -494,15 +528,12 @@ function drawLocalOrnament(g, w, h, b) {
       poly(g, b.acc, cx, cy - 10, cx + 10, cy, cx, cy + 10, cx - 10, cy);
     }
   } else if (st === 'truck_art') {
-    // Festive painted top & bottom scalloped border bands
-    g.fillStyle = b.acc; g.fillRect(0, 0, w, 18); g.fillRect(0, h - 18, w, 18);
-    for (let px = 28; px < w - 20; px += 44) {
-      disc(g, px, 9, 5.5, b.bg); disc(g, px, h - 9, 5.5, b.bg);
-      poly(g, b.fg, px + 22, 3, px + 28, 9, px + 22, 15, px + 16, 9);
-      poly(g, b.fg, px + 22, h - 15, px + 28, h - 9, px + 22, h - 3, px + 16, h - 9);
-    }
+    // Ornate full double frame with corner medallions
+    g.strokeStyle = b.acc; g.lineWidth = 6; g.beginPath(); g.roundRect(10, 10, w - 20, h - 20, 18); g.stroke();
+    g.strokeStyle = b.fg; g.globalAlpha = .55; g.lineWidth = 2; g.beginPath(); g.roundRect(20, 20, w - 40, h - 40, 12); g.stroke(); g.globalAlpha = 1;
+    for (const [cx, cy] of [[28, 28], [w - 28, 28], [28, h - 28], [w - 28, h - 28]]) { disc(g, cx, cy, 8, b.acc); disc(g, cx, cy, 4, b.bg); }
   } else if (st === 'modern_split') {
-    g.fillStyle = b.acc; g.fillRect(0, 0, 24, h); g.fillRect(0, h - 12, w, 12);
+    g.strokeStyle = b.acc; g.lineWidth = 5; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 12); g.stroke();
   } else if (st === 'bistro_badge') {
     g.strokeStyle = b.acc; g.globalAlpha = 0.55; g.lineWidth = 4;
     g.beginPath(); g.roundRect(14, 14, w - 28, h - 28, 28); g.stroke();
@@ -560,6 +591,48 @@ export function drawSign(g, w, h, b) {
     word(g, b.sub, x + tw / 2, sy, h * .16, b.subColor || b.acc || b.fg, { font: 'sans', wt: 700, track: 5, max: tw * 1.05 });
   }
   if (sym && b.after) sym(g, x + tw + pad + r, mid, r, b);
+  g.restore();
+}
+
+// Full sign cabinet face with enamel gradient, anodized bezel, corner fasteners & soft lit-edge sheen
+export function drawCabinet(g, w, h, b, subText) {
+  g.save();
+  // Anodized aluminum outer cabinet housing
+  g.fillStyle = '#1b1f25';
+  g.fillRect(0, 0, w, h);
+  const pad = Math.max(4, Math.round(h * 0.055));
+  const ix = pad, iy = pad, iw = w - pad * 2, ih = h - pad * 2;
+  // Base fascia with vertical enamel gradient so it never reads as flat colour
+  const gr = g.createLinearGradient(0, iy, 0, iy + ih);
+  gr.addColorStop(0, b.bg);
+  gr.addColorStop(0.55, b.bg);
+  gr.addColorStop(1, b.bg);
+  g.fillStyle = gr;
+  g.beginPath(); g.roundRect(ix, iy, iw, ih, Math.max(3, h * 0.04)); g.fill();
+  // Subtle top highlight & bottom shade for curved acrylic/metal depth
+  const sheen = g.createLinearGradient(0, iy, 0, iy + ih);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.16)');
+  sheen.addColorStop(0.32, 'rgba(255,255,255,0.03)');
+  sheen.addColorStop(0.72, 'rgba(0,0,0,0.04)');
+  sheen.addColorStop(1, 'rgba(0,0,0,0.22)');
+  g.fillStyle = sheen;
+  g.beginPath(); g.roundRect(ix, iy, iw, ih, Math.max(3, h * 0.04)); g.fill();
+  // Inner lit bezel rim
+  g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = Math.max(1.5, h * 0.014);
+  g.beginPath(); g.roundRect(ix + 1, iy + 1, iw - 2, ih - 2, Math.max(2, h * 0.035)); g.stroke();
+  // Draw brand artwork inside cabinet padding
+  g.save();
+  g.beginPath(); g.roundRect(ix, iy, iw, ih, Math.max(3, h * 0.04)); g.clip();
+  g.translate(ix, iy);
+  const drawB = subText ? { ...b, sub: subText } : b;
+  drawSign(g, iw, ih, drawB);
+  g.restore();
+  // Corner mounting rivets
+  const rr = Math.max(1.6, h * 0.018);
+  g.fillStyle = 'rgba(220,226,235,0.45)';
+  for (const [rx, ry] of [[ix + rr * 3, iy + rr * 3], [ix + iw - rr * 3, iy + rr * 3], [ix + rr * 3, iy + ih - rr * 3], [ix + iw - rr * 3, iy + ih - rr * 3]]) {
+    g.beginPath(); g.arc(rx, ry, rr, 0, 7); g.fill();
+  }
   g.restore();
 }
 
