@@ -486,7 +486,7 @@ export async function saveCabin(cabin, outPath, extraTex = {}, opts = {}) {
     if (matCache.has(name)) return matCache.get(name);
     const m = doc.createMaterial(name).setDoubleSided(true);
     if (name === 'amb' || name === 'amb2') {
-      m.setBaseColorFactor([1, 1, 1, 1]).setRoughnessFactor(0.15).setMetallicFactor(0);
+      m.setBaseColorFactor([1, 1, 1, 1]).setRoughnessFactor(name === 'amb2' ? 0.16 : 0.15).setMetallicFactor(0); // a hair apart, or dedup makes them one
     } else if (name === 'gloss') {
       m.setBaseColorFactor([1, 1, 1, 1]).setRoughnessFactor(0.2).setMetallicFactor(0.1);
     } else if (name === 'metal') {
