@@ -76,3 +76,5 @@ CC0 sets from Poly Haven (https://polyhaven.com) and ambientCG (https://ambientc
 ## Shop interiors
 
 - `kit/rooms.webp`: our own, rendered by `tools/blender/shop_rooms.py`. The way of looking into them (interior mapping) is after Joost van Dongen's published technique.
+
+Winter clothes on the people (`src/winter.js`): made at run time by our own code over the Rocketbox bodies (MIT, `public/people/LICENSE.txt`). No downloads.
