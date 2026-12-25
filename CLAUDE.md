@@ -50,3 +50,4 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - Driving frames are GPU-bound: in snow the ground shader under 2x MSAA is over half the scene. Start there, not on CPU.
 - Triangle and call counts swing with the shadow pass: compare min and max over 60 frames, one shot per run.
 - Editing `src/` during a capture reloads the page and kills it. Take before shots from a second worktree.
+- A shader built mid-drive: wrap renderBufferDirect to name the object; a late instanceColor or castShadow makes one.
