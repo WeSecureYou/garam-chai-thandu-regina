@@ -71,7 +71,7 @@ export class Cloud {
   claim() { try { this.bc?.postMessage({ id: this.slot.id }); } catch { /* closed */ } }
   // another window took this game over
   yield_() {
-    const G = this.G; this.slot.stop = 2; G.multi.bye(); G.multi.out = 1; G.phone.close?.(); G.playing = false; const s = G.hud.open(`<h2>${this.b(X('આ ગેમ બીજી વિન્ડોમાં ખુલ્લી છે', 'This game is open in another window'))}</h2><div class="lb"><p>${this.b(X('ત્યાં ચાલુ રાખ, કે અહીં રમવું હોય તો નીચે દબાવ.', 'Carry on there, or press below to play here instead.'))}</p><button class="go" data-a="here">${this.b(X('અહીં રમો', 'Play here'))}</button></div>`); s.classList.add('main', 'lob'); s.locked = 1; s._esc = () => true; document.exitPointerLock?.(); s.onclick = e => { if (e.target.closest('[data-a]')) this.reload(); };
+    const G = this.G; this.slot.stop = 2; G.multi.bye(); G.multi.out = 1; G.phone.close?.(); G.playing = false; const s = G.hud.open(`<h2>${this.b(X('આ ગેમ બીજી વિન્ડોમાં ખુલ્લી છે', 'This game is open in another window'))}</h2><div class="lobby in"><section><div class="lb"><p>${this.b(X('ત્યાં ચાલુ રાખ, કે અહીં રમવું હોય તો નીચે દબાવ.', 'Carry on there, or press below to play here instead.'))}</p><button class="go" data-a="here">${this.b(X('અહીં રમો', 'Play here'))}</button></div></section></div>`); s.classList.add('main', 'lob'); s.locked = 1; s._esc = () => true; document.exitPointerLock?.(); s.onclick = e => { if (e.target.closest('[data-a]')) this.reload(); };
   }
   reload() { try { sessionStorage.gctrBack = JSON.stringify({ t: Date.now(), room: '', q: 1 }); } catch { /* private mode */ } location.reload(); }
   // before the first step in: is what this window holds still the newest copy, and has the server let us in?
@@ -81,7 +81,7 @@ export class Cloud {
   }
   // a server's game opens only on its server: it never quietly turns into a game alone
   async gate() {
-    if (this.gateB) return; this.gateB = 1; const G = this.G, h = G.hud, S = this.slot, srv = S.srv, sh = (t, x) => { const s = h.open(`<h2>${esc(srv.name)}</h2><div class="lb"><p class="big">${this.b(t)}</p>${x || ''}</div>`); s.classList.add('main', 'lob'); return s; };
+    if (this.gateB) return; this.gateB = 1; const G = this.G, h = G.hud, S = this.slot, srv = S.srv, sh = (t, x) => { const s = h.open(`<h2>${esc(srv.name)}</h2><div class="lobby in"><section><div class="lb"><p class="big">${this.b(t)}</p>${x || ''}</div></section></div>`); s.classList.add('main', 'lob'); return s; };
     sh(X('સર્વરમાં જોડાય છે…', 'Joining the server…')); const r = await this.server('enter', { id: srv.id }); this.gateB = 0; if (!r.error) { h.close(); return G.play(); }
     const s = sh(why(r), `<button class="go" data-a="again">${this.b(X('ફરી પ્રયત્ન કર', 'Try again'))}</button><div class="two"><button class="go alt" data-a="solo">${this.b(X('મારી એકલાની ગેમ', 'My solo game'))}</button><button class="go alt" data-a="menu">${this.b(X('મેનૂ', 'Menu'))}</button></div>`);
     s.onclick = async e => { const b = e.target.closest('[data-a]'), a = b?.dataset.a; if (!a || b.disabled) return; b.disabled = true; if (a === 'again') this.gate(); else if (a === 'solo') { await this.home(); h.close(); G.play(); } else h.title(true); };
