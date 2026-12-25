@@ -42,10 +42,17 @@ const TABLES = []; for (const x of [38, 41.5]) for (const z of [-7.5, -3.8, 0, 3
 function floorAt(x, z, y) {
   if (x < -34.6 || x > 48.6 || Math.abs(z) > (x > 35.2 ? 10.6 : 7.6)) return null;
   let best = null, covered = false;
-  const tryH = h => { if (Math.abs(h - y) < .7 && (best === null || Math.abs(h - y) < Math.abs(best - y))) best = h; };
-  for (const [x0, x1, z0, z1, h0, h1] of RAMPS) if (x > x0 && x < x1 && z > z0 && z < z1) { const h = h0 + (h1 - h0) * (x - x0) / (x1 - x0); tryH(h); if (h < 2.4) covered = true; }
+  const tryH = h => { if (Math.abs(h - y) < .85 && (best === null || Math.abs(h - y) < Math.abs(best - y))) best = h; };
+  for (const [x0, x1, z0, z1, h0, h1] of RAMPS) {
+    if (x >= x0 - .15 && x <= x1 + .15 && z > z0 && z < z1) {
+      const t = clamp((x - x0) / (x1 - x0), 0, 1);
+      const h = h0 + (h1 - h0) * t;
+      tryH(h);
+      if (x > x0 && x < x1 && h < 2.4) covered = true;
+    }
+  }
   if (upperFloor(x, z)) tryH(UP);
-  if (!covered && Math.abs(0 - y) < .7 && !OBST.some(o => x > o[0] - .25 && x < o[1] + .25 && z > o[2] - .25 && z < o[3] + .25)) tryH(0);
+  if (!covered && Math.abs(0 - y) < .85 && !OBST.some(o => x > o[0] - .25 && x < o[1] + .25 && z > o[2] - .25 && z < o[3] + .25)) tryH(0);
   return best;
 }
 
@@ -160,8 +167,23 @@ Inside.prototype.mall = function (o) {
   P.forEach((a, i) => { const b = P[(i + 1) % P.length]; this.seg.push(W.add(OX + a[0], OZ + a[1], OX + b[0], OZ + b[1], 12)); });
 
   // where you arrive: the west doors, or back outside the shop you were in
-  const at = o.at || [-32.6, 0, 0]; let fy = at[2], ox = at[0], oz = at[1];
+  const at = o.at || [-32.6, 0, 0]; let fy = at[2] || 0, ox = at[0], oz = at[1];
+  this.floorY = fy; this.onRamp = false;
   this.start = [at[0], at[1], o.at ? Math.atan2(0, -at[1]) : Math.PI / 2];
+  this.camClip = (fx, fz, dx, dz, maxD, ty) => {
+    let best = maxD;
+    // keep camera from clipping below upper slab when on ground, or through planters/kiosks
+    const steps = 6;
+    for (let i = 1; i <= steps; i++) {
+      const dist = maxD * i / steps, wx = fx + dx * dist - OX, wz = fz + dz * dist - OZ;
+      if (wx < -34.6 || wx > 48.6 || Math.abs(wz) > (wx > 35.2 ? 10.6 : 7.6)) { best = Math.min(best, dist); break; }
+      if (ty < UP + 2.5 && ty > 0.2) for (const o of OBST) {
+        if (o[3] - o[2] > 10) continue; // ignore food court counter wall
+        if (wx > o[0] - .15 && wx < o[1] + .15 && wz > o[2] - .15 && wz < o[3] + .15 && ty < 2.2) { best = Math.min(best, dist); break; }
+      }
+    }
+    return best;
+  };
   const spot = (x, z, lv, r, label, act) => { this.spot(x, z, r, 'E', label, act); this.st.at(-1).lv = lv * UP; };
   spot(-33.8, 0, 0, 1.3, X('બહાર જાવ', 'Leave the mall'), () => G.leave());
   for (const s of spots) {
@@ -199,20 +221,41 @@ Inside.prototype.mall = function (o) {
     const P = G.player; t += dt;
     let x = P.x - OX, z = P.z - OZ, h = floorAt(x, z, fy);
     if (h === null) { if ((h = floorAt(x, oz, fy)) !== null) z = oz; else if ((h = floorAt(ox, z, fy)) !== null) x = ox; else { x = ox; z = oz; h = fy; } }
-    // escalators carry whoever stands on them
-    for (let i = 0; i < 2; i++) { const [x0, x1, z0, z1, h0, h1] = RAMPS[i]; if (x > x0 && x < x1 && z > z0 && z < z1 && Math.abs(h - (h0 + (h1 - h0) * (x - x0) / 11)) < .2) { const nx = x + (i ? -.8 : .8) * dt, nh = floorAt(nx, z, h); if (nh !== null) { x = nx; h = nh; } } }
-    fy = h; ox = x; oz = z; P.x = OX + x; P.z = OZ + z; G.me.group.position.x = P.x; G.me.group.position.z = P.z;
-    // the whole mall moves down as you climb, so the player and camera stay on the ground
-    I.g.position.y = -fy; I.h = TOP - fy;
-    for (let i = 0; i < N * 2; i++) { const down = i >= N, u = ((i % N) / N + (down ? -1 : 1) * t * .8 / 11 % 1 + 1) % 1; M4.makeTranslation(-5 + u * 11, u * UP - .12, down ? -1.9 : 1.9); steps.setMatrixAt(i, M4); }
+    // escalators carry whoever stands on them smoothly, keeping idle pose if not walking
+    let onRamp = false;
+    for (let i = 0; i < 2; i++) {
+      const [x0, x1, z0, z1, h0, h1] = RAMPS[i];
+      if (x >= x0 - .1 && x <= x1 + .1 && z > z0 && z < z1) {
+        const rh = h0 + (h1 - h0) * clamp((x - x0) / (x1 - x0), 0, 1);
+        if (Math.abs(h - rh) < .35) {
+          onRamp = true;
+          const nx = x + (i ? -.85 : .85) * dt, nh = floorAt(nx, z, h);
+          if (nh !== null) { x = nx; h = nh; }
+        }
+      }
+    }
+    if (!onRamp) {
+      const [x0, x1, z0, z1, h0, h1] = RAMPS[2];
+      if (x >= x0 - .1 && x <= x1 + .1 && z > z0 && z < z1) {
+        const rh = h0 + (h1 - h0) * clamp((x - x0) / (x1 - x0), 0, 1);
+        if (Math.abs(h - rh) < .35) onRamp = true;
+      }
+    }
+    fy = h; ox = x; oz = z;
+    I.floorY = fy; I.onRamp = onRamp;
+    P.x = OX + x; P.z = OZ + z;
+    if (P.y < fy || (P.vy <= 0 && Math.abs(P.y - fy) < .45)) { P.y = fy; P.vy = 0; }
+    G.me.group.position.set(P.x, P.y, P.z);
+    // building stays fixed at y = 0; player, camera, walkers, clerks, and spots use real height
+    I.g.position.y = 0; I.h = TOP;
+    for (let i = 0; i < N * 2; i++) { const down = i >= N, u = ((i % N) / N + (down ? -1 : 1) * t * .85 / 11 % 1 + 1) % 1; M4.makeTranslation(-5 + u * 11, u * UP - .12, down ? -1.9 : 1.9); steps.setMatrixAt(i, M4); }
     steps.instanceMatrix.needsUpdate = true;
-    for (const w of walkers) { stride(w, dt); w.c.group.position.set(OX + w.x, w.lv - fy, OZ + w.z); w.c.group.rotation.set(0, w.dir * Math.PI / 2, 0); w.c.update(dt, { speed: w.v, state: 'walk' }); }
+    for (const w of walkers) { stride(w, dt); w.c.group.position.set(OX + w.x, w.lv, OZ + w.z); w.c.group.rotation.set(0, w.dir * Math.PI / 2, 0); w.c.update(dt, { speed: w.v, state: 'walk' }); }
     far.forEach((w, i) => { stride(w, dt); Q.setFromEuler(E.set(0, w.dir * Math.PI / 2, 0)); M4.compose(V.set(w.x, w.lv + Math.abs(Math.sin(t * w.v * 5 + i)) * .04, w.z), Q, S1); crowd.setMatrixAt(i, M4); });
     crowd.instanceMatrix.needsUpdate = true;
-    for (const n of I.npc) n.c.group.position.y = n.lv - fy;
-    G.pl.forEach(l => { if (l.intensity && l.userData.mallY === undefined) l.userData.mallY = l.position.y; });
-    const L = G.pl, n = Math.min(L.length, lamps.length); for (let i = 0; i < n; i++) L[i].position.y = lamps[Math.floor(i * lamps.length / n)][1] - fy;
-    for (const s of I.st) s.gone = s.lv !== undefined && Math.abs(s.lv - fy) > 1;
+    for (const n of I.npc) n.c.group.position.y = n.lv || 0;
+    const L = G.pl, n = Math.min(L.length, lamps.length); for (let i = 0; i < n; i++) L[i].position.y = lamps[Math.floor(i * lamps.length / n)][1];
+    for (const s of I.st) s.gone = s.lv !== undefined && Math.abs(s.lv - fy) > 1.5;
   };
   this.update = dt => { tick(dt); Inside.prototype.update.call(this, dt); };
 };
