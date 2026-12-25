@@ -99,3 +99,4 @@ Usage at start: week 88 (resets 27 Dec 05:00). Stop Claude jobs at 94, keep the 
 | sounds, exhaust | OpenCode; then more people | t3/day-sound |
 | full load before play | orchestrator, last | |
 - 11:45 all four started. Deadlines: road 12:50, mall 13:05, sound 13:05, movement 13:05 (thread mcp:22064f97-7a8f-447f-876e-7a096df9f959). Then per job: look at pictures, merge, two drives, next job. Mac on battery (80%).
+- 11:50 movement round 1 reviewed: excellent (doors, duck, sit, crouch jump). Sent back until 12:30 for a one-frame flash on the roof, SUV door cut too long, a black blot after closing, winter and odd vehicles. Gemini stopped early once, resumed (13:15).
