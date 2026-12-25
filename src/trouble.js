@@ -47,7 +47,10 @@ export class Trouble {
   }
   die(title) {
     const G = this.G, P = G.player, jailed = !!this.s.jail; this.revived(); this.ground(); P.hp = 0; P.warm = 100;
-    if (jailed) G.whiteout(title, UI.hospitalSub, 'policehq', 0, () => { P.hp = 60; G.enterNow('jail', {}); }); else G.hosp.whiteout(title, UI.hospitalSub);
+    if (jailed) G.whiteout(title, UI.hospitalSub, 'policehq', 0, () => { P.hp = 60; G.enterNow('jail', {}); }); else {
+      const w = this.s.was ||= {}, card = this.s.hc && G.hosp.nearest(P.x, P.z); if (!card) w.cash = (w.cash || 0) + Math.max(0, Math.min(40, G.save.cash)); // the hospital's bill, given back by undo
+      G.hosp.whiteout(title, UI.hospitalSub);
+    }
   }
   car() { const G = this.G, c = G.player.car || G.homeCar; return c && !c.gone ? c : null; }
   // the player's own car goes and a rickshaw (or the car they had) stands in its place
@@ -69,6 +72,7 @@ export class Trouble {
     else if (k === 'stars') G.police.set(5);
     else if (k === 'caught') { G.police.set(Math.max(3, G.police.stars)); G.busted(true); }
     else if (k === 'jail') {
+      if (s.jail && !a.jail) was.jail = { h: s.jail.h, full: s.jail.full }; // a sentence of their own: undo goes back to it
       const h = Math.max(1, Math.min(72, q.n || 24)), cell = () => { L.s.jail.h = L.s.jail.full = h; }; a.jail = 1;
       if (s.jail) cell(); else { this.ground(); G.police.clear(); G.whiteout(UI.busted, X('સર્વરના માલિકનો હુકમ.', 'By order of the server owner.'), 'policehq', 0, () => { G.lifeui.jailed(3); cell(); G.enterNow('jail', {}); }); }
       extra = ` (${h}h)`;
@@ -89,9 +93,10 @@ export class Trouble {
     if (this.storm) { G.sky.set(this.storm.was); this.storm = null; }
     this.healed(); s.hunger = Math.max(s.hunger, 60); P.warm = 100; P.hp = 100; this.fixed(); G.police.clear();
     if (was.cash) G.save.cash = Math.round((G.save.cash + was.cash) * 100) / 100;
-    for (const [id, [x, y]] of Object.entries(was.bank || {})) { const c = G.life.acct(id); if (c) { c.chq = Math.round((c.chq + x) * 100) / 100; c.sav = Math.round((c.sav + y) * 100) / 100; } }
+    for (const [id, [x, y]] of Object.entries(was.bank || {})) { const c = G.life.acct(id); if (c) { c.chq = Math.round((c.chq + x) * 100) / 100; c.sav = Math.round((c.sav + y) * 100) / 100; } else G.save.cash = Math.round((G.save.cash + x + y) * 100) / 100; } // account closed since: as cash
     if (was.car) { this.ground(); this.swap(was.car); }
-    if (s.jail && a.jail) G.lifeui.free(X('તું આઝાદ છે!', 'You are free!')); else if (was.pos && !s.jail) { this.ground(); G.dials.tp(was.pos); }
+    if (s.jail && a.jail && was.jail) { s.jail.h = Math.max(.1, was.jail.h - (s.jail.full - s.jail.h)); s.jail.full = was.jail.full; }
+    else if (s.jail && a.jail) G.lifeui.free(X('તું આઝાદ છે!', 'You are free!')); else if (was.pos && !s.jail) { this.ground(); G.dials.tp(was.pos); }
     s.ail = {}; s.was = {};
   }
   tick(dt) {
