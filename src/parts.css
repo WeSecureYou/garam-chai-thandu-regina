@@ -74,3 +74,5 @@
 #phone .p-err{font-size:12px;color:#c93a0a;padding:0 4px}
 #phone .p-help{position:fixed;left:24px;bottom:24px;z-index:55;background:rgba(12,18,28,.76);color:#fff;border-radius:14px;padding:9px 14px;font-size:13px;font-weight:500;backdrop-filter:blur(12px);pointer-events:none}
 @media(max-width:720px){#phone .p-help{display:none}}
+/* no live preview runs on a narrow phone screen (PreviewCam), so its angle buttons go too */
+@media(max-width:679px){#phone .p-prev{display:none}}
