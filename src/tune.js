@@ -219,20 +219,28 @@ export class Tune {
   ride() { const G = this.G, P = G.player, ok = c => c && !c.gone && !c.net && !c.trip && VEHICLES[c.id] && c.id !== 'police'; if (P.ride) return null; if (ok(P.car)) return P.car; const h = G.homeCar; if (ok(h) && Math.hypot(h.x - P.x, h.z - P.z) < 40) return h; const l = this.last; return ok(l) && Math.hypot(l.x - P.x, l.z - P.z) < 25 ? l : null; }
   list_() { const L = ['rickshaw', ...this.G.life.s.cars.filter(k => VEHICLES[k])], r = this.ride()?.id; if (r) return [r, ...L.filter(k => k !== r)]; return L; }
   shops() { return this.list ||= this.G.shops.list.filter(s => s.kind === 'tune'); }
-  fit(c) {
-    if (!c?.v || !(c.mine || c === this.G.homeCar)) return;
-    const t = this.of(c.id), k = c.kit ||= {};
-    const look = this.pv && this.pv.id === c.id ? { ...t, ...this.pv.patch } : t;
+  // Resolve all numbers once on entry/change. Preview and prediction pass their own records,
+  // so moving a knob cannot temporarily replace the save or change the weather outside.
+  configure(c, t, snow) {
+    const k = c.kit ||= {};
     k.t = t;
     k.power = (1 + [0, .1, .2, .34][t.eng]) * (1 + [0, .12, .25][t.tur]) * (1 + t.exh * .015);
     k.top = 1 + (k.power - 1) * TOP_GAIN;
     k.brake = [1, 1.12, 1.25, 1.4][t.brk];
     k.roll = [1, .7, .5][t.sus];
-    k.low = SUS_LOW[look.sus] + lookLow(look);
-    this.grip(c); apply(c, this.G);
+    k.low = SUS_LOW[t.sus] + lookLow(t);
+    this.grip(c, snow); apply(c, c.G || this.G);
+    return k;
+  }
+  fit(c) {
+    const G = this.G;
+    if (!c?.v || c.net || !(c.mine || c === G.homeCar || c === G.player.car)) return;
+    const t = this.of(c.id), look = this.pv?.id === c.id ? { ...t, ...this.pv.patch } : t;
+    const k = this.configure(c, look);
+    if (G.player.car === c && !this.pv) G.eng?.mod?.(this.mod(c, 1));
     if (c.v.real) {
       c.painted = look.col;
-      applyParts(c.v, c.id, look, c.dmg || 0);
+      this.applyLook(c, look);
     } else if ((c.painted || '') !== (look.col || '')) {
       c.painted = look.col;
       this.repaint(c, look.col);
@@ -242,9 +250,12 @@ export class Tune {
   }
   applyLook(c, look) {
     if (!c?.v) return;
-    if (c.v.real) applyParts(c.v, c.id, look, c.dmg || 0);
+    if (c.v.real) {
+      applyParts(c.v, c.id, look, c.dmg || 0);
+      if (c.kit?.su) for (const w of c.v.real.wheels) w.g.position.y = w.h.c.y + c.kit.low;
+    }
   }
-  grip(c) { const t = c.kit?.t; if (!t) return; const w = SZ.sno.value, d = [1, .97, 1.1, 1.2][t.tyr], s = [1, 1.3, .94, .8][t.tyr]; c.kit.grip = (d + (s - d) * w) * [1, 1.02, 1.06][t.sus]; }
+  grip(c, snow = SZ.sno.value) { const t = c.kit?.t; if (!t) return; const w = snow, d = [1, .97, 1.1, 1.2][t.tyr], s = [1, 1.3, .94, .8][t.tyr]; c.kit.grip = (d + (s - d) * w) * [1, 1.02, 1.06][t.sus]; }
   repaint(c, col) { const G = this.G, old = c.v, v = createVehicle(c.id, { color: col || undefined, seed: 7 }), kids = [G.me.group, c.driver?.group].filter(g => g && g.parent === old.group); G.scene.remove(old.group); for (const g of kids) v.group.add(g); underglow(old, c.spec, ''); c.v = v; v.solo = 1; v.setDamage(c.dmg); G.scene.add(v.group); c.lk = null; c.lit = undefined; c._sy = null; c.sync?.(0); old.dispose(); }
   note(c) {
     const t = c.kit?.t, mapped = EXHAUST_MAP[c.id];
@@ -253,16 +264,17 @@ export class Tune {
   }
   mod(c, own = 0) {
     const t = c.kit?.t || NEW(), heavy = c.id === 'truck' || c.id === 'plow', bus = c.id === 'bus' || c.id === 'citybus';
+    const mode = c.kit?.su?.mode, valve = mode?.valve ?? 1, bur = c.kit?.burble;
     return {
       // With low-end boost (+7.8 dB) + mid bark + saturation, loud=1.18 hits ~2.6-2.9x measured RMS vs stock.
-      loud: [1, 1.06, 1.12, 1.18][t.exh] * (c.id === 'police' ? 1.12 : 1),
-      pops: [.45, 1.0, 2.2, 3.6][t.exh],
+      loud: [1, 1.06, 1.12, 1.18][t.exh] * valve * (c.id === 'police' ? 1.12 : 1),
+      pops: [0, 1.0, 2.2, 3.6][bur ?? t.exh] * valve,
       sat: [0, .06, .14, .24][t.exh],
       stage: t.exh,
       burble: c.kit?.burble,
       turbo: Math.max([0, .75, 1.35][t.tur], heavy ? .75 : bus ? .35 : 0),
       airbrake: heavy || bus ? 1 : 0,
-      firm: c.id === 'police' ? 1 : 0,
+      firm: c.id === 'police' || valve > 1 ? 1 : 0,
       own: own ? 1 : 0,
     };
   }
@@ -331,7 +343,7 @@ export class Tune {
   // Revs the car that is really here, from where it stands. Each tap plays a different pattern, never the same twice in a row.
   async rev(id, show) {
     const G = this.G, car = this.bay.on ? this.bay.car : this.ride(), here = show || (car?.id === id ? car : null); if (!here) return G.hud.note(X('ગાડી અહીં નથી. પહેલાં ગાડી પાસે જા અથવા ગેરેજમાંથી બોલાવ.', 'That car is not here. Walk up to it, or call it from Garage.'), 'warn');
-    this.rv?.(); let done = 0; const run = this.rv = () => { done = 1; }; await G.audio.unlock?.(); if (done) return; const c = { id, spec: VEHICLES[id], kit: { t: this.pv?.id === id ? { ...this.of(id), ...this.pv.patch } : this.of(id) } }, e = G.audio.engine(this.note(c)), m = this.mod(c, 1), P = show || car; e.mod?.(m); e.onPop = p => car && P === car && this.flame(car, p);
+    this.rv?.(); let done = 0; const run = this.rv = () => { done = 1; }; await G.audio.unlock?.(); if (done) return; const c = { id, spec: VEHICLES[id], kit: { t: this.pv?.id === id ? { ...this.of(id), ...this.pv.patch } : this.of(id) } }, e = G.audio.engine(this.note(c)), m = this.mod(car?.id === id ? car : c, 1), P = show || car; e.mod?.(m); e.onPop = p => car && P === car && this.flame(car, p);
     const k = this.pat = ((this.pat ?? Math.floor(Math.random() * REV.length)) + 1 + Math.floor(Math.random() * (REV.length - 1))) % REV.length, R = REV[k], q = .92 + Math.random() * .16; let r = .03, last = performance.now(); const t0 = last, end = R.at(-1)[0] * q + .9;
     const T = setInterval(() => { const now = performance.now(), t = (now - t0) / 1000, dt = Math.min(.1, (now - last) / 1000); last = now; let a = R[0]; for (const s of R) if (t >= s[0] * q) a = s; const up = a[1] > r; r += (a[1] - r) * (1 - Math.exp(-dt * (up ? 5.2 + this.hp(id) / 220 : 2.6))); const cut = r > .95 && a[1] > .97 && Math.sin(now / 28) > 0; e.set({ rpm0to1: cut ? r - .05 : r, throttle: cut ? 0 : a[2], cut, neutral: 1, x: P.x, z: P.z }); if (t > end || done) { clearInterval(T); e.stop(); if (this.rv === run) this.rv = null; } }, 33);
   }

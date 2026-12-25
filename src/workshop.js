@@ -13,7 +13,7 @@ import { money } from './life.js';
 import { clamp } from './actors.js';
 import { bench } from './setup.js';
 import { PARTS, GLOWS, ALL_PAINTS, BODY_KEYS, soundLabel, tuner } from './tune.js';
-import { BODY_CATS, FINISHES, STRIPES, RIMS, RIM_COLS, CAL_COLS, TINTS, HEAD_COLS, RIDE_STEPS, SPACERS, RIM_SVG, SUS_LOW, cleanPlate, cleanHex } from './parts.js';
+import { BODY_CATS, FINISHES, STRIPES, RIMS, RIM_COLS, CAL_COLS, TINTS, HEAD_COLS, RIDE_STEPS, SPACERS, RIM_SVG, cleanPlate, cleanHex } from './parts.js';
 import './workshop.css';
 
 const I = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -119,8 +119,7 @@ export class Workshop {
     }
     t.needsUpdate = true; this.padFor = c.v.real?.wheels;
   }
-  // what the bench takes off the ride height moves the wheels too: the floor goes with them
-  floorLow() { const t = this.rec(); return this.car.v.real ? (this.car.kit?.low || 0) - (RIDE_STEPS[t.ride || 0]?.drop || 0) - SUS_LOW[t.sus] : this.car.kit?.low || 0; }
+  floorLow() { return this.car.v.real ? 0 : this.car.kit?.low || 0; }
 
   // ---------- the camera
   wire() {

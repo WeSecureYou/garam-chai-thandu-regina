@@ -23,22 +23,22 @@ export class Car {
   dropDriver() { if (!this.driver) return; this.v.group.remove(this.driver.group); this.G.giveChar(this.driver); this.driver = null; }
   // Realistic-but-forgiving road model: power curve with a grip-limited launch, brakes that ease over the last
   // metre, grip-limited cornering with a speed-limited steering lock, slide on handbrake or (sports cars) excess
-  // throttle, and tuning clamps so extra power mostly shows above ~80 km/h and never blows past the tyres.
+  // throttle. Engine power is independent of the traction limit, including on modified cars.
   drive(dt, th, st, hb, boost = 1) {
     if (!(dt > 0)) return;
     const s = this.spec, G = this.G, surf = G.surface(this.x, this.z), kit = this.kit, sk = surf.k || '', g0 = 9.81;
     const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), l0 = this.vx * cs - this.vz * sn;
     let f = this.vx * sn + this.vz * cs; const v = Math.abs(f);
-    // tuning clamps: boost/upgrades add power only (at most +8 % top, boost itself at most +3 %), grip and brakes are compressed
-    // the owner's own speed dial is meant to break the rules, so it stays outside the clamps
-    const own = this === G.player?.car ? G.dial?.car || 1 : 1, b = Math.max(1, boost / own), pm = clamp((kit?.power || 1) * b, 1, 1.2);
-    let tm = Math.min(1.08, clamp(kit?.top || 1, 1, 1.08) * (1 + Math.min(.03, (b - 1) * .1)));
-    // a tuning-bench setup (src/setup.js, only on the player's own cars): multipliers for this step, null for everyone else
-    const su = kit?.su, L = su ? su.live(this, dt, th, st, hb, v, surf, kit) : null; this.L = L; if (L) { th = L.throttle; tm = Math.min(1.08, tm * su.top); }
+    const own = this === G.player?.car ? G.dial?.car || 1 : 1, b = Math.max(1, boost / own);
+    const su = kit?.su, mode = su?.mode;
+    const pm = clamp((kit?.power || 1) * b, .6, 2.4);
+    const tm = (kit?.top || 1) * (1 + Math.min(.03, (b - 1) * .1));
+    const L = this.L = su ? su.live(this, dt, th, st, hb, v, surf, kit) : null;
+    if (L && f >= -.4) th = L.throttle;
     // trouble from the server owner (src/trouble.js): a dead engine or empty tank only rolls and brakes; a flat pulls and crawls
     const ail = this.mode === 'player' && G.life?.s.ail?.car === this.id ? G.life.s.ail : null;
     if (ail) { if ((ail.broke || ail.dry) && (th > 0 && f > -.3 || th < 0 && f < .3)) th = 0; if (ail.flat && v > .5) { st = clamp(st + .3, -1, 1); if (v > 8) { if (th * f > 0) th = 0; const k = Math.exp(-dt * .6); this.vx *= k; this.vz *= k; } } }
-    const kg = kit?.grip || 1, cg = kg > 1 ? 1 + (kg - 1) * .4 : kg, kb = Math.min(1.12, kit?.brake || 1), rk = clamp(kit?.roll || 1, .5, 1.2);
+    const cg = kit?.grip || 1, kb = kit?.brake || 1, rk = clamp(kit?.roll || 1, .35, 1.4);
     const snowy = kit?.t?.tyr === 1 && (sk === 'snow' || sk === 'ice') ? 1 : 0; // winter compound really bites here
     const top = Math.max(4, s.topSpeed * surf.speed * tm * own), pw = (s.pw ?? s.accel * 9) * own * own, tl = s.tl ?? .85, brk = s.brk ?? .95;
     // grip on offer (dry road, stock = s.grip in g); surface, weather and tyres scale it
@@ -49,12 +49,12 @@ export class Car {
     const aid = 1 + (s.twoWheeler ? .3 : wb > 3.5 ? .25 : .7) * clamp((v - 11) / 24, 0, 1);
     const sf = s.sf ?? 1, lock = Math.min(wb > 3.5 ? .68 : .62, Math.atan(wb * hold * aid * sf / Math.max(4, v * v))), want = clamp(st, -1, 1) * lock;
     const quick = Math.abs(want) < Math.abs(this.steer) || want * this.steer < 0;
-    this.steer += (want - this.steer) * (1 - Math.exp(-dt * (quick ? 13 : 10 / (1 + v * v / 2600))));
+    this.steer += (want - this.steer) * (1 - Math.exp(-dt * (quick ? 13 : 10 * (L?.steering || 1) / (1 + v * v / 2600))));
     // throttle power fades as it nears top speed; launch is capped by what the tyres can put down
     let a = 0, driveA = 0, brakeOn = false; const f0 = f;
     if (th > 0) {
       if (f < -.4) { a = hold * .95; brakeOn = true; }
-      else { const q = Math.min(1, v / top); driveA = pw * pm * (L ? L.p : 1) * th / Math.max(v, 2.5) * Math.max(0, 1 - q * q * q * q); a = Math.min(aT, driveA); }
+      else { const q = Math.min(1, v / top); driveA = pw * pm * (L ? L.p : 1) * th / Math.max(v, 2.5) * Math.max(0, 1 - q * q * q * q); a = Math.min(aT * (L ? Math.sqrt(th) : 1), driveA); }
     } else if (th < 0) {
       if (f > 0) {
         brakeOn = true; this.revT = f > 1.2 ? .07 : 0;
@@ -74,7 +74,7 @@ export class Car {
     if (sport && th > 0 && f > 1) {
       const env = clamp((1 - surf.grip) / .28 + rain * .8 * (surf.grip > .95 ? 1 : 0) + surf.drag * 1.2, 0, 1);
       over = clamp((driveA / Math.max(aT, .01) - .3) / .5, 0, 1) * clamp((Math.abs(this.steer) / lock - .15) / .5, 0, 1) * (.3 + .7 * env) * (sport === 1 ? 1 : .72);
-      if (L) over = clamp(over * (1 + L.bal * 1.2), 0, 1);
+      if (L) over = clamp(over * mode.slip * (1 + L.bal * 1.2), 0, 1);
     }
     if (!s.twoWheeler && this.skidding(dt, th, st, hb, { v, hold, aT, driveA, sport, wb, top })) return;
     const slide = clamp(Math.max(hbK, over), 0, 1);
@@ -119,7 +119,7 @@ export class Car {
     // setup: balance shifts grip between the axles, a locked diff holds a slide on power and steadies the car off it
     const L = this.L, kf = L ? 1 + .05 * L.bal : 1, kr = L ? 1 - .14 * L.bal : 1, rear = L?.rear ?? D.rear, hold_ = L ? 1 + .12 * L.lock : 1, damp = L && th <= 0 ? .35 + .5 * Math.max(0, L.lift) : .35;
     // the faster it goes the smaller the angle a driver can hold: big and lazy at town speed, a few degrees on the highway
-    const go = th > .1 || hb, V = Math.max(4, V0), room = D.max * hold_ * clamp(1.12 - (V - 9) / 44, .3, 1.05) * (.72 + .28 * clamp(mu / 9, .6, 1.2)), aim = go && th > -.2 ? st * room : 0, grab = hb ? clamp(1.1 - V / 75, .55, 1) : 0;
+    const go = th > .1 || hb, V = Math.max(4, V0), room = D.max * hold_ * (L ? .82 + .22 * this.kit.su.mode.slip : 1) * clamp(1.12 - (V - 9) / 44, .3, 1.05) * (.72 + .28 * clamp(mu / 9, .6, 1.2)), aim = go && th > -.2 ? st * room : 0, grab = hb ? clamp(1.1 - V / 75, .55, 1) : 0;
     for (let i = 0; i < n; i++) {
       const ds = -Math.atan2(l, Math.max(f, .5)), nr = clamp(D.nose < 1 ? (a / wb) + ax * D.h / (g * wb) : .5, .22, .78), nf = 1 - nr, Nr = mu * nr * kr, Nf = mu * nf * kf; // weight moves back on the gas and forward off it
       // hands: the wheel follows the slide by itself (opposite lock), then works towards the angle asked for

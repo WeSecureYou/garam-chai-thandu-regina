@@ -9,18 +9,35 @@ import { esc } from './hud.js';
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 const HEX_RE = /^#[0-9a-f]{6}$/i;
 
-// Brand-specific drive mode names (index = car.dm 0 | 1 | 2)
-export function driveModeNames(carId, kind) {
-  if (kind === 'lambo' || carId === 'huracan') return ['Strada', 'Sport', 'Corsa'];
-  if (kind === 'audi' || carId === 'rs6') return ['Comfort', 'Dynamic', 'RS'];
-  if (kind === 'porsche' || carId === 'p911') return ['Normal', 'Sport', 'Sport+'];
-  if (kind === 'nissan') return ['Normal', 'R-Mode', 'Track'];
-  if (kind === 'chevy') return ['Tour', 'Sport', 'Track'];
-  if (kind === 'rolls' || carId === 'ghost') return ['Grace', 'Whisper', 'Bold'];
-  if (kind === 'bmwm' || kind === 'bmw' || /^m[345]|x5m/.test(carId || '')) return ['Comfort', 'Sport', 'Sport+'];
-  if (kind === 'amg' || carId === 'gt63' || carId === 'g63') return ['Comfort', 'Sport', 'Sport+'];
-  return ['Eco', 'Normal', 'Sport'];
-}
+// These calibrations change response, available torque, the automatic and chassis together.
+// Position zero remains the original road setting in older saves.
+const profile = (power, pedal, lag, up, shift, steering, grip, slip, roll, valve, pop, drop) =>
+  ({ power, pedal, lag, up, shift, steering, grip, slip, roll, valve, pop, drop });
+const eco = profile(.76, 1.7, .25, .72, 1.5, .82, .95, .16, 1.12, .64, 0, 0);
+const road = profile(1, 1.15, .11, .89, 1, 1, 1, .52, 1, .82, 1, 0);
+const sport = profile(1.045, .83, .056, .955, .72, 1.21, 1.044, .86, .82, 1.05, 2, .012);
+const plus = profile(1.07, .68, .035, .98, .56, 1.33, 1.065, 1.09, .72, 1.14, 2, .018);
+const track = profile(1.1, .57, .02, .995, .4, 1.48, 1.088, 1.36, .62, 1.22, 3, .024);
+const standard = profile(1, 1, .075, .96, 1, 1, 1, 1, 1, 1, 1, 0);
+const modes = (names, ...maps) => ({ names: names ? names.split('/'): [], maps });
+const bm = modes('Efficient/Sport/Sport Plus', eco, sport, plus);
+const lambo = modes('Strada/Sport/Corsa', road, sport, track);
+const none = modes('', standard);
+const programs = {
+  sedan: modes('Normal/Econ/Sport', road, eco, sport), suv: modes('Normal/Eco/Sport', road, eco, sport),
+  pickup: modes('Normal/Eco/Sport', road, eco, sport),
+  m2c: bm, m3c: bm, m4c: bm, m5: bm, x5m: bm,
+  gt63: modes('Comfort/Sport/Sport+/Race', road, sport, plus, track),
+  g63: modes('Comfort/Sport/Sport+', road, sport, plus),
+  rs6: modes('Comfort/Dynamic/RS 1/RS 2', road, sport, plus, track),
+  r8: modes('Comfort/Dynamic/Performance', road, sport, track),
+  p911: modes('Normal/Sport/Sport+', road, sport, track),
+  gtr: modes('Normal/R/Save', road, track, eco), huracan: lambo, urus: lambo,
+  c7: modes('Tour/Sport/Track/Eco', road, sport, track, eco),
+};
+export const driveModeNames = id => (programs[id] || none).names;
+export const driveIndex = (id, dm) => Number.isInteger(dm) && driveModeNames(id)[dm] ? dm : 0;
+export const driveProfile = (id, dm) => (programs[id] || none).maps[driveIndex(id, dm)];
 
 export function resolveAmbient(amb, carId) {
   if (Array.isArray(amb) && amb.length >= 2 && HEX_RE.test(amb[0]) && HEX_RE.test(amb[1])) {
@@ -42,8 +59,7 @@ export function carCfg(G, car) {
     : (Number.isInteger(tune.amb) && tune.amb >= 0 && tune.amb < AMBIENT_PRESETS.length ? tune.amb : defAmb);
   const ambb = typeof tune.ambb === 'number' ? clamp(tune.ambb, 0, 1.5) : 1;
   const ambm = tune.ambm === 'breathe' || tune.ambm === 'music' ? tune.ambm : 'solid';
-  const dm = Number.isInteger(car?.dm) ? clamp(car.dm, 0, 2)
-    : Number.isInteger(tune.dm) ? clamp(tune.dm, 0, 2) : 0;
+  const dm = driveIndex(id, tune.dm);
   const hud = typeof tune.hud === 'boolean' ? tune.hud : true;
   const dome = !!car?._dome;
   const seatH = Number.isInteger(tune.seatH) ? clamp(tune.seatH, 0, 3) : 0;
@@ -63,7 +79,7 @@ export function saveCarCfg(G, car, patch) {
       if (k in patch) cur[k] = patch[k];
     }
   }
-  if ('dm' in patch) car.dm = clamp(patch.dm | 0, 0, 2);
+  if ('dm' in patch) { car.dm = driveIndex(id, patch.dm); G.tune.fit(car); }
   if ('dome' in patch) car._dome = !!patch.dome;
   if ('lock' in patch) car._lock = !!patch.lock;
   if ('haz' in patch) {
@@ -238,8 +254,8 @@ export class WindscreenHUD {
     if (this._last.indR !== indR) { this._last.indR = indR; this._sigR.classList.toggle('on', indR); }
 
     const names = driveModeNames(st.id, kind);
-    const dmTxt = names[dm] || names[0];
-    if (this._last.dmTxt !== dmTxt) { this._last.dmTxt = dmTxt; this._dm.textContent = dmTxt.toUpperCase(); }
+    const dmTxt = names[dm] || '';
+    if (this._last.dmTxt !== dmTxt) { this._last.dmTxt = dmTxt; this._dm.textContent = dmTxt; }
   }
 }
 
