@@ -6,10 +6,10 @@ Baseline to beat: shots/studio/c2 (commit 3bfaaad).
 ## Running
 | Thread | Task | Branch | Deadline |
 |---|---|---|---|
-| 84b5ba21-8db0-4eb6-8eea-6827debdacfe | facades MERGED 01:23; winter clothes MERGED 02:22; now hosting v2 as a separate project with its own database (user, 02:42). Next: street-level density | t3/night-v2 | 03:30 |
-| mcp:c81531e7-8499-4e2d-b520-db31b7df24cd | ground, trees MERGED 01:38; tall buildings MERGED 02:36; now admin panel "Trouble" actions (user, 02:42) | t3/night-admin | 03:30 |
-| mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | light, golden, night MERGED; now smooth frames while driving | t3/night-speed (now: cheaper ground shader) | 03:50 |
-| mcp:4bffd4fa-ebd2-4910-aec0-58ccac9f2c58 | street life MERGED 01:52; shader freeze MERGED 02:35 (being re-tested); now vehicles | t3/night-vehicles | 03:20 |
+| mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | cheaper ground shader, then vertex size and an MSAA comparison | t3/night-speed | 03:50 |
+| mcp:c81531e7-8499-4e2d-b520-db31b7df24cd | flat roofs, plain walls, houses (admin Trouble MERGED 03:03) | t3/night-roofs | 04:10 |
+| mcp:4bffd4fa-ebd2-4910-aec0-58ccac9f2c58 | idle: cars MERGED 03:04 | | |
+| 84b5ba21-8db0-4eb6-8eea-6827debdacfe | idle: v2 project is up at garam-chai-v2.vercel.app, script MERGED 03:04 | | |
 
 Merge order: ground, facades, street life, light last (it tunes over the rest). Look at pictures at each merge.
 
@@ -52,3 +52,6 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - 02:50 combined build 4329906 verified. Speed, 3 drives / 6 passes: worst frame 30-40 ms, 0 over 50 ms, 1 shader in one pass (26 ms). Before the freeze fix 69-96. Still less even than the old build and the target: p95 19-27 ms, p99 23-35, sharpness scale 0.67-0.79. Full capture c4: all 15 shots in budget (max 3.98 M tris, 859 calls), one flag: `house` flatter than c2 (car bonnet fills the view).
 - c4 to fix: parked red pickup on the hero's start spot (down, night, snow, bluehour), `house` bonnet: both sent to vehicles, deadline 03:20. Load time still to be measured again before v2.
 - 02:59 week 84, session 68. night-speed report: diagnosis only, no gain, no game code changed. Driving is GPU-bound; ground shader is over half the scene (hidden: about 23 -> 9.5 ms, bench noise +-4), 2x MSAA 8-10 ms, post 3-5. This corrects the 01:37 note "ground shader costs no measurable frame time". Next for the same thread: cheaper ground shader, 03:50; MSAA stays on until pictures prove an alternative.
+- 03:04 week 85, session 71: from here at most 2 implementors. Merged admin Trouble (read the server code: owner only, names from a fixed list, numbers clamped, undo), cars (clear win, start spot free) and the v2 script. Building b-w3; load time, 2 drives and capture c5 running before v2 is redeployed.
+- v2: redeploy with `sh studio/v2/deploy.sh` from the repo on graphics-studio (it ships the committed HEAD). Its database got a one-time copy of accounts and saves so usual logins work: tell the owner. Voice and talk under /v2 use the live functions and their free limits.
+- Missing file, there before tonight: models/cars/skins/f1.webp and f1_n.webp (the racer seen from far away).
