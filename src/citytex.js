@@ -183,16 +183,23 @@ const LAYERS = [
     }
     box(m, 'rgb(0,118,255)', 0, 0, S, S); speck(c, 320, '#6b4a30', .24, 9);
   }),
-  // 6: stone civic building
+  // 6: stone civic building (real-scale ashlar courses: ~12 per floor, ~35 cm high)
   layer((c, h, m) => {
     box(c, '#ddd4c0', 0, 0, S, S);
-    for (let y = 0, r = 0; y < S; y += 32, r++) for (let x = -64; x < S; x += 64) {
-      const o = r % 2 ? 32 : 0, k = R();
-      c.fillStyle = `rgba(${150 + k * 60},${138 + k * 55},${115 + k * 50},.28)`; c.fillRect(x + o, y, 63, 31);
-      box(c, 'rgba(65,55,42,.38)', x + o, y, 64, 1.8); box(c, 'rgba(65,55,42,.38)', x + o, y, 1.8, 32);
-      box(h, '#404040', x + o, y, 64, 2); box(h, '#404040', x + o, y, 2, 32);
+    const ch = C / 12, bw = C / 5;
+    for (let r = 0; r < 48; r++) {
+      const y = r * ch, o = (r % 2) * bw * .5;
+      for (let x = -bw; x < S + bw; x += bw) {
+        const k = R(), w = R();
+        c.fillStyle = `rgba(${155 + k * 55 + w * 14},${143 + k * 50 + w * 6},${120 + k * 46 - w * 10},.26)`;
+        c.fillRect(x + o, y, bw - .8, ch - .8);
+        box(c, 'rgba(65,55,42,.26)', x + o, y, bw, 1);
+        box(c, 'rgba(65,55,42,.24)', x + o, y, 1, ch);
+        box(h, '#5e5e5e', x + o, y, bw, 1);
+        box(h, '#5e5e5e', x + o, y, 1, ch);
+      }
     }
-    speck(c, 1600, '#9b8c70', .25, 4);
+    speck(c, 1200, '#9b8c70', .18, 3);
     each((x, y) => { pane(c, h, m, x + 38, y + 26, 52, 82, { frame: '#5b5344', bars: 1, lintel: true }); });
   }),
   // 7: snow
@@ -279,14 +286,21 @@ const LAYERS = [
       box(c, 'rgba(60,55,48,.4)', x + 126, y, 2, 50);
     });
   }),
-  // 14: Tyndall limestone, mottled, no windows
+  // 14: Tyndall limestone, real-scale ashlar courses, mottled, no windows
   layer((c, h) => {
-    box(c, '#efe7d6', 0, 0, S, S); speck(c, 3200, '#a4926f', .16, 6);
-    for (let y = 0, r = 0; y < S; y += 32, r++) for (let x = -64; x < S; x += 64) {
-      const o = r % 2 ? 32 : 0, k = R();
-      c.fillStyle = `rgba(${165 + k * 70},${150 + k * 65},${122 + k * 60},.25)`; c.fillRect(x + o, y, 63, 31);
-      box(c, 'rgba(85,72,52,.32)', x + o, y, 64, 1.8); box(c, 'rgba(85,72,52,.32)', x + o, y, 1.8, 32);
-      box(h, '#525252', x + o, y, 64, 2); box(h, '#525252', x + o, y, 2, 32);
+    box(c, '#efe7d6', 0, 0, S, S); speck(c, 2200, '#a4926f', .14, 4);
+    const ch = C / 12, bw = C / 5;
+    for (let r = 0; r < 48; r++) {
+      const y = r * ch, o = (r % 2) * bw * .5;
+      for (let x = -bw; x < S + bw; x += bw) {
+        const k = R(), w = R();
+        c.fillStyle = `rgba(${165 + k * 65 + w * 12},${150 + k * 60 + w * 4},${122 + k * 54 - w * 8},.24)`;
+        c.fillRect(x + o, y, bw - .8, ch - .8);
+        box(c, 'rgba(85,72,52,.24)', x + o, y, bw, 1);
+        box(c, 'rgba(85,72,52,.22)', x + o, y, 1, ch);
+        box(h, '#626262', x + o, y, bw, 1);
+        box(h, '#626262', x + o, y, 1, ch);
+      }
     }
   }),
   // 15: brick with round-headed windows and stone hoods
@@ -480,8 +494,8 @@ export function facadeMaterial(aniso, U) {
         diffuseColor.rgb*=tC.rgb; gSN=vec2(0.); gRoomEmis=vec3(0.);
         {
           int sc=-1; float ts=2.,am=1.,nm=1.; int li=int(lay); bool boards=li==0||li==17||li==19; gRough=0.;
-          if(li==1||li==15||li==20||li==22){sc=5;ts=1.25;} else if(boards){sc=12;ts=1.1;am=.8;nm=.8;} else if(li==18){sc=7;ts=1.7;} else if(li==21){sc=4;ts=2.2;} else if(li==5){sc=9;ts=1.7;nm=1.35;} else if(li==7){sc=0;ts=2.1;nm=1.7;}
-          else if(li==8){sc=8;ts=1.9;} if(bare){sc=pitched>.5?8:2;ts=pitched>.5?1.9:2.6;am=1.;nm=1.;} else if(li==9){sc=7;ts=1.8;am=.55;nm=.65;} else if(li==10){sc=7;ts=1.7;}
+          if(li==1||li==15||li==20||li==22){sc=5;ts=1.25;} else if(boards){sc=12;ts=1.1;am=.8;nm=.8;} else if(li==18){sc=7;ts=1.7;} else if(li==21){sc=4;ts=2.2;} else if(li==5){sc=9;ts=1.7;nm=1.35;} else if(li==7){sc=0;ts=2.6;am=.38;nm=.22;}
+          else if(li==8){sc=8;ts=1.9;} if(bare){sc=pitched>.5?8:2;ts=pitched>.5?1.9:2.6;am=1.;nm=1.;} else if(li==9){sc=7;ts=2.2;am=.32;nm=.26;} else if(li==10){sc=7;ts=1.7;}
           else if(li==2||li==3||li==13||li==6||li==14){sc=6;ts=2.7;nm=.95;}
           if(sc>=0){
             vec3 wn=normalize(vWn); float hz=max(1e-3,length(wn.xz)); vec2 tg=vec2(wn.z,-wn.x)/hz;
@@ -502,9 +516,45 @@ export function facadeMaterial(aniso, U) {
             if(abs(vNy)<.5&&tC.a>.5){
               vec2 wp2=vec2(dot(vWp.xz,tg),vWp.y);
               if(li==1||li==15||li==20){
+                // Real-scale brick courses (6.5 cm high x 21.5 cm long), slight per-brick colour shift & mortar relief
+                vec2 buv=wp2/vec2(.215,.065);
+                float brow=floor(buv.y);
+                buv.x+=mod(brow,2.)*.5;
+                vec2 bf=fract(buv), bid=floor(buv);
+                float bfw=max(fwidth(buv.x),fwidth(buv.y));
+                float bvis=1.-smoothstep(.28,.95,bfw);
+                if(bvis>.01){
+                  float bh1=h21(bid+vec2(3.1,7.7)), bh2=h21(bid*1.7+vec2(11.3,2.9));
+                  vec3 bTint=mix(vec3(1.06,.98,.92),vec3(.92,.98,1.03),bh2)*(.88+.22*bh1);
+                  float bmx=1.-smoothstep(.0,.055+bfw*.35,min(bf.x,1.-bf.x));
+                  float bmy=1.-smoothstep(.0,.12+bfw*.45,min(bf.y,1.-bf.y));
+                  float bm=max(bmx,bmy);
+                  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*bTint,bvis*.65);
+                  diffuseColor.rgb*=1.-bm*.20*bvis;
+                  gSN.y+=(smoothstep(.0,.14,bf.y)-smoothstep(.86,1.,bf.y)-.0)*-.18*bvis*(1.-bm);
+                }
                 // Rare repaired brick patch
                 vec2 pch=floor(wp2/vec2(2.6,1.4)); float ph=h21(pch*3.7+1.9);
                 if(ph>.93){ vec2 pf=fract(wp2/vec2(2.6,1.4)); float pm=step(.15,pf.x)*step(pf.x,.82)*step(.2,pf.y)*step(pf.y,.78); diffuseColor.rgb*=mix(1.,1.18,pm*(.55+.45*cn2(wp2*3.))); }
+              } else if(li==6||li==14){
+                // Real-scale ashlar stone courses (~35 cm high x 80 cm wide), per-block tone shift & mortar joints
+                vec2 suv=wp2/vec2(.80,.35);
+                float srow=floor(suv.y);
+                suv.x+=mod(srow,2.)*.5+.12*(h21(vec2(srow,4.3))-.5);
+                vec2 sf=fract(suv), sid=floor(suv);
+                float sfw=max(fwidth(suv.x),fwidth(suv.y));
+                float svis=1.-smoothstep(.25,.90,sfw);
+                if(svis>.01){
+                  float sh1=h21(sid+vec2(2.7,9.1)), sh2=h21(sid*1.3+vec2(5.9,1.3));
+                  vec3 sTint=mix(vec3(1.05,1.01,.94),vec3(.94,.97,1.02),sh2)*(.87+.24*sh1);
+                  float smx=1.-smoothstep(.0,.018+sfw*.4,min(sf.x,1.-sf.x));
+                  float smy=1.-smoothstep(.0,.040+sfw*.4,min(sf.y,1.-sf.y));
+                  float sm=max(smx,smy);
+                  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*sTint,svis*.78);
+                  diffuseColor.rgb*=1.-sm*.24*svis;
+                  gSN.y-=smy*.24*svis;
+                  gSN.x-=smx*.16*svis*(sf.x<.5?1.:-1.);
+                }
               } else if(li==21||li==3||li==13){
                 // Concrete board/panel form seams & tie-hole dots
                 vec2 cf=fract(wp2/vec2(2.4,1.2)); float cv=1.-smoothstep(.15,.65,fwidth(wp2.y/1.2));
@@ -538,8 +588,8 @@ export function facadeMaterial(aniso, U) {
               // runs of grime hang from the sill of each window, heaviest at its two ends
               float hw=li==1?.28:li==6?.23:li==15?.21:li==3?.37:.30; vec2 q=fract(vT.xy); float ex=abs(q.x-.5);
               float win=li==1||li==3||li==6||li==14||li==15?1.:0.;
-              float sillS=win*smoothstep(.0,.21,q.y)*(1.-smoothstep(.20,.23,q.y))*(1.-smoothstep(hw,hw+.06,ex))*(.6+.6*smoothstep(hw*.6,hw,ex))*smoothstep(.3,.75,cn2(vec2(p.x*ts*9.,vWp.y*.6)));
-              diffuseColor.rgb*=mix(1.,clamp(st,.52,1.16),.58*tC.a)*(1.-sillS*.3*tC.a);
+              float sillS=win*smoothstep(.0,.21,q.y)*(1.-smoothstep(.20,.23,q.y))*(1.-smoothstep(hw,hw+.06,ex))*(.6+.6*smoothstep(hw*.6,hw,ex))*smoothstep(.26,.72,cn2(vec2(p.x*ts*9.,vWp.y*.6)));
+              diffuseColor.rgb*=mix(1.,clamp(st,.52,1.16),.58*tC.a)*(1.-sillS*(li==6?.42:.34)*tC.a);
             }
           }
         }

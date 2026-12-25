@@ -23,7 +23,7 @@ export const keyOf = b => { if (b.name === 'Cornwall Centre ExpressPark' && b.x 
 export function buildLandmark(gb, b, o, ctx) {
   g = gb; ({ L, lin, SNOW, pip, hash, deck } = ctx);
   const key = keyOf(b); if (!key) return false;
-  T = { lime: L.lime ?? L.plain, arch: L.arch ?? L.brick, curtain: L.curtain ?? L.glass, plain: L.plain, snow: L.snow, glass: L.glass, blue: L.bluglass, metal: L.metal, clock: L.clock ?? L.plain };
+  T = { lime: L.lime ?? L.plain, arch: L.arch ?? L.brick, curtain: L.curtain ?? L.glass, plain: L.plain, snow: L.snow, glass: L.glass, blue: L.bluglass, metal: L.metal, clock: L.clock ?? L.plain, shop: L.shop ?? L.glass, slab: L.slab ?? L.plain };
   return BUILD[key](b, o) !== false;
 }
 
@@ -818,12 +818,58 @@ function sasktel(b) {
 
 function canadalife(b) {
   const P = pts(b.p), H = b.h + 4, terra = C('#dfd8c6'), trim = C('#eee8d8'), buff = C('#bda481'), dk = C('#3d4348'), green = C('#2d5a44');
+  const plinth = C('#6b655c'), band = C('#2b3330'), brass = C('#e8c98a'), vent = C('#2d3237'), pipe = C('#555b60'), soffit = C('#2f3538');
   const fronts = [facing(P, 1, 0), facing(P, 0, -1)].map(e => e.a[0] + ',' + e.a[1]);
   for (const e of edges(P)) {
     const front = fronts.includes(e.a[0] + ',' + e.a[1]);
     rect(e, 0, e.len, 0, H - 1, 0, front ? terra : buff, T.lime);
     if (e.len < 3) continue;
-    if (!front) { bays(e, 3.8, sc => { for (let y = 2; y < H - 4; y += 3.5) win(e, sc, 1.2, y, 1.9, trim); }, .4); continue; }
+    if (!front) {
+      // Street-level base: darker stone plinth, shop/lobby bays, recessed entrance canopy, sign band, piers, sconces & downpipe
+      if (e.len >= 5) {
+        slab(e, 0, e.len, 0, .74, 0, .14, plinth, T.slab, trim, T.plain);
+        slab(e, 0, e.len, .74, .82, 0, .18, trim, T.plain, SNOW, T.snow);
+        slab(e, 0, e.len, 4.18, 4.82, 0, .20, band, T.plain, trim, T.plain);
+        // Corner downpipe
+        if (e.len > 9) { const dp = e.P(.28, 0, .14); cyl(dp[0], dp[2], .055, .055, 0, H - 1.8, pipe, 6); }
+        const nBays = Math.max(1, Math.floor((e.len - .8) / 3.8));
+        const bw = (e.len - .8) / nBays;
+        const entIdx = nBays >= 2 ? Math.floor(nBays / 2) : 0;
+        for (let bi = 0; bi < nBays; bi++) {
+          const s0 = .4 + bi * bw, s1 = s0 + bw, sc = (s0 + s1) * .5;
+          if (bi === entIdx) {
+            const ew = Math.min(3.0, bw - .75);
+            const p0 = e.P(sc - ew * .5, 0, .06), p1 = e.P(sc + ew * .5, 0, .06);
+            g.wall(p0[0], p0[2], p1[0], p1[2], .04, 3.65, [1, 1, 1], T.shop, Math.max(2.6, ew), 3.6, bi + 2, 1, 1);
+            // Recessed entrance canopy with soffit, warm light strip & support posts
+            slab(e, sc - ew * .55, sc + ew * .55, 3.65, 3.92, 0, 1.85, green, T.plain, SNOW, T.snow);
+            slab(e, sc - ew * .5, sc + ew * .5, 3.58, 3.65, .08, 1.72, soffit, T.plain, soffit, T.plain);
+            slab(e, sc - ew * .32, sc + ew * .32, 3.54, 3.59, .78, .92, brass, T.plain, brass, T.plain);
+            for (const sd of [-1, 1]) slab(e, sc + sd * (ew * .46) - .07, sc + sd * (ew * .46) + .07, 0, 3.65, 1.56, 1.70, dk, T.plain, dk, T.plain);
+          } else {
+            const pad = .38, wWin = bw - pad * 2;
+            const p0 = e.P(s0 + pad, 0, .055), p1 = e.P(s1 - pad, 0, .055);
+            if (wWin > 1.3) {
+              g.wall(p0[0], p0[2], p1[0], p1[2], .82, 4.14, [1, 1, 1], T.shop, Math.max(2.6, wWin), 3.3, bi * 3 + 1, 3, 1);
+              slab(e, s0 + pad, s1 - pad, 3.45, 3.52, .05, .10, dk, T.plain, dk, T.plain);
+            } else {
+              // Service door + vent on narrow bay
+              slab(e, sc - .55, sc + .55, 0, 2.25, 0, .12, dk, T.plain, dk, T.plain);
+              slab(e, sc - .4, sc + .4, 2.6, 3.25, 0, .10, vent, T.plain, vent, T.plain);
+            }
+          }
+          // Stone pier separating bays + warm wall lamp
+          slab(e, s0 - .22, s0 + .22, .74, 4.82, 0, .20, trim, T.plain, trim, T.plain);
+          if (bi % 2 === 0 || nBays <= 3) {
+            slab(e, s0 - .08, s0 + .08, 2.28, 2.56, .16, .30, dk, T.plain, dk, T.plain);
+            slab(e, s0 - .05, s0 + .05, 2.32, 2.50, .26, .34, brass, T.plain, brass, T.plain);
+          }
+        }
+        slab(e, e.len - .52, e.len, .74, 4.82, 0, .20, trim, T.plain, trim, T.plain);
+      }
+      bays(e, 3.8, sc => { for (let y = 6.4; y < H - 4; y += 3.5) win(e, sc, 1.3, y, 2.0, trim); }, .4);
+      continue;
+    }
     bays(e, 3.6, (sc, w) => {
       archWin(e, sc, 2.4, .2, 3.2, trim, .05, 7); slab(e, sc - 1.35, sc + 1.35, 3.0, 3.3, .1, 1.1, green, T.plain, green, T.plain);
       win(e, sc, 1.9, 6.2, 2, trim);
