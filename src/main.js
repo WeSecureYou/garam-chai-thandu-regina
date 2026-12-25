@@ -9,6 +9,7 @@ import { glass } from './carmodels.js';
 import './game.css';
 import './ios.css';
 import './mobile.css';
+import './ui.css';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';

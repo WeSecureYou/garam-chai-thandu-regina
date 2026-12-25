@@ -1,0 +1,36 @@
+/* The game's one design system: tokens and base pieces. Rules and reasons: studio/UI.md. Every screen takes colour, type, space and motion from here. */
+@font-face{font-family:"Anek";font-weight:100 800;font-stretch:75% 125%;font-display:swap;src:url("@fontsource-variable/anek-latin/files/anek-latin-latin-wdth-normal.woff2") format("woff2-variations")}
+@font-face{font-family:"Anek";font-weight:100 800;font-display:swap;src:url("@fontsource-variable/anek-gujarati/files/anek-gujarati-gujarati-wght-normal.woff2") format("woff2-variations");unicode-range:U+0951-0952,U+0964-0965,U+0A80-0AFF,U+200C-200D,U+20B9,U+25CC,U+A830-A839}
+:root{
+  /* ground: cold graphite, never pure black, never navy */
+  --g0:#0a0c0d;--g1:#121516;--g2:#1b1f21;--g3:#282e30;
+  /* smoked glass over the live picture (one layer only, never glass on glass) */
+  --smoke:rgba(12,14,15,.66);--smoke-2:rgba(12,14,15,.86);--veil:rgba(236,243,244,.08);--veil-2:rgba(236,243,244,.15);
+  /* text: breath on a cold morning */
+  --t0:#f1f5f5;--t1:#b4bebf;--t2:#7f8a8c;--on-light:#0d1011;
+  /* one signal colour: a road flare on snow. Only for the main action, you, and your route */
+  --flare:#ff5a26;--flare-hi:#ff7a4d;--on-flare:#160500;
+  /* states, always together with an icon or a word */
+  --good:#6fdc9c;--warn:#ffc94a;--bad:#ff3b4e;--cold:#9fd6e8;
+  --f:"Anek","Hind Vadodara",system-ui,sans-serif;
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:36px;--s7:56px;
+  --r1:3px;--r2:6px;--r3:12px;
+  --fast:110ms;--mid:190ms;--slow:420ms;--out:cubic-bezier(.2,.8,.2,1);--snap:cubic-bezier(.3,1.4,.5,1);
+  /* old names, so screens not redone yet already sit on the new ground */
+  --ink:var(--g0);--panel:var(--g1);--lift:var(--g2);--line:var(--veil);--cream:var(--t0);--mut:var(--t1);--saf:var(--flare);--rani:var(--bad);--ice:var(--cold);--leaf:var(--good);--glass:var(--smoke);--ui:var(--f);--dis:var(--f)
+}
+/* type: width does the work. Wide and heavy for titles, narrow for figures, normal for reading */
+.u-xl{font:800 clamp(44px,7.4vw,112px)/.86 var(--f);font-stretch:78%;letter-spacing:-.02em;text-wrap:balance}
+.u-lg{font:750 clamp(26px,3.2vw,44px)/.95 var(--f);font-stretch:84%;letter-spacing:-.012em}
+.u-md{font:650 20px/1.15 var(--f);font-stretch:94%}
+.u-tx{font:450 16px/1.45 var(--f)}
+.u-sm{font:500 13.5px/1.35 var(--f);color:var(--t1)}
+.u-num{font-family:var(--f);font-stretch:76%;font-weight:700;font-variant-numeric:tabular-nums lining-nums;letter-spacing:-.01em}
+/* buttons: the main action is flare, everything else is quiet; chosen things turn light */
+.u-btn{font:650 17px/1 var(--f);min-height:46px;padding:0 20px;border-radius:var(--r1);color:var(--t0);background:var(--veil);transition:background-color var(--fast),color var(--fast),transform var(--fast)}
+.u-btn:hover{background:var(--veil-2)}.u-btn:active{transform:scale(.975)}
+.u-btn.main{background:var(--flare);color:var(--on-flare)}.u-btn.main:hover{background:var(--flare-hi)}
+.u-btn[aria-pressed=true],.u-btn[aria-selected=true],.u-btn.on{background:var(--t0);color:var(--on-light)}
+.u-btn:focus-visible{outline:2px solid var(--t0);outline-offset:3px}
+.u-btn:disabled{opacity:.4}
+@media (prefers-reduced-motion:reduce){:root{--fast:0ms;--mid:0ms;--slow:0ms}}
