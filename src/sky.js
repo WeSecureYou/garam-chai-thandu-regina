@@ -480,7 +480,7 @@ export class Sky {
       if (dt > 0) { // how fast the camera moves: rain streaks lean into it, and a jump (a new place, a new view) does not count
         W.copy(cam.position).sub(this.camO ||= cam.position.clone()).divideScalar(Math.max(dt, 1 / 120)); this.camO.copy(cam.position); W.y = 0; const v = W.length(); if (!(v < 75)) W.setScalar(0); if (!Number.isFinite(this.camO.x)) this.camO = null; this.ru.uV.value.lerp(W, 1 - Math.exp(-dt * 9)); }
       this.su.uO.value.copy(cam.position); this.ru.uO.value.copy(cam.position);
-      this.su.uPx.value = this.r.domElement.height / Math.tan(cam.fov * Math.PI / 360) * .5;
+      this.su.uPx.value = (this.r.inner || this.r.domElement.height) / Math.tan(cam.fov * Math.PI / 360) * .5;
       const px = this.su.uPx.value; this.ru.uPx1.value = 1 / px;
       this.du.uO.value.copy(cam.position); this.du.uPx.value = px;
       this.bu.uO.value.copy(focus); this.bu.uPx.value = px;

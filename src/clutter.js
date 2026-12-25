@@ -1129,7 +1129,7 @@ export class Clutter {
     const nAnc = this.sAnchors.length;
     this.steam.visible = nAnc > 0 && this.G.sky.temp < 0;
     if (this.steam.visible) {
-      this.sUni.uPx.value = this.G.r.domElement.height * .75;
+      this.sUni.uPx.value = this.G.r.inner * .75;
       this.sUni.uCol.value.set('#dce5f0').multiplyScalar(.32 + day * .68);
       for (let i = 0; i < this.sCount; i++) {
         const m = this.sMeta[i];
