@@ -1,0 +1,159 @@
+/* Hallmark · v2.0.0 · shape: app screen · theme: custom · idea: "Pick a destination beside your own character on a live Regina street" · vibe: "Cold air and a single road flare" · axes: dark/grotesk-heavy/warm · posture: restrained · type: Anek · tokens: ui.css */
+/* Hallmark · pre-emit critique: P5 H5 E4 S5 R4 V4 · weakest: execution, preserve space for long server names in both scripts */
+.glyph{width:22px;height:22px;flex:none;stroke-width:1.8;stroke-linejoin:miter}
+.sheet :is(h1,h2,h3),.card h3{min-width:0;overflow-wrap:break-word}
+.sheet :is(button,a,summary){touch-action:manipulation}
+.sheet button{min-height:44px;min-width:44px;border-radius:var(--r1)}
+.sheet button:disabled,.card button:disabled{opacity:.55;cursor:not-allowed}
+.sheet button:active:not(:disabled),.card button:active:not(:disabled){transform:translateY(1px)}
+.sheet button:focus-visible,.over button:focus-visible{outline:2px solid var(--t0);outline-offset:2px}
+.sheet input{color:var(--t0);caret-color:var(--t0);accent-color:var(--t0)}
+.sheet input::placeholder{color:var(--t1)}
+.sheet button small{display:block;font-size:14px;font-weight:450}
+.sheet :is(button,a){color:inherit}
+.sheet button{font-weight:630}
+.sheet.landing,.sheet.access{
+  --mx:clamp(24px,4.4vw,80px);--my:clamp(20px,4.3dvh,56px);
+  display:block;padding:calc(var(--my) + var(--st)) max(var(--mx),var(--sr)) var(--sb) max(var(--mx),var(--sl));
+  background:linear-gradient(180deg,var(--smoke-2),transparent 23%,transparent 67%,var(--smoke-2)),
+    linear-gradient(90deg,var(--smoke-2),var(--smoke) 22%,transparent 55%);
+}
+.home{min-height:100%;max-width:1660px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr auto;gap:var(--s4);align-items:end}
+.mast,.mast nav,.tools,.mast button,.chai,.squad,.routes button,.menu .go,.credit,.toggle,.destination,.destination>span{
+  display:flex;align-items:center;
+}
+.mast{grid-column:1/-1;gap:clamp(12px,3vw,64px)}
+.chai{font:800 22px/.94 var(--f);font-stretch:80%;gap:var(--s3);white-space:nowrap}
+.chai .glyph{width:39px;height:39px;stroke-width:2.1}
+.mast :is(nav,.tools){gap:var(--s1)}
+.mast button{justify-content:center;gap:var(--s2);font-size:18px;padding:var(--s1) clamp(10px,1.2vw,24px);text-shadow:0 1px 6px var(--g0)}
+.mast nav button:first-child{color:var(--on-light);background:var(--t0);text-shadow:none}
+.mast .tools{margin-left:auto}
+.tools button,.mast .toggle{width:44px;padding:0}
+.tools span,.mast .toggle{display:none}
+.mast .identity{font-stretch:90%;padding-inline:var(--s2);min-width:0;max-width:20vw}
+.identity span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.home>.menu{width:min(430px,42vw);padding-block:var(--s5);text-shadow:0 1px 8px var(--smoke)}
+.menu h1{font:800 clamp(76px,9vw,142px)/.94 var(--f);font-stretch:76%;letter-spacing:-.025em}
+.destination{font-size:20px;font-weight:550;gap:var(--s4);flex-wrap:wrap;line-height:1.28;margin:var(--s2) 0 var(--s5);font-variant-numeric:tabular-nums}
+.destination strong{overflow-wrap:anywhere;font-weight:710}
+.destination>span{gap:var(--s4)}
+.menu .go,.sheet .primary{background:var(--flare);color:var(--on-flare);text-shadow:none;font-weight:760}
+.menu .go{width:100%;min-height:84px;text-align:left;gap:var(--s4);padding:var(--s3) var(--s5);font-size:36px;font-stretch:80%;line-height:1.05}
+.menu .go .glyph{fill:currentColor;width:28px;height:28px}
+.menu .go em{display:block;font-size:17px;font-weight:570;line-height:1.25;overflow-wrap:anywhere;font-stretch:normal}
+.menu .go kbd{margin-left:auto;box-shadow:none;background:var(--on-flare);color:var(--flare-hi);font:640 15px/1.35 var(--f);border-radius:var(--r1);padding:var(--s1) var(--s2)}
+.routes{margin-top:var(--s3);display:grid;grid-template-columns:auto auto;gap:var(--s1)}
+.routes button{font-size:20px;text-align:left;gap:var(--s3);padding:var(--s2) var(--s3);text-shadow:0 1px 6px var(--g0)}
+.routes button:first-child{grid-column:1/-1;font-size:24px}
+.party{align-self:end;padding-bottom:var(--s5)}
+.squad{gap:var(--s4);text-align:left;max-width:22vw;padding:var(--s3) var(--s4);font-size:21px;line-height:1.2;background:var(--smoke-2)}
+.squad span{overflow-wrap:anywhere}
+.squad small{margin-top:var(--s1);color:var(--t1)}
+.credit{grid-column:1/-1;justify-content:flex-end;gap:var(--s4);font-size:13px;font-weight:500;text-shadow:0 1px 5px var(--g0)}
+.credit a{display:flex;align-items:center;min-height:44px;text-underline-offset:3px}
+@media(hover:hover){
+  .mast button:hover,.routes button:hover,.sheet .quiet:hover{background:var(--veil-2)}
+  .squad:hover{background:var(--g3)}
+  .menu .go:hover,.sheet .primary:hover{background:var(--flare-hi)}
+}
+@media(pointer:coarse){.menu .go kbd{display:none}}
+@media(max-width:1100px){
+  .mast{gap:var(--s3)}.mast button{font-size:16px;padding-inline:var(--s2)}
+  .mast .chai{font-size:18px;gap:var(--s2)}.mast .chai .glyph{width:29px;height:29px}
+}
+@media(max-width:940px){
+  .mast .identity{margin-left:auto;max-width:38vw}
+  .mast .toggle{display:flex}
+  .mast nav,.mast .tools{display:none}
+  .expanded .mast{position:relative;display:grid;grid-template-columns:1fr auto auto;align-self:start;grid-template-rows:auto auto auto}
+  .expanded .mast nav,.expanded .tools{display:flex;flex-wrap:wrap;grid-column:1/-1;grid-row:2;margin:0;gap:var(--s2)}
+  .expanded .mast .tools{grid-row:3}
+  .expanded .tools span{display:block}
+  .expanded .mast :is(nav,.tools) button{width:auto;background:var(--veil);padding:var(--s2) var(--s3)}
+  .expanded .mast nav button:first-child{background:var(--t0)}
+  .sheet.landing.expanded{background:var(--smoke-2)}
+  .expanded :is(.menu,.party){display:none}
+  .expanded .credit{grid-row:3}
+  .squad{font-size:18px;gap:var(--s2);max-width:30vw}
+}
+@media(max-height:540px) and (orientation:landscape){
+  .sheet.landing,.sheet.access{--mx:max(20px,3vw);--my:var(--s3)}
+  .home{gap:0;grid-template-rows:auto 1fr;align-content:end}
+  .home>.menu{width:min(340px,46vw);padding:var(--s2) 0 var(--s4)}
+  .menu h1{font-size:62px}.destination{font-size:16px;gap:var(--s2);margin:0 0 var(--s2)}
+  .menu .go{min-height:56px;font-size:25px;padding:var(--s2) var(--s4)}
+  .menu .go .glyph{width:20px;height:20px}.menu .go em{font-size:14px}
+  .routes{margin:0;gap:0}.routes button,.routes button:first-child{font-size:17px;gap:var(--s2)}
+  .routes .glyph{width:19px;height:19px}
+  .party{padding-bottom:var(--s4)}
+  .credit{display:none}.expanded .credit{display:flex}
+}
+@media(max-width:650px) and (orientation:portrait){
+  .sheet.landing,.sheet.access{--mx:var(--s4);--my:var(--s4);background:linear-gradient(180deg,var(--smoke-2),transparent 20%,transparent 32%,var(--smoke-2) 65%,var(--g0))}
+  .home{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto auto;gap:var(--s1)}
+  .home>.menu{width:100%;padding:var(--s2) 0 0}
+  .menu h1{font-size:74px}
+  .destination{margin:var(--s1) 0 var(--s3);font-size:18px;gap:var(--s2)}
+  .menu .go{min-height:66px;padding:var(--s3) var(--s4);font-size:30px}
+  .routes{gap:0;margin:var(--s1) 0 0}.routes button,.routes button:first-child{font-size:18px}
+  .party{padding:0}.squad{width:100%;max-width:none;background:var(--veil);padding:var(--s2) var(--s3);gap:var(--s3)}
+  .squad span{display:flex;flex:1;gap:var(--s3);align-items:center}
+  .squad span small{margin:0}
+  .credit{justify-content:space-between;gap:var(--s1);font-size:12px}
+  .mast{gap:var(--s1)}.mast .identity{max-width:34vw}
+  .expanded .mast :is(.tools,nav){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .expanded .mast nav button:first-child{grid-column:1/-1}
+  .expanded .mast .identity{grid-area:1/2}
+  .expanded .mast .toggle{grid-area:1/3}
+  .expanded .credit{grid-row:4}
+}
+@media(prefers-reduced-motion:reduce){.sheet *,.over *{animation:none!important;transition:none!important}}
+/* Account and recovery. The form stays on the same axis as Play. */
+.accountPage{max-width:1660px;min-height:100%;margin:auto;display:flex;flex-direction:column}
+.accountPage header,.accountOptions,.recovery,.sheet .two,.acct label>span,.accountLinks button{display:flex;justify-content:space-between;align-items:center;gap:var(--s3)}
+.accountPage header .back+.chai{display:none}
+.accountPage header .quiet{background:var(--smoke)}
+.sheet .quiet,.sheet .primary,.sheet.lob .go,.sheet.lob .pri,.sheet .lk,.sheet .danger{
+  display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);padding:var(--s2) var(--s4);font-size:17px;line-height:1.25
+}
+.sheet .quiet{background:var(--veil)}
+.sheet .primary{min-height:54px;font-size:21px}
+.sheet :is(.quiet,.primary,.go):disabled{cursor:wait}
+.sheet .danger{color:var(--warn);text-align:left}
+.acct{display:grid;gap:var(--s4);margin-block:auto;width:min(100%,410px);padding:var(--s5) 0 var(--s7)}
+.acct h1{font:790 clamp(46px,5vw,76px)/1.08 var(--f);font-stretch:78%;letter-spacing:-.02em;overflow-wrap:anywhere}
+.acct p,.acct details{font-size:17px;line-height:1.38}
+.acct summary{cursor:pointer;width:fit-content;min-height:44px;padding:var(--s3) 0;color:var(--t1);font-size:15px}
+.acct summary:hover{color:var(--t0)}
+.acct form,.sheet.lob form,.acct label,.sheet.lob label,.accountLinks{display:grid;gap:var(--s3);font-size:17px;font-weight:580}
+.acct label,.sheet.lob label{gap:var(--s1)}
+.acct label small{font-size:14px;font-weight:470}
+.sheet :is(.acct,.lobby,.nw) input{display:block;width:100%;min-width:0;height:50px;border-radius:var(--r1);font:520 18px/1.25 var(--f);background:var(--g2);outline:1px solid var(--t2);outline-offset:-1px;color:var(--t0);padding:var(--s2) var(--s4);user-select:text}
+.sheet :is(.acct,.lobby,.nw) input:focus-visible{outline:2px solid var(--t0);outline-offset:-2px}
+.sheet :is(.bad,.connectivity){font-size:16px;line-height:1.3;font-weight:580;color:var(--warn)}
+.sheet :is(.bad,.connectivity):empty{display:none}
+.menu .connectivity{margin:0 0 var(--s3)}
+.accountOptions{flex-wrap:wrap;gap:var(--s1);margin-top:calc(-1 * var(--s3))}
+.accountOptions button{font-size:17px}
+.accountOptions button:hover,.sheet .lk:hover,.sheet .danger:hover{text-decoration:underline;text-underline-offset:4px}
+.recovery .code{font:730 36px/1.26 var(--f);font-stretch:78%;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+.accountLinks button{justify-content:start}
+.accountLinks b{margin-left:auto}
+.accountPage :is(h1,p,label,summary,.accountOptions){text-shadow:0 1px 8px var(--g0)}
+.sheet.access{background:linear-gradient(90deg,var(--g0),var(--smoke-2) 28%,transparent 60%),linear-gradient(var(--smoke),transparent 20%)}
+@media(max-width:950px) and (orientation:landscape){
+  .acct{max-width:46vw}.acct h1{font-size:40px}.sheet.access{background:linear-gradient(90deg,var(--g0),var(--smoke-2) 40%,transparent 66%)}
+}
+@media(max-height:540px) and (orientation:landscape){
+  .acct,.acct form{gap:var(--s2)}.acct{padding:var(--s2) 0}.acct h1{font-size:34px}
+  .acct label{gap:0;font-size:16px}.sheet .acct input,.acct .primary{height:44px;min-height:44px}
+  .accountOptions{margin:0}.acct summary{padding:var(--s2) 0}
+}
+@media(orientation:portrait){
+  .sheet.access{background:linear-gradient(180deg,var(--smoke),transparent 22%,var(--smoke-2) 48%,var(--g0) 88%)}
+  .acct{margin:auto auto 0;gap:var(--s3);padding-bottom:max(var(--s3),5dvh)}
+  .acct h1{font-size:44px}.acct label small{font-size:13px}
+  .accountOptions button{font-size:16px}
+  .recovery .code{font-size:30px}
+}
