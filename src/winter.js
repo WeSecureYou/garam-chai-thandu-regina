@@ -162,10 +162,10 @@ function build(R, o) {
     const NA2 = q(40, 22, 12), NE = q(16, 9, 5), dir = new THREE.Vector3();
     const base = []; for (let c = 0; c < NA2; c++) { const a = c / NA2 * PI * 2; let e = .2; for (let k = 0; k < 8; k++) { const z = c0.z + cos(e) * cos(a) * .11, yy = cut(z); e = Math.asin(clamp((yy - c0.y) / .112, -.7, .8)); } base.push(e); }
     const rows = []; for (let r = 0; r < NE; r++) { const t = r / (NE - 1); rows.push(t); }
-    const rad = reach(NE, NA2, put => { for (let r = 0; r < NE; r++) for (let c = 0; c < NA2; c++) { const a = c / NA2 * PI * 2, e = base[c] + (PI / 2 - base[c]) * rows[r]; dir.set(cos(e) * sin(a), sin(e), cos(e) * cos(a)); let m = 0; for (const d of head) { const k = d.dot(dir); if (k > m && k > d.length() * .93) m = k; } put(r, c, min(m, .128)); } }, .1);
+    const rad = reach(NE, NA2, put => { for (let r = 0; r < NE; r++) for (let c = 0; c < NA2; c++) { const a = c / NA2 * PI * 2, e = base[c] + (PI / 2 - base[c]) * rows[r]; dir.set(cos(e) * sin(a), sin(e), cos(e) * cos(a)); let m = 0; for (const d of head) { const k = d.dot(dir); if (k > m && k > d.length() * .93) m = k; } put(r, c, min(m, .117)); } }, .1);
     const w = knownW('Head');
     S.grid(NE + 1, NA2, (r, c) => { const a = c / NA2 * PI * 2, t = r ? rows[r - 1] : 0, e = base[c] + (PI / 2 - base[c]) * t, R0 = rad[(r ? r - 1 : 0) * NA2 + c];
-      const band = r && t < .3, rr = R0 + (r === 0 ? -.002 : band ? .0135 : .0085);
+      const band = r && t < .3, rr = R0 + (r === 0 ? -.002 : band ? .0105 : .0075);
       const x = cos(e) * sin(a) * rr, y = c0.y + sin(e) * rr + .026 * smooth(.45, 1, t) - (r === 0 ? .004 : 0), z = c0.z + cos(e) * cos(a) * rr - .03 * smooth(.4, 1, t);
       S.vert(x, y, z, TOQUE, band || r === 0 ? a * .1 : a * .075, w); });
   }
