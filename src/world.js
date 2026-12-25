@@ -88,6 +88,34 @@ function bankMaterial() {
   m.customProgramCacheKey = () => 'bank_v2';
   return m;
 }
+// Snow banks keep every clod near the player and only their outline further off. All the points stay on the graphics chip;
+// only which of them are joined changes, so there are no extra draw calls and nothing is made while you move.
+const BANK_LOD = [[35, 1, 1], [70, 2, 2], [150, 8, 2], [1e9, 8, 4]]; // [up to metres, row step, column step]
+function bankDetail(m, x, z) {
+  const geo = m.geometry, ix = geo.index, N = 9, R = LITE ? 5 : 8, vps = (R + 1) * N, per = R * (N - 1) * 6;
+  let d = m.userData.cut;
+  if (!d) {
+    const n = ix.array.length / per, P = geo.attributes.position.array, at = new Float32Array(n * 2), side = new Uint8Array(n);
+    for (let s = 0; s < n; s++) { const c = (s * vps + (R >> 1) * N + 4) * 3; at[s * 2] = P[c]; at[s * 2 + 1] = P[c + 2]; side[s] = ix.array[s * per + 1] === s * vps + 1; }
+    d = m.userData.cut = { n, at, side, level: new Uint8Array(n).fill(255) }; ix.setUsage(THREE.DynamicDrawUsage);
+  }
+  let changed = false;
+  for (let s = 0; s < d.n; s++) {
+    const q = Math.hypot(d.at[s * 2] - x, d.at[s * 2 + 1] - z); let l = 0; while (q > BANK_LOD[l][0]) l++;
+    if (l !== d.level[s]) { d.level[s] = l; changed = true; }
+  }
+  if (!changed) return;
+  const A = ix.array; let o = 0;
+  for (let s = 0; s < d.n; s++) {
+    const [, rs, cs] = BANK_LOD[d.level[s]];
+    for (let r = 0; r < R; r += rs) for (let i = 0; i < N - 1; i += cs) {
+      const q = s * vps + r * N + i, w = q + Math.min(rs, R - r) * N;
+      if (d.side[s]) { A[o++] = q; A[o++] = q + cs; A[o++] = w; A[o++] = w; A[o++] = q + cs; A[o++] = w + cs; }
+      else { A[o++] = q; A[o++] = w; A[o++] = q + cs; A[o++] = w; A[o++] = w + cs; A[o++] = q + cs; }
+    }
+  }
+  geo.setDrawRange(0, o); ix.clearUpdateRanges(); ix.addUpdateRange(0, o); ix.needsUpdate = true;
+}
 // ---------- ground
 const GL = { park: 0, pitch: 1, parking: 2, ice: 3, rail: 4, walk: 5, service: 6, minor: 7, major: 8, joint: 9, ped: 10 };
 // Roads, walks, parks and rails of one 750 m square, as four layers drawn in order so squares never paint over each other's roads.
@@ -1574,7 +1602,7 @@ export class City {
     this.tileMeta.set(k, meta);
     return G;
   }
-  bank(geo, G) { const m = new THREE.Mesh(geo, this.bankMat ||= bankMaterial()); m.receiveShadow = true; m.scale.y = this.bankY(); m.visible = m.scale.y > .02; m.userData.bank = 1; this.banks.add(m); G.add(m); }
+  bank(geo, G) { const m = new THREE.Mesh(geo, this.bankMat ||= bankMaterial()); m.receiveShadow = true; m.scale.y = this.bankY(); m.visible = m.scale.y > .02; m.userData.bank = 1; this.banks.add(m); G.add(m); this.bankNew = true; }
   // ----- the background builder. Squares come back ready made; until it is up, or if it fails, they are built here in steps
   hire() {
     if (this.hired) return; this.hired = 1; this.sent = new Map(); this.back = [];
@@ -1606,7 +1634,7 @@ export class City {
     list.forEach((s, i) => { const nm = this.M.names[s[5]], gu = this.gu[nm], w = s[3] / 10, h = gu ? .95 : .74, X = (i % cols) * 512, Y = Math.floor(i / cols) * rh, st = /^sasktel$/i.test(nm), q = Math.floor(hash(s[0], s[1]) * PAL.length), [bg, fg] = st ? ['#ffffff', '#c9d1d8'] : PAL[q]; const pw = Math.min(508, w / h * rh); x.fillStyle = bg; x.fillRect(X, Y, 512, rh); x.strokeStyle = fg; x.globalAlpha = .5; x.lineWidth = 2; x.strokeRect(X + 5, Y + 5, 502, rh - 10); x.globalAlpha = 1; x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; const sx = 508 / pw; const put = (t, y, sz, wt) => { x.save(); x.translate(X + 256, y); x.scale(sx, 1); x.font = `${wt} ${sz}px "Baloo Bhai 2",sans-serif`; const m = x.measureText(t).width; if (m > pw - 26) x.scale((pw - 26) / m, 1); x.fillText(t, 0, 0); x.restore(); }; if (st) { x.save(); x.translate(X + 256, Y + rh / 2); x.scale(sx, 1); saskTel(x, 0, 0, Math.min(pw - 30, 330)); x.restore(); } else if (gu) { put(gu, Y + 28, 40, 700); put(nm, Y + 61, 23, 600); } else put(nm, Y + 43, 42, 700);
       const a = s[2] / 1000, nx = Math.sin(a), nz = Math.cos(a), rx = nz, rz = -nx, cx = s[0] / 10 + nx * .32, cz = s[1] / 10 + nz * .32, y = s[4] / 10 + .15; const o = p.length / 3; for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { p.push(cx + rx * u * w / 2, y + v * h, cz + rz * u * w / 2); n.push(nx, 0, nz); uv.push((X + 256 + u * 256) / W, 1 - (Y + (1 - v) * rh) / H); } ix.push(o, o + 1, o + 2, o, o + 2, o + 3); });
     const t = leanTex(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, roughness: .5 }); m.emissiveIntensity = .08 + this.U.night.value * 1.1; this.signMat.push(m); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); const M = new THREE.Mesh(g, m); M.userData.sign = m; return M; }
-  update(x, z, budget = 1, vx = 0, vz = 0) { this.lod.update(x, z); const whole = budget > 1; this.gN = (this.gN || 0) + 1; if (this.gN % 5 === 1 || budget > 1) this.ground.update(x, z, this.view > 1300 ? 3600 : this.view * 1.4 + 500); const cx = Math.floor(x / TILE), cz = Math.floor(z / TILE), R = Math.ceil(this.view / TILE); if (this.lx !== cx || this.lz !== cz || this.lv !== this.view) { this.lx = cx; this.lz = cz; this.lv = this.view; this.groundU.qual.value = this.view > 900 ? 1 : this.view > 600 ? .5 : 0; this.queue = []; for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { const k = (cx + i) + ',' + (cz + j), d = Math.hypot(i, j); if (d < 2.3) this.grow(k); if (d <= R + .3 && !this.tiles.has(k) && k !== this.job?.k && !this.sent?.has(k) && !this.back?.some(m => m.k === k) && this.T.has(k)) this.queue.push([d, k]); } this.queue.sort((a, b) => a[0] - b[0]);
+  update(x, z, budget = 1, vx = 0, vz = 0) { this.lod.update(x, z); if (this.bankNew || !(Math.hypot(x - this.bx, z - this.bz) < 4)) { this.bankNew = false; this.bx = x; this.bz = z; for (const m of this.banks) bankDetail(m, x, z); } const whole = budget > 1; this.gN = (this.gN || 0) + 1; if (this.gN % 5 === 1 || budget > 1) this.ground.update(x, z, this.view > 1300 ? 3600 : this.view * 1.4 + 500); const cx = Math.floor(x / TILE), cz = Math.floor(z / TILE), R = Math.ceil(this.view / TILE); if (this.lx !== cx || this.lz !== cz || this.lv !== this.view) { this.lx = cx; this.lz = cz; this.lv = this.view; this.groundU.qual.value = this.view > 900 ? 1 : this.view > 600 ? .5 : 0; this.queue = []; for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { const k = (cx + i) + ',' + (cz + j), d = Math.hypot(i, j); if (d < 2.3) this.grow(k); if (d <= R + .3 && !this.tiles.has(k) && k !== this.job?.k && !this.sent?.has(k) && !this.back?.some(m => m.k === k) && this.T.has(k)) this.queue.push([d, k]); } this.queue.sort((a, b) => a[0] - b[0]);
       for (const [k, t] of this.tiles) { const [i, j] = k.split(',').map(Number); if (Math.hypot(i - cx, j - cz) > R + 1.6) { this.group.remove(t); t.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.userData.lod) this.lod.drop(o); if (o.userData.kit) kitDrop(o); if (o.userData.bank) this.banks.delete(o); if (o.userData.sign) { o.material.map.dispose(); o.material.dispose(); this.signMat.splice(this.signMat.indexOf(o.material), 1); } }); this.tiles.delete(k); this.tileMeta.delete(k); } } }
     // nearest tiles first, leaning towards where you are heading; anything close by is never left waiting
     if (this.queue.length > 1 && (this.qn = (this.qn || 0) + 1) % 8 === 0) { const px = (x + vx * 2.5) / TILE - .5, pz = (z + vz * 2.5) / TILE - .5; for (const q of this.queue) { const [i, j] = q[1].split(',').map(Number); q[0] = Math.hypot(i - px, j - pz); } this.queue.sort((a, b) => a[0] - b[0]); if (this.queue[0][0] < 1.6) budget++; }
