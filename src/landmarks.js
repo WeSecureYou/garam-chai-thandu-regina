@@ -17,11 +17,11 @@ export const LANDMARK_NAMES = new RegExp(NAMED.map(n => n[1].source).join('|'), 
 // unnamed footprints: a point (metres) that lies inside each
 const UNNAMED = [['casino', 309, -550], ['globe', 130, -224], ['archertower', 1554, 3245]];
 
-let g, L, lin, SNOW, pip, hash, T; // set per call
+let g, L, lin, SNOW, pip, hash, deck, T; // set per call
 export const keyOf = b => { if (b.name === 'Cornwall Centre ExpressPark' && b.x > 60 && b.h < 6) return 'hidden'; if (b.name) { for (const [k, re] of NAMED) if (re.test(b.name)) return k; return null; } for (const [k, x, z] of UNNAMED) if (Math.hypot(b.x - x, b.z - z) < 120 && pip(x, z, b.p)) return k; return null; };
 
 export function buildLandmark(gb, b, o, ctx) {
-  g = gb; ({ L, lin, SNOW, pip, hash } = ctx);
+  g = gb; ({ L, lin, SNOW, pip, hash, deck } = ctx);
   const key = keyOf(b); if (!key) return false;
   T = { lime: L.lime ?? L.plain, arch: L.arch ?? L.brick, curtain: L.curtain ?? L.glass, plain: L.plain, snow: L.snow, glass: L.glass, blue: L.bluglass, metal: L.metal, clock: L.clock ?? L.plain };
   return BUILD[key](b, o) !== false;
@@ -85,7 +85,7 @@ function ring(P, y0, y1, out, col, { top = SNOW, tl = T.snow, l = T.plain, soffi
 }
 // parapet: a thin wall with inner face and snow coping, rising above the roof
 function parapet(P, y0, y1, col, l = T.plain, th = .35) { const I = offset(P, -th); for (let i = 0; i < P.length; i++) { const j = (i + 1) % P.length, e = edge(P[i], P[j]), w = y => q => [q[0], y, q[1]]; poly([P[i], P[j]].map(w(y0)).concat([P[j], P[i]].map(w(y1))), N(e), col, l); poly([I[i], I[j]].map(w(y0)).concat([I[j], I[i]].map(w(y1))), [-e.nx, 0, -e.nz], col, l); poly([P[i], P[j], I[j], I[i]].map(w(y1)), [0, 1, 0], SNOW, T.snow); } }
-const roof = (P, y, col = SNOW, l = T.snow) => g.flat(flatP(P), y, col, l);
+const roof = (P, y, col = SNOW, l = T.snow) => { if (!(col === SNOW && l === T.snow && deck?.(g, flatP(P), y))) g.flat(flatP(P), y, col, l); };
 const soffit = (P, y, col) => { const c = P.map(p => [p[0], y, p[1]]); if (c.length === 4) poly(c, [0, -1, 0], col, T.plain); };
 function walls(P, y0, y1, col, l = T.plain, cw = 4, fh = 4) { for (const e of edges(P)) { if (e.len < .05) continue; if (l === T.plain || l === T.lime || l === T.snow) rect(e, 0, e.len, y0, y1, 0, col, l); else tex(e, 0, e.len, y0, y1, 0, col, l, cw, fh); } }
 const prism = (P, y0, y1, col, l = T.plain, cw, fh) => { walls(P, y0, y1, col, l, cw, fh); roof(P, y1); };

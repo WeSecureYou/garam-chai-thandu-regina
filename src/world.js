@@ -1497,7 +1497,9 @@ function landmark(g, b, name) { const o = obb(b.p); if (!o) return; const am = (
 }
 // ---------- signs
 const PAL = [['#b3202a', '#fff'], ['#14532d', '#fff8e1'], ['#0f3d73', '#fff'], ['#f3c614', '#1c1a12'], ['#fbf7ee', '#a3221f'], ['#22252b', '#ffd76a'], ['#7a1f4b', '#ffe9c9'], ['#0d6e6e', '#fff'], ['#e4571e', '#fff'], ['#f6f3ea', '#173a5e']];
-const CTX = { L, lin, SNOW, WHITE, DARK, STONE, dome, pip, hash }, named = (g, b) => { const o = obb(b.p); if (!o) return false; const n = [g.p.length, g.n.length, g.c.length, g.t.length, g.i.length]; try { return buildLandmark(g, b, o, CTX); } catch (e) { console.warn('landmark', b.name, e); g.p.length = n[0]; g.n.length = n[1]; g.c.length = n[2]; g.t.length = n[3]; g.i.length = n[4]; return false; } };
+// the big flat roofs of the landmarks get the same wind-shaped snow and plant; their own parapets stay
+const deck = LEAN || LITE ? null : (g, p, y) => { const o = obb(p); if (!o || o.A < 250) return false; let x = 0, z = 0; for (let i = 0; i < p.length; i += 2) { x += p[i] * 2 / p.length; z += p[i + 1] * 2 / p.length; } roofDeck(g, { p, x, z, h: y }, o, 0, 0, 0, hash, pip, true, false); return true; };
+const CTX = { L, lin, SNOW, WHITE, DARK, STONE, dome, pip, hash, deck }, named = (g, b) => { const o = obb(b.p); if (!o) return false; const n = [g.p.length, g.n.length, g.c.length, g.t.length, g.i.length]; try { return buildLandmark(g, b, o, CTX); } catch (e) { console.warn('landmark', b.name, e); g.p.length = n[0]; g.n.length = n[1]; g.c.length = n[2]; g.t.length = n[3]; g.i.length = n[4]; return false; } };
 // A ploughed curb is dirtier on the road side. Each slice is keyed to its
 // distance along the street, so banks meet even across streamed tile edges.
 const BANK_OFFSETS = [-.74, -.58, -.40, -.22, -.04, .14, .32, .50, .72], BANK_HEIGHTS = [0, .30, .72, .80, 1, .84, .60, .34, 0];

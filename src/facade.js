@@ -517,7 +517,7 @@ function skin(g, pts, faces, col, l) {
 // a strip between two rows of points
 const band = (g, u, v, col, l) => { const n = u.length, faces = []; for (let k = 0; k < n - 1; k++) faces.push([k, k + 1, n + k + 1], [k, n + k + 1, n + k]); skin(g, u.concat(v), faces, col, l); };
 
-export function roofDeck(g, b, o, par, r, r2, hashFn, pipFn, near) {
+export function roofDeck(g, b, o, par, r, r2, hashFn, pipFn, near, rim = true) {
   const p = b.p, n = p.length / 2, y = b.h - par, R = seeded(hashFn, b);
   // what kind of roof: deep snow, windswept gravel, seamed membrane, or old and patchy
   const kind = Math.floor(hashFn(b.z, b.x, 137) * 4), tone = [1, .78, .66, .88][kind] * (.93 + R() * .1);
@@ -546,7 +546,7 @@ export function roofDeck(g, b, o, par, r, r2, hashFn, pipFn, near) {
 
   // the parapet: its inside face, then drifts on the sheltered side and a scoured strip on the other, and lumpy snow on the cap
   const small = Math.min(W, D);
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < (rim ? n : 0); i++) {
     const j = (i + 1) % n, ax = p[i * 2], az = p[i * 2 + 1], bx = p[j * 2], bz = p[j * 2 + 1], le = Math.hypot(bx - ax, bz - az);
     if (le < 2) continue;
     const tx = (bx - ax) / le, tz = (bz - az) / le, nx = tz, nz = -tx, at = (s, d, h) => [ax + tx * s - nx * d, y + h, az + tz * s - nz * d];
@@ -564,8 +564,7 @@ export function roofDeck(g, b, o, par, r, r2, hashFn, pipFn, near) {
     band(g, col3(0), col3(1), lee < .2 ? DRIFT : bare, lee < .2 ? L.snow : bareL); band(g, col3(1), col3(2), lee < .2 ? snow : THIN, L.snow);
     for (let s = R() * 1.2; s < le - .4;) {
       const len = Math.min(le - s, .6 + R() * 2.6), h = .06 + R() * .12, c = (q, d, hh) => at(s + len * q, d, par + .22 + hh);
-      band(g, [c(0, -.2, 0), c(.5, -.22, 0), c(1, -.2, 0)], [c(.08, 0, h * .7), c(.5, 0, h), c(.92, 0, h * .6)], DRIFT, L.snow);
-      band(g, [c(.08, 0, h * .7), c(.5, 0, h), c(.92, 0, h * .6)], [c(0, .2, 0), c(.5, .22, 0), c(1, .2, 0)], DRIFT, L.snow);
+      skin(g, [c(0, -.2, 0), c(1, -.2, 0), c(.12, 0, h), c(.88, 0, h * .7), c(0, .2, 0), c(1, .2, 0)], [[0, 1, 3], [0, 3, 2], [2, 3, 5], [2, 5, 4]], DRIFT, L.snow);
       s += len + (R() < .6 ? 1 + R() * 3 : 0);
     }
   }
@@ -575,9 +574,9 @@ export function roofDeck(g, b, o, par, r, r2, hashFn, pipFn, near) {
   for (let q = 0; q < nPatch; q++) { const s = spot(.16); if (s) patch(s[0], s[1], Math.min(small * .16, .8 + R() * R() * 3.6), 1.2 + R() * 1.4); }
   if (kind === 2 || (kind === 1 && R() < .5)) {
     const step = Math.max(3.6 + R() * 3, W / 16), long = D;
-    for (let a = o.a0 + step * (.4 + R() * .5); a < o.a1 - 1; a += step) for (let c = o.b0 + .4; c < o.b0 + long - 1; c += 2.6) {
+    for (let a = o.a0 + step * (.4 + R() * .5); a < o.a1 - 1; a += step) for (let c = o.b0 + .4; c < o.b0 + long - 1; c += 4.4) {
       if (R() < .3) continue;
-      const P = [[a, c], [a + .22, c], [a + .22, c + 2.4], [a, c + 2.4]].map(([u, v]) => toXZ(u, v));
+      const P = [[a, c], [a + .22, c], [a + .22, c + 4], [a, c + 4]].map(([u, v]) => toXZ(u, v));
       if (!P.every(q => inside(q[0], q[1]))) continue;
       skin(g, P.map(q => [q[0], y + .075, q[1]]), [[0, 1, 2], [0, 2, 3]], TAR, L.plain);
     }
@@ -636,12 +635,17 @@ export function dressWall(g, b, a, le, nx, nz, { H, col, r, r2, i, front, hashFn
     run(0, le, .1, foot, foot + .07, GALV, L.plain);
   }
   const bay = 5.5 + r2 * 3;
-  for (let s = bay; s < le - 1; s += bay) { run(s - .025, s + .025, .03, front ? 0 : foot, H - .1, col.map(v => v * .5), L.plain); }
+  for (let s = bay; s < le - 1; s += bay) { run(s - .04, s + .04, .03, front ? 0 : foot, H - .1, col.map(v => v * .42), L.plain); }
   // stains: dark at the cap or sill and fading back into the wall
   const nRun = Math.min(7, Math.floor(le / 4));
   for (let q = 0; q < nRun; q++) {
-    const s = .2 + R() * (le - 1), w = .1 + R() * R() * .7, len = Math.min(H - foot - .1, .4 + R() * R() * 2.6), d = .042 + q * .0006, k = .55 + R() * .25;
+    const s = .2 + R() * (le - 1), w = .1 + R() * R() * .7, len = Math.min(H - foot - .1, .4 + R() * R() * 2.6), d = .042 + q * .0006, k = .34 + R() * .3;
     run(s, Math.min(le - .1, s + w), d, H - .06 - len, H - .06, col, L.plain, [col[0] * k, col[1] * k, col[2] * k]);
+  }
+  // a dark metal fascia under the cap, and on long walls a few small high windows
+  if (!front && H > 3) {
+    run(0, le, .05, H - .34, H - .04, IRON, L.plain);
+    if (le > 12 && H > 4.2 && r2 > .35) for (let s = 2.5 + r * 2; s < le - 2; s += 5 + r2 * 4) { run(s - .62, s + .62, .052, H - 1.42, H - .68, GALV, L.plain); run(s - .53, s + .53, .056, H - 1.35, H - .75, GLASS, L.plain); }
   }
   if (own != null) {
     const q = at(own, .05); g.box(q[0], q[1], 1.2, .1, 0, 2.3, ry, IRON, L.plain);
