@@ -15,6 +15,8 @@ export function sortBlocks(P, I, cell = 0) {
   for (let t = 0; t < N; t++) { const l = key[t] & 3, e = at.get(key[t] >> 2), w = e.o[l]++ * 3; for (let j = 0; j < 3; j++) { const v = e.ix[w + j] = I[t * 3 + j]; for (let d = 0; d < 3; d++) { const p = P[v * 3 + d]; if (p < e.lo[d]) e.lo[d] = p; if (p > e.hi[d]) e.hi[d] = p; } } }
   return [...at.values()];
 }
+// split only very dense squares: each piece costs a draw call per pass. Phones keep the finer cut, so they draw no more than before
+export const cellFor = n => n > (LEAN ? 150000 : 700000) ? 125 : 0;
 const AREA = [2.6, .7, .15], REACH = LEAN ? [240, 105, 38] : [430, 185, 68]; // metres up to which each next size is drawn
 // window bars and pipes are too fine for the shadow picture, so they are left out of it
 function thin() { const l = this.userData.lod, r = this.geometry.drawRange; l.full = r.count; r.count = Math.min(r.count, l.cut[2]); }
