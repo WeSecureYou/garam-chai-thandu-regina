@@ -4,7 +4,13 @@
 import { mySongs } from './mysongs.js';
 import './music.css';
 import { navScreen } from './cabins.js';
-import { searchYouTube, MUS_ICONS as IC } from './music.js';
+import {
+  searchYouTube, MUS_ICONS as IC, PL_MAX, PL_ITEMS_MAX, PL_NAME_MAX,
+  sameTrack, normTrack, musicStore, plTotalLen, plCoverHtml,
+  inLib, addToLib, removeFromLib, createPlaylist, renamePlaylist,
+  deletePlaylist, toggleTrackInPlaylist, removePlaylistItem,
+  movePlaylistItem, saveQueueAsPlaylist, importPlaylistLink,
+} from './music.js';
 import { picOf, fmtLen, parseLink } from './radio.js';
 import { RADIO_STATIONS } from './audio.js';
 import { esc } from './hud.js';
@@ -131,19 +137,35 @@ export function drawCarPlay(G, g, x, y, W, H) {
 }
 
 // ---------- the large panel ----------
-const same = (a, b) => a && b && a.id === b.id && (a.list || '') === (b.list || '') && (a.file || '') === (b.file || '');
+const same = sameTrack;
+const escQ = s => esc(s).replace(/"/g, '&quot;');
+const isTypingTarget = el => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
+
 export function createCarPlayPanel(G) {
   const T = G.tube, en = () => G.hud.lang() === 'en';
   const L = (gu, enS) => en() ? esc(enS) : esc(gu);
-  const st = { q: '', results: null, state: 'idle', err: '', menu: -1, seeking: 0 };
+  const st = {
+    q: '', results: null, state: 'idle', err: '', menu: -1, seeking: 0,
+    plView: -1, plNewName: '', plRenameOpen: false, plRenameVal: '', plDelArm: -1,
+    qSaveOpen: false, qSaveName: '',
+    impOpen: false, impLink: '', impName: '',
+    sheet: null, sheetNew: '',
+  };
   const el = document.createElement('div'); el.id = 'carplay'; el.hidden = true;
   document.body.append(el);
   let timer = null, pending = false, car = null;
-  const inPanelInput = () => el.contains(document.activeElement) && document.activeElement?.tagName === 'INPUT';
-  function titleOf(t) { return en() ? (t.t || t.gu || '') : (t.gu || t.t || ''); }
+  const inPanelInput = () => el.contains(document.activeElement) && isTypingTarget(document.activeElement);
+  function titleOf(t) { return en() ? (t?.t || t?.gu || '') : (t?.gu || t?.t || ''); }
+  function plMeta(p) {
+    const n = p?.items?.length || 0;
+    const dur = fmtLen(plTotalLen(p));
+    const songs = L(`${n} ગીત`, `${n} ${n === 1 ? 'song' : 'songs'}`);
+    return dur ? `${songs} · ${dur}` : songs;
+  }
+  const addBtn = (src, idx, extra = '') => `<button class="cp-sq cp-add" data-cp="sh:${src}:${idx}" aria-label="Add to playlist">${IC.plus}</button>${extra}`;
   function row(t, main, extra = '') {
     const cur = same(T.cur, t);
-    return `<div class="cp-row${cur ? ' cur' : ''}"><button class="pic" data-cp="${main}" aria-label="Play"><span>${IC.note}</span>${picOf(t) ? `<img src="${esc(picOf(t)).replace(/"/g, '&quot;')}" alt="" loading="lazy" onerror="this.remove()">` : ''}</button><button class="tx" data-cp="${main}" style="text-align:left"><b>${esc(titleOf(t))}</b><em>${esc(t.by || (t.file ? L('મારું ગીત', 'My song') : 'YouTube'))}${t.len ? ' · ' + fmtLen(t.len) : ''}</em></button>${extra}</div>`;
+    return `<div class="cp-row${cur ? ' cur' : ''}"><button class="pic" data-cp="${main}" aria-label="Play"><span>${IC.note}</span>${picOf(t) ? `<img src="${escQ(picOf(t))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</button><button class="tx" data-cp="${main}" style="text-align:left"><b>${esc(titleOf(t))}</b><em>${esc(t.by || (t.file ? L('મારું ગીત', 'My song') : 'YouTube'))}${t.len ? ' · ' + fmtLen(t.len) : ''}</em></button>${extra}</div>`;
   }
   function searchBody() {
     if (st.state === 'load') return `<p class="cp-note">${L('YouTube પર શોધીએ છીએ…', 'Searching YouTube…')}</p>`;
@@ -154,14 +176,74 @@ export function createCarPlayPanel(G) {
         ? `<p class="cp-note">${L('શોધ હાલ બંધ છે. લિંક ચોંટાડો, અથવા રેડિયો વગાડો.', 'Search is not available right now. Paste a link, or play radio.')}</p>`
         : `<p class="cp-note">${L('ઇન્ટરનેટ નથી કે YouTube મળતું નથી.', 'No connection, or YouTube could not be reached.')}</p>`;
     if (st.state === 'done' && !st.results?.length) return `<p class="cp-note">${L(`“${st.q}” માટે કોઈ ગીત મળ્યું નથી.`, `No songs found for “${st.q}”.`)}</p>`;
-    if (st.state === 'done') return st.results.map((t, i) => row(t, `playres:${i}`, `<button class="cp-sq" data-cp="menu:${i}" aria-label="More">${IC.dots}</button>`)
-      + (st.menu === i ? `<div class="cp-menu"><button data-cp="nextres:${i}">${L('પછી વગાડો', 'Play next')}</button><button data-cp="queueres:${i}">${L('કતારમાં ઉમેરો', 'Add to queue')}</button><button data-cp="addres:${i}">${L('લાઈબ્રેરીમાં ઉમેરો', 'Add to library')}</button></div>` : '')).join('');
-    return `<div class="cp-chips">${['Praful Dave', 'Hemu Gadhvi', 'Gujarati bhajan'].map(q => `<button data-cp="try:${esc(q)}">${esc(q)}</button>`).join('')}</div>`;
+    if (st.state === 'done') return st.results.map((t, i) => row(t, `playres:${i}`, addBtn('res', i, `<button class="cp-sq" data-cp="menu:${i}" aria-label="More">${IC.dots}</button>`))
+      + (st.menu === i ? `<div class="cp-menu"><button data-cp="nextres:${i}">${L('પછી વગાડો', 'Play next')}</button><button data-cp="queueres:${i}">${L('કતારમાં ઉમેરો', 'Add to queue')}</button><button data-cp="sh:res:${i}">${L('પ્લેલિસ્ટમાં ઉમેરો', 'Add to playlist')}</button><button data-cp="addres:${i}">${L('લાઈબ્રેરીમાં ઉમેરો', 'Add to library')}</button></div>` : '')).join('');
+    return `<div class="cp-chips">${['Praful Dave', 'Hemu Gadhvi', 'Gujarati bhajan'].map(q => `<button data-cp="try:${escQ(q)}">${esc(q)}</button>`).join('')}</div>`;
+  }
+  function playlistsSection() {
+    const m = musicStore(G);
+    if (st.plView >= 0 && m.playlists[st.plView]) {
+      const idx = st.plView, p = m.playlists[idx], armed = st.plDelArm === idx;
+      const renForm = st.plRenameOpen ? `<form class="cp-search" onsubmit="return false"><input id="cpplren" type="text" maxlength="${PL_NAME_MAX}" value="${escQ(st.plRenameVal)}" placeholder="${L('નવું નામ', 'New name')}" aria-label="Rename playlist"><button type="button" class="cp-go" data-cp="plren">${L('સાચવો', 'Save')}</button></form>` : '';
+      return `<button class="cp-back" data-cp="plclose">${L('‹ બધી પ્લેલિસ્ટ', '‹ All playlists')}</button>
+        <div class="cp-plhead">${plCoverHtml(p, 'cp-plcov')}<div class="tx"><b>${esc(p.name)}</b><em>${plMeta(p)} · ${p.items.length}/${PL_ITEMS_MAX}</em></div></div>
+        <div class="cp-chips">
+          <button class="on" data-cp="plplay:${idx}" ${p.items.length ? '' : 'disabled'}>${L('વગાડો', 'Play')}</button>
+          <button data-cp="plshuf:${idx}" ${p.items.length ? '' : 'disabled'}>${L('શફલ', 'Shuffle')}</button>
+          ${p.items.length ? `<button data-cp="plnext:${idx}">${L('પછી વગાડો', 'Play next')}</button><button data-cp="plq:${idx}">${L('કતારમાં ઉમેરો', 'Add to queue')}</button>` : ''}
+          <button data-cp="plrenopen:${idx}">${L('નામ બદલો', 'Rename')}</button>
+          <button class="${armed ? 'cp-danger' : ''}" data-cp="pldel:${idx}">${armed ? L('ખાતરી કરો: ડિલીટ', 'Tap again to delete') : L('ડિલીટ', 'Delete')}</button>
+        </div>
+        ${renForm}
+        ${p.items.length ? p.items.map((t, i) => row(t, `plitem:${idx}:${i}`,
+          `<button class="cp-sq cp-sm" data-cp="plup:${idx}:${i}" ${i ? '' : 'disabled'} aria-label="Move up">${IC.up}</button>`
+          + `<button class="cp-sq cp-sm" data-cp="pldn:${idx}:${i}" ${i < p.items.length - 1 ? '' : 'disabled'} aria-label="Move down">${IC.down}</button>`
+          + addBtn(`pl:${idx}`, i, `<button class="cp-sq cp-sm" data-cp="plrm:${idx}:${i}" aria-label="Remove">✕</button>`))).join('')
+          : `<p class="cp-note">${L('આ પ્લેલિસ્ટ ખાલી છે. કોઈ પણ ગીત પર + દબાવીને અહીં ઉમેરો.', 'This playlist is empty. Tap + on any song to add it here.')}</p>`}`;
+    }
+    const rows = m.playlists.map((p, i) => {
+      const armed = st.plDelArm === i;
+      return `<div class="cp-row"><button class="pic" data-cp="plopen:${i}" aria-label="Open">${plCoverHtml(p, 'cp-piccov')}</button><button class="tx" data-cp="plopen:${i}" style="text-align:left"><b>${esc(p.name)}</b><em>${plMeta(p)}</em></button><button class="cp-sq" data-cp="plplay:${i}" aria-label="Play">${IC.play}</button><button class="cp-sq${armed ? ' cp-danger' : ''}" data-cp="pldel:${i}" aria-label="Delete">${armed ? '✓' : '✕'}</button></div>`;
+    }).join('');
+    const impForm = st.impOpen ? `<form class="cp-imp" onsubmit="return false">
+      <input id="cpimplink" type="url" inputmode="url" placeholder="youtube.com/playlist?list=…" value="${escQ(st.impLink)}" aria-label="YouTube playlist link">
+      <input id="cpimpname" type="text" maxlength="${PL_NAME_MAX}" placeholder="${L('પ્લેલિસ્ટનું નામ', 'Playlist name')}" value="${escQ(st.impName)}" aria-label="Playlist name">
+      <div class="cp-chips"><button type="button" data-cp="impdo">${L('ઉમેરો', 'Import')}</button><button type="button" data-cp="imptog">${L('રદ કરો', 'Cancel')}</button></div>
+      <p class="cp-note">${L('YouTube શોધ API પ્લેલિસ્ટનાં ગીતોની યાદી નથી આપતું; આ લિંક આખી પ્લેલિસ્ટ તરીકે ઉમેરાશે.', 'The YouTube search API does not list songs inside a playlist; the link is saved as a playable playlist item.')}</p>
+    </form>` : '';
+    return `<div class="cp-sec">${L('પ્લેલિસ્ટ', 'Playlists')} · ${m.playlists.length}/${PL_MAX}</div>
+      ${rows || `<p class="cp-note">${L('હજી કોઈ પ્લેલિસ્ટ નથી.', 'No playlists yet.')}</p>`}
+      <form class="cp-search" onsubmit="return false"><input id="cppl" type="text" maxlength="${PL_NAME_MAX}" placeholder="${L('નવી પ્લેલિસ્ટનું નામ', 'New playlist name')}" value="${escQ(st.plNewName)}" aria-label="Playlist name"><button type="button" class="cp-go" data-cp="newpl">${L('બનાવો', 'Create')}</button></form>
+      <div class="cp-chips"><button data-cp="imptog">${L('YouTube પ્લેલિસ્ટ લિંક ઉમેરો', 'Import YouTube playlist link')}</button></div>${impForm}`;
+  }
+  function sheetHtml() {
+    const t = st.sheet?.track;
+    if (!t) return '';
+    const m = musicStore(G), saved = inLib(G, t);
+    const libRow = t.file
+      ? `<div class="cp-sh-row mut"><span class="cp-sh-ic">${IC.note}</span><span class="tx"><b>${L('મારું ગીત (આ ડિવાઇસ પર)', 'My song (on this device)')}</b></span></div>`
+      : `<button class="cp-sh-row${saved ? ' on' : ''}" data-cp="shlib"><span class="cp-sh-ic">${saved ? IC.check : IC.plus}</span><span class="tx"><b>${saved ? L('લાઈબ્રેરીમાં છે (કાઢવા ટેપ કરો)', 'In library (tap to remove)') : L('લાઈબ્રેરીમાં ઉમેરો', 'Add to library')}</b></span></button>`;
+    const pls = m.playlists.map((p, i) => {
+      const has = p.items.some(q => same(q, t));
+      return `<button class="cp-sh-row${has ? ' on' : ''}" data-cp="shtog:${i}">${plCoverHtml(p, 'cp-sh-cov')}<span class="tx"><b>${esc(p.name)}</b><em>${plMeta(p)}</em></span><span class="cp-sh-tick">${has ? IC.check : IC.plus}</span></button>`;
+    }).join('');
+    return `<div class="cp-sheet-wrap" data-cp="shclose"><div class="cp-sheet" role="dialog" aria-label="${L('પ્લેલિસ્ટમાં ઉમેરો', 'Add to playlist')}" onclick="event.stopPropagation()">
+      <div class="cp-sh-head"><div class="pic">${picOf(t) ? `<img src="${escQ(picOf(t))}" alt="" onerror="this.remove()">` : `<span>${IC.note}</span>`}</div><div class="tx"><b>${esc(titleOf(t))}</b><em>${esc(t.by || (t.file ? L('મારું ગીત', 'My song') : 'YouTube'))}</em></div><button class="cp-sq" data-cp="shclose" aria-label="Close">✕</button></div>
+      <div class="cp-sh-body">
+        <div class="cp-chips"><button data-cp="shnext">${L('પછી વગાડો', 'Play next')}</button><button data-cp="shqueue">${L('કતારમાં ઉમેરો', 'Add to queue')}</button></div>
+        ${libRow}
+        <div class="cp-sec" style="margin-top:10px">${L('પ્લેલિસ્ટ', 'Playlists')} · ${m.playlists.length}/${PL_MAX}</div>
+        ${pls || `<p class="cp-note">${L('હજી કોઈ પ્લેલિસ્ટ નથી. નીચે બનાવો.', 'No playlists yet. Create one below.')}</p>`}
+        <form class="cp-search" onsubmit="return false"><input id="cpsheetpl" type="text" maxlength="${PL_NAME_MAX}" placeholder="${L('નવી પ્લેલિસ્ટનું નામ', 'New playlist name')}" value="${escQ(st.sheetNew)}" aria-label="New playlist name"><button type="button" class="cp-go" data-cp="shnew">${L('બનાવો', 'Create')}</button></form>
+      </div>
+    </div></div>`;
   }
   function render() {
     if (el.hidden) return;
-    const cur = T.cur, { t: pos, d: dur } = T.getPos(), pc = dur ? Math.round(pos / dur * 1000) : 0, s = G.life.s;
-    const inLib = cur && (s.tube || []).some(q => same(q, cur));
+    const cur = T.cur, { t: pos, d: dur } = T.getPos(), pc = dur ? Math.round(pos / dur * 1000) : 0;
+    const saved = cur && inLib(G, cur);
+    const qSaveForm = st.qSaveOpen && T.queue.length ? `<form class="cp-search" onsubmit="return false"><input id="cpqsave" type="text" maxlength="${PL_NAME_MAX}" placeholder="${L('પ્લેલિસ્ટનું નામ', 'Playlist name')}" value="${escQ(st.qSaveName)}" aria-label="Playlist name"><button type="button" class="cp-go" data-cp="qsave">${L('સાચવો', 'Save')}</button></form>` : '';
+    const m = musicStore(G);
     el.innerHTML = `<div class="cp-box" role="dialog" aria-label="CarPlay">
       <div class="cp-head"><b>CarPlay</b><span>${esc(keyName('KeyU'))} · ${L('બંધ કરવા ફરી દબાવો', 'press again to close')}</span><button class="cp-x" data-cp="close" aria-label="Close">✕</button></div>
       <div class="cp-grid"><div>
@@ -177,26 +259,46 @@ export function createCarPlayPanel(G) {
           <button data-cp="repeat" class="${T.repeat !== 'off' ? 'on' : ''}" aria-label="Repeat">${IC.repeat}<small>${T.repeat === 'one' ? '1' : T.repeat === 'all' ? L('બધું', 'All') : L('બંધ', 'Off')}</small></button>
         </div>
         ${cur ? `<div class="cp-vol"><span class="cp-vic">${IC.vol}</span><input type="range" min="0" max="1" step=".05" value="${G.set.radio ?? .8}" data-cp-vol aria-label="Volume"><b data-cp-volb>${Math.round((G.set.radio ?? .8) * 100)}</b></div>` : ''}
-        <div class="cp-chips">${T.win ? `<button data-cp="winoff">${L('સાદા પ્લેયરમાં', 'Normal player')}</button>` : T.canLink ? `<button data-cp="win">${L('ગાડીનાં સ્પીકરમાં', 'Through the car’s speakers')}</button>` : ''}${cur?.file ? '' : inLib ? `<button disabled>${L('લાઈબ્રેરીમાં છે ✓', 'In library ✓')}</button>` : cur ? `<button data-cp="addcur">${L('લાઈબ્રેરીમાં ઉમેરો', 'Add to library')}</button>` : ''}<button data-cp="stop">${L('બંધ કરો', 'Stop')}</button></div>
+        <div class="cp-chips">${cur ? `<button data-cp="sh:cur:0">${L('+ પ્લેલિસ્ટમાં ઉમેરો', '+ Add to playlist')}</button>` : ''}${T.win ? `<button data-cp="winoff">${L('સાદા પ્લેયરમાં', 'Normal player')}</button>` : T.canLink ? `<button data-cp="win">${L('ગાડીનાં સ્પીકરમાં', 'Through the car’s speakers')}</button>` : ''}${cur?.file ? '' : saved ? `<button disabled>${L('લાઈબ્રેરીમાં છે ✓', 'In library ✓')}</button>` : cur ? `<button data-cp="addcur">${L('લાઈબ્રેરીમાં ઉમેરો', 'Add to library')}</button>` : ''}<button data-cp="stop">${L('બંધ કરો', 'Stop')}</button></div>
         <div class="cp-sec">${L('કતાર', 'Queue')}${T.queue.length ? ' · ' + T.queue.length : ''}</div>
-        ${T.queue.length ? T.queue.map((q, i) => row(q, `qplay:${i}`, `<button class="cp-sq" data-cp="qrm:${i}" aria-label="Remove">✕</button>`)).join('') + `<div class="cp-chips"><button data-cp="qclear">${L('કતાર ખાલી કરો', 'Clear queue')}</button></div>` : `<p class="cp-note">${L('કતાર ખાલી છે.', 'Queue is empty.')}</p>`}
+        ${T.queue.length ? T.queue.map((q, i) => row(q, `qplay:${i}`, addBtn('q', i, `<button class="cp-sq" data-cp="qrm:${i}" aria-label="Remove">✕</button>`))).join('') + `<div class="cp-chips"><button data-cp="qsaveopen">${L('કતાર પ્લેલિસ્ટ તરીકે સાચવો', 'Save queue as playlist')}</button><button data-cp="qclear">${L('કતાર ખાલી કરો', 'Clear queue')}</button></div>${qSaveForm}` : `<p class="cp-note">${L('કતાર ખાલી છે.', 'Queue is empty.')}</p>`}
+        ${m.recent.length ? `<div class="cp-sec">${L('આગળ સાંભળો', 'Recent')}</div>` + m.recent.slice(0, 5).map((t, i) => row(t, `rec:${i}`, addBtn('rec', i))).join('') : ''}
       </div><div>
         <div class="cp-sec" style="margin-top:2px">${L('YouTube પર શોધો', 'Search YouTube')}</div>
-        <form class="cp-search" onsubmit="return false"><input id="cpq" type="search" autocomplete="off" enterkeyhint="search" placeholder="${L('ગીતો શોધો', 'Search songs')}" value="${esc(st.q).replace(/"/g, '&quot;')}" aria-label="Search"><button type="button" class="cp-go" data-cp="search">${L('શોધો', 'Search')}</button></form>
+        <form class="cp-search" onsubmit="return false"><input id="cpq" type="search" autocomplete="off" enterkeyhint="search" placeholder="${L('ગીતો શોધો', 'Search songs')}" value="${escQ(st.q)}" aria-label="Search"><button type="button" class="cp-go" data-cp="search">${L('શોધો', 'Search')}</button></form>
         ${searchBody()}
         <form class="cp-search" onsubmit="return false"><input id="cplink" type="url" inputmode="url" placeholder="${L('YouTube લિંક ચોંટાડો', 'Paste a YouTube link')}" aria-label="YouTube link"><button type="button" class="cp-go" data-cp="addlink">${L('ઉમેરો', 'Add')}</button></form>
-        ${mySongs().length ? `<div class="cp-sec">${L('મારાં ગીતો', 'My songs')}</div>` + mySongs().map((t, i) => row(t, `my:${i}`)).join('') : ''}
+        ${playlistsSection()}
+        ${mySongs().length ? `<div class="cp-sec">${L('મારાં ગીતો', 'My songs')}</div>` + mySongs().map((t, i) => row(t, `my:${i}`, addBtn('my', i))).join('') : ''}
         <div class="cp-sec">${L('રમતનાં સ્ટેશન', 'Game stations')}</div>
         ${RADIO_STATIONS.map((q, n) => `<button class="cp-row" data-cp="stn:${n}"><span class="tx"><b>${esc(en() ? q.name : q.nameGu)}</b><em>${esc(q.tagline)}</em></span><span>${G.audio.radio?.index === n && !T.on ? '♪' : '▶'}</span></button>`).join('')}
-      </div></div></div>`;
-    requestAnimationFrame(() => { const sl = el.querySelector('[data-cp-slot]'); if (sl) { T.claimSlot(sl, 'carplay'); T.syncSlot(); } });
+      </div></div></div>${sheetHtml()}`;
+    requestAnimationFrame(() => {
+      const sl = el.querySelector('[data-cp-slot]');
+      if (sl && !st.sheet?.track) { T.claimSlot(sl, 'carplay'); T.syncSlot(); } else T.releaseSlot('carplay');
+    });
   }
   function addLibrary(t) {
-    const s = G.life.s; s.tube ||= [];
-    if (s.tube.some(q => same(q, t))) { G.hud.note(X('લાઈબ્રેરીમાં પહેલેથી છે', 'Already in your library'), 'ok'); return; }
-    if (s.tube.length >= 60) { G.hud.note(X('લાઈબ્રેરી ભરાઈ છે (૬૦).', 'Library is full (60).'), 'bad'); return; }
-    const o = { id: t.id || '', t: t.t || '', by: t.by || 'YouTube' }; if (t.list) o.list = t.list; if (t.pic) o.pic = t.pic; if (t.len) o.len = +t.len || 0;
-    s.tube = [...s.tube, o]; G.persist?.(); G.cloud?.own?.(); G.hud.note(X('લાઈબ્રેરીમાં ઉમેર્યું', 'Added to library'), 'ok');
+    const r = addToLib(G, t);
+    if (r.ok) G.hud.note(X('લાઈબ્રેરીમાં ઉમેર્યું', 'Added to library'), 'ok');
+    else if (r.why === 'dup') G.hud.note(X('લાઈબ્રેરીમાં પહેલેથી છે', 'Already in your library'), 'ok');
+    else if (r.why === 'full') G.hud.note(X('લાઈબ્રેરી ભરાઈ છે (૬૦).', 'Library is full (60).'), 'bad');
+  }
+  function toastCreateErr(why) {
+    if (why === 'name') G.hud.note(X('પ્લેલિસ્ટનું નામ લખો', 'Name the playlist'), 'warn');
+    else if (why === 'full') G.hud.note(X(`વધુમાં વધુ ${PL_MAX} પ્લેલિસ્ટ`, `Limit is ${PL_MAX} playlists`), 'bad');
+    else if (why === 'empty') G.hud.note(X('કતાર ખાલી છે', 'Queue is empty'), 'warn');
+    else if (why === 'link') G.hud.note(X('આ YouTube લિંક નથી', 'That is not a YouTube link'), 'bad');
+  }
+  function trackBySrc(src, idx) {
+    const m = musicStore(G);
+    if (src === 'cur') return T.cur ? { ...T.cur, t: T.liveTitle || T.cur.t, by: T.liveAuthor || T.cur.by } : null;
+    if (src === 'res') return st.results?.[idx] || null;
+    if (src === 'rec') return m.recent[idx] || null;
+    if (src === 'my') return mySongs()[idx] || null;
+    if (src === 'q') return T.queue[idx] || null;
+    if (src.startsWith('pl:')) return m.playlists[+src.slice(3)]?.items?.[idx] || null;
+    return null;
   }
   async function doSearch() {
     const inp = el.querySelector('#cpq'), q = (inp?.value ?? st.q).replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -207,6 +309,7 @@ export function createCarPlayPanel(G) {
     if (!el.hidden) render();
   }
   function act(k, a) {
+    const m = musicStore(G);
     if (k === 'close') return close();
     if (k === 'toggle') { T.toggle(); setTimeout(render, 80); return; }
     if (k === 'prev') return T.prev();
@@ -218,9 +321,10 @@ export function createCarPlayPanel(G) {
     if (k === 'try') { st.q = a.join(':'); return doSearch(); }
     if (k === 'menu') { st.menu = st.menu === +a[0] ? -1 : +a[0]; render(); return; }
     if (k === 'playres') { const t = st.results?.[+a[0]]; if (t) { G.audio.unlock(); T.play(t, { context: st.results, index: +a[0] }); } return; }
-    if (k === 'nextres') { const t = st.results?.[+a[0]]; if (t) T.playNext(t); render(); return; }
-    if (k === 'queueres') { const t = st.results?.[+a[0]]; if (t) T.enqueue(t); render(); return; }
+    if (k === 'nextres') { const t = st.results?.[+a[0]]; if (t) { T.playNext(normTrack(t)); G.hud.note(X('પછી વાગશે', 'Plays next'), 'ok'); } render(); return; }
+    if (k === 'queueres') { const t = st.results?.[+a[0]]; if (t) { T.enqueue(normTrack(t)); G.hud.note(X('કતારમાં ઉમેર્યું', 'Added to queue'), 'ok'); } render(); return; }
     if (k === 'addres') { const t = st.results?.[+a[0]]; if (t) addLibrary(t); render(); return; }
+    if (k === 'rec') { const t = m.recent[+a[0]]; if (t) { G.audio.unlock(); T.play(t, { context: m.recent, index: +a[0] }); } return; }
     if (k === 'win') return T.openWindow();
     if (k === 'winoff') { T.closeWindow(); render(); return; }
     if (k === 'my') { const M = mySongs(), t = M[+a[0]]; if (t) { G.audio.unlock(); T.play(t, { context: M, index: +a[0] }); } return; }
@@ -236,27 +340,132 @@ export function createCarPlayPanel(G) {
     }
     if (k === 'qplay') { const t = T.queue[+a[0]]; if (t) { T.queue.splice(+a[0], 1); T.play(t, { keepContext: true }); } return; }
     if (k === 'qrm') { T.removeQueue(+a[0]); render(); return; }
-    if (k === 'qclear') { T.clearQueue(); render(); return; }
+    if (k === 'qclear') { T.clearQueue(); st.qSaveOpen = false; render(); return; }
+    if (k === 'qsaveopen') { st.qSaveOpen = !st.qSaveOpen; render(); if (st.qSaveOpen) requestAnimationFrame(() => el.querySelector('#cpqsave')?.focus()); return; }
+    if (k === 'qsave') {
+      const r = saveQueueAsPlaylist(G, el.querySelector('#cpqsave')?.value ?? st.qSaveName);
+      if (!r.ok) { toastCreateErr(r.why); return; }
+      st.qSaveOpen = false; st.qSaveName = '';
+      G.hud.note(X(`“${r.name}” બની (${r.count} ગીત)`, `Saved “${r.name}” (${r.count} songs)`), 'ok');
+      render(); return;
+    }
+    // --- sheet ---
+    if (k === 'sh') {
+      const t = a[0] === 'pl' ? trackBySrc(`pl:${a[1]}`, +a[2]) : trackBySrc(a[0], +a[1]);
+      if (!t) return;
+      st.sheet = { track: normTrack(t) }; st.sheetNew = ''; render(); return;
+    }
+    if (k === 'shclose') { st.sheet = null; st.sheetNew = ''; G.typing = false; render(); return; }
+    if (k === 'shlib') {
+      const t = st.sheet?.track; if (!t || t.file) return;
+      if (inLib(G, t)) { removeFromLib(G, t); G.hud.note(X('લાઈબ્રેરીમાંથી કાઢ્યું', 'Removed from library'), 'ok'); }
+      else addLibrary(t);
+      render(); return;
+    }
+    if (k === 'shnext') { const t = st.sheet?.track; if (t) { T.playNext(normTrack(t)); G.hud.note(X('પછી વાગશે', 'Plays next'), 'ok'); } st.sheet = null; render(); return; }
+    if (k === 'shqueue') { const t = st.sheet?.track; if (t) { T.enqueue(normTrack(t)); G.hud.note(X('કતારમાં ઉમેર્યું', 'Added to queue'), 'ok'); } st.sheet = null; render(); return; }
+    if (k === 'shtog') {
+      const t = st.sheet?.track; if (!t) return;
+      const r = toggleTrackInPlaylist(G, +a[0], t);
+      if (!r.ok) { if (r.why === 'full') G.hud.note(X(`પ્લેલિસ્ટ ભરાઈ છે (${PL_ITEMS_MAX})`, `Playlist is full (${PL_ITEMS_MAX})`), 'bad'); return; }
+      G.hud.note(r.added ? X(`“${r.name}” માં ઉમેર્યું`, `Added to “${r.name}”`) : X(`“${r.name}” માંથી કાઢ્યું`, `Removed from “${r.name}”`), 'ok');
+      render(); return;
+    }
+    if (k === 'shnew') {
+      const t = st.sheet?.track; if (!t) return;
+      const r = createPlaylist(G, el.querySelector('#cpsheetpl')?.value ?? st.sheetNew, [t]);
+      if (!r.ok) { toastCreateErr(r.why); return; }
+      st.sheetNew = '';
+      G.hud.note(X(`“${r.name}” બની અને ગીત ઉમેર્યું`, `Created “${r.name}” and added song`), 'ok');
+      render(); return;
+    }
+    // --- playlists ---
+    if (k === 'newpl') {
+      const r = createPlaylist(G, el.querySelector('#cppl')?.value ?? st.plNewName);
+      if (!r.ok) { toastCreateErr(r.why); return; }
+      st.plNewName = ''; G.hud.note(X(`“${r.name}” બની`, `Created “${r.name}”`), 'ok'); render(); return;
+    }
+    if (k === 'imptog') { st.impOpen = !st.impOpen; render(); return; }
+    if (k === 'impdo') {
+      const l = el.querySelector('#cpimplink')?.value ?? st.impLink;
+      const n = el.querySelector('#cpimpname')?.value ?? st.impName;
+      const r = importPlaylistLink(G, l, n);
+      if (!r.ok) { toastCreateErr(r.why); return; }
+      st.impOpen = false; st.impLink = ''; st.impName = ''; st.plView = r.index;
+      G.hud.note(X(`“${r.name}” માં લિંક ઉમેરી`, `Added link to “${r.name}”`), 'ok'); render(); return;
+    }
+    if (k === 'plopen') { st.plView = +a[0]; st.plDelArm = -1; st.plRenameOpen = false; render(); return; }
+    if (k === 'plclose') { st.plView = -1; st.plDelArm = -1; st.plRenameOpen = false; render(); return; }
+    if (k === 'plplay') { const p = m.playlists[+a[0]]; if (p?.items?.length) { G.audio.unlock(); T.playList(p.items, 0); } else G.hud.note(X('પ્લેલિસ્ટ ખાલી છે', 'Playlist is empty'), 'warn'); return; }
+    if (k === 'plshuf') { const p = m.playlists[+a[0]]; if (p?.items?.length) { G.audio.unlock(); T.playList(p.items, 0, { shuffle: true, randomStart: true }); } else G.hud.note(X('પ્લેલિસ્ટ ખાલી છે', 'Playlist is empty'), 'warn'); return; }
+    if (k === 'plnext') { const p = m.playlists[+a[0]]; if (p?.items?.length) { const n = T.enqueueList(p.items, true); G.hud.note(X(`${n} ગીત પછી વાગશે`, `${n} songs will play next`), 'ok'); } return; }
+    if (k === 'plq') { const p = m.playlists[+a[0]]; if (p?.items?.length) { const n = T.enqueueList(p.items, false); G.hud.note(X(`${n} ગીત કતારમાં ઉમેર્યાં`, `Added ${n} songs to queue`), 'ok'); } return; }
+    if (k === 'plrenopen') { const p = m.playlists[+a[0]]; if (p) { st.plRenameOpen = !st.plRenameOpen; st.plRenameVal = p.name; st.plDelArm = -1; } render(); if (st.plRenameOpen) requestAnimationFrame(() => el.querySelector('#cpplren')?.focus()); return; }
+    if (k === 'plren') {
+      const r = renamePlaylist(G, st.plView, el.querySelector('#cpplren')?.value ?? st.plRenameVal);
+      if (!r.ok) { toastCreateErr(r.why); return; }
+      st.plRenameOpen = false; G.hud.note(X(`નામ બદલ્યું: “${r.name}”`, `Renamed to “${r.name}”`), 'ok'); render(); return;
+    }
+    if (k === 'plitem') { const p = m.playlists[+a[0]], t = p?.items?.[+a[1]]; if (t) { G.audio.unlock(); T.play(t, { context: p.items, index: +a[1] }); } return; }
+    if (k === 'plup') { movePlaylistItem(G, +a[0], +a[1], -1); render(); return; }
+    if (k === 'pldn') { movePlaylistItem(G, +a[0], +a[1], 1); render(); return; }
+    if (k === 'plrm') { removePlaylistItem(G, +a[0], +a[1]); render(); return; }
+    if (k === 'pldel') {
+      const i = +a[0];
+      if (st.plDelArm !== i) { st.plDelArm = i; render(); return; }
+      deletePlaylist(G, i); st.plDelArm = -1;
+      if (st.plView === i) st.plView = -1;
+      else if (st.plView > i) st.plView--;
+      G.hud.note(X('પ્લેલિસ્ટ ડિલીટ થઈ', 'Playlist deleted'), 'ok'); render(); return;
+    }
     if (k === 'stn') { T.stop(); G.audio.unlock(); G.audio.radio.play(+a[0]); G.buds = 1; render(); return; }
   }
   el.addEventListener('click', e => {
     if (e.target === el) return close();
-    const b = e.target.closest('[data-cp]'); if (!b) return;
+    const b = e.target.closest('[data-cp]'); if (!b || b.disabled) return;
     const [k, ...a] = b.dataset.cp.split(':'); act(k, a);
   });
   el.addEventListener('input', e => {
-    if (e.target.id === 'cpq') st.q = e.target.value;
+    const id = e.target.id;
+    if (id === 'cpq') st.q = e.target.value;
+    else if (id === 'cppl') st.plNewName = e.target.value;
+    else if (id === 'cpplren') st.plRenameVal = e.target.value;
+    else if (id === 'cpqsave') st.qSaveName = e.target.value;
+    else if (id === 'cpsheetpl') st.sheetNew = e.target.value;
+    else if (id === 'cpimplink') st.impLink = e.target.value;
+    else if (id === 'cpimpname') st.impName = e.target.value;
     if (e.target.dataset.cpVol !== undefined) { G.set.radio = +e.target.value; const bb = el.querySelector('[data-cp-volb]'); if (bb) bb.textContent = Math.round(G.set.radio * 100); G.levels(); G.persist(); }
     if (e.target.dataset.cpSeek !== undefined) st.seeking = 1;
   });
   el.addEventListener('change', e => { if (e.target.dataset.cpSeek !== undefined) { T.seekFrac(+e.target.value / 1000); st.seeking = 0; } });
   el.addEventListener('pointerdown', e => { if (e.target.dataset.cpSeek !== undefined) st.seeking = 1; });
   el.addEventListener('pointerup', e => { if (e.target.dataset.cpSeek !== undefined) st.seeking = 0; });
-  el.addEventListener('keydown', e => { if (e.target.id === 'cpq' && e.key === 'Enter') { e.preventDefault(); doSearch(); } });
-  el.addEventListener('focusin', e => { if (e.target.tagName === 'INPUT') G.typing = true; });
-  el.addEventListener('focusout', e => { if (e.target.tagName === 'INPUT' && !el.contains(e.relatedTarget)) { G.typing = false; if (pending) { pending = false; render(); } } });
-  addEventListener('keydown', e => { if (!el.hidden && e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } }, true);
-  T.listeners.add(() => { if (el.hidden) return; if (inPanelInput()) { pending = true; return; } render(); });
+  el.addEventListener('keydown', e => {
+    if (isTypingTarget(e.target)) {
+      e.stopPropagation();
+      if (e.key === 'Escape') { e.preventDefault(); e.target.blur(); return; }
+      if (e.key === 'Enter') {
+        const id = e.target.id;
+        if (id === 'cpq') { e.preventDefault(); doSearch(); }
+        else if (id === 'cppl') { e.preventDefault(); act('newpl', []); }
+        else if (id === 'cpplren') { e.preventDefault(); act('plren', []); }
+        else if (id === 'cpqsave') { e.preventDefault(); act('qsave', []); }
+        else if (id === 'cpsheetpl') { e.preventDefault(); act('shnew', []); }
+        else if (id === 'cplink') { e.preventDefault(); act('addlink', []); }
+        else if (id === 'cpimplink' || id === 'cpimpname') { e.preventDefault(); act('impdo', []); }
+      }
+    }
+  });
+  el.addEventListener('focusin', e => { if (isTypingTarget(e.target)) G.typing = true; });
+  el.addEventListener('focusout', e => { if (isTypingTarget(e.target) && !el.contains(e.relatedTarget)) { G.typing = false; if (pending) { pending = false; render(); } } });
+  addEventListener('keydown', e => {
+    if (el.hidden || e.code !== 'Escape') return;
+    e.preventDefault(); e.stopPropagation();
+    if (isTypingTarget(document.activeElement) && el.contains(document.activeElement)) { document.activeElement.blur(); return; }
+    if (st.sheet) { st.sheet = null; render(); return; }
+    close();
+  }, true);
+  T.listeners.add(() => { if (el.hidden) return; if (inPanelInput() || st.sheet) { pending = true; return; } render(); });
   function open() {
     if (!G.player?.car) return false; // the driver's own car only
     car = G.player.car; el.hidden = false; render();
@@ -276,7 +485,7 @@ export function createCarPlayPanel(G) {
   }
   function close() {
     if (el.hidden) return;
-    el.hidden = true; T.releaseSlot('carplay'); G.typing = false;
+    el.hidden = true; st.sheet = null; st.plDelArm = -1; T.releaseSlot('carplay'); G.typing = false;
     if (!matchMedia('(pointer:coarse)').matches && G.playing && !G.paused) { const p = document.getElementById('c')?.requestPointerLock?.(); p?.catch?.(() => {}); }
   }
   return { el, open, close, toggle: () => el.hidden ? open() : close(), render, get isOpen() { return !el.hidden; } };

@@ -18,7 +18,7 @@ const io = new NodeIO()
   .registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 
 const S = '/private/tmp/claude-501/-Users-dap711--t3-scratch-2026-12-23-build-a-gta-6-type-783cc5ca/1ab8d846-1741-4b65-a74e-6637921efeef/scratchpad';
-const OUT_DIR = `${S}/h-A2/out`;
+const OUT_DIR = process.env.OUT_DIR || `${S}/h-A2/out`;
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
 const mul = (m, v, w) => [
@@ -166,10 +166,10 @@ const LIN = {
   grille:     [0.006, 0.006, 0.008], // deep black honeycomb grille
   interior:   [0.008, 0.008, 0.009], // dark cabin blocker
   gunmetal:   [0.055, 0.058, 0.068], // GTR dark gunmetal forged alloy
-  alloy:      [0.54,  0.56,  0.60],  // crisp bright silver alloy rims
-  satinSilv:  [0.56,  0.58,  0.62],  // Rolls-Royce satin silver bonnet/A-pillars
+  alloy:      [0.20,  0.21,  0.24],  // real aluminium alloy grey (not blown-out white under metalness 0.92)
+  satinSilv:  [0.42,  0.44,  0.47],  // satin silver reference
   chrome:     [0.78,  0.80,  0.84],  // mirror chrome
-  brakeDisc:  [0.30,  0.32,  0.35],  // steel brake rotors
+  brakeDisc:  [0.18,  0.19,  0.22],  // steel brake rotors
   caliperRed: [0.58,  0.015, 0.015], // Brembo red calipers
   amber:      [0.78,  0.18,  0.005], // amber front side marker
   markerRed:  [0.55,  0.012, 0.012], // red rear side marker
@@ -314,7 +314,7 @@ const CARS = {
     drop: () => false,
     classify: (mn) => {
       if (mn === 'primary_paint_shad') return { mat: 'paint', lock: true, crease: 58 };
-      if (mn === 'secondary_paint_shad') return { mat: 'chrome', col: LIN.satinSilv, lock: true, crease: 56 };
+      if (mn === 'secondary_paint_shad') return { mat: 'paint', lock: true, crease: 56 };
       if (mn === 'ext_chrome_shad') return { mat: 'chrome', col: LIN.chrome, crease: 48 };
       if (mn === 'hdlight_inner_chrome_shad' || mn === 'tailight_int_chrome_shad') return { mat: 'chrome', col: LIN.chrome, crease: 48 };
       if (mn === 'rim_shad') return { mat: 'chrome', col: LIN.alloy, role: 'wheel-quad', crease: 48 };
