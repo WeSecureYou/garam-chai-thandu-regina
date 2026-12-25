@@ -624,13 +624,15 @@ export class Clutter {
     // shop and downtown fronts around this tile: anything that is not a house
     const fronts = G.M.blds.filter(b => b.k && b.x > x0 - 60 && b.x < x0 + TILE + 60 && b.z > z0 - 60 && b.z < z0 + TILE + 60);
     const dress = [];
+    dress.posts = []; // taken out again when the tile is forgotten
+    const post = (x, z, r) => { const q = G.props?.post?.(x, z, r); if (q) dress.posts.push(q); };
     const put = (id, x, z, ry, rad, sx) => {
-      if (AIRFIELD(x, z)) return;
+      if (!this.dress.scale || AIRFIELD(x, z)) return; // phones draw none of it, so nothing to walk into
       // rad 0: fixed to a wall or slung overhead, with nothing on the ground to walk into
       if (rad && !okClear(x, z, Math.abs(rad), this._e)) return;
       dress.push({ id, x, z, ry, sx });
-      if (rad > 0) G.props?.post?.(x, z, rad * .75);
-      else if (rad < 0) for (const u of [-1.15, 1.15]) G.props?.post?.(x + Math.cos(ry) * u, z - Math.sin(ry) * u, .5);
+      if (rad > 0) post(x, z, rad * .75);
+      else if (rad < 0) for (const u of [-1.15, 1.15]) post(x + Math.cos(ry) * u, z - Math.sin(ry) * u, .5);
     };
 
     // 1. Road-edge furniture, utility poles + sagging wires, dumpsters in back lanes, manholes
@@ -718,12 +720,13 @@ export class Clutter {
             this._e = e;
             const wall = G.walls.ray(q.x, q.z, nx, nz, e.w / 2 + 11);
             const solid = wall < e.w / 2 + 10 && G.walls.inside(G.M, q.x + nx * (wall + .6), q.z + nz * (wall + .6));
-            dressSpot({ e, i, sd, q, nx, nz, wall: solid ? wall : 99, r0, r1, s }, put);
+            // a one-way side with no front of its own is a median: nothing is set out there
+            if (solid || !e.one) dressSpot({ e, i, sd, q, nx, nz, wall: solid ? wall : 99, r0, r1, s }, put);
             // garlands across the street where there are shops on both sides
             if (sd > 0 && e.c >= 2 && e.w < 14 && i % 8 === 4 && shopSide(-1)) {
               const sx = (e.w + 1.1) / 14;
               put('garland', q.x, q.z, Math.atan2(q.dx, q.dz), 0, sx);
-              for (const u of [-1, 1]) G.props?.post?.(q.x - q.dz * u * 7 * sx, q.z + q.dx * u * 7 * sx, .1);
+              if (this.dress.scale) for (const u of [-1, 1]) post(q.x - q.dz * u * 7 * sx, q.z + q.dx * u * 7 * sx, .1);
             }
             continue;
           }
@@ -914,7 +917,7 @@ export class Clutter {
     }
 
     // filed under 'planter', which the street kit already keeps clear of
-    if (dress.length) items.planter = dress;
+    if (dress.length || dress.posts.length) items.planter = dress;
     return { items, wirePos, wireIdx, manholes };
   }
 

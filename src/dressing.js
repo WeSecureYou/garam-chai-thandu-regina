@@ -131,14 +131,16 @@ function bikeRack() {
   return L;
 }
 function mailbox() {
-  const col = '#a8251e';
-  return [
+  const col = '#8e2620';
+  const L = [
     ...[-.2, .2].flatMap(x => [-.15, .15].map(z => bx(.05, .2, .05, x, .1, z, '#27292b', IRON))),
     bx(.56, .8, .46, 0, .58, 0, col), paint(place(new THREE.CylinderGeometry(.23, .23, .56, 18, 1, false, 0, Math.PI), 0, .97, 0, 0, 0, Math.PI / 2), col, PAINT),
     bx(.4, .035, .04, 0, 1.03, .235, '#1b1b1d', IRON), bx(.44, .05, .06, 0, 1.075, .225, col), bx(.36, .22, .012, 0, .72, .232, '#e8e4d8', PLASTIC),
     bx(.26, .025, .006, 0, .77, .24, '#2a2d31', PLASTIC), bx(.2, .014, .006, -.03, .72, .24, '#6d6b66', PLASTIC), bx(.23, .014, .006, -.015, .68, .24, '#6d6b66', PLASTIC), bx(.5, .06, .012, 0, .3, .232, '#d9d5c9', PLASTIC),
     snow(.62, .12, .5, 0, 1.17, 0, 0, 5),
   ];
+  for (const g of L) g.scale(.85, .85, .85);
+  return L;
 }
 function sandwich(cup) {
   const wood = '#8a5a30', L = [];
@@ -224,8 +226,8 @@ function blade(kind) {
   return L;
 }
 function wreath() {
-  const L = [ring(.27, .05, 0, 2.3, .07, '#1f3626', LEAF)];
-  for (let i = 0; i < 20; i++) { const a = i / 20 * 6.283; L.push(sprigs(9, Math.cos(a) * .27, 2.3 + Math.sin(a) * .27, .09, .14, i % 2 ? '#27462f' : '#35543a', i + 5, 1)); if (i % 2) L.push(bulb(Math.cos(a) * .29, 2.3 + Math.sin(a) * .29, .17)); }
+  const L = [ring(.27, .028, 0, 2.3, .07, '#1f3626', LEAF)];
+  for (let i = 0; i < 20; i++) { const a = i / 20 * 6.283; L.push(sprigs(16, Math.cos(a) * .27, 2.3 + Math.sin(a) * .27, .09, .17, i % 2 ? '#27462f' : '#35543a', i + 5, 1)); if (i % 2) L.push(bulb(Math.cos(a) * .29, 2.3 + Math.sin(a) * .29, .17)); }
   L.push(bx(.14, .09, .05, 0, 2.02, .16, '#a31e22', [.45, 0, 0]), bx(.06, .24, .012, -.05, 1.89, .16, '#a31e22', [.45, 0, 0], 0, 0, -.25), bx(.06, .24, .012, .05, 1.89, .16, '#a31e22', [.45, 0, 0], 0, 0, .25));
   return L;
 }
@@ -240,7 +242,7 @@ function cafe() {
     for (let i = 0; i < 4; i++) { const [px, pz] = w(0, -.14 + i * .095); L.push(bx(.42, .02, .07, px, y + .46, pz, '#7b4f2c', WOOD, 0, ry)); }
   };
   for (const X of [-1.15, 1.15]) {
-    L.push(cy(.36, .36, .03, X, .74, 0, iron, IRON, 20), cy(.03, .03, .72, X, .37, 0, iron, IRON, 8), lathe([[.24, 0], [.2, .03], [.05, .06]], X, 0, iron, IRON), snow(.7, .14, .7, X, .755, 0, X, 3));
+    L.push(cy(.36, .36, .03, X, .74, 0, iron, IRON, 20), cy(.03, .03, .72, X, .37, 0, iron, IRON, 8), lathe([[.24, 0], [.2, .03], [.05, .06]], X, 0, iron, IRON), snow(.66, .07, .66, X + .02, .755, -.01, X, 3));
     for (let i = 0; i < 3; i++) chair(X + .66, i * .13, -.05 + i * .02, -1.57);
     L.push(snow(.36, .09, .4, X + .66, .735, .0, 0, 4));
   }
@@ -263,7 +265,7 @@ function garland() {
 const KINDS = {
   meter: [meter, 80, 60], newsbox: [newsboxes, 90, 16], dbin: [bin, 90, 24], bench: [bench, 90, 20], bollard: [bollard, 70, 80],
   bikeRack: [bikeRack, 80, 14], mailbox: [mailbox, 90, 12], aBoard: [() => sandwich(true), 75, 20], aBoard2: [() => sandwich(false), 75, 20],
-  elecBox: [utility, 100, 16], planter: [() => planter(1), 80, 36], planter2: [() => planter(2), 80, 36],
+  elecBox: [utility, 100, 16], planter: [() => planter(1), 80, 60], planter2: [() => planter(2), 80, 48],
   noPark: [() => signPost(0), 110, 30], parkSign: [() => signPost(1), 110, 30], speed: [() => signPost(2), 110, 16],
   shovel: [shovel, 60, 24], blade0: [() => blade(0), 110, 20], blade1: [() => blade(1), 110, 20], blade2: [() => blade(2), 110, 20],
   wreath: [wreath, 70, 24], cafeShut: [cafe, 85, 12], garland: [garland, 170, 12], hydrant2: [hydrant, 90, 20],
@@ -324,8 +326,11 @@ export class Dressing {
     }
     group.add(batch);
   }
-  add(items) { if (items.length) { this.lists.add(items); this.dirty = true; } }
-  remove(items) { if (this.lists.delete(items)) this.dirty = true; }
+  add(items) { if (items?.length) { this.lists.add(items); this.dirty = true; } }
+  remove(items) {
+    if (this.lists.delete(items)) this.dirty = true;
+    for (const q of items?.posts || []) { const n = q.home.indexOf(q); if (n >= 0) q.home.splice(n, 1); }
+  }
   // refilled when the player has moved on, nearest first so that a full kind drops its farthest
   update(x, z) {
     if (!this.scale || (!this.dirty && Math.hypot(x - this.lx, z - this.lz) < 14)) return;
@@ -377,10 +382,13 @@ export function dressSpot({ e, i, sd, q, nx, nz, wall, r0, r1, s }, put) {
   else if (i % 4 === 2 && h2 < .4) on('wreath', .03, faceRoad, 0);
   // on the ground, only where the walking line stays clear
   if (o < 3) return;
-  const g = hash(sd * 3 + e.id, i, 17), set = (id, rad, ry = faceRoad) => on(id, Math.abs(rad) + .45, ry, rad);
-  if (g < .17) set(g < .09 ? 'aBoard' : 'aBoard2', .32, along + (g * 37 % 1 - .5) * .5);
-  else if (g < .42) set(g < .3 ? 'planter' : 'planter2', .36);
-  else if (g < .54) on('shovel', .04, faceRoad, 0);
-  else if (g < .68) set('bench', .6);
-  else if (g < .8 && o > 3.6) set('cafeShut', -1);
+  // something at every 4 m mark, in a turn that starts somewhere else on every street
+  const g = hash(sd * 3 + e.id, i, 17), k = (i + Math.floor(hash(e.id, sd, 17) * 6)) % 6;
+  const set = (id, rad, a = 0, ry = faceRoad) => on(id, Math.abs(rad) + .45, ry, rad, a), turn = along + (g - .5) * .5;
+  if (k === 0 || k === 2) { set(k ? 'planter2' : 'planter', .36); if (g < .4) set('planter', .36, 1.7); }
+  else if (k === 1) set(g < .5 ? 'aBoard' : 'aBoard2', .32, 0, turn);
+  else if (k === 3) { on('shovel', .04, faceRoad, 0); if (g < .7) set('planter2', .36, 1.6); }
+  else if (k === 4) set('bench', .6);
+  else if (g < .6 && o > 3.6) set('cafeShut', -1);
+  else set('aBoard2', .32, 0, turn);
 }

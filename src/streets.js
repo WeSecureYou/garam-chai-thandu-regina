@@ -107,7 +107,7 @@ export class Props {
     this.streetLights = [];
     this.contacts = new GroundContacts();
     this.group.add(this.contacts);
-    const cap = G.q.props; this.trees = treesReady() ? new TreeField(this.group) : null; for (const [id, near, far, nc] of [['streetlight', 110, 330, 60], ['hydrant', 70, 0, 20], ['bench', 70, 0, 26], ['garbagebin', 70, 0, 30], ['blockheater', 45, 0, 30], ['busstop', 180, 0, 12], ['billboard', 330, 0, 10], ['cow', 160, 0, 8], ['toran', 200, 0, 12]]) { let parts; try { parts = id === 'hydrant' || id === 'bench' || id === 'garbagebin' ? [{ geometry: dressParts(id), material: this.dressed ||= dressMaterial(G.sky.U.night) }] : propParts(id); } catch (e) { console.warn('prop', id, e.message); continue; } if (!parts?.length) continue;
+    const cap = G.q.props; this.trees = treesReady() ? new TreeField(this.group) : null; for (const [id, near, far, nc] of [['streetlight', 110, 330, 60], ['hydrant', 70, 0, 20], ['bench', 70, 0, 26], ['garbagebin', 70, 0, 30], ['blockheater', 45, 0, 30], ['busstop', 180, 0, 12], ['billboard', 330, 0, 10], ['cow', 160, 0, 8], ['toran', 200, 0, 12]]) { let parts; try { parts = !LEAN && (id === 'hydrant' || id === 'bench' || id === 'garbagebin') ? [{ geometry: dressParts(id), material: this.dressed ||= dressMaterial(G.sky.U.night) }] : propParts(id); } catch (e) { console.warn('prop', id, e.message); continue; } if (!parts?.length) continue;
       if (id === 'streetlight') {
         // The stall bulbs share this atlas. Only the street fixtures follow the clock.
         const lamp = parts.find(p => p.material.emissiveMap);
