@@ -1373,7 +1373,7 @@ export class City {
     if (m.bk) { const g = geo(m.bk); g.setIndex(new THREE.BufferAttribute(m.bk.ix, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...m.bk.ball), m.bk.ball[3]); this.bank(g, G); yield; }
     if (m.g) { this.lod.add(geo(m.g), this.mat, G, 0, m.g.bins); yield; }
     const seen = new Set(), feed = []; G.traverse(o => { if (o.geometry) for (const a of [...Object.values(o.geometry.attributes), o.geometry.index]) if (a && !seen.has(a)) { seen.add(a); feed.push(a); } });
-    let n = 0; for (const a of feed) { if (n && n + a.array.byteLength > 1.6e6) { yield 'chip'; n = 0; } n += a.array.byteLength; Feed.add(a); } do yield 'chip'; while (Feed.busy);
+    let n = 0; for (const a of feed) { if (n && n + a.array.byteLength > 1.6e6) { yield 'chip'; n = 0; } n += a.array.byteLength; Feed.add(a); } do yield 'chip'; while (Feed.busy && !this.rush);
     const s = this.T.get(m.k)?.s; if (s?.length) { G.add(this.signs(s)); yield; }
     this.tileMeta.set(m.k, m.meta); return G;
   }
@@ -1387,7 +1387,7 @@ export class City {
     // nearest tiles first, leaning towards where you are heading; anything close by is never left waiting
     if (this.queue.length > 1 && (this.qn = (this.qn || 0) + 1) % 8 === 0) { const px = (x + vx * 2.5) / TILE - .5, pz = (z + vz * 2.5) / TILE - .5; for (const q of this.queue) { const [i, j] = q[1].split(',').map(Number); q[0] = Math.hypot(i - px, j - pz); } this.queue.sort((a, b) => a[0] - b[0]); if (this.queue[0][0] < 1.6) budget++; }
     const put = (k, t) => { this.tiles.set(k, t); this.group.add(t); }, near = this.queue[0]?.[0] ?? 9;
-    if (whole) { if (this.job) { const { k, it } = this.job; let r; do r = it.next(); while (!r.done); this.job = null; put(k, r.value); } while (budget-- > 0 && this.queue.length) { const [, k] = this.queue.shift(); put(k, this.build(k)); } }
+    if (whole) { if (this.job) { const { k, it } = this.job; let r; this.rush = true; /* no frames are drawn in here, so nothing would ever empty the feed */ try { do r = it.next(); while (!r.done); } finally { this.rush = false; } this.job = null; put(k, r.value); } while (budget-- > 0 && this.queue.length) { const [, k] = this.queue.shift(); put(k, this.build(k)); } }
     else if (this.helper) {
       while (this.sent.size < 2 && this.queue.length) { const k = this.queue.shift()[1]; if (!this.tiles.has(k)) this.send(k); }
       if (!this.job && this.back.length) { const m = this.back.shift(), [i, j] = m.k.split(',').map(Number); if (!this.tiles.has(m.k) && Math.hypot(i - cx, j - cz) <= R + 1.6) this.job = { k: m.k, it: this.settle(m) }; }

@@ -34,9 +34,9 @@ export const CABS = {
 };
 // glare in front of the lamps: head x, y, z, width, tail x, y, z, width
 const LAMPS = { f90: [.64, .7, 2.29, .32, .62, .88, -2.37, .28], m3c: [.62, .64, 2.22, .32, .55, .87, -2.3, .3], m4c: [.62, .67, 2.2, .3, .58, .89, -2.29, .3], x5m: [.66, .78, 2.36, .32, .62, 1.04, -2.37, .34], gt634: [.68, .68, 2.38, .32, .56, .88, -2.48, .34],
-  m2c: [.651, .655, 2.04, .3, .616, .829, -2.065, .28], c7: [.683, .688, 2, .3, .606, .662, -2.2, .28], urus: [.718, .903, 2.34, .32, .643, 1.08, -2.4, .34], gtr: [.707, .737, 1.99, .3, .607, .913, -2.25, .26], r8: [.651, .569, 2.01, .3, .614, .745, -2.1, .28], ghost: [.731, .711, 2.58, .32, .71, .857, -2.65, .26] };
+  m2c: [.651, .655, 2.04, .3, .616, .829, -2.065, .28], c7: [.683, .688, 2, .3, .606, .662, -2.2, .28], urus: [.718, .903, 2.34, .32, .643, 1.08, -2.4, .34], gtr: [.707, .737, 1.99, .3, .607, .913, -2.25, .26], r8: [.651, .569, 2.01, .3, .614, .745, -2.1, .28], ghost: [.731, .711, 2.58, .32, .71, .857, -2.65, .26], g63: [.668, .962, 2.29, .34, .785, .771, -2.2, .24] };
 const loader = leanLoad(new GLTFLoader()).setMeshoptDecoder(MeshoptDecoder), got = new Map(), v3 = new THREE.Vector3();
-const file = f => loader.loadAsync(DIR + f + '?v=14'); // raise when a model file changes
+const file = f => loader.loadAsync(DIR + f + '?v=16'); // raise when a model file changes
 
 // ---- shared materials
 const Paint = RICH ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial, paints = new Map();
@@ -156,9 +156,17 @@ export const parkedSnow = () => file('snow.glb').then(({ scene }) => lowSet(scen
 
 const bar = new THREE.BoxGeometry(1, 1, 1);
 // Lamp internals (LED points, DRL signature, indicators, reverse) in one mesh: aCh picks the channel, aDay is how the part looks with the lights off
-const detailMat = () => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uProj: { value: 0 }, uDrl: { value: .3 }, uIndL: { value: 0 }, uIndR: { value: 0 }, uRev: { value: 0 }, uBar: { value: 0 }, uHeadC: { value: new THREE.Color(1, .96, .88) } },
-  vertexShader: 'attribute float aCh;attribute vec3 aDay;varying float vCh;varying vec3 vDay;void main(){vCh=aCh;vDay=aDay;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `uniform float uProj,uDrl,uIndL,uIndR,uRev,uBar;uniform vec3 uHeadC;varying float vCh;varying vec3 vDay;void main(){float i=vCh<.5?uProj:vCh<1.5?uDrl:vCh<2.5?uIndL:vCh<3.5?uIndR:vCh<4.5?uRev:uBar;vec3 g=vCh<.5?uHeadC*3.2:vCh<1.5?mix(vec3(.9,.96,1.),uHeadC,.4)*1.9:vCh<3.5?vec3(1.,.52,.06)*2.6:vCh<4.5?vec3(1.)*1.7:vec3(1.,.08,.04)*1.7;gl_FragColor=vec4(vDay+g*i,1.);
+// Channels: 0 projector, 1 daytime strip, 2/3 indicators, 4 reversing lamp, 5 light bar. aLed: how many small lamps lie side by side
+// in a piece; those pieces are clear lenses over a row of LEDs, so unlit they all but vanish into the lamp instead of reading as stickers.
+const detailMat = () => new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { uProj: { value: 0 }, uDrl: { value: .3 }, uIndL: { value: 0 }, uIndR: { value: 0 }, uRev: { value: 0 }, uBar: { value: 0 }, uHeadC: { value: new THREE.Color(1, .96, .88) } },
+  vertexShader: 'attribute float aCh,aLed;attribute vec3 aDay;varying float vCh,vLed;varying vec3 vDay;varying vec2 vU;void main(){vCh=aCh;vLed=aLed;vDay=aDay;vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `uniform float uProj,uDrl,uIndL,uIndR,uRev,uBar;uniform vec3 uHeadC;varying float vCh,vLed;varying vec3 vDay;varying vec2 vU;void main(){float i=vCh<.5?uProj:vCh<1.5?uDrl:vCh<2.5?uIndL:vCh<3.5?uIndR:vCh<4.5?uRev:uBar;vec3 g=vCh<.5?uHeadC*3.2:vCh<1.5?mix(vec3(.9,.96,1.),uHeadC,.4)*1.9:vCh<3.5?vec3(1.,.42,.03)*2.6:vCh<4.5?vec3(1.)*1.7:vec3(1.,.045,.02)*1.15;
+  vec3 c=vDay+g*i;float a=1.;
+  if(vCh<.5){float r=length(vU-.5)*2.,h=exp(-dot(vU-vec2(.36,.66),vU-vec2(.36,.66))*70.);c=vDay*(.25+.9*smoothstep(1.,.1,r))+h*.35*(1.-i)+g*i*(.35+.9*exp(-r*r*2.2));c*=mix(1.,.3,smoothstep(.78,.9,r)*(1.-i));a=smoothstep(1.,.93,r);}
+  else if(vCh<1.5||vCh>4.5){if(vLed>.5){float y=abs(vU.y-.5)*2.,e=min(vU.x,1.-vU.x);c*=.55+.6*(1.-y*y);a=smoothstep(1.,.62,y)*smoothstep(0.,vCh>4.5?.07:.8/vLed,e);}}
+  else if(vLed>.5){vec2 q=vec2(fract(vU.x*vLed)-.5,vU.y-.5);float d=exp(-dot(q,q)*13.),e=smoothstep(0.,.9/vLed,min(vU.x,1.-vU.x))*smoothstep(0.,.3,min(vU.y,1.-vU.y));
+    c=mix(vDay*(.6+d*1.5),g*(.45+d*1.3),clamp(i,0.,1.));a=e*mix(.10+.32*d,.95,clamp(i*1.5,0.,1.));}
+  gl_FragColor=vec4(c,a);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` });
@@ -209,11 +217,11 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
     const place = (sl, ov, front, dw, dh) => sl ? { cx: (sl.x0 + sl.x1) / 2, cy: (sl.y0 + sl.y1) / 2, w: Math.max(sl.x1 - sl.x0, .08), h: Math.max(sl.y1 - sl.y0, .05), z: sl.z } : { cx: ov?.[0] ?? s.half * .68, cy: ov?.[1] ?? s.H * .48, w: dw, h: dh, z: s.skin(ov?.[0] ?? s.half * .68, ov?.[1] ?? s.H * .48, front) };
     const H0 = place(R.head ? null : s.hf, R.head, true, .32, .18), T0 = place(R.tail ? null : s.tf, R.tail, false, .3, .2);
     { const q = LAMPS[name], r = v => +v.toFixed(3); LAMP_AT.set(id, q ? { h: [q[0], q[1], q[2]], t: [q[4], q[5], q[6]] } : { h: [r(H0.cx), r(H0.cy), r(H0.z)], t: [r(T0.cx), r(T0.cy), r(T0.z)] }); }
-    const tag = (g, ch, day) => { const n = g.attributes.position.count, a = new Float32Array(n).fill(ch), d = new Float32Array(n * 3); for (let i = 0; i < n; i++) d.set(day, i * 3); g.setAttribute('aCh', new THREE.BufferAttribute(a, 1)); g.setAttribute('aDay', new THREE.BufferAttribute(d, 3)); DP.push(g); };
-    const piece = (g, ch, day, x, y, z, rz = 0, ry = 0, rx = 0) => { if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); if (rz) g.rotateZ(rz); g.translate(x, y, z); const f = z > 0; if (settle(g, f ? faceOf(t, 1, H0.cy, H0.h * .6 + .06) : faceOf(t, 0, T0.cy, T0.h * .6 + .06), f, z, ch === 5)) tag(g, ch, day); };
-    const DAYP = [.16, .19, .22], DAYD = [.38, .42, .46], DAYI = [.13, .045, .01], DAYR = [.32, .33, .34], DAYB = [.2, .015, .012];
+    const tag = (g, ch, day, led) => { const n = g.attributes.position.count, a = new Float32Array(n).fill(ch), d = new Float32Array(n * 3); for (let i = 0; i < n; i++) d.set(day, i * 3); g.setAttribute('aCh', new THREE.BufferAttribute(a, 1)); g.setAttribute('aDay', new THREE.BufferAttribute(d, 3)); g.setAttribute('aLed', new THREE.BufferAttribute(new Float32Array(n).fill(led), 1)); DP.push(g); };
+    const piece = (g, ch, day, x, y, z, rz = 0, ry = 0, rx = 0, led = 0) => { if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); if (rz) g.rotateZ(rz); g.translate(x, y, z); const f = z > 0; if (settle(g, f ? faceOf(t, 1, H0.cy, H0.h * .6 + .06) : faceOf(t, 0, T0.cy, T0.h * .6 + .06), f, z, ch === 5)) tag(g, ch, day, led); };
+    const DAYP = [.16, .19, .22], DAYD = [.38, .42, .46], DAYI = [.42, .24, .1], DAYR = [.42, .43, .44], DAYB = [.2, .015, .012];
     const disc = (r, ch, day, x, y, z, ry, rx) => piece(new THREE.CircleGeometry(r, 14), ch, day, x, y, z, 0, ry, rx);
-    const seg = (w, h, ch, day, x, y, z, rz, ry = 0) => piece(new THREE.PlaneGeometry(w, h, Math.max(1, Math.round(w / .04)), 1), ch, day, x, y, z, rz, ry);
+    const seg = (w, h, ch, day, x, y, z, rz, ry = 0) => piece(new THREE.PlaneGeometry(w, h, Math.max(1, Math.round(w / .04)), 1), ch, day, x, y, z, rz, ry, 0, Math.max(3, Math.round(w / .016)));
     const ring = (r, x, y, z) => { const g = new THREE.TorusGeometry(r, Math.max(.006, r * .22), 6, 20); g.scale(1, .82, 1); piece(g, 1, DAYD, x, y, z); };
     for (const sg of [-1, 1]) {
       const ind = sg > 0 ? 3 : 2, hz = H0.z + .012, tz = T0.z - .012, pr = Math.min(.042, Math.max(.015, H0.h * .3)), X = o => sg * (H0.cx + o);
@@ -231,9 +239,9 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
       else if (name === 'p911') { for (const [dx, dy] of [[-.03, .024], [.03, .024], [-.03, -.024], [.03, -.024]]) disc(.02, 0, DAYP, X(dx), H0.cy + dy, hz, 0, -.5); }
       else if (name === 'huracan') { seg(.018, H0.h * .95, 1, DAYD, X(0), H0.cy - H0.h * .1, hz, sg * .5); seg(H0.w * .3, .016, 1, DAYD, X(-H0.w * .13), H0.cy + H0.h * .3, hz, -sg * .75); seg(H0.w * .3, .016, 1, DAYD, X(H0.w * .13), H0.cy + H0.h * .3, hz, sg * .2); disc(pr * .8, 0, DAYP, X(0), H0.cy - H0.h * .18, hz); }
       else { seg(H0.w * .78, .015, 1, DAYD, X(0), H0.cy + H0.h * .3, hz, 0); disc(pr * 1.15, 0, DAYP, X(-H0.w * .14), H0.cy - H0.h * .06, hz); disc(pr * .85, 0, DAYP, X(H0.w * .2), H0.cy - H0.h * .06, hz); }
-      seg(Math.min(.09, H0.w * .3), .024, ind, DAYI, X(H0.w * .36), H0.cy - H0.h * .3, hz, 0);
-      seg(Math.min(.09, T0.w * .22), .03, ind, DAYI, sg * (T0.cx + T0.w * .18), T0.cy + T0.h * .08, tz, 0, Math.PI);
-      seg(Math.min(.1, T0.w * .26), .028, 4, DAYR, sg * (T0.cx - T0.w * .24), T0.cy - T0.h * .2, tz, 0, Math.PI);
+      seg(Math.min(.16, H0.w * .42), .015, ind, DAYI, X(H0.w * .2), H0.cy - H0.h * .34, hz, 0);
+      seg(Math.min(.17, T0.w * .42), .018, ind, DAYI, sg * (T0.cx + T0.w * .12), T0.cy + T0.h * .06, tz, 0, Math.PI);
+      seg(Math.min(.1, T0.w * .26), .02, 4, DAYR, sg * (T0.cx - T0.w * .24), T0.cy - T0.h * .2, tz, 0, Math.PI);
       const quad = (x, y, z, w, h, front, kind, col) => { const g = new THREE.PlaneGeometry(1, 1); if (!front) g.rotateY(Math.PI); g.scale(w, h, 1); g.translate(x, y, z); const n = g.attributes.position.count; g.setAttribute('aKind', new THREE.BufferAttribute(new Float32Array(n).fill(kind), 1)); g.setAttribute('aDir', new THREE.BufferAttribute(new Float32Array(n).fill(front ? 1 : -1), 1)); const c = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.set(col, i * 3); g.setAttribute('aCol', new THREE.BufferAttribute(c, 3)); GP.push(g); };
       const gw = Math.min(.38, H0.w * 1.3); quad(sg * H0.cx, H0.cy, H0.z + .05, gw, Math.max(.13, gw * .55), true, 0, [1, .94, .82]);
       quad(X(H0.w * .36), H0.cy - H0.h * .3, H0.z + .04, .16, .1, true, ind, [1, .55, .08]);
