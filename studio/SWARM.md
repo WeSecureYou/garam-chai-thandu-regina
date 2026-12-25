@@ -6,8 +6,8 @@ Baseline to beat: shots/studio/c2 (commit 3bfaaad).
 ## Running
 | Thread | Task | Branch | Deadline |
 |---|---|---|---|
-| 84b5ba21-8db0-4eb6-8eea-6827debdacfe | facades MERGED 01:23; winter clothes MERGED 02:22 (clear win). IDLE to save usage; next after 05:10: street-level density like the target | - | - |
-| mcp:c81531e7-8499-4e2d-b520-db31b7df24cd | ground, trees MERGED 01:38; tall buildings, cleaner twigs MERGED 02:36. IDLE to save usage | - | - |
+| 84b5ba21-8db0-4eb6-8eea-6827debdacfe | facades MERGED 01:23; winter clothes MERGED 02:22; now hosting v2 as a separate project with its own database (user, 02:42). Next: street-level density | t3/night-v2 | 03:30 |
+| mcp:c81531e7-8499-4e2d-b520-db31b7df24cd | ground, trees MERGED 01:38; tall buildings MERGED 02:36; now admin panel "Trouble" actions (user, 02:42) | t3/night-admin | 03:30 |
 | mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | light, golden, night MERGED; now smooth frames while driving | t3/night-speed | 03:05 |
 | mcp:4bffd4fa-ebd2-4910-aec0-58ccac9f2c58 | street life MERGED 01:52; shader freeze MERGED 02:35 (being re-tested); now vehicles | t3/night-vehicles | 03:05 |
 
@@ -46,3 +46,6 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - 02:22 merged winter clothes. Left: trouser hem jagged, bright zip, pedestrians on Low still in summer jackets. For vehicles: car snow has a jagged toothed edge, `pair` shows a person standing inside the truck.
 - 02:22 tick: week 83, session 56, 80% on AC. Three threads running, all active within 5 min, queue 2 jobs (oldest 1.3 min). Next tick: if week is 85 or more, no new threads.
 - 02:36 merged the freeze fix (hand-resolved main.js) and tall buildings (win after rework). Running: load time, 3 drives, full capture c4. aerial draw calls swing 821-1018 between runs. Still weak: flat white roofs, houses, street level.
+- 02:42 tick: week 83, session 60. User: keep going, usage is fine; asked for /v2 hosting and more admin options. So four threads run again; the 92% week stop stays.
+- v2 rules: separate hosting project, separate database, prefixed browser storage. The orchestrator checks it, then adds ONE /v2 route on the live domain. Live code, main and live data stay untouched.
+- Drive 1 of 3 on the combined build: worst 37 ms, 0 new shaders (freeze fixed so far). Loading may be slower (28.6 s against 19.3 s in one noisy pair): measure again.
