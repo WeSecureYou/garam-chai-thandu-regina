@@ -8,7 +8,7 @@ Baseline to beat: shots/studio/c2 (commit 3bfaaad).
 |---|---|---|---|
 | 84b5ba21-8db0-4eb6-8eea-6827debdacfe | facades MERGED 01:23; winter clothes SENT BACK 01:55 (shoulders, boots, colours) | t3/night-people | 02:40 |
 | mcp:c81531e7-8499-4e2d-b520-db31b7df24cd | ground, trees MERGED 01:38; now taller buildings and houses | t3/night-buildings | 02:35 |
-| mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | light MERGED 01:50; now golden hour and night | t3/night-golden | 02:35 |
+| mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | light, golden hour, night MERGED 02:20; next task pending | - | - |
 | mcp:4bffd4fa-ebd2-4910-aec0-58ccac9f2c58 | street life MERGED 01:52; now garland fix, parked cars on banks, vehicles | t3/night-vehicles | 02:40 |
 
 Merge order: ground, facades, street life, light last (it tunes over the rest). Look at pictures at each merge.
@@ -38,3 +38,6 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - Speed test (from the repo): vite build to a folder, then sh <orchestrator scratchpad>/speed/run.sh <folder>; old = 9c4e658 build
 - 02:03 user shared 10 repos (x.com/mikenevermiss/status/2136052445700632610). Used: world-taste, blender-skills, open-3d-skills guides (MIT). Skipped: Hunyuan3D (needs 29 GB, own licence), modly (same kind, too heavy tonight), sculta (GPL, not needed), img2threejs / image-to-sculpt / bob (Blender kit already does it).
 - 02:02 speed, first pair: old worst 28-33 ms, combined worst 74-96 ms with 1-5 shaders compiled while driving. FIX before more rendering merges.
+- 02:18 tick: week 82, session 53 (13% in 28 min, a lot of it the orchestrator's own long context: fewer, bigger turns), battery 80% on AC.
+- TARGET measured (bikenyc.netlify.app, WebGPU, same 2205x1245 canvas): 16.7 ms median, p99 17.7, worst 26-50 ms riding, 23 MB before play, 30 MB later. Ours: p99 26-31, worst 69-96 (hitch being fixed). Pictures in shots/ref/bikenyc (local only).
+- Merged golden + night (clear win).
