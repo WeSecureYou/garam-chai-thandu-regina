@@ -124,9 +124,79 @@ diffuseColor.rgb *= .8 + .16 * big + .12 * fine;`)
 }
 // soft contact under a parked car: one instanced quad for all of them
 export function contactShadow(max) {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d');
-  g.filter = 'blur(7px)'; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(11, 12, 42, 104, 14); g.fill();
-  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.6, 5.4).rotateX(-Math.PI / 2).translate(0, .03, 0),
-    new THREE.MeshBasicMaterial({ color: 0x05070a, alphaMap: new THREE.CanvasTexture(c), transparent: true, opacity: .68, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), max);
+  const u = {
+    uSun: { value: new THREE.Vector3(.4, .5, .7) },
+    uNight: { value: 0 },
+    uSnow: { value: 0 },
+    uOver: { value: 0 },
+    uCol: { value: new THREE.Color('#0c1320') },
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms: u,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+    vertexShader: `
+      uniform vec3 uSun;
+      varying vec2 vP;
+      varying vec2 vShift;
+      varying float vDist;
+      void main() {
+        vP = uv * 2. - 1.;
+        vec3 ix = normalize(instanceMatrix[0].xyz);
+        vec3 iz = normalize(instanceMatrix[2].xyz);
+        vec2 sXZ = uSun.xz;
+        float sl = length(sXZ);
+        vec2 away = sl > 0.01 ? -sXZ / sl : vec2(0.);
+        float low = clamp(1. - uSun.y * 1.4, 0.25, 1.0);
+        // local shift away from the sun in normalized quad units (clamped well inside quad)
+        vShift = vec2(dot(away, ix.xz), dot(away, iz.xz)) * (0.095 * low);
+        vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.);
+        vec4 mv = viewMatrix * wp;
+        vDist = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform float uNight, uSnow, uOver;
+      uniform vec3 uCol;
+      varying vec2 vP;
+      varying vec2 vShift;
+      varying float vDist;
+      float sdRoundBox(vec2 p, vec2 b, float r) {
+        vec2 q = abs(p) - b + r;
+        return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r;
+      }
+      void main() {
+        // soft fade to 0 strictly before quad boundary so a rectangle is never visible
+        float edge = (1. - smoothstep(0.76, 0.99, abs(vP.x))) * (1. - smoothstep(0.80, 0.99, abs(vP.y)));
+        if (edge <= 0.001) discard;
+        // broad sun-shifted underbody shadow (soft, fading ~30 cm past the body)
+        float dBody = sdRoundBox(vP - vShift, vec2(0.58, 0.72), 0.20);
+        float body = 1. - smoothstep(-0.08, 0.22, dBody);
+        // tighter core directly under the car chassis
+        float dCore = sdRoundBox(vP - vShift * 0.35, vec2(0.52, 0.64), 0.16);
+        float core = 1. - smoothstep(-0.14, 0.14, dCore);
+        // darkest along the sills (left & right rocker edges)
+        float sillX = exp(-pow((abs(vP.x - vShift.x * 0.25) - 0.50) / 0.15, 2.0));
+        float sillZ = 1. - smoothstep(0.46, 0.70, abs(vP.y - vShift.y * 0.25));
+        float sill = sillX * sillZ;
+        // four tyre contact patches anchored right under the wheels
+        vec2 tp = vec2(abs(vP.x) - 0.53, abs(vP.y) - 0.44);
+        float tyre = exp(-dot(tp / vec2(0.11, 0.13), tp / vec2(0.11, 0.13)));
+        float occ = body * 0.26 + core * 0.22 + sill * 0.20 + tyre * 0.42;
+        // soften at night, in snowfall, and under overcast diffuse light
+        float mood = mix(1.0, 0.55, uNight) * mix(1.0, 0.72, uSnow) * mix(1.0, 0.80, uOver);
+        float fade = 1. - smoothstep(26., 45., vDist);
+        float a = clamp(occ * mood * fade * edge, 0.0, 0.62);
+        if (a < 0.005) discard;
+        // cool blue-grey tint slightly lighter at night/snow so it never reads as a black hole
+        vec3 col = mix(uCol, vec3(0.08, 0.11, 0.16), uSnow * 0.45);
+        gl_FragColor = vec4(col, a);
+      }`,
+  });
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.8, 6.2).rotateX(-Math.PI / 2).translate(0, .016, 0), mat, max);
+  m.userData.u = u;
   m.count = 0; m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = !LEAN; return m;
 }

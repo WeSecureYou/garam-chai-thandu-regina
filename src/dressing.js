@@ -262,6 +262,42 @@ function garland() {
   return L;
 }
 
+// dark street-tree pit with a cast-iron grate and a light dusting of snow (auto-bare in summer)
+function treeGrate() {
+  const iron = '#22262a', rim = '#2f343a', soil = '#1a1511', L = [
+    // dark soil recessed inside the tree pit
+    bx(1.36, .024, 1.36, 0, .014, 0, soil, STONE),
+    // outer bevelled iron frame (4 sides)
+    bx(1.50, .042, .075, 0, .026, .715, rim, IRON),
+    bx(1.50, .042, .075, 0, .026, -.715, rim, IRON),
+    bx(.075, .042, 1.36, .715, .026, 0, rim, IRON),
+    bx(.075, .042, 1.36, -.715, .026, 0, rim, IRON),
+    // inner collar around the trunk opening
+    ring(.30, .024, 0, .036, 0, iron, IRON, 0, Math.PI / 2),
+  ];
+  // slotted cast-iron grate bars spanning from the collar to the outer frame
+  for (const o of [-.54, -.35, -.17, .17, .35, .54]) {
+    L.push(bx(.038, .026, 1.36, o, .032, 0, iron, IRON));
+    L.push(bx(1.36, .024, .034, 0, .031, o, iron, IRON));
+  }
+  // small drifted snow patches tucked around the frame corners
+  L.push(snow(.46, .06, .38, .47, .028, .45, .2, 11), snow(.40, .055, .36, -.49, .028, -.43, -.3, 17));
+  return L;
+}
+// warm string lights wrapped in a loose spiral up a downtown street tree trunk
+function treeLights() {
+  const L = [], pts = [];
+  for (let i = 0; i <= 26; i++) {
+    const t = i / 26, a = t * Math.PI * 10, y = .52 + t * 2.55;
+    const r = (.21 - t * .045) + (t > .8 ? (t - .8) * .32 : 0);
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    pts.push([x, y, z]);
+    if (i > 0) L.push(paint(new THREE.OctahedronGeometry(.024).translate(x, y, z), i % 3 ? '#ffc978' : '#ffe0a6', LAMP));
+  }
+  L.push(tube(pts, .006, '#1a1c1a', IRON, 28, 3));
+  return L;
+}
+
 // kind: [parts, how far it is drawn, how many at most]
 const KINDS = {
   meter: [meter, 80, 60], newsbox: [newsboxes, 90, 16], dbin: [bin, 90, 24], bench: [bench, 90, 20], bollard: [bollard, 70, 80],
@@ -270,6 +306,7 @@ const KINDS = {
   noPark: [() => signPost(0), 110, 30], parkSign: [() => signPost(1), 110, 30], speed: [() => signPost(2), 110, 16],
   shovel: [shovel, 60, 24], blade0: [() => blade(0), 110, 20], blade1: [() => blade(1), 110, 20], blade2: [() => blade(2), 110, 20],
   wreath: [wreath, 70, 24], cafeShut: [cafe, 85, 12], garland: [garland, 170, 12], hydrant2: [hydrant, 90, 20],
+  treeGrate: [treeGrate, 95, 96], treeLights: [treeLights, 85, 42],
 };
 
 export function dressMaterial(night) {
