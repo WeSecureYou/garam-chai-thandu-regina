@@ -255,8 +255,9 @@ function garland() {
   const W = 7, sag = x => 5.75 - .75 * (1 - (x / W) ** 2), L = [], pts = [];
   for (let i = 0; i <= 14; i++) { const x = -W + i; pts.push([x, sag(x), 0]); }
   L.push(tube(pts, .012, '#1c1e1c', IRON, 40, 4));
-  for (let i = 0; i < 70; i++) { const x = -W + .2 + i * (2 * W - .4) / 69; L.push(sprigs(11, x, sag(x) - .04, 0, .24, i % 3 ? '#21402b' : '#31503a', i + 90, .7)); L.push(bulb(x, sag(x) - .16, (i % 2 ? .08 : -.08), i % 5 === 2 ? '#ff5a46' : '#ffcf85')); }
-  for (const x of [-W * .55, 0, W * .55]) L.push(ring(.3, .045, x, sag(x) - .4, 0, '#244330', LEAF), bx(.16, .11, .08, x, sag(x) - .7, 0, '#a31e22', [.45, 0, 0]), ...[-1, 1].map(s => bx(.05, .26, .02, x + s * .05, sag(x) - .85, 0, '#a31e22', [.45, 0, 0], 0, 0, s * .3)));
+  for (let i = 0; i < 96; i++) { const x = -W + .1 + i * (2 * W - .2) / 95, fat = .8 + .35 * hash(i, 5); L.push(sprigs(9, x, sag(x) - .03, 0, .34 * fat, i % 3 ? '#1d3826' : '#2d4a35', i + 90, .9), sprigs(5, x + .06, sag(x) - .1, .02, .24 * fat, '#27432f', i + 300, .5)); if (i % 2) L.push(paint(new THREE.OctahedronGeometry(.035).translate(x, sag(x) - .06 - (i % 4 === 1 ? .11 : 0), i % 4 === 1 ? .17 : -.17), '#ffd08a', LAMP)); }
+  // one full wreath in the middle of the span
+  for (const g of wreath()) L.push(g.translate(0, sag(0) - .42 - 2.3, -.16));
   for (const x of [-W, W]) L.push(cy(.06, .09, 5.9, x, 2.95, 0, '#2a2e31', IRON, 10), cy(.13, .17, .3, x, .15, 0, '#2a2e31', IRON, 10), snow(.12, .06, .12, x, 5.9, 0, 0, 2));
   return L;
 }
