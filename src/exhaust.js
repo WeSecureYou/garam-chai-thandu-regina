@@ -216,20 +216,31 @@ export class Exhaust {
     this.quietUntil = now + .18;
     const c = this.A.ctx, n = POPS.length; let i = clamp(Math.floor((power / 1.1 * .75 + Math.random() * .25) * n), 0, n - 1); if (i === this.lastPop) i = (i + 1 + Math.floor(Math.random() * (n - 1))) % n; this.lastPop = i;
     const [at, len] = POPS[i], s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), rate = .74 + Math.random() * .2, loud = Math.min(1.2, .75 + this.m.loud * .16) * sg, bus = this.popBus();
-    s.buffer = popBuf; s.playbackRate.value = rate; f.type = 'lowpass'; f.frequency.value = (2200 + 4600 * power) * (.45 + .55 * Math.min(1, sg)); g.gain.value = clamp(.34 + power * .5, .2, .9) * loud;
-    s.connect(f); f.connect(g); g.connect(bus); s.start(now, at, len); s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
-    // the push of air you feel in the chest: a short falling low note under the crack
-    const o = c.createOscillator(), h = c.createGain(), v = (.16 + .34 * power) * loud, d = .1 + .09 * power; o.type = 'sine'; o.frequency.setValueAtTime(128 + 40 * Math.random(), now); o.frequency.exponentialRampToValueAtTime(44, now + d);
-    h.gain.setValueAtTime(.0001, now); h.gain.exponentialRampToValueAtTime(Math.max(.0002, v), now + .006); h.gain.exponentialRampToValueAtTime(.0002, now + d + .05); o.connect(h); h.connect(bus); o.start(now); o.stop(now + d + .07); o.onended = () => { o.disconnect(); h.disconnect(); };
+    s.buffer = popBuf; s.playbackRate.value = rate;
+    f.type = 'lowpass'; f.frequency.value = (2300 + 3900 * power) * (.45 + .55 * Math.min(1, sg));
+    // Keep the recorded attack. Fade out the baked-in tail before the street reflection.
+    g.gain.setValueAtTime((.43 + power * .5) * loud, now);
+    g.gain.setTargetAtTime(0, now + .035 + .02 * power, .021);
+    s.connect(f); f.connect(g); g.connect(bus); s.start(now, at, Math.min(len, .17 * rate));
+    s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
+    const o = c.createOscillator(), h = c.createGain(), v = (.19 + .24 * power) * loud;
+    o.type = this.phone ? 'triangle' : 'sine';
+    o.frequency.setValueAtTime(122 + 38 * Math.random(), now);
+    o.frequency.exponentialRampToValueAtTime(58, now + .075);
+    h.gain.setValueAtTime(0, now); h.gain.linearRampToValueAtTime(v, now + .004);
+    h.gain.exponentialRampToValueAtTime(v * .48, now + .038);
+    h.gain.exponentialRampToValueAtTime(.0002, now + .12);
+    o.connect(h); h.connect(bus); o.start(now); o.stop(now + .13);
+    o.onended = () => { o.disconnect(); h.disconnect(); };
     this.onPop?.(power);
   }
   // One soft burble: the body of a recorded bang, slowed down, cut short and without its sharp edge.
   grain(at, v, sg) {
     if (!popBuf) return loadPops(this.A.ctx); if (!this.buf || sg < .03) return;
     const c = this.A.ctx, n = Math.floor(POPS.length * .7); let i = Math.floor(Math.random() * n); if (i === this.lastGrain) i = (i + 1 + Math.floor(Math.random() * Math.max(1, n - 1))) % n; this.lastGrain = i;
-    const [p, len] = POPS[i], s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), d = .045 + Math.random() * .055 + v * .03, a = v * .3 * Math.min(1.2, .75 + this.m.loud * .16) * sg;
+    const [p, len] = POPS[i], s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), d = .045 + Math.random() * .055 + v * .03, a = v * .52 * Math.min(1.2, .75 + this.m.loud * .16) * sg;
     s.buffer = popBuf; s.playbackRate.value = .5 + Math.random() * .3; f.type = 'lowpass'; f.Q.value = .8; f.frequency.value = 520 + 1500 * v * Math.min(1, sg + .3);
-    g.gain.setValueAtTime(.0001, at); g.gain.linearRampToValueAtTime(a, at + .004); g.gain.setTargetAtTime(0, at + .012, d * .42);
+    g.gain.setValueAtTime(.0001, at); g.gain.linearRampToValueAtTime(a, at + .004); g.gain.setTargetAtTime(0, at + .014, d * .32);
     s.connect(f); f.connect(g); g.connect(this.popBus()); s.start(at, p, Math.min(len, d * 2)); s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
     if (v > .8 && (this.m.stage || 0) > 1.5 && Math.random() < .3) this.onPop?.(.3);
   }
@@ -237,9 +248,13 @@ export class Exhaust {
   // and one short answer from the houses across the street.
   popBus() {
     if (this.pb) return this.pb[0]; const c = this.A.ctx, bq = (t, f, g, q) => { const b = c.createBiquadFilter(); b.type = t; b.frequency.value = f; b.gain.value = g; if (q) b.Q.value = q; return b; };
-    const a = c.createGain(), lo = bq('peaking', 118, 5, .8), md = bq('peaking', 420, 2.2, .9), hi = bq('highshelf', 4200, -6), sh = c.createWaveShaper(), cp = c.createDynamicsCompressor(), out = c.createGain(), dl = c.createDelay(.3), dq = bq('lowpass', 1300, 0), dg = c.createGain();
-    sh.oversample = '2x'; sh.curve = satCurve(.35); cp.threshold.value = -9; cp.ratio.value = 5; cp.attack.value = .0012; cp.release.value = .09; out.gain.value = .78; dl.delayTime.value = .088; dg.gain.value = .2;
-    a.connect(lo); lo.connect(md); md.connect(hi); hi.connect(sh); sh.connect(cp); cp.connect(out); out.connect(this.pan); cp.connect(dl); dl.connect(dq); dq.connect(dg); dg.connect(this.pan); this.pb = [a, lo, md, hi, sh, cp, out, dl, dq, dg]; return a;
+    const a = c.createGain(), lo = bq('peaking', 118, 5, .8), md = bq('peaking', 420, 2.2, .9), hi = bq('highshelf', 4200, -6), sh = c.createWaveShaper(), out = c.createGain(), dl = c.createDelay(.3), dq = bq('lowpass', 1300, 0), dg = c.createGain();
+    // A static curve avoids compressor startup attenuation on the first crack.
+    sh.oversample = '2x'; sh.curve = satCurve(.19); out.gain.value = .88;
+    dl.delayTime.value = .082; dg.gain.value = .12;
+    a.connect(lo); lo.connect(md); md.connect(hi); hi.connect(sh); sh.connect(out); out.connect(this.pan);
+    out.connect(dl); dl.connect(dq); dq.connect(dg); dg.connect(this.pan);
+    this.pb = [a, lo, md, hi, sh, out, dl, dq, dg]; return a;
   }
   // The gearbox sends .78 on downshifts and 1 on full-throttle upshifts.
   crack(power = 1) {
