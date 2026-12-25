@@ -818,7 +818,7 @@ export class RealisticAvatar {
 
     if (this.lodLevel < 2 && parentGroup) this.relax(stepDt, parentGroup, state === 'idle' && speed < .12 && !this.fid);
     if (motion && parentGroup && this.lodLevel < 2) motionPose(this, stepDt, motion);
-    if (car) carPose(this, car);
+    if (car) { carPose(this, car); if (car.sit > .98 && !car.two && this.lodLevel < 2 && parentGroup) this.pedals(parentGroup); }
     if ((state === 'eat' || state === 'drinkchai') && this.reach && this.lodLevel < 2) this.feed(this.reach);
     // Toggle chai cup prop
     this.holdFood(state === 'eat' || state === 'drinkchai' ? prop : null, prog);

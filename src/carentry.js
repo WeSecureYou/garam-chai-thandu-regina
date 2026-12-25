@@ -52,9 +52,12 @@ function* clip(geo, mat, matrix, box, two) {
   return { body: make(out), door: make(door) };
 }
 
-function shape(spec, id) {
+// each car's front door: [rear shut line, front shut line] in metres from the driver's hips, read off a side view
+const DOORS = { sedan: [-.02, 1.15], hatch: [-.12, .78], p911: [-.41, .62], suv: [-.1, 1], pickup: [-.13, .9], tempo: [-.5, .35] };
+
+function shape(spec, id, model) {
   const d = spec.driver, side = sign(d.x) || 1, hw = spec.width / 2, tall = spec.height > 2.4;
-  return { side, hw, x: hw * .66, y0: tall ? max(.55, d.y - .65) : max(.3, d.y - .2), y1: tall ? d.y + 1.2 : min(spec.height - .1, d.y + .93), z0: d.z - .38, z1: d.z + .66, open: OPEN.has(id), two: TWO.has(id), door: !OPEN.has(id) && !NODOOR.has(id) };
+  return { side, hw, x: hw * .66, y0: tall ? max(.55, d.y - .65) : max(.3, d.y - .2), y1: tall ? d.y + 1.2 : min(spec.height - .1, d.y + .93), z0: d.z + (DOORS[model]?.[0] ?? -.14), z1: d.z + (DOORS[model]?.[1] ?? .9), open: OPEN.has(id), two: TWO.has(id), door: !OPEN.has(id) && !NODOOR.has(id) };
 }
 
 function meshes(group, skip) {
@@ -99,27 +102,41 @@ export class CarEntry {
 
   // person: the createCharacter object; its group is already a child of car.v.group, and stays one meanwhile
   start(car, person, out, from, fromYaw) {
-    this.stop(person);
-    const spec = car.spec || car.v.spec, S = shape(spec, car.id || car.v.spec.id), g = person.group, d = spec.driver, group = car.v.group;
+    const old = this.list.find(a => a.person === person); this.stop(person);
+    const spec = car.spec || car.v.spec, S = shape(spec, car.id || car.v.spec.id, car.v.real?.name || car.id || car.v.spec.id), g = person.group, d = spec.driver, group = car.v.group;
     const a = { car, person, group, g, S, d, out, p: out ? 1 : 0, walk: 0, walkT: 0, t: 0, quick: false, door: 0, cut: null, gen: null, pivot: null, pose: { sit: 0, duck: 0, wheel: 0, look: 0, speed: 0, hw: [0, 0], fw: [0, 0], hand: [new THREE.Vector3(), new THREE.Vector3()], foot: [new THREE.Vector3(), new THREE.Vector3()] } };
     a.stand = { x: S.side * (S.hw + (S.door ? .46 : .36)), z: S.two ? d.z : S.z0 - .02, yaw: S.two ? 0 : -S.side * .75 };
     if (!out) {
       group.updateWorldMatrix(true, false); const l = group.worldToLocal(new THREE.Vector3(from.x, group.position.y, from.z));
       if (l.x * S.side < 0 && abs(l.z) < spec.length / 2) l.z = l.z > 0 ? spec.length / 2 + .4 : -spec.length / 2 - .4; // round the end, not through the car
       a.from = { x: l.x, z: l.z, yaw: fromYaw - group.rotation.y }; a.walkT = clamp(hypot(l.x - a.stand.x, l.z - a.stand.z) / 3, .12, .65);
-    } else a.walkT = .45;
+    } else {
+      a.walkT = .45;
+      if (old && !old.out) { // changed their mind half way: back out from where they are
+        a.p = old.walk < 1 ? 0 : old.p; if (old.walk < 1) a.stand = { x: g.position.x, z: g.position.z, yaw: g.rotation.y };
+      }
+    }
     if (S.door) a.gen = cutAll(group, g, S);
     this.list.push(a); this.place(a, 0);
     return a;
   }
 
-  stop(person) { const i = this.list.findIndex(a => a.person === person); if (i < 0) return; const [a] = this.list.splice(i, 1); this.restore(a); if (a.out) this.stepOut(a); }
+  stop(person) { const i = this.list.findIndex(a => a.person === person); if (i < 0) return; const [a] = this.list.splice(i, 1); this.end(a); }
+  end(a) { this.restore(a); if (a.out) this.stepOut(a); else if (a.g.parent === a.group) { a.g.position.set(a.d.x, a.d.y, a.d.z); a.g.rotation.set(0, 0, 0); } }
 
   restore(a) {
     if (a.pivot) { for (const c of a.cut) if (c.m.geometry === c.body) c.m.geometry = c.whole; a.pivot.removeFromParent(); a.pivot = null; }
     a.gen = null; a.cut = null;
   }
-  stepOut(a) { const G = this.G; if (a.person === G.me && !G.player.car) { G.scene.add(a.g); a.g.position.set(G.player.x, G.player.y, G.player.z); a.g.rotation.set(0, G.player.yaw, 0); } }
+  stepOut(a) {
+    const G = this.G, to = a.person === G.me ? (!G.player.car && G.player) : a.to; if (!to) return;
+    G.scene.add(a.g); a.g.position.set(to.x, to.y || 0, to.z); a.g.rotation.set(0, to.yaw, 0);
+  }
+  // somebody is pulled out: they climb out first and leave the door open, then the player gets in
+  pull(car, ped, mine) {
+    const a = this.start(car, ped.c, true); a.to = ped; a.keep = true; mine.after = a;
+    mine.stand.x = mine.S.side * (mine.S.hw + .8); mine.stand.z = mine.S.z0 - .45;
+  }
 
   swing(a) {
     a.pivot = new THREE.Group(); a.pivot.position.set(a.S.side * a.S.hw * .93, 0, a.S.z1); a.group.add(a.pivot);
@@ -133,7 +150,7 @@ export class CarEntry {
   // a car close enough to get into has its door cut ahead of time, a little each frame
   prepare(car) {
     if (!car || this.ready === car || this.job?.car === car) return;
-    const spec = car.spec, S = shape(spec, car.id); this.job = S.door ? { car, gen: cutAll(car.v.group, this.G.me.group, S) } : null; this.ready = car;
+    const spec = car.spec, S = shape(spec, car.id, car.v.real?.name || car.id); this.job = S.door ? { car, gen: cutAll(car.v.group, this.G.me.group, S) } : null; this.ready = car;
   }
   work(gen, ms) { const t = performance.now(); for (;;) { const r = gen.next(); if (r.done) return r; if (performance.now() - t > ms) return r; } }
 
@@ -147,32 +164,36 @@ export class CarEntry {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const a = this.list[i], me = a.person === G.me;
       // anything that takes the player elsewhere ends it at once
-      if (a.g.parent !== a.group || (me && (G.inside || P.rag || G.dying || (a.out ? P.car || hypot(P.x - a.px, P.z - a.pz) > .6 : P.car !== a.car)))) { this.restore(a); if (a.out && a.g.parent === a.group) this.stepOut(a); this.list.splice(i, 1); continue; }
-      if (me && !a.quick) { const k = G.keys, [x, y] = G.axes(0); if (k.ShiftLeft || k.ShiftRight || (a.t > .25 && (abs(x) > .3 || abs(y) > .3))) a.quick = true; }
+      if (a.g.parent !== a.group) { this.restore(a); this.list.splice(i, 1); continue; }
+      if (me && (G.inside || P.rag || G.dying || (a.out ? P.car || hypot(P.x - a.px, P.z - a.pz) > .6 : P.car !== a.car))) { this.end(a); this.list.splice(i, 1); continue; }
+      if (me && !a.quick) { const k = G.keys, [x, y] = G.axes(0); if (k.ShiftLeft || k.ShiftRight || G.pad?.dash || (a.t > .25 && (abs(x) > .3 || abs(y) > .3))) a.quick = true; }
       if (a.gen) { const r = this.work(a.gen, 3); if (r.done) { a.gen = null; a.cut = r.value.length ? r.value : null; this.ready = null; } }
-      this.advance(a, dt * (a.quick || (me && a.car.speed > 3) ? 3.4 : 1));
-      if (a.done) { this.restore(a); if (a.out) this.stepOut(a); else { a.g.position.set(a.d.x, a.d.y, a.d.z); a.g.rotation.set(0, 0, 0); } this.list.splice(i, 1); continue; }
+      this.advance(a, dt * (a.quick || a.after?.quick || (me && a.car.speed > 3) ? 3 : 1));
+      if (a.done) {
+        const next = this.list.find(b => b.after === a); if (next) { next.after = null; if (a.pivot) { next.pivot = a.pivot; next.cut = a.cut; next.gen = null; next.p = .38; next.walk = 1; a.pivot = null; a.cut = null; } }
+        this.end(a); this.list.splice(i, 1); continue;
+      }
       this.place(a, dt);
     }
   }
 
   advance(a, dt) {
     a.t += dt;
-    if (!a.out) { if (a.walk < 1) a.walk = min(1, a.walk + dt / a.walkT); else a.p = min(1, a.p + dt / 1.12); a.done = a.p >= 1; }
+    if (!a.out) { if (a.walk < 1) a.walk = min(1, a.walk + dt / a.walkT); else if (!(a.after && this.list.includes(a.after))) a.p = min(1, a.p + dt / 1.12); a.done = a.p >= 1; }
     else { if (a.p > 0) a.p = max(0, a.p - dt / .98); else a.walk = min(1, a.walk + dt / a.walkT); a.done = a.walk >= 1; }
   }
 
   place(a, dt) {
     const { S, d, g, pose: c, stand: s0 } = a, p = a.p, sd = S.side;
-    if (a.cut && !a.pivot && p > .1 && p < .95) this.swing(a);
-    const door = S.door ? sm(.12, .38, p) * (1 - sm(.8, .98, p)) : 0;
+    if (a.cut && !a.pivot && p > (a.keep ? 0 : .1) && p < .95) this.swing(a);
+    const door = !S.door ? 0 : a.keep ? min(1, sm(0, .1, p) * 1.0 + (p < .5 ? 1 : 0)) * (1 - sm(.8, .98, p)) : sm(.12, .38, p) * (1 - sm(.8, .98, p));
     if (a.pivot) a.pivot.rotation.y = -sd * door * 1.12;
     if (door > .05 && !a.opened) { a.opened = 1; this.G.sfx('door', a.car); }
-    if (door < .03 && a.opened === 1 && (a.out ? p < .2 : p > .9)) { a.opened = 2; this.G.sfx('door', a.car); }
+    if (!a.keep && door < .03 && a.opened === 1 && (a.out ? p < .2 : p > .9)) { a.opened = 2; this.G.sfx('door', a.car); }
 
     // where the hips are: beside the door, in the gap by the sill, then on the seat
     const in1 = sm(.36, .62, p), sit = sm(.52, .84, p), x1 = sd * max(abs(d.x) + .34, S.hw - (S.two ? .25 : .06));
-    let x = lerp(s0.x, x1, in1), z = lerp(s0.z, d.z - .04, in1), yaw = turn(s0.yaw, 0, sm(.32, .58, p));
+    let x = lerp(s0.x, x1, in1), z = lerp(s0.z, d.z + .14, in1), yaw = turn(s0.yaw, 0, sm(.32, .58, p));
     x = lerp(x, d.x, sit); z = lerp(z, d.z, sit);
     let y = lerp(0, d.y, sit), speed = 0;
     if (a.walk < 1 && !a.out) { // the walk up to the door
@@ -180,14 +201,14 @@ export class CarEntry {
       x = f.x + dx * u; z = f.z + dz * u; speed = l / a.walkT * min(1.3, 6 * a.walk * (1 - a.walk));
       const head = l > .3 ? atan2(dx, dz) : s0.yaw; yaw = turn(turn(f.yaw, head, sm(0, .3, a.walk)), s0.yaw, sm(.65, 1, a.walk));
     } else if (a.out && a.p <= 0) { // the step away, to where the game has put the player
-      const G = this.G, P = G.player, me = a.person === G.me;
-      if (me) {
+      const G = this.G, P = a.person === G.me ? G.player : a.to;
+      if (P) {
         const w = a.group.worldToLocal(W[4].set(P.x, a.group.position.y, P.z)), u = sm(0, 1, a.walk), end = P.yaw - a.group.rotation.y;
         a.walkT = max(a.walkT, hypot(w.x - s0.x, w.z - s0.z) / 1.5); x = lerp(s0.x, w.x, u); z = lerp(s0.z, w.z, u); yaw = turn(s0.yaw, end, u); speed = hypot(w.x - s0.x, w.z - s0.z) / a.walkT;
       }
     }
     g.position.set(x, y, z); g.rotation.set(0, yaw, 0); g.updateWorldMatrix(true, false);
-    c.sit = sit; c.speed = speed; c.duck = sin(PI * sm(.34, .86, p)) * (S.open ? .35 : 1); c.wheel = sm(.86, 1, p); c.look = a.out ? sin(PI * 2 * sm(0, .5, 1 - p)) * (p > .5 ? .9 : 0) : 0;
+    c.sit = sit; c.two = S.two || S.open; c.speed = speed; c.duck = sin(PI * sm(.34, .86, p)) * (S.open ? .35 : 1); c.wheel = sm(.86, 1, p); c.look = a.out ? sin(PI * 2 * sm(0, .5, 1 - p)) * (p > .5 ? .9 : 0) : 0;
 
     // hands: to the handle and with the door as it moves
     const near = sd > 0 ? 1 : 0, far = 1 - near, hx = sd * (S.hw + .04), hy = min(d.y + .42, 1.5), hz = S.z0 + .14;
