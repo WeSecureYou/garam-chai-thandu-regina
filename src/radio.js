@@ -105,8 +105,19 @@ export class Tube {
     // the player was just made with this very track in the first-play case; loading again is harmless there
     this.loadTrack(o); if (!o.file) this.p?.playVideo?.(); this.syncSlot();
   }
-  playList(list, i = 0, opts = {}) { const t = list?.[i]; if (t) return this.play(t, { ...opts, context: list, index: i }); }
+  playList(list, i = 0, opts = {}) {
+    if (!list?.length) return;
+    let idx = i;
+    if (opts.shuffle) { this.shuffle = true; if (opts.randomStart && list.length > 1) idx = Math.floor(Math.random() * list.length); }
+    const t = list[idx]; if (t) return this.play(t, { ...opts, context: list, index: idx });
+  }
   enqueue(t, front = false) { if (!t || same(t, this.cur)) return; front ? this.queue.unshift(t) : this.queue.push(t); this.notify(); }
+  enqueueList(list, front = false) {
+    const items = (list || []).filter(t => t && (t.id || t.list || t.file));
+    if (!items.length) return 0;
+    this.queue = front ? [...items, ...this.queue] : [...this.queue, ...items];
+    this.notify(); return items.length;
+  }
   playNext(t) { this.enqueue(t, true); }
   removeQueue(i) { this.queue.splice(i, 1); this.notify(); }
   clearQueue() { this.queue = []; this.notify(); }
@@ -125,11 +136,18 @@ export class Tube {
     } else if (e.data === 2 || e.data === 3) this.notify();
     else if (e.data === 0) this.ended();
   }
-  // a pasted link learns its real name; a saved song is replaced in a new list so cloud.js notices
+  // a pasted link learns its real name; saved lists are replaced in new arrays so cloud.js notices
   rename(t, by) {
     const old = this.cur, s = this.G.life.s, to = { ...old, t, by };
     this.cur = to; this.context = this.context.map(q => q === old || same(q, old) ? to : q);
-    if (s.tube?.some(q => same(q, old))) { s.tube = s.tube.map(q => same(q, old) ? { ...q, t, by } : q); this.G.persist?.(); this.G.cloud?.own?.(); }
+    let dirty = false;
+    if (s.tube?.some(q => same(q, old))) { s.tube = s.tube.map(q => same(q, old) ? { ...q, t, by } : q); dirty = true; }
+    if (s.music?.recent?.some(q => same(q, old))) { s.music = { ...s.music, recent: s.music.recent.map(q => same(q, old) ? { ...q, t, by } : q) }; dirty = true; }
+    if (s.music?.playlists?.some(p => p?.items?.some(q => same(q, old)))) {
+      s.music = { ...s.music, playlists: s.music.playlists.map(p => p?.items?.some(q => same(q, old)) ? { ...p, items: p.items.map(q => same(q, old) ? { ...q, t, by } : q) } : p) };
+      dirty = true;
+    }
+    if (dirty) { this.G.persist?.(); this.G.cloud?.own?.(); }
   }
   // in a friend's car the music follows whoever is playing it
   get jam() { return this.G.multi?.jam; }
