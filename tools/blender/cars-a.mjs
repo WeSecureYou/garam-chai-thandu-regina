@@ -162,7 +162,7 @@ function mergePrimsByMat(doc, me) {
 }
 
 const CONFIGS = {
-  m2c: {
+  m2c: { // superseded: the M2 is now built by cars-m2.mjs; running this id would overwrite it
     raw: 'm2.glb',
     len: 4.468,
     realDims: { length: 4.468, width: 1.854, height: 1.410, wheelbase: 2.693 },
@@ -397,7 +397,7 @@ async function loadRawParts(id, cfg, isMob = false) {
               addTri('trim', [0.04, 0.04, 0.04], a, b, c);
             } else if (nn === 'glass_glass_0') {
               if (cname === 'red') addTri('tail', [0.65, 0.02, 0.02], a, b, c);
-              else if (cy > 62 && cz < 110 && cz > -140) addTri('glass', [0.02, 0.03, 0.035], a, b, c);
+              else if (cy > 62 && cz < 110 && cz > -190) addTri('glass', [0.02, 0.03, 0.035], a, b, c);
             } else if (nn === 'lights_wheel/light_0') {
               if (cname === 'red') addTri('tail', [0.75, 0.02, 0.02], a, b, c);
               else if (cname === 'orange') addTri(cz > 0 ? 'head' : 'tail', [0.95, 0.45, 0.05], a, b, c);

@@ -1,0 +1,336 @@
+/* Projected windscreen HUD and Car tab controls inside CarPlay.
+   No edge accent strips or side borders: selection uses full background fills and subtle outlines. */
+
+#cab-hud {
+  position: fixed;
+  left: 42%;
+  bottom: 39%;
+  transform: translate(-50%, 0);
+  z-index: 8;
+  pointer-events: none;
+  user-select: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font-family: "DIN Alternate", "SF Pro Display", -apple-system, "Hind Vadodara", sans-serif;
+  color: rgba(235, 248, 255, 0.92);
+  text-shadow: 0 0 10px rgba(80, 210, 255, 0.48), 0 1px 3px rgba(0, 0, 0, 0.55);
+  transition: opacity 0.25s ease;
+  will-change: transform, opacity;
+}
+#cab-hud[hidden] { display: none; }
+#cab-hud.mode-1 {
+  color: rgba(255, 236, 214, 0.94);
+  text-shadow: 0 0 10px rgba(255, 138, 42, 0.52), 0 1px 3px rgba(0, 0, 0, 0.58);
+}
+#cab-hud.mode-2 {
+  color: rgba(255, 232, 232, 0.95);
+  text-shadow: 0 0 12px rgba(255, 62, 54, 0.58), 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+.ch-rev {
+  display: flex;
+  gap: 3px;
+  height: 5px;
+  align-items: flex-end;
+}
+.ch-rev i {
+  display: block;
+  width: 10px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  transition: background-color 0.08s linear;
+}
+.ch-rev i.on.g { background: rgba(62, 238, 178, 0.92); box-shadow: 0 0 6px rgba(62, 238, 178, 0.55); }
+.ch-rev i.on.y { background: rgba(255, 194, 48, 0.95); box-shadow: 0 0 6px rgba(255, 194, 48, 0.6); }
+.ch-rev i.on.r { background: rgba(255, 58, 48, 0.98); box-shadow: 0 0 8px rgba(255, 58, 48, 0.72); }
+
+.ch-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  line-height: 1;
+}
+.ch-spd {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.ch-spd b {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.ch-spd small {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+.ch-gear {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  font-weight: 800;
+  border: 1.5px solid rgba(255, 255, 255, 0.34);
+  background: rgba(8, 16, 26, 0.16);
+}
+.ch-gear.hot {
+  border-color: rgba(255, 68, 56, 0.85);
+  color: #ff6256;
+}
+.ch-lim {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(238, 62, 54, 0.88);
+  background: rgba(255, 255, 255, 0.86);
+  color: #14171c;
+  text-shadow: none;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.9;
+}
+.ch-lim[hidden] { display: none; }
+
+.ch-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.9;
+}
+.ch-nav[hidden] { display: none; }
+.ch-nav svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.ch-ind {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  opacity: 0.72;
+}
+.ch-ind span.sig {
+  opacity: 0.16;
+  color: #46f086;
+  text-shadow: none;
+}
+.ch-ind span.sig.on {
+  opacity: 1;
+  text-shadow: 0 0 8px rgba(70, 240, 134, 0.75);
+}
+
+/* Mobile / narrow screens: compact & slightly higher so it clears the steering wheel */
+@media (max-width: 720px), (pointer: coarse) {
+  #cab-hud {
+    bottom: 33%;
+    gap: 3px;
+  }
+  .ch-spd b { font-size: 24px; }
+  .ch-spd small { font-size: 8.5px; }
+  .ch-gear { min-width: 22px; height: 22px; font-size: 12.5px; border-radius: 6px; }
+  .ch-lim { width: 24px; height: 24px; font-size: 10px; border-width: 2px; }
+  .ch-rev i { width: 7px; height: 3px; }
+  .ch-row { gap: 10px; }
+  .ch-nav { font-size: 11px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  #cab-hud { bottom: 47%; left: 40%; }
+}
+
+/* Car tab switcher & controls inside #carplay */
+.cp-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #171e28;
+  margin-left: 8px;
+}
+.cp-tabs button {
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #9aa7b4;
+  min-height: 34px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.cp-tabs button.on {
+  background: #fff;
+  color: #0d1117;
+}
+
+.cp-car {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.cp-card {
+  background: #171e28;
+  border-radius: 18px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cp-card.span2 { grid-column: 1 / -1; }
+.cp-card h4 {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9aa7b4;
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.cp-card h4 b { color: #f2f5f8; font-size: 13px; letter-spacing: 0; text-transform: none; }
+
+.cp-swatches {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.cp-sw {
+  height: 38px;
+  border-radius: 11px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  position: relative;
+  outline: none;
+}
+.cp-sw.on {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28);
+}
+
+.cp-hexrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cp-hexrow label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #c3ccd4;
+  background: #232b36;
+  padding: 5px 10px;
+  border-radius: 10px;
+}
+.cp-hexrow input[type="color"] {
+  width: 24px;
+  height: 22px;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.cp-seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 5px;
+  background: #0d1117;
+  padding: 4px;
+  border-radius: 13px;
+}
+.cp-seg button {
+  padding: 9px 8px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #9aa7b4;
+  min-height: 40px;
+}
+.cp-seg button.on {
+  background: #fff;
+  color: #0d1117;
+}
+
+.cp-toggles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.cp-tog {
+  background: #232b36;
+  color: #d8e0e8;
+  border-radius: 12px;
+  padding: 10px 12px;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+.cp-tog b {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  opacity: 0.7;
+}
+.cp-tog.on {
+  background: #f2f5f8;
+  color: #0d1117;
+}
+.cp-tog.on b { opacity: 0.9; }
+.cp-tog.warn.on {
+  background: #ff9c24;
+  color: #141008;
+}
+
+.cp-hvac {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #0d1117;
+  border-radius: 13px;
+  padding: 6px;
+}
+.cp-hvac button {
+  width: 42px;
+  height: 40px;
+  border-radius: 10px;
+  background: #232b36;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+}
+.cp-hvac b {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .cp-car { grid-template-columns: minmax(0, 1fr); }
+}
