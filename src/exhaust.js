@@ -142,28 +142,31 @@ export class Exhaust {
     // Lift-off: unburnt fuel burning in the pipes. Irregular clusters of small soft pops for 0.5 to 1.5 s,
     // dying with the revs; stronger with a tuned exhaust. Sporty cars only.
     const bl = this.popLevel(), lift = was > .45 && q.throttle < .15 && q.rpm > .4;
-    if (q.throttle > .3) this.ovr = 0;
+    if (q.throttle > .3) this.ovr = this.popN = 0;
     if (lift && now > (this.popT || 0)) {
       this.popT = now + [2.4, 1.9, 1.6, 1.4][bl] + Math.random() * .4;
       if (bl > 0 && sp.gain > .05 && (m.own || sp.gain > .2)) {
         const hot = clamp((q.rpm - .4) / .6, 0, 1);
         this.ovr = this.ovr0 = clamp([.55, .84, 1.08, 1.3][bl] * (.78 + .38 * hot) * (.88 + Math.random() * .24), .5, 1.5);
         this.nextB = now + .06 + Math.random() * .07;
-        if (Math.random() < [.2, .55, .8, .95][bl] * (.55 + .45 * hot)) { this.popN = 1 + Math.floor(Math.random() * [.8, 1.7, 2.6, 3.8][bl]); this.nextPop = now + .08 + Math.random() * .3; }
+        if (Math.random() < [0, .68, .94, 1][bl] * (.55 + .45 * hot)) {
+          this.popN = Math.min(4, 1 + Math.floor(Math.random() * [0, 1.7, 2.75, 4.65][bl]));
+          this.nextPop = now + .08 + Math.random() * .3;
+        }
       }
       if (m.turbo > 0) this.flutter(m.turbo * sp.gain, now);
     }
     if (this.ovr > 0) {
       this.ovr -= dt; const left = clamp(this.ovr / this.ovr0, 0, 1);
       for (let k = 0; k < 4 && now + .03 > this.nextB && this.ovr > 0; k++) {
-        this.grain(Math.max(now, this.nextB), (.3 + Math.random() * Math.random() * .7) * (.3 + .7 * left) * [.3, .55, .72, .85][bl], sp.gain);
+        this.grain(Math.max(now, this.nextB), (.34 + Math.random() * Math.random() * .72) * (.32 + .68 * left) * [.3, .55, .72, .85][bl], sp.gain);
         // uneven, like cylinders that catch or miss: quick pairs and threes, then a breath
-        this.nextB = Math.max(now, this.nextB) + (Math.random() < .62 ? .024 + Math.random() * .038 : .06 + Math.random() * .15) * (1.25 - .3 * this.rpm) * [1.1, 1, .9, .82][bl];
+        this.nextB = Math.max(now, this.nextB) + (Math.random() < .62 ? .024 + Math.random() * .038 : .06 + Math.random() * .15) * (1.25 - .3 * this.rpm) * [1, .82, .74, .68][bl];
       }
     }
-    if (this.popN > 0 && now > (this.nextPop || 0)) {
-      this.popN--; this.nextPop = now + (Math.random() < .35 ? .085 + Math.random() * .05 : .2 + Math.random() * .36);
-      this.firePop(clamp((.45 + Math.random() * .6) * (.32 + bl * .16), .18, .95), sp.gain, now);
+    if (this.popN > 0 && now > this.nextPop && now >= (this.quietUntil || 0)) {
+      this.popN--; this.nextPop = now + .19 + Math.random() * .28;
+      this.firePop(clamp((.45 + Math.random() * .6) * (.4 + bl * .18), .18, .95), sp.gain, now);
     }
     // Bouncing off the limiter: a single crack at times, tuned exhausts only
     if (q.cut && bl > 1 && q.rpm > .9 && now > (this.limPop || 0)) { this.limPop = now + .3 + Math.random() * .7; this.firePop(.4 + Math.random() * .5, sp.gain, now); for (let i = 0; i < 3; i++) this.grain(now + .04 + i * .045 * (.7 + Math.random() * .6), .4 + Math.random() * .4, sp.gain); }
@@ -208,7 +211,9 @@ export class Exhaust {
   }
   // One recorded backfire. power picks how big a bang, with a little change in pitch so no two are alike.
   firePop(power, sg, now = this.A.ctx.currentTime) {
-    if (!this.buf || sg < .008) return; if (!popBuf) return loadPops(this.A.ctx);
+    if (!this.buf || sg < .008 || now < (this.quietUntil || 0)) return;
+    if (!popBuf) return loadPops(this.A.ctx);
+    this.quietUntil = now + .18;
     const c = this.A.ctx, n = POPS.length; let i = clamp(Math.floor((power / 1.1 * .75 + Math.random() * .25) * n), 0, n - 1); if (i === this.lastPop) i = (i + 1 + Math.floor(Math.random() * (n - 1))) % n; this.lastPop = i;
     const [at, len] = POPS[i], s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), rate = .74 + Math.random() * .2, loud = Math.min(1.2, .75 + this.m.loud * .16) * sg, bus = this.popBus();
     s.buffer = popBuf; s.playbackRate.value = rate; f.type = 'lowpass'; f.frequency.value = (2200 + 4600 * power) * (.45 + .55 * Math.min(1, sg)); g.gain.value = clamp(.34 + power * .5, .2, .9) * loud;
@@ -236,11 +241,11 @@ export class Exhaust {
     sh.oversample = '2x'; sh.curve = satCurve(.35); cp.threshold.value = -9; cp.ratio.value = 5; cp.attack.value = .0012; cp.release.value = .09; out.gain.value = .78; dl.delayTime.value = .088; dg.gain.value = .2;
     a.connect(lo); lo.connect(md); md.connect(hi); hi.connect(sh); sh.connect(cp); cp.connect(out); out.connect(this.pan); cp.connect(dl); dl.connect(dq); dq.connect(dg); dg.connect(this.pan); this.pb = [a, lo, md, hi, sh, cp, out, dl, dq, dg]; return a;
   }
-  // a gear change at full throttle: only a tuned exhaust answers, and not every time
-  // a gear change at full throttle: only a sporty / tuned exhaust answers, and not every time; sometimes a louder crack
+  // The gearbox sends .78 on downshifts and 1 on full-throttle upshifts.
   crack(power = 1) {
     if (!this.buf) return; const now = this.A.ctx.currentTime, lv = this.popLevel(); if (!lv || now < (this.crT || 0)) return;
-    if (Math.random() > [0, .45, .62, .78][lv]) return;
+    const down = power < 1;
+    if (now < (this.quietUntil || 0) || Math.random() > (down ? [0, .56, .77, .96] : [0, .45, .62, .78])[lv]) return;
     this.crT = now + 1.4; const sg = this.A._spatial(this.p.x, this.p.z).gain;
     for (let i = 0; i < lv; i++) this.grain(now + .045 + i * (.032 + Math.random() * .03), .34 + Math.random() * .34, sg);
     if (Math.random() < [0, .5, .68, .85][lv]) this.firePop(clamp(power * (.3 + lv * .16) * (.8 + Math.random() * .4), .2, .9), sg, now);
