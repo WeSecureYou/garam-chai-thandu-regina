@@ -164,7 +164,7 @@ function townMap(M) {
 }
 function groundMats(U, opt, gU, M) {
   const town = townMap(M);
-  const noise = noiseTex(); noise.anisotropy = opt?.view > 600 ? Math.min(8, opt?.aniso || 4) : 2;
+  const noise = noiseTex(); noise.anisotropy = 2; // low frequency masks, not the scanned stone normals
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
   const inject = base => sh => {
     scanUniforms(sh);
@@ -198,6 +198,7 @@ uniform vec4 uCarP[8],uCarC[8];
 ${LAMP_GLSL}
 ${SCAN_GLSL}
 float hl0(float l,bool hd){ return hd?l*.97:-l*.98; }
+bool carriage;
 float gR,gSnow,gWet,gPud,gIce,gPaint,gMetal,gFar,gDCam;
 vec2 gN;
 vec3 gWN,gUpV;
@@ -269,10 +270,11 @@ vec2 ring(vec2 p,float t){
   vec2 o=(vec2(h21g(c+n*1.7),h21g(c+n*2.3+9.))-.5)*.56, d=f-o; float l=length(d)+1e-4, w=(l-a*.40)*34.;
   return d/l*sin(w)*exp(-w*w*.09)*(1.-a)*(1.-a);
 }
-vec2 pudRip(vec2 p,float t,float hi){
+vec2 pudRip(vec2 p,float t){
+  if(gDCam>=38. || max(uPool,uRain)<.001) return vec2(0.);
   vec2 q=vec2(sin(p.x*2.1+p.y*.9+t*1.3),cos(p.y*2.4-p.x*.7+t*1.1))*.004;
   if(uRain>.02 && gDCam<34.){
-    vec2 g=ring(p*2.3,t*1.5)+ring(p*3.7+17.3,t*1.9)*.8; if(hi>.25) g+=ring(p*5.9+5.1,t*2.3)*.6;
+    vec2 g=ring(p*2.7,t*1.65);
     q+=g*.13*min(1.,uRain*1.6)*(1.-smoothstep(12.,34.,gDCam));
   }
   return q;
@@ -307,7 +309,7 @@ vec2 pudRip(vec2 p,float t,float hi){
         gSnow=1.; gWet=0.; gPud=0.; gIce=0.; gPaint=0.; gMetal=0.;
         // Macro prairie snow drift gradient (alias-free 0.35m finite difference, only 2 extra taps on snowy areas)
         vec2 driftN=vec2(0.);
-        bool carriage=l==7.||l==8.||l==9.;
+        carriage=l==7.||l==8.||l==9.;
         if(uSno>.004 && (l<1.5||l==2.||l==5.||l==6.)){
           float e=.35;
           float dA=n2.r;
@@ -379,7 +381,7 @@ vec2 pudRip(vec2 p,float t,float hi){
             float w2=gWl*SOAK(smoothstep(.38,.66,n2.r*.7+n1.b*.3));
             pv*=mix(1.,.44,max(w2*.65,p2*.88))*(1.-pRim*.38);
             gc=mix(gc,pv,tw);
-            gcN=mix(gcN,pN*(1.-gFar*.8)*mix(1.,.35,w2)*mix(1.,.06,p2)+pudRip(vW,uTime,hi)*p2*(1.-gFar),tw);
+            gcN=mix(gcN,pN*(1.-gFar*.8)*mix(1.,.35,w2)*mix(1.,.06,p2)+pudRip(vW,uTime)*p2*(1.-gFar),tw);
             gTw=tw; gTR=mix(mix(.80,.30,w2),.04,p2); gTP=p2*tw; gTF=w2*tw;
           }
         }
@@ -537,7 +539,7 @@ vec2 pudRip(vec2 p,float t,float hi){
             asp*=mix(1.,.48,max(w2*.58,p2*.88))*(1.-pRim*.38);
             baseR=mix(baseR,mix(.42,.15,wetAgg),w2);
             baseR=mix(baseR,.04,p2);
-            aN=aN*mix(1.,.38,w2)*mix(1.,.06,p2)+pudRip(vW,uTime,hi)*p2*(1.-gFar);
+            aN=aN*mix(1.,.38,w2)*mix(1.,.06,p2)+pudRip(vW,uTime)*p2*(1.-gFar);
           }
           else if(l==10.){
             // Pedestrian brick plaza (red_brick_03 scan 5, aligned to ribbon (s,u) tangent frame)
@@ -659,7 +661,7 @@ vec2 pudRip(vec2 p,float t,float hi){
               baseR=mix(baseR,mix(.40,.14,wetAgg),w2);
               baseR=mix(baseR,.58,pLine*(1.-w2*.6));
               baseR=mix(baseR,.035,p2);
-              aN=aN*mix(1.,.42,w2)*mix(1.,.06,p2)+pudRip(vW,uTime,hi)*p2*(1.-gFar);
+              aN=aN*mix(1.,.42,w2)*mix(1.,.06,p2)+pudRip(vW,uTime)*p2*(1.-gFar);
             }
             else if(l==6.){
               // Service lane / alley: wheel ruts, cracks + heavier packed snow
@@ -679,7 +681,7 @@ vec2 pudRip(vec2 p,float t,float hi){
               asp*=mix(1.,.32,max(gWet*.75,gPud))*(1.-pRim*.42);
               baseR=mix(baseR,mix(.40,.13,(1.-smoothstep(.16,.76,aggH))*gWet),gWet);
               baseR=mix(baseR,.035,gPud);
-              aN=aN*mix(1.,.38,gWet)*mix(1.,.05,gPud)+pudRip(vW,uTime,hi)*max(gPud,gWet*.25)*(1.-gFar);
+              aN=aN*mix(1.,.38,gWet)*mix(1.,.05,gPud)+pudRip(vW,uTime)*max(gPud,gWet*.25)*(1.-gFar);
             }
             else {
               // Minor (7), major (8), intersection joint (9)
@@ -717,40 +719,43 @@ vec2 pudRip(vec2 p,float t,float hi){
               asp=mix(asp,vec3(.061,.044,.030)*(.35+grit.r*1.45),dirt*.8);
               aN*=1.+detail*1.35;
               baseR=mix(baseR,.58,tr*.55);
-              // Tar-filled cracks (longitudinal, cross, alligator)
+              // Tar-filled cracks (longitudinal and transverse)
               float crack=0.;
-              if(!jt){
-                float cG1=smoothstep(.33,.53,n1.b*.65+n2.g*.35);
-                crack=max(crack,crackLine(lx-.55+(n2.r-.5)*.55+(n3.g-.5)*.19+(grit.b-.5)*.048,.024)*cG1);
-                float cG2=smoothstep(.40,.60,n1.g*.55+n2.b*.45);
-                crack=max(crack,crackLine(lx+.62+(n2.b-.5)*.60+(n3.r-.5)*.21+(grit.r-.5)*.05,.021)*cG2);
-                float cs=floor(s/9.0), ch=h21g(vec2(cs,floor((u+20.)/3.5)));
-                if(ch>.32){
-                  float s0=(cs+.2+.6*h21g(vec2(cs,9.1)))*9.0;
-                  float sw=(n2.g-.5)*.42+(n3.r-.5)*.11;
-                  float span=step(abs(lx-(ch-.75)*1.4),.9+ch*.8);
-                  crack=max(crack,crackLine(s-s0+sw+(grit.g-.5)*.055,.027)*span);
+              if(gDCam<55.){
+                if(!jt){
+                  float cG1=smoothstep(.33,.53,n1.b*.65+n2.g*.35);
+                  crack=max(crack,crackLine(lx-.55+(n2.r-.5)*.55+(n3.g-.5)*.19+(grit.b-.5)*.048,.024)*cG1);
+                  float cG2=smoothstep(.40,.60,n1.g*.55+n2.b*.45);
+                  crack=max(crack,crackLine(lx+.62+(n2.b-.5)*.60+(n3.r-.5)*.21+(grit.r-.5)*.05,.021)*cG2);
+                  float cs=floor(s/9.0), ch=h21g(vec2(cs,floor((u+20.)/3.5)));
+                  if(ch>.32){
+                    float s0=(cs+.2+.6*h21g(vec2(cs,9.1)))*9.0;
+                    float sw=(n2.g-.5)*.42+(n3.r-.5)*.11;
+                    float span=step(abs(lx-(ch-.75)*1.4),.9+ch*.8);
+                    crack=max(crack,crackLine(s-s0+sw+(grit.g-.5)*.055,.027)*span);
+                  }
+                } else {
+                  float cx0=floor(vW.x/7.5), cz0=floor(vW.y/8.5);
+                  if(h21g(vec2(cx0,cz0))>.45) crack=max(crack,crackLine(vW.x-(cx0+.5)*7.5+(n2.r-.5)*.6,.016)*smoothstep(.3,.5,n2.b));
+                  if(h21g(vec2(cz0+3.,cx0))>.48) crack=max(crack,crackLine(vW.y-(cz0+.5)*8.5+(n2.g-.5)*.6,.015)*smoothstep(.3,.5,n2.r));
                 }
-              } else {
-                float cx0=floor(vW.x/7.5), cz0=floor(vW.y/8.5);
-                if(h21g(vec2(cx0,cz0))>.45) crack=max(crack,crackLine(vW.x-(cx0+.5)*7.5+(n2.r-.5)*.6,.016)*smoothstep(.3,.5,n2.b));
-                if(h21g(vec2(cz0+3.,cx0))>.48) crack=max(crack,crackLine(vW.y-(cz0+.5)*8.5+(n2.g-.5)*.6,.015)*smoothstep(.3,.5,n2.r));
-              }
-              // Rectangular repair patches of a different age with tar edges
-              if(!jt && k>.30 && inn>1.){
-                vec2 pCell=vec2(floor(s/13.0),floor((u+24.)/3.4));
-                float hp=h21g(pCell+31.7);
-                if(hp>.62){
-                  vec2 lc=vec2(fract(s/13.0)-.5,fract((u+24.)/3.4)-.5)*vec2(13.0,3.4);
-                  vec2 r2=h22g(pCell+11.3), ctr=(r2-.5)*vec2(4.2,.7), hSz=vec2(1.1+r2.x*2.1,.60+r2.y*.60);
-                  float boxD=max(abs(lc.x-ctr.x)-hSz.x,abs(lc.y-ctr.y)-hSz.y)+(grit.r-.5)*.063;
-                  float inP=1.-smoothstep(-pixelFootprint,pixelFootprint,boxD);
-                  float tEdge=crackLine(boxD,.024);
-                  float newer=step(.88,hp);
-                  asp=mix(asp,newer>.5?asp*.44:asp*1.50,inP*.84);
-                  baseR=mix(baseR,newer>.5?.60:.88,inP*.65);
-                  crack=max(crack,tEdge);
+                // Rectangular repair patches of a different age with tar edges
+                if(!jt && k>.30 && inn>1.){
+                  vec2 pCell=vec2(floor(s/13.0),floor((u+24.)/3.4));
+                  float hp=h21g(pCell+31.7);
+                  if(hp>.62){
+                    vec2 lc=vec2(fract(s/13.0)-.5,fract((u+24.)/3.4)-.5)*vec2(13.0,3.4);
+                    vec2 r2=h22g(pCell+11.3), ctr=(r2-.5)*vec2(4.2,.7), hSz=vec2(1.1+r2.x*2.1,.60+r2.y*.60);
+                    float boxD=max(abs(lc.x-ctr.x)-hSz.x,abs(lc.y-ctr.y)-hSz.y)+(grit.r-.5)*.063;
+                    float inP=1.-smoothstep(-pixelFootprint,pixelFootprint,boxD);
+                    float tEdge=crackLine(boxD,.024);
+                    float newer=step(.88,hp);
+                    asp=mix(asp,newer>.5?asp*.44:asp*1.50,inP*.84);
+                    baseR=mix(baseR,newer>.5?.60:.88,inP*.65);
+                    crack=max(crack,tEdge);
+                  }
                 }
+                crack*=1.-smoothstep(30.,55.,gDCam);
               }
               seal=crack;
               asp=mix(asp,vec3(.006,.006,.007),seal*.96);
@@ -789,13 +794,11 @@ vec2 pudRip(vec2 p,float t,float hi){
                     float yy=bnd(abs(u),.16,.055)*worn;
                     paint=max(paint,yy); pCol=mix(pCol,yel,clamp(yy*1.5,0.,1.));
                   }
-                  for(float i=1.;i<8.;i++){
-                    if(i>=ln)break;
-                    float o=-w*.5+i*w/ln;
-                    if(one<.5&&abs(o)<.4)continue;
-                    float ll=bnd(u,o,.058)*dash*worn;
-                    paint=max(paint,ll);
-                  }
+                  // At most one interior divider can overlap this fragment.
+                  float divider=floor((u/w+.5)*ln+.5);
+                  float o=w*(divider/ln-.5);
+                  if(divider>0. && divider<ln && (one>.5 || abs(o)>=.4))
+                    paint=max(paint,bnd(u,o,.058)*dash*worn);
                   float edgeL=bnd(abs(u),w*.5-.36,.045)*worn*.45;
                   paint=max(paint,edgeL);
                 }
@@ -880,7 +883,7 @@ vec2 pudRip(vec2 p,float t,float hi){
                 baseR=mix(baseR,.055,gPud)+rim*.14;
                 gWet*=1.-rim*.65;
                 aN*=mix(1.,.29,gWet)*(1.-gPud);
-                if(gPud>.02 && gDCam<38.) aN+=pudRip(vW,uTime,hi)*gPud*detail;
+                if(gPud>.02 && gDCam<38.) aN+=pudRip(vW,uTime)*gPud*detail;
               }
             }
           }
@@ -1135,6 +1138,8 @@ vec2 pudRip(vec2 p,float t,float hi){
         diffuseColor.rgb=c;`)
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
         float wetAlpha=gWet*mix(mix(.12,.28,uNight),mix(.32,.68,uNight),smoothstep(.1,.5,uWet));
+        // Trace buildings only on standing water by day. At night keep lamp streaks on the film too.
+        if(carriage) wetAlpha*=uNight;
         gl_FragColor.a = 1. - clamp(max(wetAlpha, gPud) * (1. - gPaint * .3) + gIce * .90, 0., 1.);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gMetal;')
@@ -1206,7 +1211,8 @@ vec2 pudRip(vec2 p,float t,float hi){
           float flatAmt=max(gPud,gIce*.85);
           float film=clamp(max(gPud*.42,gWet*.14)+gIce*.88,0.,1.)*(1.-gSnow*.94);
           #ifdef USE_ENVMAP
-          if(film>.02){
+          // Wet surfaces already use the Standard material's filtered environment and the SSR puddle mask.
+          if(gIce>.02){
             vec3 filmN=normalize(mix(geometryNormal,gUpV,flatAmt*.92));
             float ndv=clamp(dot(filmN,geometryViewDir),0.,1.);
             float om=1.-ndv; float om2=om*om;
