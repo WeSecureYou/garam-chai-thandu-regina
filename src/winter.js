@@ -157,7 +157,7 @@ function build(R, o) {
     S.grid(NE + 1, NA2, (r, c) => { const a = c / NA2 * PI * 2, t = r ? rows[r - 1] : 0, e = base[c] + (PI / 2 - base[c]) * t, R0 = rad[(r ? r - 1 : 0) * NA2 + c];
       const band = r && t < .3, rr = R0 + (r === 0 ? -.002 : band ? .0135 : .0085);
       const x = cos(e) * sin(a) * rr, y = c0.y + sin(e) * rr + .026 * smooth(.45, 1, t) - (r === 0 ? .004 : 0), z = c0.z + cos(e) * cos(a) * rr - .03 * smooth(.4, 1, t);
-      S.vert(x, y, z, band || r === 0 ? RIB : TOQUE, a * .1, w); });
+      S.vert(x, y, z, TOQUE, band || r === 0 ? a * .1 : a * .075, w); });
   }
 
   /* scarf wound round the neck, one end down the front */
@@ -184,7 +184,7 @@ function build(R, o) {
   for (let t = 0; t < I.length; t += 3) { const [a, b, c] = [V[I[t]], V[I[t + 1]], V[I[t + 2]]], f = b.clone().sub(a).cross(c.clone().sub(a)); for (let k = 0; k < 3; k++) { const h = key(I[t + k]); (NR.get(h) || NR.set(h, new THREE.Vector3()).get(h)).add(f); } }
   const lid = ankle + .15, gone = new Uint8Array(I.length / 3), made = new Map();
   const skin = (i, part, push) => { const h = i + ':' + part; let k = made.get(h); if (k !== undefined) return k; const v = V[i], nn = NR.get(key(i)).clone().normalize(); let x = v.x + nn.x * push, y = v.y + nn.y * push, z = v.z + nn.z * push, p = part;
-    if (part === BOOT) { y = max(v.y + nn.y * push * .5, ankle - .088); if (v.y < ankle - .052) { p = SOLE; x += nn.x * .007; z += nn.z * .007; } else if (v.y > lid - .04) { p = RIB; x += nn.x * .006; z += nn.z * .006; } }
+    if (part === BOOT) { y = max(v.y + nn.y * push * .5, ankle - .088); if (v.y < ankle - .052) { p = SOLE; x += nn.x * .007; z += nn.z * .007; } else if (v.y > lid - .04) { p = GLOVE; x += nn.x * .006; z += nn.z * .006; } }
     k = S.vert(x, y, z, p, x + z, W[i]); made.set(h, k); return k; };
   for (let t = 0, j = 0; t < I.length; t += 3, j++) {
     const a = I[t], b = I[t + 1], c = I[t + 2], all = f => f(a) && f(b) && f(c);
@@ -205,8 +205,8 @@ function cloth(colors) {
   const U = { uCol: { value: colors }, uSno: SZ.sno, uFoot: { value: -.89 } };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
-    s.vertexShader = 'attribute float part; attribute float qa; attribute vec3 rest; varying float vPart; varying float vQa; varying vec3 vRest;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = part; vQa = qa; vRest = rest;');
-    s.fragmentShader = `uniform vec3 uCol[${PARTS}]; uniform float uSno; uniform float uFoot; varying float vPart; varying float vQa; varying vec3 vRest; float wRough; float wH;
+    s.vertexShader = 'attribute float part; attribute float qa; attribute vec3 rest; flat varying float vPart; varying float vQa; varying vec3 vRest;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = part; vQa = qa; vRest = rest;');
+    s.fragmentShader = `uniform vec3 uCol[${PARTS}]; uniform float uSno; uniform float uFoot; flat varying float vPart; varying float vQa; varying vec3 vRest; float wRough; float wH;
 float wHash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float wN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(wHash(i),wHash(i+vec3(1,0,0)),f.x),mix(wHash(i+vec3(0,1,0)),wHash(i+vec3(1,1,0)),f.x),f.y),mix(mix(wHash(i+vec3(0,0,1)),wHash(i+vec3(1,0,1)),f.x),mix(wHash(i+vec3(0,1,1)),wHash(i+vec3(1,1,1)),f.x),f.y),f.z);}
 ` + s.fragmentShader
