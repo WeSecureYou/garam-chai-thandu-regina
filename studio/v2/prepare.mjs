@@ -15,7 +15,7 @@ const label = '<p class="v2" style="margin:8px 0 0;font-size:14px;color:#aab3bd"
 put('index.html', '<head><meta charset="utf-8">', '<head><meta charset="utf-8">' + shim);
 put('public/stats.html', '<meta charset="utf-8">', '<meta charset="utf-8">' + shim);
 put('index.html', '<i><b id="lb"></b></i>', label + '<i><b id="lb"></b></i>');
-put('src/hud.js', '<p class="tag">${this.t(u.subtitle)}</p>', label + '<p class="tag">${this.t(u.subtitle)}</p>');
+put('src/menu.js', "${title.replace(', ', ',<br>')}</span>", "${title.replace(', ', ',<br>')} v2</span>");
 // saves, accounts and numbers go to this project's own functions; say, talk and yt stay absolute (the live ones)
 put('src/cloud.js', "fetch('/api/cloud'", "fetch('api/cloud'");
 put('src/pulse.js', "fetch('/api/pulse'", "fetch('api/pulse'");
