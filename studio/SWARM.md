@@ -6,7 +6,7 @@ Baseline to beat: shots/studio/c2 (commit 3bfaaad).
 ## Running
 | Thread | Task | Branch | Deadline |
 |---|---|---|---|
-| 84b5ba21-8db0-4eb6-8eea-6827debdacfe | facades MERGED 01:23; winter clothes SENT BACK 01:55 (shoulders, boots, colours) | t3/night-people | 02:40 |
+| 84b5ba21-8db0-4eb6-8eea-6827debdacfe | facades MERGED 01:23; winter clothes MERGED 02:22 (clear win). IDLE to save usage; next after 05:10: street-level density like the target | - | - |
 | mcp:c81531e7-8499-4e2d-b520-db31b7df24cd | ground, trees MERGED 01:38; tall buildings SENT BACK 02:22 (speckled pale glass, dotted twigs) | t3/night-buildings | 03:00 |
 | mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | light, golden, night MERGED; now smooth frames while driving | t3/night-speed | 03:05 |
 | mcp:4bffd4fa-ebd2-4910-aec0-58ccac9f2c58 | street life MERGED 01:52; now the shader freeze FIRST (t3/night-nofreeze), then vehicles | t3/night-vehicles | 03:05 |
@@ -43,3 +43,4 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - Merged golden + night (clear win).
 - Plan: finish this wave by about 03:05, merge, full capture c4 + speed test + one blind review, then stop launching near 85% session; use what is left of the week after the 05:10 reset.
 - User 02:10: GPL tools are fine if they help speed. sculta (GPL, Rust) only builds models offline, so it cannot make the game run faster; not used. REA (morluto/rea, MIT) not needed: measured the target directly.
+- 02:22 merged winter clothes. Left: trouser hem jagged, bright zip, pedestrians on Low still in summer jackets. For vehicles: car snow has a jagged toothed edge, `pair` shows a person standing inside the truck.
