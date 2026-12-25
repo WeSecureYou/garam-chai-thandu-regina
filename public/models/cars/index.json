@@ -227,7 +227,7 @@
    "glass",
    "head"
   ],
-  "credit": "\"Mercedes-Benz G-Wagon\" by David_Holiday, CC BY 4.0, https://sketchfab.com/3d-models/ce2d0898a50b4320822cc5bdb12d3f64"
+  "credit": "Own work, tools/blender/g63_build.py"
  },
  "pickup": {
   "file": "pickup.glb",

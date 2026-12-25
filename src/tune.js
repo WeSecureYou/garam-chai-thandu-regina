@@ -36,7 +36,7 @@ const SOUND_LABELS = {
 export const soundLabel = n => SOUND_LABELS[n] || VEHICLES[n] || X(n, n);
 // Exhaust tip positions [x, y, zOff, sideYaw] in vehicle local space (+Z forward, -Z rear)
 const EXHAUST_TIPS = {
-  g63: [[-.94, .31, 1.55, 1.32], [.94, .31, 1.55, -1.32]],
+  g63: [[-.955, .352, 1.79, 1.32], [.955, .352, 1.79, -1.32]],
   m3: [[.51, .30, -.02, 0]],
   sedan: [[-.48, .28, -.02, 0], [.48, .28, -.02, 0]],
   suv: [[-.54, .34, -.02, 0], [.54, .34, -.02, 0]],

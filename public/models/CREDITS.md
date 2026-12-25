@@ -19,7 +19,7 @@ Models were re-oriented, simplified, recoloured and split into parts for this ga
 - "Volvo 240 styled sedan" by robinmikart (Libau Media), CC BY 4.0, https://sketchfab.com/3d-models/66697669831b47cea7874fc8c4544e74
 - "Tata Nano" by BumpkinCZ, CC BY 4.0, https://sketchfab.com/3d-models/b40695a12723449dbdc5976700c8f1b6
 - "Ford Explorer ST" by David_Holiday, CC BY 4.0, https://sketchfab.com/3d-models/a47d2d8c83b44d348329dba8f92d1adc
-- "Mercedes-Benz G-Wagon" by David_Holiday, CC BY 4.0, https://sketchfab.com/3d-models/ce2d0898a50b4320822cc5bdb12d3f64
+- The big square off-roader (g63) is our own work, built by tools/blender/g63_build.py
 - "2015 Ford F150 King Ranch Edition" by David_Holiday, CC BY 4.0, https://sketchfab.com/3d-models/79ebd5caaf414ab08debc36157dbc878
 - "TATA 2515 truck" by danieljorge435, CC BY 4.0, https://sketchfab.com/3d-models/be4e08a68a0441f8a41619c3abd73a3a
 - "777-219ER" by danielskom111, CC BY 4.0, https://sketchfab.com/3d-models/17050ee33dfb4fe1981cac462893c158

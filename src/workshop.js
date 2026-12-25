@@ -83,7 +83,7 @@ export class Workshop {
       // softboxes overhead and to the sides: long clean reflections along the bodywork
       const E = new THREE.Scene(), panel = (w, h, x, y, z, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k, k * 1.03), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, .6, 0); E.add(m); };
       E.add(new THREE.Mesh(new THREE.BoxGeometry(24, 9, 24).translate(0, 3.4, 0), new THREE.MeshBasicMaterial({ color: '#23272d', side: THREE.BackSide }))); panel(3.2, 11, 0, 7, 0, 9); panel(1.1, 9, -4.4, 5.4, 0, 6); panel(1.1, 9, 4.4, 5.4, 0, 6); panel(7, 1.5, 0, 3, 9.5, 5); panel(7, 1.5, 0, 3, -9.5, 5); panel(9, .5, 10, 1.6, 0, 3.5); panel(9, .5, -10, 1.6, 0, 3.5);
-      const env = sky.pm.fromScene(E, .012, .1, 60).texture; E.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
+      const pt = G.r.patient; G.r.patient = false; const env = sky.pm.fromScene(E, .012, .1, 60).texture; G.r.patient = pt; /* this picture is taken once: nothing in it may be left out because its shader is still on the way */ E.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
       const g = new THREE.CircleGeometry(15, 72, 0, Math.PI * 2).rotateX(-Math.PI / 2), R = new THREE.RingGeometry(.01, 15, 72, 14).rotateX(-Math.PI / 2), p = R.attributes.position, col = new Float32Array(p.count * 4); g.dispose();
       for (let i = 0; i < p.count; i++) { const r = Math.hypot(p.getX(i), p.getZ(i)) / 15; col[i * 4] = col[i * 4 + 1] = col[i * 4 + 2] = 1; col[i * 4 + 3] = clamp(1.25 - r * 1.35, 0, 1) ** 1.4; } R.setAttribute('color', new THREE.BufferAttribute(col, 4));
       const floor = new THREE.Mesh(R, new THREE.MeshStandardMaterial({ color: '#4a4e55', roughness: .42, metalness: .1, vertexColors: true, transparent: true })); floor.receiveShadow = true; floor.renderOrder = -5; const grp = new THREE.Group(); grp.add(floor);
@@ -152,7 +152,7 @@ export class Workshop {
     cam.setViewOffset(W, H, W / 2 - (box.left + box.width / 2), H / 2 - (box.top + box.height / 2), W, H); cam.updateMatrixWorld();
     G.r.info.reset(); G.shDirty = true; matrices(G.scene, G.city.group); G.scene.matrixWorldAutoUpdate = false; G.r.shadowMap.needsUpdate = true; G.U.sunDir.value.copy(V.copy(G.sky.sun.position).sub(G.sky.sun.target.position).normalize());
     if (G.comp) {
-      const o = G.occ, u = G.grade.uniforms; G.cinematic.enabled = G.blur.enabled = false; G.bloom.enabled = this.dim; G.bloom.strength = .09; G.bloom.threshold = 1; o.direct = !this.dim; o.needsSwap = !o.direct; o.night = 0; o.setSun(G.sky.sunDir, 0, null, 0); u.uDof.value = 0; u.uN.value = 0; u.uT.value = 0; u.uNear.value = cam.near; u.uFar.value = cam.far; u.uPx.value.set(1 / Math.max(1, G.r.domElement.width), 1 / Math.max(1, G.r.domElement.height));
+      const o = G.occ, u = G.grade.uniforms; G.cinematic.enabled = G.blur.enabled = false; G.bloom.enabled = this.dim; G.bloom.strength = .09; G.bloom.threshold = 1; o.direct = !this.dim; o.needsSwap = !o.direct; o.night = 0; o.setSun(G.sky.sunDir, 0, null, 0); u.uDof.value = 0; u.uN.value = 0; u.uT.value = 0; u.uNear.value = cam.near; u.uFar.value = cam.far; u.uPx.value.set(1 / Math.max(1, G.r.inner * cam.aspect), 1 / Math.max(1, G.r.inner));
       G.r.toneMappingExposure = 1; G.comp.render(dt);
     } else { G.r.toneMappingExposure = .85; G.r.render(G.scene, cam); }
     G.scene.matrixWorldAutoUpdate = true;
