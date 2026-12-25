@@ -102,7 +102,7 @@ try {
       G.phone.open(app);
       if (arg !== null) { G.phone.arg = arg; G.phone.render(); }
     }, { app, arg });
-    await page.waitForTimeout(550);
+    await page.waitForTimeout(1150);
   };
 
   const waitVehicles = async (maxMs = 12000) => {
@@ -225,6 +225,14 @@ try {
     const got = seen === 'ok' ? await page.click('#phone .nav .bar', { timeout: 3000 }).then(() => page.evaluate(() => !!document.querySelector('#phone .ph.in-home') ? 'home' : 'not home')) : '-';
     console.log('nav', app, seen, got);
   }
+
+  await page.evaluate(() => { const s = G.life.s; s.cars = ['m5', 'rs6', 'sedan']; G.set.wall = 'laferrari'; });
+  await openPhone(null); await waitVehicles(); await page.waitForTimeout(900); await snap('home-laferrari-crop', true);
+  await page.evaluate(() => { G.set.wall = 'tokyo'; }); await openPhone(null); await page.waitForTimeout(1100); await snap('home-tokyo-crop', true);
+  await openPhone('garage'); await page.waitForTimeout(1300); await snap('garage-tokyo-crop', true);
+  await page.evaluate(() => document.querySelector('[data-sg="1"]').click()); await page.waitForTimeout(900); await snap('garage-2-crop', true);
+  await page.evaluate(() => { document.querySelector('#phone .scr').scrollTop = 520; }); await page.waitForTimeout(500); await snap('garage-sale-crop', true);
+  await openPhone('set'); await page.waitForTimeout(1100); await snap('settings-crop', true);
 
   // 7. GUJARATI (home + bank)
   await page.evaluate(() => { G.set.lang = 'gu'; G.hud.setLang?.('gu'); G.hud.money?.(); });

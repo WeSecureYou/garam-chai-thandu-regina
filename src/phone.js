@@ -21,11 +21,13 @@ import { QUICK } from './multi.js';
 import { CLASS as UBER_CLASS } from './uber.js';
 import { dist as navDist, mins as navMins } from './nav.js';
 import {
-  captureWallpaper,
+  paintWall,
+  keepPhoto,
+  ownWall,
+  WALLS,
   queueVehicleThumbs,
   drawFriendsTileMap,
   appIconSpec,
-  vehicleGround,
   DEF_CAR_COL,
   FOOD_PHOTOS,
   getFaceUrl,
@@ -33,6 +35,7 @@ import {
   UI_IC,
   weatherGlyph,
 } from './phoneart.js';
+import { enter, ping, railLight } from './phonefx.js';
 
 const I = {
   dials: 'M5 4v7M5 15v5M12 4v3M12 11v9M19 4v9M19 17v3M5 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM19 13a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
@@ -72,7 +75,6 @@ const BRAND = {
   eats: ['doordash', 'DOORDASH'],
   news: ['cbc', 'NEWS'],
   radio: [0, 'YT Music'],
-  garage: [0, 'SGI'],
   learn: [0, 'Saskatchewan Polytechnic'],
 };
 const FACTOR = {
@@ -150,20 +152,25 @@ export class Phone {
     if (this.s.jail && mine) app = 'dials';
     else if (this.s.jail) return G.hud.note(X('ફોન કોન્સ્ટેબલે લઈ લીધો છે', 'The constable is holding your phone'), 'warn');
     this.app = app; this.arg = null; this._lastOrigin = null; this._animCls = '';
-    const s = G.hud.raw(`<div id="phone"><div class="ph"><div class="scr"></div><div class="foot"></div><div class="stat"><b></b><i class="cam-dot"></i>${bars}</div><button class="shut" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button><div class="nav"><button class="nb" data-a="back" aria-label="Back">${chev}</button><button class="bar" aria-label="Home"><i></i>${UI_IC.house}<span>${this.b(X('હોમ', 'Home'))}</span></button></div></div></div>`, () => { this.hang(true); G.play(); });
+    const s = G.hud.raw(`<div id="phone"><div class="ph"><div class="walls"><img alt=""><img class="soft" alt=""><i></i></div><div class="scr"></div><div class="foot"></div><div class="stat"><b></b><i class="cam-dot"></i>${bars}</div><button class="shut" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button><div class="nav"><button class="nb" data-a="back" aria-label="Back">${chev}</button><button class="bar" aria-label="Home"><i></i>${UI_IC.house}<span>${this.b(X('હોમ', 'Home'))}</span></button></div></div></div>`, () => { this.hang(true); G.play(); });
     this.el = s; this.held = 0; this.drag(s);
     s.onclick = e => {
       if (e.target === s) return this.close();
       if (e.target.closest('.bar,.shut')) {
         if (this.call) return this.hang();
         if (this.app && !this.s.jail) {
-          this._animCls = 'back-home';
+          this._animCls = 'back-home'; ping(G, 'home');
           this.app = this.arg = null;
           this.render();
         } else this.close();
         return;
       }
+      const wl = e.target.closest('[data-wall]');
+      if (wl) { G.set.wall = wl.dataset.wall; G.persist(); ping(G, 'open'); paintWall(G, this.el); this.el.querySelectorAll('[data-wall]').forEach(q => q.classList.toggle('on', q === wl)); return; }
+      const sg = e.target.closest('[data-sg]');
+      if (sg) { const R = this.el.querySelector('.sg-rail'), c = R.children[+sg.dataset.sg]; ping(G, 'tap'); return R.scrollTo({ left: c.offsetLeft - R.offsetLeft - 14, behavior: 'smooth' }); }
       const b = e.target.closest('[data-a],[data-hold]');
+      if (b && !b.disabled) ping(G, b.dataset.a?.startsWith('app:') ? 'open' : 'tap');
       if (b?.dataset.a && !b.disabled) {
         if (b.dataset.a.startsWith('app:')) {
           const ph = this.el?.querySelector('.ph');
@@ -180,11 +187,16 @@ export class Phone {
         this.do(f, a);
       }
     };
+    s.addEventListener('change', async e => {
+      const f = e.target.id === 'wallpic' && e.target.files[0]; if (!f) return;
+      const ok = await keepPhoto(f).catch(() => false); if (!ok) return G.hud.note(X('આ ફોટો ન ચાલ્યો, બીજો અજમાવ', 'That photo did not work, try another'), 'warn');
+      G.set.wall = 'mine'; G.persist(); if (this.el?.isConnected) { paintWall(G, this.el); this.keep = 1; this.render(); }
+    });
     s.addEventListener('input', e => {
       if (e.target.dataset.r) return G.dials.slide(e.target);
       const k = e.target.dataset.v;
       if (k) {
-        G.set[k] = +e.target.value;
+        G.set[k] = +e.target.value; { const q = e.target; q.style.setProperty('--v', `${(q.value - q.min) / (q.max - q.min) * 100}%`); }
         if (k === 'vox') G.set.voice = G.set.vox > 0;
         G.levels();
         const n = e.target.nextElementSibling;
@@ -194,8 +206,10 @@ export class Phone {
       if (/^v(spd|pit)$/.test(k)) { clearTimeout(this.smp); this.smp = setTimeout(() => G.sample(), 350); }
       if (e.target.id === 'nick' && !G.dials.typed(e.target.value)) { G.set.name = e.target.value.slice(0, 14); G.persist(); }
     });
+    paintWall(G, s);
+    this._animCls = 'first';
     this.render();
-    G.sfx('bell');
+    ping(G, 'rise');
     s.addEventListener('focusin', e => { if (e.target.closest('.wa .mine')) G.typing = true; });
     s.addEventListener('focusout', e => { if (e.target.closest('.wa .mine')) G.typing = false; });
     s.addEventListener('keydown', e => { if (e.target.closest('.wa .mine')) { e.stopPropagation(); if (e.key === 'Escape') e.target.blur(); } });
@@ -318,13 +332,9 @@ export class Phone {
       return `<button class="ap" data-a="app:${k}"><i class="med" style="background:${spec.bg};color:${spec.fg || '#fff'}">${spec.art}${badge}</i><span>${esc(label)}</span></button>`;
     };
 
-    const wall = captureWallpaper(G);
-    const wallStyle = wall ? `background-image:url("${wall}")` : '';
     const extraApps = G.own && this.touch ? [['dials', 'Control']] : [];
 
-    return `<div class="wall${isNight ? ' night' : ''}" style='${wallStyle}'></div>
-      <div class="wall-scrim${isNight ? ' night' : ''}"></div>
-      <div class="pg">
+    return `<div class="pg">
         <div class="lock-hero">
           <div class="clk-row">
             <time class="hero-clk">${tm}</time>
@@ -348,7 +358,7 @@ export class Phone {
             <b class="lt-big">${moneyNum}</b>
             <span class="lt-sub">${hasBank ? `${this.b(X('રોકડ', 'Cash'))} ${money(Math.round(G.save.cash))}` : this.b(X('ખાતું ખોલાવો', 'Open a bank'))}</span>
           </button>
-          <button class="lt lt-car" data-a="app:garage" style="background:${vehicleGround(ride.id)}" aria-label="Garage">
+          <button class="lt lt-car" data-a="app:garage" aria-label="Garage">
             <span class="lt-car-tx">
               <span class="lt-k">${this.b(X('તમારી ગાડી', 'Your ride'))}</span>
               <b>${esc(en ? rideSpec.en : rideSpec.gu)}</b>
@@ -379,7 +389,7 @@ export class Phone {
     const G = this.G, s = this.s, h = G.sky.time;
     const tm = `${Math.floor(h)}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`;
     this.el.querySelector('.stat b').textContent = tm;
-    const el = this.el.querySelector('.scr'), y = el.scrollTop, pg = el.querySelector('.pg')?.scrollTop || 0;
+    const el = this.el.querySelector('.scr'), y = el.scrollTop, pg = el.querySelector('.pg')?.scrollTop || 0, rail = el.querySelector('.sg-rail')?.scrollLeft || 0;
     const un = (G.calls.real ? 0 : s.msgs.filter(m => m.u).length) + G.calls.unread;
     const due = s.bills.filter(b => b.due <= s.d + 1).length;
     const iv = s.apps.filter(a => a.st === 'interview').length;
@@ -411,6 +421,7 @@ export class Phone {
       const mcv = el.querySelector('.lt-map-cv');
       if (mcv) requestAnimationFrame(() => drawFriendsTileMap(G, mcv));
       queueVehicleThumbs(G, el);
+      if (anim === 'first') enter(el.querySelector('.pg'), 1);
       this.edges();
       return;
     }
@@ -425,6 +436,8 @@ export class Phone {
     el.innerHTML = (br ? `<div class="brandbar">${this.arg !== null ? `<button class="bk" data-a="back" aria-label="Back">${chev}</button>` : ''}${br[0] ? L_(br[0]) : ''}<b>${br[1]}</b></div>` : this.arg !== null && !customHead ? `<button class="bk" data-a="back" aria-label="Back">${chev}<span>${this.b(X('પાછા', 'Back'))}</span></button>` : '') + this[this.app]();
 
     el.scrollTop = this.keep ? y : 0;
+    if (rail) { const q = el.querySelector('.sg-rail'); if (q && this.keep) q.scrollLeft = rail; }
+    if (!this.keep && !this.call) enter(el);
     this.keep = 0;
     if (this.app === 'ai') mountBaka(this);
     if (this.app === 'find') this.paint();
@@ -432,6 +445,7 @@ export class Phone {
     if (this.app === 'ride') this.drawRideMaps(el);
     if (this.app === 'msgs') this.hydrateFaces(el);
     if (this.app === 'msgs' && this.arg) el.scrollTop = 1e6;
+    if (this.app === 'garage') railLight(el);
     if (this.app === 'garage' || this.app === 'ride') queueVehicleThumbs(G, el);
     this.edges();
   }
@@ -653,8 +667,10 @@ export class Phone {
   set() {
     const G = this.G, S = G.set, en = G.hud.lang() === 'en';
     const seg = (k, L, v) => `<span class="seg">${L.map(([id, t]) => `<button data-a="opt:${k}:${id}" class="${id === v ? 'on' : ''}">${t}</button>`).join('')}</span>`;
-    const sl = (k, gu, e, d, lo = 0, hi = 1) => `<label class="rw vol"><span class="tx">${this.b(X(gu, e))}</span><input type="range" min="${lo}" max="${hi}" step=".05" value="${S[k] ?? d}" data-v="${k}"></label>`;
-    return this.head('સેટિંગ્સ', 'Settings') + `<div class="cell"><label class="rw">${av({ gu: G.myName() || 'જી', c: '#ff9f0a' }, 54)}<span class="tx"><input id="nick" maxlength="26" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(G.myName())}"><em>${this.b(X('રમતનું નામ', 'Name in the game'))}</em></span></label></div><div class="cell">${this.row(this.b(X('Wi-Fi', 'Wi-Fi')), '', G.inside?.kind === 'home' && !this.s.cut.wifi ? 'SaskTel-Home' : this.b(X('જોડાયેલ નથી', 'Not connected')))}${this.row(this.b(X('મોબાઇલ ડેટા', 'Mobile data')), '', this.s.cut.phone ? this.b(X('બંધ', 'Off')) : 'SaskTel 5G')}</div><div class="cell">${sl('vol', 'કુલ અવાજ', 'Everything', .75)}${sl('radio', 'રેડિયો અને YouTube', 'Radio and YouTube', .8)}${sl('fx', 'ગાડીઓ, હોર્ન અને રસ્તો', 'Cars, horns and streets', .8)}${sl('music', 'પાછળનું સંગીત', 'Background score', .7)}${sl('vox', 'પાત્રોના અવાજ', 'Character voices', 1)}${sl('vspd', 'બોલવાની ઝડપ', 'Speaking speed', .8, .6, 1.3)}${sl('vpit', 'અવાજ ઊંચો કે જાડો', 'Voice pitch', 1, .8, 1.25)}${sl('seat', 'ગાડીમાં સીટની ઊંચાઈ', 'Seat height in cars', .5)}${sl('mblur', 'ઝડપનો બ્લર', 'Motion blur', .35)}<div class="rw"><span class="tx">${this.b(X('અવાજનો રંગ', 'Voice tone'))}</span>${seg('vtone', TONES.map(([k, g, e]) => [k, en ? e : g]), S.vtone || 'natural')}</div></div><div class="cell">${sl('bass', 'ગાડીનો બાસ', 'Car bass', .6)}<div class="rw"><span class="tx">${this.b(X('સ્મૂધનેસ', 'Frame rate'))}</span>${seg('hz', [['120', '120'], ['60', '60']], S.hz || '120')}</div><div class="rw"><span class="tx">${this.b(X('ગાડીમાં 3D સરાઉન્ડ', 'In-car 3D surround'))}</span>${seg('surr', [['on', en ? 'On' : 'ચાલુ'], ['off', en ? 'Off' : 'બંધ']], S.surr || 'on')}</div><div class="rw"><span class="tx">${this.b(X('વળાંકમાં નજર', 'Look into turns'))}</span>${seg('glance', [['on', en ? 'On' : 'ચાલુ'], ['off', en ? 'Off' : 'બંધ']], S.glance || 'on')}</div></div><div class="cell"><div class="rw"><span class="tx">${this.b(X('ભાષા', 'Language'))}</span>${seg('lang', [['both', 'બન્ને'], ['gu', 'ગુજ'], ['en', 'En']], S.lang)}</div><div class="rw"><span class="tx">${this.b(X('ગ્રાફિક્સ', 'Graphics'))}</span>${seg('q', [['low', en ? 'Low' : 'ઓછું'], ['med', en ? 'Mid' : 'મધ્યમ'], ['high', en ? 'High' : 'ઊંચું']], S.q)}</div></div><div class="cell">${this.row(this.b(X('કંટ્રોલ્સ', 'Controls')), '', '›', 'keys')}${G.own ? this.row(this.b(X('બધા કંટ્રોલ', 'All controls')), '', '›', 'dials') : ''}</div>`;
+    const sl = (k, gu, e, d, lo = 0, hi = 1) => `<label class="rw vol"><span class="tx">${this.b(X(gu, e))}</span><input type="range" min="${lo}" max="${hi}" step=".05" value="${S[k] ?? d}" data-v="${k}" style="--v:${(((S[k] ?? d) - lo) / (hi - lo) * 100).toFixed(0)}%"></label>`;
+    const now = G.set.wall || WALLS[0], own = ownWall();
+    const walls = `<h4>${this.b(X('વૉલપેપર', 'Wallpaper'))}</h4><div class="wl"><label class="wl-add"><input id="wallpic" type="file" accept="image/*"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>${this.b(X('તારો ફોટો', 'Your photo'))}</span></label>${own ? `<button data-wall="mine" class="${now === 'mine' ? 'on' : ''}" aria-label="Your photo"><img src="${own}" alt=""></button>` : ''}${WALLS.map(w => `<button data-wall="${w}" class="${now === w ? 'on' : ''}" aria-label="${w}"><img src="/walls/${w}-t.webp" loading="lazy" alt=""></button>`).join('')}</div>`;
+    return this.head('સેટિંગ્સ', 'Settings') + walls + `<div class="cell"><label class="rw">${av({ gu: G.myName() || 'જી', c: '#ff9f0a' }, 54)}<span class="tx"><input id="nick" maxlength="26" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(G.myName())}"><em>${this.b(X('રમતનું નામ', 'Name in the game'))}</em></span></label></div><div class="cell">${this.row(this.b(X('Wi-Fi', 'Wi-Fi')), '', G.inside?.kind === 'home' && !this.s.cut.wifi ? 'SaskTel-Home' : this.b(X('જોડાયેલ નથી', 'Not connected')))}${this.row(this.b(X('મોબાઇલ ડેટા', 'Mobile data')), '', this.s.cut.phone ? this.b(X('બંધ', 'Off')) : 'SaskTel 5G')}</div><div class="cell">${sl('vol', 'કુલ અવાજ', 'Everything', .75)}${sl('radio', 'રેડિયો અને YouTube', 'Radio and YouTube', .8)}${sl('fx', 'ગાડીઓ, હોર્ન અને રસ્તો', 'Cars, horns and streets', .8)}${sl('music', 'પાછળનું સંગીત', 'Background score', .7)}${sl('vox', 'પાત્રોના અવાજ', 'Character voices', 1)}${sl('vspd', 'બોલવાની ઝડપ', 'Speaking speed', .8, .6, 1.3)}${sl('vpit', 'અવાજ ઊંચો કે જાડો', 'Voice pitch', 1, .8, 1.25)}${sl('seat', 'ગાડીમાં સીટની ઊંચાઈ', 'Seat height in cars', .5)}${sl('mblur', 'ઝડપનો બ્લર', 'Motion blur', .35)}<div class="rw"><span class="tx">${this.b(X('અવાજનો રંગ', 'Voice tone'))}</span>${seg('vtone', TONES.map(([k, g, e]) => [k, en ? e : g]), S.vtone || 'natural')}</div></div><div class="cell">${sl('bass', 'ગાડીનો બાસ', 'Car bass', .6)}<div class="rw"><span class="tx">${this.b(X('સ્મૂધનેસ', 'Frame rate'))}</span>${seg('hz', [['120', '120'], ['60', '60']], S.hz || '120')}</div><div class="rw"><span class="tx">${this.b(X('ગાડીમાં 3D સરાઉન્ડ', 'In-car 3D surround'))}</span>${seg('surr', [['on', en ? 'On' : 'ચાલુ'], ['off', en ? 'Off' : 'બંધ']], S.surr || 'on')}</div><div class="rw"><span class="tx">${this.b(X('વળાંકમાં નજર', 'Look into turns'))}</span>${seg('glance', [['on', en ? 'On' : 'ચાલુ'], ['off', en ? 'Off' : 'બંધ']], S.glance || 'on')}</div></div><div class="cell"><div class="rw"><span class="tx">${this.b(X('ભાષા', 'Language'))}</span>${seg('lang', [['both', 'બન્ને'], ['gu', 'ગુજ'], ['en', 'En']], S.lang)}</div><div class="rw"><span class="tx">${this.b(X('ગ્રાફિક્સ', 'Graphics'))}</span>${seg('q', [['low', en ? 'Low' : 'ઓછું'], ['med', en ? 'Mid' : 'મધ્યમ'], ['high', en ? 'High' : 'ઊંચું']], S.q)}</div></div><div class="cell">${this.row(this.b(X('કંટ્રોલ્સ', 'Controls')), '', '›', 'keys')}${G.own ? this.row(this.b(X('બધા કંટ્રોલ', 'All controls')), '', '›', 'dials') : ''}</div>`;
   }
 
   // ----- 2. BANK: full-brand colour takeover, physical bank card, huge balance, crisp ledger
@@ -869,7 +885,7 @@ export class Phone {
         <div class="ub-sheet">
           ${find ? `<div class="ub-finding"><div class="dots"><i></i><i></i><i></i></div><p>${esc(U.to?.d || 'Regina')}</p></div>` : `
           <div class="ub-live-head">
-            <div class="ub-veh-thumb" style="background:${vehicleGround(D.id)}"><img data-veh="${esc(D.id)}" data-col="${esc(vCol)}" alt=""></div>
+            <div class="ub-veh-thumb"><img data-veh="${esc(D.id)}" data-col="${esc(vCol)}" alt=""></div>
             <div class="ub-live-tx">
               <b>${esc(U.nm(D))}</b>
               <small>${D.r} ${UI_IC.star} · ${b(VEHICLES[D.id])}</small>
@@ -914,7 +930,7 @@ export class Phone {
         <button class="ub-back" data-a="back" aria-label="Back">${chev}</button>
         <div class="ub-top-pill dest"><b>${b(p.t)}</b><span>${b(navDist(R.len))} · ${b(navMins(R.time))}</span></div>
         <div class="ub-sheet ub-pick-sheet">
-          <div class="ub-hero-ride" style="background:${vehicleGround(previewCar)}">
+          <div class="ub-hero-ride">
             <div class="ub-hero-tx">
               <small>${b(X(selClass[1], selClass[2]))}</small>
               <strong class="ub-price">$${priceNow}</strong>
@@ -1009,39 +1025,37 @@ export class Phone {
     <p class="fine">${this.b(X('ફોટો: Wikimedia Commons / Openverse (CC BY), CREDITS.md જુઓ.', 'Photos: Wikimedia Commons / Openverse (CC BY), see CREDITS.md.'))}</p>`;
   }
 
-  // ----- 5. GARAGE / SGI: every vehicle rendered from its real 3D model on its own colour ground
+  // ----- 5. GARAGE / SGI: frosted glass over the street, one car at a time, then what is for sale
   garage() {
-    const s = this.s;
-    const entries = Object.entries(VEHICLES).filter(([k]) => !['police', 'rickshaw', 'plow', 'citybus'].includes(k));
-    const owned = entries.filter(([k]) => s.cars.includes(k));
-    const rest = entries.filter(([k]) => !s.cars.includes(k));
-    const card = (k, v, isOwned, free = false) => {
-      const c = this.price(v);
-      const can = isOwned || free || this.L.can(c);
-      const kmh = Math.round(v.topSpeed * 3.6);
-      const ins = 40 + Math.round(v.topSpeed);
-      const col = DEF_CAR_COL[k] || '#e9ecee';
-      return `<button class="gr-card${isOwned || free ? ' owned' : ''}${!can ? ' lock' : ''}" data-a="${isOwned || free ? `call:${k}` : `buycar:${k}`}" style="background:${vehicleGround(k)}" ${!can ? 'disabled' : ''}>
-        <div class="gr-top">
-          <b>${this.b(v)}</b>
-          <span class="gr-badge${isOwned || free ? ' ok' : ''}">${isOwned || free ? this.b(X('લાવો', 'Call')) : money(c)}</span>
+    const G = this.G, s = this.s, b = x => this.b(x);
+    const all = Object.entries(VEHICLES).filter(([k]) => !['police', 'rickshaw', 'plow', 'citybus'].includes(k));
+    const now = featuredCar(G, s), bill = s.bills.find(q => q.k === 'sgi');
+    const mine = [...all.filter(([k]) => s.cars.includes(k)), ['rickshaw', VEHICLES.rickshaw]].sort((x, y) => (y[0] === now.id) - (x[0] === now.id));
+    const pic = k => `<img data-veh="${esc(k)}" alt="">`;
+    const kmh = v => Math.round(v.topSpeed * 3.6);
+    const plate = k => { let h = 7; for (const c of k + (s.name || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return k === now.id && now.live?.plate || `${[h, h >> 5, h >> 10].map(q => 'ABCDEFGHJKLMNPRSTVWXYZ'[(q >>> 0) % 22]).join('')} ${100 + h % 900}`; };
+    const car = ([k, v], i) => {
+      const free = k === 'rickshaw', due = bill && !free;
+      return `<article class="sg-car" id="sg${i}">
+        <div class="sg-pic">${pic(k)}<i></i></div>
+        <h2>${b(v)}</h2>
+        <div class="sg-row">
+          <span class="sg-plate"><small>Saskatchewan</small><b>${esc(plate(k))}</b></span>
+          <span class="sg-stat"><b>${kmh(v)}</b><small>km/h</small></span>
+          <span class="sg-stat"><b>${free ? '$0' : money(40 + Math.round(v.topSpeed))}</b><small>${b(X('મહિને', 'a month'))}</small></span>
         </div>
-        <div class="gr-stage"><img data-veh="${esc(k)}" data-col="${esc(col)}" alt="${esc(v.en)}"></div>
-        <div class="gr-specs">
-          <span>${kmh} km/h</span>
-          <span>${free ? this.b(X('કાકાની, મફત', 'Free loaner')) : `SGI ${money(ins)}/mo`}</span>
+        <div class="sg-acts">
+          <button class="sg-go" data-a="call:${k}">${b(X('અહીં લાવો', 'Bring it here'))}</button>
+          ${due ? `<button class="sg-due" data-a="app:bills">${b(X('વીમો બાકી', 'Pay plates'))} ${money(bill.a + bill.fee)}</button>` : ''}
         </div>
-      </button>`;
+      </article>`;
     };
-    return `<div class="gr-head">
-      <h3>${this.b(X('ગાડીઓ', 'Garage'))}</h3>
-      <p>${this.b(X('ખરીદેલી ગાડી પર દર મહિને SGI વીમો ભરવો પડે.', 'Every vehicle you own needs SGI plates each month.'))}</p>
-    </div>
-    <div class="gr-list">
-      ${card('rickshaw', VEHICLES.rickshaw, false, true)}
-      ${owned.map(([k, v]) => card(k, v, true)).join('')}
-      ${rest.length ? `<h4 class="gr-sub">${this.b(X('શોરૂમમાંથી ખરીદો', 'Available to buy'))}</h4>${rest.map(([k, v]) => card(k, v, false)).join('')}` : ''}
-    </div>`;
+    const sale = all.filter(([k]) => !s.cars.includes(k)).sort((x, y) => this.price(x[1]) - this.price(y[1]));
+    return `<header class="sg-top"><h3>${b(X('ગાડીઓ', 'Garage'))}</h3><span class="sg-chip${bill ? ' due' : ''}">${bill ? b(X('SGI બાકી', 'SGI due')) : `${UI_IC.check}${b(X('SGI ચાલુ', 'SGI active'))}`}</span></header>
+      <div class="sg-rail">${mine.map(car).join('')}</div>
+      ${mine.length > 1 ? `<div class="sg-pick">${mine.map(([k, v], i) => `<button data-sg="${i}" aria-label="${esc(v.en)}">${pic(k)}</button>`).join('')}</div>` : ''}
+      <h4 class="sg-h">${b(X('નવી ગાડી લેવી છે?', 'Want another one?'))}</h4>
+      <div class="sg-sale">${sale.map(([k, v]) => { const c = this.price(v), can = this.L.can(c); return `<button class="sg-buy" data-a="buycar:${k}" ${can ? '' : 'disabled'}><span class="sg-pic">${pic(k)}</span><b>${b(v)}</b><span class="sg-line"><strong>${money(c)}</strong><small>${kmh(v)} km/h</small></span></button>`; }).join('')}</div>`;
   }
   price(v) { return v.price || Math.round((v.topSpeed * v.topSpeed * 3.4 + v.mass * .5) / 50) * 50; }
 

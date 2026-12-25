@@ -6,39 +6,6 @@ import { LOGO } from './logos.js';
 import { faceCanvas, WHO } from './lobby.js';
 
 // Harmonious studio grounds for vehicles (never plain grey boxes)
-const VEH_GROUND = {
-  huracan: 'linear-gradient(145deg,#3b1d12,#8c3416 62%,#e06b33)',
-  p911: 'linear-gradient(145deg,#2a210c,#735812 64%,#d9a92a)',
-  r8: 'linear-gradient(145deg,#1d242e,#404e61 65%,#7a8fa6)',
-  gtr: 'linear-gradient(145deg,#1b1e24,#3f4654 64%,#838d9e)',
-  c7: 'linear-gradient(145deg,#381116,#7d1f28 64%,#c9404b)',
-  urus: 'linear-gradient(145deg,#2e250b,#7d6412 64%,#dbad23)',
-  ghost: 'linear-gradient(145deg,#1a171c,#3a3240 65%,#6c6175)',
-  m5: 'linear-gradient(145deg,#0d2b1c,#185e3c 64%,#319c68)',
-  x5m: 'linear-gradient(145deg,#10203a,#1f3f70 64%,#406eb5)',
-  m3c: 'linear-gradient(145deg,#0e2242,#1b427d 64%,#3a72c4)',
-  m4c: 'linear-gradient(145deg,#0f2f4d,#1f629c 64%,#4797db)',
-  m2c: 'linear-gradient(145deg,#1f2830,#425566 64%,#7d97ad)',
-  m3: 'linear-gradient(145deg,#2e161c,#6b2c3b 64%,#ad4e62)',
-  gt63: 'linear-gradient(145deg,#1e2226,#434a52 64%,#7e8791)',
-  gt634: 'linear-gradient(145deg,#1e2226,#434a52 64%,#7e8791)',
-  rs6: 'linear-gradient(145deg,#331117,#752130 64%,#ba4156)',
-  g63: 'linear-gradient(145deg,#171a1c,#343a3e 65%,#636c73)',
-  sedan: 'linear-gradient(145deg,#1c2a36,#365269 65%,#678ba6)',
-  hatch: 'linear-gradient(145deg,#0b3254,#1561a3 64%,#3d95db)',
-  suv: 'linear-gradient(145deg,#122f24,#215e46 64%,#419977)',
-  pickup: 'linear-gradient(145deg,#2e1f16,#6b422a 64%,#ab6e49)',
-  rickshaw: 'linear-gradient(145deg,#0e3322,#1a6b44 62%,#f0b429)',
-  bike: 'linear-gradient(145deg,#361317,#7a222d 64%,#c44957)',
-  scooter: 'linear-gradient(145deg,#1e3610,#467a1e 64%,#7dbf3b)',
-  tempo: 'linear-gradient(145deg,#30260c,#735814 64%,#cca02b)',
-  chakdo: 'linear-gradient(145deg,#112647,#214c8a 64%,#477fd1)',
-  truck: 'linear-gradient(145deg,#381d0f,#803e1c 64%,#c96a36)',
-  bus: 'linear-gradient(145deg,#381316,#7a242c 64%,#bd4651)',
-  f1: 'linear-gradient(145deg,#2e0d12,#7d1925 62%,#d93245)',
-};
-export const vehicleGround = id => VEH_GROUND[id] || 'linear-gradient(145deg,#1c2228,#36424d 64%,#617382)';
-
 export const DEF_CAR_COL = {
   c7: '#a31219', gtr: '#78808a', r8: '#e9ecee', urus: '#f0c312', ghost: '#232028',
   huracan: '#e5580e', p911: '#f0c312', m5: '#147a46', gt63: '#737a82', gt634: '#5b6066',
@@ -106,111 +73,22 @@ export function requestFace(G, key, onReady) {
   p.then(url => { if (url) onReady?.(url); });
 }
 
-// Wallpaper cache: ONE extra frame rendered from a curated portrait camera near the player
-const wallCache = new Map();
-let lastWallKey = '';
-
-export function wallpaperKey(G) {
-  const p = G.pos();
-  const gx = Math.round(p.x / 35), gz = Math.round(p.z / 35);
-  const hr = Math.round((G.sky?.time || 12) * 2) / 2;
-  const wk = G.sky?.kind || 'clear';
-  const sz = G.sky?.season || 'winter';
-  const ind = G.inside?.kind || 'out';
-  return `${ind}|${gx},${gz}|${hr}|${wk}|${sz}`;
+// Wallpapers: ready pictures in public/walls (credits in public/models/CREDITS.md), or the player's own photo, kept on this device.
+export const WALLS = ['lake', 'laferrari', 'tokyo', 'revuelto', 'glacier', 'spider', 'beach', 'iron', 'forest', 'mclaren', 'moon', 'chiron', 'mist', 'sf90', 'tower'];
+const MINE = 'gc.wall';
+export const ownWall = () => { try { return localStorage.getItem(MINE); } catch { return null; } };
+export function paintWall(G, root) {
+  const [a, b] = root.querySelectorAll('.walls img'), id = G.set.wall, own = id === 'mine' && ownWall(), k = WALLS.includes(id) ? id : WALLS[0];
+  a.src = own || `/walls/${k}.webp`; b.src = own || `/walls/${k}-s.webp`; // the second one is only ever seen blurred
 }
-
-export function captureWallpaper(G) {
-  if (!G?.r || !G?.scene || !G?.cam) return null;
-  const key = wallpaperKey(G);
-  if (wallCache.has(key)) {
-    lastWallKey = key;
-    return wallCache.get(key);
-  }
-  const r = G.r, dom = r.domElement;
-  if (!dom || dom.width < 4 || dom.height < 4) return wallCache.get(lastWallKey) || null;
-
-  const W = 390, H = 844;
-  const pr = r.getPixelRatio();
-  const cssW = dom.width / pr, cssH = dom.height / pr;
-  const ph = Math.max(120, Math.floor(cssH));
-  const pw = Math.max(80, Math.min(Math.floor(cssW), Math.floor(ph * (W / H))));
-
-  const p = G.pos();
-  const yaw = typeof G.heading === 'function' ? G.heading() : (G.cy || 0);
-  const fwdX = Math.sin(yaw), fwdZ = Math.cos(yaw);
-  const sideX = Math.cos(yaw), sideZ = -Math.sin(yaw);
-
-  const cam = new THREE.PerspectiveCamera(58, W / H, 0.25, 950);
-  if (G.inside) {
-    cam.position.set(p.x - fwdX * 1.8 + sideX * 0.6, (p.y || 0) + 1.9, p.z - fwdZ * 1.8 + sideZ * 0.6);
-    cam.lookAt(p.x + fwdX * 6, (p.y || 0) + 1.65, p.z + fwdZ * 6);
-  } else if (G.player?.car) {
-    cam.position.set(p.x - fwdX * 6.4 + sideX * 2.4, (p.y || 0) + 2.8, p.z - fwdZ * 6.4 + sideZ * 2.4);
-    cam.lookAt(p.x + fwdX * 20, (p.y || 0) + 2.8, p.z + fwdZ * 20);
-  } else {
-    // Sweeping elevated portrait street vista aimed down the avenue (avoids flat building backs)
-    const ang = yaw + 0.42;
-    const vx = Math.sin(ang), vz = Math.cos(ang);
-    cam.position.set(p.x - vx * 5.2, (p.y || 0) + 4.1, p.z - vz * 5.2);
-    cam.lookAt(p.x + vx * 28, (p.y || 0) + 5.6, p.z + vz * 28);
-  }
-  cam.updateMatrixWorld(true);
-
-  const prevRT = r.getRenderTarget();
-  const prevVP = new THREE.Vector4(); r.getViewport(prevVP);
-  const prevSC = new THREE.Vector4(); r.getScissor(prevSC);
-  const prevSCT = r.getScissorTest();
-  const prevExp = r.toneMappingExposure;
-
-  let dataUrl = null;
-  try {
-    // Render one portrait strip directly with the game's real AgX/exposure/fog/sky (no readRenderTargetPixels stall)
-    r.setRenderTarget(null);
-    r.toneMappingExposure = G.inside ? 0.86 : (G.sky?.exposure || 1);
-    r.setViewport(0, 0, pw, ph);
-    r.setScissor(0, 0, pw, ph);
-    r.setScissorTest(true);
-    r.render(G.scene, cam);
-
-    const out = document.createElement('canvas');
-    out.width = W; out.height = H;
-    const g = out.getContext('2d');
-    const sx = 0, sw = Math.round(pw * pr), sh = Math.round(ph * pr), sy = Math.max(0, dom.height - sh);
-    g.drawImage(dom, sx, sy, sw, sh, 0, 0, W, H);
-    dataUrl = out.toDataURL('image/jpeg', 0.82);
-  } catch (e) {
-    console.warn('phone wallpaper capture:', e?.message || e);
-  } finally {
-    r.setScissorTest(prevSCT);
-    r.setScissor(prevSC);
-    r.setViewport(prevVP);
-    r.setRenderTarget(prevRT);
-    r.toneMappingExposure = prevExp;
-    // Immediately restore the live game frame so nothing flashes
-    try {
-      if (G.comp) G.comp.render(0);
-      else r.render(G.scene, G.cam);
-    } catch {}
-  }
-
-  if (dataUrl) {
-    wallCache.set(key, dataUrl);
-    lastWallKey = key;
-    if (wallCache.size > 10) {
-      const oldest = wallCache.keys().next().value;
-      wallCache.delete(oldest);
-    }
-  }
-  return dataUrl || wallCache.get(lastWallKey) || null;
+export async function keepPhoto(file) {
+  const im = await createImageBitmap(file), W = 720, H = 1558, k = Math.max(W / im.width, H / im.height), cv = document.createElement('canvas');
+  cv.width = W; cv.height = H; cv.getContext('2d').drawImage(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k); im.close();
+  try { localStorage.setItem(MINE, cv.toDataURL('image/jpeg', .8)); return true; } catch { return false; }
 }
-
-export function clearWallpaperCache() { wallCache.clear(); lastWallKey = ''; }
 
 // Cached studio renders of vehicles from the game's own 3D models (one at a time while idle)
 const vehCache = new Map();
-const vehQueue = [];
-let vehBusy = false;
 
 function waitFrame(ms = 16) { return new Promise(r => setTimeout(r, ms)); }
 function waitIdle() {
@@ -246,10 +124,10 @@ async function renderOneVehicle(G, id, col) {
   try {
     scene = new THREE.Scene();
     // Clean warm-neutral studio rig that brings out clearcoat, chrome, and body curves
-    const hemi = new THREE.HemisphereLight('#f4f7fc', '#57524c', 2.0);
-    const keyL = new THREE.DirectionalLight('#fff2df', 2.9);
+    const hemi = new THREE.HemisphereLight('#f4f7fc', '#57524c', .55);
+    const keyL = new THREE.DirectionalLight('#fff2df', 2.1);
     keyL.position.set(6, 7.5, 8);
-    const fillL = new THREE.DirectionalLight('#b9d6ff', 1.25);
+    const fillL = new THREE.DirectionalLight('#b9d6ff', .5);
     fillL.position.set(-7, 3.2, 4);
     const rimL = new THREE.DirectionalLight('#ffe8c7', 1.8);
     rimL.position.set(-2, 4.5, -8);
@@ -257,13 +135,12 @@ async function renderOneVehicle(G, id, col) {
 
     v = createVehicle(id, { color: col, seed: 7 });
     scene.add(v.group);
-    v.setLights?.({ head: 1 });
+    v.setLights?.({ head: 0 });
 
     // If this vehicle loads a real GLB model asynchronously, wait briefly so we draw the real car!
-    if (REAL[id]) {
-      const t0 = performance.now();
-      while (!v.fresh && performance.now() - t0 < 4500) await waitFrame(60);
-      await waitFrame(30);
+    if (REAL[id] && v.real) { // the real body, not the stand-in shape
+      await v.real.show(0); const t0 = performance.now(); while (!v.real.on && performance.now() - t0 < 8000) await waitFrame(60);
+      v.real.root.traverse(o => { if (o.renderOrder === 4) o.visible = false; }); await waitFrame(120);
     }
 
     v.group.updateMatrixWorld(true);
@@ -353,7 +230,7 @@ async function renderOneVehicle(G, id, col) {
     }
     ctx.putImageData(img, 0, 0);
     shTex.dispose(); shMesh.geometry.dispose(); shMesh.material.dispose();
-    const url = cropToCar(cv, img.data).toDataURL('image/webp', 0.86);
+    const url = cropToCar(cv, img.data).toDataURL('image/webp', 0.9);
     vehCache.set(key, url);
     return url;
   } catch (e) {
@@ -365,58 +242,14 @@ async function renderOneVehicle(G, id, col) {
   }
 }
 
-export function getVehicleThumb(id, col) {
-  const c = col || DEF_CAR_COL[id] || '#e9ecee';
-  return vehCache.get(`${id}:${c}`) || null;
-}
-
-export function requestVehicleThumb(G, id, col, cb) {
-  const c = col || DEF_CAR_COL[id] || '#e9ecee';
-  const key = `${id}:${c}`;
-  if (vehCache.has(key)) { cb?.(vehCache.get(key)); return; }
-  if (vehQueue.some(q => q.key === key)) {
-    const existing = vehQueue.find(q => q.key === key);
-    if (cb) existing.cbs.push(cb);
-    return;
-  }
-  vehQueue.push({ key, id, col: c, cbs: cb ? [cb] : [] });
-  pumpVehQueue(G);
-}
-
-async function pumpVehQueue(G) {
-  if (vehBusy) return;
-  vehBusy = true;
-  while (vehQueue.length) {
-    const job = vehQueue.shift();
-    if (!vehCache.has(job.key)) {
-      await waitIdle();
-      const url = await renderOneVehicle(G, job.id, job.col);
-      if (url) job.cbs.forEach(fn => { try { fn(url); } catch {} });
-    } else {
-      const url = vehCache.get(job.key);
-      job.cbs.forEach(fn => { try { fn(url); } catch {} });
-    }
-  }
-  vehBusy = false;
-}
-
+// Pictures are made ahead by studio/carpics.mjs: drawing 3D cars while the phone opens froze the game for seconds.
+export const carPic = id => `/cars/${id}.webp`;
+export const renderCarPic = (G, id) => renderOneVehicle(G, id, DEF_CAR_COL[id] || '#e9ecee');
 export function queueVehicleThumbs(G, rootEl) {
-  if (!rootEl) return;
-  const imgs = rootEl.querySelectorAll('img[data-veh]');
-  imgs.forEach(img => {
-    const id = img.dataset.veh;
-    const col = img.dataset.col || DEF_CAR_COL[id] || '#e9ecee';
-    const hit = getVehicleThumb(id, col);
-    if (hit) {
-      img.src = hit;
-      img.classList.add('ready');
-      return;
-    }
-    requestVehicleThumb(G, id, col, url => {
-      if (!img.isConnected) return;
-      img.src = url;
-      img.classList.add('ready');
-    });
+  rootEl?.querySelectorAll('img[data-veh]').forEach(img => {
+    img.onload = () => img.classList.add('ready');
+    img.src = carPic(img.dataset.veh);
+    if (img.complete && img.naturalWidth) img.classList.add('ready');
   });
 }
 
