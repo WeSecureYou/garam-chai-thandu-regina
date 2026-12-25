@@ -1,4 +1,4 @@
-// Makes public/cars/<id>.webp, the car pictures on the phone, from the game's own models. Run again after changing a car.
+// Makes public/cars/<id>.webp and public/faces/<who>.webp, the car and people pictures of the phone and lobby, from the game's own models. Run again after changing a car.
 // usage: sh studio/mac.sh node studio/carpics.mjs [id,id]
 import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -22,5 +22,13 @@ try {
     if (!url) { console.log('NO PICTURE', id); continue; }
     const d = Buffer.from(url.split(',')[1], 'base64'); writeFileSync(`public/cars/${id}.webp`, d); sum += d.length;
   }
+  mkdirSync('public/faces', { recursive: true });
+  const who = await p.evaluate(() => { const L = G.lobby, n = []; for (let i = 0; i < 60; i++) { const w = L.who?.(i); if (!w) break; n.push(w); } return n; });
+  for (let i = 0; i < who.length; i++) {
+    const url = await p.evaluate(async i => (await G.lobby.drawFace(i))?.toDataURL('image/webp', .86), i);
+    if (!url) { console.log('NO FACE', who[i]); continue; }
+    writeFileSync(`public/faces/${who[i]}.webp`, Buffer.from(url.split(',')[1], 'base64'));
+  }
+  console.log('faces', who.length);
   console.log('pictures', (sum / 1024).toFixed(0), 'KB');
 } finally { await b?.close(); await server.close(); }

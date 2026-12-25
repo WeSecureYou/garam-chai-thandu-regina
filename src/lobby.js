@@ -23,8 +23,16 @@ export class Lobby {
   // who in the room already has this character, if anyone
   owner(i) { for (const o of this.G.multi.others.values()) if (o.d.c === i) return o.d.n; return null; }
   get up() { return !!this.el?.isConnected; }
-  // draw one character portrait by WHO index or key, cached in shots[]
+  // One character portrait by WHO index or key, cached in shots[]. The pictures are made ahead by studio/carpics.mjs: drawing them
+  // here switched the shadows of the whole game off and on, and every shader of the city was built again.
   async faceOne(k) {
+    const i = typeof k === 'number' ? k : WHO.findIndex(w => w[0] === k);
+    if (i < 0) return null; if (shots[i]) return shots[i];
+    const im = new Image(); im.src = `/faces/${WHO[i][0]}.webp`; try { await im.decode(); } catch { return null; }
+    const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; cv.getContext('2d').drawImage(im, 0, 0); return shots[i] ||= cv;
+  }
+  who(i) { return WHO[i]?.[0]; }
+  async drawFace(k) {
     const i = typeof k === 'number' ? k : WHO.findIndex(w => w[0] === k);
     if (i < 0) return null;
     if (shots[i]) return shots[i];
