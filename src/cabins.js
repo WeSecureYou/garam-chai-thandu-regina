@@ -8,13 +8,17 @@ import { LEAN, leanModel, leanLoad } from './lean.js';
 // file, instrument style, how much of the brown leather's colour to keep (nothing = as made), how much higher the eye sits
 const CABIN = {
   sedan: ['acc20', 'honda'], oldsedan: ['e34', 'classic'], hatch: ['nano', 'small'], suv: ['f150', 'ford'], police: ['f150', 'ford'], pickup: ['f150', 'ford'],
-  m3: ['f80', 'bmw'], m3c: ['f80', 'bmw'], m4c: ['m4c', 'bmw'], x5m: ['m4c', 'bmw'], m5: ['m5cs', 'bmwm'], rs6: ['a7b', 'audi'], gt63: ['gt63', 'amg'], g63: ['gt63', 'amg'], p911: ['taycan', 'porsche'], huracan: ['avent', 'lambo', , .1],
+  m3: ['f80', 'bmw'], m3c: ['f80', 'bmw'], m4c: ['m4c', 'bmw'], x5m: ['m4c', 'bmw'], m5: ['m5cs', 'bmwm'], rs6: ['a7b', 'audi'], gt63: ['gt63', 'amg'], g63: ['gt63', 'amg'], p911: ['taycan', 'porsche'], huracan: ['avent', 'lambo', , .1], gtr: ['gtr', 'nissan'], c7: ['c7', 'chevy'], ghost: ['ghost', 'rolls'],
 };
 export const AMBIENT_PRESETS = [
-  ['#2bd4ff', '#823bff', 'Ice Blue / M Violet'], ['#ff2838', '#e8eef5', 'M Red / White'],
+  ['#2bd4ff', '#823bff', 'Ice Blue / M Violet'], ['#ff2838', '#e8eef5', 'Red / White'],
   ['#ff9824', '#c96f18', 'Amber / Bronze'], ['#1fe08a', '#24b8ff', 'Emerald / Ice'],
   ['#2488ff', '#18e0ff', 'Azure / Cyan'], ['#c058ff', '#3a7bff', 'Lilac / Blue'],
+  ['#ffd9a0', '#ffb86a', 'Warm White'], ['#ff2f92', '#8a4bff', 'Magenta / Purple'],
+  ['#ff1418', '#ff5a14', 'Red / Orange'], ['#dfeaff', '#9fc4ff', 'Polar White'],
 ];
+const AMB_DEFAULT = { gt63: 1, g63: 1, m3: 0, m3c: 0, m4c: 0, x5m: 0, m5: 0, rs6: 4, p911: 2, huracan: 2, ghost: 6 };
+export const defaultAmbientOf = id => AMB_DEFAULT[id] ?? 0;
 export const cabinOf = car => CABIN[car.v.real?.name === 'oldsedan' ? 'oldsedan' : car.id] || null;
 
 const loader = leanLoad(new GLTFLoader()).setMeshoptDecoder(MeshoptDecoder), got = new Map();
@@ -22,7 +26,7 @@ const loader = leanLoad(new GLTFLoader()).setMeshoptDecoder(MeshoptDecoder), got
 export function cabin(name) {
   let e = got.get(name); if (e) return e;
   e = { t: null, bad: 0 }; got.set(name, e);
-  e.p = loader.loadAsync(`models/cabins/${name}${LEAN ? '_m' : ''}.glb?v=7`).then(({ scene }) => { scene.updateMatrixWorld(true); leanModel(scene); return e.t = scene; }, () => { e.bad = 1; got.delete(name); return null; });
+  e.p = loader.loadAsync(`models/cabins/${name}${LEAN ? '_m' : ''}.glb?v=9`).then(({ scene }) => { scene.updateMatrixWorld(true); leanModel(scene); return e.t = scene; }, () => { e.bad = 1; got.delete(name); return null; });
   return e;
 }
 
@@ -41,13 +45,15 @@ float cbN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(
 };
 // The glow of the ambient strips on the leather and plastic around them. Real lights would do the same, but every new light in
 // the scene makes the graphics card rebuild all of the game's shaders, and the picture stands still for a second or two.
-export const AMB = { uAP: { value: [new THREE.Vector3(0, -9, 0), new THREE.Vector3(0, -9, 0)] }, uAC: { value: [new THREE.Color(0), new THREE.Color(0)] } };
+// Lamps 0 and 1 are the strips (dash/footwell and door), lamp 2 the roof light. uAU is "up" in the picture, so that
+// the strips light what is level with them or below and hardly touch the roof lining and pillars.
+export const AMB = { uAP: { value: [0, 1, 2].map(() => new THREE.Vector3(0, -9, 0)) }, uAC: { value: [0, 1, 2].map(() => new THREE.Color(0)) }, uAU: { value: new THREE.Vector3(0, 1, 0) } };
 const lit = m => {
   const was = m.onBeforeCompile, key = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : ''; m.onBeforeCompile = (s, r) => {
-    was?.call(m, s, r); s.uniforms.uAP = AMB.uAP; s.uniforms.uAC = AMB.uAC;
-    s.fragmentShader = 'uniform vec3 uAP[2], uAC[2];\n' + s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-for (int i = 0; i < 2; i++) { vec3 L = uAP[i] + vViewPosition; float d = length(L), k = d / 1.9; k *= k; k = clamp(1. - k * k, 0., 1.); reflectedLight.directDiffuse += uAC[i] * (k * k / max(pow(d, 1.6), .02)) * (.25 + .75 * max(dot(normal, L / d), 0.)) * diffuseColor.rgb * RECIPROCAL_PI; }`);
-  }; m.customProgramCacheKey = () => key + '-amb'; return m;
+    was?.call(m, s, r); s.uniforms.uAP = AMB.uAP; s.uniforms.uAC = AMB.uAC; s.uniforms.uAU = AMB.uAU;
+    s.fragmentShader = 'uniform vec3 uAP[3], uAC[3], uAU;\n' + s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+for (int i = 0; i < 3; i++) { vec3 L = uAP[i] + vViewPosition; float d = length(L), k = d / 1.9; k *= k; k = clamp(1. - k * k, 0., 1.); float low = i < 2 ? 1. - .94 * smoothstep(0., .24, -dot(L, uAU)) : 1.; reflectedLight.directDiffuse += uAC[i] * low * (k * k / max(pow(d, 1.6), .09)) * (.25 + .75 * max(dot(normal, L / d), 0.)) * diffuseColor.rgb * RECIPROCAL_PI; }`);
+  }; m.customProgramCacheKey = () => key + '-amb3'; return m;
 };
 let M = null; const mats = () => M ||= { soft: lit(grain(plain(.7, 0, 1.1, { color: new THREE.Color(1.75, 1.75, 1.75) }))), gloss: lit(plain(.2, .1, 1.1, { color: new THREE.Color(1.4, 1.4, 1.4) })), metal: lit(plain(.28, .9, 1.3)) };
 const made = new Map(); // picture materials, one set per cabin and leather colour
@@ -68,7 +74,7 @@ export function fitCabin(t, name, grey, { scr, mir, paint }) {
   const g = new THREE.Group(), out = { group: g, wheel: null, lit: [], amb: [], amb2: [] }, ambM = new Map(), add = (o, to, off) => {
     const n = o.material.name, isAmb = n === 'amb' || n === 'amb2';
     let mat = isAmb ? ambM.get(n) : n === 'paint' ? paint : mats()[n] || dress(name, o.material, grey);
-    if (isAmb && !mat) { const c = n === 'amb' ? AMBIENT_PRESETS[0][0] : AMBIENT_PRESETS[0][1]; mat = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1, roughness: .12, metalness: 0, toneMapped: false, side: THREE.DoubleSide }); ambM.set(n, mat); (n === 'amb' ? out.amb : out.amb2).push(mat); }
+    if (isAmb && !mat) { const c = n === 'amb' ? AMBIENT_PRESETS[0][0] : AMBIENT_PRESETS[0][1]; mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(c).multiplyScalar(.2), emissive: c, emissiveIntensity: 1, roughness: .12, metalness: 0, toneMapped: false, side: THREE.DoubleSide }); ambM.set(n, mat); (n === 'amb' ? out.amb : out.amb2).push(mat); }
     const m = new THREE.Mesh(o.geometry, mat); m.matrixAutoUpdate = false; m.matrix.copy(o.matrixWorld); if (off) m.matrix.premultiply(new THREE.Matrix4().makeTranslation(-off[0], -off[1], -off[2]));
     m.userData.shared = m.userData.keep = 1; m.receiveShadow = !isAmb; to.add(m); if (n.startsWith('emi')) out.lit.push(m.material); return m;
   };
@@ -103,7 +109,37 @@ function tells(g, x, y, s, st) { // blinkers, high beam, hand brake
 }
 const topOf = (st, step) => Math.max(step * 6, Math.ceil(st.topKmh * 1.08 / step) * step);
 export function instruments(kind, g, W, H, st, nav) {
+  dials(kind, g, W, H, st, nav);
+  if (!st.dm) return; // Sport and Sport+ colour the whole display
+  g.globalCompositeOperation = 'screen'; g.fillStyle = st.dm > 1 ? 'rgba(150,16,10,.26)' : 'rgba(130,70,0,.2)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
+  words(g, String(st.dmName || '').toUpperCase(), W * .97, H * .075, H * .062, st.dm > 1 ? '#ff6a55' : '#ffb347', 'right', 800);
+}
+function brandDials(kind, g, W, H, st, nav) {
+  const rpm = .8 + cl(st.rpm) * 6.6, sp = Math.round(st.kmh), temp = `${Math.round(st.temp)}°C`;
+  if (kind === 'nissan') { // one big rev counter in the middle, small digital speed, boost on the right
+    ring(g, W * .5, H * .53, H * .47, rpm, 8, 1, { red: 7, needle: '#ff6a1e', rim: 1, in: '#14161a', fs: .16, label: 'x1000 r/min' });
+    ring(g, W * .14, H * .55, H * .3, st.kmh, topOf(st, 40), 40, { sub: 4, needle: '#ff6a1e', fs: .15, label: 'km/h' });
+    words(g, String(sp), W * .83, H * .42, H * .26, '#fff', 'center', 700); words(g, 'km/h', W * .83, H * .59, H * .07, '#a9b2bb');
+    words(g, st.gear, W * .5, H * .84, H * .14, '#ff9a3c', 'center', 800); words(g, temp, W * .76, H * .8, H * .08, '#dfe6ec'); words(g, st.odo, W * .91, H * .8, H * .055, '#97a2ad', 'center', 500); tells(g, W * .83, H * .93, H * .028, st); return;
+  }
+  if (kind === 'chevy') { // digital rev sweep across the top, big speed below
+    const n = 32, lit = Math.round(cl(rpm / 8) * n);
+    for (let i = 0; i < n; i++) { const u = i / (n - 1), h = H * (.07 + .2 * u * u); g.fillStyle = i < lit ? (i > 27 ? '#ff3020' : i > 21 ? '#ffd21e' : '#f4f7fa') : 'rgba(120,135,150,.2)'; g.fillRect(W * .08 + u * W * .82, H * .36 - h, W * .019, h); }
+    for (let i = 0; i <= 8; i++) words(g, String(i), W * (.09 + .82 * i / 8), H * .43, H * .065, i > 6 ? '#ff6a55' : '#aab4be');
+    words(g, String(sp), W * .5, H * .66, H * .38, '#fff', 'center', 800); words(g, 'km/h', W * .5, H * .87, H * .07, '#a9b2bb');
+    words(g, st.gear, W * .77, H * .66, H * .28, '#ffd21e', 'center', 800); nav(g, W * .03, H * .5, W * .24, H * .42);
+    words(g, temp, W * .91, H * .62, H * .085, '#dfe6ec'); words(g, st.odo, W * .91, H * .76, H * .058, '#97a2ad', 'center', 500); tells(g, W * .77, H * .9, H * .03, st); return;
+  }
+  // rolls: two quiet silver-ringed dials and a power reserve in place of a rev counter
+  g.fillStyle = '#07070a'; g.fillRect(0, 0, W, H);
+  const o = { rim: 1, needle: '#e9e4d6', col: '#efe9da', in: '#1b1a1f', fs: .14 };
+  ring(g, W * .2, H * .52, H * .45, st.kmh, topOf(st, 40), 40, { ...o, sub: 4, label: 'km/h' });
+  const pr = 100 - cl(st.rpm) * 100; ring(g, W * .8, H * .52, H * .45, pr, 100, 20, { ...o, sub: 4, label: 'RESERVE' });
+  words(g, String(sp), W * .5, H * .4, H * .24, '#f4efe2', 'center', 500); words(g, st.gear, W * .5, H * .62, H * .11, '#cdbf9a'); words(g, temp, W * .5, H * .76, H * .075, '#aaa393'); words(g, st.odo, W * .5, H * .12, H * .055, '#8d877a', 'center', 500); tells(g, W * .5, H * .91, H * .03, st);
+}
+function dials(kind, g, W, H, st, nav) {
   g.globalAlpha = 1; g.shadowBlur = 0; g.fillStyle = '#030405'; g.fillRect(0, 0, W, H); const rpm = .8 + cl(st.rpm) * 6.6, sp = Math.round(st.kmh), kmh = 'km/h', big = Math.min(H * .485, W * .245);
+  if (kind === 'nissan' || kind === 'chevy' || kind === 'rolls') return brandDials(kind, g, W, H, st, nav);
   if (kind === 'bmwm') {
     const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#040914'); bg.addColorStop(.5, '#03050a'); bg.addColorStop(1, '#0c0518'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
     const bar = g.createLinearGradient(0, 0, W, 0); bar.addColorStop(0, '#2bd4ff'); bar.addColorStop(.5, '#1e42b0'); bar.addColorStop(1, '#e02430'); g.fillStyle = bar; g.fillRect(0, 0, W, H * .035);
