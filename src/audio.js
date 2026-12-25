@@ -121,6 +121,22 @@ function driveCurve(k = 3) {
   return c;
 }
 
+// A short built-in room / street canyon: early slaps off the facades, then a dark tail (deterministic, so every run sounds the same).
+function makeImpulse(ctx, seconds = 1.05, seed = 7) {
+  const sr = ctx.sampleRate, n = Math.max(1, Math.floor(sr * seconds)), b = ctx.createBuffer(2, n, sr);
+  let s = seed; const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const taps = [[0.023, .5], [0.041, -.36], [0.067, .28], [0.089, -.2], [0.131, .14]];
+  for (let ch = 0; ch < 2; ch++) {
+    const d = b.getChannelData(ch); let a = 0, c = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / sr, env = Math.exp(-t * 4.6) * Math.min(1, t / 0.012), w = rnd() * 2 - 1;
+      a += (w - a) * (0.36 - 0.26 * Math.min(1, t / seconds)); c += (a - c) * 0.055; d[i] = c * env * 3.2;
+    }
+    for (const [t, g] of taps) { const i0 = Math.floor((t + ch * .004) * sr), len = Math.floor(sr * .004); for (let k = 0; k < len && i0 + k < n; k++) d[i0 + k] += g * (rnd() * 2 - 1) * (1 - k / len) * .45; }
+  }
+  return b;
+}
+
 // master: input -> compressor -> limiter -> soft-clip safety shaper -> output gain
 function buildMaster(ctx, outGain = 0.85) {
   const input = gn(ctx, 1);
@@ -136,9 +152,13 @@ function buildMaster(ctx, outGain = 0.85) {
   // Everything but speech goes through `bed`; exterior-only city sounds go through `ext` so getting in a vehicle isolates them.
   const world = gn(ctx, 1), ext = gn(ctx, 1), cab = bq(ctx, 'lowpass', 20000, 0.5), bed = gn(ctx, 1), fx = gn(ctx, 1), voice = gn(ctx, 1), clear = bq(ctx, 'highpass', 110, 0.7), vc = ctx.createDynamicsCompressor();
   vc.threshold.value = -20; vc.ratio.value = 3; vc.attack.value = 0.005; vc.release.value = 0.15;
+  // a little convolution room on the world bus: walls between tall buildings and indoors, set in _applyAmbience
+  const rev = ctx.createConvolver(), revWet = gn(ctx, 0.08), revLp = bq(ctx, 'lowpass', 6000, 0.5);
+  rev.normalize = false; rev.buffer = makeImpulse(ctx, LEAN ? 0.6 : 1.05);
   ext.connect(world); world.connect(cab); cab.connect(fx); fx.connect(bed); bed.connect(input); voice.connect(clear); clear.connect(vc); vc.connect(out);
+  cab.connect(revLp); revLp.connect(rev); rev.connect(revWet); revWet.connect(fx);
   input.connect(comp); comp.connect(lim); lim.connect(shaper); shaper.connect(out);
-  return { input: world, ext, cab, fx, bed, voice, comp, lim, shaper, out };
+  return { input: world, ext, cab, fx, bed, voice, comp, lim, shaper, out, rev, revWet };
 }
 
 /* ------------------------------------------------------------- percussion */
@@ -580,8 +600,69 @@ function loadSkid(ctx, kind) {
   return null;
 }
 
-function scheduleSfx(kit, out, t, name, intensity) {
+// Real footstep recordings (Kenney "Impact Sounds" CC0; BigSoundBank 0179 tiling and 3363 snow, CC0).
+// Loaded once in idle time after unlock, decoded once and reused; a surface with no buffer yet keeps the old synthesis.
+export const STEP_SETS = { snow: 5, snowcold: 5, concrete: 5, tile: 5, grass: 5, wood: 5 };
+const STEP_GAIN = { snow: 0.6, snowcold: 1.05, concrete: 0.72, tile: 0.56, grass: 1.35, wood: 0.8 };
+const stepBufs = {}, stepLoad = {}, stepLast = {}, stepLog = []; let stepLogOn = false;
+function loadSteps(ctx, only) {
+  const out = [];
+  for (const kind of only ? [only] : Object.keys(STEP_SETS)) {
+    if (stepBufs[kind]) continue;
+    if (!stepLoad[kind]) {
+      stepLoad[kind] = Promise.all(Array.from({ length: STEP_SETS[kind] }, (_, i) =>
+        fetch(`engine/steps/${kind}_${i}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => ctx.decodeAudioData(b)).catch(() => null)))
+        .then(list => { const ok = list.filter(Boolean); if (ok.length) stepBufs[kind] = ok; delete stepLoad[kind]; });
+    }
+    out.push(stepLoad[kind]);
+  }
+  return out;
+}
+function stepSurface(name) {
+  return name === 'step_snow' ? 'snow' : name === 'step_concrete' ? 'concrete' : name === 'step_tile' ? 'tile'
+    : name === 'step_grass' || name === 'step_soft' ? 'grass' : name === 'step_wood' || name === 'step_floor' ? 'wood' : null;
+}
+// One recorded footstep: never the same take twice running, small pitch and level change per step,
+// and a different take/rate/weight for walking, running and landing.
+function playStep(kit, v, out, t, name, motion) {
+  const { ctx } = kit, surface = stepSurface(name);
+  if (!surface) return false;
+  const kinds = surface === 'snow' ? ['snow', 'snowcold'] : [surface];
+  for (const k of kinds) if (!stepBufs[k]?.length && !stepLoad[k]) loadSteps(ctx, k);
+  const avail = kinds.filter(k => stepBufs[k]?.length);
+  if (!avail.length) return false;
+  const prev = stepLast[surface] || (stepLast[surface] = []);
+  const mode = motion?.mode || 'walk', vol = clamp(num(motion?.gain, 1), 0.25, 1.7);
+  let pick = null;
+  for (let k = 0; k < 8 && !pick; k++) {
+    const kind = avail[Math.floor(kit.rand() * avail.length)], list = stepBufs[kind], i = Math.floor(kit.rand() * list.length);
+    if (!prev.includes(kind + i)) pick = { kind, buf: list[i], id: kind + i };
+  }
+  if (!pick) { // every take in reach was just used: take any other one
+    const kind = avail[Math.floor(kit.rand() * avail.length)], list = stepBufs[kind];
+    const i = list.findIndex((_, j) => !prev.includes(kind + j));
+    const j = i >= 0 ? i : Math.floor(kit.rand() * list.length);
+    pick = { kind, buf: list[j], id: kind + j };
+  }
+  prev.push(pick.id); if (prev.length > 2) prev.shift();
+  const rate = ({ walk: 0.97, run: 1.1, land: 0.86 })[mode] * (1 + (kit.rand() - 0.5) * 0.065) * (pick.kind === 'snowcold' ? 1.04 : 1);
+  const loud = ({ walk: 0.78, run: 1.12, land: 1.45 })[mode] * (STEP_GAIN[pick.kind] || 0.7) * Math.pow(10, (kit.rand() - 0.5) * 3 / 20) * vol;
+  if (stepLogOn) stepLog.push({ surface, id: pick.id, mode, rate: +rate.toFixed(3), loud: +loud.toFixed(3) });
+  const bs = reg(v, ctx.createBufferSource()), g = reg(v, gn(ctx, clamp(loud, 0.0002, 2.4)));
+  bs.buffer = pick.buf; bs.playbackRate.value = rate; bs.connect(g); g.connect(out);
+  src(v, bs, t, t + pick.buf.duration / rate + 0.02);
+  if (mode === 'land') { // the weight of the body behind the foot
+    const o = reg(v, osc(ctx, 'sine', 76)), og = reg(v, gn(ctx, 0));
+    o.frequency.setValueAtTime(76, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.12);
+    perc(og.gain, t, 0.2 * vol, 0.004, 0.11);
+    o.connect(og); og.connect(out); src(v, o, t, t + 0.18);
+  }
+  return true;
+}
+
+function scheduleSfx(kit, out, t, name, intensity, motion) {
   const { ctx } = kit, v = V();
+  if (name.startsWith('step_') && playStep(kit, v, out, t, name, motion)) return v;
   const noise = (type, f, q, peak, attack, dec, rate = 1) => {
     const ns = reg(v, noiseSrc(kit));
     ns.playbackRate.value = rate;
@@ -1165,6 +1246,7 @@ export class GameAudio {
           this._kit = { ctx, noise: this._noise, rand: Math.random };
           this.ctx = ctx;
           this._buildAmbience();
+          const warm = () => loadSteps(ctx); if (globalThis.requestIdleCallback) globalThis.requestIdleCallback(warm, { timeout: 2500 }); else setTimeout(warm, 900);
           this._radioBus = gn(ctx, 0); this._radioTone = bq(ctx, 'lowpass', 16000, 0.7);
           this._radioVol = gn(ctx, this.radioLevel ?? 0.8); this._scoreVol = gn(ctx, this.scoreLevel ?? 0.7); this._radioBus.connect(this._radioTone); this._radioTone.connect(this._radioVol); this.sur = new Surround(ctx, this.master.bed, matchMedia('(pointer: coarse)').matches); this._radioVol.connect(this.sur.dryG); this.sur.bass(this.bassLevel ?? .6); this._radioVol.connect(this.sur.music); this.master.fx.disconnect(); this.master.fx.connect(this.sur.dryF); this.master.fx.connect(this.sur.fx);
           this.master.fx.gain.value = this.fxLevel ?? 1; this._scoreBus = gn(ctx, 0); this._scoreBus.connect(this._scoreVol); this._scoreVol.connect(this.master.bed);
@@ -1236,7 +1318,7 @@ export class GameAudio {
   // clip: a sound already on its way (see live); miss runs when it does not arrive
   say(text, { rate = 1, volume = 1, speed = 1, pitch = 1, tone = 'natural', clip, miss, her } = {}) {
     this.hush(); const p = clip || this._clip(text, her); if (!p) return 0; speed *= rate; rate *= pitch; const id = this._sayId, len = (clip ? .7 + text.length * .068 : this.clipTime(text, her)) / speed; this._sayEnd = performance.now() + len * 1000 + (clip ? 5000 : 600);
-    p.then(b => { if (!b || id !== this._sayId || !this.ready) { if (id === this._sayId) { this._sayEnd = 0; if (!b) miss?.(); } return; } b = stretch(this.ctx, b, rate / speed); const s = this.ctx.createBufferSource(), g = gn(this.ctx, volume * 1.25); s.buffer = b; s.playbackRate.value = rate; let out = s; for (const [type, f, v, q] of TONE[tone] || []) { const n = this.ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.gain.value = v; if (q) n.Q.value = q; out.connect(n); out = n; } out.connect(g); g.connect(this.master.voice); s.start(); this._sayEnd = performance.now() + b.duration / rate * 1000 + 150; this._saySrc = s; s.onended = () => { g.disconnect(); if (this._saySrc === s) { this._saySrc = null; this._sayEnd = 0; } }; });
+    p.then(b => { if (!b || id !== this._sayId || !this.ready) { if (id === this._sayId) { this._sayEnd = 0; if (!b) miss?.(); } return; } b = stretch(this.ctx, b, rate / speed); const s = this.ctx.createBufferSource(), g = gn(this.ctx, volume * 1.25); s.buffer = b; s.playbackRate.value = rate; let out = s; for (const [type, f, v, q] of TONE[tone] || []) { const n = this.ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.gain.value = v; if (q) n.Q.value = q; out.connect(n); out = n; } out.connect(g); g.connect(this.master.voice); s.start(); this._sayEnd = performance.now() + b.duration / rate * 1000 + 150; this._saySrc = s; if (this._ambNodes) this._applyAmbience(0.16); s.onended = () => { g.disconnect(); if (this._saySrc === s) { this._saySrc = null; this._sayEnd = 0; if (this._ambNodes) this._applyAmbience(0.3); } }; });
     return len;
   }
   get speaking() { return performance.now() < (this._sayEnd || 0) || !!this._speechUtter; }
@@ -1414,7 +1496,14 @@ export class GameAudio {
   seat(on, yaw = 0, head = 0, x = 0, z = 0) { if (!this.ready || !this.sur) return; if (on) this.sur.spot(x, z); this.sur.set(on, yaw, head); }
   setBass(v) { this.bassLevel = v; if (this.ready) this.sur?.bass(v); }
   // inside a closed car the street is muffled; 0 is out in the open
-  setCabin(k) { k = clamp(num(k, 0), 0, 1); if (!this.ready || k === this._cabin) return; this._cabin = k; this.master.cab.frequency.setTargetAtTime(20000 * Math.pow(1400 / 20000, k), this.ctx.currentTime, .12); }
+  setCabin(k) { this._cabinAmb = clamp(num(k, 0), 0, 1); this._applyCabin(0.12); }
+  _applyCabin(tau = 0.12) {
+    if (!this.ready) return;
+    const car = performance.now() < (this._cabinUntil || 0) ? (this._carCabin || 0) : 0;
+    const k = Math.max(this._cabinAmb || 0, car);
+    if (k === this._cabin) return; this._cabin = k;
+    try { this.master.cab.frequency.setTargetAtTime(20000 * Math.pow(1400 / 20000, k), this.ctx.currentTime, tau); } catch (_) {}
+  }
 
   // the player's own car: smooth surface-aware real skid loops, deep natural air rush & tyre roar, brakes, indicator.
   drive(s = {}) {
@@ -1438,23 +1527,33 @@ export class GameAudio {
     const b = this._drv ||= this._sustain(({ noise }) => ({
       tyre: noise(this._brown, 'bandpass', 240, .65),
       tyreHi: noise(this._noise, 'bandpass', 920, .55),
+      crunch: noise(this._noise, 'bandpass', 1400, .9),
       wind: noise(this._brown, 'lowpass', 280, .5),
       windAir: noise(this._noise, 'bandpass', 480, .55),
       skidFb: noise(this._noise, 'bandpass', 1450, 2.2),
     }));
-    // Soft, deep, natural tyre roar + air rush growing gently from ~90 km/h (25 m/s) upward; never covers the engine
+    // In the cockpit view everything on the world bus (engine included) goes through a low-pass and the wind drops
+    const cabin = !!s.cabin;
+    this._carCabin = cabin ? 0.85 : 0; this._cabinUntil = performance.now() + 650; this._applyCabin(0.14);
     const k = clamp(v / 70, 0, 1);
-    const hi = clamp((v - 22) / 48, 0, 1); // starts building gently near ~80-90 km/h
+    const hi = clamp((v - 16.7) / 42, 0, 1); // air rush builds from about 60 km/h
+    const roll = clamp(v / 22, 0, 1);
+    const windMul = cabin ? 0.3 : 1;
     const set = (p, to, tau = .09) => { p.cancelScheduledValues(now); p.setTargetAtTime(to, now, tau); p.setTargetAtTime(0, now + .35, .14); };
     b.out.gain.cancelScheduledValues(now); b.out.gain.setValueAtTime(1, now);
-    b.extra.tyre.f.setTargetAtTime(wet ? 480 : snow ? 320 : 150 + 210 * k, now, .12);
-    set(b.extra.tyre.g, clamp(v / 22, 0, 1) * (.022 + .065 * hi) * (wet ? 1.35 : gravel ? 1.25 : 1));
-    b.extra.tyreHi.f.setTargetAtTime(wet ? 1850 : snow ? 1050 : 650 + 500 * k, now, .12);
-    set(b.extra.tyreHi.g, clamp(v / 24, 0, 1) * (wet ? .032 : snow ? .024 : gravel ? .02 : .008 * hi));
-    b.extra.wind.f.setTargetAtTime(170 + 340 * hi + 120 * k, now, .15);
-    set(b.extra.wind.g, hi * hi * .14 + k * .018);
-    b.extra.windAir.f.setTargetAtTime(340 + 520 * hi, now, .15);
-    set(b.extra.windAir.g, hi * hi * .038);
+    // Tyre roar: dry road low rumble + patterned hiss, wet road louder spray/hiss, snow a covered rumble with a cold crunch,
+    // gravel grit. All grow with speed; each surface has its own band and balance.
+    b.extra.tyre.f.setTargetAtTime(wet ? 520 : snow ? 300 : gravel ? 420 : 140 + 220 * k, now, .12);
+    set(b.extra.tyre.g, roll * ((wet ? .034 : snow ? .02 : gravel ? .03 : .024) + (wet ? .085 : snow ? .05 : gravel ? .07 : .062) * hi));
+    b.extra.tyreHi.f.setTargetAtTime(wet ? 1900 + 700 * k : snow ? 1000 : gravel ? 1500 : 700 + 650 * k, now, .12);
+    set(b.extra.tyreHi.g, roll * (wet ? .03 + .04 * hi : snow ? .012 : gravel ? .02 : .006 + .022 * hi) * (cabin ? .55 : 1));
+    b.extra.crunch.f.setTargetAtTime(snow || gravel ? (snow ? 820 + 700 * roll : 1250 + 500 * roll) : 1400, now, .15);
+    set(b.extra.crunch.g, (snow || gravel) ? clamp((v - 1.5) / 14, 0, 1) * (snow ? .034 + .03 * hi : .03) * (cabin ? .5 : 1) : 0);
+    // Wind noise from the mirrors and pillars
+    b.extra.wind.f.setTargetAtTime(160 + 360 * hi + 110 * k, now, .15);
+    set(b.extra.wind.g, (hi * hi * .15 + k * .014) * windMul);
+    b.extra.windAir.f.setTargetAtTime(320 + 620 * hi, now, .15);
+    set(b.extra.windAir.g, hi * hi * .042 * windMul * (cabin ? .7 : 1));
     // Real continuous drift/skid loop chosen by surface (asphalt / gravel / snow)
     const skAmt = num(s.burn, 0) * .8 + clamp((slip - 1.35) / 5.5, 0, 1) * clamp((v - 2.2) / 6, 0, 1) + (s.brake && v > 4 && !wet ? .28 * clamp(v / 14, 0, 1) : 0);
     const skVol = clamp(skAmt, 0, 1) * (wet ? .35 : snow ? .55 : gravel ? .65 : 1);
@@ -1490,11 +1589,19 @@ export class GameAudio {
       if (!SFX_NAMES.includes(name)) return;
       const sp = this._spatial(o.x, o.z);
       if (sp.gain < 0.0005) return;
+      // voice cap: the oldest one-shot gives way, so busy moments never pile up nodes
+      const cap = this._voiceCap || (this._voiceCap = LEAN || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) ? 12 : 24);
+      if (this._voices.size >= cap) { for (const e of this._voices) { try { e.cleanup(); } catch (_) {} break; } }
       const ctx = this.ctx, now = ctx.currentTime + 0.006;
       const bus = gn(ctx, sp.gain), pan = ctx.createStereoPanner();
       pan.pan.value = sp.pan; const place = this.sur?.on && sp.dist > 3 ? this.sur.at(o.x - this._listener.x, o.z - this._listener.z) : null;
       bus.connect(pan); if (place) { pan.pan.value = 0; pan.connect(place); } else pan.connect(this.master.input);
-      const voice = scheduleSfx(this._kit, bus, now, name, o.intensity ?? o.v ?? (name === 'crash' && sp.dist < 5 ? clamp((this._drvSpeed || 5) / 22, .18, 1) : undefined));
+      let motion;
+      if (name.startsWith('step_')) {
+        const v = Math.hypot(num(o.vx, 0), num(o.vz, 0)), land = !!o.rag;
+        motion = { mode: land ? 'land' : v > 3.4 ? 'run' : 'walk', gain: num(o.intensity, 1) * (o.rag && o.rag.lie > 1.2 ? 1.12 : 1) };
+      }
+      const voice = scheduleSfx(this._kit, bus, now, name, o.intensity ?? o.v ?? (name === 'crash' && sp.dist < 5 ? clamp((this._drvSpeed || 5) / 22, .18, 1) : undefined), motion);
       voice.nodes.push(bus, pan); if (place) voice.nodes.push(place);
       if (voice.sources.length) this._armVoice(voice);
       else { bus.disconnect(); pan.disconnect(); }
@@ -1654,7 +1761,7 @@ export class GameAudio {
       const v = levels[k];
       if (typeof v === 'number' && isFinite(v)) this._amb[k] = clamp(v, 0, 1);
     }
-    this.setCabin(this._amb.indoor < 1 ? this._amb.indoor : 0);
+    this.setCabin(clamp(this._amb.indoor, 0, 1));
     this._applyAmbience(0.3);
     const a = this._amb;
     if (this.ready && !this._inCar && SZ.sno.value < .2 && !a.indoor && a.rain < .2 && Math.random() < .14) this._chirp();
@@ -1698,6 +1805,11 @@ export class GameAudio {
     try {
       const a = this._amb, now = this.ctx.currentTime, inCar = !!this._inCar, damp = inCar ? 0 : 1 - 0.8 * a.indoor;
       const winter = SZ.sno.value, wind = a.wind * damp * (1 + .35 * winter), traffic = a.traffic * damp * damp, snow = inCar ? 0 : a.snow * (1 - 0.7 * a.indoor);
+      // a soft bed duck under speech, and a little room: more between tall buildings downtown and indoors
+      const duck = this.speaking ? 0.48 : 1;
+      wind *= duck; traffic *= duck; snow *= duck; const rainD = (inCar ? 0 : (a.rain || 0) * (1 - 0.6 * a.indoor)) * duck;
+      const urban = clamp(1 - Math.hypot(this._listener.x, this._listener.z) / 650, 0, 1);
+      if (this.master?.revWet) this.master.revWet.gain.setTargetAtTime(clamp(inCar ? 0.05 : 0.06 + 0.2 * urban * (1 - 0.7 * a.indoor) + 0.22 * a.indoor, 0, 0.4) * (this.speaking ? 0.6 : 1), now, 0.3);
       const st = (p, v) => p.setTargetAtTime(v, now, tau);
       st(n.gW.gain, wind * 0.2);
       st(n.dAmp.gain, wind * 0.13);
@@ -1705,10 +1817,9 @@ export class GameAudio {
       st(n.bp.frequency, 340 + wind * 190 + (1 - a.indoor) * 40);
       st(n.gT.gain, traffic * 0.24);
       st(n.lp.frequency, 150 + traffic * 110 - a.indoor * 60);
-      const rain = inCar ? 0 : (a.rain || 0) * (1 - 0.6 * a.indoor);
-      st(n.gS.gain, Math.max(snow * 0.035, rain * 0.13));
-      st(n.hp.frequency, rain > 0.05 ? 1500 - a.indoor * 500 : 4200);
-      st(n.gR.gain, inCar ? (a.rain || 0) * 0.045 : a.indoor > 0 ? (a.rain || 0) * 0.16 : 0);
+      st(n.gS.gain, Math.max(snow * 0.035, rainD * 0.13));
+      st(n.hp.frequency, rainD > 0.05 ? 1500 - a.indoor * 500 : 4200);
+      st(n.gR.gain, (inCar ? (a.rain || 0) * 0.045 : a.indoor > 0 ? (a.rain || 0) * 0.16 : 0) * duck);
       const shop = !inCar && a.indoor >= 1 ? 1 : 0; st(n.gC.gain, shop * 0.12); st(n.dC.gain, shop * 0.06);
     } catch (_) {}
   }
@@ -2054,3 +2165,6 @@ export async function renderOffline(kind, id, opts = {}) {
   } catch (_) {}
   return ctx.startRendering();
 }
+
+// Offline test hooks (shots/studio/sound/measure.mjs); not used by the game.
+export const __stepTest = { buildMaster, loadSteps, stepBufs, playStep, makeNoise, makeBrownNoise, voice: V, surface: stepSurface, logSteps(on) { stepLogOn = !!on; if (on) stepLog.length = 0; }, stepLog };
