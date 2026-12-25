@@ -73,3 +73,6 @@ CC0 sets from Poly Haven (https://polyhaven.com) and ambientCG (https://ambientc
 ## Reference and technique credits (looked at for inspiration, no files copied)
 - Street look and density: "bike around NYC" browser game by @anmoltukrel, x.com/anmoltukrel/status/2135147978532737435
 - Neon night mood: @axultan, x.com/axultan/status/2135136532034093296. Ride feel: @higgsfield_ai, x.com/higgsfield_ai/status/2135126951614689371
+## Shop interiors
+
+- `kit/rooms.webp`: our own, rendered by `tools/blender/shop_rooms.py`. The way of looking into them (interior mapping) is after Joost van Dongen's published technique.

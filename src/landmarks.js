@@ -18,7 +18,7 @@ export const LANDMARK_NAMES = new RegExp(NAMED.map(n => n[1].source).join('|'), 
 const UNNAMED = [['casino', 309, -550], ['globe', 130, -224], ['archertower', 1554, 3245]];
 
 let g, L, lin, SNOW, pip, hash, T; // set per call
-const keyOf = b => { if (b.name === 'Cornwall Centre ExpressPark' && b.x > 60 && b.h < 6) return 'hidden'; if (b.name) { for (const [k, re] of NAMED) if (re.test(b.name)) return k; return null; } for (const [k, x, z] of UNNAMED) if (Math.hypot(b.x - x, b.z - z) < 120 && pip(x, z, b.p)) return k; return null; };
+export const keyOf = b => { if (b.name === 'Cornwall Centre ExpressPark' && b.x > 60 && b.h < 6) return 'hidden'; if (b.name) { for (const [k, re] of NAMED) if (re.test(b.name)) return k; return null; } for (const [k, x, z] of UNNAMED) if (Math.hypot(b.x - x, b.z - z) < 120 && pip(x, z, b.p)) return k; return null; };
 
 export function buildLandmark(gb, b, o, ctx) {
   g = gb; ({ L, lin, SNOW, pip, hash } = ctx);

@@ -2,6 +2,7 @@
 // All geometry writes directly into world.js's GB buffer builder (zero extra draw calls per building!)
 // and registers deterministic steam/smoke plume + festive string-light anchors for clutter.js.
 import { L } from './citytex.js';
+import { keyOf } from './landmarks.js';
 
 export const lin = h => {
   // Fast hex -> linear RGB without allocating THREE.Color inside hot loops
@@ -30,9 +31,13 @@ const CONDUIT = lin('#6d7379');
 const SOFFIT = lin('#383c42');
 const GARAGE_DARK = lin('#2a2e33');
 
-// Low commercial buildings on the finished block are built by facadekit.js from Blender modules: here they keep only
-// their roof. One block first (studio/PLAN.md phase 3); widen this circle to spread the kit.
-export const inKit = b => b.k >= 2 && b.k !== 6 && b.h < 9 && Math.hypot(b.x + 705, b.z - 285) < 75;
+// Every ordinary shop building of one or two storeys gets kit fronts (facadekit.js) instead of the flat walls here:
+// here they keep only their roof. Landmarks draw themselves, and very large boxes stay as they are.
+export const inKit = b => {
+  if (b.k !== 2 || b.h < 3.8 || b.h >= 9 || keyOf(b)) return false;
+  const p = b.p; let round = 0; for (let i = 0; i < p.length; i += 2) round += Math.hypot(p[(i + 2) % p.length] - p[i], p[(i + 3) % p.length] - p[i + 1]);
+  return round < 220;
+};
 
 // Helper: hang a crisp row of low-poly icicles (2-triangle tapered shards) along segment p0 -> p1 at height y
 export function addIcicleRow(g, x0, z0, x1, z1, y, nx, nz, seed, maxLen = .46, spacing = .85) {

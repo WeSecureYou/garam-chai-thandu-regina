@@ -1,6 +1,8 @@
 // Kit facades for low commercial buildings. Walls are cut here with real openings, and the Blender modules of
 // tools/blender/facade_kit.py are copied into them. Each building becomes one mesh drawn with the city's own facade
-// material, so it gets the same brick and concrete scans, snow, wet and night lights, for one draw call.
+// material, so it gets the same brick and concrete scans, snow, wet and night lights.
+// Two levels: each square of town has one flat "shell" of all its shops (one draw call), and the few buildings close
+// to the player are swapped, one at a time, for the full model.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { L } from './citytex.js';
@@ -24,7 +26,7 @@ const load = () => loading ||= new Promise(done => leanLoad(new GLTFLoader()).lo
 
 // one building's triangles. A wall has its own frame: s runs along it (left to right seen from the street), y up, z out.
 class Bake {
-  constructor(look) { this.look = look; this.p = []; this.n = []; this.c = []; this.t = []; this.i = []; }
+  constructor(far = false) { this.far = far; this.look = null; this.p = []; this.n = []; this.c = []; this.t = []; this.i = []; }
   edge(ax, az, bx, bz) { const le = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / le, tz = (bz - az) / le; Object.assign(this, { ox: bx, oz: bz, ux: -tx, uz: -tz, nx: tz, nz: -tx }); return le; }
   v(s, y, z, ns, ny, nz, col, u, v, l) {
     this.p.push(this.ox + this.ux * s + this.nx * z, y, this.oz + this.uz * s + this.nz * z);
@@ -44,12 +46,12 @@ class Bake {
   // a stretch of wall from s0 to s1 with openings left out, each with its sides running back into the building
   wall(s0, s1, y0, y1, holes, col, l = L.bare, z = 0) {
     const cut = (lo, hi, extra, step) => { const a = [lo, hi, ...extra.filter(q => q > lo && q < hi)].sort((p, q) => p - q), out = []; for (let i = 0; i < a.length - 1; i++) { const d = a[i + 1] - a[i]; if (d < .004) continue; const n = Math.ceil(d / step); for (let j = 0; j < n; j++) out.push([a[i] + d * j / n, a[i] + d * (j + 1) / n]); } return out; };
-    const xs = cut(s0, s1, holes.flatMap(h => [h.s0, h.s1]), 1.3), ys = cut(y0, y1, [.3, .9, ...holes.flatMap(h => [h.y0, h.y1])], 1.1);
+    const xs = cut(s0, s1, holes.flatMap(h => [h.s0, h.s1]), this.far ? 9 : 1.3), ys = cut(y0, y1, [.3, .9, ...holes.flatMap(h => [h.y0, h.y1])], this.far ? 6 : 1.1);
     for (const [a, b] of xs) for (const [c, d] of ys) {
       const mx = (a + b) / 2, my = (c + d) / 2;
       if (!holes.some(h => mx > h.s0 && mx < h.s1 && my > h.y0 && my < h.y1)) this.quad([[a, c, z], [b, c, z], [b, d, z], [a, d, z]], [0, 0, 1], col, l);
     }
-    for (const h of holes) {
+    for (const h of this.far ? [] : holes) {
       const b = z - h.depth;
       this.quad([[h.s0, h.y0, z], [h.s0, h.y0, b], [h.s0, h.y1, b], [h.s0, h.y1, z]], [1, 0, 0], col, l, .68);
       this.quad([[h.s1, h.y0, b], [h.s1, h.y0, z], [h.s1, h.y1, z], [h.s1, h.y1, b]], [-1, 0, 0], col, l, .68);
@@ -61,11 +63,13 @@ class Bake {
   // a pier standing out from the wall
   pier(s0, s1, y0, y1, d, col) {
     this.wall(s0, s1, y0, y1, [], col, L.bare, d);
+    if (this.far) return;
     this.quad([[s0, y0, 0], [s0, y0, d], [s0, y1, d], [s0, y1, 0]], [-1, 0, 0], col, L.bare, .85);
     this.quad([[s1, y0, d], [s1, y0, 0], [s1, y1, 0], [s1, y1, d]], [1, 0, 0], col, L.bare, .85);
   }
   // a copy of a module: centre s, foot y, wall face z. cell picks which room is seen through its glass.
   put(name, s, y, z = 0, sx = 1, sy = 1, { cell = 0, colors = {} } = {}) {
+    if (this.far) return this.flat(name, s, y, z, sx, sy, cell);
     for (const { mat, p, n, i } of parts[name] || []) {
       const at = this.p.length / 3; let lo = 1e9, hi = -1e9, bot = 1e9, top = -1e9;
       if (mat === 'glass') for (let k = 0; k < p.length; k += 3) { lo = Math.min(lo, p[k]); hi = Math.max(hi, p[k]); bot = Math.min(bot, p[k + 1]); top = Math.max(top, p[k + 1]); }
@@ -84,9 +88,27 @@ class Bake {
       for (const k of i) this.i.push(at + k);
     }
   }
+  // the same pieces seen from far off: a flat panel or two each, the small ones not at all
+  flat(name, s, y, z, sx, sy, cell) {
+    const rect = (x0, x1, y0, y1, d, mat, uv) => {
+      const [col, l] = this.look[mat], id = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, h]) => { const [u, v] = uv ? uv(x, h) : [(s + x * sx) / 3.3, (y + h * sy) / 2.9]; return this.v(s + x * sx, y + h * sy, z + d, 0, 0, 1, col, u, v, l); });
+      this.i.push(id[0], id[1], id[2], id[0], id[2], id[3]);
+    };
+    if (STRIP[name]) { const [mat, y0, y1, d] = STRIP[name]; rect(-.5, .5, y0, y1, d, mat); }
+    else if (name === 'window') { rect(-.55, .55, 0, 1.75, -.02, 'glass', (x, h) => [cell + .02 + .96 * (x + .55) / 1.1, (cell * 7 % 13) + .02 + .96 * h / 1.75]); rect(-.7, .7, -.12, 0, .05, 'stone'); rect(-.7, .7, 1.75, 2, .03, 'stone'); }
+    else if (name === 'shop' || name === 'entry') {
+      rect(-1.7, 1.7, .6, 2.87, -.05, 'shopglass', (x, h) => [cell + .09 + .82 * (x + 1.7) / 3.4, .19 + .485 * (h - .6) / 2.27]);
+      rect(-1.7, 1.7, 0, .6, -.02, 'paint'); rect(-1.7, 1.7, 2.87, 2.95, -.02, 'paint');
+      if (name === 'entry') rect(-.59, .59, 0, 2.34, -.03, 'wood');
+    } else if (name === 'door') rect(-.6, .6, 0, 2.65, -.02, 'wood');
+    else if (name === 'awning') {
+      const [col, l] = this.look.awning, id = [[-1.7, 0, 1.09], [1.7, 0, 1.09], [1.7, .72, .03], [-1.7, .72, .03]].map(([x, h, d]) => this.v(s + x * sx, y + h, z + d, 0, .83, .56, col, x / 3.3, h, l));
+      this.i.push(id[0], id[1], id[2], id[0], id[2], id[3]);
+    }
+  }
   // a moulding run from s0 to s1, and snow copied along it so that its lumps are never stretched
   run(name, s0, s1, y, z = 0, sy = 1) { this.put(name, (s0 + s1) / 2, y, z, s1 - s0, sy); }
-  snow(name, s0, s1, y, z = 0) { const n = Math.max(1, Math.round(s1 - s0)), w = (s1 - s0) / n; for (let i = 0; i < n; i++) this.put(name, s0 + w * (i + .5), y, z, w * 1.02); }
+  snow(name, s0, s1, y, z = 0) { const n = this.far ? 1 : Math.max(1, Math.round(s1 - s0)), w = (s1 - s0) / n; for (let i = 0; i < n; i++) this.put(name, s0 + w * (i + .5), y, z, w * 1.02); }
   geo() {
     const g = new THREE.BufferGeometry();
     for (const [k, a] of [['position', this.p], ['normal', this.n], ['color', this.c], ['aT', this.t]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3));
@@ -94,6 +116,8 @@ class Bake {
   }
 }
 
+// part, foot, head and how far it stands out, for the strips seen from far off
+const STRIP = { band: ['stone', 0, .11, .08], cornice: ['stone', 0, .36, .26], corniceSnow: ['snow', .34, .44, .28], coping: ['stone', 0, .12, .07], copingSnow: ['snow', .1, .26, .08] };
 const GF = 2.95, PIER = .46; // shop opening height, pier width
 
 // cornice with its dentils, the parapet above it and the coping on top
@@ -101,7 +125,7 @@ function crown(k, le, yc, top, brick, teeth) {
   k.wall(0, le, yc, top, [], brick);
   k.quad([[le, yc, -.32], [0, yc, -.32], [0, top, -.32], [le, top, -.32]], [0, 0, -1], brick, L.bare);
   k.run('cornice', -.28, le + .28, yc); k.snow('corniceSnow', -.28, le + .28, yc);
-  if (teeth) for (let s = .2; s < le - .1; s += .3) k.put('dentil', s, yc - .1, 0);
+  if (teeth && !k.far) for (let s = .2; s < le - .1; s += .3) k.put('dentil', s, yc - .1, 0);
   k.run('band', 0, le, yc - .24);
   k.run('coping', -.08, le + .08, top); k.snow('copingSnow', -.08, le + .08, top);
 }
@@ -157,27 +181,77 @@ function side(k, le, H, brick, seed, entrance) {
   if (le > 1.2) for (const s of [0, le - PIER]) { k.pier(s, s + PIER, 0, yc - .24, .09, brick); k.put('plinth', s + PIER / 2, 0, -.04, PIER / .54); }
 }
 
-function building(b) {
+// one building into k, a side at a time
+function* building(k, b) {
   const seed = hash(b.x, b.z, 7) * 97, pick = (a, q) => a[Math.floor(hash(b.x, b.z, q) * a.length)], brick = pick(BRICK, 1);
-  const k = new Bake({
+  k.look = {
     brick: [brick, L.bare], stone: [STONE, L.slab], paint: [pick(PAINT, 2), L.plain], wood: [pick(WOOD, 3), L.plain], dark: [IRON, L.plain], brass: [BRASS, L.plain],
     glass: [WHITE, L.pane], shopglass: [WHITE, L.shop], snow: [SNOW, L.snow + .3], awning: [pick(CLOTH, 4), L.plain], lamp: [GLOW, L.plain],
-  });
-  const p = b.p, n = p.length / 2; let area = 0;
-  for (let i = 0; i < n; i++) { const j = (i + 1) % n; area += p[i * 2] * p[j * 2 + 1] - p[j * 2] * p[i * 2 + 1]; }
+  };
+  const p = b.p, n = p.length / 2;
   let entrance = true;
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n, le = k.edge(p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1]); if (le < .3) continue;
     if (i === b.f && le > 4) front(k, le, b.h, brick, seed);
     else { const door = entrance && le > 8; side(k, le, b.h, brick, seed + i, door); if (door) entrance = false; }
+    yield;
   }
-  return k.geo();
 }
 
-// The facades of a square's kit buildings, or nothing. The meshes appear once the modules have arrived.
+// ----- which buildings are shown in full
+const squares = new Set(), MOST = 16;
+let want = [], job = null, tick = 0, full = 0, mat = null;
+
+// a building's stretch of the shell is folded away (every corner the same point) while its full model stands there
+function fold(G, e, away) {
+  const idx = G.userData.shell.geometry.index, a = idx.array;
+  if (away) a.fill(a[e.from], e.from, e.from + e.count); else a.set(e.tris, e.from);
+  idx.addUpdateRange(e.from, e.count); idx.needsUpdate = true;
+}
+function strip(G, e) { fold(G, e, false); G.remove(e.mesh); e.mesh.geometry.dispose(); e.mesh = null; full--; }
+
+// The facades of a square's kit buildings, or nothing: the flat shell at once, the full models as you come near.
 export function facadeKit(blds, material) {
   const mine = blds?.filter(inKit); if (!mine?.length) return null;
-  const G = new THREE.Group(), fill = () => { for (const b of mine) { const m = new THREE.Mesh(building(b), material); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; G.add(m); } };
-  parts ? fill() : load().then(fill);
+  mat = material;
+  const G = new THREE.Group(), k = new Bake(true), list = [];
+  for (const b of mine) { const from = k.i.length; for (const _ of building(k, b)); list.push({ b, from, count: k.i.length - from, mesh: null }); }
+  for (const e of list) e.tris = k.i.slice(e.from, e.from + e.count);
+  const g = new THREE.BufferGeometry();
+  for (const [n, a] of [['position', k.p], ['normal', k.n], ['color', k.c], ['aT', k.t]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3));
+  g.setIndex(k.i); g.computeBoundingSphere();
+  const shell = new THREE.Mesh(g, material); shell.castShadow = shell.receiveShadow = true; shell.matrixAutoUpdate = false; G.add(shell);
+  G.userData.kit = list; G.userData.shell = shell; squares.add(G);
   return G;
+}
+
+// a square has left town: its buildings no longer count
+export function kitDrop(G) {
+  if (!squares.delete(G)) return;
+  if (job?.G === G) job = null;
+  full -= G.userData.kit.filter(e => e.mesh).length; want = want.filter(w => w[1] !== G);
+}
+
+// Each frame: full models within `near` metres, made a couple of milliseconds at a time. Returns how many are still to come.
+export function kitUpdate(x, z, near, all) {
+  if (all || tick++ % 10 === 0) {
+    const found = [];
+    for (const G of squares) for (const e of G.userData.kit) {
+      const d = Math.hypot(e.b.x - x, e.b.z - z) - e.b.r;
+      if (e.mesh) { if (d > near + 25) strip(G, e); } else if (d < near && job?.e !== e) found.push([d, G, e]);
+    }
+    want = found.sort((a, b) => a[0] - b[0]).slice(0, Math.max(0, MOST - full - (job ? 1 : 0)));
+  }
+  if (!want.length && !job) return 0;
+  if (!parts) { load(); return want.length; }
+  const end = performance.now() + 2;
+  do {
+    if (!job) { const w = want.shift(); if (!w) break; const k = new Bake(); job = { G: w[1], e: w[2], k, it: building(k, w[2].b) }; }
+    if (job.it.next().done) {
+      const { G, e, k } = job; job = null;
+      const m = new THREE.Mesh(k.geo(), mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; G.add(m); e.mesh = m; full++; fold(G, e, true);
+      if (!all) break; // one new model per frame at most: each one is also an upload to the graphics chip
+    }
+  } while (all || performance.now() < end);
+  return want.length + (job ? 1 : 0);
 }

@@ -2,7 +2,7 @@ export const query = '?q=' + (process.env.Q || 'high');
 // buildings come from a background thread and models off the network: a shot is taken only when both have stopped arriving
 const busy = new WeakMap();
 async function settled(page) {
-  await page.waitForFunction(() => !G.city.queue.length && !G.city.job && !G.city.sent?.size && !G.city.back?.length, null, { timeout: 90000 });
+  await page.waitForFunction(() => !G.city.queue.length && !G.city.job && !G.city.sent?.size && !G.city.back?.length && !G.city.kitBusy, null, { timeout: 90000 });
   for (let quiet = 0, t = 0; quiet < 8 && t < 240; t++) { await page.waitForTimeout(250); quiet = busy.get(page).size ? 0 : quiet + 1; }
 }
 export async function ready(page) {

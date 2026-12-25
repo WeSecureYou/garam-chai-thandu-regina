@@ -6,7 +6,7 @@ Baseline to beat: shots/studio/c2 (commit 3bfaaad).
 ## Running
 | Thread | Task | Branch | Deadline |
 |---|---|---|---|
-| 84b5ba21-8db0-4eb6-8eea-6827debdacfe | facades citywide, shop glass | t3/facades-citywide | 02:05 |
+| 84b5ba21-8db0-4eb6-8eea-6827debdacfe | facades MERGED 01:23; now hero and pedestrians in winter clothes | t3/night-people | 02:20 |
 | mcp:c81531e7-8499-4e2d-b520-db31b7df24cd | ground, snow, sidewalks | t3/night-ground | 02:05 |
 | mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | light, contact, grade | t3/night-light | 02:15 |
 | mcp:4bffd4fa-ebd2-4910-aec0-58ccac9f2c58 | street life, ride/strip shots | t3/night-streetlife | 02:15 |
@@ -25,3 +25,4 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - Decision: let wave 1 finish, then at most 2 threads at once. Only about 13% of the week is left before the 92% stop,
   so spend it on: merge + full check, hero and pedestrians, night, then a speed test. Rest waits for the reset.
   Keep 2% aside for the merge, the speed test and the morning report. If the 01:22 tick shows over 83%, stop one thread.
+- 01:22 week 79, session 29, on AC. Merged facades + shop rooms (clear win on doorstep, shopfront). aerial 920 calls.
