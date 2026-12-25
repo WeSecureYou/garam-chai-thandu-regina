@@ -84,7 +84,7 @@ export function addWindowRelief(g, a, le, nx, nz, { y0, y1, cw, fh, k, col, r })
   const sillC = k === 6 ? STONE : (r < .5 ? TRIM : STONE);
   const lintelC = k === 6 ? STONE : col.map(v => v * .70);
   // Keep triangle budget tight on mid/tall buildings with crisp string courses & vertical pier fins
-  if (floors > 4 || floors * bays > 20) {
+  if (floors > 6 || floors * bays > 32) {
     const step = k === 4 ? fStep * 2 : fStep;
     const mid = at(le / 2, .13);
     for (let y = y0 + step; y < y1 - .45; y += step) {
@@ -366,15 +366,77 @@ export function addRoofClutter(g, b, o, par, r, r2, hashFn, pipFn, plumes) {
   }
 }
 
-// Add enhanced residential house details: downpipes, electric meter, gable vent, icicles, porch light & optional festive string lights
-export function addHouseDetails(g, { x0, z0, dx, dz, le, nx, nz, ry, y, r, r2, dt, col, y1, bm, o, bulbs, plumes }) {
+// Add enhanced residential house details: downpipes on front & side eaves, side electric/gas meter, side brick chimney, vents, icicles, porch light & string lights
+export function addHouseDetails(g, { x0, z0, dx, dz, le, nx, nz, ry, y, r, r2, dt, col, y1, bm, o, bulbs, plumes, b, fine }) {
   const at = (s, d) => [x0 + dx * s + nx * d, z0 + dz * s + nz * d];
-  // Downpipes at both front corners
+  // Downpipes at front corners
   addDownpipe(g, x0, z0, nx, nz, 0, y);
   addDownpipe(g, x0 + dx * le, z0 + dz * le, nx, nz, 0, y);
 
-  // Electric meter box near front corner on residential houses
-  if (le > 4.2 && r > .18) {
+  // Side-wall details (eave downspouts, meter boxes, exterior brick chimney stack, dryer/furnace vents)
+  if (fine && b && b.p) {
+    const p = b.p, n = p.length / 2;
+    let meterDone = false, chimDone = false, ventDone = false, sidePipeCount = 0;
+    for (let i = 0; i < n; i++) {
+      if (i === b.f) continue;
+      const j = (i + 1) % n;
+      const ax = p[i * 2], az = p[i * 2 + 1], bx = p[j * 2], bz = p[j * 2 + 1];
+      const sle = Math.hypot(bx - ax, bz - az);
+      if (sle < 3.6) continue;
+      const stx = (bx - ax) / sle, stz = (bz - az) / sle;
+      const snx = stz, snz = -stx, sry = Math.atan2(snx, snz);
+      const sat = (s, d) => [ax + stx * s + snx * d, az + stz * s + snz * d];
+      const isEaveSide = o && Math.abs(snx * (-o.uz) + snz * o.ux) > .65;
+
+      // Downspout tucked at corner of eave-bearing side/rear walls
+      if (sidePipeCount < 2 && (isEaveSide || i === (b.f + 2) % n)) {
+        const corner = (i + Math.floor(r * 2)) % 2 ? .22 : sle - .22;
+        const cp = sat(corner, 0);
+        addDownpipe(g, cp[0], cp[1], snx, snz, 0, y);
+        sidePipeCount++;
+      }
+
+      // Electric meter box + vertical conduit + gas meter riser on a side wall (~62% of houses)
+      if (!meterDone && sle >= 4.4 && r > .20) {
+        meterDone = true;
+        const ms = sle * (.22 + r2 * .28);
+        const mp = sat(ms, .10);
+        g.box(mp[0], mp[1], .36, .16, 1.18, 1.62, sry, METER, L.plain);
+        g.box(mp[0] + snx * .07, mp[1] + snz * .07, .15, .05, 1.34, 1.50, sry, DARK, L.plain);
+        g.cyl(mp[0] - stx * .10, mp[1] - stz * .10, .022, .022, 1.62, Math.min(y - .35, 3.2), CONDUIT, L.plain, 5);
+        g.cyl(mp[0] - stx * .10, mp[1] - stz * .10, .022, .022, .05, 1.18, CONDUIT, L.plain, 5);
+        // Small side gas meter box beside electric meter on half of those
+        if (r2 > .45) {
+          const gp = sat(ms + .55, .10);
+          g.box(gp[0], gp[1], .26, .18, .48, .78, sry, PIPE, L.plain);
+          g.cyl(gp[0] + stx * .06, gp[1] + stz * .06, .02, .02, 0, .48, PIPE, L.plain, 5);
+        }
+      }
+
+      // Exterior side-wall brick chimney stack on ~25% of houses
+      if (!chimDone && sle >= 5.2 && r > .72 && r2 > .32) {
+        chimDone = true;
+        const cs = sle * (.46 + (r - .72) * .8);
+        const cp = sat(cs, .18);
+        const topY = y1 + .55;
+        g.box(cp[0], cp[1], .82, .42, 0, y + .2, sry, BRICK_C, L.brick);
+        g.box(cp[0], cp[1], .72, .38, y + .2, topY, sry, BRICK_C, L.brick, SNOW, L.snow);
+        g.box(cp[0], cp[1], .84, .48, topY - .12, topY + .04, sry, STONE, L.plain, SNOW, L.snow);
+        g.cyl(cp[0], cp[1], .12, .12, topY + .04, topY + .24, DARK, L.plain, 6);
+        if (plumes) plumes.push({ x: cp[0], y: topY + .3, z: cp[1], k: 'chimney' });
+      }
+
+      // Small galvanized furnace / dryer exhaust hood on lower side wall
+      if (!ventDone && sle >= 4.2 && r2 < .65) {
+        ventDone = true;
+        const vs = sle * (.72 - r * .2);
+        const vp = sat(vs, .06);
+        g.box(vp[0], vp[1], .26, .10, .62, .86, sry, METAL, L.plain);
+        g.box(vp[0] + snx * .04, vp[1] + snz * .04, .18, .05, .64, .74, sry, DARK, L.plain);
+      }
+    }
+  } else if (le > 4.2 && r > .18) {
+    // Fallback meter placement when side footprint isn't passed
     const mp = at(Math.max(.55, Math.min(le - .55, r > .58 ? .62 : le - .62)), .08);
     g.box(mp[0], mp[1], .34, .16, 1.15, 1.56, ry, METER, L.plain);
     g.box(mp[0] + nx * .06, mp[1] + nz * .06, .14, .05, 1.32, 1.46, ry, DARK, L.plain);

@@ -74,7 +74,8 @@ export class NightLights {
       if (f > 0) for (const o of two ? [-two, two] : [0]) this.put(c.x + sn * hl + cs * o, y + c.y, c.z + cs * hl - sn * o, .24, 1, .93, .80, 1.35 * n * face, .6);
       else for (const o of two ? [-two, two] : [0]) this.put(c.x + sn * hl + cs * o, y + c.y, c.z + cs * hl - sn * o, .20, 1, .05, .025, (c.brake ? 1.05 : .5) * n * face, .45 + .3 * rain);
     }
-    this.g.instanceCount = this.n; this.a.needsUpdate = this.c.needsUpdate = true;
+    this.g.instanceCount = this.n;
+    if (this.n > 0) { this.a.clearUpdateRanges(); this.a.addUpdateRange(0, this.n * 4); this.c.clearUpdateRanges(); this.c.addUpdateRange(0, this.n * 4); this.a.needsUpdate = this.c.needsUpdate = true; }
   }
   // a real car knows where its lamps are; for the rest they are worked out from the size
   at(id, s) { const L = LAMP_AT.get(id); if (L) return L; const w = s.twoWheeler ? 0 : s.width * .37, y = s.twoWheeler ? .85 : s.mass > 4000 ? .95 : Math.min(.95, s.height * .44); return s.lampAt ||= { h: [w, y, s.length * .485], t: [w, y + .1, -s.length * .49] }; }

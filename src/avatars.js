@@ -610,8 +610,10 @@ export class RealisticAvatar {
     // Throttle bone updates for distant avatars (lod 0: every frame, lod 1: every 2nd, lod 2+: every 4th)
     const skipMod = this.lodLevel >= 2 ? 4 : this.lodLevel === 1 ? 2 : 1;
     if (skipMod > 1 && (this.frameCount % skipMod !== 0) && this.stateT > 0.05) {
+      this.root.userData.skipBones = 1;
       return;
     }
+    this.root.userData.skipBones = 0;
     const stepDt = this.accDt;
     this.accDt = 0;
 
@@ -620,7 +622,8 @@ export class RealisticAvatar {
     root.position.set(0, 0, 0);
 
     // Which clips this moment asks for
-    const isSeated = SEATED.has(state), T = this.want = {}, moving = speed > .12, sd = (this.t * .13 + this.fidT) | 0;
+    const isSeated = SEATED.has(state), T = this.want; for (const k in T) delete T[k];
+    const moving = speed > .12, sd = (this.t * .13 + this.fidT) | 0;
     if (isSeated) T.sit = 1;
     else if (state === 'talk') T[sd % 3 === 1 ? 'talk2' : 'talk'] = 1;
     else if (state === 'cheer') T[['cheer', 'cheer2', 'clap', 'cheer'][(sd + this.meta.id.length) % 4]] = 1;
@@ -819,7 +822,7 @@ export class RealisticAvatar {
     }
 
     // Update cached headY for camera / face close-ups
-    this.updateHeadY(parentGroup);
+    if (this.lodLevel === 0) this.updateHeadY(parentGroup);
   }
 
   // two-bone reach: puts the hand of one arm at world point T with the elbow hanging down and out

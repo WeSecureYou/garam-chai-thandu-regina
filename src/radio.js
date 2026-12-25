@@ -1,6 +1,7 @@
 // Plays YouTube links through YouTube's own embedded player. One player lives for the whole session in a
 // fixed box on <body>; the box is never moved in the DOM (that would reload it), it only slides over a
 // placeholder in the Music app or the CarPlay panel. With no placeholder open nothing is on screen.
+import { FilePlayer } from './mysongs.js';
 export const TUBE = [
   { id: 'LqN5TsZSPiU', t: 'Praful Dave jukebox', by: 'Tips Gujarati', gu: 'પ્રફુલ દવેનાં ગીતો' },
   { id: 'fiEVu20getY', t: 'Praful Dave bhajans', by: 'T-Series Gujarati', gu: 'પ્રફુલ દવેનાં ભજન' },
@@ -11,7 +12,7 @@ export function parseLink(s) { s = String(s).trim(); const l = s.match(/[?&]list
 export const picOf = t => t?.pic || (t?.id ? `https://i.ytimg.com/vi/${t.id}/mqdefault.jpg` : '');
 export const fmtLen = s => { s = Math.round(+s || 0); if (!s) return ''; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' : '') + (h ? String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 let api; const ready = () => api ||= new Promise((ok, no) => { if (window.YT?.Player) return ok(); window.onYouTubeIframeAPIReady = ok; const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { api = null; no(new Error('offline')); }; document.head.append(s); });
-const same = (a, b) => a && b && a.id === b.id && (a.list || '') === (b.list || '');
+const same = (a, b) => a && b && a.id === b.id && (a.list || '') === (b.list || '') && (a.file || '') === (b.file || '');
 export class Tube {
   constructor(G) {
     this.G = G; this.cur = null; this.p = null; this.state = -1;
@@ -20,11 +21,27 @@ export class Tube {
     this.liveTitle = ''; this.liveAuthor = ''; this.lastToast = '';
     this.listeners = new Set(); this.slots = new Map(); this.stack = [];
     this.host();
+    // The music window: a small window of ours holds the YouTube player and hands its sound to the game, which plays it
+    // through the car's speakers. Only browsers that can share a tab's sound have it, and only when the player asks.
+    window.gctMusic = { link: (s, p) => this.link(s, p), unlink: () => this.unlink(), state: e => this.win && this.p === this.win.p && this.onState(e), error: e => this.win && this.p === this.win.p && this.onErr(e) };
     addEventListener('resize', () => this.syncSlot());
     addEventListener('scroll', () => this.syncSlot(), true);
     addEventListener('visualViewport', () => this.syncSlot());
   }
   get on() { return !!this.cur; }
+  get canLink() { return !matchMedia('(pointer: coarse)').matches && !!navigator.mediaDevices?.getDisplayMedia && /Chrom(e|ium)\//.test(navigator.userAgent); }
+  openWindow() { this.G.audio.unlock(); const w = this.pop && !this.pop.closed ? this.pop : window.open('./player.html', 'gct-music', 'popup,width=480,height=430'); if (!w) return this.G.hud.note({ gu: 'બ્રાઉઝરે બારી રોકી. આ સાઇટ માટે પોપ-અપ ચાલુ કર.', en: 'The browser blocked the window. Allow pop-ups for this site.' }, 'bad'); this.pop = w; try { w.focus(); } catch { /* it is there */ } }
+  closeWindow() { const w = this.pop; this.unlink(); this.pop = null; try { w?.close(); } catch { /* already closed */ } }
+  // where the song is now, to carry on from there in the other player
+  spot() { const c = this.cur; if (!c || c.file) return null; let i = 0; try { i = c.list ? this.p?.getPlaylistIndex?.() || 0 : 0; } catch { /* gone */ } return { ...c, start: this.getPos().t, index: i }; }
+  link(stream, p) {
+    const src = this.G.audio.musicIn(c => c.createMediaStreamSource(stream)); if (!src) return; const at = this.spot(); this.win?.src.disconnect(); this.win = { p, src, stream }; try { this.yt?.stopVideo(); } catch { /* not made yet */ }
+    try { p.setVolume(100); p.unMute(); } catch { /* not ready */ }
+    if (!this.cur?.file) { this.p = p; if (at) this.loadTrack(at); } this.syncSlot(); this.notify(); this.G.hud.note({ gu: 'YouTube હવે ગાડીનાં સ્પીકરમાં', en: 'YouTube now plays through the car’s speakers' }, 'ok');
+  }
+  unlink() { const w = this.win; if (!w) return; const at = this.p === w.p ? this.spot() : null; this.win = null; w.src.disconnect(); w.stream.getTracks().forEach(t => t.stop()); if (this.p === w.p) this.p = this.yt || null; if (at) this.ensurePlayer(at).then(() => { if (this.cur) this.loadTrack(at); }, () => {}); this.syncSlot(); this.notify(); }
+  // a song file that is no longer on this device
+  lost() { this.G.hud.note({ gu: 'આ ગીતની ફાઇલ આ ડિવાઇસ પર નથી', en: 'This song’s file is not on this device' }, 'bad'); if (++this.errRun > 8 || this.context.length < 2 || !this.advance(true)) this.stop(); }
   host() {
     if (this.el?.isConnected) return this.el;
     const d = document.createElement('div'); d.id = 'tube'; d.innerHTML = '<div class="tv"><div></div></div>';
@@ -35,7 +52,7 @@ export class Tube {
   releaseSlot(owner) { this.slots.delete(owner); this.stack = this.stack.filter(o => o !== owner); this.syncSlot(); }
   syncSlot() {
     const d = this.el; if (!d?.isConnected) return;
-    let el = null;
+    let el = null; if (this.win || this.cur?.file) { d.classList.remove('on'); d.style.left = '-10000px'; return; }
     for (let i = this.stack.length - 1; i >= 0 && !el; i--) { const q = this.slots.get(this.stack[i]); if (q?.isConnected && q.getBoundingClientRect().width > 2) el = q; }
     if (!el) { d.classList.remove('on'); d.style.left = '-10000px'; d.style.top = '-10000px'; d.style.width = '320px'; d.style.height = '180px'; return; }
     const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) { d.classList.remove('on'); return; }
@@ -49,27 +66,30 @@ export class Tube {
   }
   notify() { for (const f of this.listeners) { try { f(this); } catch { /* a screen of ours */ } } }
   async ensurePlayer(first) {
-    await ready();
-    if (this.p) return this.p;
+    if (first?.file) { try { this.yt?.stopVideo(); this.win?.p.stopVideo(); } catch { /* not ready */ } return this.p = this.fp ||= new FilePlayer(this); }
+    if (this.fp && this.p === this.fp) { this.p = null; this.fp.stopVideo(); }
+    if (this.win) return this.p = this.win.p;
+    await ready(); if (this.yt?.playVideo) return this.p = this.yt;
     this._pReady ||= new Promise(ok => {
-      this.p = new YT.Player(this.el.querySelector('.tv>div'), {
+      this.p = this.yt = new YT.Player(this.el.querySelector('.tv>div'), {
         width: '100%', height: '100%', ...(first?.id && !first?.list ? { videoId: first.id } : first?.list && first?.id ? { videoId: first.id } : {}),
         playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1, ...(first?.list ? { listType: 'playlist', list: first.list } : {}) },
         events: {
-          onReady: e => { this.vol(); if (this.cur) e.target.playVideo(); ok(this.p); },
-          onStateChange: e => this.onState(e), onError: e => this.onErr(e),
+          onReady: e => { this.vol(); if (this.cur && this.p === this.yt) e.target.playVideo(); ok(this.yt); },
+          onStateChange: e => this.p === this.yt && this.onState(e), onError: e => this.p === this.yt && this.onErr(e),
         } });
     });
     return this._pReady;
   }
   loadTrack(o) {
     const p = this.p; if (!p) return;
-    if (o.list) p.loadPlaylist?.({ listType: 'playlist', list: o.list, index: 0, ...(o.id ? { suggestedFirstVideoId: o.id } : {}) });
+    if (o.file) p.loadVideoById({ file: o.file, startSeconds: o.start || 0 });
+    else if (o.list) p.loadPlaylist?.({ listType: 'playlist', list: o.list, index: o.index || 0, startSeconds: o.start || 0, ...(o.id ? { suggestedFirstVideoId: o.id } : {}) });
     else p.loadVideoById?.({ videoId: o.id, startSeconds: o.start || 0 });
     this.vol();
   }
   async play(o, opts = {}) {
-    if (!o || (!o.id && !o.list)) return; this.jam?.touch();
+    if (!o || (!o.id && !o.list && !o.file)) return; this.jam?.touch();
     const G = this.G;
     if (opts.context) { this.context = [...opts.context]; const i = opts.index ?? this.context.findIndex(q => same(q, o)); this.ctxIdx = i >= 0 ? i : 0; }
     else if (!opts.keepContext) { this.context = [o]; this.ctxIdx = 0; }
@@ -83,7 +103,7 @@ export class Tube {
     try { await this.ensurePlayer(o); } catch { if (this.cur === o) { this.stop(); G.hud.note({ gu: 'YouTube ખૂલતું નથી. ઇન્ટરનેટ જોઈ લે.', en: 'YouTube did not load. Check your connection.' }, 'bad'); } return; }
     if (this.cur !== o) return;
     // the player was just made with this very track in the first-play case; loading again is harmless there
-    this.loadTrack(o); this.p?.playVideo?.();
+    this.loadTrack(o); if (!o.file) this.p?.playVideo?.(); this.syncSlot();
   }
   playList(list, i = 0, opts = {}) { const t = list?.[i]; if (t) return this.play(t, { ...opts, context: list, index: i }); }
   enqueue(t, front = false) { if (!t || same(t, this.cur)) return; front ? this.queue.unshift(t) : this.queue.push(t); this.notify(); }
@@ -179,7 +199,8 @@ export class Tube {
   level() { const S = this.G.set; return Math.round(100 * (S.radio ?? .8) * S.vol * (this.low ? .15 : 1)); }
   hold(on) { if (on !== !!this.low) { this.low = on; this.vol(); } }
   // iPhones ignore the volume of a web player, but silence works there too
-  vol() { const p = this.p, v = this.level(); if (!p?.setVolume) return; try { p.setVolume(v); v < 1 ? p.mute() : p.unMute(); } catch { /* not ready */ } }
+  vol() { const p = this.p, v = this.level(); if (p && p !== this.yt) { try { if (p.setVolume && p.getVolume() !== 100) p.setVolume(100); if (p.isMuted?.()) p.unMute(); } catch { /* not ready */ } return; } if (!p?.setVolume) return; // the sound engine sets the loudness of the other two
+    try { p.setVolume(v); v < 1 ? p.mute() : p.unMute(); } catch { /* not ready */ } }
   stop() {
     if (this.cur) this.jam?.touch();
     try { this.p?.stopVideo?.(); } catch { /* already gone */ }

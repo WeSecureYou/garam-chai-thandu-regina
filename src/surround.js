@@ -47,7 +47,7 @@ export class Surround {
   // a sound at (dx, dz) metres from the driver, in map directions
   at(dx, dz) { const s = Math.sin(this.yaw), c = Math.cos(this.yaw), d = Math.hypot(dx, dz) || 1, p = this.place([(-dx * c + dz * s) / d * 3, .15, -(dx * s + dz * c) / d * 3], true); p.connect(this.street); return p; }
   // how much bass, 0 to 1
-  bass(v) { const t = this.ctx.currentTime; this.sub.gain.setTargetAtTime(.25 + v * v * 2.4, t, .05); this.over.gain.setTargetAtTime(.08 + v * .5, t, .05); this.rumble.gain.setTargetAtTime(.25 + v * .5, t, .05); this.dryM.gain.setTargetAtTime(Math.max(-3, (v - .35) * 9), t, .05); }
+  bass(v) { const t = this.ctx.currentTime; this.sub.gain.setTargetAtTime(.25 + v * v * 2.4, t, .05); this.over.gain.setTargetAtTime(.08 + v * .5, t, .05); this.rumble.gain.setTargetAtTime(.25 + v * .5, t, .05); this.dryM.gain.setTargetAtTime(0, t, .05); }
   // the speakers stay where they are in the car; the listener may sit in any seat: metres right of and behind the driver
   spot(x, z) { if (this.sx === x && this.sz === z) return; this.sx = x; this.sz = z; for (const k in this.pan) { const p = this.pan[k], [a, b, c] = SPK[k]; if (p.positionX) { p.positionX.value = a - x; p.positionY.value = b; p.positionZ.value = c - z; } else p.setPosition(a - x, b, c - z); } }
   // called every frame; `head` is how far the driver has turned, left positive
