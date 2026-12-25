@@ -44,3 +44,4 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - Plan: finish this wave by about 03:05, merge, full capture c4 + speed test + one blind review, then stop launching near 85% session; use what is left of the week after the 05:10 reset.
 - User 02:10: GPL tools are fine if they help speed. sculta (GPL, Rust) only builds models offline, so it cannot make the game run faster; not used. REA (morluto/rea, MIT) not needed: measured the target directly.
 - 02:22 merged winter clothes. Left: trouser hem jagged, bright zip, pedestrians on Low still in summer jackets. For vehicles: car snow has a jagged toothed edge, `pair` shows a person standing inside the truck.
+- 02:22 tick: week 83, session 56, 80% on AC. Three threads running, all active within 5 min, queue 2 jobs (oldest 1.3 min). Next tick: if week is 85 or more, no new threads.
