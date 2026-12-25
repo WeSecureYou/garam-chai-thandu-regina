@@ -1,0 +1,34 @@
+/* Settings, missions, stall menus and other lists over the live picture: a strong left edge, big rows, no cards. */
+.sheet:not(.main):not(.ctl-sheet){--mx:clamp(20px,4.4vw,80px);padding-inline:max(var(--mx),var(--sl,0px)) max(var(--mx),var(--sr,0px));background:linear-gradient(90deg,var(--g0),var(--smoke-2) 46%,var(--smoke) 78%,transparent)}
+.sheet:not(.main):not(.ctl-sheet)>h2{font:800 clamp(44px,5.4vw,84px)/1 var(--f);font-stretch:77%;letter-spacing:-.022em;margin-bottom:var(--s5)}
+:lang(gu) .sheet:not(.main):not(.ctl-sheet)>h2{line-height:1.2;font-size:clamp(38px,4.4vw,64px)}
+.sheet>.rows{gap:2px;width:min(700px,100%)}
+.sheet>.rows .row{background:none;border-radius:var(--r1);min-height:56px;padding:var(--s2) var(--s3);margin-left:calc(-1 * var(--s3));font:620 20px/1.2 var(--f);font-stretch:94%}
+.sheet>.rows button.row:hover:not(:disabled){background:var(--veil-2)}
+.sheet>.rows .row small{font:470 14.5px/1.35 var(--f);color:var(--t1)}
+.sheet>.rows .row .p{font:720 23px/1 var(--f);font-stretch:78%}
+.sheet>.back{margin-top:var(--s5);background:var(--veil);color:var(--t0);font:640 18px/1 var(--f);padding:0 var(--s5);min-height:48px}
+.sheet>.back:hover{background:var(--veil-2)}
+.sheet.set{display:grid!important;grid-template:auto auto minmax(0,1fr)/minmax(150px,220px) minmax(0,700px);column-gap:clamp(24px,5vw,88px);align-items:start;align-content:safe center}
+.sheet.set>h2{grid-column:1/-1;margin-top:0!important}
+.sheet.set>.tabs{display:grid;gap:2px;margin:0 0 0 calc(-1 * var(--s3))}
+.sheet.set>.tabs button{background:none;text-align:left;padding:0 var(--s3);font:650 21px/1 var(--f);font-stretch:92%;border-radius:var(--r1);color:var(--t1)}
+.sheet.set>.tabs button:hover{background:var(--veil);color:var(--t0)}
+.sheet.set>.tabs button.on{background:var(--t0);color:var(--on-light)}
+.sheet.set>.rows{grid-column:2;grid-row:2/4;min-height:330px;align-content:start}
+.sheet.set>.back{grid-column:1;justify-self:start;margin-bottom:0!important}
+.sheet .seg{background:none;padding:0;gap:2px;border-radius:0}
+.sheet .seg button{background:var(--veil);border-radius:var(--r1);padding:0 var(--s4);font:600 16px/1 var(--f);color:var(--t0)}
+.sheet .seg button:hover{background:var(--veil-2)}.sheet .seg button.on{background:var(--t0);color:var(--on-light)}
+.sheet .row.vol input{accent-color:var(--t0);height:44px}
+.sheet .row.vol b{font:720 26px/1 var(--f);font-stretch:76%;font-variant-numeric:tabular-nums;min-width:2.1em;text-align:right}
+@media(max-width:760px){
+  .sheet:not(.main):not(.ctl-sheet){background:var(--smoke-2)}
+  .sheet.set{grid-template:auto auto auto auto/minmax(0,1fr)}
+  .sheet.set>.tabs{display:flex;flex-wrap:nowrap;overflow:auto hidden;scrollbar-width:none;margin:0 0 var(--s3)}.sheet.set>.tabs button{font-size:17px;flex:none}
+  .sheet.set>.rows{grid-column:1;grid-row:auto;min-height:0}
+}
+@media(max-height:560px){
+  .sheet:not(.main):not(.ctl-sheet)>h2{font-size:34px;margin-bottom:var(--s3)}
+  .sheet.set>.tabs button{font-size:17px}.sheet>.rows .row{min-height:46px;font-size:16px}.sheet>.back{margin-top:var(--s3)}
+}

@@ -48,31 +48,39 @@ const GU_NAMES = {
 
 // Category definitions: calm, readable GTA-style palette; imp=1 never clusters & stays above clusters
 export const CATS = [
-  { id: 'home', gu: 'ઘર', en: 'Home', color: '#f2ead9', ink: '#142233', glyph: 'house', imp: 1 },
-  { id: 'mission', gu: 'મિશન', en: 'Missions', color: '#e6b422', ink: '#142233', glyph: 'star', imp: 1 },
-  { id: 'hospital', gu: 'હોસ્પિટલ', en: 'Hospitals', color: '#d4485c', ink: '#fff', glyph: 'cross', imp: 1 },
-  { id: 'police', gu: 'પોલીસ સ્ટેશન', en: 'Police', color: '#3b7dd8', ink: '#fff', glyph: 'shield', imp: 1 },
-  { id: 'airport', gu: 'એરપોર્ટ', en: 'Airport', color: '#1d8a9e', ink: '#fff', glyph: 'plane', imp: 1 },
-  { id: 'station', gu: 'રેલવે સ્ટેશન', en: 'Train station', color: '#a85548', ink: '#fff', glyph: 'train', imp: 1 },
-  { id: 'dealer', gu: 'કાર શોરૂમ', en: 'Car dealer', color: '#d98a32', ink: '#fff', glyph: 'car', imp: 1 },
-  { id: 'mall', gu: 'મોલ', en: 'Malls', color: '#8a69bc', ink: '#fff', glyph: 'bag', imp: 1 },
-  { id: 'vault', gu: 'ખજાનો / લૂંટ', en: 'Vault / heist', color: '#c2416d', ink: '#fff', glyph: 'lock', imp: 1 },
-  { id: 'landmark', gu: 'જાણીતી જગ્યાઓ', en: 'Landmarks', color: '#6488b0', ink: '#fff', glyph: 'monument', imp: 1 },
-  { id: 'friend', gu: 'મિત્રો', en: 'Friends', color: '#28a89d', ink: '#fff', glyph: 'person', imp: 1 },
-  { id: 'car', gu: 'તારી ગાડી', en: 'Your car', color: '#49a0d6', ink: '#fff', glyph: 'car', imp: 1 },
-  { id: 'stall', gu: 'ચા અને નાસ્તાની લારી', en: 'Chai & food stalls', color: '#d97c29', ink: '#fff', glyph: 'chai', imp: 0 },
-  { id: 'food', gu: 'રેસ્ટોરન્ટ અને ફાસ્ટ ફૂડ', en: 'Restaurants & food', color: '#c75a48', ink: '#fff', glyph: 'burger', imp: 0 },
-  { id: 'cafe', gu: 'કાફે અને બેકરી', en: 'Cafes & bakeries', color: '#9c6b47', ink: '#fff', glyph: 'cup', imp: 0 },
-  { id: 'mart', gu: 'કરિયાણું અને સ્ટોર', en: 'Groceries & shops', color: '#49946b', ink: '#fff', glyph: 'cart', imp: 0 },
-  { id: 'pharm', gu: 'દવાની દુકાન', en: 'Pharmacy', color: '#39867e', ink: '#fff', glyph: 'pill', imp: 0 },
-  { id: 'bank', gu: 'બેંક અને ATM', en: 'Banks', color: '#3e6cae', ink: '#fff', glyph: 'bank', imp: 0 },
-  { id: 'wear', gu: 'કપડાં અને સ્પોર્ટ્સ', en: 'Clothes', color: '#a35d8a', ink: '#fff', glyph: 'shirt', imp: 0 },
-  { id: 'tech', gu: 'ઇલેક્ટ્રોનિક્સ', en: 'Electronics', color: '#5871b6', ink: '#fff', glyph: 'plug', imp: 0 },
-  { id: 'hardware', gu: 'ઘર અને હાર્ડવેર', en: 'Home & hardware', color: '#b56c3c', ink: '#fff', glyph: 'hammer', imp: 0 },
-  { id: 'tune', gu: 'ટ્યુનિંગ ગેરેજ', en: 'Tuning shops', color: '#7d61b6', ink: '#fff', glyph: 'wrench', imp: 0 },
-  { id: 'job', gu: 'ઓફિસ અને નોકરી', en: 'Jobs & offices', color: '#5e7a8c', ink: '#fff', glyph: 'briefcase', imp: 0 },
+  { id: 'home', gu: 'ઘર', en: 'Home', color: '--t0', ink: '--on-light', glyph: 'house', imp: 1 },
+  { id: 'mission', gu: 'મિશન', en: 'Missions', color: '--warn', ink: '--on-light', glyph: 'star', imp: 1 },
+  { id: 'hospital', gu: 'હોસ્પિટલ', en: 'Hospitals', color: '--bad', ink: '--t0', glyph: 'cross', imp: 1 },
+  { id: 'police', gu: 'પોલીસ સ્ટેશન', en: 'Police', color: '--cold', ink: '--on-light', glyph: 'shield', imp: 1 },
+  { id: 'airport', gu: 'એરપોર્ટ', en: 'Airport', color: '--t0', ink: '--on-light', glyph: 'plane', imp: 1 },
+  { id: 'station', gu: 'રેલવે સ્ટેશન', en: 'Train station', color: '--t0', ink: '--on-light', glyph: 'train', imp: 1 },
+  { id: 'dealer', gu: 'કાર શોરૂમ', en: 'Car dealer', color: '--t0', ink: '--on-light', glyph: 'car', imp: 1 },
+  { id: 'mall', gu: 'મોલ', en: 'Malls', color: '--t0', ink: '--on-light', glyph: 'bag', imp: 1 },
+  { id: 'vault', gu: 'ખજાનો / લૂંટ', en: 'Vault / heist', color: '--t0', ink: '--on-light', glyph: 'lock', imp: 1 },
+  { id: 'landmark', gu: 'જાણીતી જગ્યાઓ', en: 'Landmarks', color: '--t0', ink: '--on-light', glyph: 'monument', imp: 1 },
+  { id: 'friend', gu: 'મિત્રો', en: 'Friends', color: '--good', ink: '--on-light', glyph: 'person', imp: 1 },
+  { id: 'car', gu: 'તારી ગાડી', en: 'Your car', color: '--t0', ink: '--on-light', glyph: 'car', imp: 1 },
+  { id: 'stall', gu: 'ચા અને નાસ્તાની લારી', en: 'Chai & food stalls', color: '--g2', ink: '--warn', glyph: 'chai', imp: 0 },
+  { id: 'food', gu: 'રેસ્ટોરન્ટ અને ફાસ્ટ ફૂડ', en: 'Restaurants & food', color: '--g2', ink: '--warn', glyph: 'burger', imp: 0 },
+  { id: 'cafe', gu: 'કાફે અને બેકરી', en: 'Cafes & bakeries', color: '--g2', ink: '--warn', glyph: 'cup', imp: 0 },
+  { id: 'mart', gu: 'કરિયાણું અને સ્ટોર', en: 'Groceries & shops', color: '--g2', ink: '--t0', glyph: 'cart', imp: 0 },
+  { id: 'pharm', gu: 'દવાની દુકાન', en: 'Pharmacy', color: '--g2', ink: '--cold', glyph: 'pill', imp: 0 },
+  { id: 'bank', gu: 'બેંક અને ATM', en: 'Banks', color: '--g2', ink: '--cold', glyph: 'bank', imp: 0 },
+  { id: 'wear', gu: 'કપડાં અને સ્પોર્ટ્સ', en: 'Clothes', color: '--g2', ink: '--t0', glyph: 'shirt', imp: 0 },
+  { id: 'tech', gu: 'ઇલેક્ટ્રોનિક્સ', en: 'Electronics', color: '--g2', ink: '--t0', glyph: 'plug', imp: 0 },
+  { id: 'hardware', gu: 'ઘર અને હાર્ડવેર', en: 'Home & hardware', color: '--g2', ink: '--t0', glyph: 'hammer', imp: 0 },
+  { id: 'tune', gu: 'ટ્યુનિંગ ગેરેજ', en: 'Tuning shops', color: '--g2', ink: '--t0', glyph: 'wrench', imp: 0 },
+  { id: 'job', gu: 'ઓફિસ અને નોકરી', en: 'Jobs & offices', color: '--g2', ink: '--cold', glyph: 'briefcase', imp: 0 },
 ];
 export const CAT = Object.fromEntries(CATS.map(c => [c.id, c]));
+// Colours come from ui.css, read once: light plates are places that matter, dark plates everyday shops.
+let ink;
+function tones() {
+  if (ink) return ink;
+  const css = getComputedStyle(document.documentElement), v = k => css.getPropertyValue(k).trim();
+  for (const c of CATS) { c.color = v(c.color); c.ink = v(c.ink); }
+  return ink = { g0: v('--g0'), g2: v('--g2'), g3: v('--g3'), t0: v('--t0'), t1: v('--t1'), dark: v('--on-light'), flare: v('--flare'), onFlare: v('--on-flare'), good: v('--good') };
+}
 
 // Simple crisp 24x24 glyphs drawn identically on canvas and inline SVG
 const GLYPHS = {
@@ -129,7 +137,7 @@ const SVG_PATHS = {
 };
 
 export function iconSvg(catId, sz = 22) {
-  const c = CAT[catId] || { color: '#6488b0', ink: '#fff', glyph: 'monument' };
+  const I = tones(), c = CAT[catId] || { color: I.flare, ink: I.onFlare, glyph: catId === 'waypoint' ? 'waypoint' : 'monument' };
   return `<span class="fm-ic" style="width:${sz}px;height:${sz}px;background:${c.color};color:${c.ink};--icbg:${c.color}"><svg viewBox="0 0 24 24" width="${Math.round(sz * .72)}" height="${Math.round(sz * .72)}">${SVG_PATHS[c.glyph] || SVG_PATHS.monument}</svg></span>`;
 }
 
@@ -146,20 +154,16 @@ function getIconCanvas(catId, pxSize, dtBadge, selected) {
   c.width = c.height = full;
   const g = c.getContext('2d');
   const cx = full / 2, cy = full / 2, r = sz / 2;
-  const cat = catId === 'waypoint' ? { color: '#68dcff', ink: '#0d1b2a', glyph: 'waypoint' }
-    : catId === 'taxi' ? { color: '#63d98a', ink: '#0d1b2a', glyph: 'car' }
+  const I = tones(), base = catId === 'waypoint' ? { color: I.flare, ink: I.onFlare, glyph: 'waypoint' }
+    : catId === 'taxi' ? { color: I.good, ink: I.dark, glyph: 'car' }
       : CAT[catId] || CAT.landmark;
-
-  if (selected) {
-    g.fillStyle = 'rgba(255,176,46,.32)';
-    g.beginPath(); g.arc(cx, cy, r + pad - 2, 0, 7); g.fill();
-  }
+  const cat = selected ? { ...base, color: I.flare, ink: I.onFlare } : base;
 
   // Soft drop outline + filled rounded-square GTA blip
   g.save();
   g.translate(cx, cy);
-  const rr = Math.max(3, r * 0.62);
-  g.fillStyle = selected ? '#ffb02e' : '#0b1420';
+  const rr = Math.max(2, r * 0.26);
+  g.fillStyle = I.g0;
   g.beginPath();
   g.roundRect(-r - 1.8, -r - 1.8, (r + 1.8) * 2, (r + 1.8) * 2, rr + 1.4);
   g.fill();
@@ -180,20 +184,6 @@ function getIconCanvas(catId, pxSize, dtBadge, selected) {
   (GLYPHS[cat.glyph] || GLYPHS.monument)(g);
   g.restore();
 
-  // Optional small drive-thru badge in top-right corner
-  if (dtBadge && sz >= 20) {
-    const br = Math.max(4, Math.round(sz * 0.22));
-    const bx = cx + r * 0.72, by = cy - r * 0.72;
-    g.fillStyle = '#0b1420';
-    g.beginPath(); g.arc(bx, by, br + 1.2, 0, 7); g.fill();
-    g.fillStyle = '#ffb02e';
-    g.beginPath(); g.arc(bx, by, br, 0, 7); g.fill();
-    g.fillStyle = '#0b1420';
-    g.font = `800 ${Math.round(br * 1.45)}px system-ui, sans-serif`;
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('D', bx, by + .5);
-  }
-
   if (iconCache.size > 400) iconCache.clear();
   iconCache.set(key, c);
   return c;
@@ -211,16 +201,14 @@ function getClusterCanvas(count, color, pxSize) {
   c.width = c.height = full;
   const g = c.getContext('2d');
   const cx = full / 2, cy = full / 2, r = sz / 2;
-  g.fillStyle = '#0b1420';
-  g.beginPath(); g.arc(cx, cy, r + 2, 0, 7); g.fill();
-  g.fillStyle = '#1f3146';
-  g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
-  g.strokeStyle = color;
-  g.lineWidth = Math.max(2, sz * 0.1);
-  g.beginPath(); g.arc(cx, cy, r - g.lineWidth * .5, 0, 7); g.stroke();
-  g.fillStyle = '#fff4e0';
-  g.font = `700 ${Math.round(sz * (label.length > 2 ? .36 : .44))}px "Hind Vadodara",system-ui,sans-serif`;
+  const I = tones();
+  g.fillStyle = I.t0;
+  g.strokeStyle = I.g0;
+  g.lineWidth = sz * .2;
+  g.lineJoin = 'round';
+  g.font = `700 ${Math.round(sz * .74)}px Anek,system-ui,sans-serif`;
   g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.strokeText(label, cx, cy + .6);
   g.fillText(label, cx, cy + .6);
   if (clusterCache.size > 300) clusterCache.clear();
   clusterCache.set(key, c);
@@ -545,35 +533,33 @@ export function openBigMap(hud, back) {
 
   const isMobile = () => innerWidth <= 760 || innerHeight <= 560;
 
+  tones();
   const s = hud.sheet = $(`<div id="full" class="fm">
     <canvas aria-label="Regina map"></canvas>
-    <div class="fm-top">
-      <button class="back fm-back" type="button">${esc(enMode() ? UI.close.en : UI.close.gu)}</button>
-      <div class="fm-pill" id="fm-status"></div>
-    </div>
-    <div class="zm fm-zm">
-      <button data-z="1" type="button" aria-label="Zoom in">+</button>
-      <button data-z="-1" type="button" aria-label="Zoom out">−</button>
-      <button data-z="0" class="w" type="button">${esc(t(X('આખું શહેર', 'Whole city')))}</button>
-      <button data-z="2" class="w" type="button">${esc(t(X('હું', 'Me')))}</button>
-    </div>
-    <div class="fm-card" id="fm-card" hidden></div>
-    <aside class="fm-leg" id="fm-leg" aria-label="${esc(t(X('નકશાની સૂચિ', 'Legend')))}">
-      <button class="fm-handle" type="button" aria-expanded="false" aria-label="Toggle legend">
+    <aside class="fm-leg" id="fm-leg" aria-label="${esc(t(X('નકશાની સૂચિ', 'Places')))}">
+      <div class="fm-top"><button class="back fm-back" type="button">${esc(enMode() ? UI.close.en : UI.close.gu)}</button></div>
+      <button class="fm-handle" type="button" aria-expanded="false" aria-label="${esc(t(X('જગ્યાઓ બતાવો', 'Show places')))}">
         <i></i>
-        <span><b>${esc(t(X('નકશાની સૂચિ', 'Legend')))}</b> <em id="fm-cnt">${allPois.length}</em></span>
-        <span class="fm-chev" aria-hidden="true">▲</span>
+        <span><b>${esc(t(X('ક્યાં જવું છે?', 'Where to?')))}</b></span>
       </button>
       <div class="fm-search-wrap">
-        <input id="fm-q" type="text" inputmode="search" autocomplete="off" spellcheck="false" placeholder="${esc(t(X('દુકાન, જગ્યા કે રસ્તો શોધો…', 'Search places or streets…')))}" aria-label="${esc(t(X('જગ્યા શોધો', 'Search places')))}">
-        <button id="fm-q-clr" type="button" hidden aria-label="Clear search">✕</button>
+        <input id="fm-q" type="text" inputmode="search" autocomplete="off" spellcheck="false" placeholder="${esc(t(X('ક્યાં જવું છે?', 'Where to?')))}" aria-label="${esc(t(X('જગ્યા શોધો', 'Search places')))}">
+        <button id="fm-q-clr" type="button" hidden aria-label="${esc(t(X('ભૂંસો', 'Clear')))}"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
       </div>
+      <div class="fm-body" id="fm-body" role="list"></div>
       <div class="fm-tools">
         <button type="button" data-bulk="all">${esc(t(X('બધું બતાવો', 'Show all')))}</button>
         <button type="button" data-bulk="none">${esc(t(X('બધું છુપાવો', 'Hide all')))}</button>
       </div>
-      <div class="fm-body" id="fm-body" role="list"></div>
     </aside>
+    <div class="fm-pill" id="fm-status" role="status"></div>
+    <div class="zm fm-zm">
+      <button data-z="2" class="w" type="button">${esc(t(X('હું', 'Me')))}</button>
+      <button data-z="0" class="w" type="button">${esc(t(X('આખું શહેર', 'Whole city')))}</button>
+      <button data-z="-1" type="button" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 12h16"/></svg></button>
+      <button data-z="1" type="button" aria-label="Zoom in"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 12h16M12 4v16"/></svg></button>
+    </div>
+    <div class="fm-card" id="fm-card" hidden></div>
   </div>`);
   document.body.append(s);
 
@@ -604,10 +590,10 @@ export function openBigMap(hud, back) {
     if (G.waypoint) {
       const info = routeInfo || (routeInfo = calcRoute(G.waypoint));
       const d = dist(info.len), m = mins(info.time);
-      statusEl.innerHTML = `<span class="fm-dot"></span><b>${esc(t(X('માર્ગ', 'Route')))}</b> · ${esc(t(d))} · ${esc(t(m))}`;
+      statusEl.innerHTML = `<b>${esc(t(m))}</b><span>${esc(t(d))}</span>`;
       statusEl.classList.add('has-rt');
     } else {
-      statusEl.textContent = t(X('જગ્યા પસંદ કરો કે ખાલી નકશા પર ટેપ કરો', 'Tap a place, or tap empty map for a pin'));
+      statusEl.textContent = t(X('જગ્યા પસંદ કરો કે ખાલી નકશા પર ટેપ કરો', 'Pick a place, or tap the map to drop a pin'));
       statusEl.classList.remove('has-rt');
     }
   }
@@ -626,7 +612,7 @@ export function openBigMap(hud, back) {
       s.classList.remove('has-card');
       return;
     }
-    const cat = CAT[p.cat] || { id: 'landmark', gu: 'મૂકેલી પિન', en: 'Map pin', color: '#68dcff', ink: '#0d1b2a', glyph: 'waypoint' };
+    const cat = CAT[p.cat] || X('મૂકેલી પિન', 'Map pin');
     const isWp = !!(G.waypoint && Math.hypot(G.waypoint.x - p.x, G.waypoint.z - p.z) < 12);
     const info = calcRoute(p);
     const d = dist(info.len), m = mins(info.time);
@@ -635,21 +621,13 @@ export function openBigMap(hud, back) {
     const statusHtml = p.cat === 'waypoint' ? '' :
       `<span class="fm-badge ${p.open ? 'ok' : 'no'}">${esc(t(p.open ? X('ખુલ્લું છે', 'Open now') : X('બંધ છે', 'Closed')))}</span>` +
       (hrs ? `<span class="fm-hrs">${esc(t(hrs))}</span>` : '');
-    const dtHtml = p.drivethru ? `<span class="fm-badge dt">D · ${esc(t(X('ડ્રાઇવ-થ્રુ', 'Drive-thru')))}</span>` : '';
+    const dtHtml = p.drivethru ? `<span class="fm-badge dt">${esc(t(X('ડ્રાઇવ-થ્રુ', 'Drive-thru')))}</span>` : '';
 
     cardEl.innerHTML = `
-      <div class="fm-ch">
-        ${iconSvg(p.cat === 'waypoint' ? 'waypoint' : p.cat, 38)}
-        <div class="fm-ct">
-          <h3>${bothOf(lang(), p)}</h3>
-          <p class="fm-sub">${esc(t(cat))}${p.sub ? ` · ${esc(p.sub)}` : ''}</p>
-        </div>
-        <button class="fm-cx" type="button" aria-label="${esc(t(X('બંધ', 'Close')))}">✕</button>
-      </div>
-      <div class="fm-meta">
-        ${statusHtml}${dtHtml}
-        <span class="fm-dist">${esc(t(d))} · ${esc(t(m))}</span>
-      </div>
+      <button class="fm-cx" type="button" aria-label="${esc(t(X('બંધ', 'Close')))}"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
+      <h3>${bothOf(lang(), p)}</h3>
+      <p class="fm-sub">${esc(t(cat))}${p.sub ? `, ${esc(p.sub)}` : ''}</p>
+      <div class="fm-meta"><span class="fm-dist"><b>${esc(t(m))}</b> ${esc(t(d))}</span><span>${statusHtml}</span>${dtHtml}</div>
       <div class="fm-acts">
         <button class="fm-btn pri" type="button" data-act="go">${esc(t(X('રસ્તો બતાવો', 'Directions')))}</button>
         ${driving ? '' : `<button class="fm-btn" type="button" data-act="cab">${esc(t(X('ટેક્સી બોલાવો', 'Call a cab')))}</button>`}
@@ -728,7 +706,7 @@ export function openBigMap(hud, back) {
             const d = dist(Math.hypot(p.x - me.x, p.z - me.z));
             return `<button class="fm-row fm-res${legendFocus === i ? ' foc' : ''}" type="button" data-pid="${esc(p.id)}" role="listitem">
               ${iconSvg(p.cat, 26)}
-              <span class="fm-rn"><b>${bothOf(lang(), p)}</b><em>${esc(p.sub)}${p.drivethru ? ' · D' : ''}</em></span>
+              <span class="fm-rn"><b>${bothOf(lang(), p)}</b><em>${esc(p.sub)}</em></span>
               <span class="fm-rd">${esc(t(d))}</span>
             </button>`;
           }).join('')
@@ -850,7 +828,7 @@ export function openBigMap(hud, back) {
           let topCat = 'mart', topN = 0;
           for (const k in b.cats) if (b.cats[k] > topN) { topN = b.cats[k]; topCat = k; }
           const cSz = (n > 15 ? 30 : n > 5 ? 27 : 24) * d;
-          const cc = getClusterCanvas(n, CAT[topCat]?.color || '#6488b0', cSz);
+          const cc = getClusterCanvas(n, topCat, cSz);
           g.drawImage(cc, ax - cc.width / 2, ay - cc.height / 2);
           drawList.push({ x: ax, y: ay, r: cSz * 0.65, cluster: b.items, cx: ax, cy: ay });
         }
@@ -902,7 +880,7 @@ export function openBigMap(hud, back) {
     if (!fast && labelCands.length) {
       labelCands.sort((a, b) => b.pri - a.pri);
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      g.font = `600 ${Math.round(12.5 * d)}px "Hind Vadodara","Baloo Bhai 2",sans-serif`;
+      g.font = `600 ${Math.round(14 * d)}px Anek,system-ui,sans-serif`;
       const placed = [];
       for (const c of labelCands) {
         const txt = nameOf(lang(), c.p);
@@ -912,9 +890,9 @@ export function openBigMap(hud, back) {
         if (placed.some(q => Math.abs(q[0] - lx) < (q[2] + tw) / 2 && Math.abs(q[1] - ly) < (q[3] + th) / 2)) continue;
         placed.push([lx, ly, tw, th]);
         g.lineWidth = 4 * d;
-        g.strokeStyle = 'rgba(11,20,32,.92)';
+        g.strokeStyle = tones().g0;
         g.strokeText(txt, lx, ly, 180 * d);
-        g.fillStyle = c.pri >= 3 ? '#ffd480' : '#fff4e0';
+        g.fillStyle = c.pri >= 2 ? tones().t0 : tones().t1;
         g.fillText(txt, lx, ly, 180 * d);
       }
     }
@@ -924,8 +902,8 @@ export function openBigMap(hud, back) {
     g.save();
     g.translate(px, py);
     g.rotate(Math.PI - G.heading());
-    g.fillStyle = '#fff';
-    g.strokeStyle = '#d81e62';
+    g.fillStyle = tones().flare;
+    g.strokeStyle = tones().t0;
     g.lineWidth = 3 * d;
     g.beginPath();
     g.moveTo(0, -14 * d); g.lineTo(9 * d, 11 * d); g.lineTo(0, 6 * d); g.lineTo(-9 * d, 11 * d);

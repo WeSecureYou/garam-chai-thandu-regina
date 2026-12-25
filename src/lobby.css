@@ -1,0 +1,94 @@
+/* Who you are and who you play with: the city and your own character are the picture, words on the left, faces along the bottom. */
+.sheet.lob{
+  --mx:clamp(20px,4.4vw,80px);--my:clamp(14px,3.4dvh,40px);
+  display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) auto;gap:var(--s4) var(--s6);justify-content:normal;overflow:hidden;
+  padding:calc(var(--my) + var(--st,0px)) max(var(--mx),var(--sr,0px)) calc(var(--my) + var(--sb,0px)) max(var(--mx),var(--sl,0px));
+  background:linear-gradient(90deg,var(--g0),var(--smoke-2) 30%,transparent 62%),linear-gradient(0deg,var(--g0),var(--smoke) 16%,transparent 34%);
+}
+.lob-head{grid-column:1/-1;display:flex;gap:var(--s2);align-items:center;min-height:44px}
+.lob-head .back{margin:0 auto 0 calc(-1 * var(--s3));background:none;color:var(--t0);font:600 18px/1 var(--f);padding:0 var(--s3)}
+.lob-head .back:hover{background:var(--veil-2)}
+.lob-head .quiet{background:var(--smoke-2)}
+.lob-main{grid-column:1;width:min(470px,100%);display:flex;flex-direction:column;gap:var(--s4);align-items:flex-start;overflow:hidden auto;scrollbar-width:none;padding:6px;margin-left:-6px}
+.lob-main::-webkit-scrollbar{display:none}
+.lob-main>:first-child{margin-top:auto}.lob-main>:last-child{margin-bottom:auto}
+.lob-main h1{font:800 clamp(48px,6vw,92px)/.96 var(--f);font-stretch:77%;letter-spacing:-.022em;text-wrap:balance;overflow-wrap:anywhere;max-width:100%}
+.lob-main h1.code{font-variant-numeric:lining-nums;user-select:all;-webkit-user-select:all}
+:lang(gu) .lob-main h1{line-height:1.16;font-size:clamp(40px,4.8vw,72px)}
+.lob-main .say{font:480 19px/1.4 var(--f);color:var(--t0);max-width:32em}
+.lob-main .fine{font:480 15px/1.45 var(--f);color:var(--t1)}
+.lob .go{font:760 23px/1 var(--f);font-stretch:86%;min-height:58px;padding:0 var(--s5);background:var(--flare);color:var(--on-flare)}
+.lob .go .glyph{width:20px;height:20px}
+.lob .quiet{min-height:46px}
+.lob .lk{padding:0 var(--s2);font-size:15px;color:var(--t1);text-decoration:none}.lob .lk:hover{color:var(--t0)}
+.lob .fine .lk{padding:0;min-height:0;color:var(--t0);text-decoration:underline}
+.lob-main .two{display:flex;flex-wrap:wrap;gap:var(--s2);justify-content:flex-start}
+/* which list */
+.lob-tabs{display:flex;gap:2px;flex-wrap:wrap}
+.lob-tabs button{padding:0 var(--s4);font-size:17px;background:var(--veil)}
+.lob-tabs button[aria-pressed=true]{background:var(--t0);color:var(--on-light)}
+/* servers and saved games: a list, not cards */
+.srvs{list-style:none;margin:0;padding:0;width:100%;display:grid;gap:var(--s5)}
+.srvs li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:var(--s2);align-items:center}
+.srvs b{display:block;font:760 30px/1.1 var(--f);font-stretch:82%;letter-spacing:-.01em;overflow-wrap:anywhere}
+:lang(gu) .srvs b{line-height:1.3}
+.srvs span{font:480 16px/1.4 var(--f);color:var(--t1)}
+.srvs em{font-style:normal;font-weight:650;color:var(--good)}
+.srvs .go{font-size:19px;min-height:48px;padding:0 var(--s4)}
+.lob form{width:100%}
+.lob form label>span{font:560 15px/1.3 var(--f);color:var(--t1)}
+.lob .mk{grid-template-columns:1fr 1fr}.lob .mk .two{grid-column:1/-1}
+.sheet.lob .jn{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s2);align-items:end}
+.sheet.lob .jn #lcode{text-transform:uppercase}
+.sheet.lob .jn .quiet{height:50px}
+.sheet.lob input{display:block;width:100%;min-width:0;height:50px;border-radius:var(--r1);font:560 19px/1.25 var(--f);background:var(--g2);color:var(--t0);padding:0 var(--s4);outline:1px solid var(--g3);outline-offset:-1px;user-select:text;-webkit-user-select:text}
+.sheet.lob input:focus-visible{outline:2px solid var(--t0);outline-offset:-2px}
+/* what to do together */
+.jobs{display:grid;width:100%;margin-left:calc(-1 * var(--s3))}
+.jobs button{display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:var(--s3);align-items:center;text-align:left;padding:var(--s2) var(--s3)}
+.jobs .glyph{grid-row:span 2}
+.jobs b{font:720 23px/1.12 var(--f);font-stretch:86%}
+.jobs span{font:470 15px/1.35 var(--f);color:var(--t1)}
+.jobs button:hover:not(:disabled){background:var(--veil-2)}
+/* who is here */
+.lob-party{grid-column:2;align-self:end;width:min(270px,24vw);padding:var(--s4);border-radius:var(--r2);background:var(--smoke-2)}
+.sheet .lob-party h2{font:740 22px/1.1 var(--f);font-stretch:86%;margin:0 0 var(--s3)}
+.lob-party ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
+.lob-party li{display:flex;align-items:center;gap:var(--s3)}
+.lob-party li i{flex:none;width:40px;height:40px;overflow:hidden;border-radius:var(--r1);background:var(--g3)}
+.lob-party li canvas{display:block;width:100%;height:100%}
+.lob-party li span{font:640 18px/1.15 var(--f);min-width:0;overflow-wrap:anywhere}
+.lob-party li small,.lob-party p{display:block;font:470 14px/1.35 var(--f);color:var(--t1)}
+.lob-party p{margin-top:var(--s3)}
+/* you: name and face, always at the bottom edge */
+.lob-you{grid-column:1/-1;display:grid;grid-template-columns:minmax(150px,210px) minmax(0,1fr);gap:var(--s5);align-items:end}
+.sheet.lob .nm{display:grid;gap:var(--s1)}
+.nm span{font:560 15px/1.3 var(--f);color:var(--t1)}
+.picks{display:flex;gap:2px;overflow:auto hidden;scrollbar-width:none;overscroll-behavior-x:contain}
+.picks::-webkit-scrollbar{display:none}
+.picks button{flex:1 0 74px;max-width:104px;display:grid;justify-items:center;padding:0 0 var(--s2);overflow:hidden;transition:background-color var(--fast)}
+.picks canvas{width:100%;max-width:84px;height:auto;display:block;transform:translateY(4px);transition:transform var(--mid) var(--out)}
+.picks span{font:600 14px/1.15 var(--f);font-stretch:88%;position:relative;padding:var(--s1) 2px 0;text-align:center}
+.picks button:hover:not(:disabled){background:var(--veil-2)}.picks button:hover:not(:disabled) canvas{transform:none}
+.picks button.on{background:var(--t0);color:var(--on-light)}.picks .on canvas{transform:none}
+.picks button:focus-visible{outline-offset:-2px}
+body:not(.touch):has(.sheet.lob) #notes{top:calc(var(--my,30px) + 60px)!important;bottom:auto;left:auto;right:4.4vw}
+@media(max-height:560px) and (orientation:landscape){
+  .sheet.lob{--my:10px;gap:var(--s2) var(--s4)}
+  .lob-main{gap:var(--s2);width:min(430px,56vw)}
+  .lob-main h1,:lang(gu) .lob-main h1{font-size:38px}
+  .lob-main .say{font-size:16px}.lob .go{min-height:46px;font-size:19px}
+  .jobs{grid-template-columns:1fr 1fr}.jobs button{grid-template-columns:22px minmax(0,1fr);padding:var(--s1) var(--s2)}.jobs b{font-size:17px}.jobs span{font-size:13px}
+  .lob-you{gap:var(--s3);grid-template-columns:130px minmax(0,1fr)}.picks button{flex-basis:60px}.picks canvas{max-width:44px}.picks span{font-size:12.5px}
+  .srvs{gap:var(--s3)}.srvs b{font-size:22px}.sheet.lob input{height:44px}.sheet.lob .jn .quiet{height:44px}
+  .lob-party{padding:var(--s2) var(--s3)}.lob-party li i{width:30px;height:30px}
+}
+@media(max-width:760px) and (orientation:portrait){
+  .sheet.lob{grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr);background:linear-gradient(0deg,var(--g0) 34%,var(--smoke-2) 66%,transparent)}
+  .lob-main{width:100%}.lob-main>:last-child{margin-bottom:0}
+  .lob-main .go{width:100%}.srvs .go{width:auto}
+  .lob-party{grid-column:1;width:100%;display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);align-items:center}.sheet .lob-party h2,.lob-party p{margin:0}.lob-party ul{display:flex;flex-wrap:wrap}
+  .lob-you{grid-template-columns:minmax(0,1fr);gap:var(--s2)}.nm{grid-template-columns:auto minmax(0,1fr)!important;align-items:center;column-gap:var(--s3)!important}
+  .lob-head .quiet{padding:0 var(--s3);font-size:15px}
+  .lob .mk{grid-template-columns:1fr}
+}
