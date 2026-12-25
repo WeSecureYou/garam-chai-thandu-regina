@@ -1158,7 +1158,7 @@ export class GameAudio {
           this.ctx = ctx;
           this._buildAmbience();
           this._radioBus = gn(ctx, 0); this._radioTone = bq(ctx, 'lowpass', 16000, 0.7);
-          this._radioVol = gn(ctx, this.radioLevel ?? 0.8); this._scoreVol = gn(ctx, this.scoreLevel ?? 0.7); this._radioBus.connect(this._radioTone); this._radioTone.connect(this._radioVol); this.sur = new Surround(ctx, this.master.bed, matchMedia('(pointer: coarse)').matches); this._radioVol.connect(this.sur.dryM); this._radioVol.connect(this.sur.music); this.master.fx.disconnect(); this.master.fx.connect(this.sur.dryF); this.master.fx.connect(this.sur.fx);
+          this._radioVol = gn(ctx, this.radioLevel ?? 0.8); this._scoreVol = gn(ctx, this.scoreLevel ?? 0.7); this._radioBus.connect(this._radioTone); this._radioTone.connect(this._radioVol); this.sur = new Surround(ctx, this.master.bed, matchMedia('(pointer: coarse)').matches); this._radioVol.connect(this.sur.dryG); this.sur.bass(this.bassLevel ?? .6); this._radioVol.connect(this.sur.music); this.master.fx.disconnect(); this.master.fx.connect(this.sur.dryF); this.master.fx.connect(this.sur.fx);
           this.master.fx.gain.value = this.fxLevel ?? 1; this._scoreBus = gn(ctx, 0); this._scoreBus.connect(this._scoreVol); this._scoreVol.connect(this.master.bed);
           this._unlocked = true;
         } catch (err) {
@@ -1401,7 +1401,8 @@ export class GameAudio {
   }
 
   // the driver's seat of a closed car: its own surround system; anywhere else plain stereo
-  seat(on, yaw = 0, head = 0) { if (this.ready) this.sur?.set(on, yaw, head); }
+  seat(on, yaw = 0, head = 0, x = 0, z = 0) { if (!this.ready || !this.sur) return; if (on) this.sur.spot(x, z); this.sur.set(on, yaw, head); }
+  setBass(v) { this.bassLevel = v; if (this.ready) this.sur?.bass(v); }
   // inside a closed car the street is muffled; 0 is out in the open
   setCabin(k) { k = clamp(num(k, 0), 0, 1); if (!this.ready || k === this._cabin) return; this._cabin = k; this.master.cab.frequency.setTargetAtTime(20000 * Math.pow(1400 / 20000, k), this.ctx.currentTime, .12); }
 
