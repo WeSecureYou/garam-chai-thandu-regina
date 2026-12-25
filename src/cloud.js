@@ -38,10 +38,18 @@ export class Cloud {
   // a guest account is made quietly the first time there is something to keep; a name and password can be added later
   async need() { if (this.tok) return true; if (this.lapsed) return false; const r = await (this.making ||= this.call('guest').finally(() => { this.making = null; })); if (r.error) return false; this.sign(r); return true; }
   sign(r) { if (r.token) { this.tok = r.token; LS.set('gctr-acct', r.token); this.lapsed = 0; } this.fill(r); }
-  fill(r) { if (!r?.me) return; this.known = 1; this.me = { name: r.me.name, n: r.me.n, own: r.me.own }; this.G.owns(); LS.set('gctr-me', this.me); this.saves = r.saves || []; this.servers = r.servers || []; if (r.me.prefs && !this.prefs.t) this.take(r.me.prefs); else if (num(r.me.prefs?.t) > num(this.prefs.t)) this.take(r.me.prefs); }
-  // ----- settings and playlists belong to the player, not to one saved game
-  take(p) { const G = this.G; this.prefs = p; LS.set('gctr-prefs', p); for (const k of KEEP) if (p.set?.[k] !== undefined) G.set[k] = p.set[k]; if (Array.isArray(p.tube)) G.life.s.tube = p.tube.slice(0, 60); G.levels?.(); G.applyKeys?.(); G.persist(); }
-  own() { const G = this.G, set = {}; for (const k of KEEP) if (G.set[k] !== undefined) set[k] = G.set[k]; const tube = G.life.s.tube || []; const a = JSON.stringify([set, tube]); if (a !== JSON.stringify([this.prefs.set, this.prefs.tube])) { this.prefs = { set, tube, t: Date.now() }; LS.set('gctr-prefs', this.prefs); this.newPrefs = 1; } }
+  fill(r) { if (!r?.me) return; this.known = 1; this.me = { name: r.me.name, n: r.me.n, own: r.me.own }; this.G.owns(); LS.set('gctr-me', this.me); this.saves = r.saves || []; this.servers = r.servers || []; if (r.me.prefs && !this.prefs.t) this.take(r.me.prefs); else if (num(r.me.prefs?.t) > num(this.prefs.t)) this.take(r.me.prefs); else if (num(this.prefs.t) > num(r.me.prefs?.t)) this.newPrefs = 1; }
+  // ----- settings, playlists and what was done to each car belong to the player, not to one saved game
+  take(p) { const G = this.G, o = this.prefs; this.prefs = p; for (const k of ['tune', 'music', 'tube']) if (!p[k] && o[k]) p[k] = o[k]; LS.set('gctr-prefs', p); for (const k of KEEP) if (p.set?.[k] !== undefined) G.set[k] = p.set[k]; if (Array.isArray(p.tube)) G.life.s.tube = p.tube.slice(0, 60); this.join(); G.levels?.(); G.applyKeys?.(); G.persist(); }
+  // Put the player's own tuning and playlists into the open game. The first time a saved game meets them the better-equipped car wins.
+  join() {
+    const G = this.G, s = G.life.s, p = this.prefs, is = v => v && typeof v === 'object' && !Array.isArray(v), first = !s.joined; s.joined = 1; const T = is(s.tune) ? s.tune : s.tune = {};
+    const worth = t => { let n = 0; for (const k in t) { const v = t[k]; n += typeof v === 'number' ? Math.abs(v) : is(v) || Array.isArray(v) ? Object.keys(v).length : v ? 1 : 0; } return n; };
+    for (const [id, t] of Object.entries(is(p.tune) ? p.tune : {})) { if (!is(t) || !VEHICLES[id]) continue; if (!first || !is(T[id]) || worth(t) >= worth(T[id])) T[id] = structuredClone(t); }
+    if (is(p.music)) { const m = structuredClone(p.music), L = m.playlists = Array.isArray(m.playlists) ? m.playlists : []; m.recent = Array.isArray(m.recent) ? m.recent : []; if (first) for (const q of s.music?.playlists || []) if (q && !L.some(v => v.id && v.id === q.id || v.name === q.name)) L.push(q); s.music = m; }
+    if (G.tune) for (const c of new Set([G.homeCar, G.player?.car])) if (c && !c.gone && !c.net) G.tune.fit(c);
+  }
+  own() { const G = this.G, set = {}; for (const k of KEEP) if (G.set[k] !== undefined) set[k] = G.set[k]; const s = G.life.s, tube = s.tube || [], tune = s.tune || {}, music = s.music, p = this.prefs; if (!s.joined) this.join(); if (JSON.stringify([set, tube, tune, music]) !== JSON.stringify([p.set, p.tube, p.tune, p.music])) { this.prefs = structuredClone({ set, tube, tune, music, t: Date.now() }); LS.set('gctr-prefs', this.prefs); this.newPrefs = 1; } }
   // ----- the game as it is right now
   where() {
     const G = this.G, q = G.pos(), P = G.player, c = P.car, away = G.plane?.on || G.rail?.riding; if (away && this.slot.at) return this.slot.at;
@@ -54,13 +62,14 @@ export class Cloud {
   stash() { const G = this.G; G.persist(); const d = this.data(); this.slot = { ...this.slot, at: d.at, mi: d.mi, char: d.char, sum: this.sum(), t: Date.now(), dirty: 1 }; LS.set('gctr-slot', this.slot); this.own(); }
   tick(dt) {
     const G = this.G; if (G.demo || !G.playing) return; const st = G.save.st ||= { min: 0, km: 0 }, P = G.player; if (!G.paused) { st.min = num(st.min) + dt / 60; if (P.car) st.km = num(st.km) + Math.abs(P.car.speed) * dt / 1000; }
-    if ((this.st = (this.st || 0) + dt) > 5) { this.st = 0; this.stash(); } if (!G.paused && (this.t += dt) > (this.slot.rev ? 60 : 45)) { this.t = 0; this.push(); }
+    if ((this.st = (this.st || 0) + dt) > 5) { this.st = 0; this.stash(); if (this.newPrefs && this.tok) this.sendPrefs(); } if (!G.paused && (this.t += dt) > (this.slot.rev ? 60 : 45)) { this.t = 0; this.push(); }
   }
+  async sendPrefs(keep) { if (keep && JSON.stringify(this.prefs).length > 3e4) keep = 0; this.newPrefs = 0; const r = await this.call('prefs', { prefs: this.prefs }, keep); if (r.error && r.error !== 'size') this.newPrefs = 1; }
   // to the database. keep: the page is closing, so nobody waits for the answer
   async push(keep) {
-    const G = this.G, S = this.slot; if (this.busy && !keep || S.stop || this.fresh() && !S.srv) return; const d = this.data(), js = JSON.stringify(d); if (js === this.sent) return; if (!this.tok && (keep || !await this.need())) return;
+    const G = this.G, S = this.slot; if (this.newPrefs && this.tok) this.sendPrefs(keep); if (this.busy && !keep || S.stop || this.fresh() && !S.srv) return; const d = this.data(), js = JSON.stringify(d); if (js === this.sent) return; if (!this.tok && (keep || !await this.need())) return;
     if (keep && js.length > 6e4) return; this.busy = 1; const body = { id: S.id, name: S.name || '', srv: S.srv?.id, data: d, sum: this.sum(), rev: S.rev }; let r;
-    if (this.newPrefs) { this.newPrefs = 0; this.call('prefs', { prefs: this.prefs }, keep); } r = await this.call('save', body, keep); this.busy = 0; if (S !== this.slot && S.id !== this.slot.id) return;
+    if (this.newPrefs) this.sendPrefs(keep); r = await this.call('save', body, keep); this.busy = 0; if (S !== this.slot && S.id !== this.slot.id) return;
     if (r.rev && !r.conflict) { this.sent = js; this.slot.rev = r.rev; this.slot.dirty = 0; LS.set('gctr-slot', this.slot); this.shelf(S.id, null); this.take_(r); }
     else if (r.conflict) { const c = await this.call('load', { id: S.id }); if (!c.save || c.save.sum?.dev === this.dev) this.slot.rev = r.rev; else { this.slot.stop = 1; G.hud.note(X('આ ગેમ બીજા ડિવાઇસ પર ચાલુ છે. હવે ત્યાંની ગેમ સેવ થશે.', 'This game is being played on another device. That one is being saved now.'), 'warn'); } }
     else if (r.error === 'gone') { this.slot.rev = 0; this.slot.id = newId(); } else if (r.error === 'full' && !this.toldFull) { this.toldFull = 1; G.hud.note(ERR.full, 'warn'); } else if (r.error === 'member') { this.slot.srv = null; this.slot.id = newId(); this.slot.rev = 0; }
@@ -80,7 +89,7 @@ export class Cloud {
   // saved games that could not be copied to the database yet wait here
   shelf(id, v) { const L = LS.get('gctr-shelf', {}); if (v === undefined) return id ? L[id] : L; if (v === null) { if (!L[id]) return; delete L[id]; } else L[id] = v; LS.set('gctr-shelf', L); }
   // at the start, before the city around the player is built
-  begin() { const S = this.slot; if (S.at) this.put(S.at); this.mi = S.mi; if (this.prefs.tube) this.G.life.s.tube = this.prefs.tube.slice(0, 60); if (S.srv) this.G.multi.srvWait = S.srv; }
+  begin() { const S = this.slot; if (S.at) this.put(S.at); this.mi = S.mi; if (this.prefs.tube) this.G.life.s.tube = this.prefs.tube.slice(0, 60); this.join(); if (S.srv) this.G.multi.srvWait = S.srv; }
   put(at) {
     const G = this.G, P = G.player; if (!at || !Number.isFinite(at.x + at.z) || G.life.s.jail) return; const q = G.edge.clamp({ x: at.x, z: at.z }); G.walls.push(q, .5); P.x = q.x; P.z = q.z; P.yaw = G.cy = num(at.yaw); P.vx = P.vz = P.vy = P.y = 0; P.hp = clamp(num(at.hp, 100), 20, 100); P.warm = clamp(num(at.warm, 85), 30, 100); G.places.start = { x: P.x, z: P.z, yaw: P.yaw, dx: 1, dz: 0 };
     if (Number.isFinite(at.h)) G.sky.time = clamp(at.h, 0, 23.99); if (Object.hasOwn(WEATHER, at.w)) G.sky.set(at.w, true);
@@ -101,11 +110,11 @@ export class Cloud {
   // ----- moving between games
   games() { const L = new Map(); for (const v of this.saves) if (!v.srv) L.set(v.id, v); for (const v of Object.values(this.shelf())) if (!v.srv && (!L.has(v.id) || v.t > L.get(v.id).t)) L.set(v.id, v); const S = this.slot; if (!S.srv && !this.fresh()) L.set(S.id, { ...L.get(S.id), id: S.id, name: S.name, sum: this.sum(), t: Date.now(), on: 1 }); return [...L.values()].sort((a, b) => (b.on || 0) - (a.on || 0) || b.t - a.t); }
   // put the current game away safely
-  async away() { const G = this.G; if (G.demo && !G.playing || this.fresh() && !this.slot.srv) { if (this.fresh()) return; } if (G.playing) this.stash(); const S = this.slot, d = { ...this.data(), at: S.at || this.where() }; if (S.stop) return; this.shelf(S.id, { id: S.id, name: S.name, srv: S.srv, rev: S.rev, sum: this.sum(), t: Date.now(), data: d }); await Promise.race([this.push(), nap(5000)]); if (!S.srv) { this.last = S.id; LS.set('gctr-solo', S.id); } }
+  async away() { const G = this.G; if (G.playing) this.own(); if (G.demo && !G.playing || this.fresh() && !this.slot.srv) { if (this.fresh()) return; } if (G.playing) this.stash(); const S = this.slot, d = { ...this.data(), at: S.at || this.where() }; if (S.stop) return; this.shelf(S.id, { id: S.id, name: S.name, srv: S.srv, rev: S.rev, sum: this.sum(), t: Date.now(), data: d }); await Promise.race([this.push(), nap(5000)]); if (!S.srv) { this.last = S.id; LS.set('gctr-solo', S.id); } }
   // start the given data as the current game
   wear(meta, d) {
     const G = this.G; G.multi.bye(); this.slot = { id: meta.id, name: meta.name || '', rev: meta.rev || 0, srv: meta.srv || undefined, at: d?.at, mi: d?.mi }; this.sent = ''; this.t = 0; this.toldFull = 0; const tube = this.prefs.tube || G.life.s.tube;
-    G.adopt(d?.save && typeof d.save === 'object' ? structuredClone(d.save) : null); if (tube?.length) G.life.s.tube = tube.slice(0, 60); if (who(d?.char) && Number.isInteger(d?.char) && d.char !== (G.set.char || 0)) G.setChar(d.char); if (d?.at) this.put(d.at); this.mi = d?.mi; G.persist(); LS.set('gctr-slot', this.slot); G.settle?.();
+    G.adopt(d?.save && typeof d.save === 'object' ? structuredClone(d.save) : null); if (tube?.length) G.life.s.tube = tube.slice(0, 60); if (who(d?.char) && Number.isInteger(d?.char) && d.char !== (G.set.char || 0)) G.setChar(d.char); if (d?.at) this.put(d.at); this.join(); this.mi = d?.mi; G.persist(); LS.set('gctr-slot', this.slot); G.settle?.();
   }
   async open(id, quiet) {
     if (!quiet) await this.away(); const local = this.shelf(id), c = this.saves.find(v => v.id === id); let v = null; if (!local || c && c.t > local.t + 3000) v = (await this.call('load', { id })).save; if (!v && local) v = local; if (!v) { if (!quiet) this.G.hud.note(ERR.net, 'bad'); return false; }
