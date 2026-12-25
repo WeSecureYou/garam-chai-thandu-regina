@@ -6,7 +6,7 @@ Baseline to beat: shots/studio/c2 (commit 3bfaaad).
 ## Running
 | Thread | Task | Branch | Deadline |
 |---|---|---|---|
-| mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | cheaper ground shader, then vertex size and an MSAA comparison | t3/night-speed | 03:50 |
+| mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | cheaper ground shader, then vertex size and an MSAA comparison | t3/night-speed | 03:50, then the 100 ms frame, 04:15 |
 | mcp:c81531e7-8499-4e2d-b520-db31b7df24cd | flat roofs, plain walls, houses (admin Trouble MERGED 03:03) | t3/night-roofs | 04:10 |
 | mcp:4bffd4fa-ebd2-4910-aec0-58ccac9f2c58 | idle: cars MERGED 03:04 | | |
 | 84b5ba21-8db0-4eb6-8eea-6827debdacfe | idle: v2 project is up at garam-chai-v2.vercel.app, script MERGED 03:04 | | |
@@ -56,3 +56,6 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - v2: redeploy with `sh studio/v2/deploy.sh` from the repo on graphics-studio (it ships the committed HEAD). Its database got a one-time copy of accounts and saves so usual logins work: tell the owner. Voice and talk under /v2 use the live functions and their free limits.
 - Missing file, there before tonight: models/cars/skins/f1.webp and f1_n.webp (the racer seen from far away).
 - 03:04 tick: week 85, session 71, 80% on AC. Two implementors (speed, roofs), both healthy; combined test b-w3 queueing for the Mac.
+- 03:20 /v2 IS LIVE on the main address: two project routes ("v2 preview", "v2 slash"), published version 7985c47e. Checked: live / still serves the same file as before, /v2 opens and plays in a hidden browser, no page errors, every browser key prefixed, only 404s are f1.webp and f1_n.webp. Remove with `vercel routes disable "v2 preview"` + `vercel routes publish`. v2 holds 6355f76+ (cars, Trouble).
+- Combined test (b-w3 = 6355f76). Loading, 3 runs each, interleaved: old 15.3 / 8.4 / 9.2 s, new 12.2 / 11.4 / 11.0 s: about 2 s slower, noisy. Driving, 4 passes: worst 36 / 32 / 51 / 100 ms, so one freeze came back (87 ms task, cause unknown) and one shadow shader compiles mid-drive. p95 19-27. Sent to night-speed.
+- c5 (6 views) in budget (max 4.15 M, 677 calls). `shops` and `drive` flagged flatter: empty street and different cabin/traffic, looked fine. A passer-by can stand right in the camera in `house`.
