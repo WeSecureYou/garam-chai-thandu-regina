@@ -220,11 +220,28 @@ function waitIdle() {
   });
 }
 
+// Loaded models carry hidden parts that inflate the bounding box, so frame by the pixels that were really drawn.
+function cropToCar(cv, d) {
+  const W = cv.width, H = cv.height;
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (d[(y * W + x) * 4 + 3] < 150) continue; // skips the soft shadow
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 - x0 < 8 || y1 - y0 < 8) return cv;
+  const m = Math.round((x1 - x0) * .05);
+  x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(W - 1, x1 + m); y1 = Math.min(H - 1, y1 + m);
+  const o = document.createElement('canvas');
+  o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+  o.getContext('2d').drawImage(cv, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+  return o;
+}
+
 async function renderOneVehicle(G, id, col) {
   const key = `${id}:${col}`;
   if (vehCache.has(key)) return vehCache.get(key);
   if (!G?.r || !VEHICLES[id]) return null;
-  const W = 420, H = 250;
+  const W = 960, H = 570; // drawn large, then cropped to the car
   let v = null, rt = null, scene = null;
   try {
     scene = new THREE.Scene();
@@ -336,7 +353,7 @@ async function renderOneVehicle(G, id, col) {
     }
     ctx.putImageData(img, 0, 0);
     shTex.dispose(); shMesh.geometry.dispose(); shMesh.material.dispose();
-    const url = cv.toDataURL('image/webp', 0.86);
+    const url = cropToCar(cv, img.data).toDataURL('image/webp', 0.86);
     vehCache.set(key, url);
     return url;
   } catch (e) {
@@ -689,6 +706,7 @@ export function appIconSpec(key, bank) {
 
 // Inline crisp SVG icons for UI chrome (zero emoji)
 export const UI_IC = {
+  house: '<svg viewBox="0 0 20 20" class="ui-ic" aria-hidden="true"><path d="M10 2.4l7.6 6.5a.9.9 0 0 1-.6 1.6h-.9v5.3a1.7 1.7 0 0 1-1.7 1.7h-2.6v-4.6H8.2v4.6H5.6a1.7 1.7 0 0 1-1.7-1.7v-5.3H3a.9.9 0 0 1-.6-1.6z" fill="currentColor"/></svg>',
   star: '<svg viewBox="0 0 16 16" class="ui-ic" aria-hidden="true"><path d="M8 1.2l2.1 4.2 4.6.7-3.3 3.2.8 4.6L8 11.7l-4.2 2.2.8-4.6L1.3 6.1l4.6-.7z" fill="currentColor"/></svg>',
   check: '<svg viewBox="0 0 16 16" class="ui-ic" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   checks: '<svg viewBox="0 0 20 14" class="ui-ic" aria-hidden="true"><path d="M1.5 7.2l3 3L11 3.5M7 7.2l3 3L17.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',

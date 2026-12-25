@@ -1553,6 +1553,94 @@ body.touch #phone .a-msgs.sub .wa-bk { margin-top: calc(38px + var(--st, 0px)); 
   body.touch #phone .wa-head { padding-left: max(18px, calc(var(--sl, 0px) + 18px)); }
 }
 
+/* ---------- Bottom bar: whatever scrolls under it melts into a blur, and every app has the same way home */
+#phone { --sbn: 0px; --navh: 46px; --clear: calc(var(--navh) + 30px + var(--sbn)); }
+body.touch #phone { --sbn: calc(var(--sb, 0px) * .7); }
+
+#phone .dock-blur, #phone .foot {
+  -webkit-backdrop-filter: blur(16px) saturate(1.25);
+  backdrop-filter: blur(16px) saturate(1.25);
+  -webkit-mask-image: linear-gradient(transparent, #000 34%);
+  mask-image: linear-gradient(transparent, #000 34%);
+  pointer-events: none;
+}
+#phone .dock-blur { position: absolute; inset: auto 0 0; height: calc(138px + var(--sbn)); z-index: 2; background: rgba(18, 15, 13, .34); }
+#phone .ph .foot { height: var(--clear); background: none; }
+#phone .ph:is(.in-home, .in-call) .foot { display: none; }
+
+#phone .nav {
+  position: absolute;
+  left: 0; right: 0;
+  bottom: calc(22px + var(--sbn));
+  z-index: 7;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+}
+#phone .nav button {
+  position: static;
+  height: var(--navh);
+  pointer-events: auto;
+  touch-action: manipulation;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 99px;
+  color: #16181c;
+  background: rgba(255, 255, 255, .9);
+  box-shadow: 0 8px 22px rgba(10, 14, 20, .26), 0 0 0 1px rgba(16, 20, 26, .08);
+  transition: transform var(--ph-dur-tap) var(--ph-ease);
+}
+#phone .nav button:active { transform: scale(.95); }
+#phone .nav .bar { padding: 0 22px 0 18px; font: 800 15.5px/1 var(--f); }
+#phone .nav .bar .ui-ic { width: 20px; height: 20px; }
+#phone .nav .bar i { display: none; }
+#phone .nav .nb { display: none; width: var(--navh); padding: 0; }
+#phone .nav .nb svg { width: 11px; height: 19px; margin-right: 3px; }
+#phone .ph.deep .nav .nb { display: flex; }
+#phone .ph:is(.in-garage, .in-compute, .in-radio, .in-crew, .in-bills, .in-dials, .in-ai) .nav button {
+  color: #fff;
+  background: rgba(46, 49, 55, .92);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .14);
+}
+/* Home screen and calls keep only the slim line */
+#phone .ph:is(.in-home, .in-call) .nav { bottom: calc(9px + var(--sbn)); }
+#phone .ph:is(.in-home, .in-call) .nav .nb { display: none; }
+#phone .ph:is(.in-home, .in-call) .nav .bar { background: none; box-shadow: none; color: #fff; height: 24px; padding: 0 30px; }
+#phone .ph:is(.in-home, .in-call) .nav .bar :is(svg, span) { display: none; }
+#phone .ph:is(.in-home, .in-call) .nav .bar i { display: block; }
+
+/* Room so the last thing in an app is never stuck under the button */
+#phone .ph .scr.app { padding-bottom: calc(var(--clear) + 10px); }
+#phone .ph .scr.app:is(.a-find, .a-ride, .a-msgs.sub), #phone .ph .scr.a-bank { padding-bottom: 0; }
+#phone .ph .scr.a-bank.sub:has(.score) { padding-bottom: calc(var(--clear) + 10px); }
+#phone .ph .scr.a-ai { padding-bottom: var(--clear); }
+#phone .ph .scr.a-bank:has(.bk-sheet) { display: flex; flex-direction: column; }
+#phone .ph .scr.a-bank:has(.bk-sheet) > * { flex: none; }
+#phone .ph .scr.a-bank .bk-sheet { flex: 1 0 auto; padding-bottom: calc(var(--clear) + 10px); }
+#phone .ub-sheet, #phone .sheet2 { padding-bottom: var(--clear); }
+#phone .ub-sheet { max-height: 68%; }
+#phone .wa .bot { padding-bottom: var(--clear); }
+
+#phone .lt-wx.cold { background: linear-gradient(150deg, #4a9ad2 0%, #1f5ca4 100%); color: #fff; box-shadow: 0 8px 20px rgba(18, 52, 92, .32); }
+#phone .lt-wx.cold.night { background: linear-gradient(150deg, #35518c 0%, #16233f 100%); }
+
+/* Cars are the picture, so let them fill it */
+.lt-car { overflow: hidden; }
+.lt-car-img { width: 172px; height: 88px; }
+#phone .gr-stage { height: 150px; margin: -8px 0 6px; }
+#phone .gr-stage img { width: auto; max-width: 100%; height: 150px; }
+#phone .app .cta + .cell { margin-top: 12px; }
+.ub-tier img { width: 66px; height: 38px; }
+
+@media (orientation: landscape) {
+  body.touch #phone { --navh: 40px; --clear: calc(var(--navh) + 20px + var(--sbn)); }
+  body.touch #phone .ph:not(.in-home, .in-call) .nav { bottom: calc(12px + var(--sbn)); }
+  body.touch #phone .dock-blur { display: none; }
+}
+
 /* ---------- Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   #phone, #phone .scr, #phone .scr.open-app, #phone .scr.back-home,

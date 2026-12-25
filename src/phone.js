@@ -54,10 +54,10 @@ export const SYS = {
 };
 
 const APPS = [
-  ['bank', 'Bank'], ['msgs', 'WhatsApp'], ['ride', 'Uber'], ['eats', 'DoorDash'],
+  ['bank', 'Bank'], ['ride', 'Uber'], ['eats', 'DoorDash'],
   ['garage', 'SGI'], ['showroom', 'Showroom'], ['tune', 'Tuning'], ['race', 'Races'],
   ['jobs', 'Indeed'], ['homes', 'Kijiji'], ['invest', 'Wealthsimple'], ['compute', 'NVIDIA'],
-  ['mapp', 'Maps'], ['radio', 'YT Music'], ['news', 'CBC News'], ['bills', 'Wallet'],
+  ['mapp', 'Maps'], ['news', 'CBC News'], ['bills', 'Wallet'],
   ['find', 'Find My'], ['street', 'Street'], ['air', 'Flights'], ['crew', 'Crew'],
   ['ai', 'બકાAI'], ['missions', 'Missions'], ['learn', 'Sask Poly'], ['multi', 'Game Center'],
   ['me', 'Health'], ['set', 'Settings'],
@@ -150,7 +150,7 @@ export class Phone {
     if (this.s.jail && mine) app = 'dials';
     else if (this.s.jail) return G.hud.note(X('ફોન કોન્સ્ટેબલે લઈ લીધો છે', 'The constable is holding your phone'), 'warn');
     this.app = app; this.arg = null; this._lastOrigin = null; this._animCls = '';
-    const s = G.hud.raw(`<div id="phone"><div class="ph"><div class="scr"></div><div class="foot"></div><div class="stat"><b></b><i class="cam-dot"></i>${bars}</div><button class="shut" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button><button class="bar" aria-label="Home"><i></i></button></div></div>`, () => { this.hang(true); G.play(); });
+    const s = G.hud.raw(`<div id="phone"><div class="ph"><div class="scr"></div><div class="foot"></div><div class="stat"><b></b><i class="cam-dot"></i>${bars}</div><button class="shut" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button><div class="nav"><button class="nb" data-a="back" aria-label="Back">${chev}</button><button class="bar" aria-label="Home"><i></i>${UI_IC.house}<span>${this.b(X('હોમ', 'Home'))}</span></button></div></div></div>`, () => { this.hang(true); G.play(); });
     this.el = s; this.held = 0; this.drag(s);
     s.onclick = e => {
       if (e.target === s) return this.close();
@@ -339,7 +339,7 @@ export class Phone {
             <canvas class="lt-map-cv"></canvas>
             <span class="lt-pill">${this.b(X('લોકો', 'Friends'))}</span>
           </button>
-          <button class="lt lt-wx${isNight ? ' night' : ''}" data-a="app:mapp" aria-label="Weather">
+          <button class="lt lt-wx${G.sky.temp <= 0 ? ' cold' : ''}${isNight ? ' night' : ''}" data-a="app:mapp" aria-label="Weather">
             <span class="lt-wx-top">${weatherGlyph(G.sky.kind, isNight)}<b>${tempStr}</b></span>
             <span class="lt-sub">${wxText}</span>
           </button>
@@ -369,6 +369,7 @@ export class Phone {
         </div>
         <div class="grid">${[...APPS, ...extraApps].map(icon).join('')}</div>
       </div>
+      <div class="dock-blur"></div>
       <div class="dock">${DOCK.map(icon).join('')}</div>`;
   }
 
@@ -400,8 +401,9 @@ export class Phone {
 
     const appCls = this.app ? `app a-${this.app}${this.arg !== null ? ' sub' : ''}` : 'homescr';
     el.className = `scr ${appCls}${anim ? ' ' + anim : ''}`;
-    ph.className = 'ph ' + (this.app ? 'in-' + this.app : 'in-home');
+    ph.className = 'ph ' + (this.app ? 'in-' + this.app : 'in-home') + (this.app && this.arg !== null ? ' deep' : '');
 
+    ph.querySelector('.nav span').innerHTML = this.b(X('હોમ', 'Home'));
     if (!this.app) {
       el.innerHTML = this.homeHtml(tm, bd);
       if (this.keep) el.querySelector('.pg').scrollTop = pg;
@@ -437,15 +439,12 @@ export class Phone {
   edges() {
     const ph = this.el?.querySelector('.ph'), el = ph?.querySelector('.scr');
     if (!el) return;
-    const st = ph.querySelector('.stat'), foot = ph.querySelector('.foot');
+    const st = ph.querySelector('.stat');
     const app = el.classList.contains('app') && !el.classList.contains('a-find') && !el.classList.contains('a-ride');
     const up = app && el.scrollTop > 8;
-    st.style.background = st.style.color = foot.style.background = '';
+    st.style.background = st.style.color = '';
     if (!app) return;
     const bg = q => getComputedStyle(q).backgroundColor, base = bg(el);
-    if (el.scrollHeight > el.clientHeight + 1 && !el.classList.contains('a-msgs')) {
-      foot.style.background = `linear-gradient(transparent calc(100% - 26px),${base} calc(100% - 26px))`;
-    }
     if (up) {
       const hb = el.querySelector('.brandbar,.wa .top,.wa-head,.bk-hero');
       const c = hb && !/, 0\)$/.test(bg(hb)) ? bg(hb) : base;

@@ -210,6 +210,22 @@ try {
   await page.waitForTimeout(500);
   await snap('app-garage-crop', true);
 
+  // 6b. EVERY OTHER APP: opens, has a visible Home button, and Home really goes home
+  for (const app of ['calls', 'face', 'showroom', 'tune', 'race', 'jobs', 'homes', 'invest', 'compute', 'mapp', 'radio', 'news', 'bills', 'find', 'street', 'air', 'crew', 'ai', 'missions', 'learn', 'multi', 'me', 'set', 'eats', 'garage', 'bank', 'ride', 'msgs']) {
+    await openPhone(null, null);
+    await page.evaluate(a => G.phone.do('app', [a]), app);
+    await page.waitForTimeout(700);
+    if (!await page.evaluate(() => !!document.querySelector('#phone .ph:not(.in-home)'))) { console.log('nav', app, 'opens its own screen'); continue; }
+    const seen = await page.evaluate(() => {
+      const b = document.querySelector('#phone .nav .bar'); if (!b) return 'none';
+      const r = b.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return b.contains(t) && r.width > 80 ? 'ok' : 'covered';
+    });
+    if (process.env.APPS) await snap('x-' + app, true);
+    const got = seen === 'ok' ? await page.click('#phone .nav .bar', { timeout: 3000 }).then(() => page.evaluate(() => !!document.querySelector('#phone .ph.in-home') ? 'home' : 'not home')) : '-';
+    console.log('nav', app, seen, got);
+  }
+
   // 7. GUJARATI (home + bank)
   await page.evaluate(() => { G.set.lang = 'gu'; G.hud.setLang?.('gu'); G.hud.money?.(); });
   await openPhone(null);
