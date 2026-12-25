@@ -7,7 +7,7 @@ Baseline to beat: shots/studio/c2 (commit 3bfaaad).
 | Thread | Task | Branch | Deadline |
 |---|---|---|---|
 | mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | cheaper ground shader, then vertex size and an MSAA comparison | t3/night-speed | 03:50, then the 100 ms frame, 04:15 |
-| mcp:c81531e7-8499-4e2d-b520-db31b7df24cd | flat roofs, plain walls, houses (admin Trouble MERGED 03:03) | t3/night-roofs | 04:10 |
+| mcp:c81531e7-8499-4e2d-b520-db31b7df24cd | idle: roofs and blank walls MERGED 03:38. Next after 05:10: houses, shed walls above the brick foot | | |
 | mcp:4bffd4fa-ebd2-4910-aec0-58ccac9f2c58 | idle: cars MERGED 03:04 | | |
 | 84b5ba21-8db0-4eb6-8eea-6827debdacfe | idle: v2 project is up at garam-chai-v2.vercel.app, script MERGED 03:04 | | |
 
@@ -60,3 +60,4 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - Combined test (b-w3 = 6355f76). Loading, 3 runs each, interleaved: old 15.3 / 8.4 / 9.2 s, new 12.2 / 11.4 / 11.0 s: about 2 s slower, noisy. Driving, 4 passes: worst 36 / 32 / 51 / 100 ms, so one freeze came back (87 ms task, cause unknown) and one shadow shader compiles mid-drive. p95 19-27. Sent to night-speed.
 - c5 (6 views) in budget (max 4.15 M, 677 calls). `shops` and `drive` flagged flatter: empty street and different cabin/traffic, looked fine. A passer-by can stand right in the camera in `house`.
 - 03:22 tick: week 86, session 79 (+8 in 19 min), 80% on AC. Speed and roofs both healthy (roofs first commit 32b467f). At this pace the session hits 90% near 03:50: finish these two, launch nothing more before the 05:10 reset.
+- 03:38 merged roofs + blank walls: modest win (aerial roofs no longer blank slabs; shed got vents, brick foot, drift). aerial 776-888 calls over 60 frames. Left: roofs still pale from high up, shed wall flat above the foot, big mall roofs bare, houses not started (after the 05:10 reset).
