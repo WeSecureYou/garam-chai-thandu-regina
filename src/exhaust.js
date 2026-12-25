@@ -113,19 +113,32 @@ export class Exhaust {
     if (!this.ind) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise(c); s.loop = true; f.type = 'bandpass'; f.Q.value = 1.3; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(this.pan); s.start(); this.ind = { s, f, g }; }
     this.ind.f.frequency.setTargetAtTime(580 + this.rpm * 2600, now, .08);
     this.ind.g.gain.setTargetAtTime(.02 * t * this.rpm * sp.gain * (.7 + st * .35), now, .08);
-    // Lift-off: now and then a backfire. A stock car hardly ever does it, a tuned exhaust gives a short burst, never a machine gun.
-    const lift = was > .5 && q.throttle < .15 && q.rpm > .52, lv = m.own ? Math.round(st) : 0;
+    // Lift-off: unburnt fuel burning in the pipes. A soft, uneven burble that dies away with the revs, and on top of it one or a
+    // few full bangs. A standard car only gurgles a little; every stage of exhaust makes it longer, deeper and richer.
+    const lift = was > .45 && q.throttle < .15 && q.rpm > .4, lv = m.own ? Math.round(st) : Math.min(1, Math.round(st)), bl = clamp(m.burble ?? lv, 0, 3);
+    if (q.throttle > .3) this.ovr = 0;
     if (lift && now > (this.popT || 0)) {
-      this.popT = now + [6, 4.5, 3.6, 3][lv];
-      if (this.poppy() && Math.random() < [.22, .45, .65, .85][lv]) { this.popN = 1 + Math.floor(Math.random() * [1, 2, 3, 4][lv]); this.nextPop = now + .1 + Math.random() * .16; }
+      this.popT = now + [2.6, 2, 1.7, 1.5][lv];
+      if (this.poppy() && sp.gain > .05 && (m.own || sp.gain > .2)) {
+        const hot = clamp((q.rpm - .3) / .6, 0, 1); this.ovr = this.ovr0 = [.45, .9, 1.4, 1.9][bl] * (.45 + .75 * hot) * (.8 + Math.random() * .4); this.nextB = now + .07 + Math.random() * .05;
+        if (Math.random() < [.16, .5, .75, .92][bl] * (.5 + .5 * hot)) { this.popN = 1 + Math.floor(Math.random() * [1, 1.8, 2.6, 3.6][bl]); this.nextPop = now + .1 + Math.random() * .22; }
+      }
       if (m.turbo > 0) this.flutter(m.turbo * sp.gain, now);
     }
+    if (this.ovr > 0) {
+      this.ovr -= dt; const left = clamp(this.ovr / this.ovr0, 0, 1);
+      for (let k = 0; k < 4 && now + .03 > this.nextB && this.ovr > 0; k++) {
+        this.grain(Math.max(now, this.nextB), (.35 + Math.random() * Math.random() * .75) * (.35 + .65 * left) * [.42, .7, .88, 1][bl], sp.gain);
+        // uneven, like cylinders that catch or miss: quick pairs and threes, then a breath
+        this.nextB = Math.max(now, this.nextB) + (Math.random() < .62 ? .026 + Math.random() * .034 : .07 + Math.random() * .13) * (1.25 - .3 * this.rpm);
+      }
+    }
     if (this.popN > 0 && now > (this.nextPop || 0)) {
-      this.popN--; this.nextPop = now + .1 + Math.random() * .24;
-      this.firePop(clamp((.3 + Math.random() * .6) * (.6 + lv * .2), .2, 1.1), sp.gain, now);
+      this.popN--; this.nextPop = now + (Math.random() < .35 ? .085 + Math.random() * .05 : .2 + Math.random() * .36);
+      this.firePop(clamp((.45 + Math.random() * .6) * (.42 + bl * .22), .2, 1.1), sp.gain, now);
     }
     // Bouncing off the limiter: a single crack at times, tuned exhausts only
-    if (q.cut && lv > 1 && q.rpm > .9 && now > (this.limPop || 0)) { this.limPop = now + .45 + Math.random() * .8; this.firePop(.35 + Math.random() * .45, sp.gain, now); }
+    if (q.cut && lv > 1 && q.rpm > .9 && now > (this.limPop || 0)) { this.limPop = now + .3 + Math.random() * .7; this.firePop(.4 + Math.random() * .5, sp.gain, now); for (let i = 0; i < 3; i++) this.grain(now + .04 + i * .045 * (.7 + Math.random() * .6), .4 + Math.random() * .4, sp.gain); }
     // Turbo spool whistle
     if (m.turbo > 0 && !this.wh) {
       const o = this.wh = c.createOscillator(); this.whg = c.createGain(); this.whg.gain.value = 0;
@@ -170,15 +183,35 @@ export class Exhaust {
   firePop(power, sg, now = this.A.ctx.currentTime) {
     if (!this.buf || sg < .008) return; if (!popBuf) return loadPops(this.A.ctx);
     const c = this.A.ctx, n = POPS.length; let i = clamp(Math.floor((power / 1.1 * .75 + Math.random() * .25) * n), 0, n - 1); if (i === this.lastPop) i = i ? i - 1 : 1; this.lastPop = i;
-    const [at, len] = POPS[i], s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), rate = .84 + Math.random() * .24;
-    s.buffer = popBuf; s.playbackRate.value = rate; f.type = 'lowpass'; f.frequency.value = (2600 + 5200 * power) * (.45 + .55 * Math.min(1, sg)); g.gain.value = clamp(.2 + power * .34, .1, .6) * Math.min(1.15, this.m.loud) * sg;
-    s.connect(f); f.connect(g); g.connect(this.pan); s.start(now, at, len); s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
+    const [at, len] = POPS[i], s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), rate = .74 + Math.random() * .2, loud = Math.min(1.2, .75 + this.m.loud * .16) * sg, bus = this.popBus();
+    s.buffer = popBuf; s.playbackRate.value = rate; f.type = 'lowpass'; f.frequency.value = (2200 + 4600 * power) * (.45 + .55 * Math.min(1, sg)); g.gain.value = clamp(.34 + power * .5, .2, .9) * loud;
+    s.connect(f); f.connect(g); g.connect(bus); s.start(now, at, len); s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
+    // the push of air you feel in the chest: a short falling low note under the crack
+    const o = c.createOscillator(), h = c.createGain(), v = (.16 + .34 * power) * loud, d = .1 + .09 * power; o.type = 'sine'; o.frequency.setValueAtTime(128 + 40 * Math.random(), now); o.frequency.exponentialRampToValueAtTime(44, now + d);
+    h.gain.setValueAtTime(.0001, now); h.gain.exponentialRampToValueAtTime(Math.max(.0002, v), now + .006); h.gain.exponentialRampToValueAtTime(.0002, now + d + .05); o.connect(h); h.connect(bus); o.start(now); o.stop(now + d + .07); o.onended = () => { o.disconnect(); h.disconnect(); };
     this.onPop?.(power);
+  }
+  // One soft burble: the body of a recorded bang, slowed down, cut short and without its sharp edge.
+  grain(at, v, sg) {
+    if (!popBuf) return loadPops(this.A.ctx); if (!this.buf || sg < .03) return;
+    const c = this.A.ctx, [p, len] = POPS[Math.floor(Math.random() * POPS.length * .7)], s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), d = .05 + Math.random() * .05 + v * .03, a = v * .42 * Math.min(1.2, .75 + this.m.loud * .16) * sg;
+    s.buffer = popBuf; s.playbackRate.value = .5 + Math.random() * .3; f.type = 'lowpass'; f.Q.value = .8; f.frequency.value = 520 + 1500 * v * Math.min(1, sg + .3);
+    g.gain.setValueAtTime(.0001, at); g.gain.linearRampToValueAtTime(a, at + .004); g.gain.setTargetAtTime(0, at + .012, d * .42);
+    s.connect(f); f.connect(g); g.connect(this.popBus()); s.start(at, p, Math.min(len, d * 2)); s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
+    if (v > .8 && (this.m.stage || 0) > 1.5 && Math.random() < .3) this.onPop?.(.3);
+  }
+  // Every bang goes through the same pipe: a warm low end, no harsh top, gentle saturation so it is loud without clipping,
+  // and one short answer from the houses across the street.
+  popBus() {
+    if (this.pb) return this.pb[0]; const c = this.A.ctx, bq = (t, f, g, q) => { const b = c.createBiquadFilter(); b.type = t; b.frequency.value = f; b.gain.value = g; if (q) b.Q.value = q; return b; };
+    const a = c.createGain(), lo = bq('peaking', 118, 5, .8), md = bq('peaking', 420, 2.2, .9), hi = bq('highshelf', 4200, -6), sh = c.createWaveShaper(), cp = c.createDynamicsCompressor(), out = c.createGain(), dl = c.createDelay(.3), dq = bq('lowpass', 1300, 0), dg = c.createGain();
+    sh.oversample = '2x'; sh.curve = satCurve(.35); cp.threshold.value = -9; cp.ratio.value = 5; cp.attack.value = .0012; cp.release.value = .09; out.gain.value = .78; dl.delayTime.value = .088; dg.gain.value = .2;
+    a.connect(lo); lo.connect(md); md.connect(hi); hi.connect(sh); sh.connect(cp); cp.connect(out); out.connect(this.pan); cp.connect(dl); dl.connect(dq); dq.connect(dg); dg.connect(this.pan); this.pb = [a, lo, md, hi, sh, cp, out, dl, dq, dg]; return a;
   }
   // a gear change at full throttle: only a tuned exhaust answers, and not every time
   crack(power = 1) {
-    if (!this.buf) return; const now = this.A.ctx.currentTime, lv = Math.round(this.m.stage || 0); if (!lv || now < (this.crT || 0) || Math.random() > [0, .2, .35, .5][lv]) return;
-    this.crT = now + 2.2; this.firePop(clamp(power * (.3 + lv * .16) * (.8 + Math.random() * .4), .2, .9), this.A._spatial(this.p.x, this.p.z).gain, now);
+    if (!this.buf) return; const now = this.A.ctx.currentTime, lv = Math.round(this.m.stage || 0); if (!lv || now < (this.crT || 0) || Math.random() > [0, .35, .55, .7][lv]) return;
+    this.crT = now + 1.5; for (let i = 0; i < lv; i++) this.grain(now + .05 + i * (.035 + Math.random() * .03), .4 + Math.random() * .4, this.A._spatial(this.p.x, this.p.z).gain); this.firePop(clamp(power * (.3 + lv * .16) * (.8 + Math.random() * .4), .2, .9), this.A._spatial(this.p.x, this.p.z).gain, now);
   }
   puffAt(at, v, f, d, type, Q) {
     const c = this.A.ctx, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain();
@@ -199,7 +232,7 @@ export class Exhaust {
       try { this.ind?.s.stop(); } catch { /* stopped */ }
       for (const n of Object.values(this.ind || {})) n.disconnect();
       try { this.wh?.stop(); } catch { /* stopped */ }
-      for (const n of [this.wh, this.whg, this.low, this.mid, this.sat, this.tone, this.lim, this.out, this.pan]) n?.disconnect();
+      for (const n of [...(this.pb || []), this.wh, this.whg, this.low, this.mid, this.sat, this.tone, this.lim, this.out, this.pan]) n?.disconnect();
     }, 360);
   }
 }

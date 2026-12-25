@@ -39,7 +39,17 @@ float cbN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(
 { float far = clamp(1.6 - length(vViewPosition) * 1.1, 0., 1.); if (far > 0.) { float h = cbN(vCab * 620.) + .5 * cbN(vCab * 1500.); vec3 px = dFdx(vViewPosition), py = dFdy(vViewPosition), r1 = cross(py, normal), r2 = cross(normal, px); float dt = dot(px, r1); vec3 gr = sign(dt) * (dFdx(h) * r1 + dFdy(h) * r2); normal = normalize(abs(dt) * normal - gr * .00022 * far); } }`);
   }; m.customProgramCacheKey = () => 'cab-grain'; return m;
 };
-let M = null; const mats = () => M ||= { soft: grain(plain(.7, 0, 1.1, { color: new THREE.Color(1.75, 1.75, 1.75) })), gloss: plain(.2, .1, 1.1, { color: new THREE.Color(1.4, 1.4, 1.4) }), metal: plain(.28, .9, 1.3) };
+// The glow of the ambient strips on the leather and plastic around them. Real lights would do the same, but every new light in
+// the scene makes the graphics card rebuild all of the game's shaders, and the picture stands still for a second or two.
+export const AMB = { uAP: { value: [new THREE.Vector3(0, -9, 0), new THREE.Vector3(0, -9, 0)] }, uAC: { value: [new THREE.Color(0), new THREE.Color(0)] } };
+const lit = m => {
+  const was = m.onBeforeCompile, key = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : ''; m.onBeforeCompile = (s, r) => {
+    was?.call(m, s, r); s.uniforms.uAP = AMB.uAP; s.uniforms.uAC = AMB.uAC;
+    s.fragmentShader = 'uniform vec3 uAP[2], uAC[2];\n' + s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+for (int i = 0; i < 2; i++) { vec3 L = uAP[i] + vViewPosition; float d = length(L), k = d / 1.9; k *= k; k = clamp(1. - k * k, 0., 1.); reflectedLight.directDiffuse += uAC[i] * (k * k / max(pow(d, 1.6), .02)) * (.25 + .75 * max(dot(normal, L / d), 0.)) * diffuseColor.rgb * RECIPROCAL_PI; }`);
+  }; m.customProgramCacheKey = () => key + '-amb'; return m;
+};
+let M = null; const mats = () => M ||= { soft: lit(grain(plain(.7, 0, 1.1, { color: new THREE.Color(1.75, 1.75, 1.75) }))), gloss: lit(plain(.2, .1, 1.1, { color: new THREE.Color(1.4, 1.4, 1.4) })), metal: lit(plain(.28, .9, 1.3)) };
 const made = new Map(); // picture materials, one set per cabin and leather colour
 function dress(name, m, grey) {
   const k = name + m.name + (grey ?? ''); let q = made.get(k); if (q) return q;
@@ -47,7 +57,7 @@ function dress(name, m, grey) {
   if (m.name.startsWith('emi')) { q.emissive = new THREE.Color('#fff'); q.emissiveMap = q.map; q.emissiveIntensity = .55; }
   if (grey !== undefined) { q.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
 { float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), sat = (mx - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))) / (mx + .001); float l = dot(diffuseColor.rgb, vec3(.3, .59, .11)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(l * .32), smoothstep(.25, .5, sat) * ${(1 - grey).toFixed(2)}); }`); }; q.customProgramCacheKey = () => 'cab-grey' + grey; }
-  made.set(k, q); return q;
+  lit(q); made.set(k, q); return q;
 }
 
 // after dark the dials and street lamps keep the cabin readable instead of black
