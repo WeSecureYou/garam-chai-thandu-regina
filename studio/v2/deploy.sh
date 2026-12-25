@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 ID=prj_uDHR0Cwj75NXDT0QW8V7u7KQ9vxN ORG=team_IgCwQppPS7wh2K1dezDLz454 NAME=garam-chai-v2
 OUT=$(mktemp -d "${TMPDIR:-/tmp}/garam-v2.XXXXXX")
-git archive HEAD api public src index.html package.json package-lock.json vite.config.js vercel.json .vercelignore | tar -x -C "$OUT"
+git archive HEAD api public src tools/facades.mjs index.html package.json package-lock.json vite.config.js vercel.json .vercelignore | tar -x -C "$OUT"
 node studio/v2/prepare.mjs "$OUT"
 mkdir "$OUT/.vercel"
 printf '{"projectId":"%s","orgId":"%s","projectName":"%s"}' "$ID" "$ORG" "$NAME" > "$OUT/.vercel/project.json"
