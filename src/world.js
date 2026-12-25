@@ -11,7 +11,7 @@ import { Lod, cellFor } from './blocklod.js';
 import { Feed } from './feed.js';
 import helperUrl from './blockwork.js?worker&url';
 import { SCAN_GLSL, scanUniforms } from './scans.js';
-import { addIcicleRow, addWindowRelief, addFireEscape, addDownpipe, addRoofClutter, addHouseDetails, addEntranceRecess, addWallDetails, addSkylinePlant, addOfficeFrame, inKit } from './facade.js';
+import { addIcicleRow, addWindowRelief, addFireEscape, addDownpipe, addRoofClutter, addHouseDetails, addEntranceRecess, addWallDetails, addSkylinePlant, roofDeck, dressWall, capColour, addOfficeFrame, inKit } from './facade.js';
 import { facadeKit, kitDrop, kitUpdate } from './facadekit.js';
 export const TILE = 250;
 export const hash = (x, z, k = 0) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
@@ -1404,7 +1404,13 @@ function block(g, b, r, r2, name, meta) {
     else if (k === 2 && H < 6 && front && le > 5) { g.wall(...a, 0, H, col, L.brick, cw, 40, 0, 0, .05); g.wall(a[0] + (a[2] - a[0]) * .06 + nx * .06, a[1] + (a[3] - a[1]) * .06 + nz * .06, a[2] - (a[2] - a[0]) * .06 + nx * .06, a[3] - (a[3] - a[1]) * .06 + nz * .06, 0, Math.min(3.1, H - .9), WHITE, L.shop, 3.4, 3.3, i, ov, 1); }
     else if (k === 2 && H < 6) { g.wall(...a, 0, H, col, r2 < .5 ? L.plain : L.metal, cw, fh); if (meta && le > 6) { const ry = Math.atan2(nx, nz), tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le, at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d], bn = Math.min(6, Math.max(1, Math.floor(le / 8))); for (let q = 0; q <= bn; q++) { const p2 = at(.35 + (le - .7) * q / bn, .09); g.box(p2[0], p2[1], .34, .2, 0, H - .1, ry, col.map(v => v * .76), L.plain); } const pm = at(le * .5, .05); g.box(pm[0], pm[1], le, .12, 0, Math.min(.55, H * .18), ry, lin('#4c5258'), L.plain); if (le > 8 && H > 3.2) { const ds = le * (.25 + r2 * .45), pd = at(ds, .06); g.box(pd[0], pd[1], 1.25, .12, 0, 2.28, ry, DARK, L.plain); g.box(pd[0], pd[1], .96, .15, .02, 2.15, ry, lin('#3d4349'), L.plain); const pc = at(ds, .46); g.box(pc[0], pc[1], 1.65, .92, 2.38, 2.52, ry, DARK, L.plain, SNOW, L.snow); const pe = at(ds + 1.35, .12); g.box(pe[0], pe[1], .54, .22, 1.15, 1.85, ry, lin('#8c949c'), L.plain, SNOW, L.snow); const pv = at(le * .78, .08); g.box(pv[0], pv[1], 1.3, .16, H - 1.9, H - 1.2, ry, lin('#363c42'), L.metal, SNOW, L.snow); } } }
     else g.wall(...a, 0, H, col, ley, cw, fh, i * 3, ov);
-    if (le > 1) { g.box((a[0] + a[2]) / 2, (a[1] + a[3]) / 2, le + .26, .42, H - .04, H + .22, Math.atan2(nx, nz), k === 6 ? STONE : DARK, L.plain, SNOW, L.snow);
+    if (!LEAN && !LITE && (k === 5 || (k === 2 && H < 6)) && le > 1) {
+      // where this wall's own doors already are, so the snow bank leaves them clear
+      const nd = k === 5 ? Math.min(5, Math.floor(le / 12)) : 0, doors = Array.from({ length: nd }, (_, q) => [le * (q + .5) / nd, 2.3]);
+      if (k === 2 && meta && le > 8 && H > 3.2 && !(front && le > 5)) doors.push([le * (.25 + r2 * .45), 1.1]);
+      dressWall(g, b, a, le, nx, nz, { H, col, r, r2, i, front: i === b.f, hashFn: hash, doors });
+    }
+    if (le > 1) { g.box((a[0] + a[2]) / 2, (a[1] + a[3]) / 2, le + .26, .42, H - .04, H + .22, Math.atan2(nx, nz), k === 6 ? STONE : LEAN || LITE ? DARK : capColour(r2), L.plain, LEAN || LITE ? SNOW : capColour(r2), LEAN || LITE ? L.snow : L.plain);
       if (le > 5) {
         trims(g, a, le, nx, nz, { k, H, sh, front: i === b.f, col, r, r2, ley, i });
         if ((k === 3 || k === 4 || k === 6) && i === b.f && (meta || H > 26)) addEntranceRecess(g, a, le, nx, nz, { k, H, front: true, col, sh, r });
@@ -1438,8 +1444,8 @@ function block(g, b, r, r2, name, meta) {
       }
     }
   }
-  g.flat(p, H - par, SNOW, L.snow);
   const o = obb(p);
+  if (LEAN || LITE) g.flat(p, H - par, SNOW, L.snow); else roofDeck(g, b, o, par, r, r2, hash, pip, !!meta);
   if (meta && o) addRoofClutter(g, b, o, par, r, r2, hash, pip, meta.plumes);
   else if (!meta && o && H > 24 && !/Sasktel|Legislative/.test(name)) { addSkylinePlant(g, b, o, par, r, r2, pip); if (!LEAN && !LITE) addRoofClutter(g, b, o, par, r, r2, hash, pip, null); }
 }

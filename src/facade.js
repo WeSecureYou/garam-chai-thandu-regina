@@ -494,3 +494,174 @@ export function addHouseDetails(g, { x0, z0, dx, dz, le, nx, nz, ry, y, r, r2, d
 
 // Keep unused reference check happy while exporting clean helpers
 export { SNOW, SNOW_DIRT, TRIM, DARK, STONE, RAIL, BRICK_C };
+
+// ----- flat roofs as they look in a Regina winter. The prairie wind scours some strips down to membrane or gravel and
+// banks the snow behind parapets and equipment. All plain geometry in the facade material: no new draws or shaders.
+const WIND = [.8, .6];
+const MEMBRANE = lin('#55575d'), GRAVEL = lin('#8a7f6f'), TAR = lin('#383b40'), THIN = lin('#b4bac2'), DRIFT = lin('#fbfdff'), GALV = lin('#9aa1a6'), GLASS = lin('#27333d'), CAPS = ['#4d5156', '#8e959b', '#6b5d4e', '#c9c2b2', '#343a40'].map(lin);
+export const capColour = (r2, i) => CAPS[Math.floor(r2 * 97) % CAPS.length];
+
+function seeded(hashFn, b) { let n = 0; const s = hashFn(b.x, b.z, 131); return () => { const v = Math.sin((s + ++n * .7371) * 917.13) * 43758.5453; return v - Math.floor(v); }; }
+// an up-facing patch: points [x, y, z] and triangles between them, sharing corners so it costs few vertices
+function skin(g, pts, faces, col, l) {
+  const N = pts.map(() => [0, .001, 0]), F = [];
+  for (const [i, j, k] of faces) {
+    const A = pts[i], B = pts[j], C = pts[k], ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const up = ny < 0 ? -1 : 1; if (Math.hypot(nx, ny, nz) < 1e-5) continue;
+    F.push(up > 0 ? [i, j, k] : [i, k, j]);
+    for (const q of [i, j, k]) { N[q][0] += nx * up; N[q][1] += ny * up; N[q][2] += nz * up; }
+  }
+  const id = pts.map((p, i) => { const [x, y, z] = N[i], q = Math.hypot(x, y, z) || 1; return g.v(p[0], p[1], p[2], x / q, y / q, z / q, col, p[0] / 4, p[2] / 4, l); });
+  for (const [i, j, k] of F) g.i.push(id[i], id[j], id[k]);
+}
+// a strip between two rows of points
+const band = (g, u, v, col, l) => { const n = u.length, faces = []; for (let k = 0; k < n - 1; k++) faces.push([k, k + 1, n + k + 1], [k, n + k + 1, n + k]); skin(g, u.concat(v), faces, col, l); };
+
+export function roofDeck(g, b, o, par, r, r2, hashFn, pipFn, near) {
+  const p = b.p, n = p.length / 2, y = b.h - par, R = seeded(hashFn, b);
+  // what kind of roof: deep snow, windswept gravel, seamed membrane, or old and patchy
+  const kind = Math.floor(hashFn(b.z, b.x, 137) * 4), tone = [1, .78, .66, .88][kind] * (.93 + R() * .1);
+  const snow = [SNOW[0] * tone, SNOW[1] * tone, SNOW[2] * tone * (kind === 3 ? .95 : 1.01)];
+  const bare = kind === 1 || kind === 3 ? GRAVEL : MEMBRANE, bareL = bare === GRAVEL ? L.slab : L.plain, scour = [.55, 1.25, 1, .9][kind];
+  // a swept roof is bare gravel with snow lying on it in patches, the others are snow with bare places
+  const swept = kind === 1 && o && o.A > 120 && R() < .7;
+  g.flat(p, y, swept ? GRAVEL : snow, swept ? L.slab : L.snow);
+  if (!o || o.A < 40) return;
+  const W = o.a1 - o.a0, D = o.b1 - o.b0, toXZ = (a, c) => [a * o.ux - c * o.uz, a * o.uz + c * o.ux];
+  const inside = (x, z) => pipFn(x, z, p);
+  // a ragged patch stretched along the wind, pulled in where it would pass the roof edge
+  const blob = (cx, cz, rad, col, l, h, stretch = 1.5, sides = 7) => {
+    const ring = [];
+    for (let i = 0; i < sides; i++) {
+      const t = i / sides * 6.28319, q = rad * (.55 + R() * .8), al = Math.cos(t) * q * stretch, ac = Math.sin(t) * q;
+      let x = cx + WIND[0] * al - WIND[1] * ac, z = cz + WIND[1] * al + WIND[0] * ac;
+      for (let k = 0; k < 4 && !inside(x, z); k++) { x = (x + cx) / 2; z = (z + cz) / 2; }
+      ring.push([x, y + h, z]);
+    }
+    skin(g, [[cx, y + h, cz], ...ring], ring.map((_, i) => [0, 1 + i, 1 + (i + 1) % sides]), col, l);
+  };
+  const patch = (x, z, rad, stretch) => { if (swept) { blob(x, z, rad * 1.9, snow, L.snow, .035, stretch); return; } blob(x, z, rad * 1.35, THIN, L.snow, .03, stretch); blob(x, z, rad, bare, bareL, .06, stretch); };
+  // a random point well inside the roof
+  const spot = (m = .12) => { for (let k = 0; k < 6; k++) { const q = toXZ(o.a0 + W * (m + R() * (1 - 2 * m)), o.b0 + D * (m + R() * (1 - 2 * m))); if (inside(q[0], q[1])) return q; } return null; };
+
+  // the parapet: its inside face, then drifts on the sheltered side and a scoured strip on the other, and lumpy snow on the cap
+  const small = Math.min(W, D);
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, ax = p[i * 2], az = p[i * 2 + 1], bx = p[j * 2], bz = p[j * 2 + 1], le = Math.hypot(bx - ax, bz - az);
+    if (le < 2) continue;
+    const tx = (bx - ax) / le, tz = (bz - az) / le, nx = tz, nz = -tx, at = (s, d, h) => [ax + tx * s - nx * d, y + h, az + tz * s - nz * d];
+    const A = at(0, .2, 0), B = at(le, .2, 0);
+    g.wall(B[0], B[2], A[0], A[2], y, b.h, CONC_IN, L.slab, 3, 3);
+    if (le < 3.5 || small < 5) continue;
+    const lee = nx * WIND[0] + nz * WIND[1], m = Math.min(8, Math.max(2, Math.round(le / 4.5))), step = (le - .4) / m;
+    const rows = [];
+    for (let k = 0; k <= m; k++) {
+      const s = .2 + step * k;
+      if (lee < .2) { const w = Math.min(small * .3, .6 + R() * R() * 2.8 * (.5 - lee * .6)), h = Math.min(par - .02, .16 + R() * .34); rows.push([at(s, .2, h), at(s, .2 + w * .45, h * .42 + .03), at(s, .2 + w, .012)]); }
+      else { const w = Math.min(small * .34, Math.max(0, R() * 5 - .8) * scour); rows.push([at(s, .2, .065), at(s, .2 + w, .065), at(s, .2 + w + (w ? .25 + R() * .7 : 0), .035)]); }
+    }
+    const col3 = q => rows.map(v => v[q]);
+    band(g, col3(0), col3(1), lee < .2 ? DRIFT : bare, lee < .2 ? L.snow : bareL); band(g, col3(1), col3(2), lee < .2 ? snow : THIN, L.snow);
+    for (let s = R() * 1.2; s < le - .4;) {
+      const len = Math.min(le - s, .6 + R() * 2.6), h = .06 + R() * .12, c = (q, d, hh) => at(s + len * q, d, par + .22 + hh);
+      band(g, [c(0, -.2, 0), c(.5, -.22, 0), c(1, -.2, 0)], [c(.08, 0, h * .7), c(.5, 0, h), c(.92, 0, h * .6)], DRIFT, L.snow);
+      band(g, [c(.08, 0, h * .7), c(.5, 0, h), c(.92, 0, h * .6)], [c(0, .2, 0), c(.5, .22, 0), c(1, .2, 0)], DRIFT, L.snow);
+      s += len + (R() < .6 ? 1 + R() * 3 : 0);
+    }
+  }
+
+  // open patches and, on membrane roofs, the welded seams showing through thin snow
+  const nPatch = Math.min(9, Math.round(o.A / 170 * (swept ? 1.6 : scour)));
+  for (let q = 0; q < nPatch; q++) { const s = spot(.16); if (s) patch(s[0], s[1], Math.min(small * .16, .8 + R() * R() * 3.6), 1.2 + R() * 1.4); }
+  if (kind === 2 || (kind === 1 && R() < .5)) {
+    const step = Math.max(3.6 + R() * 3, W / 16), long = D;
+    for (let a = o.a0 + step * (.4 + R() * .5); a < o.a1 - 1; a += step) for (let c = o.b0 + .4; c < o.b0 + long - 1; c += 2.6) {
+      if (R() < .3) continue;
+      const P = [[a, c], [a + .22, c], [a + .22, c + 2.4], [a, c + 2.4]].map(([u, v]) => toXZ(u, v));
+      if (!P.every(q => inside(q[0], q[1]))) continue;
+      skin(g, P.map(q => [q[0], y + .075, q[1]]), [[0, 1, 2], [0, 2, 3]], TAR, L.plain);
+    }
+  }
+  // long low drifts the wind has shaped, each with a soft crest that catches the sun on one side
+  const nRidge = Math.min(8, Math.round(o.A / 180 * (kind === 0 || swept ? 1.3 : .6)));
+  for (let q = 0; q < nRidge; q++) {
+    const s = spot(.14); if (!s) continue;
+    const len = Math.min(small * .22, 1 + R() * 2.8), wid = len * (.22 + R() * .2), h = .09 + R() * .2;
+    const at = (al, ac, hh) => [s[0] + WIND[0] * al - WIND[1] * ac, y + hh, s[1] + WIND[1] * al + WIND[0] * ac];
+    const head = at(-len * .55, 0, .012), tail = at(len * 1.2, (R() - .5) * wid, .012), lf = at(0, wid, .012), rt = at(0, -wid, .012), top = at(-len * .1, 0, h);
+    skin(g, [head, lf, tail, rt, top], [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]], snow, L.snow);
+  }
+
+  // the small plant: vents with melted rings, pipe clusters, turbine vents, skylights, a pipe run, a stair head
+  const ry = Math.atan2(-o.uz, o.ux);
+  // a tail of snow in the shelter of something standing at x,z
+  const tail = (x, z, half, h) => {
+    const at = (al, ac, hh) => [x + WIND[0] * al - WIND[1] * ac, y + hh, z + WIND[1] * al + WIND[0] * ac];
+    const L0 = at(half * .7, half, .015), R0 = at(half * .7, -half, .015), top = at(half * .9, 0, h), end = at(half * 2.6 + h * 2.5, 0, .015);
+    if (!inside(end[0], end[2])) return;
+    skin(g, [L0, end, R0, top], [[0, 1, 3], [1, 2, 3]], DRIFT, L.snow);
+  };
+  const nSmall = Math.min(near ? 9 : 4, Math.floor(o.A / 150));
+  for (let q = 0; q < nSmall; q++) {
+    const s = spot(.1); if (!s) continue;
+    const [x, z] = s, pick = R();
+    if (pick < .34) { const rad = .14 + R() * .2, h = .35 + R() * .55; patch(x, z, rad * 2.6, 1.15); g.cyl(x, z, rad, rad, y, y + h, GALV, L.plain, 4); g.cyl(x, z, rad * 1.7, .04, y + h, y + h + .26, R() < .5 ? GALV : IRON, L.plain, 5); }
+    else if (pick < .52) { patch(x, z, .7, 1.2); for (let k = 0; k < 2; k++) g.cyl(x + (k - .5) * .42 * o.ux, z + (k - .5) * .42 * o.uz, .07, .07, y, y + .35 + R() * .5, IRON, L.plain, 3); }
+    else if (pick < .66) { const w = .9 + R() * 1.2; g.box(x, z, w + .22, w * .8 + .22, y, y + .26, ry, GALV, L.plain); g.box(x, z, w, w * .8, y + .26, y + .4, ry, GLASS, L.plain); tail(x, z, w * .5, .2); }
+    else if (pick < .84) { const w = .7 + R() * 1.1, h = .45 + R() * .7; patch(x, z, w * .8, 1.3); g.box(x, z, w, w * (.6 + R() * .5), y, y + h, ry + (R() < .3 ? 1.5708 : 0), R() < .5 ? GALV : METAL_D, L.metal, SNOW, L.snow); g.box(x, z, w * .5, .06, y + h * .25, y + h * .75, ry, LOUVER, L.plain); tail(x, z, w * .55, h * .5); }
+    else { const len = 2.5 + R() * 5, x1 = x + o.ux * len, z1 = z + o.uz * len; if (!inside(x1, z1)) continue; g.box((x + x1) / 2, (z + z1) / 2, len, .16, y + .26, y + .42, ry, R() < .5 ? PIPE : GALV, L.plain); for (let k = 0; k <= len; k += 1.6) g.box(x + o.ux * k, z + o.uz * k, .16, .5, y, y + .26, ry, IRON, L.plain); }
+  }
+  if (small > 9 && o.A > 180 && R() < .7) {
+    const s = spot(.24); if (!s) return;
+    const [x, z] = s, w = 2.6 + R() * 1.4, d = 2.4 + R(), h = 2.2 + R() * .5, wall = R() < .5 ? CONC_IN : METAL_D;
+    g.box(x, z, w, d, y, y + h, ry, wall, wall === METAL_D ? L.metal : L.slab, SNOW, L.snow);
+    g.box(x, z, w + .24, d + .24, y + h, y + h + .14, ry, IRON, L.plain, SNOW, L.snow);
+    g.box(x + o.ux * (w / 2 + .03), z + o.uz * (w / 2 + .03), .08, .95, y, y + 2.02, ry, IRON, L.plain);
+    tail(x, z, Math.min(w, d) * .55, .7);
+  }
+}
+const CONC_IN = lin('#77756f');
+
+// ----- the blank walls of sheds, warehouses and low plain shops: a block or brick foot, joints, runs of dirty
+// meltwater under the cap, a steel door, a pipe or two and the snow banked against the bottom
+export function dressWall(g, b, a, le, nx, nz, { H, col, r, r2, i, front, hashFn, doors = [] }) {
+  if (le < 3 || H < 2.6) return;
+  const tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le, ry = Math.atan2(nx, nz), R = seeded(hashFn, { x: b.x + i * 3.7, z: b.z - i });
+  const at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d];
+  const run = (s0, s1, d, y0, y1, c, l, c1) => { const p = at(s0, d), q = at(s1, d); g.wall(p[0], p[1], q[0], q[1], y0, y1, c, l, 3.3, 2.9, 0, 0, (y1 - y0) / 2.9, c1); };
+  const own = !doors.length && !front && le > 9 && R() < .75 ? le * (.2 + R() * .6) : null, shutAt = own == null ? doors : [[own, 1.1]];
+  const foot = Math.min(1.35, H * .3) * (.8 + .4 * r2), block = r < .55, fc = block ? CONC_IN : [col[0] * .5, col[1] * .42, col[2] * .4];
+  if (!front) {
+    run(0, le, .035, 0, foot, fc, block ? L.slab : L.bare);
+    run(0, le, .1, foot, foot + .07, GALV, L.plain);
+  }
+  const bay = 5.5 + r2 * 3;
+  for (let s = bay; s < le - 1; s += bay) { run(s - .025, s + .025, .03, front ? 0 : foot, H - .1, col.map(v => v * .5), L.plain); }
+  // stains: dark at the cap or sill and fading back into the wall
+  const nRun = Math.min(7, Math.floor(le / 4));
+  for (let q = 0; q < nRun; q++) {
+    const s = .2 + R() * (le - 1), w = .1 + R() * R() * .7, len = Math.min(H - foot - .1, .4 + R() * R() * 2.6), d = .042 + q * .0006, k = .55 + R() * .25;
+    run(s, Math.min(le - .1, s + w), d, H - .06 - len, H - .06, col, L.plain, [col[0] * k, col[1] * k, col[2] * k]);
+  }
+  if (own != null) {
+    const q = at(own, .05); g.box(q[0], q[1], 1.2, .1, 0, 2.3, ry, IRON, L.plain);
+    const d = at(own, .09); g.box(d[0], d[1], 1, .08, .1, 2.18, ry, lin(['#5b6470', '#6e3b32', '#4f5d4a', '#8d8f8c'][Math.floor(R() * 4)]), L.plain);
+    const h = at(own, .55); g.box(h[0], h[1], 1.5, 1, 2.42, 2.52, ry, IRON, L.plain, SNOW, L.snow);
+    g.box(d[0] + tx * .34 + nx * .05, d[1] + tz * .34 + nz * .05, .05, .05, 1.02, 1.16, ry, GALV, L.plain);
+  }
+  if (le > 6 && !front) {
+    const s = le * (.1 + R() * .15), y1 = Math.min(H - .5, 2.4 + R() * 2);
+    for (let k = 0; k < 2; k++) { const q = at(s + k * .18, .07); g.cyl(q[0], q[1], .035, .035, .2, y1 - k * .5, CONDUIT, L.plain, 3); }
+    const q = at(s + .5, .1); g.box(q[0], q[1], .5, .18, 1.1, 1.75, ry, METER, L.plain, SNOW, L.snow);
+    if (H > 3.4) { const v = at(le * (.6 + R() * .3), .2); g.box(v[0], v[1], .55, .42, H - 1.5, H - 1.05, ry, GALV, L.plain, SNOW, L.snow); run(le * .9 - .2, le * .9 + .15, .048, foot, H - 1.55, col, L.plain, col.map(v => v * .66)); }
+  }
+  // the snow banked along the foot, never across a door
+  const m = Math.max(1, Math.round(le / 2.2)), rows = [];
+  for (let k = 0; k <= m; k++) {
+    const s = le * k / m, shut = shutAt.some(([c, half]) => Math.abs(s - c) < half), h = shut || front ? .02 + (shut ? 0 : R() * .12) : .1 + R() * .34, w = shut ? .05 : (front ? .12 : .3) + R() * (front ? .25 : .8);
+    const p0 = at(s, .05), p1 = at(s, .05 + w * .45), p2 = at(s, .05 + w);
+    rows.push([[p0[0], h, p0[1]], [p1[0], h * .55, p1[1]], [p2[0], .005, p2[1]]]);
+  }
+  const col3 = q => rows.map(v => v[q]);
+  band(g, col3(0), col3(1), DRIFT, L.snow); band(g, col3(1), col3(2), SNOW_DIRT, L.snow);
+}
