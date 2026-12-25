@@ -1,7 +1,7 @@
 // Streamed street furniture, trees, signal lights, food stalls, set pieces and particles.
 import { SZ } from './season.js';
 import * as THREE from 'three';
-import { treeParts } from './nature.js';
+import { treesReady, TreeField } from './nature.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { propParts, createStall, STALLS } from './stalls.js';
 import { createSetpiece, SETPIECES } from './setpieces.js';
@@ -106,14 +106,14 @@ export class Props {
     this.streetLights = [];
     this.contacts = new GroundContacts();
     this.group.add(this.contacts);
-    const cap = G.q.props; for (const [id, near, far, nc] of [['elm', 90, 520, 170], ['spruce', 90, 600, 150], ['streetlight', 110, 330, 60], ['hydrant', 70, 0, 20], ['bench', 70, 0, 26], ['garbagebin', 70, 0, 30], ['blockheater', 45, 0, 30], ['busstop', 180, 0, 12], ['billboard', 330, 0, 10], ['cow', 160, 0, 8], ['toran', 200, 0, 12]]) { let parts, fp; try { parts = treeParts(id) || propParts(id); fp = treeParts(id, true); } catch (e) { console.warn('prop', id, e.message); continue; } if (!parts?.length) continue;
+    const cap = G.q.props; this.trees = treesReady() ? new TreeField(this.group) : null; for (const [id, near, far, nc] of [['streetlight', 110, 330, 60], ['hydrant', 70, 0, 20], ['bench', 70, 0, 26], ['garbagebin', 70, 0, 30], ['blockheater', 45, 0, 30], ['busstop', 180, 0, 12], ['billboard', 330, 0, 10], ['cow', 160, 0, 8], ['toran', 200, 0, 12]]) { let parts; try { parts = propParts(id); } catch (e) { console.warn('prop', id, e.message); continue; } if (!parts?.length) continue;
       if (id === 'streetlight') {
         // The stall bulbs share this atlas. Only the street fixtures follow the clock.
         const lamp = parts.find(p => p.material.emissiveMap);
         if (lamp) this.bulb = lamp.material = lamp.material.clone();
       }
       const tiny = id === 'hydrant' || id === 'garbagebin' || id === 'blockheater' || id === 'toran';
-      const mk = (g, m, n, sh) => { const im = new THREE.InstancedMesh(g, m, n); im.count = 0; im.frustumCulled = true; im.matrixAutoUpdate = false; im.castShadow = sh && !tiny; im.receiveShadow = sh; this.group.add(im); return im; }; this.types[id] = { near: near * cap, far: far * cap, nm: parts.map(p => mk(p.geometry, p.material, nc, true)), fm: far ? fp ? fp.map(p => mk(p.geometry, p.material, 2400, false)) : parts.map(p => mk(lod(p.geometry, id === 'streetlight' ? .16 : .3), p.material, 1400, false)) : [], nc }; }
+      const mk = (g, m, n, sh) => { const im = new THREE.InstancedMesh(g, m, n); im.count = 0; im.frustumCulled = true; im.matrixAutoUpdate = false; im.castShadow = sh && !tiny; im.receiveShadow = sh; this.group.add(im); return im; }; this.types[id] = { near: near * cap, far: far * cap, nm: parts.map(p => mk(p.geometry, p.material, nc, true)), fm: far ? parts.map(p => mk(lod(p.geometry, id === 'streetlight' ? .16 : .3), p.material, 1400, false)) : [], nc }; }
     // signals: pole, arm and heads are separate so every arm can be as long as its own road needs
     const dark = new THREE.MeshStandardMaterial({ color: '#4b5358', metalness: .5, roughness: .5 }), yel = new THREE.MeshStandardMaterial({ color: '#d9a520', roughness: .6, side: THREE.DoubleSide }); const cy = (r, h, x, y, z, rz = 0) => new THREE.CylinderGeometry(r * .8, r, h, 10).rotateZ(rz).translate(x, y, z), bx = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
     const pole = mergeGeometries([cy(.13, 6.3, 0, 3.15, 0), cy(.24, .3, 0, .15, 0), bx(.16, .24, .12, 0, 1.15, .13), bx(.34, .36, .22, 0, 2.7, .18)]), arm = new THREE.CylinderGeometry(.07, .09, 1, 8).rotateZ(Math.PI / 2).translate(-.5, 6, 0);
@@ -161,26 +161,36 @@ export class Props {
     const lights = [], nearby = []; let pn = 0;
     const c = {}, all = Object.entries(this.types);
     for (const [k] of all) c[k] = [0, 0];
+    this.trees?.begin();
     const cx = Math.floor(x / TILE), cz = Math.floor(z / TILE); this.forget(cx, cz);
     for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
       const k = (cx + i) + ',' + (cz + j);
       let t = this.tiles.get(k);
       yield; if (!t) { t = yield* this.gen(k); this.tiles.set(k, t); yield; }
       for (const p of t) {
-        const T = this.types[p.id];
-        if (!T) continue;
+        const tree = p.id === 'elm' || p.id === 'spruce', T = this.types[p.id];
+        if (!T && !(tree && this.trees)) continue;
         if (p.id === 'streetlight' && pn < 420) {
           const lx = p.x + Math.sin(p.ry) * 1.75, lz = p.z + Math.cos(p.ry) * 1.75;
           if (Math.hypot(lx - x, lz - z) < 215) lights.push([lx, lz]);
           M4.makeTranslation(lx, .06, lz);
           this.pool.setMatrixAt(pn++, M4);
         }
-        const d = Math.hypot(p.x - x, p.z - z), near = d < T.near && c[p.id][0] < T.nc;
+        const d = Math.hypot(p.x - x, p.z - z);
+        if (tree) {
+          if (d > (p.id === 'elm' ? 520 : 600) * this.G.q.props) continue;
+          Q.setFromAxisAngle(UP, p.ry);
+          if (p.id === 'elm') { const w = hash(p.x, p.z, 31); S.set(p.s * (.92 + w * .34), p.s * (1.08 - w * .2), p.s * (.92 + w * .34)); } else S.setScalar(p.s);
+          this.trees.add(p.id, p.x, p.z, M4.compose(V.set(p.x, 0, p.z), Q, S), d, this.G.q.props);
+          if (d < CONTACT_RANGE + PROP_REFRESH) nearby.push(p);
+          continue;
+        }
+        const near = d < T.near && c[p.id][0] < T.nc;
         if (!near && d > (T.far || 0)) continue;
         const a = near ? T.nm : T.fm, q = near ? 0 : 1;
         if (!a.length || (q && c[p.id][1] >= 1400)) continue;
         Q.setFromAxisAngle(UP, p.ry);
-        if (p.id === 'elm') { const w = hash(p.x, p.z, 31); S.set(p.s * (.92 + w * .34), p.s * (1.08 - w * .2), p.s * (.92 + w * .34)); } else S.setScalar(p.s);
+        S.setScalar(p.s);
         M4.compose(V.set(p.x, 0, p.z), Q, S);
         const ix = c[p.id][q]++;
         for (const m of a) m.setMatrixAt(ix, M4);
@@ -191,6 +201,7 @@ export class Props {
     }
     yield; this.streetLights.length = 0; for (const q of lights) this.streetLights.push(q); this.contacts.nearby.length = 0; for (const q of nearby) this.contacts.nearby.push(q);
     this.contacts.update(this.G);
+    this.trees?.end();
     for (const [k, T] of all) { for (const m of T.nm) { m.count = c[k][0]; if (m.count > 0) { m.instanceMatrix.needsUpdate = true; if (m.frustumCulled) m.computeBoundingSphere(); } m.visible = m.count > 0; } for (const m of T.fm) { m.count = c[k][1]; if (m.count > 0) { m.instanceMatrix.needsUpdate = true; if (m.frustumCulled) m.computeBoundingSphere(); } m.visible = m.count > 0; } }
     this.pool.count = pn; if (pn > 0) this.pool.instanceMatrix.needsUpdate = true; yield; this.signalUpdate(x, z); }
   signalUpdate(x, z) {

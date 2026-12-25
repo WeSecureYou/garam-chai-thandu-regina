@@ -57,3 +57,7 @@ All fonts are licensed under the SIL Open Font License 1.1 (OFL), fetched from G
 - Pacifico by Vernon Adams, Jacques Le Bailly, Botjo Nikoltchev, Ani Petrova (OFL 1.1)
 - Monoton by Vernon Adams (OFL 1.1)
 - Oswald by Vernon Adams, Kalapi Gajjar, Cyreal (OFL 1.1)
+
+## Trees
+
+- public/models/trees/ (elm, ash, aspen, spruce and bark picture) is our own work, grown by tools/blender/trees.py. Summer ash leaves reuse public/scan/ash.webp (credited in public/scan/SOURCES.txt).
