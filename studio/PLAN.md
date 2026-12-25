@@ -142,7 +142,7 @@ Pictures: `shots/studio/c9` (all 16 views) against `c2` (before). Preview at `/v
   (3 and 9 against 3 and 9 in alternated runs); they swing a lot with the Mac's state.
 - Check: 15 of 16 views in budget. `aerial` swings 3.0-5.0 M triangles and 776-936 calls (limits 5 M and 900).
 - Below the target: fewer people and less detail downtown, plain house and tower walls, pale roofs from above,
-  some flat shop glass. Phases 6 (people), 9 and 10 (camera, riding view) hardly started.
+  some flat shop glass. Phase 8 (people) has only the clothes; phase 10 (camera, riding view) is not started.
 - Fix before publishing: real brand names on shop signs (owner decides); a real phone, Safari and sound by ear;
   Trouble actions with two real players; the menu time.
 - Small and open: `f1.webp` and `f1_n.webp` missing (older); cars can block the phone camera; rare freeze
