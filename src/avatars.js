@@ -169,7 +169,7 @@ const PED_POOLS = {
 // a device short of memory keeps a handful of people and dresses them in different colours
 const FEW = new Set(LITE > 1 ? ['m_denim', 'm_office', 'f_auntie', 'f_coat'] : ['m_denim', 'm_office', 'm_kurta', 'm_elder', 'm_hoodie', 'f_auntie', 'f_coat', 'f_blue']);
 const NODYE = new Set(['m_police', 'm_kurta', 'f_party', 'm_tee', 'm_shirt', 'f_tee', 'm_knit']); // patterned, white or open clothes keep their own colours
-const THIN = new Set(['m_tee', 'f_tee', 'f_party', 'm_shirt', 'm_kurta']); // nobody goes out like this in the snow
+const THIN = new Set(['m_tee', 'f_tee', 'f_party', 'm_shirt', 'm_kurta', 'f_street', 'f_blue']); // the last two have bare legs // nobody goes out like this in the snow
 
 
 function hashSeed(look, seed = 1) {

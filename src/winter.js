@@ -184,6 +184,7 @@ function build(R, o) {
   }
 
   /* boots: an upper shaped round the foot and ankle, on its own sole, laced */
+  const shaft = {};
   for (const [side, sg] of [['L', 1], ['R', -1]]) {
     const mine = pts.filter(p => (p[3] === 'foot' || p[3] === 'leg') && p[0] * sg > 0 && p[1] < ankle + .2), feet = mine.filter(p => p[1] < ankle + .03);
     let z0 = 9, z1 = -9, low0 = 9, cx = 0; for (const p of feet) { z0 = min(z0, p[2]); z1 = max(z1, p[2]); low0 = min(low0, p[1]); cx += p[0]; } cx /= feet.length || 1;
@@ -202,8 +203,9 @@ function build(R, o) {
     S.grid(4, outline.length, (k, c) => { const [s, r] = outline[c], [, x, w] = sec[r], half = (w + .013) * end(r) * (k === 0 || k === 3 ? .93 : 1); put(x + s * half, k < 2 ? low0 - .014 + k * .004 : top1 + .006 - (3 - k) * .004, zz(r) + (r === 0 ? -.004 : r === NZ - 1 ? .004 : 0), SOLE); });
     S.grid(2, outline.length, (k, c) => { const [s, r] = outline[c], [, x, w] = sec[r]; put(x + s * (w + .012) * end(r) * (k ? .02 : 1), low0 - .014, zz(r), SOLE); });
     // shaft up the ankle
-    const NH = q(7, 5, 3), top2 = ankle + .14, hs = []; const mid = r => low0 + .03 + (top2 - low0 - .03) * r / (NH - 1);
+    const NH = q(7, 5, 3), top2 = ankle + .11, hs = []; const mid = r => low0 + .03 + (top2 - low0 - .03) * r / (NH - 1);
     for (let r = 0; r < NH; r++) { const y = mid(r); let a = 9, b = -9, d = 9, e = -9; for (const p of mine) if (abs(p[1] - max(y, ankle - .01)) < .035 && (y > ankle + .02 || p[2] < J[side + '_Foot'].z + .055)) { a = min(a, p[0]); b = max(b, p[0]); d = min(d, p[2]); e = max(e, p[2]); } hs.push(a < 9 ? [(a + b) / 2, (d + e) / 2, (b - a) / 2, (e - d) / 2] : [cx, J[side + '_Foot'].z, .045, .055]); }
+    shaft[side] = hs[NH - 1];
     S.grid(NH, NR2, (r, c) => { const [x, z, rx, rz] = hs[r], a = c / NR2 * PI * 2, lip = r === NH - 1 ? .004 : 0; put(x + sin(a) * (rx + .006 + lip), mid(r), z + cos(a) * (rz + .007 + lip), BOOT); });
     // laces across the instep
     if (!low) for (let k = 0; k < 4; k++) for (const d of [1, -1]) { const r = round(NZ * (.42 + k * .085)); S.grid(2, 3, (j, c) => { const [, x, w, h] = sec[min(r + (d * (c - 1) > 0 ? 1 : 0), NZ - 1)], across = (c - 1) * min(w * .55, .026); put(x + across, h + .0145 - abs(c - 1) * .004, zz(r) + (c - 1) * d * .009 + j * .0045, SOLE); }, false); }
@@ -225,7 +227,7 @@ function build(R, o) {
   const drape = [];
   for (let i = 0; i < n; i++) { const v = V[i]; if ((C[i] !== 'leg' && C[i] !== 'foot') || v.y > ankle + .3 || v.y < ankle + .02) continue;
     const side = v.x > 0 ? 'L' : 'R', K = J[side + '_Calf'], F = J[side + '_Foot'], k = clamp((v.y - F.y) / (K.y - F.y), 0, 1), dx = v.x - (F.x + (K.x - F.x) * k), dz = v.z - (F.z + (K.z - F.z) * k), l = Math.hypot(dx, dz) || 1;
-    const y = max(v.y, ankle + .085), r = min(max(l, .052), .075), push = (.018 + .004 * sin(y * 130 + dx * 60)) * smooth(ankle + .3, ankle + .15, y), to = y > v.y ? r + push : l + push;
+    const y = max(v.y, ankle + .085), r = min(max(l, .052), .075), ux = dx / l, uz = dz / l, [bx, bz, rx, rz] = shaft[side], out = (bx - F.x) * ux + (bz - F.z) * uz + 1 / Math.hypot(ux / (rx + .006), uz / (rz + .007)), push = (.018 + .004 * sin(y * 130 + dx * 60)) * smooth(ankle + .3, ankle + .15, y), to = v.y < ankle + .16 ? max(out + .011, y > v.y ? r + push : l + push) : l + push;
     drape.push([i, F.x + (K.x - F.x) * k + dx / l * to, y, F.z + (K.z - F.z) * k + dz / l * to]);
   }
   const keep = []; for (let j = 0; j < gone.length; j++) if (!gone[j]) keep.push(I[j * 3], I[j * 3 + 1], I[j * 3 + 2]);
@@ -251,7 +253,7 @@ float wN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(w
     wH = .0038 * b + .0034 * (wN(r * vec3(15., 34., 15.)) - .5) + .0016 * (crease - .5) + .00028 * (wN(r * 620.) + sin(r.y * 2400.) * sin((r.x + r.z) * 2400.) * .4) * fine;
     c *= (.9 + .1 * b) * (.92 + .16 * wN(r * 7.)) * (.9 + .2 * wN(r * 480.) * fine) * (1. - .14 * seam); wRough = .74 + .14 * wN(r * 25.);
     float ax = abs(r.x);
-    if (r.z > .02 && ax < .016 && r.y > -.12) { float teeth = step(ax, .0055); c = mix(c * .55, vec3(.05, .05, .055) + .055 * step(.5, fract(r.y * 190.)), teeth); wH = .004 + .0015 * teeth * step(.5, fract(r.y * 190.)); wRough = mix(.6, .32, teeth); }
+    if (r.z > .02 && ax < .016 && r.y > -.12) { float teeth = step(ax, .0055); c = mix(c * .55, vec3(.05, .05, .055) + .055 * step(.5, fract(r.y * 190.)), teeth); wH = .004 + .0015 * teeth * step(.5, fract(r.y * 190.)); wRough = mix(.6, .5, teeth); }
     float pk = abs(r.y - (.07 + (ax - .08) * 1.3)); if (r.z > .02 && ax > .075 && ax < .13 && pk < .006) { c = vec3(.04); wH = .002; wRough = .4; }
   } else if (k == 1 || k == 2 || k == 7) { float rib = abs(sin(3.14159 * vQa / .0115)), st = abs(sin(3.14159 * (r.y + abs(fract(vQa / .0115) - .5) * .006) / .0075));
     wH = .0026 * rib * (k == 1 ? 1. : .8) + .0011 * st * fine + .002 * wN(r * 45.); c *= (.68 + .32 * rib) * (.86 + .14 * st) * (.85 + .3 * wN(r * 130.)); wRough = .95;
