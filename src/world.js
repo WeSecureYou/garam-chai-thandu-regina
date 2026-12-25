@@ -399,7 +399,7 @@ vec2 pudRip(vec2 p,float t,float hi){
           gR=mix(snowR,.78,.35);
         }
         else if(l>=2.){
-          float cover=0.; float rutBias=.5;
+          float cover=0.; float rutBias=.5, seal=0.; vec4 grit=vec4(.5);
           vec3 asp=vec3(.05); vec2 aN=vec2(0.); float aggH=.5; float baseR=.86;
           float kerbH=0., faceEnd=.14; vec2 kerbDir=vec2(0.);
           if(l==3.){
@@ -709,8 +709,7 @@ vec2 pudRip(vec2 p,float t,float hi){
               float curbAO=jt?1.:mix(.68,1.,smoothstep(0.,.65,max(0.,k-faceEnd)));
               // Mip-filtered stone and grit. Share the packed noise channels with salt, tar and water.
               float detail=1.-smoothstep(10.,38.,gDCam);
-              vec4 grit=vec4(.5);
-              if(gDCam<38.) grit=mix(grit,texture2D(tN,ROT1*vW*1.73),detail);
+              if(hi>.25 && gDCam<38.) grit=mix(grit,texture2D(tN,ROT1*vW*1.73+n3.rg*.32),detail);
               float grain=clamp((aggH-.4)*.74+(grit.g-.5)*1.65,-.55,.65);
               float age=(n1.b-.5)*.75+(n2.g-.5)*.94;
               float dirt=1.-smoothstep(.18,.88,k+(n3.g-.5)*.48+(grit.b-.5)*.32);
@@ -721,9 +720,9 @@ vec2 pudRip(vec2 p,float t,float hi){
               // Tar-filled cracks (longitudinal, cross, alligator)
               float crack=0.;
               if(!jt){
-                float cG1=smoothstep(.38,.58,n1.b*.65+n2.g*.35);
+                float cG1=smoothstep(.33,.53,n1.b*.65+n2.g*.35);
                 crack=max(crack,crackLine(lx-.55+(n2.r-.5)*.55+(n3.g-.5)*.19+(grit.b-.5)*.048,.024)*cG1);
-                float cG2=smoothstep(.46,.68,n1.g*.55+n2.b*.45);
+                float cG2=smoothstep(.40,.60,n1.g*.55+n2.b*.45);
                 crack=max(crack,crackLine(lx+.62+(n2.b-.5)*.60+(n3.r-.5)*.21+(grit.r-.5)*.05,.021)*cG2);
                 float cs=floor(s/9.0), ch=h21g(vec2(cs,floor((u+20.)/3.5)));
                 if(ch>.32){
@@ -753,8 +752,9 @@ vec2 pudRip(vec2 p,float t,float hi){
                   crack=max(crack,tEdge);
                 }
               }
-              asp=mix(asp,vec3(.011,.011,.013),crack*.92);
-              baseR=mix(baseR,.22,crack*.86);
+              seal=crack;
+              asp=mix(asp,vec3(.006,.006,.007),seal*.96);
+              baseR=mix(baseR,.39,seal);
               aN*=1.-crack*.65;
               // Oil drips in lane center & near stop lines + rubber braking marks near crossings
               if(!jt){
@@ -812,7 +812,7 @@ vec2 pudRip(vec2 p,float t,float hi){
               gPaint=paint;
               asp=mix(asp,pCol,paint);
               aN*=mix(1.,.55,paint);
-              // Round manhole covers (~every 48m) & slotted storm drains at the kerb near crossings
+              // Round manhole covers (in 32m sections) & slotted storm drains at the kerb near crossings
               if(!jt && gDCam<48. && inn>4.5){
                 float mhCell=floor(s/32.0), hMh=h21g(vec2(mhCell,floor(v2.w*7.3+w*3.1)));
                 if(hMh<.78){
@@ -869,7 +869,7 @@ vec2 pudRip(vec2 p,float t,float hi){
               // Wet film + crisp, large natural puddles in kerb low spots & wheel paths with a sharp dark rim
               if(gWl>.001 || pudEnable>.001){
                 float bowl=(n1.g-.5)*.38+(n2.r-.5)*.66+(n3.b-.5)*.31+(grit.b-.5)*.13;
-                float depth=bowl+tr*.136+dirt*.18-.195+uSoak*.06;
+                float depth=bowl+tr*.161+dirt*.18-.164+uSoak*.06;
                 float fw=.009+pixelFootprint*.33;
                 gPud=pudEnable*smoothstep(-fw,fw,depth);
                 float rim=smoothstep(-.092,0.,depth)*(1.-gPud)*pudEnable;
@@ -877,7 +877,8 @@ vec2 pudRip(vec2 p,float t,float hi){
                 asp*=1.-gWet*mix(.68,.32,paint);
                 asp*=1.-rim*.60-gPud*.56;
                 baseR=mix(baseR,.28+grain*.17,gWet);
-                baseR=mix(baseR,.055,gPud);
+                baseR=mix(baseR,.055,gPud)+rim*.14;
+                gWet*=1.-rim*.65;
                 aN*=mix(1.,.29,gWet)*(1.-gPud);
                 if(gPud>.02 && gDCam<38.) aN+=pudRip(vW,uTime,hi)*gPud*detail;
               }
@@ -986,17 +987,16 @@ vec2 pudRip(vec2 p,float t,float hi){
             float ln=max(1.,mod(v2.x,100.)), lw=l==9.?1.:w/max(ln,2.);
             float lx=l==7.?u:(fract((u+w*.5)/lw)-.5)*lw;
             float k=l==9.?9.:w*.5-abs(u);
-            vec4 packSalt=texture2D(tN,vW*1.7+.41);
-            float g1=packSalt.r, g2=packSalt.g;
+            float g1=grit.r, g2=grit.g;
             float near=1.-smoothstep(18.,45.,gDCam);
             vec2 streakUv=l==9.?vW*.09:vec2(u*.21+n2.r*.05,s*.0075);
             float streak=texture2D(tN,streakUv).a*.6+texture2D(tN,streakUv*vec2(3.1,2.3)+.37).b*.4;
             float track=l==9.?.35:smoothstep(.25,.75,rutBias);
-            float salt=(1.-track*.9)*smoothstep(.45,.65,streak+(n3.r-.5)*.52+(g1-.5)*.34)*(1.-fresh)*(1.-gMetal);
+            float salt=(1.-track*.9)*smoothstep(.42,.65,streak+(n3.r-.5)*.32+(g1-.5)*.30)*(1.-fresh)*(1.-gMetal)*(1.-seal);
             float saltMul=.75+.5*g2;
             vec3 road=asp*mix(1.09,.81,track);
-            road=mix(road,vec3(.245,.243,.232)*saltMul,salt*.57);
-            road=mix(road,vec3(.34,.335,.32),smoothstep(.62,.74,g1*.5+n3.g*.5)*salt*.6*near);
+            road=mix(road,vec3(.245,.243,.232)*saltMul,salt*.45);
+            road=mix(road,vec3(.34,.335,.32),smoothstep(.62,.74,g1*.5+n3.g*.5)*salt*.43*near);
             // slush ridges: lane lines, crown of a side street, gutter
             float wig=(n2.g-.5)*.34+(g1-.5)*.16;
             float ridge=0.;
@@ -1014,9 +1014,9 @@ vec2 pudRip(vec2 p,float t,float hi){
             float keep=smoothstep(faceEnd-.02,faceEnd+.02,k);
             road*=.84+.32*smoothstep(.3,.7,n2.r*.7+n3.b*.3);
             c=mix(c,road,sm*keep);
-            vec2 sn=packSalt.ba-.5;
-            float glaze=track*smoothstep(.42,.67,n2.r*.6+n3.b*.4)*(1.-slush);
-            gR=mix(gR,mix(mix(baseR,.22,glaze),.80,max(salt,slush)),sm*keep);
+            vec2 sn=grit.ba-.5;
+            float glaze=track*smoothstep(.47,.71,n2.r*.6+n3.b*.4)*(1.-slush);
+            gR=mix(gR,mix(mix(baseR,.29,glaze),.80,max(salt,slush)),sm*keep);
             gN=mix(gN,aN*(1.-glaze*.82)+sn*.72*slush*near,sm*keep);
             gSnow=mix(gSnow,slush*fresh,sm*keep); gPud*=1.-sm; gWet*=1.-sm*(1.-track*(1.-salt)*.35); gPaint*=1.-slush*sm;
           }
