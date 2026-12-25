@@ -31,11 +31,14 @@ export class Car {
     // tuning clamps: boost/upgrades add power only (at most +8 % top, boost itself at most +3 %), grip and brakes are compressed
     // the owner's own speed dial is meant to break the rules, so it stays outside the clamps
     const own = this === G.player?.car ? G.dial?.car || 1 : 1, b = Math.max(1, boost / own), pm = clamp((kit?.power || 1) * b, 1, 1.2);
-    const tm = Math.min(1.08, clamp(kit?.top || 1, 1, 1.08) * (1 + Math.min(.03, (b - 1) * .1)));
+    let tm = Math.min(1.08, clamp(kit?.top || 1, 1, 1.08) * (1 + Math.min(.03, (b - 1) * .1)));
+    // a tuning-bench setup (src/setup.js, only on the player's own cars): multipliers for this step, null for everyone else
+    const su = kit?.su, L = su ? su.live(this, dt, th, st, hb, v, surf, kit) : null; this.L = L; if (L) { th = L.throttle; tm = Math.min(1.08, tm * su.top); }
     const kg = kit?.grip || 1, cg = kg > 1 ? 1 + (kg - 1) * .4 : kg, kb = Math.min(1.12, kit?.brake || 1), rk = clamp(kit?.roll || 1, .5, 1.2);
+    const snowy = kit?.t?.tyr === 1 && (sk === 'snow' || sk === 'ice') ? 1 : 0; // winter compound really bites here
     const top = Math.max(4, s.topSpeed * surf.speed * tm * own), pw = (s.pw ?? s.accel * 9) * own * own, tl = s.tl ?? .85, brk = s.brk ?? .95;
     // grip on offer (dry road, stock = s.grip in g); surface, weather and tyres scale it
-    const cover = G.sky.w.cover || 0, rain = G.sky.w.rain || 0, mu = s.grip * surf.grip * cg * (1 - cover * .16) * (1 - rain * .16), hold = mu * g0, aT = hold * tl * own;
+    const cover = G.sky.w.cover || 0, rain = G.sky.w.rain || 0, mu = s.grip * surf.grip * cg * (1 + .1 * snowy) * (1 - cover * .16) * (1 - rain * .16), hold = mu * g0 * (L ? L.gl : 1), aT = L ? Math.min(L.cap, mu * g0 * tl * L.tr) * own : hold * tl * own;
     // steering: full lock asks for what the tyres can hold at this speed; eased in slowly when fast, snaps back quickly
     const wb = s.wheelbase;
     // real tyres make fast bends very wide, which feels stiff on keys and a thumb pad: cornering gets extra bite with speed (braking and launch do not)
@@ -47,12 +50,12 @@ export class Car {
     let a = 0, driveA = 0, brakeOn = false; const f0 = f;
     if (th > 0) {
       if (f < -.4) { a = hold * .95; brakeOn = true; }
-      else { const q = Math.min(1, v / top); driveA = pw * pm * th / Math.max(v, 2.5) * Math.max(0, 1 - q * q * q * q); a = Math.min(aT, driveA); }
+      else { const q = Math.min(1, v / top); driveA = pw * pm * (L ? L.p : 1) * th / Math.max(v, 2.5) * Math.max(0, 1 - q * q * q * q); a = Math.min(aT, driveA); }
     } else if (th < 0) {
       if (f > 0) {
         brakeOn = true; this.revT = f > 1.2 ? .07 : 0;
         const surfB = sk === 'snow' ? .4545 : sk === 'ice' ? .17 : sk === 'water' ? .3 : sk === 'grass' ? .62 : 1;
-        a = -brk * g0 * Math.min(1.15, kb * (.55 + .45 * cg)) * surfB * (1 - rain * .14) * (1 - cover * .12) * (-th) * (.35 + .65 * Math.min(1, v / 2.5));
+        a = -brk * g0 * Math.min(1.15, kb * (.55 + .45 * cg)) * surfB * (1 + .25 * snowy) * (1 - rain * .14) * (1 - cover * .12) * (-th) * (.35 + .65 * Math.min(1, v / 2.5)) * (L ? L.br : 1);
       } else if ((this.revT = (this.revT || 0) - dt) < 0) a = -Math.min(aT * .85, s.accel * .8 * (-th) * Math.max(0, 1 - v / 9));
     }
     if (hb) a -= Math.sign(f) * Math.min(hold * .85, v * 5);
@@ -67,16 +70,18 @@ export class Car {
     if (sport && th > 0 && f > 1) {
       const env = clamp((1 - surf.grip) / .28 + rain * .8 * (surf.grip > .95 ? 1 : 0) + surf.drag * 1.2, 0, 1);
       over = clamp((driveA / Math.max(aT, .01) - .3) / .5, 0, 1) * clamp((Math.abs(this.steer) / lock - .15) / .5, 0, 1) * (.3 + .7 * env) * (sport === 1 ? 1 : .72);
+      if (L) over = clamp(over * (1 + L.bal * 1.2), 0, 1);
     }
     if (!s.twoWheeler && this.skidding(dt, th, st, hb, { v, hold, aT, driveA, sport, wb, top })) return;
     const slide = clamp(Math.max(hbK, over), 0, 1);
     // yaw follows the steering through the bicycle model, lagged; understeer slip trims the request so heavy cars push gently
     const tb = brakeOn && th < 0 && f > 2 && !hb ? clamp(-th, 0, 1) * clamp(f / 8, 0, 1) : 0;
     let yrT = f / wb * Math.tan(this.steer) * (1 + .42 * hbK + .34 * over + .05 * tb); if (l0 * yrT < 0) yrT += .35 * l0 / Math.max(6, v);
+    if (L) { const lim = hold * aid * (1 - .12 * Math.abs(L.bal)) / Math.max(1, Math.abs(f)), turn = f / wb * Math.tan(this.steer), k = L.yaw * (1 + L.bal * (L.bal < 0 ? .3 : .24)); yrT += clamp(turn * k, -lim, lim) - turn; } // a setup changes how eagerly it turns, never how much the tyres hold
     this.yr += (yrT - this.yr) * (1 - Math.exp(-dt * (s.twoWheeler ? 12 : wb > 4 ? 8 : 11) * (1 - .55 * slide))); this.yaw += this.yr * dt;
     // the body has turned; the tyres now pull the velocity round to match, up to the grip left on the driven axle
     const gx = sn * f + cs * l0, gz = cs * f - sn * l0, s2 = Math.sin(this.yaw), c2 = Math.cos(this.yaw); let f2 = gx * s2 + gz * c2, l2 = gx * c2 - gz * s2;
-    const cap = hold * aid * (1 + .09 * tb) * (1 - .5 * hbK) * (1 - .4 * over), pull = Math.min(Math.abs(l2) * (1 - Math.exp(-dt * (14 - 8 * slide))), Math.max(0, cap) * dt), l3 = l2 - Math.sign(l2) * pull, keep = Math.sqrt(Math.max(0, f2 * f2 + (l2 * l2 - l3 * l3) * .8));
+    const cap = hold * aid * (1 + .09 * tb) * (1 - .5 * hbK) * (1 - .4 * over) * (L && L.bal > 0 ? 1 - .18 * L.bal : 1), pull = Math.min(Math.abs(l2) * (1 - Math.exp(-dt * (14 - 8 * slide))), Math.max(0, cap) * dt), l3 = l2 - Math.sign(l2) * pull, keep = Math.sqrt(Math.max(0, f2 * f2 + (l2 * l2 - l3 * l3) * .8));
     f2 = f2 < 0 ? -keep : keep; if (!f && Math.abs(f2) < .3) f2 = 0; l2 = l3;
     this.vx = s2 * f2 + c2 * l2; this.vz = c2 * f2 - s2 * l2; this.slip = Math.abs(l2); this.fwd = f2;
     this.x += this.vx * dt; this.z += this.vz * dt; this.collide(dt);
@@ -107,22 +112,24 @@ export class Car {
     if (V0 < 3.4 || fwd < .8) { this.ds = 0; return false; }
     this.dsT += dt; const a = wb * (1 - D.nose), b = wb * D.nose, mu = hold * (1 + .3 * clamp((V0 - 11) / 24, 0, 1)), I = a * b * (heavy ? 1.2 : 1.02), n = Math.max(1, Math.ceil(dt / .005)), h = dt / n, tyre = (x, B) => Math.sin(1.42 * Math.atan(B * x));
     let sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), f = this.vx * sn + this.vz * cs, l = this.vx * cs - this.vz * sn, r = clamp(this.yr, -2.6, 2.6), y = this.yaw, d = this.w0 ?? this.steer, ax = this.axS || 0, ay = 0, spin = 0, rs = 0;
+    // setup: balance shifts grip between the axles, a locked diff holds a slide on power and steadies the car off it
+    const L = this.L, kf = L ? 1 + .05 * L.bal : 1, kr = L ? 1 - .14 * L.bal : 1, rear = L?.rear ?? D.rear, hold_ = L ? 1 + .12 * L.lock : 1, damp = L && th <= 0 ? .35 + .5 * Math.max(0, L.lift) : .35;
     // the faster it goes the smaller the angle a driver can hold: big and lazy at town speed, a few degrees on the highway
-    const go = th > .1 || hb, V = Math.max(4, V0), room = D.max * clamp(1.12 - (V - 9) / 44, .3, 1.05) * (.72 + .28 * clamp(mu / 9, .6, 1.2)), aim = go && th > -.2 ? st * room : 0, grab = hb ? clamp(1.1 - V / 75, .55, 1) : 0;
+    const go = th > .1 || hb, V = Math.max(4, V0), room = D.max * hold_ * clamp(1.12 - (V - 9) / 44, .3, 1.05) * (.72 + .28 * clamp(mu / 9, .6, 1.2)), aim = go && th > -.2 ? st * room : 0, grab = hb ? clamp(1.1 - V / 75, .55, 1) : 0;
     for (let i = 0; i < n; i++) {
-      const ds = -Math.atan2(l, Math.max(f, .5)), nr = clamp(D.nose < 1 ? (a / wb) + ax * D.h / (g * wb) : .5, .22, .78), nf = 1 - nr, Nr = mu * nr, Nf = mu * nf; // weight moves back on the gas and forward off it
+      const ds = -Math.atan2(l, Math.max(f, .5)), nr = clamp(D.nose < 1 ? (a / wb) + ax * D.h / (g * wb) : .5, .22, .78), nf = 1 - nr, Nr = mu * nr * kr, Nf = mu * nf * kf; // weight moves back on the gas and forward off it
       // hands: the wheel follows the slide by itself (opposite lock), then works towards the angle asked for
       const cr = Math.atan2(l + a * r, Math.max(f, 1.5)), path = ay / V, over = clamp((Math.abs(ds) - room) / .2, 0, 1), help = clamp(.95 * (aim - ds) - .3 * (r - path) + .05 * st, -.24 - .1 * over, .24 + .1 * over); d += (clamp(cr + help, -D.lock, D.lock) - d) * (1 - Math.exp(-h * 16));
       const sf = cr - d, sr = Math.atan2(l - b * r, Math.max(f, 1.5));
       // rear tyres share one grip budget between pushing and holding the line, so throttle opens the slide and lifting closes it
-      const dem = hb ? 0 : th > 0 ? driveA * th * (1 - .55 * over) : th < 0 ? -.62 * mu : -(s.eb ?? .6), wr = dem * (dem > 0 ? D.rear : .4), wf = dem - wr, u = clamp(wr / Nr, -1.6, 1.6), U = Math.min(1, Math.abs(u)); spin = Math.max(0, u - .8);
+      const dem = hb ? 0 : th > 0 ? driveA * th * (1 - .55 * over) : th < 0 ? -.62 * mu : -(s.eb ?? .6), wr = dem * (dem > 0 ? rear : .4), wf = dem - wr, u = clamp(wr / Nr, -1.6, 1.6), U = Math.min(1, Math.abs(u)); spin = Math.max(0, u - .8);
       let Xr = Math.sign(u) * U * Nr * (.88 - .1 * Math.min(1, spin)), Yr = -Nr * tyre(sr, 9.5) * Math.sqrt(1 - Math.pow(.88 * U, 2));
       // a good driver feeds in just enough wheelspin to stay at the angle asked for; harder to do the faster it goes
-      if (!hb && th > .3 && aim * ds > 0) Yr *= 1 - .5 * th * D.rear * (heavy ? 0 : 1) * clamp((Math.abs(aim) - Math.abs(ds)) / (.45 * Math.abs(aim) + .02), 0, 1) * clamp(1.25 - V / 60, .35, 1);
+      if (!hb && th > .3 && aim * ds > 0) Yr *= 1 - .5 * th * rear * (heavy ? 0 : 1) * clamp((Math.abs(aim) - Math.abs(ds)) / (.45 * Math.abs(aim) + .02), 0, 1) * clamp(1.25 - V / 60, .35, 1);
       if (grab) { Xr = Xr * (1 - grab) - grab * .84 * Nr * Math.cos(sr); Yr = Yr * (1 - grab) - grab * .84 * Nr * Math.sin(sr); }
       const Xf = clamp(wf, -.8 * Nf, .7 * Nf), Yf = -Nf * tyre(sf, 8.5) * Math.sqrt(1 - Math.pow(Math.min(.8, Math.abs(Xf) / Nf), 2)), cd = Math.cos(d), sd = Math.sin(d);
       const X = Xr + Xf * cd - Yf * sd - .012 * g - .0006 * V * f, Y = Yr + Yf * cd + Xf * sd, M = a * (Yf * cd + Xf * sd) - b * Yr;
-      f += (X + l * r) * h; l += (Y - f * r) * h; r += (M / I - r * .35) * h; if ((r - path) * ds > 0) r -= (r - path) * over * Math.min(.5, h * 9); y += r * h; ax += (X - ax) * (1 - Math.exp(-h * 9)); ay = Y; this.x += (Math.sin(y) * f + Math.cos(y) * l) * h; this.z += (Math.cos(y) * f - Math.sin(y) * l) * h; rs = l - b * r;
+      f += (X + l * r) * h; l += (Y - f * r) * h; r += (M / I - r * damp) * h; if ((r - path) * ds > 0) r -= (r - path) * over * Math.min(.5, h * 9); y += r * h; ax += (X - ax) * (1 - Math.exp(-h * 9)); ay = Y; this.x += (Math.sin(y) * f + Math.cos(y) * l) * h; this.z += (Math.cos(y) * f - Math.sin(y) * l) * h; rs = l - b * r;
     }
     f = Math.min(f, top); sn = Math.sin(y); cs = Math.cos(y); this.yaw = y; this.yr = r; this.steer = this.w0 = d; this.axS = ax; this.vx = sn * f + cs * l; this.vz = cs * f - sn * l; this.fwd = f; const ds = -Math.atan2(l, Math.max(f, .5));
     this.slip = Math.max(Math.abs(rs), spin * 3); this.ds = ds || 1e-4;
