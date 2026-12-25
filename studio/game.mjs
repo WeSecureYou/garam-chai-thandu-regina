@@ -20,7 +20,8 @@ export async function ready(page) {
 export async function place(page, shot) {
   // undo what the last shot changed: its car, its fixed camera, the hidden player
   await page.evaluate(() => { if (G.player.car) G.exit(true); G.camMode = 0; delete G.camera; G.me.group.visible = true; });
-  await page.evaluate(({ road, at, hour, weather }) => {
+  await page.evaluate(({ road, at, hour, weather, season = 'winter' }) => {
+    if (G.sky.season !== season) { G.set.season = season; G.seasons(true); }
     G.sky.time = hour; G.sky.set(weather, true); G.sky.envT = 0; G.sky.apply(0, G.player, true);
     const P = G.player;
     if (road) {
