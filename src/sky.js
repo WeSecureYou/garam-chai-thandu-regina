@@ -147,11 +147,11 @@ export class Sky {
         void main(){
           float r = length(vP) / 90.;
           float road = smoothstep(.18, .55, abs(sin(vP.x * .16) * cos(vP.y * .16)));
-          vec3 snowBounce = mix(uGr * 1.5, mix(vec3(.56, .62, .72), uHor * .88, .55), uSn) * (1. - .88 * uNight);
-          vec3 roadBounce = vec3(.14, .15, .17) * (1. - .94 * uNight) + uNight * vec3(.13, .061, .021) * road;
+          vec3 snowBounce = mix(uGr * 1.5, mix(vec3(.70, .67, .63), uHor * .88, .38), uSn) * (1. - .88 * uNight);
+          vec3 roadBounce = vec3(.155, .15, .148) * (1. - .94 * uNight) + uNight * vec3(.13, .061, .021) * road;
           vec3 col = mix(roadBounce, snowBounce, road * .72);
           col = mix(col, uHor * .78, smoothstep(.45, 1., r));
-          col += uSunCol * .08 * (1. - uNight);
+          col += uSunCol * .15 * (1. - uNight);
           gl_FragColor = vec4(col, 1.);
         }`,
     });
@@ -515,8 +515,8 @@ export class Sky {
     this.U.wet.value = mix(sat(this.damp * .95), sat(.62 - w.cover * .92), sno);
 
     const isFall = this.season === 'fall' ? 1 : 0, isSpring = this.season === 'spring' ? 1 : 0;
-    const hor = this.horizon.set('#162238').lerp(C('#98c6f2'), day)
-      .lerp(C('#f59a5e'), gold * .76 * (1 - overcast * .8)).lerp(C('#8b5a78'), twilight * .52 * (1 - .85 * w.rain))
+    const hor = this.horizon.set('#1d2942').lerp(C('#b3c3d4'), day)
+      .lerp(C('#eda272'), gold * .7 * (1 - overcast * .8) * (1 - .55 * twilight)).lerp(C('#59678f'), twilight * .6 * (1 - .85 * w.rain))
       .lerp(C('#d8bf9b'), day * isFall * .24 * (1 - overcast))
       .lerp(C('#1c222b').lerp(C('#9ba8b8'), day), overcast * .92 * (1 - w.storm * .5))
       .lerp(C('#2a3444').lerp(C('#d6e1ee'), day), w.snowy * .85)
@@ -546,7 +546,8 @@ export class Sky {
     u.cloudElevation.value = mix(.56, .22, w.torn * .7 + w.storm * .4);
     u.mieCoefficient.value = .0028 + w.cloud * .0028 + w.haze * .012 + w.ice * .006 - isSpring * .0008 * (1 - overcast);
     this.scene.fog.color.copy(hor);
-    this.scene.fog.density = w.fog * this.fogMul * (1 + .28 * twilight + .14 * gold + isFall * .12 * (1 - overcast));
+    // a little more air on a clear day, so the far end of a street stands back from the near one
+    this.scene.fog.density = w.fog * this.fogMul * (1 + .75 * day * (1 - ss(.0006, .0012, w.fog)) + .28 * twilight + .14 * gold + isFall * .12 * (1 - overcast));
 
     const lunar = y < -.024;
     const dirY = lunar ? this.moonDir.y : mix(Math.max(.032, y0), Math.max(.58, y0), overcast * (1 - w.storm * .6));
@@ -563,7 +564,7 @@ export class Sky {
     const clear = this.clear = day * (1 - overcast) * (1 - .42 * sno) * (1 - w.rain) * ss(.04, .25, y);
     this.sun.intensity = (sun * (1.42 + 1.28 * clear) + moon) * clouds + this.flash * 1.4;
     this.sunVisibility = ss(-.01, .06, y) * clouds * (1 - w.cloud * .48);
-    this.exposure = .91 + .20 * gold + .26 * twilight + .31 * night - .02 * overcast + .30 * w.storm * day - .04 * w.rain * day + .06 * clear;
+    this.exposure = .91 + .27 * gold + .22 * twilight + .38 * night - .02 * overcast + .30 * w.storm * day - .04 * w.rain * day + .06 * clear;
 
     const px = this.range * 2 / this.sun.shadow.mapSize.x * 4;
     const fx = Math.round(focus.x / px) * px;
@@ -573,15 +574,15 @@ export class Sky {
     this.cascade.follow(focus, this.cam, dir, lunar);
 
     // Cool skylight on the shaded side; deeper contrast under cars/awnings on cloudy & storm days.
-    this.hemi.color.set('#6886bc').lerp(C('#bcd0ea'), day).lerp(C('#849ed2'), twilight)
+    this.hemi.color.set('#6886bc').lerp(C('#bfcadb'), day).lerp(C('#849ed2'), twilight)
       .lerp(C('#b8c8da'), overcast * .78).lerp(C('#5a7882'), w.storm * .85);
     this.groundEnvU.uGr.value.set(SEASONS[this.season].bounce).multiplyScalar(.42);
     this.hemi.groundColor.set('#4c5774').lerp(C(SEASONS[this.season].bounce).multiplyScalar(mix(.58, .88, sno)), day)
-      .lerp(C('#6b83a8'), sno * clear * .62)
+      .lerp(C('#a2978b'), sno * clear * .62) // sunlit snow throws warm light back up
       .lerp(C('#3a424e'), overcast * .75)
       .lerp(C('#222e33'), w.storm * .85)
       .lerp(C('#d8a070'), Math.max(gold, clear * .65) * .52 * (1 - sno * .7) * (1 - overcast)).multiplyScalar(.76);
-    this.hemi.intensity = .54 + .42 * day + .18 * overcast * day * (1 - w.rain * .6) + .12 * twilight - .22 * clear + .16 * w.storm * day + this.flash * 2.4;
+    this.hemi.intensity = .54 + .42 * day + .18 * overcast * day * (1 - w.rain * .6) + .12 * twilight - .22 * clear + .24 * night + .16 * w.storm * day + this.flash * 2.4;
 
     this.wOff.set(1.2 + w.wind * 9, w.wind * 4);
     this.su.uW.value.copy(this.wOff);

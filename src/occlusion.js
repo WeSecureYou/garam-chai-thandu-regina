@@ -10,6 +10,28 @@ const DEPTH = 'uniform highp sampler2D tD;uniform float n,f;uniform vec2 px,pj;f
 // EffectComposer alternates between its two colour buffers.
 const V0 = new THREE.Vector3();
 
+// Contact shade under people and cars. Screen-space AO only sees what is on screen and reaches a few dozen
+// centimetres, so tyres and feet in open shade floated. The nearest few get a soft footprint on the ground below them.
+const NC = 16;
+const CONTACT = `uniform mat4 uCamW; uniform vec4 uC[${NC}], uE[${NC}]; uniform int uCN;
+  float contact(vec3 w){
+    float open = 1.;
+    for(int i = 0; i < ${NC}; i++){
+      if(i >= uCN) break;
+      vec3 d = w - uC[i].xyz; vec4 e = uE[i]; float R = e.x + e.y + .7; if(d.y > .7 || d.y < -.4 || dot(d.xz, d.xz) > R * R) continue; // R grows with a bus
+      float sn = uC[i].w, cs = e.w; // the way it faces
+      vec2 q = abs(vec2(d.x * cs - d.z * sn, d.x * sn + d.z * cs)); // across and along
+      float r = e.z > .5 ? .4 : min(e.x, e.y); vec2 o = q - (e.xy - r);
+      float sd = length(max(o, 0.)) + min(max(o.x, o.y), 0.) - r, k;
+      if(e.z > .5){
+        vec2 wq = q - vec2(e.x - .16, e.y * .63); // the four places where rubber meets the ground
+        k = max(.86 * (1. - smoothstep(-.4, .6, sd)), .97 * exp(-dot(wq, wq) * 8.)) * (1. - smoothstep(.12, .7, d.y));
+      } else k = .9 * (1. - smoothstep(-.14, .42, sd)) * (1. - smoothstep(.08, .4, d.y));
+      open *= 1. - k;
+    }
+    return open;
+  }`;
+
 export class Occlusion extends RenderPass {
   constructor(scene, cam, samples, taps = 12) {
     super(scene, cam);
@@ -47,7 +69,7 @@ export class Occlusion extends RenderPass {
       toneMapped: false,
     });
 
-    this.ao = m(`varying vec2 v; uniform vec3 uSunV; uniform vec4 uLamp; uniform float uSunVis; ${DEPTH}
+    this.ao = m(`varying vec2 v; uniform vec3 uSunV; uniform vec4 uLamp; uniform float uSunVis; ${DEPTH} ${CONTACT}
       void main(){
         vec3 p = P(v);
         if(p.z > 165.){ gl_FragColor = vec4(1., 1., 0., 1.); return; }
@@ -62,17 +84,18 @@ export class Occlusion extends RenderPass {
         float o = 0.;
         for(int i = 0; i < TAPS; i++){
           float t = (float(i) + .5) / float(TAPS);
-          float R = mix(.14, 1.85, t * t);
+          float R = mix(.09, 1.6, t * t);
           float an = an0 + float(i) * 2.399963;
           vec2 q = v + vec2(cos(an), sin(an)) * R / (pj * p.z * 2.);
           vec3 w = P(q) - p;
           float l2 = dot(w, w);
           float fall = 1. - smoothstep(R * R * .85, R * R * 3.4, l2);
           float nd = max(0., dot(w, N) - .018 - .0012 * p.z);
-          o += nd / (l2 + .055) * fall * (.4 + R * .6);
+          o += nd / (l2 + .04) * fall * (.5 + R * .5);
         }
-        float ao = clamp(1. - o * 2.45 / float(TAPS), 0., 1.);
+        float ao = pow(clamp(1. - o * 2.8 / float(TAPS), 0., 1.), 1.2);
         ao = mix(ao, 1., smoothstep(95., 165., p.z));
+        ao = mix(1., ao, mix(.5, 1., smoothstep(.8, 2.6, p.z))); // inside a car everything is close: half strength there
 
         // Screen-space sun contact shadow raymarch (tight, millimeter-accurate wheel/foot/curb grounding)
         float cs = 1.;
@@ -105,6 +128,8 @@ export class Occlusion extends RenderPass {
           } cs = min(cs, 1. - hit * min(1., k * 1.5)); }
         }
 
+        if(p.z < 60.) ao *= contact((uCamW * vec4(p.x, p.y, -p.z, 1.)).xyz);
+
         gl_FragColor = vec4(ao, cs, 0., 1.);
       }`, { TAPS: taps });
 
@@ -134,6 +159,9 @@ export class Occlusion extends RenderPass {
         gl_FragColor = vec4(res, c.a);
       }`);
 
+    this.far = new Float32Array(NC); this.nc = 0;
+    Object.assign(this.ao.uniforms, { uCamW: { value: new THREE.Matrix4() }, uCN: { value: 0 }, uC: { value: Array.from({ length: NC }, () => new THREE.Vector4()) }, uE: { value: Array.from({ length: NC }, () => new THREE.Vector4()) } });
+
     const T = () => new THREE.WebGLRenderTarget(4, 4, { format: THREE.RGBAFormat, type: THREE.UnsignedByteType, depthBuffer: false });
     this.a = T();
     this.b = T();
@@ -148,6 +176,32 @@ export class Occlusion extends RenderPass {
       const v = V0.copy(sunWorldDir).transformDirection(this.cam.matrixWorldInverse);
       this.sunView.set(v.x, v.y, -v.z).normalize();
     }
+  }
+
+  // keep the NC nearest to the camera. kind: 0 a person, 1 a car
+  touch(x, y, z, yaw, w, l, kind, reach) {
+    const e = this.cam.matrixWorld.elements, d = (x - e[12]) ** 2 + (z - e[14]) ** 2;
+    if (d > reach * reach) return;
+    const far = this.far; let i = this.nc;
+    if (i >= NC) { i = 0; for (let k = 1; k < NC; k++) if (far[k] > far[i]) i = k; if (d >= far[i]) return; } else this.nc++;
+    far[i] = d; this.ao.uniforms.uC.value[i].set(x, y, z, Math.sin(yaw)); this.ao.uniforms.uE.value[i].set(w, l, kind, Math.cos(yaw));
+  }
+
+  // every frame, with nothing new allocated: who is standing near enough to need shade underneath
+  contacts(G) {
+    this.nc = 0;
+    if (!G.inside) {
+      const me = G.me?.group; if (me?.visible && !G.player.car) this.touch(me.position.x, me.position.y, me.position.z, 0, .17, .17, 0, 30);
+      for (const p of G.peds.list) { const g = p.c?.group; if (g?.visible) this.touch(g.position.x, g.position.y, g.position.z, 0, .17, .17, 0, 30); }
+      for (const c of G.traffic.cars) { if (c === G.player.car && G.fp) continue; const s = c.spec; if (s.twoWheeler) this.touch(c.x, c.y || 0, c.z, c.yaw, .22, s.length * .46, 0, 40); else this.touch(c.x, c.y || 0, c.z, c.yaw, s.width * .5, s.length * .5, 1, 55); }
+      const lots = G.props.clutter?.lots;
+      for (const id in lots) {
+        const L = lots[id]; if (!L.n) continue;
+        if (!L.half) { const g = L.near.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox; L.half = [Math.min(1.2, (b.max.x - b.min.x) / 2), Math.min(3.4, (b.max.z - b.min.z) / 2)]; }
+        for (let i = 0, o = 0; i < L.n; i++, o += 16) this.touch(L.m[o + 12], L.m[o + 13], L.m[o + 14], Math.atan2(L.m[o + 8], L.m[o + 10]), L.half[0], L.half[1], 1, 55);
+      }
+    }
+    this.ao.uniforms.uCN.value = this.nc;
   }
 
   setSize(w, h) {
@@ -170,7 +224,7 @@ export class Occlusion extends RenderPass {
       u.px.value.set(1 / this.w, 1 / this.h);
       u.pj.value.set(th * c.aspect, th);
     }
-    this.ao.uniforms.uSunVis.value = this.sunVis;
+    this.ao.uniforms.uSunVis.value = this.sunVis; this.ao.uniforms.uCamW.value.copy(c.matrixWorld);
     this.mx.uniforms.uSunVis.value = this.shade ?? this.sunVis; this.mx.uniforms.uNt.value = this.night || 0;
 
     const go = (m, t) => { this.q.material = m; r.setRenderTarget(t); this.q.render(r); };

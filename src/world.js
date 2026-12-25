@@ -62,6 +62,60 @@ export class RoadGrid {
   }
   near(x, z, f, R = 1) { let bd = 1e9, b = null; const cx = Math.floor(x / this.C), cz = Math.floor(z / this.C); for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) for (const [e, k] of this.g.get((cx + i) + ',' + (cz + j)) || []) { if (f && !f(e)) continue; const x0 = e.p[k * 2 - 2], z0 = e.p[k * 2 - 1], dx = e.p[k * 2] - x0, dz = e.p[k * 2 + 1] - z0, l = dx * dx + dz * dz || 1; let t = ((x - x0) * dx + (z - z0) * dz) / l; t = t < 0 ? 0 : t > 1 ? 1 : t; const d = Math.hypot(x - x0 - dx * t, z - z0 - dz * t); if (d < bd) { bd = d; b = { e, d, s: e.cum[k - 1] + Math.sqrt(l) * t, x: x0 + dx * t, z: z0 + dz * t }; } } return b; }
 }
+// Ploughed snow: the scanned wind crust for relief, road grit speckled into the dirty side
+function bankMaterial() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86 });
+  m.onBeforeCompile = sh => {
+    scanUniforms(sh);
+    sh.vertexShader = 'varying vec3 vBw,vBn;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBw=(modelMatrix*vec4(position,1.)).xyz; vBn=normal;');
+    sh.fragmentShader = 'varying vec3 vBw,vBn;\n' + SCAN_GLSL + `
+      float bh(vec3 a){a=fract(a*.1031);a+=dot(a,a.zyx+31.32);return fract((a.x+a.y)*a.z);}
+      float bv(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(bh(i),bh(i+vec3(1,0,0)),f.x),mix(bh(i+vec3(0,1,0)),bh(i+vec3(1,1,0)),f.x),f.y),mix(mix(bh(i+vec3(0,0,1)),bh(i+vec3(1,0,1)),f.x),mix(bh(i+vec3(0,1,1)),bh(i+1.),f.x),f.y),f.z);}\n` + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec2 bp=vBw.xz+vBw.y*vec2(.7,-.6); vec3 q=vBw; float bd=distance(vBw.xz,cameraPosition.xz), bnear=1.-smoothstep(18.,50.,bd);
+        float dirt=clamp((.80-dot(vColor.rgb,vec3(.333)))*1.6,0.,1.);
+        diffuseColor.rgb*=mix(vec3(1.),clamp(scD(bp/1.3,1),vec3(.6),vec3(1.3)),.8*bnear)*(.84+.32*bv(q*8.));
+        float grit=smoothstep(.66,.82,bv(q*27.)*.6+bv(q*11.+4.)*.4);
+        diffuseColor.rgb*=1.-grit*(.16+.50*dirt)*bnear;
+        diffuseColor.rgb*=mix(1.,.78+.44*bv(q*2.3),dirt);
+        // white clods and crust caught on the dirty face
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.71,.73),smoothstep(.52,.74,bv(q*6.5+9.)*.6+bv(q*17.)*.4)*.55);`)
+      .replace('#include <normal_fragment_maps>', `{
+        vec2 cr=scN(bp/1.1,1)*1.0+(vec2(bv(vBw*9.),bv(vBw*9.+9.))-.5)*1.7;
+        normal=normalize(normal+(viewMatrix*vec4(cr.x,0.,-cr.y,0.)).xyz*bnear);
+      }`);
+  };
+  m.customProgramCacheKey = () => 'bank_v2';
+  return m;
+}
+// Snow banks keep every clod near the player and only their outline further off. All the points stay on the graphics chip;
+// only which of them are joined changes, so there are no extra draw calls and nothing is made while you move.
+const BANK_LOD = [[35, 1, 1], [70, 2, 2], [150, 8, 2], [1e9, 8, 4]]; // [up to metres, row step, column step]
+function bankDetail(m, x, z) {
+  const geo = m.geometry, ix = geo.index, N = 9, R = LITE ? 5 : 8, vps = (R + 1) * N, per = R * (N - 1) * 6;
+  let d = m.userData.cut;
+  if (!d) {
+    const n = ix.array.length / per, P = geo.attributes.position.array, at = new Float32Array(n * 2), side = new Uint8Array(n);
+    for (let s = 0; s < n; s++) { const c = (s * vps + (R >> 1) * N + 4) * 3; at[s * 2] = P[c]; at[s * 2 + 1] = P[c + 2]; side[s] = ix.array[s * per + 1] === s * vps + 1; }
+    d = m.userData.cut = { n, at, side, level: new Uint8Array(n).fill(255) }; ix.setUsage(THREE.DynamicDrawUsage);
+  }
+  let changed = false;
+  for (let s = 0; s < d.n; s++) {
+    const q = Math.hypot(d.at[s * 2] - x, d.at[s * 2 + 1] - z); let l = 0; while (q > BANK_LOD[l][0]) l++;
+    if (l !== d.level[s]) { d.level[s] = l; changed = true; }
+  }
+  if (!changed) return;
+  const A = ix.array; let o = 0;
+  for (let s = 0; s < d.n; s++) {
+    const [, rs, cs] = BANK_LOD[d.level[s]];
+    for (let r = 0; r < R; r += rs) for (let i = 0; i < N - 1; i += cs) {
+      const q = s * vps + r * N + i, w = q + Math.min(rs, R - r) * N;
+      if (d.side[s]) { A[o++] = q; A[o++] = q + cs; A[o++] = w; A[o++] = w; A[o++] = q + cs; A[o++] = w + cs; }
+      else { A[o++] = q; A[o++] = w; A[o++] = q + cs; A[o++] = w; A[o++] = w + cs; A[o++] = q + cs; }
+    }
+  }
+  geo.setDrawRange(0, o); ix.clearUpdateRanges(); ix.addUpdateRange(0, o); ix.needsUpdate = true;
+}
 // ---------- ground
 const GL = { park: 0, pitch: 1, parking: 2, ice: 3, rail: 4, walk: 5, service: 6, minor: 7, major: 8, joint: 9, ped: 10 };
 // Roads, walks, parks and rails of one 750 m square, as four layers drawn in order so squares never paint over each other's roads.
@@ -177,6 +231,12 @@ float segDigit(vec2 p,int n){
   if(s5) b=min(b,max(abs(p.x-.24)-.055,abs(p.y+.21)-.21));
   return 1.-smoothstep(0.,.035+pixelFootprint*1.2,b);
 }
+// Winter boots: one walker's prints along a line. a = metres along, b = metres across. Returns print-space offset and distance (<1 inside).
+vec3 bootTrail(float a,float b){
+  float id=floor(a/.68), h=h21g(vec2(id,7.3)), h2=h21g(vec2(id,19.1));
+  vec2 q=vec2((fract(a/.68)-.5)*.68-(h-.5)*.14, b-(mod(id,2.)*2.-1.)*.115-(h2-.5)*.07);
+  return vec3(q, min(length((q-vec2(.05,0.))/vec2(.105,.066)), length((q+vec2(.10,0.))/vec2(.062,.054))));
+}
 // Scattered small autumn leaves
 vec4 fallLeaves(vec2 p,float dens,float fade){
   vec3 col=vec3(0.); float m=0.;
@@ -272,7 +332,7 @@ vec2 pudRip(vec2 p,float t,float hi){
         // Neutral-cool linear albedo so moving sun warms lit snow & sky hemi cools shadows naturally
         float driftShade=clamp(big+n3.g*.14-.06,0.,1.);
         float driftAO=.88+.14*clamp(big*1.1,0.,1.);
-        vec3 snowCol=mix(vec3(.74,.78,.84),vec3(.91,.925,.95),driftShade)*driftAO;
+        vec3 snowCol=mix(vec3(.77,.775,.79),vec3(.90,.90,.905),driftShade)*driftAO;
         snowCol*=mix(clamp(sd,vec3(.62),vec3(1.18)),vec3(1.),gFar*.62);
         snowCol*=mix(1.,.90+.12*cl,crustMask*(1.-gFar*.65));
         float snowR=mix(.89,.58,crustMask*(.65+.35*n3.r));
@@ -868,6 +928,106 @@ vec2 pudRip(vec2 p,float t,float hi){
           gIce*=1.-cv;
           gPaint*=1.-cv*.88;
           gMetal*=1.-cv;
+          if((l==5.||l==10.)&&sm>.001){
+            // A shovelled city walk: trampled grey snow, concrete showing through in patches, deep rough snow along both edges
+            float wd=w>0.?w*.5-abs(u):1.15;
+            float rough=(n3.r-.5)*.34+(n2.g-.5)*.30;
+            float inA=w>0.?smoothstep(.34,.42,wd+rough):1.;
+            float inB=w>0.?1.-smoothstep(1.94,2.02,wd+rough*1.2):1.;
+            float path=inA*inB;
+            float near=1.-smoothstep(16.,34.,gDCam);
+            float g1=texture2D(tN,vW*1.9+.13).g, g2=texture2D(tN,ROT1*vW*5.3).b;
+            float wear=n2.r*.50+n3.b*.34+n1.g*.16+(g1-.5)*.16;
+            float fresh=uSnow*.85;
+            float bare=smoothstep(.505,.565,wear-.05*(1.-smoothstep(.1,.6,abs(wd-1.15))))*path*(1.-fresh);
+            float thin=smoothstep(.43,.54,wear)*path*(1.-fresh)*(1.-bare);
+            // concrete, damp at the melt edge, crusted with salt
+            vec3 con=asp*vec3(1.12,1.0,.84)*(.92+.30*g2);
+            float wetEdge=bare*(1.-smoothstep(.505,.63,wear));
+            con*=1.-wetEdge*.26;
+            float stain=smoothstep(.56,.70,n3.g*.62+g1*.38)+(1.-smoothstep(.0,.025,abs(n3.g*.7+g2*.3-.47)))*.8;
+            con=mix(con,vec3(.47,.455,.42),clamp(stain,0.,1.)*.55*near);
+            float sj=abs(fract(s/1.6)-.5), slabJ=max(bnd(sj*1.6,0.,.024),w>0.?bnd(wd,1.18,.020):0.)*(1.-gFar);
+            float crk=hi>.25?crackLine((n2.b-.53)*3.+(g2-.5)*.10,.012)*smoothstep(.5,.66,n1.r)*near:0.;
+            con*=1.-max(slabJ*.70,crk*.65);
+            // trampled snow
+            vec3 pk=mix(vec3(.43,.43,.43),vec3(.66,.665,.675),smoothstep(.3,.7,n2.b*.6+g1*.4));
+            pk=mix(pk,vec3(.31,.27,.22),smoothstep(.52,.72,n2.g*.55+n3.r*.45)*.55*(1.-fresh));
+            pk*=(.84+.32*g2)*vec3(1.04,1.0,.94);
+            pk=mix(pk,con,thin*(.35+.45*smoothstep(.42,.60,g2))*near);
+            pk=mix(pk,snowCol,fresh);
+            pk*=1.-slabJ*.24;
+            vec3 walk=mix(pk,con,bare);
+            vec3 deep=snowCol*(.95+.10*g2);
+            deep=mix(deep,vec3(.45,.42,.37),smoothstep(.55,.75,g1)*(1.-smoothstep(.0,.5,abs(wd-2.15)))*.5);
+            vec3 col=mix(deep,walk,path);
+            // the shovelled edge: a shaded little wall and a bright broken lip
+            float eA=w>0.?wd+rough:9., eB=w>0.?wd+rough*1.2:9.;
+            float wallS=(1.-smoothstep(.0,.13,abs(eA-.46)))+(1.-smoothstep(.0,.13,abs(eB-1.90)));
+            float lip=(1.-smoothstep(.0,.07,abs(eA-.30)))+(1.-smoothstep(.0,.07,abs(eB-2.07)));
+            col*=1.-clamp(wallS,0.,1.)*.24+clamp(lip,0.,1.)*.06;
+            vec2 across=-sign(u)*tU;
+            vec2 nn=vec2(g1-texture2D(tN,vW*1.9+vec2(.13+.02,.13)).g, g1-texture2D(tN,vW*1.9+vec2(.13,.13+.02)).g)*(1.-gFar)*near;
+            vec2 eN=across*(((1.-smoothstep(.0,.16,abs(eA-.40)))-(1.-smoothstep(.0,.16,abs(eB-1.96))))*.9);
+            vec2 wn=mix(snN*.7+nn*5.,aN+nn*.6,bare)+eN+mix(driftN*1.6+nn*7.,vec2(0.),path);
+            // boot prints of two walkers, one each way
+            if(hi>.25 && gDCam<30. && w>0.){
+              for(int k=0;k<3;k++){
+                float fk=float(k), off=k==0?.78:(k==1?1.22:1.55);
+                float wob=(texture2D(tN,vec2(s*.011+fk*.31,fk*.17)).r-.5)*.7;
+                vec3 bt=bootTrail(s*(k==1?-1.:1.)+fk*4.7,wd-off-wob);
+                float fade=(1.-smoothstep(18.,30.,gDCam))*(1.-bare*.82)*path;
+                float inF=(1.-smoothstep(.82,1.06,bt.z))*fade;
+                float wallF=smoothstep(.45,.85,bt.z)*(1.-smoothstep(.95,1.2,bt.z))*fade;
+                col*=1.-inF*(.24+.10*g2);
+                col*=1.+smoothstep(1.,1.15,bt.z)*(1.-smoothstep(1.2,1.6,bt.z))*fade*.07;
+                wn-=normalize(bt.x*tS+bt.y*across+vec2(1e-5))*wallF*.85;
+              }
+            }
+            col*=.86+.28*smoothstep(.3,.7,n2.r*.7+n3.r*.3);
+            c=mix(c,col,sm);
+            gR=mix(gR,mix(mix(.82,.62,thin+path*.2),mix(.80,.42,wetEdge),bare),sm);
+            gN=mix(gN,wn,sm);
+            gSnow=mix(gSnow,1.-bare,sm); gPud*=1.-sm; gWet*=1.-sm*(1.-wetEdge*.4); gPaint*=1.-sm*.6;
+          }
+          if((l==7.||l==8.||l==9.)&&sm>.001){
+            // Winter carriageway: salt-whitened asphalt, dark wheel paths, brown slush between lanes and in the gutter
+            float fresh=uSnow*.8;
+            float ln=max(1.,mod(v2.x,100.)), lw=l==9.?1.:w/max(ln,2.);
+            float lx=l==7.?u:(fract((u+w*.5)/lw)-.5)*lw;
+            float k=l==9.?9.:w*.5-abs(u);
+            float g1=texture2D(tN,vW*1.7+.41).r, g2=texture2D(tN,ROT1*vW*6.1).g;
+            float near=1.-smoothstep(18.,45.,gDCam);
+            vec2 streakUv=l==9.?vW*.09:vec2(u*.21+n2.r*.05,s*.0075);
+            float streak=texture2D(tN,streakUv).a*.6+texture2D(tN,streakUv*vec2(3.1,2.3)+.37).b*.4;
+            float track=l==9.?.35:smoothstep(.25,.75,rutBias);
+            float salt=(1.-track*.9)*smoothstep(.36,.66,streak+(n3.r-.5)*.3)*(1.-fresh);
+            float saltMul=.75+.5*g2;
+            vec3 road=asp*mix(1.15,.62,track);
+            road=mix(road,vec3(.245,.243,.232)*saltMul,salt*.78);
+            road=mix(road,vec3(.34,.335,.32),smoothstep(.62,.74,g1*.5+n3.g*.5)*salt*.6*near);
+            // slush ridges: lane lines, crown of a side street, gutter
+            float wig=(n2.g-.5)*.34+(g1-.5)*.16;
+            float ridge=0.;
+            if(l==8.) ridge=1.-smoothstep(.05,.30,abs(abs(lx+wig*.5)-lw*.5));
+            if(l==7.) ridge=1.-smoothstep(.06,.34,abs(u+wig));
+            float gut=l==9.?0.:1.-smoothstep(.34,.80,k+wig);
+            float lump=smoothstep(.36,.62,g1*.55+n3.b*.45);
+            float slush=clamp(ridge*(.35+.65*lump)*.92+gut*(.6+.4*lump),0.,1.)*smoothstep(faceEnd-.02,faceEnd+.04,k);
+            slush=max(slush,fresh*(1.-track*.75));
+            vec3 slushCol=mix(vec3(.135,.112,.088),vec3(.36,.335,.295),smoothstep(.3,.72,g1*.6+g2*.4));
+            slushCol=mix(slushCol,vec3(.62,.63,.64),smoothstep(.55,.75,n3.g*.6+g2*.4)*gut*.7);
+            slushCol=mix(slushCol,snowCol,fresh);
+            road=mix(road,slushCol,slush);
+            road=mix(road,vec3(.66,.655,.63),gPaint*.55*(1.-slush));
+            float keep=smoothstep(faceEnd-.02,faceEnd+.02,k);
+            road*=.84+.32*smoothstep(.3,.7,n2.r*.7+n3.b*.3);
+            c=mix(c,road,sm*keep);
+            vec2 sn=vec2(g1-texture2D(tN,vW*1.7+vec2(.41+.02,.41)).r, g1-texture2D(tN,vW*1.7+vec2(.41,.41+.02)).r);
+            gR=mix(gR,mix(mix(.84,.56,track),.80,max(salt,slush)),sm*keep);
+            gN=mix(gN,aN+sn*9.*slush*(1.-gFar),sm*keep);
+            gSnow=mix(gSnow,slush*fresh,sm*keep); gPud*=1.-sm; gWet*=1.-sm*(1.-track*(1.-salt)*.35); gPaint*=1.-slush*sm;
+          }
           if(verge>0.&&uSno<.999){
             // a cut lawn edge, uneven by a few blades, with bare soil along the slab
             float ve=verge+(n3.g-.5)*.03+(gcN.x+gcN.y)*.035, vw=.05+pixelFootprint*.5, vs=smoothstep(.5-vw,.5+vw,ve), vg=vs*(1.-sm);
@@ -875,12 +1035,12 @@ vec2 pudRip(vec2 p,float t,float hi){
             c*=1.-mix(.42,.0,gTw)*(1.-smoothstep(0.,.10+vw,abs(ve-.5)))*(1.-sm);
             c=mix(c,gc,vg); gN=mix(gN,gcN,vg); gR=mix(gR,mix(.95,gTR,gTw),vg); gWet=mix(gWet,gTF,vg); gPud=mix(gPud,gTP,vg);
           }
-          if((l==7.||l==8.)&&uSno<.999&&kerbH>.01){ // 15cm raised concrete kerb: lit top edge, view-angle vertical face, contact shadow, 3m joints, chips & scuffs
+          if((l==7.||l==8.)&&kerbH>.01){ float kSn=sm*smoothstep(.50,.62,n2.r*.55+n3.g*.45); // 15cm raised concrete kerb: lit top edge, view-angle vertical face, contact shadow, 3m joints, chips & scuffs
             float k=w*.5-abs(u), kf=pixelFootprint*.55+.008;
             float chip=smoothstep(.60,.78,n3.r*.6+n2.b*.4);
             float topW=.14-chip*.014*(1.-gFar*.8)+(n3.g-.5)*.006;
-            float onTop=(1.-smoothstep(topW-kf,topW+kf,k))*(1.-sm)*smoothstep(.0,.35,min(s-abs(v2.y),v2.w-s-abs(v2.z)));
-            float onFace=smoothstep(topW-kf,topW+kf,k)*(1.-smoothstep(faceEnd-kf,faceEnd+kf,k))*(1.-sm)*kerbH;
+            float onTop=(1.-smoothstep(topW-kf,topW+kf,k))*(1.-kSn)*smoothstep(.0,.35,min(s-abs(v2.y),v2.w-s-abs(v2.z)));
+            float onFace=smoothstep(topW-kf,topW+kf,k)*(1.-smoothstep(faceEnd-kf,faceEnd+kf,k))*(1.-kSn)*kerbH;
             float kb=max(onTop,onFace);
             float kJoint=bnd(abs(fract(s/3.0+.5)-.5),0.,.014)*(1.-gFar*.6);
             float kTone=.92+.16*h21g(vec2(floor(s/3.0),sign(u)+3.));
@@ -890,14 +1050,15 @@ vec2 pudRip(vec2 p,float t,float hi){
             vec3 kCol=mix(vec3(.34,.33,.31)*kTone*(.86+.28*n3.g),vec3(.58,.38,.05),ky*.86);
             kCol*=1.+bevel*.22*kerbH;
             kCol*=mix(1.,.74,onFace);
+            kCol=mix(kCol,vec3(.115,.098,.078)*(.7+.6*n3.r),sm*smoothstep(.35,.62,n3.b*.6+n2.g*.4)*(onFace*.85+.12));
             kCol=mix(kCol,vec3(.026,.026,.028),scuff*.74);
             kCol*=(1.-kJoint*.48)*mix(1.,.58,gWet);
             c=mix(c,kCol,kb);
             // Contact shadow + dust & grit along the gutter
             float gDist=max(0.,k-faceEnd);
-            float cShad=exp(-gDist*22.0)*.56*(1.-sm)*kerbH*smoothstep(faceEnd-.01,faceEnd+.02,k);
+            float cShad=exp(-gDist*22.0)*.56*(1.-kSn)*kerbH*smoothstep(faceEnd-.01,faceEnd+.02,k);
             c*=1.-cShad;
-            float gritZone=(1.-smoothstep(.04,.46,gDist))*(1.-sm)*smoothstep(.38,.70,n2.g*.6+n3.r*.4)*(1.-gFar*.75)*smoothstep(faceEnd,faceEnd+.03,k);
+            float gritZone=(1.-smoothstep(.04,.46,gDist))*(1.-kSn)*smoothstep(.38,.70,n2.g*.6+n3.r*.4)*(1.-gFar*.75)*smoothstep(faceEnd,faceEnd+.03,k);
             c=mix(c,vec3(.125,.112,.094)*(.82+.36*n3.r)*mix(1.,.5,gWet),gritZone*.52);
             gR=mix(gR,.94,gritZone*.5);
             gR=mix(gR,mix(.82,.45,gWet),kb);
@@ -916,6 +1077,67 @@ vec2 pudRip(vec2 p,float t,float hi){
               c=mix(c,lf.rgb,lf.a); gR=mix(gR,.86,lf.a);
             }
           }
+        }
+        if((l<2.5||l==6.)&&l!=1.&&sm>.001){
+          float town=l<-.5?smoothstep(.40,.60,texture2D(tTown,(vW-uTown.xy)*uTown.zw).r+(n2.g-.5)*.16):(l==0.?0.:1.);
+          float near=1.-smoothstep(20.,55.,gDCam);
+          float g1=texture2D(tN,vW*1.9+.13).g, g2=texture2D(tN,ROT1*vW*5.3).b;
+          float fresh=uSnow*.85;
+          // deep snow: wind drifts, ripples and the shade each drift throws on itself
+          const mat2 WIND=mat2(.92,.39,-.39,.92);
+          vec2 sc2=vec2(.021,.062), pW=WIND*vW;
+          float h0=texture2D(tN,pW*sc2).g;
+          float hx=texture2D(tN,(WIND*(vW+vec2(.45,0.)))*sc2).g, hz=texture2D(tN,(WIND*(vW+vec2(0.,.45)))*sc2).g;
+          vec2 dN=vec2(h0-hx,h0-hz)*(1.-gFar*.6);
+          vec2 sunXZ=normalize(uSun.xz+vec2(1e-4));
+          float s1=texture2D(tN,(WIND*(vW+sunXZ*1.1))*sc2).g, s2=texture2D(tN,(WIND*(vW+sunXZ*2.8))*sc2).g;
+          float lee=smoothstep(.012,.11,max(s1-h0,(s2-h0)*.75))*(1.-gFar*.6);
+          float rpM=smoothstep(.46,.66,n2.b*.6+n1.r*.4)*(1.-smoothstep(14.,38.,gDCam));
+          float ph=pW.y*11.+n2.r*17.+n3.g*2.5;
+          vec2 ripN=vec2(.39,.92)*cos(ph)*rpM*.34;
+          vec3 deep=snowCol*(.93+.14*g2*near+.07*(1.-near));
+          deep*=.93+.12*smoothstep(.3,.7,h0);
+          deep=mix(deep,deep*vec3(.72,.79,.90),lee*.75);
+          deep*=1.+sin(ph)*rpM*.045;
+          // trodden city snow with pavement and grit showing through
+          float wear=n2.r*.50+n3.b*.34+n1.g*.16+(g1-.5)*.16;
+          vec3 pk=mix(vec3(.45,.45,.45),vec3(.74,.745,.755),smoothstep(.34,.68,n2.b*.55+g1*.45))*(.86+.28*g2);
+          pk=mix(pk,vec3(.30,.26,.21),smoothstep(.54,.74,n2.g*.55+n3.r*.45)*.55*(1.-fresh));
+          float bare=smoothstep(.555,.62,wear)*(1.-fresh);
+          pk*=vec3(1.035,1.0,.95);
+          vec3 under=(l==2.||l==6.?vec3(.075,.075,.078):vec3(.19,.182,.167))*(.8+.4*g2);
+          under=mix(under,vec3(.40,.39,.36),smoothstep(.56,.72,n3.g*.6+g1*.4)*.5);
+          // tyre tracks wandering across lots
+          vec2 tq=ROT1*vW; float lane=tq.x+(texture2D(tN,tq*.006).r-.5)*9.;
+          float tm=abs(fract(lane/7.5)*7.5-3.75);
+          float tyre=(1.-smoothstep(.13,.22,abs(tm-.82)))*smoothstep(.42,.55,texture2D(tN,vec2(floor(lane/7.5)*.137,tq.y*.004)).b)*(1.-smoothstep(30.,70.,gDCam));
+          pk*=1.-tyre*(.20+.16*step(.5,fract(tq.y*5.5+tm*3.))*near);
+          vec3 city=mix(pk,under,max(bare,tyre*smoothstep(.50,.60,wear)*.8));
+          city=mix(city,deep,max(fresh,smoothstep(.50,.34,wear)*.75));
+          city*=.83+.34*smoothstep(.3,.7,n2.r*.7+n3.b*.3);
+          vec3 col=mix(deep,city,town);
+          vec2 nn=vec2(g1-texture2D(tN,vW*1.9+vec2(.13+.02,.13)).g, g1-texture2D(tN,vW*1.9+vec2(.13,.13+.02)).g)*near;
+          vec2 wn=snN*.8+nn*mix(3.5,5.5,town)+dN*mix(7.,1.5,town)+ripN*(1.-town);
+          // trails of prints crossing the snow
+          if(hi>.25 && gDCam<34.){
+            for(int k=0;k<2;k++){
+              vec2 tdir=k==0?vec2(.80,.60):vec2(-.53,.848), tper=vec2(-tdir.y,tdir.x);
+              float al=dot(vW,tdir), ac=dot(vW,tper)+(texture2D(tN,vec2(al*.006,float(k)*.29)).r-.5)*9.+float(k)*3.1;
+              float sp=town>.5?3.4:9.;
+              float cell=floor(ac/sp);
+              vec3 bt=bootTrail(al+cell*5.3,(fract(ac/sp)-.5)*sp);
+              float fade=(1.-smoothstep(22.,34.,gDCam))*step(.35,h21g(vec2(cell,float(k)*13.+2.)))*(1.-fresh*.7);
+              float inF=(1.-smoothstep(.85,1.15,bt.z/1.12))*fade;
+              float wallF=smoothstep(.45,.9,bt.z/1.12)*(1.-smoothstep(1.,1.3,bt.z/1.12))*fade;
+              col*=1.-inF*mix(.20,.28,town);
+              col*=1.+smoothstep(1.1,1.3,bt.z)*(1.-smoothstep(1.3,1.8,bt.z))*fade*.08;
+              wn-=normalize(bt.x*tdir+bt.y*tper+vec2(1e-5))*wallF*.95;
+            }
+          }
+          c=mix(c,col,sm);
+          gR=mix(gR,mix(snowR,.68,town*(1.-bare)),sm);
+          gN=mix(gN,wn,sm);
+          gSnow=mix(gSnow,1.-bare*town,sm); gPud*=1.-sm; gWet*=1.-sm; gPaint*=1.-sm*.8;
         }
         if(l<1.5&&uSno<.999){ c=mix(gc,c,sm); gR=mix(mix(.96,gTR,gTw),gR,sm); gN=mix(gcN*.9,gN,sm); gSnow=sm; gPud=gTP*(1.-sm); gWet=gTF*(1.-sm); }
         diffuseColor.rgb=c;`)
@@ -1030,8 +1252,8 @@ vec2 pudRip(vec2 p,float t,float hi){
           }
         }`);
   };
-  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v10';
-  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v10';
+  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v11';
+  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v11';
   const base = new THREE.Mesh(new THREE.PlaneGeometry(36000, 36000).rotateX(-Math.PI / 2), bm); base.position.y = -.03; base.receiveShadow = true; base.renderOrder = 4.9;
   // The land is painted after everything that stands on it, so no work goes into ground hidden behind buildings, cars and
   // trees. Its layers are stacked in order without writing depth; this last invisible sheet gives them all one depth.
@@ -1265,8 +1487,8 @@ const PAL = [['#b3202a', '#fff'], ['#14532d', '#fff8e1'], ['#0f3d73', '#fff'], [
 const CTX = { L, lin, SNOW, WHITE, DARK, STONE, dome, pip, hash }, named = (g, b) => { const o = obb(b.p); if (!o) return false; const n = [g.p.length, g.n.length, g.c.length, g.t.length, g.i.length]; try { return buildLandmark(g, b, o, CTX); } catch (e) { console.warn('landmark', b.name, e); g.p.length = n[0]; g.n.length = n[1]; g.c.length = n[2]; g.t.length = n[3]; g.i.length = n[4]; return false; } };
 // A ploughed curb is dirtier on the road side. Each slice is keyed to its
 // distance along the street, so banks meet even across streamed tile edges.
-const BANK_OFFSETS = [-.62, -.44, -.24, -.04, .16, .4, .7], BANK_HEIGHTS = [0, .5, .82, 1, .84, .42, 0];
-const BANK_COLORS = [lin('#7d766d'), lin('#a49e96'), lin('#cfccc7'), SNOW, SNOW, lin('#eef1f5'), lin('#e4e8ec')];
+const BANK_OFFSETS = [-.74, -.58, -.40, -.22, -.04, .14, .32, .50, .72], BANK_HEIGHTS = [0, .30, .72, .80, 1, .84, .60, .34, 0];
+const BANK_COLORS = [lin('#6f675d'), lin('#8a847b'), lin('#aba69e'), lin('#c9c6c0'), lin('#e2e1de'), lin('#eceef0'), lin('#f0f2f4'), lin('#e8eaec'), lin('#dcdfe2')];
 // At a tight bend the inside edge can double back. Taper both ends of the gap.
 function curbFolds(a, b, width) {
   const x = b.x - a.x, z = b.z - a.z;
@@ -1292,17 +1514,19 @@ function snowbank(g, e, s, side, A, B, zones) {
 
   // value noise along the street, the same on both sides of a tile edge
   const vn = (t, k) => { const i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f); return hash(seed, i, k) * (1 - u) + hash(seed, i + 1, k) * u; };
-  const N = BANK_OFFSETS.length, rows = 7, first = g.p.length / 3, P = [];
+  const N = BANK_OFFSETS.length, rows = LITE ? 5 : 8, first = g.p.length / 3, P = [];
   for (let r = 0; r <= rows; r++) {
     const f = r / rows, t = s + 4 * f, h = h0 + (h1 - h0) * f;
     let dx = A.dx + (B.dx - A.dx) * f, dz = A.dz + (B.dz - A.dz) * f; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
     const x = A.x + (B.x - A.x) * f, z = A.z + (B.z - A.z) * f, nx = -dz * side, nz = dx * side;
     const width = (.8 + vn(t / 2.6, 2) * .55) * (h ? 1 : .45); // banks taper off to a point
-    const curb = e.w / 2 + .38 + (vn(t / 5, 3) - .5) * .28, swell = .6 + .9 * vn(t / 2.3, 4), row = [];
+    const curb = e.w / 2 + .38 + (vn(t / 5, 3) - .5) * .28, swell = .3 + 1.5 * vn(t / 1.7, 4), row = [];
     for (let i = 0; i < N; i++) {
       const inner = i && i < N - 1;
       const off = curb + (BANK_OFFSETS[i] + (inner ? (vn(t * .9 + i * 7.3, 5) - .5) * .06 : (vn(t * 1.1 + i * 3.1, 6) - .5) * .1)) * width;
-      const y = h ? h * BANK_HEIGHTS[i] * swell - .05 + (inner ? (vn(t * 1.3 + i * 2.1, 7) - .5) * .07 : 0) : -.07;
+      // ploughed snow lands in clods: coarse lumps with broken crust on top
+      const clod = inner && h ? Math.max(0, vn(t * 1.6 + i * 3.7, 9) - .45) * .34 + (vn(t * 2.7 + i * 11.3, 10) - .5) * .17 : 0;
+      const y = h ? h * BANK_HEIGHTS[i] * swell * 1.15 - .05 + clod + (inner ? (vn(t * 1.3 + i * 2.1, 7) - .5) * .09 : 0) : -.07;
       row.push([x + nx * off, y, z + nz * off]);
     }
     P.push(row);
@@ -1311,8 +1535,8 @@ function snowbank(g, e, s, side, A, B, zones) {
   for (let r = 0; r <= rows; r++) for (let i = 0; i < N; i++) {
     const u0 = P[r][Math.max(0, i - 1)], u1 = P[r][Math.min(N - 1, i + 1)], v0 = P[Math.max(0, r - 1)][i], v1 = P[Math.min(rows, r + 1)][i];
     a.set(u1[0] - u0[0], u1[1] - u0[1], u1[2] - u0[2]); b.set(v1[0] - v0[0], v1[1] - v0[1], v1[2] - v0[2]); a.cross(b).normalize(); if (a.y < 0) a.negate();
-    const p = P[r][i], t = s + 4 * r / rows, grit = vn(t * 1.6 + i * 5.1, 8), c = BANK_COLORS[i], k = i < 3 ? 1 - Math.max(0, grit - .42) * (i < 2 ? .85 : .4) : 1;
-    g.v(p[0], p[1], p[2], a.x, a.y, a.z, [c[0] * k, c[1] * k, c[2] * k * .99], i * .17, t / 2, L.snow);
+    const p = P[r][i], t = s + 4 * r / rows, grit = vn(t * 1.6 + i * 5.1, 8), c = BANK_COLORS[i], k = i < 5 ? 1 - Math.max(0, grit - .40) * (i < 3 ? 1.0 : .45) : 1 - Math.max(0, grit - .72) * .5;
+    g.v(p[0], p[1], p[2], a.x, a.y, a.z, [c[0] * k, c[1] * k, c[2] * k * .99], i * .125, t / 2, L.snow);
   }
   for (let r = 0; r < rows; r++) for (let i = 0; i < N - 1; i++) {
     const q = first + r * N + i, w = q + N;
@@ -1378,7 +1602,7 @@ export class City {
     this.tileMeta.set(k, meta);
     return G;
   }
-  bank(geo, G) { const m = new THREE.Mesh(geo, this.mat); m.receiveShadow = true; m.scale.y = this.bankY(); m.visible = m.scale.y > .02; m.userData.bank = 1; this.banks.add(m); G.add(m); }
+  bank(geo, G) { const m = new THREE.Mesh(geo, this.bankMat ||= bankMaterial()); m.receiveShadow = true; m.scale.y = this.bankY(); m.visible = m.scale.y > .02; m.userData.bank = 1; this.banks.add(m); G.add(m); this.bankNew = true; }
   // ----- the background builder. Squares come back ready made; until it is up, or if it fails, they are built here in steps
   hire() {
     if (this.hired) return; this.hired = 1; this.sent = new Map(); this.back = [];
@@ -1410,7 +1634,7 @@ export class City {
     list.forEach((s, i) => { const nm = this.M.names[s[5]], gu = this.gu[nm], w = s[3] / 10, h = gu ? .95 : .74, X = (i % cols) * 512, Y = Math.floor(i / cols) * rh, st = /^sasktel$/i.test(nm), q = Math.floor(hash(s[0], s[1]) * PAL.length), [bg, fg] = st ? ['#ffffff', '#c9d1d8'] : PAL[q]; const pw = Math.min(508, w / h * rh); x.fillStyle = bg; x.fillRect(X, Y, 512, rh); x.strokeStyle = fg; x.globalAlpha = .5; x.lineWidth = 2; x.strokeRect(X + 5, Y + 5, 502, rh - 10); x.globalAlpha = 1; x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; const sx = 508 / pw; const put = (t, y, sz, wt) => { x.save(); x.translate(X + 256, y); x.scale(sx, 1); x.font = `${wt} ${sz}px "Baloo Bhai 2",sans-serif`; const m = x.measureText(t).width; if (m > pw - 26) x.scale((pw - 26) / m, 1); x.fillText(t, 0, 0); x.restore(); }; if (st) { x.save(); x.translate(X + 256, Y + rh / 2); x.scale(sx, 1); saskTel(x, 0, 0, Math.min(pw - 30, 330)); x.restore(); } else if (gu) { put(gu, Y + 28, 40, 700); put(nm, Y + 61, 23, 600); } else put(nm, Y + 43, 42, 700);
       const a = s[2] / 1000, nx = Math.sin(a), nz = Math.cos(a), rx = nz, rz = -nx, cx = s[0] / 10 + nx * .32, cz = s[1] / 10 + nz * .32, y = s[4] / 10 + .15; const o = p.length / 3; for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { p.push(cx + rx * u * w / 2, y + v * h, cz + rz * u * w / 2); n.push(nx, 0, nz); uv.push((X + 256 + u * 256) / W, 1 - (Y + (1 - v) * rh) / H); } ix.push(o, o + 1, o + 2, o, o + 2, o + 3); });
     const t = leanTex(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, roughness: .5 }); m.emissiveIntensity = .08 + this.U.night.value * 1.1; this.signMat.push(m); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); const M = new THREE.Mesh(g, m); M.userData.sign = m; return M; }
-  update(x, z, budget = 1, vx = 0, vz = 0) { this.lod.update(x, z); const whole = budget > 1; this.gN = (this.gN || 0) + 1; if (this.gN % 5 === 1 || budget > 1) this.ground.update(x, z, this.view > 1300 ? 3600 : this.view * 1.4 + 500); const cx = Math.floor(x / TILE), cz = Math.floor(z / TILE), R = Math.ceil(this.view / TILE); if (this.lx !== cx || this.lz !== cz || this.lv !== this.view) { this.lx = cx; this.lz = cz; this.lv = this.view; this.groundU.qual.value = this.view > 900 ? 1 : this.view > 600 ? .5 : 0; this.queue = []; for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { const k = (cx + i) + ',' + (cz + j), d = Math.hypot(i, j); if (d < 2.3) this.grow(k); if (d <= R + .3 && !this.tiles.has(k) && k !== this.job?.k && !this.sent?.has(k) && !this.back?.some(m => m.k === k) && this.T.has(k)) this.queue.push([d, k]); } this.queue.sort((a, b) => a[0] - b[0]);
+  update(x, z, budget = 1, vx = 0, vz = 0) { this.lod.update(x, z); if (this.bankNew || !(Math.hypot(x - this.bx, z - this.bz) < 4)) { this.bankNew = false; this.bx = x; this.bz = z; for (const m of this.banks) bankDetail(m, x, z); } const whole = budget > 1; this.gN = (this.gN || 0) + 1; if (this.gN % 5 === 1 || budget > 1) this.ground.update(x, z, this.view > 1300 ? 3600 : this.view * 1.4 + 500); const cx = Math.floor(x / TILE), cz = Math.floor(z / TILE), R = Math.ceil(this.view / TILE); if (this.lx !== cx || this.lz !== cz || this.lv !== this.view) { this.lx = cx; this.lz = cz; this.lv = this.view; this.groundU.qual.value = this.view > 900 ? 1 : this.view > 600 ? .5 : 0; this.queue = []; for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { const k = (cx + i) + ',' + (cz + j), d = Math.hypot(i, j); if (d < 2.3) this.grow(k); if (d <= R + .3 && !this.tiles.has(k) && k !== this.job?.k && !this.sent?.has(k) && !this.back?.some(m => m.k === k) && this.T.has(k)) this.queue.push([d, k]); } this.queue.sort((a, b) => a[0] - b[0]);
       for (const [k, t] of this.tiles) { const [i, j] = k.split(',').map(Number); if (Math.hypot(i - cx, j - cz) > R + 1.6) { this.group.remove(t); t.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.userData.lod) this.lod.drop(o); if (o.userData.kit) kitDrop(o); if (o.userData.bank) this.banks.delete(o); if (o.userData.sign) { o.material.map.dispose(); o.material.dispose(); this.signMat.splice(this.signMat.indexOf(o.material), 1); } }); this.tiles.delete(k); this.tileMeta.delete(k); } } }
     // nearest tiles first, leaning towards where you are heading; anything close by is never left waiting
     if (this.queue.length > 1 && (this.qn = (this.qn || 0) + 1) % 8 === 0) { const px = (x + vx * 2.5) / TILE - .5, pz = (z + vz * 2.5) / TILE - .5; for (const q of this.queue) { const [i, j] = q[1].split(',').map(Number); q[0] = Math.hypot(i - px, j - pz); } this.queue.sort((a, b) => a[0] - b[0]); if (this.queue[0][0] < 1.6) budget++; }
