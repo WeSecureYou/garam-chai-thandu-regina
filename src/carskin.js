@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { LEAN } from './lean.js';
 const DIR = 'models/cars/skins/', shapes = new Map(), pics = new Map(), loader = new THREE.TextureLoader(); let data = null;
-const read = () => data ||= fetch(DIR + 'skins.json?2').then(r => { if (!r.ok) throw r.status; return r.json(); });
+const read = () => data ||= fetch(DIR + 'skins.json?4').then(r => { if (!r.ok) throw r.status; return r.json(); });
 function shape(K, C, step) {
   const rows = K.cap * 2 + K.mid, A = K.ar, P = [], U = [], I = [], blank = [.5, K.h + (1 - K.h) / 2], list = []; for (let i = 0; i <= rows; i++) if (i % step === 0 || i === rows) list.push(i);
   const cols = A / step + 1; for (const i of list) for (let j = 0; j < cols; j++) { const k = (i * A + (j * step) % A) * 3; P.push(C.p[k] / 1000, C.p[k + 1] / 1000, C.p[k + 2] / 1000); U.push(i / rows, j * step / A * K.h); }

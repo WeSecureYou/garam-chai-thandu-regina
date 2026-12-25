@@ -46,18 +46,24 @@ export const VEHICLES = Object.fromEntries([
   V('rs6', 'ઓડી RS 6', 'Audi RS 6 Avant', 4.995, 1.95, 1.48, 2.93, 2075, 77.78, 14.64, 1.03, 5, 'car', 'rs6', 0, { x: 0.38, y: 0.42, z: 0.1 }, { lux: 1, price: 155000, pw: 147.1, tl: .86, brk: 1.143, eb: .85, sf: 1.02, rl: .036, dr: 2 }),
   V('p911', 'પોર્શે 911 ટર્બો S', 'Porsche 911 Turbo S', 4.535, 1.9, 1.3, 2.45, 1640, 91.67, 16.26, 1.15, 4, 'car', 'p911', 0, { x: 0.36, y: 0.32, z: 0.05 }, { lux: 1, price: 269000, pw: 201.7, tl: 1, brk: 1.213, eb: .8, sf: 1, rl: .026, dr: 2 }),
   V('huracan', 'લેમ્બોર્ગિની હુરાકાન', 'Lamborghini Huracán', 4.46, 1.93, 1.17, 2.62, 1420, 90.28, 15.72, 1.16, 2, 'car', 'huracan', 0, { x: 0.36, y: 0.22, z: 0.1 }, { lux: 1, price: 329000, pw: 172.3, tl: 1, brk: 1.213, eb: .85, sf: 1, rl: .024, dr: 2 }),
+  V('m2c', 'BMW M2 કોમ્પિટિશન', 'BMW M2 Competition', 4.468, 1.854, 1.41, 2.693, 1650, 78, 11.4, 1.05, 4, 'car', 'm3c', 0, { x: 0.37, y: 0.4, z: 0 }, { lux: 1, price: 79000, pw: 137, tl: .93, brk: 1.12, eb: .85, sf: 1, rl: .034, dr: 1 }),
+  V('c7', 'શેવરોલે કૉર્વેટ C7', 'Chevrolet Corvette C7', 4.493, 1.877, 1.235, 2.71, 1530, 80.6, 11.6, 1.08, 2, 'car', 'gt63', 0, { x: 0.38, y: 0.4, z: 0 }, { lux: 1, price: 92000, pw: 152, tl: .88, brk: 1.17, eb: .9, sf: 1, rl: .028, dr: 1 }),
+  V('gtr', 'નિસાન GT-R', 'Nissan GT-R (R35)', 4.71, 1.895, 1.37, 2.78, 1740, 87.5, 11.5, 1.1, 4, 'car', 'm4c', 0, { x: 0.38, y: 0.4, z: 0 }, { lux: 1, price: 145000, pw: 178, tl: 1, brk: 1.17, eb: .85, sf: 1, rl: .03, dr: 2 }),
+  V('r8', 'ઓડી R8 V10', 'Audi R8 V10', 4.431, 1.904, 1.249, 2.65, 1620, 87.8, 11.5, 1.1, 2, 'car', 'huracan', 0, { x: 0.38, y: 0.4, z: 0 }, { lux: 1, price: 139000, pw: 170, tl: .96, brk: 1.18, eb: .85, sf: 1, rl: .027, dr: 2 }),
+  V('urus', 'લેમ્બોર્ગિની ઉરુસ', 'Lamborghini Urus', 5.112, 2.016, 1.638, 3.003, 2200, 84.7, 10.7, 1.0, 5, 'car', 'rs6', 0, { x: 0.38, y: 0.4, z: 0 }, { lux: 1, price: 309000, pw: 147, tl: 1, brk: 1.15, eb: .85, sf: 1.01, rl: .045, dr: 2 }),
+  V('ghost', 'રોલ્સ-રોયસ ઘોસ્ટ', 'Rolls-Royce Ghost', 5.546, 1.978, 1.571, 3.295, 2490, 69.4, 10.1, .88, 5, 'car', 'm5', 0, { x: 0.38, y: 0.4, z: 0 }, { lux: 1, price: 459000, pw: 112, tl: .92, brk: 1.03, eb: .7, sf: 1.04, rl: .062, dr: 2 }),
   V('f1', 'F1 રેસિંગ કાર', 'F1 race car', 5.5, 1.94, 1.05, 3.5, 800, 91.7, 18, 1.75, 1, 'car', 'huracan', 0, { x: 0, y: 0.2, z: -0.12 }, { track: 1, open: true, pw: 430, tl: .8, brk: 2.1, eb: 1.6, sf: 1, rl: .008, dr: 1 }),
   V('plow', 'બરફ ગાડી', 'Snow plow', 8.0, 3.2, 3.4, 4.1, 11000, 22.22, 2.77, 0.7, 2, 'truck', 'truck', 1, { x: 0.6, y: 1.9, z: 0.75 }, { pw: 16.1, tl: .85, brk: .626, eb: 1, sf: 1.05, rl: .11 }),
 ]);
 
 for (const k in REAL) { const [x, y, z] = CABS[REAL[k].f[0]].eye; VEHICLES[k].driver = { x, y: y - .74, z: z - .12 }; } // sit where the real cabin has its seat
-const BUILD = { rickshaw, hatch, sedan, suv, scooter, bike, chakdo, tempo, truck, bus, citybus, police, plow, pickup: suv, m3: m5, m3c: m5, m4c: m5, x5m: suv, m5, gt63, g63, rs6, p911, huracan, f1 };
+const BUILD = { rickshaw, hatch, sedan, suv, scooter, bike, chakdo, tempo, truck, bus, citybus, police, plow, pickup: suv, m3: m5, m3c: m5, m4c: m5, x5m: suv, m5, gt63, g63, rs6, p911, huracan, f1, m2c: m5, c7: huracan, gtr: rs6, r8: huracan, urus: suv, ghost: m5 };
 const ATLAS = {
   f1: [512, 1],
   truck: [2048, 0.65], rickshaw: [1024, 0.68], bus: [1024, 0.78], citybus: [1024, 0.75],
   chakdo: [1024, 0.75], tempo: [1024, 0.72], plow: [1024, 0.78], police: [1024, 0.78],
   suv: [1024, 0.68], pickup: [1024, 0.68], m3: [512, 1], hatch: [512, 0.8], sedan: [512, 0.8], scooter: [512, 0.7], bike: [512, 0.7],
-  m5: [512, 1], m3c: [512, 1], m4c: [512, 1], x5m: [512, 1], gt63: [512, 1], g63: [512, 1], rs6: [512, 1], p911: [512, 1], huracan: [512, 1],
+  m5: [512, 1], m3c: [512, 1], m4c: [512, 1], x5m: [512, 1], gt63: [512, 1], g63: [512, 1], rs6: [512, 1], p911: [512, 1], huracan: [512, 1], m2c: [512, 1], c7: [512, 1], gtr: [512, 1], r8: [512, 1], urus: [512, 1], ghost: [512, 1],
 };
 
 const atlases = new Map();

@@ -10,7 +10,7 @@ import { X } from './lifeui.js';
 import { money } from './life.js';
 import { redLeft, signalMap } from './actors.js';
 import { pilot } from './pilot.js';
-const FAST = ['m3c', 'm4c', 'gt63', 'm5', 'rs6', 'p911', 'huracan', 'm3', 'supra', 'gtr'], LOUD = [X('એ... હાલો હાલો! ઘુમાવ ભાઈ!', 'Come on, come on! Spin it, brother!'), X('બાપ રે! ટાયર તો ગયાં!', 'Oh man! Those tyres are gone!'), X('વડોદરાનો છોકરો લાગે છે, જોરદાર!', 'Must be a Vadodara boy. Unreal!'), X('વિડિયો ઉતાર, જલદી!', 'Film it, quick!'), X('પોલીસ આવે એ પહેલાં એક રાઉન્ડ વધારે!', 'One more round before the cops come!')], RUN = X('ભાગો! પોલીસ આવી!', 'Run! Police!');
+const FAST = ['m3c', 'm4c', 'm2c', 'gt63', 'm5', 'rs6', 'p911', 'huracan', 'm3', 'c7', 'gtr', 'r8'], LOUD = [X('એ... હાલો હાલો! ઘુમાવ ભાઈ!', 'Come on, come on! Spin it, brother!'), X('બાપ રે! ટાયર તો ગયાં!', 'Oh man! Those tyres are gone!'), X('વડોદરાનો છોકરો લાગે છે, જોરદાર!', 'Must be a Vadodara boy. Unreal!'), X('વિડિયો ઉતાર, જલદી!', 'Film it, quick!'), X('પોલીસ આવે એ પહેલાં એક રાઉન્ડ વધારે!', 'One more round before the cops come!')], RUN = X('ભાગો! પોલીસ આવી!', 'Run! Police!');
 const S = Math.sin, C = Math.cos, ease = t => t * t * (3 - 2 * t);
 export class Nights {
   constructor(G) { this.G = G; this.show = null; this.race = null; this.tT = 35; this.rT = 25; this.qT = 14; this.hype = 0; }

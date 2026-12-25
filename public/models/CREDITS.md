@@ -9,6 +9,12 @@ Models were re-oriented, simplified, recoloured and split into parts for this ga
 - "Modified BMW M5 F10 With Valvetronic Exhaust!" by SpoonSports, CC BY 4.0, https://sketchfab.com/3d-models/9bbc36a35be1438eb9edc89591d4c596
 - "Audi RS 6 .fbx" by Mehmet Akif ÇAKIR, CC BY 4.0, https://sketchfab.com/3d-models/e56f674a5a754db1a54548d3b75848f5
 - "Lamborghini Huracan 3D Model" by AshotHovsepyan, CC BY 4.0, https://sketchfab.com/3d-models/01d282a83a864974b8798b833e6fedc1
+- "BMW M2" by Manuel Contento, CC BY 4.0, https://sketchfab.com/3d-models/394feedd0a0742c595917c7b0f6edcad (adapted)
+- "Chevrolet Corvette (C7)" by Martin Trafas, CC BY 4.0, https://sketchfab.com/3d-models/2b509d1bce104224b147c81757f6f43a (adapted)
+- "Lamborghini Urus 2018" by Kai Xiang, CC BY 4.0, https://sketchfab.com/3d-models/32964087f5d24c3e90482724ddfc2fef (adapted)
+- "Nissan GT-R 2008 red" by TGRRRR, CC BY 4.0, https://sketchfab.com/3d-models/c8cd27c3c8cf4e2d86da031f1e98f8c8 (adapted)
+- "Audi R8 3D model" by IPfuentes, CC BY 4.0, https://sketchfab.com/3d-models/d999506c52cf4313aad5220f4af2da6c (adapted)
+- "Rolls Royce Ghost" by kurojishi, CC BY 4.0, https://sketchfab.com/3d-models/1f614e803fc24946b83bdc2dd9926d62 (adapted)
 - "Chevrolet Malibu Premier 2022" by Type_S, CC BY 4.0, https://sketchfab.com/3d-models/55aa80115ee04aa79c802f3baf454326
 - "Volvo 240 styled sedan" by robinmikart (Libau Media), CC BY 4.0, https://sketchfab.com/3d-models/66697669831b47cea7874fc8c4544e74
 - "Tata Nano" by BumpkinCZ, CC BY 4.0, https://sketchfab.com/3d-models/b40695a12723449dbdc5976700c8f1b6

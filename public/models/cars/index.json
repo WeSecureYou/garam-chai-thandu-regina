@@ -356,5 +356,77 @@
    "trim"
   ],
   "credit": "\"Mercedes AMG GT 63\" by Saimon93, CC BY 4.0, https://sketchfab.com/3d-models/b61bc6ca29a44ebb8591588ca8e28565"
+ },
+ "c7": {
+  "file": "c7.glb",
+  "mid": "c7_m.glb",
+  "yaw": 0,
+  "wheels": [
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "credit": "\"Chevrolet Corvette (C7)\" by Martin Trafas, CC BY 4.0, https://sketchfab.com/3d-models/2b509d1bce104224b147c81757f6f43a"
+ },
+ "urus": {
+  "file": "urus.glb",
+  "mid": "urus_m.glb",
+  "yaw": 0,
+  "wheels": [
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "credit": "\"Lamborghini Urus 2018\" by Kai Xiang, CC BY 4.0, https://sketchfab.com/3d-models/32964087f5d24c3e90482724ddfc2fef"
+ },
+ "gtr": {
+  "file": "gtr.glb",
+  "mid": "gtr_m.glb",
+  "yaw": 0,
+  "wheels": [
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "credit": "\"Nissan GT-R 2008 red\" by TGRRRR, CC BY 4.0, https://sketchfab.com/3d-models/c8cd27c3c8cf4e2d86da031f1e98f8c8"
+ },
+ "r8": {
+  "file": "r8.glb",
+  "mid": "r8_m.glb",
+  "yaw": 0,
+  "wheels": [
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "credit": "\"Audi R8 3D model\" by IPfuentes, CC BY 4.0, https://sketchfab.com/3d-models/d999506c52cf4313aad5220f4af2da6c"
+ },
+ "ghost": {
+  "file": "ghost.glb",
+  "mid": "ghost_m.glb",
+  "yaw": 0,
+  "wheels": [
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "credit": "\"Rolls Royce Ghost\" by kurojishi, CC BY 4.0, https://sketchfab.com/3d-models/1f614e803fc24946b83bdc2dd9926d62"
+ },
+ "m2c": {
+  "file": "m2c.glb",
+  "mid": "m2c_m.glb",
+  "yaw": 0,
+  "wheels": [
+   "wheel_fl",
+   "wheel_fr",
+   "wheel_rl",
+   "wheel_rr"
+  ],
+  "credit": "\"BMW M2\" by Manuel Contento, CC BY 4.0, https://sketchfab.com/3d-models/394feedd0a0742c595917c7b0f6edcad"
  }
 }

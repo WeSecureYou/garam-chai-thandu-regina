@@ -6,7 +6,7 @@ import { SZ } from './season.js';
 // All melodies / rhythms are original generative patterns.
 
 // a horn can be asked for by vehicle model or by the older horn family name
-const HORN_KIND = { rickshaw: 'rickshaw', car: 'car', hatch: 'car', sedan: 'car', suv: 'car', scooter: 'scooter', bike: 'scooter', chakdo: 'tempo', tempo: 'tempo', truck: 'truck', plow: 'plow', bus: 'bus', citybus: 'bus', police: 'police', m5: 'lux', m3c: 'lux', m4c: 'lux', x5m: 'lux', gt63: 'lux', rs6: 'lux', g63: 'g63', p911: 'sport', huracan: 'sport' };
+const HORN_KIND = { rickshaw: 'rickshaw', car: 'car', hatch: 'car', sedan: 'car', suv: 'car', scooter: 'scooter', bike: 'scooter', chakdo: 'tempo', tempo: 'tempo', truck: 'truck', plow: 'plow', bus: 'bus', citybus: 'bus', police: 'police', m5: 'lux', m3c: 'lux', m4c: 'lux', m2c: 'lux', x5m: 'lux', gt63: 'lux', rs6: 'lux', g63: 'g63', p911: 'sport', huracan: 'sport', c7: 'sport', gtr: 'sport', r8: 'sport', urus: 'lux', ghost: 'lux' };
 export const HORN_IDS = Object.keys(HORN_KIND);
 export const ENGINE_IDS = ['rickshaw', 'scooter', 'bike', 'car', 'truck', 'bus'];
 export const SFX_NAMES = ['nos',

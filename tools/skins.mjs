@@ -5,7 +5,7 @@ import fs from 'node:fs'; import path from 'node:path'; import sharp from 'sharp
 import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { MeshoptDecoder } from 'meshoptimizer';
 const DIR = process.argv[2], OUT = process.argv[3], only = process.argv[4]?.split(','); fs.mkdirSync(OUT, { recursive: true });
 await MeshoptDecoder.ready; const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
-const NAMES = ['sedan', 'oldsedan', 'hatch', 'suv', 'pickup', 'truck', 'm5', 'f10', 'rs6', 'gt63', 'g63', 'p911', 'huracan', 'f90', 'm3c', 'm4c', 'x5m', 'gt634'];
+const NAMES = ['sedan', 'oldsedan', 'hatch', 'suv', 'pickup', 'truck', 'm5', 'f10', 'rs6', 'gt63', 'g63', 'p911', 'huracan', 'f90', 'm3c', 'm4c', 'x5m', 'gt634', 'c7', 'urus', 'gtr', 'r8', 'ghost', 'm2c'];
 const W = 512, H = 256, K = 64, SS = 2, CAP = 11, MID = 26, AR = 40; // picture size, wheel size, samples, rows on each end, rows between, steps round
 const lin = c => Math.pow(c, 2.2), srgb = c => Math.round(255 * Math.pow(Math.min(1, Math.max(0, c)), 1 / 2.2));
 const GREY = { chrome: [.42, .43, .45], head: [.78, .82, .86], tail: [.34, .012, .012], glass: [.012, .016, .02] }, ROUGH = { paint: .34, glass: .07, chrome: .22, head: .14, tail: .22, trim: .62 };
@@ -54,4 +54,6 @@ for (const name of NAMES) {
   const pos = []; for (let i = 0; i <= rows; i++) for (let j = 0; j < AR; j++) { const m = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (G[i + a]) m.push(G[i + a][(j + b + AR) % AR]); m.sort((a, b) => a - b); const md = m[m.length >> 1], r = Math.abs(G[i][j] - md) > .06 ? md : G[i][j]; aim(i / rows, j / AR); pos.push(...T.clone().addScaledVector(D, r).toArray().map(x => Math.round(x * 1000))); }
   index[name] = { p: pos, w: wheels.map(q => [q.c.x, q.c.y, q.c.z, q.r, q.w].map(x => +x.toFixed(3))), m: wing.n > 60 ? [...wing.lo, ...wing.hi].map(x => +x.toFixed(3)) : null }; console.log(name, 'hw', hw.toFixed(2), 'wheels', wheels.length, 'mirrors', wing.n, index[name].m, fs.statSync(path.join(OUT, name + '.webp')).size >> 10, 'KB', fs.statSync(path.join(OUT, name + '_n.webp')).size >> 10, 'KB');
 }
+// baking a few cars keeps the others
+if (only && fs.existsSync(path.join(OUT, 'skins.json'))) { const was = JSON.parse(fs.readFileSync(path.join(OUT, 'skins.json'))).cars; for (const k in was) index[k] ||= was[k]; }
 fs.writeFileSync(path.join(OUT, 'skins.json'), JSON.stringify({ cap: CAP, mid: MID, ar: AR, h: H / (H + K), kw: K / W, cars: index }));

@@ -322,7 +322,8 @@ const STYLES = {
   hatch: { kind: 'car' }, sedan: { kind: 'car' }, suv: { kind: 'suv' },
   tempo: { kind: 'tempo' }, truck: { kind: 'truck' }, bus: { kind: 'bus' }, citybus: { kind: 'bus' },
   police: { kind: 'police' }, plow: { kind: 'truck' },
-  m5: { kind: 'lux', wide: 1 }, m3c: { kind: 'lux', wide: 1 }, m4c: { kind: 'lux', wide: 1 }, x5m: { kind: 'lux', wide: 1 }, gt63: { kind: 'lux', wide: 1 }, rs6: { kind: 'lux', wide: 1 },
+  m5: { kind: 'lux', wide: 1 }, m3c: { kind: 'lux', wide: 1 }, m4c: { kind: 'lux', wide: 1 }, m2c: { kind: 'lux', wide: 1 }, x5m: { kind: 'lux', wide: 1 }, gt63: { kind: 'lux', wide: 1 }, rs6: { kind: 'lux', wide: 1 },
+  c7: { kind: 'lux', wide: 1 }, gtr: { kind: 'lux', wide: 1 }, r8: { kind: 'lux', wide: 1 }, urus: { kind: 'lux', wide: 1 }, ghost: { kind: 'lux', wide: 1 },
   huracan: { kind: 'lux' }, p911: { kind: 'lux' }, g63: { kind: 'lux' },
 };
 const INDIAN = new Set(['rickshaw', 'chakdo', 'tempo', 'truck', 'bus', 'scooter', 'bike']);
@@ -521,7 +522,7 @@ export class Cockpit {
     it.rearClip = bk;
     const rn = car.v.real?.name || '', K = this._cab(car), hw = K ? K.hw : car.spec.width / 2 - .12, ex = d0.x;
     const isF150 = rn === 'suv' || rn === 'pickup' || rn === 'police';
-    const isM = rn === 'f90' || rn === 'm4c' || rn === 'x5m';
+    const isM = rn === 'f90' || rn === 'm4c' || rn === 'm2c' || rn === 'x5m';
     const isG = rn === 'g63' || rn === 'gt634';
     const isP = rn === 'p911', isClean = isF150 || rn === 'hatch';
     // Conservative per-zone Z cuts (in cabin-GLB space where driver eye is z=0):
@@ -622,8 +623,8 @@ export class Cockpit {
     const g = new THREE.Group(), ey = d0.y + .74, ze = zs, top = K.top[0] + .018, fl = ey - .98, hw = K.hw - .03, rw = K.rw, z0 = d0.z + .04, z1 = ze - .44;
     const belt = clamp(K.cowl[0] + .02, ey - .25, ey - .14);
     const TX = this._rearTex();
-    const isSport = rn === 'f90' || rn === 'm3c' || rn === 'm4c' || rn === 'x5m' || rn === 'gt634' || rn === 'g63' || rn === 'p911';
-    const isM = rn === 'f90' || rn === 'm3c' || rn === 'm4c' || rn === 'x5m';
+    const isSport = rn === 'f90' || rn === 'm3c' || rn === 'm4c' || rn === 'm2c' || rn === 'x5m' || rn === 'gt634' || rn === 'g63' || rn === 'p911';
+    const isM = rn === 'f90' || rn === 'm3c' || rn === 'm4c' || rn === 'm2c' || rn === 'x5m';
     const isRS6 = rn === 'rs6';
     const M = (color, roughness, o) => { const m = new THREE.MeshStandardMaterial({ color, roughness, envMapIntensity: .85, ...o }); if (o?.map || o?.bumpMap) m.userData.sharedTex = 1; return m; };
     const hide = M('#41444e', .52, { map: TX.hideTex, emissive: '#111217', bumpMap: TX.bump, bumpScale: .009 });
