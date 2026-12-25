@@ -1,8 +1,8 @@
 // The tuning bench: what each setting on the player's own car does in the driving model, and the page that changes it.
-// A car with everything at its default gets no setup at all (kit.su stays null), so it drives exactly as without this file.
+import { driveProfile, driveIndex } from './cabinfx.js';
 import { VEHICLES } from './vehicles.js';
 import { Car, clamp } from './actors.js';
-import { SZ } from './season.js';
+
 import { X } from './lifeui.js';
 import { money } from './life.js';
 import './setup.css';
@@ -67,23 +67,24 @@ export function values(id, t) { const v = {}; for (const f of fields(id, t)) { c
 // ---------- settings -> numbers the driving model uses
 export function derive(id, t) {
   const L = fields(id, t), v = values(id, t), D = {}; for (const f of L) D[f.k] = f.def;
-  if (L.every(f => f.k === 'bur' || Math.abs(v[f.k] - f.def) < 1e-6)) return null;
+  const mode = driveProfile(id, t.dm);
   const R = REDLINE[id] || 6500, vi = stockGears(id), n = vi.length, m = vi.map((_, i) => v.fin / FINAL * v['g' + i] / D['g' + i]), lim = v.rl / R;
-  const up = v.own ? Math.min(v.up / R, lim * .99) : .96 * lim, dn = v.own ? Math.min(v.dn / R, up * .65) : .4;
+  const up = v.own ? Math.min(v.up / R, lim * .995) : mode.up * lim;
+  const dn = v.own ? Math.min(v.dn / R, up - .08) : up * .72;
   const soft = ((v.kf / D.kf) + (v.kr / D.kr)) / 2, low = (v.hf - D.hf + v.hr - D.hr) / 2;
   const rf = v.kf / D.kf * .6 + v.af / 30 * .4, rr = v.kr / D.kr * .6 + v.ar / 30 * .4, camG = (c, d) => clamp(.03 * (((d + 2.5) / 1.5) ** 2 - ((c + 2.5) / 1.5) ** 2), -.06, .035);
   const gF = camG(v.cf, D.cf), gR = camG(v.cr, D.cr), dmp = .0015 - (v.dmp - 6) ** 2 * .0015;
   const split = v.sp === undefined ? null : v.sp / 100, dSp = split === null ? 0 : split - .84, lp = (v.lp - 30) / 70, ll = (v.ll - 15) / 85;
   const bal = (rr - rf) * .9 + (v.hr - D.hr - v.hf + D.hf) / 60 * .12 - (v.tr - .15) * .3 + dSp * .5;
   const drag = v.df * .0004 + v.dr * .0009 + (Math.abs(v.tf) + Math.abs(v.tr - .15)) * .006 - (v.pf + v.pr - 66) * .00035;
-  const eng = (1 + (v.bar - D.bar) * .1) * [.97, 1, 1.025][v.ign];
+  const eng = mode.power * (1 + (v.bar - D.bar) * .29) * [.925, 1, 1.055][Math.round(v.ign)];
   const su = {
-    id, v, vi, m, lim, up, dn, bal, low: -low / 1000, roll: clamp(2 / (rf + rr), .7, 1.4), eng,
+    id, mode, v, vi, m, lim, up, dn, bal, low: -low / 1000, roll: clamp(2 / (rf + rr), .7, 1.4), eng,
     gl: 1 + dmp + v.wt * .006 - low / 30 * .01, soft, gF, gR, yaw: 1 + (v.dmp - 5) * .01 - v.tf * .12,
     br: (1 - ((v.bb - 62) / 13) ** 2 * .09) * (1 + v.wt * .012) * (1 - (Math.abs(v.cf) - Math.abs(D.cf)) * .012), bbal: (62 - v.bb) / 16,
     knock: Math.max(0, v.bar - D.bar) * 2 + (v.ign === 2 ? .5 : 0) + (v.ign === 0 ? -.2 : 0) + (v.bur === 3 && D.bur < 3 ? .15 : 0),
-    lag: (100 - v.thr) / 100 * .5 * (v.bur === 3 ? .6 : 1), lp, ll, split, drag, wt: v.wt,
-    st: v.st, dst: v.st - D.st, lc: v.lc, R, own: v.own, aero: (v.df + v.dr) / 200 * .09, aeroBal: (v.df - v.dr) / 100 * .35,
+    lag: (mode.lag + (100 - v.thr) * .006) * (1 - .1 * v.bur), lp, ll, split, drag, wt: v.wt,
+    st: t.su?.st != null && t.eng ? v.st : v.st * mode.shift, lc: v.lc, R, own: v.own, aero: (v.df + v.dr) / 200 * .09, aeroBal: (v.df - v.dr) / 100 * .35,
   };
   // top speed follows from power, drag and gearing: in the tallest useful gear, find where the engine can no longer push harder
   const ref = curve(id, 1 / 1.04); let best = 0;
@@ -94,60 +95,80 @@ export function derive(id, t) {
 const SMOOTH = new Set(['road', '']);
 // called by Car.drive every step for a car with a setup; returns the multipliers for this step
 function live(c, dt, th, st, hb, v, surf, kit) {
-  const su = this, S = c.sx ||= { th: 0, g: 0, cut: 0, heat: 0, o: {} }, o = S.o, G = c.G, smooth = SMOOTH.has(surf.k || ''), y = v / (c.spec.topSpeed * (kit.top || 1)), id = su.id, p = su.v;
-  o.throttle = th;
-  if (su.lag > 0 && th > 0) { S.th = Math.max(0, S.th) + (th - Math.max(0, S.th)) * (1 - Math.exp(-dt / su.lag)); o.throttle = Math.max(.02, S.th); } else S.th = th;
-  const g = gearFor(y, su.vi, su.m, su.up), g0 = gearFor(y, su.vi, ONE, .96);
-  let e = su.eng * clamp(curve(id, Math.max(.32, y / su.vi[g] * su.m[g])) / curve(id, Math.max(.32, y / su.vi[g0])), .8, 1.18) * clamp(Math.pow(su.m[g], .35), .93, 1.06) * (1 - su.drag * Math.min(1, y * y)) * (1 + su.wt * .03);
-  if (g > S.g && th > 0) S.cut = su.dst; S.g = g;
-  if (S.cut > 0) { S.cut = Math.max(0, S.cut - dt); e = 0; } else if (S.cut < 0) { S.cut = Math.min(0, S.cut + dt); e *= 1.8; }
+  const su = this, S = c.sx ||= { th: 0, g: -1, cut: 0, heat: 0, o: {} }, o = S.o, G = c.G;
+  const smooth = SMOOTH.has(surf.k || ''), y = v / (c.spec.topSpeed * kit.gearTop), id = su.id, p = su.v, mode = su.mode;
+  // One shift decision drives wheel torque, the cluster and the sound. A different
+  // release point on the way back down keeps it out of a shift loop at part throttle.
+  const pedal = Math.max(0, th) ** mode.pedal;
+  S.th = th > 0 ? S.th + (pedal - S.th) * (1 - Math.exp(-dt / su.lag)) : 0;
+  o.throttle = th > 0 ? S.th : th;
+  const up = su.up * (su.own ? 1 : .58 + .42 * pedal);
+  const dn = su.dn * (su.own ? 1 : .48 + .52 * pedal);
+  S.cut = Math.max(0, S.cut - dt); S.shift = 0;
+  if (S.g < 0 || v < 1) S.g = gearFor(y, su.vi, su.m, up);
+  else if (!S.cut) {
+    if (S.g < su.vi.length - 1 && y * su.m[S.g] / su.vi[S.g] > up) S.shift = 1;
+    else if (S.g && y * su.m[S.g - 1] / su.vi[S.g - 1] < dn) S.shift = -1;
+    if (S.shift) { S.g += S.shift; S.cut = su.st * (S.shift > 0 ? 1 : .72); }
+  }
+  const g = S.g, g0 = gearFor(y, su.vi, ONE, .96), rpm = y * su.m[g] / su.vi[g];
+  const ref = curve(id, Math.max(.32, y / su.vi[g0]));
+  let e = su.eng * clamp(curve(id, Math.max(.32, rpm)) / ref, .64, 1.24)
+    * su.m[g] ** .52 * (1 - su.drag * Math.min(1, y * y)) * (1 + su.wt * .048);
+  if (S.cut) e *= .06;
+  S.rpm = Math.max(rpm / su.lim, Math.max(0, 1 - v / 7) * pedal * (hb ? .85 : su.lc / p.rl || .32));
   // air: more grip the faster it goes
   const q = Math.min(1.3, v / 70) ** 2;
   // tyres: the right pressure is lower on snow and grass; hard springs hate rough ground
   const best = smooth ? 32 : 27, press = x => clamp(((33 - best) ** 2 - (x - best) ** 2) * .00045, -.08, .04), gF = su.gF + press(p.pf), gR = su.gR + press(p.pr), k = su.soft;
   const spring = smooth ? (Math.min(k, 1.3) - 1) * .04 - Math.max(0, k - 1.3) * .1 - Math.max(0, 1 - k) * .05 : -(k - 1) * .1;
-  o.gl = clamp((su.gl + (gF + gR) / 2 + spring + su.aero * q) * (smooth ? 1 : 1 + clamp(-su.low, -.03, .03) * -1), .85, 1.1);
+  o.gl = mode.grip * clamp((su.gl + (gF + gR) / 2 + spring + su.aero * q) * (smooth ? 1 : 1 + clamp(-su.low, -.03, .03) * -1), .85, 1.1);
   const corner = Math.min(1, Math.abs(st)) * Math.min(1, v / 8);
   o.bal = clamp(su.bal + (gF - gR) * 4 + su.aeroBal * q + (th > 0 ? su.lp * .25 * th : -su.ll * .25) * corner + (th < 0 ? su.bbal * .5 : 0), -.7, .7);
-  o.yaw = su.yaw; o.rear = su.split; o.lock = su.lp; o.lift = su.ll;
+  o.yaw = su.yaw; o.steering = mode.steering; o.rear = su.split; o.lock = su.lp; o.lift = su.ll;
   // launch: the right revs for the ground under the tyres helps, too many spin them, too few bog down
-  let lc = 0; if (su.lc && v < 14) { const opt = su.R * (smooth ? .52 : .36); lc = clamp(.035 * (1 - ((su.lc - opt) / 1500) ** 2), -.07, .035); }
-  o.tr = (1 + lc + su.lp * .025 - (su.split === null ? 0 : (su.split - .84) * .12)) * (1 + (gR) * .6) * (1 + su.wt * .012) * (1 + su.aero * q);
-  o.cap = 11.1;
+  let lc = 0; if (su.lc && v < 14) { const opt = su.R * (smooth ? .52 : .36); lc = clamp(.12 * (1 - ((su.lc - opt) / 1600) ** 2), -.16, .12); }
+  o.tr = mode.grip * (1 + lc + su.lp * .025 - (su.split === null ? 0 : (su.split - .84) * .12)) * (1 + (gR) * .6) * (1 + su.wt * .012) * (1 + su.aero * q);
+  o.cap = 16;
   const wet = surf.grip < 1 || (G.sky.w.rain || 0) > .2, pr = p.bp / 100;
-  o.br = clamp(su.br * (wet ? 1.04 - Math.abs(pr - .9) * .4 : pr < 1 ? 1 - (1 - pr) * .5 : 1 + (pr - 1) * .12) * (1 + (gF + gR) * .4 + su.aero * q), .82, 1.09);
+  o.br = clamp(su.br * (wet ? 1.04 - Math.abs(pr - .9) * .55 : pr < 1 ? pr : 1 + (pr - 1) * .35) * (1 + (gF + gR) * .4 + su.aero * q), .6, 1.2);
   // too much boost or timing: heat builds on a long hard pull, then the engine pulls power and wears
   if (c === G.player?.car) {
     S.heat = clamp(S.heat + dt * (th > .8 && v > 12 && su.knock > 0 ? su.knock / 30 : -.06), 0, 1.2);
     if (S.heat >= 1) { e *= .88; c.dmg = Math.min(Math.max(c.dmg, .5), c.dmg + dt * .004); if (!S.hot) { S.hot = 1; G.hud?.note?.(X('એન્જિન ગરમ થઈ ગયું! નૉક થાય છે, પેડલ છોડ.', 'Engine overheating and knocking! Ease off.'), 'warn'); } } else if (S.heat < .6) S.hot = 0;
-    if (G.box && G.box.su !== su) dress(G.box, su);
+    if (G.box && G.box.su !== su) dress(G.box, su, S);
   }
-  o.p = clamp(e, 0, 1.9);
+  o.p = clamp(e, 0, 2.3);
   return o;
 }
 const ONE = Array(12).fill(1);
 // the gearbox you hear and see on the dash gets the same ratios, shift points and shift time
-function dress(B, su) {
-  B.su = su; if (B.v.length === su.vi.length) B.v = su.vi.map((x, i) => x * su.lim / su.m[i]);
+function dress(B, su, S) {
+  B.su = su; B.n = su.vi.length; B.v = su.vi.map((x, i) => x * su.lim / su.m[i]);
   const base = Object.getPrototypeOf(B).update;
   B.update = function (dt, speed, th, top, hb) {
-    let mine = 0;
-    if (su.own && !this.neutral && speed >= -.5) {
-      if (this.cut <= dt) { const r = Math.max(0, speed) / top / this.v[this.g], t = Math.max(0, th); if (this.g < this.n - 1 && r > su.up / su.lim * (.75 + .25 * t)) mine = 1; else if (this.g > 0 && Math.max(0, speed) / top / this.v[this.g - 1] < (su.dn + .3 * t * su.dn) / su.lim) mine = -1; this.g += mine; }
-      this.cut = Math.max(this.cut, dt + 1e-4); // hold the automatic back
-    }
-    const g = this.g, r = base.call(this, dt, speed, th, top, hb);
-    if (mine) this.shift = mine; if (this.shift && (mine || g !== this.g)) this.cut = su.st;
-    return r;
+    if (this.neutral) return base.call(this, dt, speed, th, top, hb);
+    this.g = speed < 0 ? 0 : S.g; this.shift = S.shift; this.cut = S.cut;
+    this.limiter = !S.cut && S.rpm > 1 && th > .5;
+    const target = speed < -.5 ? Math.min(.6, -speed / 9) : S.rpm;
+    this.r += (target - this.r) * (1 - Math.exp(-dt * (this.quick ? 22 : 12)));
+    return clamp(this.r, 0, 1.02);
   };
 }
-// from Tune.fit(): put the car's saved setup on it
+// The same immutable inputs feed the workshop preview, test runs and the driven car.
 export function apply(c, G) {
   const k = c.kit, t = k?.t; if (!t || !VEHICLES[c.id]) return;
-  const su = derive(c.id, t); k.burble = values(c.id, t).bur;
-  if (su) { k.roll = clamp(k.roll * su.roll, .5, 1.2); k.low += su.low; }
-  const key = su ? JSON.stringify(su.v) : ''; if (c.suKey !== undefined && c.suKey !== key && G.player?.car === c) G.box = null;
-  k.su = su; c.suKey = key; if (!su) c.sx = null;
+  const su = k.su = derive(c.id, t);
+  c.dm = driveIndex(c.id, t.dm);
+  k.burble = t.su?.bur != null && t.exh ? su.v.bur : Math.max(t.exh, su.mode.pop);
+  k.roll = clamp(k.roll * su.roll * su.mode.roll, .35, 1.4);
+  k.low += su.low;
+  k.gearTop = k.top; k.top *= su.top;
+  const key = JSON.stringify([c.dm, su.v, k.gearTop]);
+  if (c.suKey !== key) {
+    if (c.sx) { c.sx.g = -1; c.sx.cut = 0; }
+    c.suKey = key;
+  }
 }
 
 // ---------- predictions: the game's own driving model, run on a car that has no body
@@ -156,7 +177,8 @@ export function predict(G, id, t, snow = false) {
   const g = { surface: () => surf, sky: { w: {} }, dial: { car: 1 }, player: {}, walls: { push: () => 0 }, hitPost: () => null, time: 0 };
   const car = () => {
     const c = Object.create(Car.prototype); Object.assign(c, { G: g, id, spec: VEHICLES[id], x: 0, z: 0, yaw: 0, vx: 0, vz: 0, yr: 0, steer: 0, lean: 0, pitch: 0, ds: 0, slip: 0, burn: 0, dmg: 0, cs: [], r: 1, v: { spin() {} }, mine: 1, painted: t.col, lit: t.glow });
-    const was = SZ.sno.value, old = G.tune.s[id], pv = G.tune.pv; SZ.sno.value = snow ? 1 : 0; G.tune.s[id] = t; G.tune.pv = null; G.tune.fit(c); G.tune.pv = pv; SZ.sno.value = was; if (old) G.tune.s[id] = old; else delete G.tune.s[id]; return c;
+    g.player.car = c;
+    G.tune.configure(c, t, snow ? 1 : 0); return c;
   };
   const dt = 1 / 60, r = {}; let c = car(), tm = 0, last = 0;
   while (tm < 80) { c.drive(dt, 1, 0, false); c.x = c.z = 0; tm += dt; const k = c.speed * 3.6; if (!r.a && k >= 100) r.a = tm; if (!r.b && k >= 200) r.b = tm; if (!((tm * 60 | 0) % 120)) { if (k - last < .15 && tm > 20) break; last = k; } }
