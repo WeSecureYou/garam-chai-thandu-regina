@@ -7,12 +7,12 @@ import { sampleEdge, hash, pip, TILE } from './world.js';
 import { knock, tumble } from './ragdoll.js';
 export const rnd = (a = 1, b = 0) => b + Math.random() * (a - b), pick = a => a[Math.floor(Math.random() * a.length)], clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 export const angd = (a, b) => { let d = (b - a) % 6.283185; if (d > Math.PI) d -= 6.283185; if (d < -Math.PI) d += 6.283185; return d; };
-const COLORS = ['#e8e6e0', '#b8bcc0', '#7c1f28', '#22456b', '#2b2e33', '#c8a24a', '#50705c', '#d9682c', '#f3f1ea', '#8b8f95'];
+export const COLORS = ['#e8e6e0', '#b8bcc0', '#7c1f28', '#22456b', '#2b2e33', '#c8a24a', '#50705c', '#d9682c', '#f3f1ea', '#8b8f95'];
 const FEW = [COLORS[0], COLORS[2], COLORS[3], COLORS[4]];
 let uid = 1;
 export class Car {
   constructor(id, x, z, yaw, mode, G, look) {
-    this.G = G; this.uid = uid++; this.id = id; this.spec = VEHICLES[id]; const pool = G.pool[id]; this.v = !look && pool?.length ? pool.pop() : createVehicle(id, look || { color: id === 'police' || id === 'citybus' || id === 'rickshaw' ? undefined : pick(LEAN ? FEW : COLORS), seed: Math.floor(rnd(1e6)) }); this.v.setDamage(0);
+    this.G = G; this.uid = uid++; this.id = id; this.spec = VEHICLES[id]; const pool = G.pool[id]; if (!look && pool?.length) this.v = pool.pop(); else { const col = look ? undefined : id === 'police' || id === 'citybus' || id === 'rickshaw' ? undefined : pick(LEAN ? FEW : COLORS); this.v = createVehicle(id, look || { color: col, seed: Math.floor(rnd(1e6)) }); this.v.col = look ? COLORS.indexOf(look.color) : COLORS.indexOf(col); } this.v.setDamage(0);
     this.x = x; this.z = z; this.yaw = yaw; this.vx = this.vz = 0; this.yr = 0; this.steer = 0; this.mode = mode; this.dmg = 0; this.lean = 0; this.pitch = 0; this.y = 0; this.honkT = rnd(14, 3); this.blocked = 0; this.t = 0; this.crashT = 0; this.driver = null; const BR = { scooter: [.3, 1.02, .387], bike: [.335, 1.048, .314] }[this.id]; if (BR) this.v.group.userData.bars = [...BR, this.spec.driver.z]; this.acc = 0; this.ds = this.burn = this.slip = 0; this.lat = this.latV = this.latT = 0; this.bp = this.bpv = this.bl = this.blv = 0;
     const w = this.spec.width / 2, n = Math.max(1, Math.ceil(this.spec.length / this.spec.width)); this.r = w; this.cs = []; for (let i = 0; i < n; i++) this.cs.push(n === 1 ? 0 : -this.spec.length / 2 + w + (this.spec.length - 2 * w) * i / (n - 1)); this.rad = this.spec.length / 2 + .3;
     G.scene.add(this.v.group); this.sync(0);
@@ -177,8 +177,8 @@ export function signalMap(M) {
 export const phaseOf = (c, yaw) => c && Math.abs(Math.cos(yaw - c.axis)) < .707 ? 1 : 0;
 // 15 s green, 3 s yellow, 1.5 s all red, then the other road. `left` is what remains of the red.
 const CYCLE = 39, clockOf = (time, c, ph) => ((time + c.off - ph * 19.5) % CYCLE + CYCLE) % CYCLE;
-export function sigState(G, node, ph) { const c = signalMap(G.M).at.get(node); if (!c) return 'g'; const t = clockOf(G.time, c, ph); return t < 15 ? 'g' : t < 18 ? 'y' : 'r'; }
-export const redLeft = (G, node, ph) => { const c = signalMap(G.M).at.get(node), t = clockOf(G.time, c, ph); return t < 18 ? 0 : CYCLE - t; };
+export function sigState(G, node, ph) { const c = signalMap(G.M).at.get(node); if (!c) return 'g'; const t = clockOf(G.time + (G.sigT || 0), c, ph); return t < 15 ? 'g' : t < 18 ? 'y' : 'r'; }
+export const redLeft = (G, node, ph) => { const c = signalMap(G.M).at.get(node), t = clockOf(G.time + (G.sigT || 0), c, ph); return t < 18 ? 0 : CYCLE - t; };
 export const green = (G, st) => sigState(G, st.node, st.ph ?? (st.ns ? 0 : 1)) === 'g';
 // poles go on the far right corner behind the kerb; stop signs on the side streets
 export function mastPlan(M, R, cl) {
@@ -307,12 +307,12 @@ export class Traffic {
   update(dt) {
     const G = this.G, F = G.focus, night = G.sky.U.night.value; this.t -= dt;
     // just arrived somewhere (start, taxi, flight): the street is already busy
-    if (!G.race?.on && !(Math.hypot(F.x - this.lx, F.z - this.lz) < 150)) for (let k = this.cars.filter(c => c.mode === 'ai' && Math.hypot(c.x - F.x, c.z - F.z) < 260).length; k < G.q.traffic * .6; k++) this.spawnAI(30, 190);
-    this.lx = F.x; this.lz = F.z; if (this.t < 0) { const n = this.count('ai') + (G.race?.on ? 99 : 0); this.t = n < G.q.traffic * .6 ? .1 : .3; const spNear = Math.max(120, G.q.near + 25), spFar = Math.max(220, G.q.near + 135); if (n < G.q.traffic) { const back = Math.random() < .3; this.spawnAI(back ? 70 : spNear, back ? 150 : spFar, null, 0, back); } if (!G.race?.on && this.count('parked') < G.q.parked) this.park(G); }
+    if (!G.race?.on && !this.led && !(Math.hypot(F.x - this.lx, F.z - this.lz) < 150)) for (let k = this.cars.filter(c => c.mode === 'ai' && Math.hypot(c.x - F.x, c.z - F.z) < 260).length; k < G.q.traffic * .6; k++) this.spawnAI(30, 190);
+    this.lx = F.x; this.lz = F.z; if (this.t < 0 && !this.led) { const n = this.count('ai') + (G.race?.on ? 99 : 0); this.t = n < G.q.traffic * .6 ? .1 : .3; const spNear = Math.max(120, G.q.near + 25), spFar = Math.max(220, G.q.near + 135); if (n < G.q.traffic) { const back = Math.random() < .3; this.spawnAI(back ? 70 : spNear, back ? 150 : spFar, null, 0, back); } if (!G.race?.on && this.count('parked') < G.q.parked) this.park(G); }
     for (let i = this.cars.length - 1; i >= 0; i--) { const c = this.cars[i], d = Math.hypot(c.x - F.x, c.z - F.z); c.dist = d; const keep = c.keep || c === G.homeCar || c === G.tune?.last; if (!keep && c.mode !== 'player' && (c.quit && c.mode === 'ai' && d > 120 || d > G.q.near + 170 || (c.mode === 'parked' && d > 190))) { this.cars.splice(i, 1); c.remove(); continue; }
       if (c.mode === 'ai') c.join ? this.joinStep(c, dt) : this.aiStep(c, dt); else if (c.mode === 'loose' || c.mode === 'parked') { if (Math.abs(c.vx) + Math.abs(c.vz) > .05 || Math.abs(c.yr) > .02) { c.drive(dt, 0, 0, c.mode === 'parked' || this.rolling(c)); } c.t += dt; if (c.mode === 'loose' && c.t > (c.trip ? 1.4 : 3.2) && c.path) this.rejoin(c); } else if (c.mode === 'police' || c.mode === 'flee' || c.mode === 'race') c.brain?.(dt); }
     // vehicle against vehicle (keep AI cars from ever sitting inside each other)
-    const L = this.cars; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (Math.abs(a.x - b.x) > 12 || Math.abs(a.z - b.z) > 12) continue; if (Math.hypot(a.x - b.x, a.z - b.z) > a.rad + b.rad) continue; if (a.mode === 'ai' && b.mode === 'ai') { this.separateAI(a, b); continue; } this.pair(a, b); }
+    const L = this.cars; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.mode === 'net' && b.mode === 'net' || Math.abs(a.x - b.x) > 12 || Math.abs(a.z - b.z) > 12) continue; if (Math.hypot(a.x - b.x, a.z - b.z) > a.rad + b.rad) continue; if (a.mode === 'ai' && b.mode === 'ai') { this.separateAI(a, b); continue; } this.pair(a, b); }
     for (const c of L) { c.sync(dt); c.v.group.visible = c.dist < 420; if (c.dist < 260) c.lights(night); if (c.driver && c.dist < 90) c.driver.update(dt, { speed: Math.abs(c.sp ?? c.speed), state: c.spec.twoWheeler || c.id === 'chakdo' ? 'ride' : 'drive', talking: c.driver.talk > 0 }); }
   }
   // a shunted car rolling at a closed barrier: whoever is in it stands on the brake
