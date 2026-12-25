@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LEAN } from './lean.js';
 import { lining, glass as BASE_GLASS, CABS } from './carmodels.js';
 import { X } from './lifeui.js';
+import { PIPES } from './pipes.js';
 
 // ---- Catalog (prices scaled by vehicle multiplier in tune.js)
 const O = (id, gu, en, c, extra) => ({ id, gu, en, c, ...extra });
@@ -167,22 +168,8 @@ const QUIRKS = {
 
 // Exhaust tip coordinates matching tune.js [x, y, zOff, sideYaw]
 const TIPS = {
-  m5: [[-.58, .33, -.02, 0], [-.44, .33, -.02, 0], [.44, .33, -.02, 0], [.58, .33, -.02, 0]],
-  gt63: [[-.62, .38, -.02, 0], [-.49, .38, -.02, 0], [.49, .38, -.02, 0], [.62, .38, -.02, 0]],
-  m3c: [[-.37, .31, -.02, 0], [-.28, .31, -.02, 0], [.28, .31, -.02, 0], [.37, .31, -.02, 0]],
-  m4c: [[-.42, .33, -.02, 0], [-.3, .33, -.02, 0], [.3, .33, -.02, 0], [.42, .33, -.02, 0]],
-  x5m: [[-.64, .32, -.02, 0], [-.52, .32, -.02, 0], [.52, .32, -.02, 0], [.64, .32, -.02, 0]],
-  rs6: [[-.63, .35, -.02, 0], [.63, .35, -.02, 0]],
-  p911: [[-.46, .32, -.02, 0], [.46, .32, -.02, 0]],
-  huracan: [[-.67, .39, -.02, 0], [-.54, .39, -.02, 0], [.54, .39, -.02, 0], [.67, .39, -.02, 0]],
-  m2c: [[-.42, .287, -.02, 0], [-.32, .287, -.02, 0], [.32, .287, -.02, 0], [.42, .287, -.02, 0]],
-  c7: [[-.24, .323, -.02, 0], [-.08, .323, -.02, 0], [.08, .323, -.02, 0], [.24, .323, -.02, 0]],
-  urus: [[-.706, .435, -.02, 0], [.706, .435, -.02, 0]],
-  gtr: [[-.72, .382, -.02, 0], [-.58, .382, -.02, 0], [.58, .382, -.02, 0], [.72, .382, -.02, 0]],
-  r8: [[-.665, .349, -.02, 0], [.665, .349, -.02, 0]],
-  ghost: [[-.519, .307, -.02, 0], [.519, .307, -.02, 0]],
   g63: [[-.94, .31, 1.55, 1.32], [.94, .31, 1.55, -1.32]],
-  m3: [[-.46, .28, -.02, 0], [-.35, .28, -.02, 0]],
+  m3: [[.47, .30, -.02, 0], [.56, .30, -.02, 0]],
   sedan: [[-.48, .28, -.02, 0], [.48, .28, -.02, 0]],
   suv: [[-.54, .34, -.02, 0], [.54, .34, -.02, 0]],
   police: [[-.54, .34, -.02, 0], [.54, .34, -.02, 0]],
@@ -922,6 +909,15 @@ function buildDiffuser(M) {
 
 function buildExhaustTips(M, carId, kind) {
   if (!kind) return { metal: [], tip: [] };
+  const own = PIPES[carId];
+  if (own) { // right where the factory pipes were
+    const pts = []; for (const sd of [-1, 1]) {
+      const l = own.filter(p => p.x * sd > 0), n = l.length; if (!n) continue;
+      if (kind === 1) pts.push([l.reduce((q, p) => q + p.x, 0) / n, l.reduce((q, p) => q + p.y, 0) / n, Math.min(...l.map(p => p.z)), n > 1 ? Math.min(.066, l[0].r * 1.28) : l[0].r * 1.12]);
+      else if (n > 1) for (const p of l) pts.push([p.x, p.y, p.z, p.r * 1.03]); else for (const o of [-1, 1]) pts.push([l[0].x + o * l[0].r * .98, l[0].y, l[0].z, l[0].r * .9]);
+    }
+    return tipSet(pts, kind);
+  }
   const raw = TIPS[carId] || [[-M.rearW * .56, M.diffY + .07, -.02, 0], [M.rearW * .56, M.diffY + .07, -.02, 0]];
   const pts = [];
   if (kind === 1) {
@@ -936,37 +932,27 @@ function buildExhaustTips(M, carId, kind) {
       pts.push([p[0] + s * .046, p[1], p[2], p[3] || 0, .038]);
     }
   }
-  const metal = [], tip = [];
-  for (const [tx, ty, tz, sy, r] of pts) {
-    // Seat flush with the bumper cutout (no excessive protrusion)
-    const hit = M.G.rear.max(tx - .02, tx + .02, ty - .02, ty + .02), edge = M.rearZAt(tx);
-    const z = THREE.MathUtils.clamp(hit > -1e8 ? -hit : edge, edge - .03, edge + .12) + tz + .072;
-    const g = new THREE.CylinderGeometry(r, r * .94, .14, LEAN ? 10 : 16, 1, true);
-    g.rotateX(Math.PI / 2);
-    const lip = new THREE.TorusGeometry(r * .95, .0055, 6, LEAN ? 10 : 16);
-    lip.translate(0, 0, -.068);
-    const bore = new THREE.CircleGeometry(r * .88, LEAN ? 8 : 12);
-    bore.rotateY(Math.PI); bore.translate(0, 0, -.04);
-    for (const q of [g, lip]) { if (sy) q.rotateY(sy); q.translate(tx, ty, z); }
-    if (sy) bore.rotateY(sy); bore.translate(tx, ty, z);
-    metal.push(prepVC(bore, '#07080a'));
-    if (kind === 3) {
-      for (const q of [g, lip]) {
-        tip.push(prepVC(q, (c, x, y, pz) => {
-          const t = THREE.MathUtils.clamp((z - pz) / .08, 0, 1);
-          if (t < .35) c.setRGB(.76, .66, .48);
-          else if (t < .68) c.setRGB(.56, .28, .88);
-          else c.setRGB(.12, .56, 1.0);
-        }));
-      }
-    } else {
-      const col = kind === 2 ? '#232830' : '#cfd6de';
-      for (const q of [g, lip]) metal.push(prepVC(q, col));
-    }
+  for (const p of pts) { // no measured pipes: flush with the bumper as found
+    const [tx, ty, tz, , r] = p, hit = M.G.rear.max(tx - .02, tx + .02, ty - .02, ty + .02), edge = M.rearZAt(tx);
+    const z = THREE.MathUtils.clamp(hit > -1e8 ? -hit : edge, edge - .03, edge + .12) + tz; p.splice(0, 5, tx, ty, z, r, p[3]);
+  }
+  return tipSet(pts, kind);
+}
+// A set of round tips: wall, rolled lip and a dark bore. [x, height, z of the end, radius, turned to the side]
+function tipSet(pts, kind) {
+  const metal = [], tip = [], n = LEAN ? 14 : 32, prof = [[.19, .93], [.03, .985], [.012, 1], [.004, .995], [0, .97], [.001, .93], [.008, .9], [.03, .885]];
+  for (const [tx, ty, tz, r, sy] of pts) {
+    const g = new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[1] * r, p[0])), n), bore = new THREE.CylinderGeometry(r * .885, r * .87, .12, n, 1, true), end = new THREE.CircleGeometry(r * .88, n), z = tz - .022;
+    bore.translate(0, .09, 0); bore.scale(-1, 1, 1); end.rotateX(-Math.PI / 2); end.translate(0, .15, 0); // inside faces, looking back at you
+    for (const q of [g, bore, end]) { q.rotateX(Math.PI / 2); if (sy) q.rotateY(sy); q.translate(tx, ty, z); }
+{ const N = g.attributes.normal, P = g.attributes.position; if (N.getX(0) * (P.getX(0) - tx) + N.getY(0) * (P.getY(0) - ty) < 0) { for (let i = 0; i < N.count; i++) N.setXYZ(i, -N.getX(i), -N.getY(i), -N.getZ(i)); const I = g.index; for (let i = 0; i < I.count; i += 3) { const q = I.getX(i); I.setX(i, I.getX(i + 1)); I.setX(i + 1, q); } } } // facing outwards
+    metal.push(prepVC(bore, '#0b0b0d'), prepVC(end, '#030304'));
+    if (kind === 3) tip.push(prepVC(g, (c, x, y, pz) => { const t = THREE.MathUtils.clamp((pz - z) / .11, 0, 1); // heat colours: blue at the hot end, straw further in
+      if (t < .3) c.setRGB(.1, .3 + t * .5, .85 - t * .3); else if (t < .6) c.setRGB(.34, .16, .62); else c.setRGB(.62, .5, .34); }));
+    else metal.push(prepVC(g, kind === 2 ? '#2a2e35' : '#d3d9e0'));
   }
   return { metal, tip };
 }
-
 // ---- License plate canvas texture (max 8 chars, A-Z 0-9)
 function makePlateTex(text) {
   const txt = cleanPlate(text);
@@ -1128,7 +1114,7 @@ function buildPanelGeos(real, M, t) {
   const onTop = p => p[1] > M.topAt(p[0], p[2], p[1]) - .035;
   const panel = (z0, z1, x0, x1, y0, y1, ny) => {
     const k = z => (z - z0) / Math.max(.05, z1 - z0), hx = z => x0 + (x1 - x0) * k(z), ly = z => y0 + (y1 - y0) * k(z);
-    add(extractPanel(bases, [p => p[2] - z0, p => z1 - p[2], p => hx(p[2]) - p[0], p => hx(p[2]) + p[0], p => p[1] - ly(p[2])], p => p[4] > ny && onTop(p)));
+    add(extractPanel(bases, [p => p[2] - z0, p => z1 - p[2], p => hx(p[2]) - p[0], p => hx(p[2]) + p[0], p => p[1] - ly(p[2]), p => p[4] - ny], onTop));
   };
   if (t.cbon) {
     const ref = M.topAt(0, M.fz - .1, M.beltY), limit = M.frontMaxZ - .14;
@@ -1211,6 +1197,7 @@ export function applyParts(v, carId, look, dmg = 0) {
   if (t.front === 2 || t.front === 3) { const p = buildCanards(M); carbonParts.push(...p.carbon); }
   if (t.skirt) { const p = buildSkirts(M); carbonParts.push(...p.carbon); }
   if (t.diff) { const p = buildDiffuser(M); carbonParts.push(...p.carbon); }
+  if (t.tip) for (const q of real.made || []) if (q.m.userData.k === 'tips') { q.m.visible = false; rimHidden.push(q.m); } // the factory pipes come off
   if (t.tip) { const p = buildExhaustTips(M, carId, t.tip); metalParts.push(...p.metal); tipParts.push(...p.tip); }
   if (t.cal) metalParts.push(...buildCalipers(real, cleanHex(t.cal)));
 

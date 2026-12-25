@@ -15,7 +15,8 @@ await MeshoptDecoder.ready;
 
 const S = '/private/tmp/claude-501/-Users-dap711--t3-scratch-2026-12-23-build-a-gta-6-type-783cc5ca/1ab8d846-1741-4b65-a74e-6637921efeef/scratchpad';
 const REPO = '/Users/dap711/.t3/scratch/2026-12-23-build-a-gta-6-type-783cc5ca';
-const OUT_DIR = path.join(REPO, 'public/models/cars');
+const OUT_DIR = process.env.OUT_DIR || path.join(REPO, 'public/models/cars');
+const HQ = +process.env.HQ || 1; // how many times more triangles than the plain targets: for the base that cars-finish.mjs works on
 const SPEC_DIR = path.join(S, 'nc');
 
 const io = new NodeIO()
@@ -503,8 +504,8 @@ function measureExhausts(bodyMap, bBox) {
 
 async function buildVariant(id, cfg, variant) {
   const isMob = variant === 'mob';
-  const targets = isMob ? cfg.bodyTargetsMob : cfg.bodyTargetsFull;
-  const TW = isMob ? cfg.wheelTargetMob : cfg.wheelTargetFull;
+  const targets = Object.fromEntries(Object.entries(isMob ? cfg.bodyTargetsMob : cfg.bodyTargetsFull).map(([k, v]) => [k, v * HQ]));
+  const TW = HQ > 1 ? 1e6 : isMob ? cfg.wheelTargetMob : cfg.wheelTargetFull;
   const texSz = isMob ? 256 : 512;
   const outPath = path.join(OUT_DIR, id + (isMob ? '_m' : '') + '.glb');
 
@@ -652,7 +653,7 @@ async function buildVariant(id, cfg, variant) {
           ixArr = new Uint32Array(kept);
         }
       }
-      if (nodeName === 'body' && k === 'paint' && cfg.smoothPaintCos) {
+      if (nodeName === 'body' && k === 'paint' && cfg.smoothPaintCos && HQ === 1) {
         const sm = recomputeSmoothNormals(o.pos, o.ix, cfg.smoothPaintCos);
         posArr = sm.pos; norArr = sm.nor; ixArr = sm.ix;
       } else if (nodeName === 'body' && k === 'paint') {
@@ -779,6 +780,7 @@ for (const id of process.argv.slice(2)) {
   if (!cfg) throw new Error('Unknown car id: ' + id);
   console.log(`\n=== Building ${id} (${cfg.raw}) ===`);
   const spec = await buildVariant(id, cfg, 'full');
+  if (HQ > 1) continue;
   spec.mobile = await buildVariant(id, cfg, 'mob');
   fs.writeFileSync(path.join(SPEC_DIR, `spec-${id}.json`), JSON.stringify(spec, null, 2) + '\n');
 }
