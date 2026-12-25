@@ -213,7 +213,7 @@ export class Life {
       if (to === 'card' && amt > maxTo) { G.hud.note({ gu: 'કાર્ડ કરતાં વધારે રકમ છે', en: 'Amount exceeds card balance' }, 'bad'); return 0; }
     }
     if (!(amt > 0)) return 0;
-    const add = (k, a, v, bank) => { if (k === 'cash') G.save.cash = round2(Math.max(0, G.save.cash + v)); else if (k === 'card') { const c = this.basic(bank, true); if (v > 0) this.settle(c, v); else c.bal = round2(c.bal - v); } else a[k] = round2(a[k] + v); };
+    const add = (k, a, v, bank) => { if (k === 'cash') G.save.cash = round2(G.save.cash + v); else if (k === 'card') { const c = this.basic(bank, true); if (v > 0) this.settle(c, v); else c.bal = round2(c.bal - v); } else a[k] = round2(a[k] + v); };
     add(from, fa, -amt, fromBank); add(to, ta, amt, toBank);
     const lbGu = { cash: 'રોકડ', chq: 'ચેકિંગ', sav: 'બચત', card: 'કાર્ડ' }, lbEn = { cash: 'Cash', chq: 'chequing', sav: 'savings', card: 'card' };
     const cross = from !== 'cash' && to !== 'cash' && fromBank !== toBank, fb = cross ? this.bankBy(fromBank).short + ' ' : '', tb = cross ? this.bankBy(toBank).short + ' ' : '';

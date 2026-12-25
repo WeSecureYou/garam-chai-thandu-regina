@@ -35,6 +35,9 @@ export class Car {
     let tm = Math.min(1.08, clamp(kit?.top || 1, 1, 1.08) * (1 + Math.min(.03, (b - 1) * .1)));
     // a tuning-bench setup (src/setup.js, only on the player's own cars): multipliers for this step, null for everyone else
     const su = kit?.su, L = su ? su.live(this, dt, th, st, hb, v, surf, kit) : null; this.L = L; if (L) { th = L.throttle; tm = Math.min(1.08, tm * su.top); }
+    // trouble from the server owner (src/trouble.js): a dead engine or empty tank only rolls and brakes; a flat pulls and crawls
+    const ail = this.mode === 'player' && G.life?.s.ail?.car === this.id ? G.life.s.ail : null;
+    if (ail) { if ((ail.broke || ail.dry) && (th > 0 && f > -.3 || th < 0 && f < .3)) th = 0; if (ail.flat && v > .5) { st = clamp(st + .3, -1, 1); if (v > 8) { if (th * f > 0) th = 0; const k = Math.exp(-dt * .6); this.vx *= k; this.vz *= k; } } }
     const kg = kit?.grip || 1, cg = kg > 1 ? 1 + (kg - 1) * .4 : kg, kb = Math.min(1.12, kit?.brake || 1), rk = clamp(kit?.roll || 1, .5, 1.2);
     const snowy = kit?.t?.tyr === 1 && (sk === 'snow' || sk === 'ice') ? 1 : 0; // winter compound really bites here
     const top = Math.max(4, s.topSpeed * surf.speed * tm * own), pw = (s.pw ?? s.accel * 9) * own * own, tl = s.tl ?? .85, brk = s.brk ?? .95;
@@ -332,8 +335,10 @@ export class Traffic {
     // vehicle against vehicle (keep AI cars from ever sitting inside each other)
     const L = this.cars; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.mode === 'net' && b.mode === 'net' || Math.abs(a.x - b.x) > 12 || Math.abs(a.z - b.z) > 12) continue; if (Math.hypot(a.x - b.x, a.z - b.z) > a.rad + b.rad) continue; if (a.mode === 'ai' && b.mode === 'ai') { this.separateAI(a, b); continue; } this.pair(a, b); }
     this._df = ((this._df || 0) + 1) & 3;
-    for (const c of L) { c.sync(dt); c.v.group.visible = c.dist < 420; if (c.dist < 260) c.lights(night); if (c.driver && c.dist < 90) { const av = c.driver._avatar, lv = c.dist < 14 ? 0 : c.dist < 32 ? 1 : 2; if (av && av.lodLevel !== lv) av.applyLod(lv); if (c.dist < 14 || (c.dist < 32 ? (this._df & 1) === 0 : this._df === 0)) { c.driver.update((c.driver._acc || 0) + dt, { speed: Math.abs(c.sp ?? c.speed), state: c.spec.twoWheeler || c.id === 'chakdo' ? 'ride' : 'drive', talking: c.driver.talk > 0 }); c.driver._acc = 0; if (av) av.root.userData.skipBones = 0; } else { c.driver._acc = (c.driver._acc || 0) + dt; if (av) av.root.userData.skipBones = 1; } } }
+    for (const c of L) { c.sync(dt); c.v.group.visible = c.dist < 420; if (c.dist < 45 && (c.mode === 'ai' || c.mode === 'player') && SZ.sno.value > .4 && !LEAN) this.vapour(c, dt); if (c.dist < 260) c.lights(night); if (c.driver && c.dist < 90) { const av = c.driver._avatar, lv = c.dist < 14 ? 0 : c.dist < 32 ? 1 : 2; if (av && av.lodLevel !== lv) av.applyLod(lv); if (c.dist < 14 || (c.dist < 32 ? (this._df & 1) === 0 : this._df === 0)) { c.driver.update((c.driver._acc || 0) + dt, { speed: Math.abs(c.sp ?? c.speed), state: c.spec.twoWheeler || c.id === 'chakdo' ? 'ride' : 'drive', talking: c.driver.talk > 0 }); c.driver._acc = 0; if (av) av.root.userData.skipBones = 0; } else { c.driver._acc = (c.driver._acc || 0) + dt; if (av) av.root.userData.skipBones = 1; } } }
   }
+  // warm exhaust turning to fog behind a running engine: thick while it waits, torn thin once it moves
+  vapour(c, dt) { if (c.spec.twoWheeler || this.G.inside || (c.puff = (c.puff || 0) - dt) > 0) return; const v = Math.hypot(c.vx || 0, c.vz || 0); if (v > 14) return; c.puff = v < 2 ? .11 : .07; const s = Math.sin(c.yaw), k = Math.cos(c.yaw), b = c.spec.length / 2 + .08, side = c.spec.width * .28, r = Math.random() - .5; this.G.fx.emit(c.x - s * b - k * side, .34, c.z - k * b + s * side, -s * .7 + r * .25, .18 + Math.random() * .2, -k * .7 + r * .25, .13, v < 2 ? 1.5 : .9, v < 2 ? .16 : .09, 5, -.12); }
   // a shunted car rolling at a closed barrier: whoever is in it stands on the brake
   rolling(c) { const RL = this.G.rail, v = Math.hypot(c.vx, c.vz); return !!(RL?.shut.length && v > .3 && !RL.blocked(c.x, c.z, -3, RL.crossings) && RL.edge(d => ({ x: c.x + c.vx / v * d, z: c.z + c.vz / v * d }), c.rad + v * v / 6 + 2) !== null); }
   separateAI(a, b) {

@@ -11,6 +11,7 @@ import { parkedShapes, snowFrom, PAINT } from './parked.js';
 import { signalMap, kerbDist } from './actors.js';
 import { parkedClose } from './carmodels.js';
 import { skinShape, skinCoat } from './carskin.js';
+import { snowLook, contactShadow } from './vehicles-look.js';
 import { AIRFIELD } from './plane.js';
 import { Dressing, dressSpot } from './dressing.js';
 
@@ -277,7 +278,12 @@ function driveTex(snowy = true) {
 const _kc = new THREE.Color(), S1 = new THREE.Vector3();
 export class Clutter {
   carAt(x, z, r) { const i = Math.floor(x / 8), j = Math.floor(z / 8); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const c of this.cars.get((i + a) + ',' + (j + b)) || []) if (Math.hypot(c.x - x, c.z - z) < r) return c; return null; }
+  // is this point inside a parked car's outline (with a margin for the camera's near plane)
+  inCar(x, z, pad) { const i = Math.floor(x / 8), j = Math.floor(z / 8); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const c of this.cars.get((i + a) + ',' + (j + b)) || []) { const dx = x - c.x, dz = z - c.z, s = Math.sin(c.ry), k = Math.cos(c.ry); if (Math.abs(dx * s + dz * k) < (c.id === 'pickup' ? 2.6 : 2.25) + pad && Math.abs(dx * k - dz * s) < .95 + pad) return c; } return null; }
+  // the pavement at the middle of the map is kept open: no parked car within 14 m of it, so nothing walls in whoever stands there
+  openSpot() { if (!this.open) { const q = this.G.roads.near(0, 0, e => e.c <= 3, 4), dx = q.e.p[2] - q.e.p[0], dz = q.e.p[3] - q.e.p[1], l = Math.hypot(dx, dz) || 1, o = q.e.w / 2 + 1.4; this.open = { x: q.x + dz / l * o, z: q.z - dx / l * o }; } return this.open; }
   putCar(items, x, z, ry) {
+    const O = this.openSpot(); if (Math.hypot(x - O.x, z - O.z) < 14) return;
     const h = hash(x, z, 61), id = h < .45 ? 'sedan' : h < .78 ? 'suv' : 'pickup', col = PAINT[Math.floor(hash(z, x, 29) * PAINT.length)], P = this.G.props, sn = Math.sin(ry), cs = Math.cos(ry);
     const c = { x, y: 0, z, ry, s: 1, col, id, posts: [] }; for (const o of [-1.35, 0, 1.35]) { const q = P?.post?.(x + sn * o, z + cs * o, .92); if (q) c.posts.push(q); }
     (items['car_' + id] ||= []).push(c); if (hash(x, z, 67) < .8) (items['snow_' + id] ||= []).push(c.top = { x, y: 0, z, ry, s: 1 });
@@ -340,7 +346,8 @@ export class Clutter {
     };
 
     this.dress = new Dressing(G, this.group, this.tier === 0);
-    const cars = parkedShapes(), snowMat = new THREE.MeshStandardMaterial({ color: '#eef3fa', roughness: .9 });
+    const cars = parkedShapes(), snowMat = snowLook(new THREE.MeshStandardMaterial({ color: '#e6ecf4', roughness: .9 }));
+    this.under = contactShadow(64); this.group.add(this.under);
     // Each kind has two meshes: `car_` for the few close to the camera and `far_` for the rest (see showCars)
     const NC = this.tier === 2 ? 100 : this.tier === 1 ? 62 : 32, one = (geo, mat, n, sh) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = sh; m.receiveShadow = !sh; if (mat === vmCar) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); this.group.add(m); return m; };
     this.lots = {}; for (const id in cars) this.lots[id] = { max: NC, n: 0, m: new Float32Array(NC * 16), c: new Float32Array(NC * 3), top: new Uint8Array(NC), near: one(cars[id].body, vmCar, NC, this.tier === 2), far: one(cars[id].body, vmCar, NC, this.tier === 2), snow: one(cars[id].snow, snowMat, NC, false), fsnow: one(cars[id].snow, snowMat, NC, false) };
@@ -706,7 +713,7 @@ export class Clutter {
         const busy = e.c >= 1 && e.c <= 3 && (shopSide(1) || shopSide(-1)); // the kerb is full outside shops
         if (e.main && e.c >= 1 && e.c <= 3 && e.w >= 9 && e.w < 16 && (busy || (e.c > 1 && e.w < 12 && !e.one)) && i % 2 === 0 && s > r0 + 5 && s < e.len - r1 - 5) for (const sd of [-1, 1]) {
           if (hash(e.id * 1.9 + sd, i, 83) > (busy ? .72 : e.c === 2 ? .42 : .34)) continue;
-          const o = e.w / 2 + .02, px = q.x - q.dz * sd * o, pz = q.z + q.dx * sd * o; if (G.occupied(px, pz, 4) || this.carAt(px, pz, 6) || G.walls.push({ x: px, z: pz }, 1.2)) continue;
+          const o = e.w / 2 - .55, px = q.x - q.dz * sd * o, pz = q.z + q.dx * sd * o; if (G.occupied(px, pz, 4) || this.carAt(px, pz, 6) || G.walls.push({ x: px, z: pz }, 1.2)) continue;
           this.putCar(items, px, pz, Math.atan2(q.dx * sd, q.dz * sd) + (hash(px, pz) - .5) * .05);
         }
         for (const sd of [-1, 1]) {
@@ -723,7 +730,7 @@ export class Clutter {
             // a one-way side with no front of its own is a median: nothing is set out there
             if (solid || !e.one) dressSpot({ e, i, sd, q, nx, nz, wall: solid ? wall : 99, r0, r1, s }, put);
             // garlands across the street where there are shops on both sides
-            if (sd > 0 && e.c >= 2 && e.w < 14 && i % 8 === 4 && shopSide(-1)) {
+            if (sd > 0 && e.c >= 2 && e.w < 14 && i % 16 === 4 && shopSide(-1)) {
               const sx = (e.w + 1.1) / 14;
               put('garland', q.x, q.z, Math.atan2(q.dx, q.dz), 0, sx);
               if (this.dress.scale) for (const u of [-1, 1]) post(q.x - q.dz * u * 7 * sx, q.z + q.dx * u * 7 * sx, .1);
@@ -933,6 +940,7 @@ export class Clutter {
     this._sc.X = X; this._sc.Z = Z; this._sc.fx = nfx; this._sc.fz = nfz; this._sc.all = all;
     const C = this._cl ||= [], R = [13, 22, 28][this.tier]; C.length = 0; for (const id in this.lots) { const L = this.lots[id]; L.on = 0; (L.cl ||= new Uint8Array(L.max)).fill(0); if (L.close) for (let i = 0; i < L.n; i++) { const d = Math.hypot(L.m[i * 16 + 12] - X, L.m[i * 16 + 14] - Z); if (d < R) C.push({ d, L, i }); } }
     if (C.length > this.nClose) C.sort((a, b) => a.d - b.d); for (let q = 0; q < C.length && q < this.nClose; q++) { const { L, i } = C[q]; L.cl[i] = 1; L.im.array.set(L.m.subarray(i * 16, i * 16 + 16), L.on * 16); L.ic.array.set(L.c.subarray(i * 3, i * 3 + 3), L.on * 3); L.on++; }
+    let shade = 0; const U = this.under; for (const id in this.lots) { const L = this.lots[id], long = id === 'pickup' ? 1.15 : 1; for (let i = 0; i < L.n && shade < 64; i++) { const k = i * 16; if (Math.hypot(L.m[k + 12] - X, L.m[k + 14] - Z) > 45) continue; const a = U.instanceMatrix.array, o = shade++ * 16; a.set(L.m.subarray(k, k + 16), o); a[o + 8] *= long; a[o + 10] *= long; } } U.count = shade; U.instanceMatrix.needsUpdate = true;
     for (const id in this.lots) {
       const L = this.lots[id], K = [L.near, L.far, L.snow, L.fsnow], n = [0, 0, 0, 0]; if (L.close) { for (const m of L.close) m.count = L.on; if (L.on) L.im.needsUpdate = L.ic.needsUpdate = true; }
       const put = (k, i) => { K[k].instanceMatrix.array.set(L.m.subarray(i * 16, i * 16 + 16), n[k]++ * 16); };

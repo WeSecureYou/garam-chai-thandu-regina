@@ -17,7 +17,7 @@ const SHAPES = {
   suv: { len: 4.4, w: .92, r: .37, ax: [1.34, -1.32], body: [[2.2, .76, .44, .84], [2.05, .87, .34, .97], [1.4, .92, .3, 1.07], [.95, .92, .28, 1.12], [-1.9, .92, .28, 1.14], [-2.2, .86, .38, 1.1]], glass: [[1.05, .8, 1.1, .76, 1.14], [.5, .83, 1.11, .68, 1.72], [-1.85, .83, 1.12, .68, 1.74], [-2.14, .78, 1.1, .7, 1.2]], top: [[.52, .64, 1.7], [-.6, .65, 1.765], [-1.9, .63, 1.72]], hood: [[2.02, .7, .955], [1.4, .76, 1.055], [1.06, .74, 1.105]] },
   pickup: { len: 5.2, w: .95, r: .39, ax: [1.62, -1.55], body: [[2.6, .8, .48, .92], [2.42, .91, .38, 1.04], [1.6, .95, .34, 1.12], [-2.5, .95, .36, 1.14], [-2.6, .9, .44, 1.12]], glass: [[1.3, .82, 1.1, .78, 1.14], [.78, .85, 1.11, .7, 1.76], [-.52, .85, 1.12, .7, 1.77], [-.7, .83, 1.12, .76, 1.2]], top: [[.8, .66, 1.74], [.1, .67, 1.795], [-.56, .65, 1.75]], hood: [[2.4, .74, 1.02], [1.6, .79, 1.105], [1.3, .77, 1.125]], boot: [[-.8, .8, 1.13], [-1.6, .82, 1.2], [-2.48, .8, 1.13]] } };
 export const KINDS = { sedan: 'sedan', suv: 'suv', pickup: 'pickup' };
-export const PAINT = ['#e4e6e8', '#c4c9ce', '#8d949b', '#4c5259', '#23262a', '#7a201c', '#1f3c60', '#5f6a4c', '#75614a', '#17456a'];
+export const PAINT = ['#d8dbdc', '#a6abb0', '#676d73', '#33373d', '#121519', '#5c1b19', '#1c2c44', '#2f4036', '#6e6253', '#2a4a68'];
 export function parkedShapes() { const out = {}; for (const [id, s] of Object.entries(SHAPES)) { const f = s.len / 2;
   const body = mergeGeometries([loft(s.body.map(([z, w, a, b]) => [z, low(w, a, b)]).reverse(), '#ffffff'), loft(s.glass.map(([z, w, a, h, b]) => [z, cab(w, a, h, b)]).reverse(), '#20262c', .9), ...s.ax.flatMap(z => [-1, 1].flatMap(x => wheel(x * (s.w - .09), z, s.r))), ...ring(s, s.glass[1][0] - (id === 'pickup' ? .75 : .62), .075), ...(id === 'pickup' ? [] : ring(s, s.glass[2][0] + .42, .075)),
     box(s.w * 1.72, .15, .12, 0, s.body[0][2] + .1, f + .01, '#25272a'), box(s.w * 1.72, .15, .12, 0, s.body.at(-1)[2] + .06, -f - .01, '#25272a'), box(s.w * .72, .13, .05, 0, s.body[0][3] - .12, f + .005, '#1b1d20'), box(.3, .13, .03, 0, s.body.at(-1)[3] - .22, -f - .01, '#dfe6dc'),
@@ -59,12 +59,12 @@ export function snowFrom(src, cell = .075) {
     for (let j = 1; j < D - 1; j++) for (let i = 1; i < W - 1; i++) { const k = j * W + i; if (H[k] >= floor) o[k] = (T[k] * 4 + (T[k - 1] + T[k + 1] + T[k - W] + T[k + W]) * 2 + T[k - W - 1] + T[k - W + 1] + T[k + W - 1] + T[k + W + 1]) / 16; }
     T = o;
   }
-  const pos = [], idx = [], id = new Int32Array(W * D).fill(-1);
-  const vert = k => { if (id[k] < 0) { const i = k % W, j = (k / W) | 0, x = bb.min.x + i * cell, z = bb.min.z + j * cell, t = T[k], lump = Math.sin(x * 9.1 + z * 4.3) * Math.sin(z * 7.7 - x * 3.1); id[k] = pos.length / 3; pos.push(x, H[k] - .006 + t * (.066 + .022 * lump), z); } return id[k]; };
+  const pos = [], lie = [], idx = [], id = new Int32Array(W * D).fill(-1);
+  const vert = k => { if (id[k] < 0) { const i = k % W, j = (k / W) | 0, x = bb.min.x + i * cell, z = bb.min.z + j * cell, t = T[k], lump = Math.sin(x * 9.1 + z * 4.3) * Math.sin(z * 7.7 - x * 3.1), crumb = Math.sin(x * 23.3 - z * 17.9) * Math.sin(z * 29.1 + x * 11.7); id[k] = pos.length / 3; pos.push(x, H[k] - .006 + t * (.115 + .04 * lump + .016 * crumb), z); lie.push(1 + t); } return id[k]; };
   for (let j = 0; j + 1 < D; j++) for (let i = 0; i + 1 < W; i++) {
     const k = j * W + i, c = [k, k + W, k + 1, k + W + 1]; if (c.some(v => H[v] < floor)) continue;
     const hs = c.map(v => H[v]); if (Math.max(...hs) - Math.min(...hs) > .2 || Math.max(...c.map(v => T[v])) < .06) continue;
     const [a, b, d, e] = c.map(vert); idx.push(a, b, d, d, b, e);
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aLie', new THREE.Float32BufferAttribute(lie, 1)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
