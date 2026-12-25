@@ -1,0 +1,33 @@
+/* Hallmark · shape: app screen · genre: atmospheric · theme: custom · signature: opposing pedals and swept revs · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H5 E4 S5 R4 V4 · weakest: restraint, hid pressure labels outside the car */
+#ui #mini {left:12px;bottom:45px;width:252px;height:252px;background:none;padding:0}
+#ui #mini canvas {display:block;width:100%;height:100%}
+#ui #speed {width:268px;bottom:18px;right:26px;left:auto;pointer-events:none}
+#ui #speed canvas {display:block;width:100%;height:auto;aspect-ratio:268/192}
+#ui #bars,#ui #speed {isolation:isolate;color:var(--t0)}
+/* Feathered neutral backing remains stationary over both headlights and sunlit snow. */
+#ui #speed::before,#ui #bars::before {content:"";position:absolute;z-index:-1;inset:-24% -28%;background:radial-gradient(ellipse closest-side,var(--smoke-2) 15%,var(--smoke) 60%,transparent)}
+#ui #bars {left:23px;bottom:24px;display:flex;align-items:center;gap:12px;background:none;padding:0}
+#ui #bars::before {inset:-95% -30%}
+#bars span {display:flex;align-items:center;gap:4px;text-shadow:0 1px 3px var(--g0);transition:transform var(--mid) var(--out)}
+#bars svg {width:17px;height:17px;filter:drop-shadow(0 1px 2px var(--g0));stroke-width:2.2}
+#bars b {font:700 18px/1.25 var(--f);font-stretch:78%;min-width:24px;font-variant-numeric:tabular-nums}
+#bars .urgent {color:var(--warn);transform:translateY(-3px)}
+#bars #hp.urgent {color:var(--bad)}
+#bars #warm.urgent {color:var(--cold)}
+#ui #hurt {background:radial-gradient(ellipse at center,transparent 50%,var(--bad))}
+#ui #frost {background:radial-gradient(ellipse at center,transparent 42%,var(--cold))}
+@media (pointer:coarse),(max-width:760px),(max-height:560px){
+  #ui #mini {top:calc(75px + env(safe-area-inset-top));left:env(safe-area-inset-left);bottom:auto;width:150px;height:150px;pointer-events:auto}
+  #ui #bars {display:grid;grid-template-columns:repeat(2,1fr);gap:9px 6px;top:calc(125px + env(safe-area-inset-top));left:calc(140px + env(safe-area-inset-left));bottom:auto}
+  #bars b {font-size:16px}
+  #bars svg {width:15px;height:15px}
+  #ui #speed {width:151px;bottom:calc(6px + env(safe-area-inset-bottom))!important;left:50%;right:auto;transform:translateX(-50%)}
+}
+@media (orientation:portrait) and (max-width:760px){
+  #ui #mini {top:calc(94px + env(safe-area-inset-top))}
+  #ui #bars {top:calc(142px + env(safe-area-inset-top));left:calc(152px + env(safe-area-inset-left))}
+  #ui #speed {width:min(39vw,160px);bottom:calc(22px + env(safe-area-inset-bottom) + 104px * var(--pad-scale,1))!important;left:calc(10px + env(safe-area-inset-left))!important;right:auto!important;transform:none}
+  body.pad-left #ui #speed {left:auto!important;right:calc(10px + env(safe-area-inset-right))!important}
+}
+@media(prefers-reduced-motion:reduce){#bars .urgent {transform:none}}

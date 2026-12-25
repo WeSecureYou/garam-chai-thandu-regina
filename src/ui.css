@@ -33,4 +33,15 @@
 .u-btn[aria-pressed=true],.u-btn[aria-selected=true],.u-btn.on{background:var(--t0);color:var(--on-light)}
 .u-btn:focus-visible{outline:2px solid var(--t0);outline-offset:3px}
 .u-btn:disabled{opacity:.4}
+/* while playing: words on the picture, not boxes. A soft shade behind them keeps them readable on snow */
+#obj,#clock,#net,.nt,#chat p{background:none;box-shadow:none;border-radius:0}
+#obj,#clock,#net,.nt,#chat p,#cash{text-shadow:0 0 2px rgba(6,9,10,.85),0 1px 9px rgba(6,9,10,.8),0 0 26px rgba(6,9,10,.55)}
+#obj{padding:0;max-width:min(430px,42vw)}#obj .t{font:800 27px/1.02 var(--f);font-stretch:80%;letter-spacing:-.01em;color:var(--t0)}#obj .o{margin-top:5px;color:var(--t0)}#obj .e{color:var(--t1)}
+#cash b{font-stretch:76%;letter-spacing:-.02em}#clock,#net{padding:0}#net{color:var(--t0)}
+#notes{gap:12px}.nt{grid-template-columns:22px 1fr;gap:10px;padding:0;font-size:15.5px;font-weight:600}.nt i,.nt.warn i,.nt.bad i,.nt.msg i{width:22px;height:22px;background:none;color:var(--good);filter:drop-shadow(0 0 4px rgba(6,9,10,.9))}.nt.warn i{color:var(--warn)}.nt.bad i{color:var(--bad)}.nt.msg i{color:var(--cold)}.nt svg{width:20px;height:20px}
+#prompt{border-radius:var(--r1)}#prompt kbd{border-radius:var(--r1)}
+#chat{bottom:318px}#chat p{padding:0}#chat.op p{text-shadow:none}#chat.op{border-radius:var(--r2);background:var(--smoke-2)}#chat input,#chat form button,#chat .qk button{border-radius:var(--r1)}
+.nt{text-shadow:0 0 2px rgba(6,9,10,.9),0 1px 5px rgba(6,9,10,.8)}
+@media (max-height:560px){body:not(.touch) #chat:not(.op){left:auto;right:24px;bottom:170px;max-width:40vw}}
+body.touch #chat{bottom:auto}body.touch #obj .t{font-size:19px}
 @media (prefers-reduced-motion:reduce){:root{--fast:0ms;--mid:0ms;--slow:0ms}}

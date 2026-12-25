@@ -1,3 +1,4 @@
+import { trainHour } from './baka.js';
 // Everyday life: calendar, bank accounts, bills, homes, room-mates, jobs, investing, computers and crime.
 // All prices, fees and market moves are made up for the game, even where the company name is real.
 import { calendar, YEAR, SEASON_DAYS } from './season.js';
@@ -246,7 +247,7 @@ export class Life {
   }
   hour() {
     const s = this.s, u = s.gpu; for (const [k, [, base, v]] of Object.entries(STOCKS)) { const h = s.mk[k], p = h.at(-1); h.push(+Math.max(base * .15, p * Math.exp((v > .05 && Math.random() < .035 ? rnd(.85, -.75) : 0) + (rnd(1, -1) + rnd(1, -1)) * v + .0002 + Math.log(base / p) * .002)).toFixed(2)); if (h.length > 60) h.shift(); }
-    this.gpuP = clamp((this.gpuP || 1) * Math.exp(rnd(.06, -.06)) + (1 - (this.gpuP || 1)) * .06, .55, 1.7); const raw = u.g * UNITS.g.hr + u.h * UNITS.h.hr + u.r * UNITS.r.hr; if (raw && !s.cut.wifi && !s.cut.power && !s.cut.colo) { if (u.mode === 'rent') { const e = raw * this.gpuP; if (this.bank) s.chq += e; else this.G.save.cash += e; u.today += e; this.G.hud.money(); } else if (!u.live) { u.p = Math.min(100, u.p + raw / 95); if (u.p >= 100) { this.G.hud.note({ gu: 'મોડેલ તૈયાર! ફોનમાં જઈ લોન્ચ કર.', en: 'Your model is trained. Launch it from the phone.' }, 'ok'); u.mode = 'rent'; } } }
+    this.gpuP = clamp((this.gpuP || 1) * Math.exp(rnd(.06, -.06)) + (1 - (this.gpuP || 1)) * .06, .55, 1.7); const raw = u.g * UNITS.g.hr + u.h * UNITS.h.hr + u.r * UNITS.r.hr; if (raw && !s.cut.wifi && !s.cut.power && !s.cut.colo) { if (u.mode === 'rent') { const e = raw * this.gpuP; if (this.bank) s.chq += e; else this.G.save.cash += e; u.today += e; this.G.hud.money(); } else if (!u.live) { trainHour(u, raw, UNITS); if (u.p >= 100) { this.G.hud.note({ gu: 'મોડેલ તૈયાર! ફોનમાં જઈ લોન્ચ કર.', en: 'Your model is trained. Launch it from the phone.' }, 'ok'); u.mode = 'rent'; } } }
     if (u.live) { const cap = 400 + raw * 160; u.users = Math.max(20, Math.round(u.users + (cap - u.users) * .05 * rnd(1.3, .4))); const e = u.users * .011; if (this.bank) s.chq += e; else this.G.save.cash += e; u.today += e; }
     s.best = Math.max(s.best, this.worth);
   }
