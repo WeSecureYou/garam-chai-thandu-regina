@@ -22,11 +22,13 @@ const STALL_IDS = ['food_cart', 'tea_stall', 'veg_stand', 'cloth_stall', 'handca
 const ACC_IDS = ['menu_board', 'stools_table', 'crate_stack', 'sacks', 'gas_cylinders', 'rubbish_bin', 'flower_pots', 'box_pile'];
 const DT_GROUND = ['elec_box', 'rubbish_bin', 'box_pile', 'crate_stack', 'sacks', 'flower_pots'];
 const AVOID_PROPS = new Set(['elm', 'spruce', 'streetlight', 'bench', 'hydrant', 'garbagebin', 'busstop', 'cafe', 'planter', 'tub', 'aBoard', 'bikeRack', 'mailbox', 'newsbox', 'elecBox', 'barricade', 'utilPole', 'dumpster']);
+const NO_SHADOW = new Set(['bulb', 'cable', 'flags', 'lantern', 'lantern_o', 'lantern_y', 'menu_board', 'flower_pots', 'elec_box', 'wall_ac', 'wall_pipes', 'sat_dish', 'clothes_line', 'gas_cylinders']);
 
 export class Kit {
   constructor(G) {
     this.G = G;
     this.group = new THREE.Group();
+    this.group.userData.still = true;
     G.scene.add(this.group);
     this.places = [];
     this.grid = new Map();
@@ -358,8 +360,9 @@ export class Kit {
           if (LEAN) leanGeo(g);
           tris += g.index ? g.index.count / 3 : g.attributes.position.count / 3;
           const im = new THREE.InstancedMesh(g, getMat(c.material), maxCount);
-          im.frustumCulled = false;
-          im.castShadow = !isLo;
+          im.frustumCulled = true;
+          im.matrixAutoUpdate = false;
+          im.castShadow = !isLo && !NO_SHADOW.has(id);
           im.receiveShadow = !isLo;
           im.count = 0;
           im.visible = false;
@@ -438,8 +441,16 @@ export class Kit {
     if (G.inside || !this.ready) return;
 
     const night = G.U.night.value;
-    for (const m of this.glowMats) m.emissiveIntensity = night * m.userData.shine;
-    for (const v of this.vendors.values()) v.update(dt, { speed: 0, state: 'idle' });
+    if (night !== this._lastNight) { this._lastNight = night; for (const m of this.glowMats) m.emissiveIntensity = night * m.userData.shine; }
+    this._vf = ((this._vf || 0) + 1) & 3;
+    for (const [p, v] of this.vendors) {
+      const vd = Math.hypot(p.x - x, p.z - z);
+      const av = v._avatar, lv = vd < 13 ? 0 : vd < 32 ? 1 : 2; if (av && av.lodLevel !== lv) av.applyLod(lv);
+      if (vd < 14 || (vd < 32 ? (this._vf & 1) === 0 : this._vf === 0)) {
+        v.update(v._accDt ? v._accDt + dt : dt, { speed: 0, state: 'idle' }); v._accDt = 0;
+        if (av) av.root.userData.skipBones = 0;
+      } else { v._accDt = (v._accDt || 0) + dt; if (av) av.root.userData.skipBones = 1; }
+    }
 
     this.t -= dt;
     if (this.t > 0 && !this.dirty) return;
@@ -500,12 +511,12 @@ export class Kit {
       if (m.hi) for (const im of m.hi) {
         im.count = c[0];
         im.visible = c[0] > 0;
-        if (c[0] > 0) im.instanceMatrix.needsUpdate = true;
+        if (c[0] > 0) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }
       }
       if (m.lo) for (const im of m.lo) {
         im.count = c[1];
         im.visible = c[1] > 0;
-        if (c[1] > 0) im.instanceMatrix.needsUpdate = true;
+        if (c[1] > 0) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }
       }
     }
     this.lastTris = tris;

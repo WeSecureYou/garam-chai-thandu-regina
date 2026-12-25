@@ -356,7 +356,7 @@ export class Clutter {
     const lowSkip = this.tier === 0 ? new Set(['cafe', 'parasol', 'tub', 'dumpster', 'aBoard', 'planter', 'wheelie', 'shed', 'hoop', 'cart', 'trailer', 'fence', 'hedge', 'bikeRack', 'barricade', 'newsbox', 'mailbox', 'elecBox', 'manhole', 'flag']) : null;
     const mk = (geo, mat, max, sh = false, key = '') => {
       const m = new THREE.InstancedMesh(geo, mat, lowSkip?.has(key) ? 0 : Math.max(4, Math.round(max * cap)));
-      m.count = 0; m.frustumCulled = false; m.castShadow = sh; m.receiveShadow = !sh;
+      m.count = 0; m.frustumCulled = true; m.matrixAutoUpdate = false; m.castShadow = sh; m.receiveShadow = !sh;
       if (!lowSkip?.has(key)) this.group.add(m);
       return m;
     };
@@ -391,12 +391,12 @@ export class Clutter {
     onSeason(({ snowy }) => { this.meshes.cafe.visible = this.meshes.parasol.visible = !snowy; });
     const cars = parkedShapes(), snowMat = new THREE.MeshStandardMaterial({ color: '#eef3fa', roughness: .9 });
     // Each kind has two meshes: `car_` for the few close to the camera and `far_` for the rest (see showCars)
-    const NC = this.tier === 2 ? 100 : this.tier === 1 ? 62 : 32, one = (geo, mat, n, sh) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.castShadow = sh; m.receiveShadow = !sh; if (mat === vmCar) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); this.group.add(m); return m; };
+    const NC = this.tier === 2 ? 100 : this.tier === 1 ? 62 : 32, one = (geo, mat, n, sh) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = sh; m.receiveShadow = !sh; if (mat === vmCar) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); this.group.add(m); return m; };
     this.lots = {}; for (const id in cars) this.lots[id] = { max: NC, n: 0, m: new Float32Array(NC * 16), c: new Float32Array(NC * 3), top: new Uint8Array(NC), near: one(cars[id].body, vmCar, NC, this.tier === 2), far: one(cars[id].body, vmCar, NC, this.tier === 2), snow: one(cars[id].snow, snowMat, NC, false), fsnow: one(cars[id].snow, snowMat, NC, false) };
     for (const id in cars) Promise.all([skinShape(id), skinShape(id, 2), skinCoat(id)]).then(([a, b, m]) => { const L = this.lots[id]; L.near.geometry = a; L.far.geometry = b; L.near.material = L.far.material = m; }, () => {});
     parkedSnow().then(o => { for (const id in cars) if (o?.[id + '_snow']) this.lots[id].snow.geometry = this.lots[id].fsnow.geometry = o[id + '_snow']; });
     // and a third one for the few you can walk up to: the real car, with glass, seats and round wheels
-    this.nClose = [4, 8, 12][this.tier]; for (const id in cars) parkedClose(id).then(P => { if (!P) return; const n = this.nClose, im = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16), ic = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); this.lots[id].close = P.map(p => { const m = new THREE.InstancedMesh(p.g, p.m, n); m.instanceMatrix = im; if (p.k === 'paint') m.instanceColor = ic; m.count = 0; m.frustumCulled = false; m.castShadow = this.tier > 0 && (p.k === 'paint' || p.k === 'trim'); m.receiveShadow = p.k !== 'glass'; if (p.k === 'glass') m.renderOrder = 2; this.group.add(m); return m; }); this.lots[id].im = im; this.lots[id].ic = ic; }, () => {});
+    this.nClose = [4, 8, 12][this.tier]; for (const id in cars) parkedClose(id).then(P => { if (!P) return; const n = this.nClose, im = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16), ic = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); this.lots[id].close = P.map(p => { const m = new THREE.InstancedMesh(p.g, p.m, n); m.instanceMatrix = im; if (p.k === 'paint') m.instanceColor = ic; m.count = 0; m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = this.tier > 0 && (p.k === 'paint' || p.k === 'trim'); m.receiveShadow = p.k !== 'glass'; if (p.k === 'glass') m.renderOrder = 2; this.group.add(m); return m; }); this.lots[id].im = im; this.lots[id].ic = ic; }, () => {});
     this.cars = new Map(); // 8 m grid of the parked cars, so nothing else is put on top of them
 
     // Dead prairie grass tufts & winter shrubs using procedural nature textures
@@ -949,6 +949,12 @@ export class Clutter {
   // Every frame: only cars the camera can see, detailed ones close by and light ones beyond
   showCars() {
     const cam = this.G.cam, e = cam.matrixWorld.elements, X = e[12], Z = e[14], fx = -e[8], fz = -e[10], l = Math.hypot(fx, fz), side = l > .5 ? -.12 * l : -2, all = !!this.G.cockpit?._rt && this.G.cockpit._on, near = this.tier === 2 ? 40 : 14, D = this.tier === 2 ? 34 : this.tier === 1 ? 26 : 17;
+    const invL = l > 1e-4 ? 1 / l : 0, nfx = fx * invL, nfz = fz * invL;
+    const sc = this._sc;
+    if (sc && !this._carsDirty && sc.all === all && Math.hypot(X - sc.X, Z - sc.Z) < 1.0 && nfx * sc.fx + nfz * sc.fz > 0.996) return;
+    this._carsDirty = false;
+    this._sc = sc || (this._sc = { X: 0, Z: 0, fx: 0, fz: 0, all: false });
+    this._sc.X = X; this._sc.Z = Z; this._sc.fx = nfx; this._sc.fz = nfz; this._sc.all = all;
     const C = this._cl ||= [], R = [13, 22, 28][this.tier]; C.length = 0; for (const id in this.lots) { const L = this.lots[id]; L.on = 0; (L.cl ||= new Uint8Array(L.max)).fill(0); if (L.close) for (let i = 0; i < L.n; i++) { const d = Math.hypot(L.m[i * 16 + 12] - X, L.m[i * 16 + 14] - Z); if (d < R) C.push({ d, L, i }); } }
     if (C.length > this.nClose) C.sort((a, b) => a.d - b.d); for (let q = 0; q < C.length && q < this.nClose; q++) { const { L, i } = C[q]; L.cl[i] = 1; L.im.array.set(L.m.subarray(i * 16, i * 16 + 16), L.on * 16); L.ic.array.set(L.c.subarray(i * 3, i * 3 + 3), L.on * 3); L.on++; }
     for (const id in this.lots) {
@@ -962,6 +968,7 @@ export class Clutter {
     }
   }
   rebuildVisible(x, z) {
+    this._carsDirty = true;
     for (const id in this.lots) this.lots[id].n = 0;
     const cx = Math.floor(x / TILE), cz = Math.floor(z / TILE);
     const R = this.tier === 2 ? 2 : 1;
@@ -1039,8 +1046,9 @@ export class Clutter {
 
     for (const [type, mesh] of Object.entries(this.meshes)) {
       mesh.count = counters[type];
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.visible = mesh.count > 0;
+      if (mesh.count > 0) { mesh.instanceMatrix.needsUpdate = true; mesh.computeBoundingSphere(); }
+      if (mesh.instanceColor && mesh.count > 0) mesh.instanceColor.needsUpdate = true;
     }
     this.lotPool.count = poolCount;
     this.lotPool.instanceMatrix.needsUpdate = true;
@@ -1069,34 +1077,44 @@ export class Clutter {
     this.wireTime += dt;
 
     // Dim distant treeline silhouette cleanly at night & blend with winter haze by day
-    if (this.horizonMats?.length) {
-      const k = .16 + day * .84;
-      for (const m of this.horizonMats) m.color.copy(m.userData.base).multiplyScalar(k);
+    if (Math.abs(day - (this._lastDay ?? -1)) > 0.005) {
+      this._lastDay = day;
+      if (this.horizonMats?.length) {
+        const k = .16 + day * .84;
+        for (const m of this.horizonMats) m.color.copy(m.userData.base).multiplyScalar(k);
+      }
+      this.wireMat.color.setHex(0x1f2328).multiplyScalar(.35 + day * .65);
     }
-    this.wireMat.color.setHex(0x1f2328).multiplyScalar(.35 + day * .65);
 
     // Night emissive toggles
-    this.lotPool.material.opacity = night * .36;
-    this.lotPool.visible = night > .02;
-    this.bulbs.visible = night > .08;
-
-    // Animate birds wheeling slowly overhead
-    this.bUni.uT.value = this.wireTime;
-    const bx0 = x, bz0 = z;
-    for (let i = 0; i < this.birdData.length; i++) {
-      const b = this.birdData[i];
-      b.a += dt * b.spd;
-      let px = bx0 + b.ox + Math.cos(b.a) * b.r, pz = bz0 + b.oz + Math.sin(b.a) * b.r, py = b.y + Math.sin(b.a * 2.1 + i) * 2.4;
-      E.set(0, -b.a + Math.PI, Math.sin(b.a) * .22);
-      if (b.flock) { // geese in a V, crossing the sky and coming back from another side
-        const T = this.wireTime * 11 + b.flock * 410, leg = Math.floor(T / 900), u = T % 900 - 450, h = leg * 2.4 + b.flock * 1.3, dx = Math.sin(h), dz = Math.cos(h), side = b.k % 2 ? 1 : -1, row = Math.ceil(b.k / 2), off = (b.flock === 1 ? 50 : -130) + side * row * 3.1 + Math.sin(T * .02 + b.k) * .7, al = u - row * 3.4 + Math.cos(T * .03 + b.k * 2) * .6;
-        px = bx0 + dx * al + dz * off; pz = bz0 + dz * al - dx * off; py = 62 + b.flock * 22 + Math.sin(T * .015 + b.k * .5) * 1.4; E.set(0, h, 0);
-      }
-      Q.setFromEuler(E);
-      M4.compose(V.set(px, py, pz), Q, S.setScalar(b.s));
-      this.birds.setMatrixAt(i, M4);
+    if (night !== this._lastNight) {
+      this._lastNight = night;
+      this.lotPool.material.opacity = night * .36;
+      this.lotPool.visible = night > .02;
+      this.bulbs.visible = night > .08;
     }
-    this.birds.instanceMatrix.needsUpdate = true;
+
+    // Animate birds wheeling slowly overhead (30 Hz update is smooth in the sky)
+    this.bUni.uT.value = this.wireTime;
+    this._bdt = (this._bdt || 0) + dt;
+    if ((this._bf = ((this._bf || 0) + 1) & 1) === 0) {
+      const bdt = this._bdt; this._bdt = 0;
+      const bx0 = x, bz0 = z;
+      for (let i = 0; i < this.birdData.length; i++) {
+        const b = this.birdData[i];
+        b.a += bdt * b.spd;
+        let px = bx0 + b.ox + Math.cos(b.a) * b.r, pz = bz0 + b.oz + Math.sin(b.a) * b.r, py = b.y + Math.sin(b.a * 2.1 + i) * 2.4;
+        E.set(0, -b.a + Math.PI, Math.sin(b.a) * .22);
+        if (b.flock) { // geese in a V, crossing the sky and coming back from another side
+          const T = this.wireTime * 11 + b.flock * 410, leg = Math.floor(T / 900), u = T % 900 - 450, h = leg * 2.4 + b.flock * 1.3, dx = Math.sin(h), dz = Math.cos(h), side = b.k % 2 ? 1 : -1, row = Math.ceil(b.k / 2), off = (b.flock === 1 ? 50 : -130) + side * row * 3.1 + Math.sin(T * .02 + b.k) * .7, al = u - row * 3.4 + Math.cos(T * .03 + b.k * 2) * .6;
+          px = bx0 + dx * al + dz * off; pz = bz0 + dz * al - dx * off; py = 62 + b.flock * 22 + Math.sin(T * .015 + b.k * .5) * 1.4; E.set(0, h, 0);
+        }
+        Q.setFromEuler(E);
+        M4.compose(V.set(px, py, pz), Q, S.setScalar(b.s));
+        this.birds.setMatrixAt(i, M4);
+      }
+      this.birds.instanceMatrix.needsUpdate = true;
+    }
     this.skyLife(dt, x, z);
     for (const r of this.rings || []) { r.position.x = x; r.position.z = z; }
 

@@ -6,10 +6,11 @@ import { TUBE, parseLink, picOf, fmtLen } from './radio.js';
 import { RADIO_STATIONS } from './audio.js';
 import { esc } from './hud.js';
 import { X } from './lifeui.js';
+import { mySongs, addSongs, dropSong } from './mysongs.js';
 
 const escQ = s => esc(s).replace(/"/g, '&quot;');
-const same = (a, b) => a && b && a.id === b.id && (a.list || '') === (b.list || '');
-const norm = t => { const o = { id: t.id || '', t: t.t || '', by: t.by || 'YouTube' }; if (t.list) o.list = t.list; if (t.gu) o.gu = t.gu; if (t.pic) o.pic = t.pic; if (t.len) o.len = +t.len || 0; return o; };
+const same = (a, b) => a && b && a.id === b.id && (a.list || '') === (b.list || '') && (a.file || '') === (b.file || '');
+const norm = t => { const o = { id: t.id || '', t: t.t || '', by: t.by || 'YouTube' }; if (t.list) o.list = t.list; if (t.file) o.file = t.file; if (t.gu) o.gu = t.gu; if (t.pic) o.pic = t.pic; if (t.len) o.len = +t.len || 0; return o; };
 const IC = {
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
   pause: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
@@ -91,7 +92,7 @@ const titleOf = (phone, t) => phone.b({ gu: t?.gu || t?.t || '', en: t?.t || t?.
 const picHtml = t => `<span class="mus-picwrap"><i>${IC.note}</i>${picOf(t) ? `<img src="${escQ(picOf(t))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>`;
 function trackRow(phone, t, main, extra = '') {
   const T = phone.G.tube, cur = same(T.cur, t);
-  return `<div class="mus-row${cur ? ' cur' : ''}"><button class="mus-main" data-a="mus:${main}">${picHtml(t)}<span class="mus-tx"><b>${titleOf(phone, t)}</b><em>${esc(t.by || 'YouTube')}${t.len ? ' · ' + fmtLen(t.len) : ''}</em></span>${cur ? `<span class="mus-eq">${IC.note}</span>` : ''}</button>${extra}</div>`;
+  return `<div class="mus-row${cur ? ' cur' : ''}"><button class="mus-main" data-a="mus:${main}">${picHtml(t)}<span class="mus-tx"><b>${titleOf(phone, t)}</b><em>${esc(t.by || (t.file ? phone.b(X('મારું ગીત', 'My song')) : 'YouTube'))}${t.len ? ' · ' + fmtLen(t.len) : ''}</em></span>${cur ? `<span class="mus-eq">${IC.note}</span>` : ''}</button>${extra}</div>`;
 }
 
 function foot(phone) {
@@ -103,6 +104,15 @@ function foot(phone) {
   return `<div class="mus-foot">${mini}<nav class="mus-tabs" aria-label="Music">${tabs.map(([k, gu, en, i]) => `<button data-a="mus:tab:${k}" class="${S.tab === k ? 'on' : ''}" aria-label="${en}">${i}<span>${phone.b(X(gu, en))}</span></button>`).join('')}</nav></div>`;
 }
 
+// how the music reaches the car: YouTube through its own window (laptops), the player's own files everywhere
+function speakers(phone) {
+  const G = phone.G, T = G.tube, L = mySongs(), b = (gu, en) => phone.b(X(gu, en));
+  return `<h4>${b('ગાડીનાં સ્પીકર', 'Car speakers')}</h4>` + (T.win ? `<p class="mut">${b('YouTube ગાડીનાં સ્પીકરમાં વાગે છે ✓', 'YouTube is playing through the car’s speakers ✓')}</p><button class="cta alt" data-a="mus:winoff">${b('પાછું સાદું કરો', 'Back to the normal player')}</button>`
+    : T.canLink ? `<p class="mut">${b('ગીત સીધું ગાડીનાં સ્પીકરમાંથી સંભળાશે. એક નાની બારી ખૂલશે; એમાં શરૂ કરો દબાવી આ ટેબ શેર કરવાની હા પાડો.', 'Hear YouTube from the car itself. A small window opens: press Start there and allow sharing that tab.')}</p><button class="cta" data-a="mus:win">${b('YouTube ગાડીનાં સ્પીકરમાં', 'YouTube through the car’s speakers')}</button>`
+    : `<p class="mut">${b('આ બ્રાઉઝર YouTube નો અવાજ ગેમને આપતું નથી. નીચે ઉમેરેલાં તમારાં ગીતો અને રેડિયો ગાડીનાં સ્પીકરમાં વાગશે.', 'This browser does not let the game shape YouTube’s sound. Your own songs below, and the radio, do play through the car’s speakers.')}</p>`)
+    + `<h4>${b('મારાં ગીતો', 'My songs')}${L.length ? ' · ' + L.length : ''}</h4>` + L.map((t, i) => trackRow(phone, t, `my:${i}`, `<button class="mus-sq" data-a="mus:mydel:${i}" aria-label="Remove">✕</button>`)).join('')
+    + `<button class="cta${L.length ? ' alt' : ''}" data-a="mus:myadd">${b('મારી ગીતની ફાઇલ ઉમેરો', 'Add my music files')}</button><p class="fine">${b('ફાઇલ આ ડિવાઇસ પર જ રહે છે.', 'Files stay on this device.')}</p>`;
+}
 function home(phone) {
   const G = phone.G, m = store(G), T = G.tube;
   const rec = m.recent.slice(0, 6);
@@ -110,6 +120,7 @@ function home(phone) {
   return `<h4>${phone.b(X('ગુજરાતી સંગ્રહ · YouTube', 'Gujarati collections · YouTube'))}</h4>
   <div class="mus-cards">${TUBE.map((t, i) => `<button class="mus-card" data-a="mus:col:${i}"><span class="mus-cardpic">${picHtml(t)}</span><b>${titleOf(phone, t)}</b><em>${esc(t.by || 'YouTube')}</em></button>`).join('')}</div>
   ${rec.length ? `<h4>${phone.b(X('આગળ સાંભળો', 'Continue listening'))}</h4>` + rec.map((t, i) => trackRow(phone, t, `rec:${i}`)).join('') : ''}
+  ${speakers(phone)}
   <h4>${phone.b(X('તમારી પ્લેલિસ્ટ', 'Your playlists'))}</h4>
   ${pls.length ? pls.map((p, i) => `<div class="mus-row"><button class="mus-main" data-a="mus:plopen:${i}"><span class="mus-picwrap"><i>${IC.note}</i></span><span class="mus-tx"><b>${esc(p.name)}</b><em>${p.items.length} ${phone.b(X('ગીતો', 'songs'))}</em></span></button><button class="mus-sq" data-a="mus:plplay:${i}" aria-label="Play">${IC.play}</button></div>`).join('') : `<p class="mut">${phone.b(X('હજી કોઈ પ્લેલિસ્ટ નથી. લાઈબ્રેરીમાં બનાવો.', 'No playlists yet. Make one in Library.'))}</p>`}
   <h4>${phone.b(X('રમતનાં સ્ટેશન', 'Game stations'))}</h4>
@@ -176,8 +187,8 @@ function nowView(phone) {
   if (!cur) return `<div class="mus-slot" data-mus-slot><span>${phone.b(X('હાલ કંઈ વાગતું નથી', 'Nothing is playing'))}</span></div><p class="mut">${phone.b(X('ઘર, શોધ કે લાઈબ્રેરીમાંથી ગીત પસંદ કરો.', 'Pick a song from Home, Search or Library.'))}</p>`;
   const { t, d } = T.getPos(), pc = d ? Math.min(1000, Math.round(t / d * 1000)) : 0, inLib = (s.tube || []).some(q => same(q, cur));
   const title = T.liveTitle || (G.hud.lang() === 'en' ? cur.t : cur.gu || cur.t) || 'YouTube';
-  return `<div class="mus-np"><div class="mus-slot" data-mus-slot></div><div>
-  <div class="mus-nowt"><h3>${esc(title)}</h3><p>${esc(T.liveAuthor || cur.by || 'YouTube')} · YouTube</p></div>
+  return `<div class="mus-np"><div class="mus-slot" data-mus-slot>${T.win || cur.file ? `<span>${phone.b(cur.file ? X('ગાડીનાં સ્પીકરમાં વાગે છે', 'Playing through the car’s speakers') : X('મ્યુઝિકની બારીમાં વાગે છે', 'Playing in the music window'))}</span>` : ''}</div><div>
+  <div class="mus-nowt"><h3>${esc(title)}</h3><p>${cur.file ? esc(cur.by || phone.b(X('મારું ગીત', 'My song'))) : esc(T.liveAuthor || cur.by || 'YouTube') + ' · YouTube'}</p></div>
   <input type="range" class="mus-seek" min="0" max="1000" step="1" value="${pc}" data-mus-seek aria-label="Seek">
   <div class="mus-times"><span data-mus-cur>${fmtLen(t) || '0:00'}</span><span data-mus-dur>${fmtLen(d || cur.len)}</span></div>
   <div class="mus-ctl">
@@ -188,7 +199,7 @@ function nowView(phone) {
     <button data-a="mus:repeat" class="${T.repeat !== 'off' ? 'on' : ''}" aria-label="Repeat">${IC.repeat}<small>${T.repeat === 'one' ? '1' : T.repeat === 'all' ? phone.b(X('બધું', 'All')) : phone.b(X('બંધ', 'Off'))}</small></button>
   </div></div></div>
   <label class="mus-vol"><span class="mus-vic">${IC.vol}</span><input type="range" min="0" max="1" step=".05" value="${G.set.radio ?? .8}" data-v="radio"><b>${Math.round((G.set.radio ?? .8) * 100)}</b></label>
-  <div class="chips">${inLib ? `<button disabled>${phone.b(X('લાઈબ્રેરીમાં છે ✓', 'In library ✓'))}</button>` : `<button data-a="mus:addcur">${phone.b(X('લાઈબ્રેરીમાં ઉમેરો', 'Add to library'))}</button>`}<button data-a="mus:stop">${phone.b(X('બંધ કરો', 'Stop'))}</button></div>
+  <div class="chips">${cur.file ? '' : inLib ? `<button disabled>${phone.b(X('લાઈબ્રેરીમાં છે ✓', 'In library ✓'))}</button>` : `<button data-a="mus:addcur">${phone.b(X('લાઈબ્રેરીમાં ઉમેરો', 'Add to library'))}</button>`}<button data-a="mus:stop">${phone.b(X('બંધ કરો', 'Stop'))}</button></div>
   <h4>${phone.b(X('કતાર', 'Queue'))}${T.queue.length ? ' · ' + T.queue.length : ''}</h4>
   ${T.queue.length ? T.queue.map((q, i) => trackRow(phone, q, `qplay:${i}`, `<button class="mus-sq" data-a="mus:qrm:${i}" aria-label="Remove from queue">✕</button>`)).join('') + `<button class="cta alt" data-a="mus:qclear">${phone.b(X('કતાર ખાલી કરો', 'Clear queue'))}</button>` : `<p class="mut">${phone.b(X('કતાર ખાલી છે. શોધમાંથી “પછી વગાડો” દબાવો.', 'Queue is empty. Use “Play next” in Search.'))}</p>`}`;
 }
@@ -234,6 +245,15 @@ export function musicDo(phone, a) {
   if (k === 'repeat') { T.cycleRepeat(); rerender(phone); return 1; }
   if (k === 'stop') { T.stop(); G.audio.radio.off(); rerender(phone); return 1; }
   if (k === 'stn') { T.stop(); G.audio.unlock(); G.audio.radio.play(+a[1]); G.buds = 1; rerender(phone); return 1; }
+  if (k === 'win') { T.openWindow(); return 1; }
+  if (k === 'winoff') { T.closeWindow(); rerender(phone); return 1; }
+  if (k === 'my') { const L = mySongs(), t = L[+a[1]]; if (t) { playTrack(phone, t, L, +a[1]); if (G.multi?.jam?.mates().length) G.hud.note(X('તારી પોતાની ફાઇલ મિત્રોને નહીં સંભળાય', 'Friends in the car cannot hear your own files'), 'warn'); } return 1; }
+  if (k === 'mydel') { const t = mySongs()[+a[1]]; if (t) { if (same(T.cur, t)) T.stop(); m.recent = m.recent.filter(q => !same(q, t)); dropSong(t.file); } rerender(phone); return 1; }
+  if (k === 'myadd') {
+    const f = document.createElement('input'); f.type = 'file'; f.multiple = true; f.accept = 'audio/*,.mp3,.m4a,.aac,.flac,.wav,.ogg,.opus';
+    f.onchange = async () => { const r = await addSongs([...f.files]); G.hud.note(r.n ? X(`${r.n} ગીત ઉમેર્યાં`, `${r.n} ${r.n === 1 ? 'song' : 'songs'} added`) : r.why === 'space' ? X('ડિવાઇસમાં જગ્યા નથી', 'No room left on this device') : r.why === 'full' ? X('૧૦૦ ગીતની મર્યાદા પૂરી', 'The limit is 100 songs') : X('આ ગીતની ફાઇલ નથી', 'That is not a music file'), r.n ? 'ok' : 'bad'); if (phone.el?.isConnected && phone.app === 'radio') rerender(phone); };
+    f.click(); return 1;
+  }
   if (k === 'search') { doSearch(phone); return 1; }
   if (k === 'try') { S.q = a.slice(1).join(':'); doSearch(phone); return 1; }
   if (k === 'lmenu') { S.lmenu = S.lmenu === +a[1] ? -1 : +a[1]; rerender(phone); return 1; }

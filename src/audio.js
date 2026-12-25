@@ -1234,6 +1234,8 @@ export class GameAudio {
   get speaking() { return performance.now() < (this._sayEnd || 0) || !!this._speechUtter; }
   // 1 = the city at full level, 0 = silent
   bed(level) { if (!this.ready || this._bed === level) return; const down = level < (this._bed ?? 1); this._bed = level; this.master.bed.gain.setTargetAtTime(level, this.ctx.currentTime, down ? 0.06 : 0.45); }
+  // music from outside the engine (the player's own files, the YouTube window) joins the radio's path: same slider, same car speakers
+  musicIn(make) { if (!this.ready) return null; this._tubeIn ||= gn(this.ctx, .85); if (!this._tubeIn.on) { this._tubeIn.on = 1; this._tubeIn.connect(this._radioVol); } const n = make(this.ctx); n.connect(this._tubeIn); return n; }
   duck(on) { this._ducked = on; this.setLevels(this.radioLevel ?? 0.8, this.scoreLevel ?? 0.7); }
 
   setListener(x, z, yaw = 0) {

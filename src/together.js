@@ -14,7 +14,7 @@ export class Together {
   touch() { if (this.remote || !this.car || !this.mates().length) return; this.dj = 'me'; this.tk++; this.soon(80); }
   soon(ms) { clearTimeout(this.st); this.st = setTimeout(() => this.send(), ms); }
   state() {
-    const T = this.G.tube, r = this.G.audio.radio; if (T.cur) { let d = {}; try { d = T.p?.getVideoData?.() || {}; } catch { /* player not ready */ } const y = d.video_id || T.cur.id; return y ? { y, t: String(T.liveTitle || T.cur.t || '').slice(0, 120), by: String(T.liveAuthor || T.cur.by || '').slice(0, 80), s: +T.getPos().t.toFixed(1), p: T.state === 2 || T.state === 0 ? 0 : 1 } : null; }
+    const T = this.G.tube, r = this.G.audio.radio; if (T.cur?.file) return 0; if (T.cur) { let d = {}; try { d = T.p?.getVideoData?.() || {}; } catch { /* player not ready */ } const y = d.video_id || T.cur.id; return y ? { y, t: String(T.liveTitle || T.cur.t || '').slice(0, 120), by: String(T.liveAuthor || T.cur.by || '').slice(0, 80), s: +T.getPos().t.toFixed(1), p: T.state === 2 || T.state === 0 ? 0 : 1 } : null; }
     return r?.index >= 0 ? { r: r.index } : 0;
   }
   send(to) { const car = this.car; if (this.dj !== 'me' || !car) return; const v = this.state(); if (v === null) return; this.sentT = performance.now(); this.M.tell('mus', { car, tk: this.tk, v }, to); }

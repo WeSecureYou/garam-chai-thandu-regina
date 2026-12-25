@@ -1,6 +1,7 @@
 // CarPlay: the car's centre screen drawn on canvas (map + now-playing card), and the large HTML panel
 // opened from the driver's seat. Covers load cross-origin; a picture that would dirty the canvas is
 // never drawn, a made-up cover from the title takes its place.
+import { mySongs } from './mysongs.js';
 import './music.css';
 import { navScreen } from './cabins.js';
 import { searchYouTube, MUS_ICONS as IC } from './music.js';
@@ -94,7 +95,7 @@ export function drawCarPlay(G, g, x, y, W, H) {
   const py = pad + H * .045, sPic = Math.min(cardW * .62, ly - H * .055 - py), px = cardX + (cardW - sPic) / 2;
   drawCover(g, px, py, sPic, cur, title);
   g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#8fa2ba'; g.font = `600 ${Math.max(10, H * .042)}px ${F}`;
-  g.fillText(en ? 'NOW PLAYING' : 'હવે વાગે છે', cardX + 14, ly); g.textAlign = 'right'; g.fillText('YouTube', cardX + cardW - 14, ly); g.textAlign = 'left';
+  g.fillText(en ? 'NOW PLAYING' : 'હવે વાગે છે', cardX + 14, ly); g.textAlign = 'right'; g.fillText(cur?.file ? '' : 'YouTube', cardX + cardW - 14, ly); g.textAlign = 'left';
   g.fillStyle = '#fff'; g.font = `700 ${Math.max(14, H * .068)}px ${F}`; g.fillText(fit(g, title, cardW - 28), cardX + 14, ty);
   g.fillStyle = '#9fb2c8'; g.font = `500 ${Math.max(11, H * .05)}px ${F}`; g.fillText(fit(g, artist, cardW - 28), cardX + 14, ay2);
   g.restore();
@@ -130,7 +131,7 @@ export function drawCarPlay(G, g, x, y, W, H) {
 }
 
 // ---------- the large panel ----------
-const same = (a, b) => a && b && a.id === b.id && (a.list || '') === (b.list || '');
+const same = (a, b) => a && b && a.id === b.id && (a.list || '') === (b.list || '') && (a.file || '') === (b.file || '');
 export function createCarPlayPanel(G) {
   const T = G.tube, en = () => G.hud.lang() === 'en';
   const L = (gu, enS) => en() ? esc(enS) : esc(gu);
@@ -142,7 +143,7 @@ export function createCarPlayPanel(G) {
   function titleOf(t) { return en() ? (t.t || t.gu || '') : (t.gu || t.t || ''); }
   function row(t, main, extra = '') {
     const cur = same(T.cur, t);
-    return `<div class="cp-row${cur ? ' cur' : ''}"><button class="pic" data-cp="${main}" aria-label="Play"><span>${IC.note}</span>${picOf(t) ? `<img src="${esc(picOf(t)).replace(/"/g, '&quot;')}" alt="" loading="lazy" onerror="this.remove()">` : ''}</button><button class="tx" data-cp="${main}" style="text-align:left"><b>${esc(titleOf(t))}</b><em>${esc(t.by || 'YouTube')}${t.len ? ' · ' + fmtLen(t.len) : ''}</em></button>${extra}</div>`;
+    return `<div class="cp-row${cur ? ' cur' : ''}"><button class="pic" data-cp="${main}" aria-label="Play"><span>${IC.note}</span>${picOf(t) ? `<img src="${esc(picOf(t)).replace(/"/g, '&quot;')}" alt="" loading="lazy" onerror="this.remove()">` : ''}</button><button class="tx" data-cp="${main}" style="text-align:left"><b>${esc(titleOf(t))}</b><em>${esc(t.by || (t.file ? L('મારું ગીત', 'My song') : 'YouTube'))}${t.len ? ' · ' + fmtLen(t.len) : ''}</em></button>${extra}</div>`;
   }
   function searchBody() {
     if (st.state === 'load') return `<p class="cp-note">${L('YouTube પર શોધીએ છીએ…', 'Searching YouTube…')}</p>`;
@@ -164,8 +165,8 @@ export function createCarPlayPanel(G) {
     el.innerHTML = `<div class="cp-box" role="dialog" aria-label="CarPlay">
       <div class="cp-head"><b>CarPlay</b><span>${esc(keyName('KeyU'))} · ${L('બંધ કરવા ફરી દબાવો', 'press again to close')}</span><button class="cp-x" data-cp="close" aria-label="Close">✕</button></div>
       <div class="cp-grid"><div>
-        <div class="cp-slot" data-cp-slot>${cur ? '' : `<span>${L('હાલ કંઈ વાગતું નથી', 'Nothing is playing')}</span>`}</div>
-        ${cur ? `<div class="cp-now"><h3>${esc(T.liveTitle || titleOf(cur))}</h3><p>${esc(T.liveAuthor || cur.by || 'YouTube')} · YouTube</p></div>
+        <div class="cp-slot" data-cp-slot>${T.win && cur || cur?.file ? `<span>${L('ગાડીનાં સ્પીકરમાં વાગે છે', 'Playing through the car’s speakers')}</span>` : cur ? '' : `<span>${L('હાલ કંઈ વાગતું નથી', 'Nothing is playing')}</span>`}</div>
+        ${cur ? `<div class="cp-now"><h3>${esc(T.liveTitle || titleOf(cur))}</h3><p>${cur.file ? esc(cur.by || L('મારું ગીત', 'My song')) : esc(T.liveAuthor || cur.by || 'YouTube') + ' · YouTube'}</p></div>
         <input type="range" class="cp-seek" min="0" max="1000" step="1" value="${pc}" data-cp-seek aria-label="Seek">
         <div class="cp-times"><span data-cp-cur>${fmtLen(pos) || '0:00'}</span><span data-cp-dur>${fmtLen(dur || cur.len)}</span></div>` : `<p class="cp-note">${L('રેડિયો સ્ટેશન પસંદ કરો અથવા શોધમાંથી ગીત વગાડો.', 'Pick a radio station, or play a song from Search.')}</p>`}
         <div class="cp-ctl">
@@ -176,7 +177,7 @@ export function createCarPlayPanel(G) {
           <button data-cp="repeat" class="${T.repeat !== 'off' ? 'on' : ''}" aria-label="Repeat">${IC.repeat}<small>${T.repeat === 'one' ? '1' : T.repeat === 'all' ? L('બધું', 'All') : L('બંધ', 'Off')}</small></button>
         </div>
         ${cur ? `<div class="cp-vol"><span class="cp-vic">${IC.vol}</span><input type="range" min="0" max="1" step=".05" value="${G.set.radio ?? .8}" data-cp-vol aria-label="Volume"><b data-cp-volb>${Math.round((G.set.radio ?? .8) * 100)}</b></div>` : ''}
-        <div class="cp-chips">${inLib ? `<button disabled>${L('લાઈબ્રેરીમાં છે ✓', 'In library ✓')}</button>` : cur ? `<button data-cp="addcur">${L('લાઈબ્રેરીમાં ઉમેરો', 'Add to library')}</button>` : ''}<button data-cp="stop">${L('બંધ કરો', 'Stop')}</button></div>
+        <div class="cp-chips">${T.win ? `<button data-cp="winoff">${L('સાદા પ્લેયરમાં', 'Normal player')}</button>` : T.canLink ? `<button data-cp="win">${L('ગાડીનાં સ્પીકરમાં', 'Through the car’s speakers')}</button>` : ''}${cur?.file ? '' : inLib ? `<button disabled>${L('લાઈબ્રેરીમાં છે ✓', 'In library ✓')}</button>` : cur ? `<button data-cp="addcur">${L('લાઈબ્રેરીમાં ઉમેરો', 'Add to library')}</button>` : ''}<button data-cp="stop">${L('બંધ કરો', 'Stop')}</button></div>
         <div class="cp-sec">${L('કતાર', 'Queue')}${T.queue.length ? ' · ' + T.queue.length : ''}</div>
         ${T.queue.length ? T.queue.map((q, i) => row(q, `qplay:${i}`, `<button class="cp-sq" data-cp="qrm:${i}" aria-label="Remove">✕</button>`)).join('') + `<div class="cp-chips"><button data-cp="qclear">${L('કતાર ખાલી કરો', 'Clear queue')}</button></div>` : `<p class="cp-note">${L('કતાર ખાલી છે.', 'Queue is empty.')}</p>`}
       </div><div>
@@ -184,6 +185,7 @@ export function createCarPlayPanel(G) {
         <form class="cp-search" onsubmit="return false"><input id="cpq" type="search" autocomplete="off" enterkeyhint="search" placeholder="${L('ગીતો શોધો', 'Search songs')}" value="${esc(st.q).replace(/"/g, '&quot;')}" aria-label="Search"><button type="button" class="cp-go" data-cp="search">${L('શોધો', 'Search')}</button></form>
         ${searchBody()}
         <form class="cp-search" onsubmit="return false"><input id="cplink" type="url" inputmode="url" placeholder="${L('YouTube લિંક ચોંટાડો', 'Paste a YouTube link')}" aria-label="YouTube link"><button type="button" class="cp-go" data-cp="addlink">${L('ઉમેરો', 'Add')}</button></form>
+        ${mySongs().length ? `<div class="cp-sec">${L('મારાં ગીતો', 'My songs')}</div>` + mySongs().map((t, i) => row(t, `my:${i}`)).join('') : ''}
         <div class="cp-sec">${L('રમતનાં સ્ટેશન', 'Game stations')}</div>
         ${RADIO_STATIONS.map((q, n) => `<button class="cp-row" data-cp="stn:${n}"><span class="tx"><b>${esc(en() ? q.name : q.nameGu)}</b><em>${esc(q.tagline)}</em></span><span>${G.audio.radio?.index === n && !T.on ? '♪' : '▶'}</span></button>`).join('')}
       </div></div></div>`;
@@ -219,6 +221,9 @@ export function createCarPlayPanel(G) {
     if (k === 'nextres') { const t = st.results?.[+a[0]]; if (t) T.playNext(t); render(); return; }
     if (k === 'queueres') { const t = st.results?.[+a[0]]; if (t) T.enqueue(t); render(); return; }
     if (k === 'addres') { const t = st.results?.[+a[0]]; if (t) addLibrary(t); render(); return; }
+    if (k === 'win') return T.openWindow();
+    if (k === 'winoff') { T.closeWindow(); render(); return; }
+    if (k === 'my') { const M = mySongs(), t = M[+a[0]]; if (t) { G.audio.unlock(); T.play(t, { context: M, index: +a[0] }); } return; }
     if (k === 'addcur') { if (T.cur) addLibrary(T.cur); render(); return; }
     if (k === 'addlink') {
       const inp = el.querySelector('#cplink');
