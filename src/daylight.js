@@ -12,6 +12,9 @@ export function periodAt(hour) {
   return hour < 17 ? 'afternoon' : 'evening';
 }
 
+// How much of the low-sun and of the after-dark look the grade should put on; the sky writes it each frame.
+export const MOOD = { gold: { value: 0 } };
+
 export function smooth(a, b, x) {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);

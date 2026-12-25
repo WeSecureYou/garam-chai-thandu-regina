@@ -27,6 +27,13 @@ const prairie = (lean) => `
     skyBase = mix(vec3(dot(skyBase, vec3(.2126, .7152, .0722))), skyBase, 1. - .2 * sunUp);
     vec3 sky = mix(skyBase, afterglow, uDusk * .84 * (1. - .85 * uRain));
     sky += vec3(.55, .178, .036) * uGold * west * exp(-y * 3.) * (1. - uOvercast * .85);
+    // low sun: a warm band along the whole horizon under a deeper blue, and a soft glow in the air toward the sun
+    float low = uGold * (1. - uOvercast * .85) * (1. - uHaze);
+    if (low > .001) {
+      sky *= mix(vec3(1.), vec3(.66, .78, 1.02), low * smoothstep(.04, .42, y));
+      sky = mix(sky, mix(vec3(.74, .50, .40), vec3(1.18, .70, .30), west), low * .72 * exp(-y * 9.));
+      sky += vec3(.62, .34, .12) * low * pow(max(facing, 0.), 9.) * exp(-y * 1.6);
+    }
     // Wildfire smoke: murky amber sky with a glowing orange solar disc.
     if (uHaze > .01) {
       vec3 smokeSky = mix(vec3(.26, .16, .10), uHorizon * vec3(1.06, .92, .78), .45 + .55 * belt);

@@ -2,6 +2,7 @@
 // here they are one, which is what laptops with built-in graphics need.
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { MOOD } from './daylight.js';
 
 // Phones draw everything in one pass, so the same film look sits in their tone mapping.
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
@@ -13,11 +14,11 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
 export class Finish extends Pass {
   constructor(occ) {
     super(); this.occ = occ; this.needsSwap = false;
-    this.uniforms = { tDiffuse: { value: null }, tA: { value: null }, tD: { value: occ.capture.depthTexture }, uAO: { value: 0 }, uSunVis: { value: 0 }, toneMappingExposure: { value: 1 }, uT: { value: 0 }, uN: { value: 0 }, uDof: { value: 0 }, uFoc: { value: 4 }, uNear: { value: .12 }, uFar: { value: 6000 }, uPx: { value: new THREE.Vector2(1 / 1280, 1 / 720) } };
+    this.uniforms = { tDiffuse: { value: null }, tA: { value: null }, tD: { value: occ.capture.depthTexture }, uAO: { value: 0 }, uSunVis: { value: 0 }, toneMappingExposure: { value: 1 }, uT: { value: 0 }, uN: { value: 0 }, uDof: { value: 0 }, uFoc: { value: 4 }, uG: MOOD.gold, uNear: { value: .12 }, uFar: { value: 6000 }, uPx: { value: new THREE.Vector2(1 / 1280, 1 / 720) } };
     this.material = new THREE.RawShaderMaterial({
       uniforms: this.uniforms, depthTest: false, depthWrite: false, toneMapped: false,
       vertexShader: 'precision highp float;attribute vec3 position;attribute vec2 uv;varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-      fragmentShader: `precision highp float; varying vec2 v; uniform highp sampler2D tDiffuse,tD; uniform sampler2D tA; uniform float uT,uN,uDof,uFoc,uNear,uFar,uAO,uSunVis; uniform vec2 uPx;
+      fragmentShader: `precision highp float; varying vec2 v; uniform highp sampler2D tDiffuse,tD; uniform sampler2D tA; uniform float uG,uT,uN,uDof,uFoc,uNear,uFar,uAO,uSunVis; uniform vec2 uPx;
 #include <tonemapping_pars_fragment>
 #include <colorspace_pars_fragment>
 float linZ(vec2 u){float d=texture2D(tD,u).r;return uNear*uFar/(uFar-d*(uFar-uNear));}
@@ -47,6 +48,9 @@ void main(){
   c=mix(vec3(l),c,mix(1.02,1.04,uN)-clamp(grn*1.1+blu*.20,0.,.30)*(1.-uN));
   // cool in the shade, a touch warm where light falls: snow reads white, not blue
   c*=mix(mix(vec3(.985,1.0,1.02),vec3(.97,.99,1.035),uN),mix(vec3(1.022,1.002,.966),vec3(1.012,1.0,.985),uN),smoothstep(.1,.62,l));
+  // golden hour: gold where the sun falls, blue between, and a little more colour in both
+  c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,1.+.16*uG);
+  c*=mix(vec3(1.),mix(vec3(.972,.992,1.04),vec3(1.075,1.005,.90),smoothstep(.2,.68,l)),uG);
   c=clamp(c,0.,1.);
   c=mix(c,c*c*(3.-2.*c),mix(.34,.22,uN));
   c=c*(1.-.012)+vec3(.012)*(1.-.5*uN);
