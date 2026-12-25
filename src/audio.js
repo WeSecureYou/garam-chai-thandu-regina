@@ -1141,6 +1141,13 @@ export class GameAudio {
 
   /* ---------------------------------------------------------------- lifecycle */
 
+  // Asking the machine for a sound output takes 50 ms or more, felt as a stop if it is left for the press of Play: a
+  // laptop asks while the game opens. It stays silent until unlock() resumes it from a real click or key.
+  early() {
+    const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC || this.ctx || this._early) return;
+    try { this._early = new AC({ latencyHint: .035 }); this._early.suspend().catch(() => {}); } catch { this._early = null; }
+  }
+
   async unlock() {
     try {
       if (!this.ctx) {
@@ -1148,7 +1155,7 @@ export class GameAudio {
         const AC = g.AudioContext || g.webkitAudioContext;
         if (!AC) { this._failed = true; return false; }
         // a slightly longer run-up than the shortest the browser offers: a busy moment in the game is not heard as a click
-        const ctx = new AC({ latencyHint: .035 });
+        const ctx = this._early || new AC({ latencyHint: .035 }); this._early = null;
         try {
           this.master = buildMaster(ctx, this.masterLevel);
           this.master.out.connect(ctx.destination);
