@@ -69,21 +69,23 @@ function bankMaterial() {
     scanUniforms(sh);
     sh.vertexShader = 'varying vec3 vBw,vBn;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBw=(modelMatrix*vec4(position,1.)).xyz; vBn=normal;');
     sh.fragmentShader = 'varying vec3 vBw,vBn;\n' + SCAN_GLSL + `
-      float bh(vec2 p){vec3 a=fract(p.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
-      float bv(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(bh(i),bh(i+vec2(1,0)),f.x),mix(bh(i+vec2(0,1)),bh(i+1.),f.x),f.y);}\n` + sh.fragmentShader
+      float bh(vec3 a){a=fract(a*.1031);a+=dot(a,a.zyx+31.32);return fract((a.x+a.y)*a.z);}
+      float bv(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(bh(i),bh(i+vec3(1,0,0)),f.x),mix(bh(i+vec3(0,1,0)),bh(i+vec3(1,1,0)),f.x),f.y),mix(mix(bh(i+vec3(0,0,1)),bh(i+vec3(1,0,1)),f.x),mix(bh(i+vec3(0,1,1)),bh(i+1.),f.x),f.y),f.z);}\n` + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-        vec2 bp=vBw.xz+vBw.y*vec2(1.9,1.4); float bd=distance(vBw.xz,cameraPosition.xz), bnear=1.-smoothstep(18.,50.,bd);
+        vec2 bp=vBw.xz+vBw.y*vec2(.7,-.6); vec3 q=vBw; float bd=distance(vBw.xz,cameraPosition.xz), bnear=1.-smoothstep(18.,50.,bd);
         float dirt=clamp((.80-dot(vColor.rgb,vec3(.333)))*1.6,0.,1.);
-        diffuseColor.rgb*=mix(vec3(1.),clamp(scD(bp/1.3,1),vec3(.6),vec3(1.3)),.8*bnear)*(.86+.28*bv(bp*7.));
-        float grit=smoothstep(.62,.80,bv(bp*23.)*.6+bv(bp*9.+4.)*.4);
-        diffuseColor.rgb*=1.-grit*(.18+.62*dirt)*bnear;
-        diffuseColor.rgb*=mix(1.,.72+.56*bv(bp*2.3),dirt);`)
+        diffuseColor.rgb*=mix(vec3(1.),clamp(scD(bp/1.3,1),vec3(.6),vec3(1.3)),.8*bnear)*(.84+.32*bv(q*8.));
+        float grit=smoothstep(.66,.82,bv(q*27.)*.6+bv(q*11.+4.)*.4);
+        diffuseColor.rgb*=1.-grit*(.16+.50*dirt)*bnear;
+        diffuseColor.rgb*=mix(1.,.78+.44*bv(q*2.3),dirt);
+        // white clods and crust caught on the dirty face
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.71,.73),smoothstep(.52,.74,bv(q*6.5+9.)*.6+bv(q*17.)*.4)*.55);`)
       .replace('#include <normal_fragment_maps>', `{
-        vec2 cr=scN(bp/1.1,1)*1.1+(vec2(bv(bp*6.),bv(bp*6.+9.))-.5)*1.3;
+        vec2 cr=scN(bp/1.1,1)*1.0+(vec2(bv(vBw*9.),bv(vBw*9.+9.))-.5)*1.7;
         normal=normalize(normal+(viewMatrix*vec4(cr.x,0.,-cr.y,0.)).xyz*bnear);
       }`);
   };
-  m.customProgramCacheKey = () => 'bank_v1';
+  m.customProgramCacheKey = () => 'bank_v2';
   return m;
 }
 // ---------- ground
@@ -912,21 +914,21 @@ vec2 pudRip(vec2 p,float t,float hi){
             float bare=smoothstep(.505,.565,wear-.05*(1.-smoothstep(.1,.6,abs(wd-1.15))))*path*(1.-fresh);
             float thin=smoothstep(.43,.54,wear)*path*(1.-fresh)*(1.-bare);
             // concrete, damp at the melt edge, crusted with salt
-            vec3 con=asp*.80*(.86+.28*g2);
+            vec3 con=asp*vec3(1.12,1.0,.84)*(.92+.30*g2);
             float wetEdge=bare*(1.-smoothstep(.505,.63,wear));
-            con*=1.-wetEdge*.34;
+            con*=1.-wetEdge*.26;
             float stain=smoothstep(.56,.70,n3.g*.62+g1*.38)+(1.-smoothstep(.0,.025,abs(n3.g*.7+g2*.3-.47)))*.8;
             con=mix(con,vec3(.47,.455,.42),clamp(stain,0.,1.)*.55*near);
-            float sj=abs(fract(s/1.6)-.5), slabJ=max(bnd(sj*1.6,0.,.016),w>0.?bnd(wd,1.18,.012):0.)*(1.-gFar);
+            float sj=abs(fract(s/1.6)-.5), slabJ=max(bnd(sj*1.6,0.,.024),w>0.?bnd(wd,1.18,.020):0.)*(1.-gFar);
             float crk=hi>.25?crackLine((n2.b-.53)*3.+(g2-.5)*.10,.012)*smoothstep(.5,.66,n1.r)*near:0.;
-            con*=1.-max(slabJ*.55,crk*.65);
+            con*=1.-max(slabJ*.70,crk*.65);
             // trampled snow
             vec3 pk=mix(vec3(.43,.43,.43),vec3(.66,.665,.675),smoothstep(.3,.7,n2.b*.6+g1*.4));
             pk=mix(pk,vec3(.31,.27,.22),smoothstep(.52,.72,n2.g*.55+n3.r*.45)*.55*(1.-fresh));
-            pk*=.84+.32*g2;
+            pk*=(.84+.32*g2)*vec3(1.04,1.0,.94);
             pk=mix(pk,con,thin*(.35+.45*smoothstep(.42,.60,g2))*near);
             pk=mix(pk,snowCol,fresh);
-            pk*=1.-slabJ*.14;
+            pk*=1.-slabJ*.24;
             vec3 walk=mix(pk,con,bare);
             vec3 deep=snowCol*(.95+.10*g2);
             deep=mix(deep,vec3(.45,.42,.37),smoothstep(.55,.75,g1)*(1.-smoothstep(.0,.5,abs(wd-2.15)))*.5);
@@ -954,6 +956,7 @@ vec2 pudRip(vec2 p,float t,float hi){
                 wn-=normalize(bt.x*tS+bt.y*across+vec2(1e-5))*wallF*.85;
               }
             }
+            col*=.86+.28*smoothstep(.3,.7,n2.r*.7+n3.r*.3);
             c=mix(c,col,sm);
             gR=mix(gR,mix(mix(.82,.62,thin+path*.2),mix(.80,.42,wetEdge),bare),sm);
             gN=mix(gN,wn,sm);
@@ -990,6 +993,7 @@ vec2 pudRip(vec2 p,float t,float hi){
             road=mix(road,slushCol,slush);
             road=mix(road,vec3(.66,.655,.63),gPaint*.55*(1.-slush));
             float keep=smoothstep(faceEnd-.02,faceEnd+.02,k);
+            road*=.84+.32*smoothstep(.3,.7,n2.r*.7+n3.b*.3);
             c=mix(c,road,sm*keep);
             vec2 sn=vec2(g1-texture2D(tN,vW*1.7+vec2(.41+.02,.41)).r, g1-texture2D(tN,vW*1.7+vec2(.41,.41+.02)).r);
             gR=mix(gR,mix(mix(.84,.56,track),.80,max(salt,slush)),sm*keep);
@@ -1072,6 +1076,7 @@ vec2 pudRip(vec2 p,float t,float hi){
           vec3 pk=mix(vec3(.45,.45,.45),vec3(.74,.745,.755),smoothstep(.34,.68,n2.b*.55+g1*.45))*(.86+.28*g2);
           pk=mix(pk,vec3(.30,.26,.21),smoothstep(.54,.74,n2.g*.55+n3.r*.45)*.55*(1.-fresh));
           float bare=smoothstep(.555,.62,wear)*(1.-fresh);
+          pk*=vec3(1.035,1.0,.95);
           vec3 under=(l==2.||l==6.?vec3(.075,.075,.078):vec3(.19,.182,.167))*(.8+.4*g2);
           under=mix(under,vec3(.40,.39,.36),smoothstep(.56,.72,n3.g*.6+g1*.4)*.5);
           // tyre tracks wandering across lots
@@ -1081,6 +1086,7 @@ vec2 pudRip(vec2 p,float t,float hi){
           pk*=1.-tyre*(.20+.16*step(.5,fract(tq.y*5.5+tm*3.))*near);
           vec3 city=mix(pk,under,max(bare,tyre*smoothstep(.50,.60,wear)*.8));
           city=mix(city,deep,max(fresh,smoothstep(.50,.34,wear)*.75));
+          city*=.83+.34*smoothstep(.3,.7,n2.r*.7+n3.b*.3);
           vec3 col=mix(deep,city,town);
           vec2 nn=vec2(g1-texture2D(tN,vW*1.9+vec2(.13+.02,.13)).g, g1-texture2D(tN,vW*1.9+vec2(.13,.13+.02)).g)*near;
           vec2 wn=snN*.8+nn*mix(3.5,5.5,town)+dN*mix(7.,1.5,town)+ripN*(1.-town);
@@ -1453,8 +1459,8 @@ const PAL = [['#b3202a', '#fff'], ['#14532d', '#fff8e1'], ['#0f3d73', '#fff'], [
 const CTX = { L, lin, SNOW, WHITE, DARK, STONE, dome, pip, hash }, named = (g, b) => { const o = obb(b.p); if (!o) return false; const n = [g.p.length, g.n.length, g.c.length, g.t.length, g.i.length]; try { return buildLandmark(g, b, o, CTX); } catch (e) { console.warn('landmark', b.name, e); g.p.length = n[0]; g.n.length = n[1]; g.c.length = n[2]; g.t.length = n[3]; g.i.length = n[4]; return false; } };
 // A ploughed curb is dirtier on the road side. Each slice is keyed to its
 // distance along the street, so banks meet even across streamed tile edges.
-const BANK_OFFSETS = [-.62, -.50, -.36, -.20, -.04, .14, .32, .50, .72], BANK_HEIGHTS = [0, .52, .80, .92, 1, .80, .60, .34, 0];
-const BANK_COLORS = [lin('#544a3e'), lin('#6e6457'), lin('#8b8378'), lin('#b4aea5'), lin('#d9d8d5'), lin('#eceef0'), lin('#f0f2f4'), lin('#e8eaec'), lin('#dcdfe2')];
+const BANK_OFFSETS = [-.74, -.58, -.40, -.22, -.04, .14, .32, .50, .72], BANK_HEIGHTS = [0, .30, .72, .80, 1, .84, .60, .34, 0];
+const BANK_COLORS = [lin('#6f675d'), lin('#8a847b'), lin('#aba69e'), lin('#c9c6c0'), lin('#e2e1de'), lin('#eceef0'), lin('#f0f2f4'), lin('#e8eaec'), lin('#dcdfe2')];
 // At a tight bend the inside edge can double back. Taper both ends of the gap.
 function curbFolds(a, b, width) {
   const x = b.x - a.x, z = b.z - a.z;
@@ -1480,7 +1486,7 @@ function snowbank(g, e, s, side, A, B, zones) {
 
   // value noise along the street, the same on both sides of a tile edge
   const vn = (t, k) => { const i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f); return hash(seed, i, k) * (1 - u) + hash(seed, i + 1, k) * u; };
-  const N = BANK_OFFSETS.length, rows = LITE ? 6 : 8, first = g.p.length / 3, P = [];
+  const N = BANK_OFFSETS.length, rows = LITE ? 5 : 8, first = g.p.length / 3, P = [];
   for (let r = 0; r <= rows; r++) {
     const f = r / rows, t = s + 4 * f, h = h0 + (h1 - h0) * f;
     let dx = A.dx + (B.dx - A.dx) * f, dz = A.dz + (B.dz - A.dz) * f; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
@@ -1491,7 +1497,7 @@ function snowbank(g, e, s, side, A, B, zones) {
       const inner = i && i < N - 1;
       const off = curb + (BANK_OFFSETS[i] + (inner ? (vn(t * .9 + i * 7.3, 5) - .5) * .06 : (vn(t * 1.1 + i * 3.1, 6) - .5) * .1)) * width;
       // ploughed snow lands in clods: coarse lumps with broken crust on top
-      const clod = inner && h ? Math.max(0, vn(t * 1.6 + i * 3.7, 9) - .45) * .34 + (vn(t * 2.7 + i * 11.3, 10) - .5) * .13 : 0;
+      const clod = inner && h ? Math.max(0, vn(t * 1.6 + i * 3.7, 9) - .45) * .34 + (vn(t * 2.7 + i * 11.3, 10) - .5) * .17 : 0;
       const y = h ? h * BANK_HEIGHTS[i] * swell * 1.15 - .05 + clod + (inner ? (vn(t * 1.3 + i * 2.1, 7) - .5) * .09 : 0) : -.07;
       row.push([x + nx * off, y, z + nz * off]);
     }
