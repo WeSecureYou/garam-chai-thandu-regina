@@ -1634,10 +1634,17 @@ body.touch #phone .walls { inset: 0; border-radius: 0; }
 
 /* ---------- Reduced motion */
 @media (prefers-reduced-motion: reduce) {
-  #phone, #phone .scr, #phone .scr.open-app, #phone .scr.back-home,
-  #phone .ap, #phone .ap i.med, #phone .lt, #phone .gr-card, #phone .dd-card,
-  #phone .bk-acct, #phone .bk-pick, #phone .bk-qacts button, #phone .ub-tier,
-  #phone .lt-car-img img,     animation: none !important;
-    transition: none !important;
-  }
+  #phone, #phone * { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Type: squared, narrow, heavy. Labels shout like a pause menu, messages stay easy to read */
+#phone .app :is(h3, h4, .cta), #phone .nav .bar, #phone .lt-k, #phone :is(.sg-acts button, .sg-chip, .sg-car h2, .sg-buy > b), #phone .a-set .rw .tx, #phone .a-me .rw .tx { text-transform: uppercase; letter-spacing: .025em; }
+#phone .app h3 { font-weight: 900; }
+#phone .app h4 { font-weight: 700; letter-spacing: .06em; }
+#phone .a-set .rw .tx { font-weight: 750; font-size: 16.5px; }
+#phone .a-set .rw .tx em { text-transform: none; letter-spacing: 0; }
+#phone .a-set input { text-transform: none; }
+#phone .a-set .rw.vol { display: grid; gap: 10px; }
+#phone .a-set input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; max-width: none; height: 26px; margin: 0; background: none; }
+#phone .a-set input[type=range]::-webkit-slider-runnable-track { height: 12px; border-radius: 4px; background: linear-gradient(90deg, #ff5a26 var(--v, 50%), #d9dee6 0); }
+#phone .a-set input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 26px; margin-top: -7px; border-radius: 5px; background: #16181c; box-shadow: 0 2px 8px rgba(10, 14, 20, .35); }
