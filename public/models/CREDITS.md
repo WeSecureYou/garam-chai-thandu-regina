@@ -61,3 +61,7 @@ All fonts are licensed under the SIL Open Font License 1.1 (OFL), fetched from G
 ## Trees
 
 - public/models/trees/ (elm, ash, aspen, spruce and bark picture) is our own work, grown by tools/blender/trees.py. Summer ash leaves reuse public/scan/ash.webp (credited in public/scan/SOURCES.txt).
+
+## Buildings
+
+- Facade kit (`kit/facade.glb`): our own, built by `tools/blender/facade_kit.py`.

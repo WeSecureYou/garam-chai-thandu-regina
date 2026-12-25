@@ -11,7 +11,8 @@ import { Lod } from './blocklod.js';
 import { Feed } from './feed.js';
 import helperUrl from './blockwork.js?worker&url';
 import { SCAN_GLSL, scanUniforms } from './scans.js';
-import { addIcicleRow, addWindowRelief, addFireEscape, addDownpipe, addRoofClutter, addHouseDetails, addEntranceRecess, addWallDetails, addSkylinePlant, addOfficeFrame } from './facade.js';
+import { addIcicleRow, addWindowRelief, addFireEscape, addDownpipe, addRoofClutter, addHouseDetails, addEntranceRecess, addWallDetails, addSkylinePlant, addOfficeFrame, inKit } from './facade.js';
+import { facadeKit } from './facadekit.js';
 export const TILE = 250;
 export const hash = (x, z, k = 0) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
 const undelta = a => { const n = a.length / 2, o = new Float32Array(a.length); let x = 0, z = 0; for (let i = 0; i < n; i++) { x += a[i * 2]; z += a[i * 2 + 1]; o[i * 2] = x / 10; o[i * 2 + 1] = z / 10; } return o; };
@@ -1168,7 +1169,7 @@ function block(g, b, r, r2, name, meta) {
   const p = b.p, n = p.length / 2, k = b.k; const mc = /McCallum Hill Centre - Tower/.test(name), ley = k === 2 ? (r2 > .72 ? L.arch : L.brick) : k === 3 ? (r < .5 ? L.apt : r < .62 ? L.ribbon : L.brick) : k === 4 ? (mc || r < .2 ? L.bluglass : r < .45 ? L.curtain : r < .62 ? L.glass : r < .85 ? L.ribbon : L.apt) : k === 5 ? L.metal : L.stone, col = k === 2 ? BC[Math.floor(r * BC.length)] : k === 3 ? (ley === L.apt ? HC[Math.floor(r2 * HC.length)] : BC[Math.floor(r2 * BC.length)]) : k === 5 ? lin(['#c8d0d4', '#9fb3c4', '#d8cdb8', '#a8b8a6'][Math.floor(r * 4)]) : k === 6 ? STONE : mc ? lin('#9fc4d4') : WHITE;
   const fh = k === 4 ? 3.5 : k === 6 ? 4.2 : k === 5 ? 4 : 3.4, cw = k === 4 ? 3.2 : k === 6 ? 3.8 : k === 5 ? 6 : 3.6, sh = k === 2 || (k === 4 && b.h > 14) ? Math.min(3.6, b.h - .7) : 0, ov = Math.floor(r2 * 13), H = b.h, par = Math.min(.6, H * .08);
   let fireDone = false, adDone = false;
-  for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = [p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1]]; const le = Math.hypot(a[2] - a[0], a[3] - a[1]), front = i === b.f || k === 4;
+  for (let i = 0; i < (inKit(b) ? 0 : n); i++) { const j = (i + 1) % n, a = [p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1]]; const le = Math.hypot(a[2] - a[0], a[3] - a[1]), front = i === b.f || k === 4;
     const nx = le > 0.01 ? (a[3] - a[1]) / le : 0, nz = le > 0.01 ? -(a[2] - a[0]) / le : 0;
     if (sh && front && le > 3) { g.wall(...a, 0, sh, WHITE, L.shop, 3.6, 3.6, i, ov, 1); if (H - sh > 2.4) g.wall(...a, sh, H, col, ley, cw, fh, i * 3, ov); else g.wall(...a, sh, H, col, L.plain, cw, fh); g.box((a[0] + a[2]) / 2 + nx * .14, (a[1] + a[3]) / 2 + nz * .14, le, .34, sh, sh + .26, Math.atan2(nx, nz), DARK, L.plain, SNOW, L.snow); }
     else if (k === 2 && H < 6 && front && le > 5) { g.wall(...a, 0, H, col, L.brick, cw, 40, 0, 0, .05); g.wall(a[0] + (a[2] - a[0]) * .06 + nx * .06, a[1] + (a[3] - a[1]) * .06 + nz * .06, a[2] - (a[2] - a[0]) * .06 + nx * .06, a[3] - (a[3] - a[1]) * .06 + nz * .06, 0, Math.min(3.1, H - .9), WHITE, L.shop, 3.4, 3.3, i, ov, 1); }
@@ -1373,6 +1374,7 @@ export class City {
     if (bk.i.length) this.bank(yield* bk.geoSteps(), G);
     yield; if (g.i.length) this.lod.add(yield* g.geoSteps(), this.mat, G, g.i.length > 150000 ? 125 : 0);
     if (d.s.length) { yield; G.add(this.signs(d.s)); }
+    const kit = facadeKit(d.b, this.mat); if (kit) G.add(kit);
     this.tileMeta.set(k, meta);
     return G;
   }
@@ -1400,6 +1402,7 @@ export class City {
     const seen = new Set(), feed = []; G.traverse(o => { if (o.geometry) for (const a of [...Object.values(o.geometry.attributes), o.geometry.index]) if (a && !seen.has(a)) { seen.add(a); feed.push(a); } });
     let n = 0; for (const a of feed) { if (n && n + a.array.byteLength > 1.6e6) { yield 'chip'; n = 0; } n += a.array.byteLength; Feed.add(a); } do yield 'chip'; while (Feed.busy && !this.rush);
     const s = this.T.get(m.k)?.s; if (s?.length) { G.add(this.signs(s)); yield; }
+    const kit = facadeKit(this.T.get(m.k)?.b, this.mat); if (kit) { G.add(kit); yield; }
     this.tileMeta.set(m.k, m.meta); return G;
   }
   signs(list) { // one canvas atlas per tile

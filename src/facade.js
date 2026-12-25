@@ -3,7 +3,7 @@
 // and registers deterministic steam/smoke plume + festive string-light anchors for clutter.js.
 import { L } from './citytex.js';
 
-const lin = h => {
+export const lin = h => {
   // Fast hex -> linear RGB without allocating THREE.Color inside hot loops
   const n = parseInt(h.slice(1), 16);
   const s = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
@@ -29,6 +29,10 @@ const LOUVER = lin('#2e3338');
 const CONDUIT = lin('#6d7379');
 const SOFFIT = lin('#383c42');
 const GARAGE_DARK = lin('#2a2e33');
+
+// Low commercial buildings on the finished block are built by facadekit.js from Blender modules: here they keep only
+// their roof. One block first (studio/PLAN.md phase 3); widen this circle to spread the kit.
+export const inKit = b => b.k >= 2 && b.k !== 6 && b.h < 9 && Math.hypot(b.x + 705, b.z - 285) < 75;
 
 // Helper: hang a crisp row of low-poly icicles (2-triangle tapered shards) along segment p0 -> p1 at height y
 export function addIcicleRow(g, x0, z0, x1, z1, y, nx, nz, seed, maxLen = .46, spacing = .85) {
