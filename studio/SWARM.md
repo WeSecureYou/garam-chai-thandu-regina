@@ -94,7 +94,8 @@ Usage at start: week 88 (resets 27 Dec 05:00). Stop Claude jobs at 94, keep the 
 | Job | Who | Branch |
 |---|---|---|
 | movement, jump, sprint, car entry | Claude thread | t3/day-move |
-| road and wet road | Claude thread | t3/day-road |
-| Cornwall Centre inside | Gemini, then signs, then walls + windows + roofs | delegate worktree |
-| sounds, exhaust | OpenCode, then more people | delegate worktree |
+| road and wet road | GPT (gpt-6.3-astra, low) | t3/day-road |
+| Cornwall Centre inside | Gemini; next for Gemini: signs with real logos, then walls + windows + roofs | t3/day-mall |
+| sounds, exhaust | OpenCode; then more people | t3/day-sound |
 | full load before play | orchestrator, last | |
+- 11:45 all four started. Deadlines: road 12:50, mall 13:05, sound 13:05, movement 13:05 (thread mcp:22064f97-7a8f-447f-876e-7a096df9f959). Then per job: look at pictures, merge, two drives, next job. Mac on battery (80%).
