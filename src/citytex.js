@@ -459,10 +459,10 @@ export function facadeMaterial(aniso, U) {
         bool tower=lay==4.||lay==11.||lay==12.;
         vec3 wnG=normalize(vWn); float alongG=dot(vWp.xz,vec2(wnG.z,-wnG.x));
         vec2 wCel=abs(vNy)<.5?floor(vec2(alongG*.44,vWp.y*.31)):floor(vT.xy);
-        if(tower){ float gl=dot(tC.rgb,vec3(.3,.59,.11)); float paneVar=.91+.18*h21(wCel+vec2(5.1,11.7)); tC.rgb=mix(vec3(gl),tC.rgb,.45)*mix(1.,.42,step(gAux.g,.12))*mix(1.,paneVar,step(.5,gAux.r)); }
+        if(tower){ float gl=dot(tC.rgb,vec3(.3,.59,.11)); float paneVar=1.+(h21(wCel+vec2(5.1,11.7))-.5)*.14*(1.-smoothstep(100.,150.,distance(vWp,cameraPosition))); tC.rgb=mix(vec3(gl),tC.rgb,.45)*mix(1.,.42,step(gAux.g,.12))*mix(1.,paneVar,step(.5,gAux.r)); }
         if((gAux.r>.5||tower&&gAux.g<.12)&&abs(vNy)<.5){ // each pane tilted a hair so reflections break up across the facade
           vec3 n0=wnG, I0=normalize(vWp-cameraPosition); vec2 pc=floor(vT.xy*(lay==12.?vec2(2.,1.):lay==13.?vec2(3.,1.):vec2(1.)))+wCel*.37;
-          vec3 pn=normalize(n0+vec3(h21(pc+3.1)-.5,(h21(pc+8.7)-.5)*.7,h21(pc+5.3)-.5)*.048+vec3(0.,sin(vT.x*6.283+pc.x*1.3)*.007,0.));
+          vec3 pn=normalize(n0+vec3(h21(pc+3.1)-.5,(h21(pc+8.7)-.5)*.7,h21(pc+5.3)-.5)*(lay==2.?.048:.012*(1.-smoothstep(90.,150.,distance(vWp,cameraPosition))))+vec3(0.,sin(vT.x*6.283+pc.x*1.3)*(lay==2.?.007:.002),0.));
           vec3 R0=reflect(I0,pn); float rn=max(dot(R0,n0),.06), t0=24./rn, hy=vWp.y+R0.y*t0; vec2 hp0=vWp.xz+R0.xz*t0; float u0=dot(hp0,vec2(n0.z,-n0.x));
           float id0=floor(u0/19.+n0.x*3.), k0=h21(vec2(id0,floor(n0.z*7.)+2.)), H0=8.+30.*k0*k0+3.*h21(vec2(id0,9.));
           float px0=fwidth(hy)+.02; gSky=smoothstep(H0-px0,H0+px0,hy); gSky=max(gSky,smoothstep(260.,420.,t0));
@@ -814,7 +814,7 @@ export function facadeMaterial(aniso, U) {
               if(lay!=16. && d1<.42){ float e=min(wq.x,1.-wq.x)+.03*sin(wq.y*5.+d2*6.); float cur=1.-smoothstep(mix(.14,.40,d2)-.02,mix(.14,.40,d2),e);
                 vec3 cc=d2<.25?vec3(.55,.20,.17):d2<.5?vec3(.72,.66,.52):d2<.75?vec3(.24,.38,.36):vec3(.62,.62,.66);
                 rc=mix(rc,cc*(.66+.34*sin(e*75.+sin(wq.y*4.))),cur); dress=cur; blindTrans=.38; }
-              else if(lay!=16. && d1<.74){ float dn=step(1.-mix(.22,.82,d2),wq.y); float sl=.56+.44*smoothstep(.12,.48,abs(fract(wq.y*16.)-.5)*2.);
+              else if(lay!=16. && d1<.52){ float dn=step(1.-mix(.22,.82,d2),wq.y); float sl=.56+.44*smoothstep(.12,.48,abs(fract(wq.y*16.)-.5)*2.);
                 rc=mix(rc,(d2<.5?vec3(.74,.71,.63):vec3(.56,.60,.64))*sl,dn); dress=dn; blindTrans=.30+.22*d2; }
               if(fract(d1*13.7)>.68){ float px=.22+.56*fract(d2*9.1); vec2 lf=(wq-vec2(px,.24))*vec2(1.,.8);
                 float leaf=1.-smoothstep(.10,.13,length(lf)+.04*sin(atan(lf.y,lf.x)*7.+d2*9.)), pot=step(abs(wq.x-px),.07)*step(wq.y,.15);
@@ -825,7 +825,7 @@ export function facadeMaterial(aniso, U) {
             float blind=0.;
             if(!shop && office){
               float b1=h21(baySeed*3.7+1.3), b2=h21(baySeed*5.9+2.7);
-              if(b1>.26 && b1<.62){
+              if(b1>.26 && b1<.31){
                 // Venetian horizontal blinds at varied drop heights with crisp slat lines
                 float dropY=mix(.22,.88,b2);
                 if(q.y>dropY){
@@ -833,14 +833,14 @@ export function facadeMaterial(aniso, U) {
                   vec3 bCol=mix(vec3(.68,.67,.63),vec3(.42,.45,.48),step(.6,b2));
                   rc=mix(rc,bCol*slat,.86); blind=.86; blindTrans=.26+.20*b2;
                 }
-              } else if(b1>=.62 && b1<.84){
+              } else if(b1>=.62 && b1<.66){
                 // Smooth translucent roller shade (glows softly when room behind is lit)
                 float dropY=mix(.28,.85,b2);
                 if(q.y>dropY){
                   vec3 rCol=mix(vec3(.76,.74,.69),vec3(.54,.58,.62),step(.5,b2));
                   rc=mix(rc,rCol*(.90+.10*q.y),.82); blind=.82; blindTrans=.52;
                 }
-              } else if(b1>=.84){
+              } else if(b1>=.97){
                 // Vertical office blinds pulled partially across
                 float sideCut=mix(.28,.75,b2);
                 if(q.x<sideCut){
@@ -848,7 +848,7 @@ export function facadeMaterial(aniso, U) {
                   rc=mix(rc,vec3(.64,.65,.64)*vSlat,.82); blind=.82; blindTrans=.24;
                 }
               }
-            } else if(!shop && !office && id2>.42 && q.y>mix(.44,.76,id)){
+            } else if(!shop && !office && id2>.93 && q.y>mix(.5,.76,id)){
               blind=.46; rc=mix(rc,vec3(.66,.64,.59)*(.68+.32*sin(q.y*96.)),blind); blindTrans=.32;
             }
 
@@ -903,21 +903,30 @@ export function facadeMaterial(aniso, U) {
             vec2 off=vec2(dot(vd,tg)*flip,vd.y)/nz*vec2(.07,.078);
             float detail=1.-smoothstep(.22,.6,max(fw.x,fw.y));
             float fres=pow(1.-clamp(-dot(vd,wn),0.,1.),2.2);
-            float cloud=smoothstep(.35,.75,cn2(vec2(alongG*.045+vWp.y*.022+wn.x*7.,vWp.y*.07-alongG*.012+wn.z*9.)));
-            vec3 sky=mix(mix(vec3(.24,.36,.60),vec3(.62,.72,.86),fres),vec3(.92,.93,.95),cloud)*(1.-.4*uCloud);
+            // past 150 m every pane is the average pane, so nothing speckles or shimmers
+            float vary=detail*(1.-smoothstep(110.,160.,ds));
+            // one sky for the whole facade: bright along the horizon, deeper blue above, city below, long flat clouds; panes only nudge it
+            vec2 tilt=(vec2(h21(cel*vec2(2.,1.)+wCel*.37+3.1),h21(cel+wCel*.37+8.7))-.5)*.022*vary;
+            vec3 R=reflect(vd,wn); float up=R.y+tilt.y, az=dot(R,tg)+tilt.x+alongG*.0025;
+            vec3 env=mix(vec3(.66,.74,.84),vec3(.17,.29,.52),smoothstep(.02,.55,up));
+            env=mix(env,vec3(.80,.83,.87),smoothstep(.45,.8,cn2(vec2(az*2.2+wn.x*5.,up*11.+wn.z*3.)))*(1.-smoothstep(.3,.6,up))*.7);
+            env=mix(vec3(.13,.14,.16)+.10*cn2(vec2(az*14.,up*9.))*vary,env,smoothstep(-.12,.03,up));
+            vec3 mirror=env*(.06+.34*fres*fres+.08*fres)*(1.-.4*uCloud)*day;
             if(lay==4.||lay==11.||lay==12.||lay==13.){
               float n=lay==13.?3.:2.; vec2 pid=vec2(floor(vT.x*n),cel.y)+wCel*.37;
-              float h=h21(pid+1.7), h2=h21(pid*1.9+4.3), h3=h21(vec2(cel.y,floor(vT.x*.34))+wCel.y*.13);
+              float h=h21(pid+1.7), h2=h21(pid*1.9+4.3);
               vec2 yr=lay==13.?vec2(.11,.59):lay==11.?vec2(.04,.69):lay==12.?vec2(.04,.78):vec2(.02,.80);
               float W=smoothstep(yr.x-fw.y,yr.x+fw.y,q.y)*(1.-smoothstep(yr.y-fw.y,yr.y+fw.y,q.y));
-              float v=(.62+.8*h2)*(.86+.28*h3); diffuseColor.rgb*=mix(1.,v,W*detail);
-              float drop=yr.y-(yr.y-yr.x)*(.2+.8*h21(pid+9.1));
-              float bl=step(h,.3)*smoothstep(drop-fw.y,drop+fw.y,q.y)*W*detail;
-              diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.46,.44,.39),vec3(.25,.29,.33),step(.5,h2)),bl*(.35+.45*farK));
-              float lamp=step(.88,h)*smoothstep(yr.y-.17,yr.y-.11,q.y)*W*detail;
-              gRef+=sky*W*(.07+.34*fres+.16*cloud)*(.35+1.3*h2)*(1.-bl*.8)*day*farK+vec3(.62,.50,.30)*lamp*.42*day;
-              // a slim shadow under each floor slab, so the floors stand out from the glass
-              diffuseColor.rgb*=1.-.42*smoothstep(yr.y-.09,yr.y,q.y)*W;
+              float G=W*clamp(gAux.r*1.3,0.,1.);
+              // an unlit room behind: dark, with the mullions of the picture left alone
+              diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.028,.038,.052)*(1.+(h2-.5)*.6*vary),G*mix(.3,.85,farK)*day);
+              float drop=yr.y-(yr.y-yr.x)*(.3+.3*h21(pid+9.1));
+              float bl=step(h,.11)*smoothstep(drop-fw.y,drop+fw.y,q.y)*G*vary;
+              diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.20,.19),bl*farK);
+              gRef=mix(gRef,mirror*(1.-.5*bl),G);
+              gRef+=vec3(.62,.50,.30)*step(.93,h)*smoothstep(yr.y-.17,yr.y-.11,q.y)*G*vary*.3*day;
+              diffuseColor.rgb*=1.-.45*smoothstep(yr.y-.1,yr.y,q.y)*W;
+              gRef*=1.-.4*smoothstep(yr.y-.1,yr.y,q.y)*W;
             } else {
               vec4 wr=lay==1.?vec4(.219,.781,.234,.766):lay==6.?vec4(.297,.703,.156,.797):lay==10.?vec4(.203,.797,.359,.750):lay==15.?vec4(.328,.672,.125,.800):(mod(cel.x,4.)>.5&&mod(cel.x,2.)>.5?vec4(.125,.875,.094,.797):vec4(.266,.734,.297,.750));
               #define WCOV(p) (smoothstep(wr.x-fw.x*.6,wr.x+fw.x*.6,(p).x)*(1.-smoothstep(wr.y-fw.x*.6,wr.y+fw.x*.6,(p).x))*smoothstep(wr.z-fw.y*.6,wr.z+fw.y*.6,(p).y)*(1.-smoothstep(wr.w-fw.y*.6,wr.w+fw.y*.6,(p).y)))
@@ -925,19 +934,18 @@ export function facadeMaterial(aniso, U) {
               vec2 pid=cel+wCel*.37; float h=h21(pid+2.9), h2=h21(pid*2.3+7.7), h3=h21(pid*3.1+.6);
               float lum=dot(vColor.rgb,vec3(.3,.59,.11));
               vec2 in0=(gq-wr.xz)/(wr.yw-wr.xz);
-              vec3 pc=vec3(.022,.032,.046)*(.6+1.6*h2);
-              if(h<.30){ pc=mix(pc,mix(vec3(.66,.62,.52),vec3(.40,.45,.50),step(.55,h2))*(.85+.15*sin(in0.y*40.)*detail),step(.18+.72*h3,in0.y)); }
-              else if(h<.50){ float e=min(in0.x,1.-in0.x); pc=mix(pc,(h2<.3?vec3(.30,.10,.09):h2<.6?vec3(.47,.40,.29):h2<.8?vec3(.13,.22,.23):vec3(.40,.40,.43))*(.8+.2*sin(e*60.)*detail),1.-smoothstep(.10+.2*h3,.14+.2*h3,e)); }
-              else if(h>.86) pc=mix(pc,sky*.34,.5+.5*smoothstep(.1,.9,in0.y+in0.x-.5));
+              vec3 pc=vec3(.022,.030,.044)*(1.+(h2-.5)*.9);
+              if(h<.11){ pc=mix(pc,vec3(.21,.20,.18)*(.9+.1*sin(in0.y*40.)),step(.48+.18*h3,in0.y)); }
+              else if(h<.24){ float e=min(in0.x,1.-in0.x); pc=mix(pc,(h2<.3?vec3(.13,.05,.045):h2<.6?vec3(.18,.155,.11):vec3(.07,.11,.12))*(.85+.15*sin(e*60.)),1.-smoothstep(.10+.16*h3,.14+.16*h3,e)); }
               float mull=(1.-smoothstep(.0,fw.x+.014,abs(in0.x-.5)*(wr.y-wr.x)))+(1.-smoothstep(.0,fw.y+.012,abs(in0.y-.56)*(wr.w-wr.z)));
               pc=mix(pc,vec3(.34,.33,.30),min(1.,mull)*detail*.8);
-              pc=mix(vec3(.11,.12,.13),pc,detail);
+              pc=mix(vec3(.040,.047,.060),pc,vary);
               // glass: the far pane replaces the painted one; near by, the rooms behind stay
               diffuseColor.rgb=mix(diffuseColor.rgb,pc,G*farK);
               vec3 s=vec3(dot(uSunDir,tg)*flip,uSunDir.y,dot(uSunDir,wn));
               float sh=s.z>.05?1.-WCOV(gq+s.xy/s.z*vec2(.07,.078)):1.;
               diffuseColor.rgb*=1.-G*(.34*sh+.28*smoothstep(.72,1.,in0.y))*detail;
-              gRef+=sky*G*(.04+.26*fres+.16*cloud)*(.35+1.3*h2)*(1.-.6*sh)*step(.5,h)*day*farK+vec3(.70,.44,.19)*G*step(.87,h3)*(.5+.5*in0.y)*.34*day*farK*(1.-uCloud*.3);
+              gRef=mix(gRef,mirror*(1.-.55*sh*detail),G*farK)+vec3(.62,.40,.18)*G*step(.95,h3)*.22*day*farK*vary;
               // the sides of the opening: the wall turning in, dark under the head, snow lying on the sill
               vec3 wallC=diffuseColor.rgb; wallC=vec3(.20,.18,.155)*(.45+lum)*(gq.x<wr.x||gq.x>wr.y?1.:.6);
               if(gq.y<wr.z) wallC=mix(vec3(.45,.43,.39),vec3(.80,.83,.88),uSno*.8);
@@ -952,11 +960,11 @@ export function facadeMaterial(aniso, U) {
               diffuseColor.rgb*=1.-(.38*BAND(wr.z-.13,wr.z-.055)*sx+.3*BAND(wr.w-.0,wr.w+.001)*sx)*detail;
               // runs of soot and meltwater below the sill
               float run=cn2(vec2((vT.x+wCel.x)*23.,vT.y*1.6));
-              diffuseColor.rgb*=1.-.30*sx*smoothstep(.45,.85,run)*(1.-smoothstep(wr.z-.3,wr.z-.06,q.y)*.0)*step(q.y,wr.z-.06)*smoothstep(.0,wr.z,q.y)*detail;
+              diffuseColor.rgb*=1.-.46*sx*smoothstep(.40,.80,run)*step(q.y,wr.z-.06)*smoothstep(.0,wr.z,q.y)*detail;
               // a shadowed course at each floor line, and every third bay a pier catching the light
-              diffuseColor.rgb*=1.-.22*BAND(.0,.035)*detail;
-              diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.18,BAND(.035,.075)*detail);
-              float bx=mod(cel.x,3.); diffuseColor.rgb*=1.+(.13*step(bx,.5)*step(q.x,.09)-.2*step(bx,.5)*step(.09,q.x)*step(q.x,.14))*detail*(1.-W);
+              diffuseColor.rgb*=1.-.36*BAND(.0,.055)*detail;
+              diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.3,BAND(.055,.12)*detail);
+              float bx=mod(cel.x,3.); diffuseColor.rgb*=1.+(.26*step(bx,.5)*step(q.x,.11)-.34*step(bx,.5)*step(.11,q.x)*step(q.x,.19))*detail*(1.-W);
               #undef WCOV
               #undef BAND
             }
@@ -987,6 +995,6 @@ export function facadeMaterial(aniso, U) {
         #endif
       `);
   };
-  m.customProgramCacheKey = () => 'fac15' + (U.rooms ? 'r' : 'f');
+  m.customProgramCacheKey = () => 'fac16' + (U.rooms ? 'r' : 'f');
   return m;
 }
