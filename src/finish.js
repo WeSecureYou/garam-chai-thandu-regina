@@ -6,8 +6,8 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 // Phones draw everything in one pass, so the same film look sits in their tone mapping.
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
   vec3 c=sqrt(max(AgXToneMapping(color*1.22),0.)); c=pow(c,vec3(.93)); float l=dot(c,vec3(.299,.587,.114));
-  c=mix(vec3(l),c,1.09-clamp(max(0.,c.g-max(c.r,c.b))*1.1+max(0.,c.b-c.r)*.20,0.,.30));
-  c*=mix(vec3(.99,1.0,1.015),vec3(1.0,1.0,1.0),smoothstep(.12,.72,l)); c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),.34);
+  c=mix(vec3(l),c,1.02-clamp(max(0.,c.g-max(c.r,c.b))*1.1+max(0.,c.b-c.r)*.20,0.,.30));
+  c*=mix(vec3(.985,1.0,1.02),vec3(1.022,1.002,.966),smoothstep(.1,.62,l)); c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),.37);
   return c*c; }`);
 
 export class Finish extends Pass {
@@ -43,10 +43,11 @@ void main(){
   float l=dot(c,vec3(.299,.587,.114));
   // Film grade: calm neon greens, keep whites neutral and crisp, cool clean shade and natural contrast.
   float grn=max(0.,c.g-max(c.r,c.b)), blu=max(0.,c.b-c.r);
-  c=mix(vec3(l),c,mix(1.09,1.03,uN)-clamp(grn*1.1+blu*.20,0.,.30)*(1.-uN));
-  c*=mix(mix(vec3(.99,1.0,1.015),vec3(.97,.99,1.03),uN),vec3(1.0),smoothstep(.12,.72,l));
+  c=mix(vec3(l),c,mix(1.02,1.04,uN)-clamp(grn*1.1+blu*.20,0.,.30)*(1.-uN));
+  // cool in the shade, a touch warm where light falls: snow reads white, not blue
+  c*=mix(mix(vec3(.985,1.0,1.02),vec3(.97,.99,1.035),uN),mix(vec3(1.022,1.002,.966),vec3(1.012,1.0,.985),uN),smoothstep(.1,.62,l));
   c=clamp(c,0.,1.);
-  c=mix(c,c*c*(3.-2.*c),mix(.34,.22,uN));
+  c=mix(c,c*c*(3.-2.*c),mix(.38,.22,uN));
   c=c*(1.-.012)+vec3(.012)*(1.-uN);
   c*=1.-r2*mix(.46,.40,uN);
   c+=(fract(sin(dot(v+uT,vec2(12.9898,78.233)))*43758.5453)-.5)*.013;
