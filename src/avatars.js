@@ -120,6 +120,17 @@ function loadAvatar(id) {
   return p;
 }
 
+// Laptops put everybody's pictures on the graphics chip while the title screen is up: the first sight of
+// a new face used to stop the game for up to 80 ms. One picture per frame, so the title stays smooth too.
+export async function warmPeople(r) {
+  if (LEAN || LITE) return; const seen = new Set(), rest = () => new Promise(ok => requestAnimationFrame(() => setTimeout(ok, 8)));
+  for (const { id } of (await loadManifest()).avatars) {
+    const p = await loadAvatar(id).catch(() => 0); if (!p) continue; const T = new Set();
+    p.scene.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) for (const k in m) if (m[k]?.isTexture && m[k].image && !seen.has(m[k].source)) { seen.add(m[k].source); T.add(m[k]); } });
+    for (const t of T) { r.initTexture(t); await rest(); }
+  }
+}
+
 /* ----------------------------------------------------- cast/ped mapping */
 const CAST_MAP = {
   jigo: 'm_jigo',

@@ -16,6 +16,9 @@ export function sortBlocks(P, I, cell = 0) {
   return [...at.values()];
 }
 const AREA = [2.6, .7, .15], REACH = LEAN ? [240, 105, 38] : [430, 185, 68]; // metres up to which each next size is drawn
+// window bars and pipes are too fine for the shadow picture, so they are left out of it
+function thin() { const l = this.userData.lod, r = this.geometry.drawRange; l.full = r.count; r.count = Math.min(r.count, l.cut[2]); }
+function whole() { this.geometry.drawRange.count = this.userData.lod.full; }
 export class Lod {
   constructor() { this.list = []; this.n = 0; this.far = 1; }
   // cell: size of the squares in metres (0 = keep in one piece). The pieces share one vertex buffer.
@@ -24,7 +27,7 @@ export class Lod {
     for (const e of bins || sortBlocks(geo.attributes.position.array, geo.index.array, cell)) {
       const g = new THREE.BufferGeometry(); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); g.setIndex(new THREE.BufferAttribute(e.ix, 1)); leanGeo(g);
       g.boundingBox = new THREE.Box3(new THREE.Vector3(...e.lo), new THREE.Vector3(...e.hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
-      const m = new THREE.Mesh(g, mat), n = e.n; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.lod = { e, cut: [n[0] * 3, (n[0] + n[1]) * 3, (n[0] + n[1] + n[2]) * 3, Infinity] }; delete e.ix; g.setDrawRange(0, m.userData.lod.cut[1]); parent.add(m); this.list.push(m); out.push(m);
+      const m = new THREE.Mesh(g, mat), n = e.n; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.lod = { e, cut: [n[0] * 3, (n[0] + n[1]) * 3, (n[0] + n[1] + n[2]) * 3, Infinity] }; delete e.ix; g.setDrawRange(0, m.userData.lod.cut[1]); m.onBeforeShadow = thin; m.onAfterShadow = whole; parent.add(m); this.list.push(m); out.push(m);
     }
     this.now = true; return out;
   }
