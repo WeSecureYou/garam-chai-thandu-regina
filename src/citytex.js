@@ -466,7 +466,7 @@ export function facadeMaterial(aniso, U) {
           vec3 R0=reflect(I0,pn); float rn=max(dot(R0,n0),.06), t0=24./rn, hy=vWp.y+R0.y*t0; vec2 hp0=vWp.xz+R0.xz*t0; float u0=dot(hp0,vec2(n0.z,-n0.x));
           float id0=floor(u0/19.+n0.x*3.), k0=h21(vec2(id0,floor(n0.z*7.)+2.)), H0=8.+30.*k0*k0+3.*h21(vec2(id0,9.));
           float px0=fwidth(hy)+.02; gSky=smoothstep(H0-px0,H0+px0,hy); gSky=max(gSky,smoothstep(260.,420.,t0));
-          vec3 wc0=k0<.34?vec3(.42,.33,.23):k0<.62?vec3(.30,.13,.085):k0<.84?vec3(.36,.35,.33):vec3(.11,.15,.18);
+          vec3 wc0=k0<.34?vec3(.38,.33,.27):k0<.62?vec3(.22,.15,.125):k0<.84?vec3(.36,.35,.33):vec3(.11,.15,.18);
           vec2 g0=vec2(fract(u0/2.9),fract(hy/3.3)); float w0=step(.24,g0.x)*step(g0.x,.76)*step(.28,g0.y)*step(g0.y,.80)*(1.-smoothstep(.5,2.2,px0));
           wc0*=mix(1.,.28,w0)*(.86+.28*cn2(vec2(u0,hy)*.35)); if(hy<.0)wc0=vec3(.10,.10,.105); else if(hy<3.6)wc0*=.55;
           float sl0=max(0.,-dot(n0,uSunDir)); float f0=.14+.86*pow(1.-clamp(-dot(I0,n0),0.,1.),3.6);

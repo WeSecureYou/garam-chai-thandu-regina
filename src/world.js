@@ -1598,7 +1598,7 @@ export class City {
   *steps(k) {
     const d = this.T.get(k), G = new THREE.Group(); if (!d) return G; const { g, bk, meta } = yield* shape(k, d, this.M.nr, this.zones, this.detail);
     if (bk.i.length) this.bank(yield* bk.geoSteps(), G);
-    yield; if (g.i.length) this.lod.add(yield* g.geoSteps(), this.mat, G, g.i.length > 150000 ? 125 : 0);
+    yield; if (g.i.length) this.lod.add(yield* g.geoSteps(), this.mat, G, g.i.length > 700000 ? 125 : 0);
     if (d.s.length) { yield; G.add(this.signs(d.s)); }
     const kit = facadeKit(d.b, this.mat); if (kit) G.add(kit);
     this.tileMeta.set(k, meta);

@@ -15,7 +15,7 @@ onmessage = ({ data: d }) => {
       for (let i = 0; i < P.length; i++) { const k = i % 3; if (P[i] < lo[k]) lo[k] = P[i]; if (P[i] > hi[k]) hi[k] = P[i]; }
       o.ball = [0, 1, 2].map(k => (lo[k] + hi[k]) / 2).concat(Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2); send.push(o.ix.buffer);
     }
-    if (g.i.length) { const o = out.g = pack(g); o.bins = sortBlocks(o.attr[0][1], g.i, g.i.length > 150000 ? 125 : 0); for (const b of o.bins) send.push(b.ix.buffer); }
+    if (g.i.length) { const o = out.g = pack(g); o.bins = sortBlocks(o.attr[0][1], g.i, g.i.length > 700000 ? 125 : 0); for (const b of o.bins) send.push(b.ix.buffer); }
     for (const o of [out.bk, out.g]) if (o) for (const [, a] of o.attr) send.push(a.buffer);
     postMessage(out, send);
   } catch (e) { postMessage({ k: d.k, bad: String(e?.stack || e) }); }
