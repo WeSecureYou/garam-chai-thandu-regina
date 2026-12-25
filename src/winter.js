@@ -367,7 +367,7 @@ export function prepare(meshes, lodOf, meta, style, lite) {
     const group = meshes.filter(m => !!lodOf(m) === low); if (!group.length) continue; const { detail, ck } = keyOf(meta, style, low, lite); if (CACHE.has(ck)) continue;
     all.push(new Promise((ok, no) => { const steps = make(group, meta, style, detail), it = { next: () => { try { return steps.next(); } catch (e) { no(e); return { done: true, value: null }; } } }; if (JOBS.push({ ck, it, done: ok }) === 1) requestAnimationFrame(sew); }));
   }
-  return Promise.all(all);
+  return all.length ? Promise.all(all) : null;
 }
 
 // lays the clothes over one person's meshes; returns a switch that puts them on or takes them off

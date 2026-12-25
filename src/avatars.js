@@ -937,8 +937,9 @@ export function attachRealisticAvatar(character, seed = 1) {
   character._avatarReady = loadAvatar(id)
     .then(async (loaded) => {
       if (character._avatarDisposed) return null;
-      await ahead(loaded, look, seed);
-      if (character._avatarDisposed) return null;
+      // waiting for its clothes it is not drawn at all: the old stand-in figure would look like a cartoon
+      const cut = ahead(loaded, look, seed);
+      if (cut) { if (character.mesh) character.mesh.visible = false; await cut; if (character._avatarDisposed) return null; }
       const av = new RealisticAvatar(loaded, look, seed);
       // Sync current state & LOD level right away
       const curLod = character.group.userData.lod ?? 0;
@@ -964,6 +965,7 @@ export function attachRealisticAvatar(character, seed = 1) {
     })
     .catch((err) => {
       // Keep procedural figure visible if GLB loading fails
+      if (character.mesh) character.mesh.visible = true;
       console.warn('avatars: fallback to procedural for', id, err?.message || err);
       return null;
     });
