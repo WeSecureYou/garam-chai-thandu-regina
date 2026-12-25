@@ -11,7 +11,7 @@ const vec4s = n => Array.from({ length: n }, () => new THREE.Vector4());
 // uLP: x, y, z, strength · uLC: colour, and the way a signal faces (in turns; 9 shines all round) · uCarW: lamp height and half the space between a car's lamps
 export const lampUniforms = () => ({ lampP: { value: vec4s(LAMPS) }, lampC: { value: vec4s(LAMPS) }, lampN: { value: 0 }, carW: { value: Array.from({ length: 8 }, () => new THREE.Vector2(.7, .6)) }, rain: { value: 0 } });
 
-const STREET = [1, .87, .69], SIG = { 0: [1, .06, .03], 1: [1, .55, .06], 2: [.10, 1, .42] }, M = new THREE.Matrix4(), V = new THREE.Vector3(), F = new THREE.Vector3();
+const STREET = [1, .64, .29], SIG = { 0: [1, .06, .03], 1: [1, .55, .06], 2: [.10, 1, .42] }, M = new THREE.Matrix4(), V = new THREE.Vector3(), F = new THREE.Vector3();
 const ss = THREE.MathUtils.smoothstep;
 
 export class NightLights {
@@ -52,6 +52,7 @@ export class NightLights {
   }
 
   update(dt) {
+    this.G.occ?.contacts(this.G); // day and night: shade under feet and tyres
     const G = this.G, U = G.U, n = G.inside ? 0 : U.night.value, C = G.cam.position; U.rain.value = G.inside ? 0 : G.sky.w.rain;
     this.shade = null; this.mesh.visible = n > .05; U.lampN.value = 0; if (n <= .05) return;
     if ((this.t -= dt) <= 0) { this.t = .2; this.pick(C); }
@@ -60,7 +61,7 @@ export class NightLights {
     for (const q of N) {
       if (i < LAMPS) { const k = (q.sig || q.neon ? q.k : 1) * n * (1 - ss(q.s, cut * .72, cut)); U.lampP.value[i].set(q.x, q.y, q.z, k); U.lampC.value[i].set(q.c[0], q.c[1], q.c[2], q.yaw); i++; }
       if (q.neon) continue;
-      if (q.sig) this.put(q.x, q.y, q.z, .34, ...q.c, 1.15 * n, .5); else this.put(q.x, q.y - .05, q.z, .75, 1, .88, .70, 1.25 * n, 1);
+      if (q.sig) this.put(q.x, q.y, q.z, .34, ...q.c, 1.15 * n, .5); else this.put(q.x, q.y - .05, q.z, .95, 1, .64, .28, 1.3 * n, 1);
     }
     U.lampN.value = i;
     { // the lamp nearest to the player throws the close shadows; it fades out where the next one takes over
@@ -72,7 +73,7 @@ export class NightLights {
       if (c === G.player.car && G.fp) continue; const L = this.at(c.id, s), [two, y, hl] = f > 0 ? L.h : L.t;
       const face = Math.abs(f) < .12 ? 0 : ss(Math.abs(f), .12, .7);
       if (f > 0) for (const o of two ? [-two, two] : [0]) this.put(c.x + sn * hl + cs * o, y + c.y, c.z + cs * hl - sn * o, .24, 1, .93, .80, 1.35 * n * face, .6);
-      else for (const o of two ? [-two, two] : [0]) this.put(c.x + sn * hl + cs * o, y + c.y, c.z + cs * hl - sn * o, .20, 1, .05, .025, (c.brake ? 1.05 : .5) * n * face, .45 + .3 * rain);
+      else for (const o of two ? [-two, two] : [0]) this.put(c.x + sn * hl + cs * o, y + c.y, c.z + cs * hl - sn * o, .22, 1, .05, .025, (c.brake ? 1.25 : .78) * n * face, .8 + .3 * rain);
     }
     this.g.instanceCount = this.n;
     if (this.n > 0) { this.a.clearUpdateRanges(); this.a.addUpdateRange(0, this.n * 4); this.c.clearUpdateRanges(); this.c.addUpdateRange(0, this.n * 4); this.a.needsUpdate = this.c.needsUpdate = true; }

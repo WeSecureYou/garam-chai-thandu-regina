@@ -16,15 +16,24 @@ const prairie = (lean) => `
     float west = pow(max(facing, 0.), 4.);
     vec3 night = mix(vec3(.003, .007, .021), uHorizon, belt);
     // Warm afterglow toward the setting sun, mauve earth shadow opposite.
-    vec3 sunset = mix(vec3(.27, .108, .13), vec3(1.36, .33, .063), west);
-    vec3 afterglow = mix(vec3(.017, .041, .125), sunset, exp(-y * 6.));
+    vec3 sunset = mix(vec3(.13, .10, .19), vec3(1.30, .37, .09), west);
+    vec3 afterglow = mix(vec3(.012, .045, .15), sunset, exp(-y * 8.));
     // Preserve deep prairie zenith blue while rolling off extreme highlight peaks.
     float lum = dot(daylight, vec3(.2126, .7152, .0722));
     vec3 skyBase = daylight / (1. + lum * .14);
     float sunUp = smoothstep(.02, .38, sun.y);
-    skyBase += vec3(.015, .075, .24) * pow(y, .55) * sunUp * (1. - uOvercast * .9) * (1. - uHaze * .85);
+    skyBase += vec3(.006, .032, .11) * pow(y, .55) * sunUp * (1. - uOvercast * .9) * (1. - uHaze * .85);
+    // a winter sky is a thin, greyed blue, not a poster one
+    skyBase = mix(vec3(dot(skyBase, vec3(.2126, .7152, .0722))), skyBase, 1. - .2 * sunUp);
     vec3 sky = mix(skyBase, afterglow, uDusk * .84 * (1. - .85 * uRain));
     sky += vec3(.55, .178, .036) * uGold * west * exp(-y * 3.) * (1. - uOvercast * .85);
+    // low sun: a warm band along the whole horizon under a deeper blue, and a soft glow in the air toward the sun
+    float low = uGold * (1. - uOvercast * .85) * (1. - uHaze);
+    if (low > .001) {
+      sky *= mix(vec3(1.), vec3(.66, .78, 1.02), low * smoothstep(.04, .42, y));
+      sky = mix(sky, mix(vec3(.74, .50, .40), vec3(1.18, .70, .30), west), low * .72 * exp(-y * 9.));
+      sky += vec3(.62, .34, .12) * low * pow(max(facing, 0.), 9.) * exp(-y * 1.6);
+    }
     // Wildfire smoke: murky amber sky with a glowing orange solar disc.
     if (uHaze > .01) {
       vec3 smokeSky = mix(vec3(.26, .16, .10), uHorizon * vec3(1.06, .92, .78), .45 + .55 * belt);
@@ -32,7 +41,12 @@ const prairie = (lean) => `
       sky += vec3(.95, .30, .05) * pow(max(facing, 0.), 18.) * uHaze * (1. - uDark) * .55;
     }
     sky = mix(sky, night, uDark);
-    sky = mix(sky, uHorizon, .58 * exp(-y * 26.));
+    // the town's own light on the air low over the horizon
+    sky += vec3(.052, .030, .022) * max(uDark, uDusk * .5) * exp(-y * 11.) * (1. - uHaze);
+    sky *= mix(vec3(1.), vec3(.55, .72, 1.12), uDusk * (1. - uDark) * (1. - uOvercast) * smoothstep(.02, .35, y));
+    // pale haze standing on the horizon, thinning upward; thinner toward a sunset so its colour stays
+    float hazeBand = .46 * exp(-y * 6.5) * (1. - uDark) * (1. - .6 * max(uGold, uDusk));
+    sky = mix(sky, uHorizon * (1. + .1 * (1. - uDark)), min(1., .58 * exp(-y * 26.) + hazeBand));
     // Neutral cool overcast & dark green-blue storm sky behind the cloud deck.
     vec3 overcastSky = mix(uHorizon * (.62 + .38 * belt), vec3(.17, .205, .225) * (.55 + .45 * belt), uStorm * .78);
     sky = mix(sky, overcastSky, uOvercast * .78 + .2 * smoothstep(.72, .98, uOvercast)); // under full cloud no blue is left
@@ -161,7 +175,7 @@ export function createAtmosphere(sun, moon, horizon, lean = false) {
     .replace('texColor = mix( texColor, aerialCloud, alpha );', `
       // Moonlight and the city's reflected light keep the cloud base visible after sunset.
       vec3 nightCloud = mix(uHorizon * .55, vec3(.018, .026, .048), hEff);
-      aerialCloud += nightCloud * uDark + vec3(.20,.071,.045) * uDusk * heightBounce * (1. - .9 * uRain);
+      aerialCloud += nightCloud * uDark + vec3(.07,.052,.085) * uDusk * heightBounce * (1. - .9 * uRain);
       aerialCloud = mix(aerialCloud, uHorizon * (.48 + .72 * hEff) * (1. + rolls * .22), uRain * (1. - uStorm * .65) * .80);
       aerialCloud = mix(aerialCloud, vec3(.10, .14, .17) * (.65 + .65 * hEff) + uFlash * vec3(.30, .44, .75), uStorm * .45);
       texColor = mix(texColor, aerialCloud, alpha);

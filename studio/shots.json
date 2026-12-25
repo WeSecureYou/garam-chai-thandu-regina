@@ -16,6 +16,8 @@
     { "id": "shopfront", "road": [150, 40, 0],     "face": { "dist": 7, "eye": 1.7 },   "hour": 13.0, "weather": "clear" },
     { "id": "aerial",    "at": { "x": 150, "z": -100, "yaw": 0, "cp": 0 }, "cam": { "from": [-90, 170, 160], "to": [160, 20, -130] }, "hour": 14.0, "weather": "clear" },
     { "id": "bluehour",  "road": [0, 0, 0.12],     "hour": 17.4, "weather": "clear" },
-    { "id": "drive",     "road": [-700, 300, 0],   "drive": "sedan", "hour": 14.0, "weather": "clear" }
+    { "id": "drive",     "road": [-700, 300, 0],   "drive": "sedan", "hour": 14.0, "weather": "clear" },
+    { "id": "ride",      "at": { "x": -62.9, "z": -258.6, "yaw": 1.567, "cp": 0.04 }, "hour": 13.0, "weather": "clear" },
+    { "id": "strip",     "road": [-700, 300, 3.28], "hour": 13.0, "weather": "clear" }
   ]
 }

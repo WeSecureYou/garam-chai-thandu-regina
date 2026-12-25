@@ -2,7 +2,7 @@
 import { SZ, SEASONS, tell } from './season.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { daylight, smooth as ss } from './daylight.js';
+import { daylight, smooth as ss, MOOD } from './daylight.js';
 import { createAtmosphere } from './atmosphere.js';
 import { Cascade } from './cascade.js';
 
@@ -147,11 +147,11 @@ export class Sky {
         void main(){
           float r = length(vP) / 90.;
           float road = smoothstep(.18, .55, abs(sin(vP.x * .16) * cos(vP.y * .16)));
-          vec3 snowBounce = mix(uGr * 1.5, mix(vec3(.56, .62, .72), uHor * .88, .55), uSn) * (1. - .88 * uNight);
-          vec3 roadBounce = vec3(.14, .15, .17) * (1. - .94 * uNight) + uNight * vec3(.13, .061, .021) * road;
+          vec3 snowBounce = mix(uGr * 1.5, mix(vec3(.70, .67, .63), uHor * .88, .38), uSn) * (1. - .88 * uNight);
+          vec3 roadBounce = vec3(.155, .15, .148) * (1. - .94 * uNight) + uNight * vec3(.13, .061, .021) * road;
           vec3 col = mix(roadBounce, snowBounce, road * .72);
           col = mix(col, uHor * .78, smoothstep(.45, 1., r));
-          col += uSunCol * .08 * (1. - uNight);
+          col += uSunCol * .15 * (1. - uNight);
           gl_FragColor = vec4(col, 1.);
         }`,
     });
@@ -377,20 +377,36 @@ export class Sky {
     const hIdx = new Float32Array(lampsN); for (let i = 0; i < lampsN; i++) hIdx[i] = i;
     hg.setAttribute('aIdx', new THREE.InstancedBufferAttribute(hIdx, 1));
     hg.instanceCount = lampsN;
-    this.hu = { uLP: U.lampP, uLC: U.lampC, uLN: U.lampN, uA: { value: 0 }, uFog: { value: 0 } };
+    this.hu = { uLP: U.lampP, uLC: U.lampC, uLN: U.lampN, uA: { value: 0 }, uFog: { value: 0 }, uT: this.su.uT, uNight: { value: 0 } };
+    this.lean = lean;
     this.iceHalo = new THREE.Mesh(hg, new THREE.ShaderMaterial({
       uniforms: this.hu, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `attribute float aIdx; uniform vec4 uLP[${lampsN}],uLC[${lampsN}]; uniform int uLN; uniform float uA,uFog; varying vec2 vP; varying vec3 vC;
-        void main(){ int id = int(aIdx); vP = position.xy;
-          if(id >= uLN || uA < .01){ gl_Position = vec4(2.,2.,2.,1.); vC = vec3(0.); return; }
+      vertexShader: `attribute float aIdx; uniform vec4 uLP[${lampsN}],uLC[${lampsN}]; uniform int uLN; uniform float uA,uFog,uNight; varying vec2 vP; varying vec3 vC; varying float vS,vNear;
+        void main(){ int id = int(aIdx); vP = position.xy; vS = aIdx;
+          // street lamps only: a signal head or a shop sign gets no cone of its own
+          if(id >= uLN || max(uA, uNight) < .01 || (uA < .01 && abs(uLP[id].y - 6.2) > .05)){ gl_Position = vec4(2.,2.,2.,1.); vC = vec3(0.); return; }
           vec4 lp = uLP[id]; vec4 v = viewMatrix * vec4(lp.xyz, 1.); float z = -v.z;
-          float R = 3.2 + min(z * .045, 4.5);
-          v.xy += position.xy * R; gl_Position = projectionMatrix * v;
-          vC = uLC[id].rgb * max(lp.w, .35) * uA * smoothstep(1.5, 5., z) * exp(-z * uFog * .55); }`,
-      fragmentShader: `varying vec2 vP; varying vec3 vC;
-        void main(){ float d = length(vP); if(d > 1.) discard;
-          float e = 1. - d; float g = exp(-d*d*5.5)*.45 + e*e*e*.22;
-          gl_FragColor = vec4(vC * g, 1.);
+          float R = 4.3; // the quad hangs below its lamp and ends at the ground
+          v.xy += (position.xy - vec2(0., .42)) * R; gl_Position = projectionMatrix * v; vNear = smoothstep(2., 9., z);
+          vC = uLC[id].rgb * max(lp.w, .35) * smoothstep(1.5, 5., z) * exp(-z * uFog * .55); }`,
+      fragmentShader: `uniform float uA,uNight,uT; varying vec2 vP; varying vec3 vC; varying float vS,vNear;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        void main(){ vec2 q = vP - vec2(0., .42); float d = length(q);
+          float edge = (1. - smoothstep(.75, 1., abs(vP.x))) * smoothstep(-1., -.62, vP.y) * (1. - smoothstep(.72, 1., vP.y));
+          // a soft ball round the lamp and a faint cone of lit air under it
+          float ball = exp(-d*d*7.) * .16 + exp(-d*d*40.) * .22;
+          float w = .09 + max(0., -q.y) * .42, cone = (1. - smoothstep(w * .25, w, abs(q.x))) * smoothstep(.06, -.12, q.y) * exp(q.y * 1.25);
+          float g = ball + cone * .085;
+          // snow drifting down through the light
+          float s = 0.;
+          for(int k = 0; k < 2; k++){ float f = k == 0 ? 17. : 27.;
+            vec2 c = vP * f + vec2(sin(uT * .7 + vP.y * 5. + float(k) * 2.) * .5 + vS * 7.3, uT * (1.5 + float(k) * .9) + float(k) * 11.), id = floor(c);
+            vec2 o = vec2(h(id), h(id + 3.1)) - .5;
+            s += step(.80, h(id + 9.7)) * (1. - smoothstep(.04, .2, length(fract(c) - .5 - o * .55))); }
+          float lit = exp(-d*d*3.2) * .5 + cone * .7;
+          g = (g + s * lit * .55 * vNear) * uNight + uA * (exp(-d*d*5.5) * .45);
+          if(g * edge < .002) discard;
+          gl_FragColor = vec4(vC * g * edge, 1.);
 #include <colorspace_fragment>
 }`,
     }));
@@ -495,7 +511,7 @@ export class Sky {
       if (roof) { this.ru.uRoof.value.set(roof[0], roof[1], roof[2], roof[3]); this.ru.uRoofY.value = roof[4]; } else this.ru.uRoofY.value = -1;
       this.dust.visible = !indoor && this.du.uA.value > .02;
       this.drift.visible = !indoor && this.bu.uA.value > .02;
-      this.iceHalo.visible = !indoor && this.hu.uA.value > .02;
+      this.iceHalo.visible = !indoor && Math.max(this.hu.uA.value, this.hu.uNight.value) > .02;
     }
   }
 
@@ -515,8 +531,8 @@ export class Sky {
     this.U.wet.value = mix(sat(this.damp * .95), sat(.62 - w.cover * .92), sno);
 
     const isFall = this.season === 'fall' ? 1 : 0, isSpring = this.season === 'spring' ? 1 : 0;
-    const hor = this.horizon.set('#162238').lerp(C('#98c6f2'), day)
-      .lerp(C('#f59a5e'), gold * .76 * (1 - overcast * .8)).lerp(C('#8b5a78'), twilight * .52 * (1 - .85 * w.rain))
+    const hor = this.horizon.set('#2b3049').lerp(C('#b3c3d4'), day)
+      .lerp(C('#efb27c'), gold * .74 * (1 - overcast * .8) * (1 - .55 * twilight)).lerp(C('#59678f'), twilight * .6 * (1 - .85 * w.rain))
       .lerp(C('#d8bf9b'), day * isFall * .24 * (1 - overcast))
       .lerp(C('#1c222b').lerp(C('#9ba8b8'), day), overcast * .92 * (1 - w.storm * .5))
       .lerp(C('#2a3444').lerp(C('#d6e1ee'), day), w.snowy * .85)
@@ -526,6 +542,7 @@ export class Sky {
       .lerp(C('#0f191e').lerp(C('#6a7a82'), day), w.storm * .85)
       .lerp(C('#cddcff'), this.flash * .45);
 
+    MOOD.dusk.value = twilight * (1 - night) * (1 - overcast);
     u.uGold.value = gold;
     u.uDusk.value = twilight;
     u.uDark.value = night;
@@ -546,10 +563,14 @@ export class Sky {
     u.cloudElevation.value = mix(.56, .22, w.torn * .7 + w.storm * .4);
     u.mieCoefficient.value = .0028 + w.cloud * .0028 + w.haze * .012 + w.ice * .006 - isSpring * .0008 * (1 - overcast);
     this.scene.fog.color.copy(hor);
-    this.scene.fog.density = w.fog * this.fogMul * (1 + .28 * twilight + .14 * gold + isFall * .12 * (1 - overcast));
+    // a little more air on a clear day, so the far end of a street stands back from the near one
+    this.scene.fog.density = w.fog * this.fogMul * (1 + .75 * day * (1 - ss(.0006, .0012, w.fog)) + .28 * twilight + .14 * gold + isFall * .12 * (1 - overcast));
 
+    // low prairie sun: the light that reaches a wall or a snow bank late in the day is gold, and the shade stays blue
+    const low = MOOD.gold.value = gold * (1 - overcast) * ss(.03, .13, y) * (1 - ss(.24, .36, y)); // gone by the time the sun touches the horizon: blue hour is blue
     const lunar = y < -.024;
-    const dirY = lunar ? this.moonDir.y : mix(Math.max(.032, y0), Math.max(.58, y0), overcast * (1 - w.storm * .6));
+    // (a touch higher than the true golden-hour sun, so some of it clears the roofs and reaches the snow)
+    const dirY = lunar ? this.moonDir.y : mix(Math.max(.032, y0 + .06 * low), Math.max(.58, y0), overcast * (1 - w.storm * .6));
     const dir = lunar ? V.copy(this.moonDir) : V.set(x0, dirY, z0).normalize();
     if (lunar) this.sun.color.set('#9ec0ff');
     else this.sun.color.set('#ff7a34').lerp(C('#ffbe7c'), ss(.01, .24, y))
@@ -557,13 +578,14 @@ export class Sky {
       .lerp(C('#dce6f2'), overcast * .90)
       .lerp(C('#7ca0a8'), w.storm * .75);
     this.groundEnvU.uSunCol.value.copy(this.sun.color);
+    if (!lunar) this.sun.color.lerp(C('#ffa85c'), low * .38);
     if (w.haze > .01) this.sun.color.lerp(C('#ff621c'), w.haze * .72);
     const clouds = mix(1 - overcast * .82 - w.cloud * .10 * (.5 + .5 * Math.sin(u.time.value * .09)), .32, w.stratus * (1 - w.storm) * .72);
     // a clear day without snow: strong sun, deep shade. Winter keeps lower fill so low sun throws long blue shadows.
     const clear = this.clear = day * (1 - overcast) * (1 - .42 * sno) * (1 - w.rain) * ss(.04, .25, y);
-    this.sun.intensity = (sun * (1.42 + 1.28 * clear) + moon) * clouds + this.flash * 1.4;
+    this.sun.intensity = (sun * (1.42 + 1.28 * clear) * (1 + .55 * low) + moon) * clouds + this.flash * 1.4;
     this.sunVisibility = ss(-.01, .06, y) * clouds * (1 - w.cloud * .48);
-    this.exposure = .91 + .20 * gold + .26 * twilight + .31 * night - .02 * overcast + .30 * w.storm * day - .04 * w.rain * day + .06 * clear;
+    this.exposure = .91 + .23 * gold + .22 * twilight + .38 * night - .02 * overcast + .30 * w.storm * day - .04 * w.rain * day + .06 * clear;
 
     const px = this.range * 2 / this.sun.shadow.mapSize.x * 4;
     const fx = Math.round(focus.x / px) * px;
@@ -573,15 +595,16 @@ export class Sky {
     this.cascade.follow(focus, this.cam, dir, lunar);
 
     // Cool skylight on the shaded side; deeper contrast under cars/awnings on cloudy & storm days.
-    this.hemi.color.set('#6886bc').lerp(C('#bcd0ea'), day).lerp(C('#849ed2'), twilight)
+    this.hemi.color.set('#6f8fd0').lerp(C('#bfcadb'), day).lerp(C('#849ed2'), twilight)
+      .lerp(C('#7796e0'), low * .6)
       .lerp(C('#b8c8da'), overcast * .78).lerp(C('#5a7882'), w.storm * .85);
     this.groundEnvU.uGr.value.set(SEASONS[this.season].bounce).multiplyScalar(.42);
     this.hemi.groundColor.set('#4c5774').lerp(C(SEASONS[this.season].bounce).multiplyScalar(mix(.58, .88, sno)), day)
-      .lerp(C('#6b83a8'), sno * clear * .62)
+      .lerp(C('#a2978b'), sno * clear * .62) // sunlit snow throws warm light back up
       .lerp(C('#3a424e'), overcast * .75)
       .lerp(C('#222e33'), w.storm * .85)
       .lerp(C('#d8a070'), Math.max(gold, clear * .65) * .52 * (1 - sno * .7) * (1 - overcast)).multiplyScalar(.76);
-    this.hemi.intensity = .54 + .42 * day + .18 * overcast * day * (1 - w.rain * .6) + .12 * twilight - .22 * clear + .16 * w.storm * day + this.flash * 2.4;
+    this.hemi.intensity = .54 + .42 * day + .18 * overcast * day * (1 - w.rain * .6) + .12 * twilight - .22 * clear + .38 * night + .16 * w.storm * day - .04 * low + this.flash * 2.4;
 
     this.wOff.set(1.2 + w.wind * 9, w.wind * 4);
     this.su.uW.value.copy(this.wOff);
@@ -604,6 +627,7 @@ export class Sky {
 
     this.hu.uA.value = w.ice * (.85 + .35 * (1 - day));
     this.hu.uFog.value = this.scene.fog.density;
+    this.hu.uNight.value = this.lean ? 0 : this.U.night.value;
 
     this.envT -= dt;
     if (this.envT <= 0 || force || Math.abs(this.time - this.envHour) > .12) {

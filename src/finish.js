@@ -2,22 +2,23 @@
 // here they are one, which is what laptops with built-in graphics need.
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { MOOD } from './daylight.js';
 
 // Phones draw everything in one pass, so the same film look sits in their tone mapping.
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
   vec3 c=sqrt(max(AgXToneMapping(color*1.22),0.)); c=pow(c,vec3(.93)); float l=dot(c,vec3(.299,.587,.114));
-  c=mix(vec3(l),c,1.09-clamp(max(0.,c.g-max(c.r,c.b))*1.1+max(0.,c.b-c.r)*.20,0.,.30));
-  c*=mix(vec3(.99,1.0,1.015),vec3(1.0,1.0,1.0),smoothstep(.12,.72,l)); c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),.34);
+  c=mix(vec3(l),c,1.02-clamp(max(0.,c.g-max(c.r,c.b))*1.1+max(0.,c.b-c.r)*.20,0.,.30));
+  c*=mix(vec3(.985,1.0,1.02),vec3(1.022,1.002,.966),smoothstep(.1,.62,l)); c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),.35); c=c*.988+.012; // the deepest tones stay readable on a small screen
   return c*c; }`);
 
 export class Finish extends Pass {
   constructor(occ) {
     super(); this.occ = occ; this.needsSwap = false;
-    this.uniforms = { tDiffuse: { value: null }, tA: { value: null }, tD: { value: occ.capture.depthTexture }, uAO: { value: 0 }, uSunVis: { value: 0 }, toneMappingExposure: { value: 1 }, uT: { value: 0 }, uN: { value: 0 }, uDof: { value: 0 }, uFoc: { value: 4 }, uNear: { value: .12 }, uFar: { value: 6000 }, uPx: { value: new THREE.Vector2(1 / 1280, 1 / 720) } };
+    this.uniforms = { tDiffuse: { value: null }, tA: { value: null }, tD: { value: occ.capture.depthTexture }, uAO: { value: 0 }, uSunVis: { value: 0 }, toneMappingExposure: { value: 1 }, uT: { value: 0 }, uN: { value: 0 }, uDof: { value: 0 }, uFoc: { value: 4 }, uG: MOOD.gold, uB: MOOD.dusk, uNear: { value: .12 }, uFar: { value: 6000 }, uPx: { value: new THREE.Vector2(1 / 1280, 1 / 720) } };
     this.material = new THREE.RawShaderMaterial({
       uniforms: this.uniforms, depthTest: false, depthWrite: false, toneMapped: false,
       vertexShader: 'precision highp float;attribute vec3 position;attribute vec2 uv;varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-      fragmentShader: `precision highp float; varying vec2 v; uniform highp sampler2D tDiffuse,tD; uniform sampler2D tA; uniform float uT,uN,uDof,uFoc,uNear,uFar,uAO,uSunVis; uniform vec2 uPx;
+      fragmentShader: `precision highp float; varying vec2 v; uniform highp sampler2D tDiffuse,tD; uniform sampler2D tA; uniform float uG,uB,uT,uN,uDof,uFoc,uNear,uFar,uAO,uSunVis; uniform vec2 uPx;
 #include <tonemapping_pars_fragment>
 #include <colorspace_pars_fragment>
 float linZ(vec2 u){float d=texture2D(tD,u).r;return uNear*uFar/(uFar-d*(uFar-uNear));}
@@ -38,16 +39,23 @@ void main(){
     c*=mix(vec3(1.),mix(mix(vec3(.17,.155,.15),vec3(.11,.15,.23),uN),vec3(1.),oc.r),.92-.36*smoothstep(1.2,3.2,l))*mix(1.,oc.g,.56*uSunVis);
   }
   { vec2 e=uPx*.9; vec3 b=(texture2D(tDiffuse,v+vec2(e.x,0.)).rgb+texture2D(tDiffuse,v-vec2(e.x,0.)).rgb+texture2D(tDiffuse,v+vec2(0.,e.y)).rgb+texture2D(tDiffuse,v-vec2(0.,e.y)).rgb)*.25; vec3 m=texture2D(tDiffuse,v).rgb; c*=clamp(1.+(dot(m-b,vec3(.3,.59,.11)))/(dot(m+b,vec3(.3,.59,.11))+.02)*.13,.94,1.06); } // a touch crisper edges, no halos
+  c*=1.+.4*(1.-uN)*(1.-smoothstep(1.2,2.4,linZ(v))); // the eye opens up for what is within arm's reach (a car's cabin)
   c=sRGBTransferOETF(vec4(AgXToneMapping(c),1.)).rgb;
   c=pow(c,vec3(mix(.93,1.,uN))); // open shade by day without washing out contrast
   float l=dot(c,vec3(.299,.587,.114));
   // Film grade: calm neon greens, keep whites neutral and crisp, cool clean shade and natural contrast.
   float grn=max(0.,c.g-max(c.r,c.b)), blu=max(0.,c.b-c.r);
-  c=mix(vec3(l),c,mix(1.09,1.03,uN)-clamp(grn*1.1+blu*.20,0.,.30)*(1.-uN));
-  c*=mix(mix(vec3(.99,1.0,1.015),vec3(.97,.99,1.03),uN),vec3(1.0),smoothstep(.12,.72,l));
+  c=mix(vec3(l),c,mix(1.02,1.04,uN)-clamp(grn*1.1+blu*.20,0.,.30)*(1.-uN));
+  // cool in the shade, a touch warm where light falls: snow reads white, not blue
+  c*=mix(mix(vec3(.985,1.0,1.02),vec3(.97,.99,1.035),uN),mix(vec3(1.022,1.002,.966),vec3(1.012,1.0,.985),uN),smoothstep(.1,.62,l));
+  // golden hour: gold where the sun falls, blue between, and a little more colour in both
+  c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,1.+.16*uG);
+  c*=mix(vec3(1.),mix(vec3(.972,.992,1.04),vec3(1.075,1.005,.90),smoothstep(.2,.68,l)),uG);
+  // blue hour: the open shade goes blue, what the lamps and windows light stays warm
+  c*=mix(vec3(1.),mix(vec3(.86,.95,1.14),vec3(1.02,1.0,.98),smoothstep(.3,.75,l)),uB);
   c=clamp(c,0.,1.);
   c=mix(c,c*c*(3.-2.*c),mix(.34,.22,uN));
-  c=c*(1.-.012)+vec3(.012)*(1.-uN);
+  c=c*(1.-.012)+vec3(.012)*(1.-.5*uN);
   c*=1.-r2*mix(.46,.40,uN);
   c+=(fract(sin(dot(v+uT,vec2(12.9898,78.233)))*43758.5453)-.5)*.013;
   gl_FragColor=vec4(c,1.);

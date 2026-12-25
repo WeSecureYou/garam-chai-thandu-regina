@@ -6,10 +6,10 @@ Baseline to beat: shots/studio/c2 (commit 3bfaaad).
 ## Running
 | Thread | Task | Branch | Deadline |
 |---|---|---|---|
-| 84b5ba21-8db0-4eb6-8eea-6827debdacfe | facades MERGED 01:23; now hero and pedestrians in winter clothes | t3/night-people | 02:20 |
+| 84b5ba21-8db0-4eb6-8eea-6827debdacfe | facades MERGED 01:23; winter clothes SENT BACK 01:55 (shoulders, boots, colours) | t3/night-people | 02:40 |
 | mcp:c81531e7-8499-4e2d-b520-db31b7df24cd | ground, trees MERGED 01:38; now taller buildings and houses | t3/night-buildings | 02:35 |
-| mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | light, contact, grade | t3/night-light | 02:15 |
-| mcp:4bffd4fa-ebd2-4910-aec0-58ccac9f2c58 | street life, ride/strip shots | t3/night-streetlife | 02:15 |
+| mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | light, golden hour, night MERGED 02:20; next task pending | - | - |
+| mcp:4bffd4fa-ebd2-4910-aec0-58ccac9f2c58 | street life MERGED 01:52; now garland fix, parked cars on banks, vehicles | t3/night-vehicles | 02:40 |
 
 Merge order: ground, facades, street life, light last (it tunes over the rest). Look at pictures at each merge.
 
@@ -29,3 +29,15 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - 01:24 week 79, session 31, battery 50% charging. Merged ground (big win). shops 4.92M tris: must come down before street life merges.
 - 01:37 week 80, session 36. Merged trees + lighter banks (clear win; shops 2.47M tris). Ground shader costs no measurable frame time.
 - To check after wave 1: other seasons, twig shimmer in motion, phones (Low), truck parked on the bank in shops.
+- 01:42 tick: week 80, session 39, battery 74% charging. All four healthy, queueing for the Mac (4 jobs, oldest 2.5 min).
+  Cheaper check next time: `git log -1 --format='%h %ar %s' t3/night-*` plus the job list; read a thread only if its branch is over 25 min old.
+- 01:50 merged light: modest win (contact, neutral snow, warm lamps); golden got greyer, sent back. AO about +0.2 ms. `drive` loads one of two cabins by timing: compare with care.
+- 01:52 merged street life (toy umbrellas gone, props, new shots ride + strip). Weak: garland rings, plain mailbox. Walk-through collision unchecked.
+- For the morning: a real supermarket name is on a sign in `strip` (was there before tonight): owner decides before publishing.
+- 01:55 people-3 not merged: square shoulders, broken boots, teal/orange reads cartoon.
+- Speed test (from the repo): vite build to a folder, then sh <orchestrator scratchpad>/speed/run.sh <folder>; old = 9c4e658 build
+- 02:03 user shared 10 repos (x.com/mikenevermiss/status/2136052445700632610). Used: world-taste, blender-skills, open-3d-skills guides (MIT). Skipped: Hunyuan3D (needs 29 GB, own licence), modly (same kind, too heavy tonight), sculta (GPL, not needed), img2threejs / image-to-sculpt / bob (Blender kit already does it).
+- 02:02 speed, first pair: old worst 28-33 ms, combined worst 74-96 ms with 1-5 shaders compiled while driving. FIX before more rendering merges.
+- 02:18 tick: week 82, session 53 (13% in 28 min, a lot of it the orchestrator's own long context: fewer, bigger turns), battery 80% on AC.
+- TARGET measured (bikenyc.netlify.app, WebGPU, same 2205x1245 canvas): 16.7 ms median, p99 17.7, worst 26-50 ms riding, 23 MB before play, 30 MB later. Ours: p99 26-31, worst 69-96 (hitch being fixed). Pictures in shots/ref/bikenyc (local only).
+- Merged golden + night (clear win).
