@@ -411,7 +411,7 @@ export class Cockpit {
   // A cabin taken from a real car file, set around the driver's eye. Same fields as the built one, so the rest of the class does not care.
   _real(car, K, d, [name, kind, grey, up = 0], t) {
     const G = this.G, eye = [d.x, d.y + .74 + up, d.z + .12], group = new THREE.Group(), own = [], st0 = { night: G.sky?.U?.night?.value || 0, rain: G.sky?.w?.rain || 0, snow: SZ.sno.value }; group.name = 'cockpit:' + car.id;
-    const useRT = !LEAN && G.set?.q !== 'low'; let mir; this._staticMirror = null;
+    const useRT = !LEAN; let mir; this._staticMirror = null;
     if (useRT) { this._rt ||= new THREE.WebGLRenderTarget(480, 160, { samples: 2 }); this._rt.texture.colorSpace = THREE.SRGBColorSpace; this._rt.texture.repeat.set(1, -1); this._rt.texture.offset.set(0, 1); mir = new THREE.MeshBasicMaterial({ map: this._rt.texture, toneMapped: false, side: THREE.DoubleSide }); }
     else { const tex = this._mirrorStaticTex(st0); tex.flipY = false; mir = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: THREE.DoubleSide }); this._staticMirror = { tex, canvas: tex.image }; own.push(tex); }
     const screenMats = [], tx = {}, W0 = LEAN ? 420 : 768, scr = (k, w, h) => { const c = makeCanvas(W0, Math.max(64, Math.round(W0 * h / w))), x = tx[k] = canvasTex(c); x.flipY = false; const m = new THREE.MeshBasicMaterial({ map: x, side: THREE.DoubleSide }); Object.defineProperty(m, 'emissiveIntensity', { set: v => m.color.setScalar(v), get: () => m.color.r }); screenMats.push(m); own.push(x, m); return m; };
@@ -803,7 +803,7 @@ export class Cockpit {
   }
   _mirrorStaticTex(st0) { const c = makeCanvas(LEAN ? 128 : 256, LEAN ? 48 : 96); paintMirrorStatic(c.getContext('2d'), c.width, c.height, st0); return canvasTex(c); }
   _build(car) {
-    if (this._rt && (LEAN || this.G.set?.q === 'low')) { this._rt.dispose(); this._rt = null; }
+    if (this._rt && LEAN) { this._rt.dispose(); this._rt = null; }
     if (car.id === 'f1') return this._f1(car);
     const real = cabinOf(car), K0 = real && CABS[car.v.real?.name];
     if (K0) { // the real one; for the moment it takes to load, just the open road
@@ -851,7 +851,7 @@ export class Cockpit {
     const screenMat = tex => { const m = new THREE.MeshStandardMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .5, roughness: .35, metalness: 0 }); screenMats.push(m); return m; };
     const plane = (w, h, mat, x, y, z, ry = Math.PI, rx = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0, 'YXZ'); group.add(m); return m; };
     const night0 = G.sky?.U?.night?.value || 0;
-    const useRT = !LEAN && G.set?.q !== 'low' && closed;
+    const useRT = !LEAN && closed;
     let mirrorMat;
     if (useRT) {
       this._rt ||= new THREE.WebGLRenderTarget(480, 160, { samples: 2 }); this._rt.texture.colorSpace = THREE.SRGBColorSpace;
@@ -1044,7 +1044,7 @@ export class Cockpit {
     const cuff = new THREE.MeshStandardMaterial({ color: '#f28a16', roughness: .62, metalness: .06 });
     const dark = new THREE.MeshStandardMaterial({ color: '#0c0e12', roughness: .6, metalness: .15 });
     own.push(carb, grip, metal, glove, cuff, dark);
-    const useRT = !LEAN && G.set?.q !== 'low'; let mir; this._staticMirror = null;
+    const useRT = !LEAN; let mir; this._staticMirror = null;
     if (useRT) {
       this._rt ||= new THREE.WebGLRenderTarget(480, 160, { samples: 2 });
       this._rt.texture.colorSpace = THREE.SRGBColorSpace; this._rt.texture.repeat.set(1, -1); this._rt.texture.offset.set(0, 1);
@@ -1364,7 +1364,7 @@ export class Cockpit {
         w.pv.rotation.z = lerp(w.sx * -1.42, w.sx * .22, sweep);
       }
       if ((this._scrT -= dt) <= 0) { this._scrT = 1 / 15; this._drawScreens(car); }
-      if (this._rt && (++this._fr % 2 === 0 || !weak && (G.cpu || 0) < 7.5 && (G.ft || 0) < 17.4)) this._rearView(car); // the mirrors give way first when time is short
+      if (this._rt && ++this._fr % (G.set?.q === 'low' || (G.ft || 0) > 19 ? 4 : 2) === 0) this._rearView(car); // the mirrors give way first when time is short
     }
     return true;
   }
