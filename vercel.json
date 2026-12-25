@@ -47,5 +47,10 @@
         }
       ]
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "graphics-studio": false
+    }
+  }
 }

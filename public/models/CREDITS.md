@@ -69,3 +69,7 @@ All fonts are licensed under the SIL Open Font License 1.1 (OFL), fetched from G
 ## Surface scans (public/scan)
 
 CC0 sets from Poly Haven (https://polyhaven.com) and ambientCG (https://ambientcg.com); each one is named in public/scan/SOURCES.txt. Added with this round: asphalt_04, white_stucco_02 and fine_grained_wood (Poly Haven, CC0), plus roughness maps.
+
+## Reference and technique credits (looked at for inspiration, no files copied)
+- Street look and density: "bike around NYC" browser game by @anmoltukrel, x.com/anmoltukrel/status/2135147978532737435
+- Neon night mood: @axultan, x.com/axultan/status/2135136532034093296. Ride feel: @higgsfield_ai, x.com/higgsfield_ai/status/2135126951614689371
