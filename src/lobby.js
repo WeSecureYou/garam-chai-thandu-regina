@@ -28,7 +28,7 @@ export class Lobby {
   async faceOne(k) {
     const i = typeof k === 'number' ? k : WHO.findIndex(w => w[0] === k);
     if (i < 0) return null; if (shots[i]) return shots[i];
-    const im = new Image(); im.src = `/faces/${WHO[i][0]}.webp`; try { await im.decode(); } catch { return null; }
+    const im = new Image(); im.src = `faces/${WHO[i][0]}.webp`; try { await im.decode(); } catch { return null; }
     const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; cv.getContext('2d').drawImage(im, 0, 0); return shots[i] ||= cv;
   }
   who(i) { return WHO[i]?.[0]; }

@@ -17,11 +17,11 @@ export const DEF_CAR_COL = {
 
 // Real CC-BY DoorDash food photos (credited in public/models/CREDITS.md)
 export const FOOD_PHOTOS = {
-  'Punjabi thali': '/food/thali.jpg',
-  'Masala dosa': '/food/dosa.jpg',
-  'Donair': '/food/donair.jpg',
-  'Pizza': '/food/pizza.jpg',
-  'Pho': '/food/pho.jpg',
+  'Punjabi thali': 'food/thali.jpg',
+  'Masala dosa': 'food/dosa.jpg',
+  'Donair': 'food/donair.jpg',
+  'Pizza': 'food/pizza.jpg',
+  'Pho': 'food/pho.jpg',
 };
 
 // Character portrait cache (dataURL cropped head-and-shoulders from lobby.js shots)
@@ -79,7 +79,7 @@ const MINE = 'gc.wall';
 export const ownWall = () => { try { return localStorage.getItem(MINE); } catch { return null; } };
 export function paintWall(G, root) {
   const [a, b] = root.querySelectorAll('.walls img'), id = G.set.wall, own = id === 'mine' && ownWall(), k = WALLS.includes(id) ? id : WALLS[0];
-  a.src = own || `/walls/${k}.webp`; b.src = own || `/walls/${k}-s.webp`; // the second one is only ever seen blurred
+  a.src = own || `walls/${k}.webp`; b.src = own || `walls/${k}-s.webp`; // the second one is only ever seen blurred
 }
 export async function keepPhoto(file) {
   const im = await createImageBitmap(file), W = 720, H = 1558, k = Math.max(W / im.width, H / im.height), cv = document.createElement('canvas');
@@ -243,7 +243,7 @@ async function renderOneVehicle(G, id, col) {
 }
 
 // Pictures are made ahead by studio/carpics.mjs: drawing 3D cars while the phone opens froze the game for seconds.
-export const carPic = id => `/cars/${id}.webp`;
+export const carPic = id => `cars/${id}.webp`;
 export const renderCarPic = (G, id) => renderOneVehicle(G, id, DEF_CAR_COL[id] || '#e9ecee');
 export function queueVehicleThumbs(G, rootEl) {
   rootEl?.querySelectorAll('img[data-veh]').forEach(img => {
