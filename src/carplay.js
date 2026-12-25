@@ -4,7 +4,7 @@
 import { mySongs } from './mysongs.js';
 import './music.css';
 import { navScreen } from './cabins.js';
-import { carTabHTML, handleCarAction, saveCarCfg, carCfg, resolveAmbient } from './cabinfx.js';
+import { carTabHTML, handleCarAction, saveCarCfg, carCfg, resolveAmbient, speedLimitAt } from './cabinfx.js';
 import {
   searchYouTube, MUS_ICONS as IC, PL_MAX, PL_ITEMS_MAX, PL_NAME_MAX,
   sameTrack, normTrack, musicStore, plTotalLen, plCoverHtml,
@@ -18,15 +18,30 @@ import { esc } from './hud.js';
 import { X } from './lifeui.js';
 import { keyName } from './keys.js';
 
-const F = '"DIN Alternate","Hind Vadodara","Baloo Bhai 2",sans-serif';
+let _tk = null;
+function tk() {
+  if (_tk) return _tk;
+  const s = typeof document !== 'undefined' ? getComputedStyle(document.documentElement) : null;
+  const v = (k, d) => (s?.getPropertyValue(k).trim()) || d;
+  _tk = {
+    g0: v('--g0', '#0a0c0d'), g1: v('--g1', '#121516'), g2: v('--g2', '#1b1f21'), g3: v('--g3', '#282e30'),
+    smoke: v('--smoke', 'rgba(12,14,15,.66)'), smoke2: v('--smoke-2', 'rgba(12,14,15,.86)'),
+    veil: v('--veil', 'rgba(236,243,244,.08)'), veil2: v('--veil-2', 'rgba(236,243,244,.15)'),
+    t0: v('--t0', '#f1f5f5'), t1: v('--t1', '#b4bebf'), t2: v('--t2', '#7f8a8c'), onLight: v('--on-light', '#0d1011'),
+    flare: v('--flare', '#ff5a26'), onFlare: v('--on-flare', '#160500'),
+    cold: v('--cold', '#9fd6e8'), bad: v('--bad', '#ff3b4e'), warn: v('--warn', '#ffc94a'),
+    f: v('--f', '"Anek","Hind Vadodara",system-ui,sans-serif'),
+  };
+  return _tk;
+}
 const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
 const fit = (g, t, w) => { t = String(t || ''); if (g.measureText(t).width <= w) return t; while (t.length > 2 && g.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; };
 const sym = (g, cx, cy, s, kind, col) => {
   g.fillStyle = col; g.beginPath();
-  if (kind === 'play') { g.moveTo(cx - s * .45, cy - s * .7); g.lineTo(cx + s * .65, cy); g.lineTo(cx - s * .45, cy + s * .7); g.closePath(); g.fill(); }
-  else if (kind === 'pause') { g.fillRect(cx - s * .55, cy - s * .65, s * .4, s * 1.3); g.fillRect(cx + s * .15, cy - s * .65, s * .4, s * 1.3); }
-  else if (kind === 'prev') { g.fillRect(cx - s * .7, cy - s * .65, s * .28, s * 1.3); g.moveTo(cx + s * .7, cy - s * .7); g.lineTo(cx - s * .1, cy); g.lineTo(cx + s * .7, cy + s * .7); g.closePath(); g.fill(); }
-  else { g.fillRect(cx + s * .42, cy - s * .65, s * .28, s * 1.3); g.moveTo(cx - s * .7, cy - s * .7); g.lineTo(cx + s * .1, cy); g.lineTo(cx - s * .7, cy + s * .7); g.closePath(); g.fill(); }
+  if (kind === 'play') { g.moveTo(cx - s * .42, cy - s * .68); g.lineTo(cx + s * .65, cy); g.lineTo(cx - s * .42, cy + s * .68); g.closePath(); g.fill(); }
+  else if (kind === 'pause') { g.fillRect(cx - s * .54, cy - s * .64, s * .38, s * 1.28); g.fillRect(cx + s * .16, cy - s * .64, s * .38, s * 1.28); }
+  else if (kind === 'prev') { g.fillRect(cx - s * .68, cy - s * .64, s * .26, s * 1.28); g.moveTo(cx + s * .68, cy - s * .68); g.lineTo(cx - s * .1, cy); g.lineTo(cx + s * .68, cy + s * .68); g.closePath(); g.fill(); }
+  else { g.fillRect(cx + s * .42, cy - s * .64, s * .26, s * 1.28); g.moveTo(cx - s * .68, cy - s * .68); g.lineTo(cx + s * .1, cy); g.lineTo(cx - s * .68, cy + s * .68); g.closePath(); g.fill(); }
 };
 const covers = new Map();
 function cover(url) {
@@ -39,101 +54,212 @@ function cover(url) {
   img.onerror = () => { e.bad = 1; };
   img.src = url; return e;
 }
-function genCover(g, x, y, s, title) {
-  let h = 7; for (const ch of String(title || '♪')) h = (h * 31 + ch.codePointAt(0)) % 360;
-  const gr = g.createLinearGradient(x, y, x + s, y + s); gr.addColorStop(0, `hsl(${h} 52% 38%)`); gr.addColorStop(1, `hsl(${(h + 55) % 360} 58% 20%)`);
-  g.fillStyle = gr; g.fillRect(x, y, s, s);
-  g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.arc(x + s * .82, y + s * .16, s * .3, 0, 7); g.fill();
-  g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = s * .03;
-  g.beginPath(); g.arc(x + s * .24, y + s * .74, s * .16, 0, 7); g.stroke(); g.beginPath(); g.arc(x + s * .24, y + s * .74, s * .07, 0, 7); g.stroke();
-  const ini = String(title || '♪').split(/\s+/).filter(Boolean).slice(0, 2).map(w => [...w][0]).join('').toUpperCase() || '♪';
-  g.fillStyle = 'rgba(255,255,255,.92)'; g.font = `800 ${s * .4}px ${F}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ini, x + s / 2, y + s * .52);
+function genCover(g, x, y, s, title, empty = false) {
+  const c = tk();
+  g.fillStyle = c.g2; g.fillRect(x, y, s, s);
+  g.strokeStyle = c.veil2; g.lineWidth = Math.max(1, s * .025);
+  g.beginPath(); g.arc(x + s * .5, y + s * .5, s * .34, 0, Math.PI * 2); g.stroke();
+  if (empty) {
+    const cx = x + s * .5, cy = y + s * .5;
+    g.strokeStyle = c.t1; g.fillStyle = c.t1; g.lineWidth = Math.max(1.8, s * .045); g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(cx - s * .04, cy + s * .11); g.lineTo(cx - s * .04, cy - s * .14); g.lineTo(cx + s * .12, cy - s * .17); g.lineTo(cx + s * .12, cy + s * .08); g.stroke();
+    g.beginPath(); g.arc(cx - s * .09, cy + s * .12, s * .055, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(cx + s * .07, cy + s * .09, s * .055, 0, Math.PI * 2); g.fill();
+    return;
+  }
+  g.beginPath(); g.arc(x + s * .5, y + s * .5, s * .11, 0, Math.PI * 2); g.stroke();
+  const ini = String(title || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => [...w][0]).join('').toUpperCase() || '';
+  if (ini) {
+    g.fillStyle = c.t0; g.font = `800 ${Math.round(s * .32)}px ${c.f}`;
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ini, x + s / 2, y + s * .52);
+  }
 }
-function drawCover(g, x, y, s, t, title) {
-  const r = Math.min(18, s * .12);
+function drawCover(g, x, y, s, t, title, empty = false) {
+  const r = Math.min(8, s * .08);
   g.save(); rr(g, x, y, s, s, r); g.clip();
   const e = t ? cover(picOf(t)) : null;
   if (e?.ok && e.img?.width) {
     const iw = e.img.width, ih = e.img.height, m = Math.min(iw, ih);
-    try { g.drawImage(e.img, (iw - m) / 2, (ih - m) / 2, m, m, x, y, s, s); } catch { genCover(g, x, y, s, title); }
-  } else genCover(g, x, y, s, title);
+    try { g.drawImage(e.img, (iw - m) / 2, (ih - m) / 2, m, m, x, y, s, s); } catch { genCover(g, x, y, s, title, empty); }
+  } else genCover(g, x, y, s, title, empty);
   g.restore();
 }
 function appIcon(g, cx, cy, s, kind, active) {
-  g.fillStyle = active ? '#fff' : '#232b36'; rr(g, cx - s / 2, cy - s / 2, s, s, s * .28); g.fill();
-  const col = active ? '#11151b' : '#cfe0f2'; g.strokeStyle = col; g.fillStyle = col; g.lineWidth = s * .09; g.lineCap = 'round';
+  const c = tk();
+  g.fillStyle = active ? c.t0 : c.g2;
+  rr(g, cx - s / 2, cy - s / 2, s, s, s * .16); g.fill();
+  const col = active ? c.onLight : c.t1;
+  g.strokeStyle = col; g.fillStyle = col; g.lineWidth = Math.max(1.6, s * .08); g.lineCap = 'round'; g.lineJoin = 'round';
   if (kind === 'music') {
-    g.beginPath(); g.moveTo(cx + s * .08, cy + s * .16); g.lineTo(cx + s * .08, cy - s * .26); g.lineTo(cx + s * .3, cy - s * .31); g.lineTo(cx + s * .3, cy + s * .12); g.stroke();
-    g.beginPath(); g.arc(cx - s * .02, cy + s * .18, s * .11, 0, 7); g.fill(); g.beginPath(); g.arc(cx + s * .2, cy + s * .14, s * .11, 0, 7); g.fill();
+    g.beginPath(); g.moveTo(cx + s * .08, cy + s * .16); g.lineTo(cx + s * .08, cy - s * .24); g.lineTo(cx + s * .28, cy - s * .29); g.lineTo(cx + s * .28, cy + s * .12); g.stroke();
+    g.beginPath(); g.arc(cx - s * .02, cy + s * .18, s * .1, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(cx + s * .18, cy + s * .14, s * .1, 0, Math.PI * 2); g.fill();
   } else if (kind === 'nav') {
-    g.beginPath(); g.moveTo(cx, cy - s * .3); g.lineTo(cx + s * .24, cy + s * .18); g.lineTo(cx, cy + s * .06); g.lineTo(cx - s * .24, cy + s * .18); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(cx, cy - s * .28); g.lineTo(cx + s * .23, cy + s * .18); g.lineTo(cx, cy + s * .06); g.lineTo(cx - s * .23, cy + s * .18); g.closePath(); g.fill();
   } else {
-    g.beginPath(); g.arc(cx, cy, s * .13, 0, 7); g.stroke();
-    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.beginPath(); g.moveTo(cx + Math.cos(a) * s * .18, cy + Math.sin(a) * s * .18); g.lineTo(cx + Math.cos(a) * s * .3, cy + Math.sin(a) * s * .3); g.stroke(); }
+    g.beginPath(); g.arc(cx, cy, s * .13, 0, Math.PI * 2); g.stroke();
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      g.beginPath(); g.moveTo(cx + Math.cos(a) * s * .19, cy + Math.sin(a) * s * .19);
+      g.lineTo(cx + Math.cos(a) * s * .29, cy + Math.sin(a) * s * .29); g.stroke();
+    }
   }
 }
 
 export function drawCarPlay(G, g, x, y, W, H) {
   if (!G || !g || !W || !H) return;
+  const c = tk();
   const en = G.set?.lang === 'en', T = G.tube, cur = T?.cur || null;
   const stn = !cur && G.audio?.radio?.on ? G.audio.radio.station : null;
   const title = cur ? (T.liveTitle || (en ? cur.t : cur.gu || cur.t) || 'YouTube') : stn ? (en ? stn.name : stn.nameGu) : (en ? 'Nothing playing' : 'કંઈ વાગતું નથી');
   const artist = cur ? (T.liveAuthor || cur.by || 'YouTube') : stn ? stn.tagline : (en ? 'Open Music' : 'મ્યુઝિક ખોલો');
   const { t: pos, d: dur } = T?.getPos?.() || { t: 0, d: 0 }, playing = !!T?.isPlaying?.();
-  g.save(); g.translate(x, y); g.fillStyle = '#0b0f14'; g.fillRect(0, 0, W, H);
+  const car = G.player?.car;
+  const kmh = Math.round((car?.speed || 0) * 3.6);
+  const gear = String(G.box?.label || G.cockpit?._last?.gear || (kmh > 0 ? 'D' : 'P'));
+  const nav = G.nav?.now?.();
+  const lim = car ? speedLimitAt(G, car.x || 0, car.z || 0) : 0;
+
+  g.save(); g.translate(x, y); g.fillStyle = c.g0; g.fillRect(0, 0, W, H);
   g.textBaseline = 'middle';
-  if (W < 430 || H < 190) { // small centre screen: map plus a title strip
-    const sh = Math.max(36, H * .17);
+
+  // Small centre screen: full map + driving chip + compact bottom media bar
+  if (W < 430 || H < 190) {
+    const sh = Math.max(40, H * .2);
     navScreen(G, g, 0, 0, W, H - sh, 1);
-    g.fillStyle = '#141a22'; g.fillRect(0, H - sh, W, sh);
-    const fs = Math.max(12, sh * .42); g.font = `700 ${fs}px ${F}`; g.textAlign = 'left'; g.fillStyle = '#f2f5f8';
-    g.fillText(fit(g, '♪ ' + title, W * .55), 10, H - sh / 2);
-    const cy = H - sh / 2, s = sh * .3;
-    sym(g, W * .68, cy, s, 'prev', '#9fb2c8'); sym(g, W * .8, cy, s * 1.15, playing ? 'pause' : 'play', '#fff'); sym(g, W * .92, cy, s, 'next', '#9fb2c8');
+    // Driving overlay chip (top-left)
+    const ch = Math.max(34, (H - sh) * .24), cw = Math.min(W * .56, 168);
+    g.fillStyle = c.smoke2; rr(g, 8, 8, cw, ch, 6); g.fill();
+    if (nav) {
+      g.save(); g.translate(8 + ch * .48, 8 + ch / 2); g.rotate(nav.ang * Math.PI / 180);
+      g.strokeStyle = c.flare; g.lineWidth = Math.max(2.5, ch * .09); g.lineCap = 'round'; g.lineJoin = 'round';
+      g.beginPath(); g.moveTo(0, ch * .24); g.lineTo(0, -ch * .22); g.moveTo(-ch * .18, -ch * .06); g.lineTo(0, -ch * .23); g.lineTo(ch * .18, -ch * .06); g.stroke();
+      g.restore();
+      g.fillStyle = c.t0; g.font = `800 ${Math.max(14, ch * .46)}px ${c.f}`; g.textAlign = 'left';
+      g.fillText(fit(g, en ? nav.d.en : nav.d.gu, cw - ch - 6), 8 + ch, 8 + ch / 2);
+    } else {
+      g.fillStyle = c.t0; g.font = `800 ${Math.max(18, ch * .62)}px ${c.f}`; g.textAlign = 'left';
+      g.fillText(String(kmh), 16, 8 + ch / 2);
+      g.fillStyle = c.t1; g.font = `600 ${Math.max(11, ch * .32)}px ${c.f}`;
+      g.fillText('km/h', 16 + g.measureText(String(kmh)).width * 1.45, 8 + ch * .56);
+    }
+    // Bottom bar
+    g.fillStyle = c.g1; g.fillRect(0, H - sh, W, sh);
+    const fs = Math.max(13, sh * .38); g.font = `700 ${fs}px ${c.f}`; g.textAlign = 'left'; g.fillStyle = c.t0;
+    g.fillText(fit(g, title, W * .56), 12, H - sh / 2);
+    const cy = H - sh / 2, s = sh * .28;
+    const dim = !cur && !stn ? c.t2 : c.t0;
+    sym(g, W * .7, cy, s, 'prev', dim);
+    sym(g, W * .82, cy, s * 1.15, playing ? 'pause' : 'play', c.t0);
+    sym(g, W * .93, cy, s, 'next', dim);
     g.restore(); return;
   }
-  const pad = Math.max(10, W * .022), gap = pad, colW = Math.max(48, W * .088), innerW = W - 2 * pad - colW - 2 * gap;
-  const mapW = innerW * .54, cardX = pad + mapW + gap, cardW = innerW - mapW;
-  g.save(); rr(g, pad, pad, mapW, H - 2 * pad, 16); g.clip(); navScreen(G, g, pad, pad, mapW, H - 2 * pad, 1); g.restore();
-  // now-playing card
-  g.save(); rr(g, cardX, pad, cardW, H - 2 * pad, 18); g.fillStyle = '#161d27'; g.fill(); g.clip();
-  // stacked up from the bottom, so the controls are whole on a wide low screen too; the cover takes the rest
-  const cy2 = H - pad - H * .09, py2 = cy2 - H * .16, ay2 = py2 - H * .065, ty = ay2 - H * .075, ly = ty - H * .085;
-  const py = pad + H * .045, sPic = Math.min(cardW * .62, ly - H * .055 - py), px = cardX + (cardW - sPic) / 2;
-  drawCover(g, px, py, sPic, cur, title);
-  g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#8fa2ba'; g.font = `600 ${Math.max(10, H * .042)}px ${F}`;
-  g.fillText(en ? 'NOW PLAYING' : 'હવે વાગે છે', cardX + 14, ly); g.textAlign = 'right'; g.fillText(cur?.file ? '' : 'YouTube', cardX + cardW - 14, ly); g.textAlign = 'left';
-  g.fillStyle = '#fff'; g.font = `700 ${Math.max(14, H * .068)}px ${F}`; g.fillText(fit(g, title, cardW - 28), cardX + 14, ty);
-  g.fillStyle = '#9fb2c8'; g.font = `500 ${Math.max(11, H * .05)}px ${F}`; g.fillText(fit(g, artist, cardW - 28), cardX + 14, ay2);
-  g.restore();
-  const bw = cardW - 28, bx = cardX + 14;
-  g.fillStyle = '#2a3442'; rr(g, bx, py2, bw, Math.max(5, H * .022), 4); g.fill();
-  const pc = dur ? Math.min(1, pos / dur) : 0;
-  if (pc > 0) { g.fillStyle = '#fff'; rr(g, bx, py2, Math.max(8, bw * pc), Math.max(5, H * .022), 4); g.fill(); }
-  g.fillStyle = '#8fa2ba'; g.font = `500 ${Math.max(10, H * .04)}px ${F}`; g.textAlign = 'left'; g.fillText(fmtLen(pos) || '0:00', bx, py2 + H * .055);
-  g.textAlign = 'right'; g.fillText(fmtLen(dur), bx + bw, py2 + H * .055); g.textAlign = 'left';
-  const cs = H * .045;
-  const dim = !cur && !stn ? 'rgba(160,175,195,.45)' : '#cfe0f2';
-  sym(g, cardX + cardW * .3, cy2, cs, 'prev', dim);
-  g.fillStyle = dim === '#cfe0f2' ? '#fff' : '#39434f'; g.beginPath(); g.arc(cardX + cardW * .5, cy2, H * .062, 0, 7); g.fill();
-  sym(g, cardX + cardW * .5, cy2, cs * 1.2, playing ? 'pause' : 'play', dim === '#cfe0f2' ? '#11151b' : '#8fa2ba');
-  sym(g, cardX + cardW * .7, cy2, cs, 'next', dim);
-  // slim right column: clock, temperature, apps
-  const colX = cardX + cardW + gap;
-  g.fillStyle = '#fff'; g.font = `700 ${Math.max(13, colW * .4)}px ${F}`; g.textAlign = 'center';
+
+  // Standard 2026 display: slim left app rail | large map surface | compact now-playing panel
+  const pad = Math.max(10, W * .018), gap = pad;
+  const railW = Math.max(54, W * .095);
+  const innerW = W - 2 * pad - railW - 2 * gap;
+  const mapW = innerW * .64;
+  const cardW = innerW - mapW;
+  const mapX = pad + railW + gap;
+  const cardX = mapX + mapW + gap;
+  const innerH = H - 2 * pad;
+
+  // 1. Slim left app rail: time, temp, apps
+  g.fillStyle = c.g1; rr(g, pad, pad, railW, innerH, 8); g.fill();
   const hh = Math.floor(G.sky?.time || 10), mm = String(Math.floor((G.sky?.time || 10) % 1 * 60)).padStart(2, '0');
-  g.fillText(`${hh}:${mm}`, colX + colW / 2, pad + H * .06);
-  g.fillStyle = '#f0b44a'; g.font = `700 ${Math.max(12, colW * .34)}px ${F}`;
+  const cxRail = pad + railW / 2;
+  g.fillStyle = c.t0; g.font = `800 ${Math.max(14, railW * .34)}px ${c.f}`; g.textAlign = 'center';
+  g.fillText(`${hh}:${mm}`, cxRail, pad + innerH * .08);
   const temp = G.sky?.temp ?? G.sky?.w?.temp ?? '';
-  g.fillText(temp === '' ? '' : `${temp}°`, colX + colW / 2, pad + H * .145);
-  g.fillStyle = '#8fa2ba'; g.font = `500 ${Math.max(9, colW * .2)}px ${F}`;
-  const date = G.life?.date ? (en ? G.life.date.en : G.life.date.gu) : '';
-  g.fillText(fit(g, date, colW - 4), colX + colW / 2, pad + H * .205);
-  const sz = colW * .74, ay = pad + H * .315;
-  appIcon(g, colX + colW / 2, ay, sz, 'music', !!cur);
-  appIcon(g, colX + colW / 2, ay + sz * 1.25, sz, 'nav', false);
-  appIcon(g, colX + colW / 2, ay + sz * 2.5, sz, 'gear', false);
-  g.textAlign = 'center'; g.fillStyle = '#66788c'; g.font = `600 ${Math.max(9, colW * .2)}px ${F}`; if (!document.body.classList.contains('touch')) g.fillText(fit(g, keyName('KeyU'), colW), colX + colW / 2, ay + sz * 3.45); // opens the large panel
+  if (temp !== '') {
+    g.fillStyle = temp < 0 ? c.cold : c.t1; g.font = `700 ${Math.max(13, railW * .29)}px ${c.f}`;
+    g.fillText(`${temp}°`, cxRail, pad + innerH * .17);
+  }
+  const sz = Math.min(railW * .68, innerH * .14);
+  const ay = pad + innerH * .36;
+  appIcon(g, cxRail, ay, sz, 'nav', true);
+  appIcon(g, cxRail, ay + sz * 1.32, sz, 'music', !!cur || !!stn);
+  appIcon(g, cxRail, ay + sz * 2.64, sz, 'gear', false);
+  if (!document.body.classList.contains('touch')) {
+    g.fillStyle = c.t2; g.font = `700 ${Math.max(10, railW * .22)}px ${c.f}`;
+    g.fillText(fit(g, keyName('KeyU'), railW - 6), cxRail, H - pad - innerH * .07);
+  }
+
+  // 2. Main map surface
+  g.save(); rr(g, mapX, pad, mapW, innerH, 8); g.clip();
+  navScreen(G, g, mapX, pad, mapW, innerH, 1);
+
+  // Big readable driving overlay on top-left of map
+  const ovPad = Math.max(10, innerH * .045);
+  const ovH = Math.max(54, innerH * .24);
+  const ovW = Math.min(mapW - ovPad * 2, nav ? mapW * .76 : Math.max(168, mapW * .48));
+  g.fillStyle = c.smoke2; rr(g, mapX + ovPad, pad + ovPad, ovW, ovH, 6); g.fill();
+  if (nav) {
+    const ax = mapX + ovPad + ovH * .52, aY = pad + ovPad + ovH / 2, as = ovH * .26;
+    g.save(); g.translate(ax, aY); g.rotate(nav.ang * Math.PI / 180);
+    g.strokeStyle = c.flare; g.lineWidth = Math.max(3, ovH * .085); g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(0, as); g.lineTo(0, -as * .9); g.moveTo(-as * .7, -as * .2); g.lineTo(0, -as); g.lineTo(as * .7, -as * .2); g.stroke();
+    g.restore();
+    const tx = mapX + ovPad + ovH;
+    g.textAlign = 'left'; g.fillStyle = c.t0; g.font = `800 ${Math.max(18, ovH * .4)}px ${c.f}`;
+    g.fillText(fit(g, en ? nav.d.en : nav.d.gu, ovW - ovH - 12), tx, pad + ovPad + ovH * .38);
+    g.fillStyle = c.t1; g.font = `550 ${Math.max(12, ovH * .25)}px ${c.f}`;
+    g.fillText(fit(g, nav.name || (en ? nav.say.en : nav.say.gu), ovW - ovH - 12), tx, pad + ovPad + ovH * .72);
+  } else {
+    g.textAlign = 'left'; g.fillStyle = c.t0; g.font = `800 ${Math.max(28, ovH * .66)}px ${c.f}`;
+    const spTxt = String(kmh);
+    g.fillText(spTxt, mapX + ovPad + 14, pad + ovPad + ovH * .52);
+    const spW = g.measureText(spTxt).width;
+    g.fillStyle = c.t1; g.font = `600 ${Math.max(12, ovH * .24)}px ${c.f}`;
+    g.fillText('km/h', mapX + ovPad + 20 + spW, pad + ovPad + ovH * .62);
+    // Gear badge
+    const gs = Math.max(26, ovH * .48), gx = mapX + ovPad + ovW - gs - 12, gy = pad + ovPad + (ovH - gs) / 2;
+    g.fillStyle = c.g2; rr(g, gx, gy, gs, gs, 4); g.fill();
+    g.fillStyle = c.t0; g.font = `800 ${Math.max(14, gs * .56)}px ${c.f}`; g.textAlign = 'center';
+    g.fillText(gear, gx + gs / 2, gy + gs * .52);
+    if (lim) {
+      const ls = gs, lx = gx - ls - 8;
+      g.fillStyle = c.t0; g.beginPath(); g.arc(lx + ls / 2, gy + ls / 2, ls / 2, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = c.bad; g.lineWidth = Math.max(2.5, ls * .11); g.stroke();
+      g.fillStyle = c.onLight; g.font = `800 ${Math.max(11, ls * .42)}px ${c.f}`;
+      g.fillText(String(lim), lx + ls / 2, gy + ls * .53);
+    }
+  }
+  g.restore();
+
+  // 3. Compact right now-playing column
+  g.save(); rr(g, cardX, pad, cardW, innerH, 8); g.fillStyle = c.g1; g.fill(); g.clip();
+  const cp = Math.max(12, cardW * .08);
+  const cy2 = H - pad - innerH * .11;
+  const py2 = cy2 - innerH * .15;
+  const ay2 = py2 - innerH * .085;
+  const ty = ay2 - innerH * .095;
+  const sPic = Math.min(cardW - cp * 2, Math.max(40, ty - pad - innerH * .09));
+  const px = cardX + (cardW - sPic) / 2;
+  drawCover(g, px, pad + cp, sPic, cur, title, !cur && !stn);
+  g.textBaseline = 'middle'; g.textAlign = 'left';
+  g.fillStyle = c.t0; g.font = `750 ${Math.max(14, innerH * .068)}px ${c.f}`;
+  g.fillText(fit(g, title, cardW - cp * 2), cardX + cp, ty);
+  g.fillStyle = c.t1; g.font = `500 ${Math.max(11.5, innerH * .048)}px ${c.f}`;
+  g.fillText(fit(g, artist, cardW - cp * 2), cardX + cp, ay2);
+  const bw = cardW - cp * 2, bx = cardX + cp, bh = Math.max(4, innerH * .018);
+  g.fillStyle = c.g3; rr(g, bx, py2, bw, bh, 2); g.fill();
+  const pc = dur ? Math.min(1, pos / dur) : 0;
+  if (pc > 0) { g.fillStyle = c.t0; rr(g, bx, py2, Math.max(6, bw * pc), bh, 2); g.fill(); }
+  g.fillStyle = c.t2; g.font = `600 ${Math.max(10, innerH * .038)}px ${c.f}`;
+  g.textAlign = 'left'; g.fillText(fmtLen(pos) || '0:00', bx, py2 + innerH * .05);
+  g.textAlign = 'right'; g.fillText(fmtLen(dur), bx + bw, py2 + innerH * .05);
+  const cs = Math.max(8, innerH * .044);
+  const dim = !cur && !stn ? c.t2 : c.t0;
+  sym(g, cardX + cardW * .26, cy2, cs, 'prev', dim);
+  const pr = Math.max(16, innerH * .068);
+  g.fillStyle = (cur || stn) ? c.t0 : c.g3;
+  g.beginPath(); g.arc(cardX + cardW * .5, cy2, pr, 0, Math.PI * 2); g.fill();
+  sym(g, cardX + cardW * .5, cy2, cs * 1.15, playing ? 'pause' : 'play', (cur || stn) ? c.onLight : c.t1);
+  sym(g, cardX + cardW * .74, cy2, cs, 'next', dim);
+  g.restore();
+
   g.restore();
 }
 
@@ -212,7 +338,7 @@ export function createCarPlayPanel(G) {
       <div class="cp-chips"><button type="button" data-cp="impdo">${L('ઉમેરો', 'Import')}</button><button type="button" data-cp="imptog">${L('રદ કરો', 'Cancel')}</button></div>
       <p class="cp-note">${L('YouTube શોધ API પ્લેલિસ્ટનાં ગીતોની યાદી નથી આપતું; આ લિંક આખી પ્લેલિસ્ટ તરીકે ઉમેરાશે.', 'The YouTube search API does not list songs inside a playlist; the link is saved as a playable playlist item.')}</p>
     </form>` : '';
-    return `<div class="cp-sec">${L('પ્લેલિસ્ટ', 'Playlists')} · ${m.playlists.length}/${PL_MAX}</div>
+    return `<div class="cp-sec">${L('પ્લેલિસ્ટ', 'Playlists')} ${m.playlists.length}/${PL_MAX}</div>
       ${rows || `<p class="cp-note">${L('હજી કોઈ પ્લેલિસ્ટ નથી.', 'No playlists yet.')}</p>`}
       <form class="cp-search" onsubmit="return false"><input id="cppl" type="text" maxlength="${PL_NAME_MAX}" placeholder="${L('નવી પ્લેલિસ્ટનું નામ', 'New playlist name')}" value="${escQ(st.plNewName)}" aria-label="Playlist name"><button type="button" class="cp-go" data-cp="newpl">${L('બનાવો', 'Create')}</button></form>
       <div class="cp-chips"><button data-cp="imptog">${L('YouTube પ્લેલિસ્ટ લિંક ઉમેરો', 'Import YouTube playlist link')}</button></div>${impForm}`;
@@ -241,21 +367,32 @@ export function createCarPlayPanel(G) {
   }
   function render() {
     if (el.hidden) return;
-    const tabs = `<div class="cp-tabs">${[['music', L('સંગીત', 'Music')], ['car', L('ગાડી', 'Car')]].map(([k, n]) => `<button type="button" class="${st.tab === k ? 'on' : ''}" data-cp="tab:${k}">${n}</button>`).join('')}</div>`;
+    const carIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 16l1.5-5h11L19 16v3h-2v-1H7v1H5v-3z"/><circle cx="8" cy="14" r="1"/><circle cx="16" cy="14" r="1"/></svg>';
+    const closeIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    const rail = `<aside class="cp-rail" aria-label="CarPlay">
+      <div class="cp-brand"><b>CarPlay</b></div>
+      <nav class="cp-tabs" aria-label="CarPlay tabs">
+        <button type="button" class="${st.tab === 'music' ? 'on' : ''}" aria-pressed="${st.tab === 'music'}" data-cp="tab:music">${IC.note}<span>${L('સંગીત', 'Music')}</span></button>
+        <button type="button" class="${st.tab === 'car' ? 'on' : ''}" aria-pressed="${st.tab === 'car'}" data-cp="tab:car">${carIcon}<span>${L('ગાડી', 'Car')}</span></button>
+      </nav>
+      <div class="cp-rail-foot">
+        <span class="cp-key">${esc(keyName('KeyU'))}</span>
+        <button type="button" class="cp-x" data-cp="close" aria-label="Close">${closeIcon}</button>
+      </div>
+    </aside>`;
     if (st.tab === 'car') { // colours, drive mode, climate and switches of this car
-      const at = el.querySelector('.cp-box')?.scrollTop || 0;
-      el.innerHTML = `<div class="cp-box" role="dialog" aria-label="CarPlay"><div class="cp-head"><b>CarPlay</b>${tabs}<button class="cp-x" data-cp="close" aria-label="Close">✕</button></div>${carTabHTML(G, car, G.cockpit?._int?.real)}</div>`;
-      el.querySelector('.cp-box').scrollTop = at; T.releaseSlot('carplay'); return;
+      const at = el.querySelector('.cp-main')?.scrollTop || 0;
+      el.innerHTML = `<div class="cp-box" role="dialog" aria-label="CarPlay">${rail}<main class="cp-main">${carTabHTML(G, car, G.cockpit?._int?.real)}</main></div>`;
+      el.querySelector('.cp-main').scrollTop = at; T.releaseSlot('carplay'); return;
     }
     const cur = T.cur, { t: pos, d: dur } = T.getPos(), pc = dur ? Math.round(pos / dur * 1000) : 0;
     const saved = cur && inLib(G, cur);
     const qSaveForm = st.qSaveOpen && T.queue.length ? `<form class="cp-search" onsubmit="return false"><input id="cpqsave" type="text" maxlength="${PL_NAME_MAX}" placeholder="${L('પ્લેલિસ્ટનું નામ', 'Playlist name')}" value="${escQ(st.qSaveName)}" aria-label="Playlist name"><button type="button" class="cp-go" data-cp="qsave">${L('સાચવો', 'Save')}</button></form>` : '';
     const m = musicStore(G);
-    el.innerHTML = `<div class="cp-box" role="dialog" aria-label="CarPlay">
-      <div class="cp-head"><b>CarPlay</b>${tabs}<span>${esc(keyName('KeyU'))} · ${L('બંધ કરવા ફરી દબાવો', 'press again to close')}</span><button class="cp-x" data-cp="close" aria-label="Close">✕</button></div>
-      <div class="cp-grid"><div>
+    el.innerHTML = `<div class="cp-box" role="dialog" aria-label="CarPlay">${rail}
+      <main class="cp-main"><div class="cp-grid"><div>
         <div class="cp-slot" data-cp-slot>${T.win && cur || cur?.file ? `<span>${L('ગાડીનાં સ્પીકરમાં વાગે છે', 'Playing through the car’s speakers')}</span>` : cur ? '' : `<span>${L('હાલ કંઈ વાગતું નથી', 'Nothing is playing')}</span>`}</div>
-        ${cur ? `<div class="cp-now"><h3>${esc(T.liveTitle || titleOf(cur))}</h3><p>${cur.file ? esc(cur.by || L('મારું ગીત', 'My song')) : esc(T.liveAuthor || cur.by || 'YouTube') + ' · YouTube'}</p></div>
+        ${cur ? `<div class="cp-now"><h3>${esc(T.liveTitle || titleOf(cur))}</h3><p>${cur.file ? esc(cur.by || L('મારું ગીત', 'My song')) : esc(T.liveAuthor || cur.by || 'YouTube') + ' / YouTube'}</p></div>
         <input type="range" class="cp-seek" min="0" max="1000" step="1" value="${pc}" data-cp-seek aria-label="Seek">
         <div class="cp-times"><span data-cp-cur>${fmtLen(pos) || '0:00'}</span><span data-cp-dur>${fmtLen(dur || cur.len)}</span></div>` : `<p class="cp-note">${L('રેડિયો સ્ટેશન પસંદ કરો અથવા શોધમાંથી ગીત વગાડો.', 'Pick a radio station, or play a song from Search.')}</p>`}
         <div class="cp-ctl">
@@ -266,20 +403,20 @@ export function createCarPlayPanel(G) {
           <button data-cp="repeat" class="${T.repeat !== 'off' ? 'on' : ''}" aria-label="Repeat">${IC.repeat}<small>${T.repeat === 'one' ? '1' : T.repeat === 'all' ? L('બધું', 'All') : L('બંધ', 'Off')}</small></button>
         </div>
         ${cur ? `<div class="cp-vol"><span class="cp-vic">${IC.vol}</span><input type="range" min="0" max="1" step=".05" value="${G.set.radio ?? .8}" data-cp-vol aria-label="Volume"><b data-cp-volb>${Math.round((G.set.radio ?? .8) * 100)}</b></div>` : ''}
-        <div class="cp-chips">${cur ? `<button data-cp="sh:cur:0">${L('+ પ્લેલિસ્ટમાં ઉમેરો', '+ Add to playlist')}</button>` : ''}${T.win ? `<button data-cp="winoff">${L('સાદા પ્લેયરમાં', 'Normal player')}</button>` : T.canLink ? `<button data-cp="win">${L('ગાડીનાં સ્પીકરમાં', 'Through the car’s speakers')}</button>` : ''}${cur?.file ? '' : saved ? `<button disabled>${L('લાઈબ્રેરીમાં છે ✓', 'In library ✓')}</button>` : cur ? `<button data-cp="addcur">${L('લાઈબ્રેરીમાં ઉમેરો', 'Add to library')}</button>` : ''}<button data-cp="stop">${L('બંધ કરો', 'Stop')}</button></div>
-        <div class="cp-sec">${L('કતાર', 'Queue')}${T.queue.length ? ' · ' + T.queue.length : ''}</div>
+        <div class="cp-chips">${cur ? `<button data-cp="sh:cur:0">${L('+ પ્લેલિસ્ટમાં ઉમેરો', '+ Add to playlist')}</button>` : ''}${T.win ? `<button data-cp="winoff">${L('સાદા પ્લેયરમાં', 'Normal player')}</button>` : T.canLink ? `<button data-cp="win">${L('ગાડીનાં સ્પીકરમાં', 'Through the car’s speakers')}</button>` : ''}${cur?.file ? '' : saved ? `<button disabled>${L('લાઈબ્રેરીમાં છે', 'In library')}</button>` : cur ? `<button data-cp="addcur">${L('લાઈબ્રેરીમાં ઉમેરો', 'Add to library')}</button>` : ''}<button data-cp="stop">${L('બંધ કરો', 'Stop')}</button></div>
+        <div class="cp-sec">${L('કતાર', 'Queue')}${T.queue.length ? ' ' + T.queue.length : ''}</div>
         ${T.queue.length ? T.queue.map((q, i) => row(q, `qplay:${i}`, addBtn('q', i, `<button class="cp-sq" data-cp="qrm:${i}" aria-label="Remove">✕</button>`))).join('') + `<div class="cp-chips"><button data-cp="qsaveopen">${L('કતાર પ્લેલિસ્ટ તરીકે સાચવો', 'Save queue as playlist')}</button><button data-cp="qclear">${L('કતાર ખાલી કરો', 'Clear queue')}</button></div>${qSaveForm}` : `<p class="cp-note">${L('કતાર ખાલી છે.', 'Queue is empty.')}</p>`}
         ${m.recent.length ? `<div class="cp-sec">${L('આગળ સાંભળો', 'Recent')}</div>` + m.recent.slice(0, 5).map((t, i) => row(t, `rec:${i}`, addBtn('rec', i))).join('') : ''}
       </div><div>
-        <div class="cp-sec" style="margin-top:2px">${L('YouTube પર શોધો', 'Search YouTube')}</div>
+        <div class="cp-sec cp-sec-top">${L('YouTube પર શોધો', 'Search YouTube')}</div>
         <form class="cp-search" onsubmit="return false"><input id="cpq" type="search" autocomplete="off" enterkeyhint="search" placeholder="${L('ગીતો શોધો', 'Search songs')}" value="${escQ(st.q)}" aria-label="Search"><button type="button" class="cp-go" data-cp="search">${L('શોધો', 'Search')}</button></form>
         ${searchBody()}
         <form class="cp-search" onsubmit="return false"><input id="cplink" type="url" inputmode="url" placeholder="${L('YouTube લિંક ચોંટાડો', 'Paste a YouTube link')}" aria-label="YouTube link"><button type="button" class="cp-go" data-cp="addlink">${L('ઉમેરો', 'Add')}</button></form>
         ${playlistsSection()}
         ${mySongs().length ? `<div class="cp-sec">${L('મારાં ગીતો', 'My songs')}</div>` + mySongs().map((t, i) => row(t, `my:${i}`, addBtn('my', i))).join('') : ''}
         <div class="cp-sec">${L('રમતનાં સ્ટેશન', 'Game stations')}</div>
-        ${RADIO_STATIONS.map((q, n) => `<button class="cp-row" data-cp="stn:${n}"><span class="tx"><b>${esc(en() ? q.name : q.nameGu)}</b><em>${esc(q.tagline)}</em></span><span>${G.audio.radio?.index === n && !T.on ? '♪' : '▶'}</span></button>`).join('')}
-      </div></div></div>${sheetHtml()}`;
+        ${RADIO_STATIONS.map((q, n) => `<button class="cp-row" data-cp="stn:${n}"><span class="tx"><b>${esc(en() ? q.name : q.nameGu)}</b><em>${esc(q.tagline)}</em></span><span class="cp-sq-ind">${G.audio.radio?.index === n && !T.on ? IC.note : IC.play}</span></button>`).join('')}
+      </div></div></main></div>${sheetHtml()}`;
     requestAnimationFrame(() => {
       const sl = el.querySelector('[data-cp-slot]');
       if (sl && !st.sheet?.track) { T.claimSlot(sl, 'carplay'); T.syncSlot(); } else T.releaseSlot('carplay');

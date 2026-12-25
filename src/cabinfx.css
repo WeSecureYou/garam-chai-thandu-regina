@@ -1,5 +1,5 @@
-/* Projected windscreen HUD and Car tab controls inside CarPlay.
-   No edge accent strips or side borders: selection uses full background fills and subtle outlines. */
+/* Windscreen HUD and Car settings tab inside CarPlay.
+   Tokens only from src/ui.css. No edge strips, no tracked capitals, no nested cards. */
 
 #cab-hud {
   position: fixed;
@@ -12,95 +12,90 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
-  font-family: "DIN Alternate", "SF Pro Display", -apple-system, "Hind Vadodara", sans-serif;
-  color: rgba(235, 248, 255, 0.92);
-  text-shadow: 0 0 10px rgba(80, 210, 255, 0.48), 0 1px 3px rgba(0, 0, 0, 0.55);
-  transition: opacity 0.25s ease;
+  gap: var(--s1);
+  font-family: var(--f);
+  color: var(--t0);
+  text-shadow: 0 0 2px var(--g0), 0 2px 10px var(--smoke-2);
+  transition: opacity var(--mid) var(--out);
   will-change: transform, opacity;
 }
 #cab-hud[hidden] { display: none; }
-#cab-hud.mode-1 {
-  color: rgba(255, 236, 214, 0.94);
-  text-shadow: 0 0 10px rgba(255, 138, 42, 0.52), 0 1px 3px rgba(0, 0, 0, 0.58);
-}
-#cab-hud.mode-2 {
-  color: rgba(255, 232, 232, 0.95);
-  text-shadow: 0 0 12px rgba(255, 62, 54, 0.58), 0 1px 3px rgba(0, 0, 0, 0.6);
-}
+#cab-hud.mode-1 { color: var(--warn); }
+#cab-hud.mode-2 { color: var(--flare-hi); }
 
 .ch-rev {
   display: flex;
   gap: 3px;
   height: 5px;
-  align-items: flex-end;
+  align-items: center;
 }
 .ch-rev i {
   display: block;
-  width: 10px;
+  width: 11px;
   height: 4px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.14);
-  transition: background-color 0.08s linear;
+  border-radius: 1px;
+  background: var(--veil-2);
+  transition: background-color 80ms linear;
 }
-.ch-rev i.on.g { background: rgba(62, 238, 178, 0.92); box-shadow: 0 0 6px rgba(62, 238, 178, 0.55); }
-.ch-rev i.on.y { background: rgba(255, 194, 48, 0.95); box-shadow: 0 0 6px rgba(255, 194, 48, 0.6); }
-.ch-rev i.on.r { background: rgba(255, 58, 48, 0.98); box-shadow: 0 0 8px rgba(255, 58, 48, 0.72); }
+.ch-rev i.on.g { background: var(--good); }
+.ch-rev i.on.y { background: var(--warn); }
+.ch-rev i.on.r { background: var(--bad); }
 
 .ch-row {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--s3);
   line-height: 1;
 }
 .ch-spd {
   display: flex;
   align-items: baseline;
   gap: 4px;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 .ch-spd b {
-  font-size: 32px;
-  font-weight: 700;
+  font-size: 38px;
+  font-weight: 800;
+  font-stretch: 76%;
   letter-spacing: -0.02em;
 }
 .ch-spd small {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  opacity: 0.72;
+  color: var(--t1);
 }
 .ch-gear {
-  min-width: 26px;
-  height: 26px;
+  min-width: 28px;
+  height: 28px;
   padding: 0 6px;
-  border-radius: 7px;
+  border-radius: var(--r1);
   display: grid;
   place-items: center;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 800;
-  border: 1.5px solid rgba(255, 255, 255, 0.34);
-  background: rgba(8, 16, 26, 0.16);
+  font-stretch: 80%;
+  background: var(--smoke-2);
+  color: var(--t0);
 }
 .ch-gear.hot {
-  border-color: rgba(255, 68, 56, 0.85);
-  color: #ff6256;
+  background: var(--bad);
+  color: var(--g0);
 }
 .ch-lim {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  border: 2.5px solid rgba(238, 62, 54, 0.88);
-  background: rgba(255, 255, 255, 0.86);
-  color: #14171c;
+  outline: 2.5px solid var(--bad);
+  outline-offset: -2.5px;
+  background: var(--t0);
+  color: var(--on-light);
   text-shadow: none;
   display: grid;
   place-items: center;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.9;
+  font-stretch: 78%;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 .ch-lim[hidden] { display: none; }
 
@@ -108,229 +103,272 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.9;
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 .ch-nav[hidden] { display: none; }
 .ch-nav svg {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   flex: none;
 }
 
 .ch-ind {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 10px;
+  gap: var(--s3);
+  font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  opacity: 0.72;
+  color: var(--t1);
 }
 .ch-ind span.sig {
-  opacity: 0.16;
-  color: #46f086;
+  opacity: 0.18;
+  color: var(--good);
   text-shadow: none;
 }
 .ch-ind span.sig.on {
   opacity: 1;
-  text-shadow: 0 0 8px rgba(70, 240, 134, 0.75);
 }
 
-/* Mobile / narrow screens: compact & slightly higher so it clears the steering wheel */
 @media (max-width: 720px), (pointer: coarse) {
-  #cab-hud {
-    bottom: 33%;
-    gap: 3px;
-  }
-  .ch-spd b { font-size: 24px; }
-  .ch-spd small { font-size: 8.5px; }
-  .ch-gear { min-width: 22px; height: 22px; font-size: 12.5px; border-radius: 6px; }
-  .ch-lim { width: 24px; height: 24px; font-size: 10px; border-width: 2px; }
-  .ch-rev i { width: 7px; height: 3px; }
-  .ch-row { gap: 10px; }
-  .ch-nav { font-size: 11px; }
+  #cab-hud { bottom: 33%; gap: 3px; }
+  .ch-spd b { font-size: 28px; }
+  .ch-spd small { font-size: 10px; }
+  .ch-gear { min-width: 24px; height: 24px; font-size: 13px; }
+  .ch-lim { width: 25px; height: 25px; font-size: 10.5px; }
+  .ch-rev i { width: 8px; height: 3px; }
+  .ch-row { gap: var(--s2); }
+  .ch-nav { font-size: 12px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   #cab-hud { bottom: 47%; left: 40%; }
 }
 
-/* Car tab switcher & controls inside #carplay */
-.cp-tabs {
-  display: inline-flex;
-  gap: 4px;
-  padding: 3px;
-  border-radius: 999px;
-  background: #171e28;
-  margin-left: 8px;
-}
-.cp-tabs button {
-  padding: 7px 14px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #9aa7b4;
-  min-height: 34px;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-.cp-tabs button.on {
-  background: #fff;
-  color: #0d1117;
-}
-
+/* Car tab inside #carplay: flat sections on the graphite plane, no cards in cards */
 .cp-car {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: var(--s5) var(--s6);
+  padding: var(--s2) 0 var(--s4);
 }
-.cp-card {
-  background: #171e28;
-  border-radius: 18px;
-  padding: 14px;
+.cp-secblk {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--s3);
+  min-width: 0;
 }
-.cp-card.span2 { grid-column: 1 / -1; }
-.cp-card h4 {
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #9aa7b4;
-  margin: 0;
+.cp-sechd {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
-  align-items: center;
+  gap: var(--s3);
 }
-.cp-card h4 b { color: #f2f5f8; font-size: 13px; letter-spacing: 0; text-transform: none; }
-
-.cp-swatches {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+.cp-sechd h4 {
+  margin: 0;
+  font: 700 17px/1.2 var(--f);
+  font-stretch: 86%;
+  color: var(--t0);
 }
-.cp-sw {
-  height: 38px;
-  border-radius: 11px;
-  border: 2px solid transparent;
-  cursor: pointer;
-  position: relative;
-  outline: none;
-}
-.cp-sw.on {
-  border-color: #fff;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28);
-}
-
-.cp-hexrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.cp-hexrow label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: #c3ccd4;
-  background: #232b36;
-  padding: 5px 10px;
-  border-radius: 10px;
-}
-.cp-hexrow input[type="color"] {
-  width: 24px;
-  height: 22px;
-  border: 0;
-  padding: 0;
-  background: none;
-  cursor: pointer;
+.cp-sechd b {
+  font: 700 15px/1.2 var(--f);
+  font-stretch: 80%;
+  color: var(--t1);
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 .cp-seg {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  gap: 5px;
-  background: #0d1117;
-  padding: 4px;
-  border-radius: 13px;
+  gap: var(--s1);
 }
 .cp-seg button {
-  padding: 9px 8px;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #9aa7b4;
-  min-height: 40px;
+  min-height: 46px;
+  padding: var(--s2) var(--s2);
+  border-radius: var(--r1);
+  background: var(--g2);
+  color: var(--t0);
+  font: 650 14px/1.15 var(--f);
+  transition: background-color var(--fast), color var(--fast), transform var(--fast);
 }
+.cp-seg button:hover { background: var(--g3); }
+.cp-seg button:active { transform: scale(0.975); }
 .cp-seg button.on {
-  background: #fff;
-  color: #0d1117;
+  background: var(--t0);
+  color: var(--on-light);
+}
+
+.cp-feel {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--s2) var(--s2);
+  margin: var(--s1) 0 0;
+}
+@media (max-width: 440px) {
+  .cp-feel { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.cp-feel div { display: grid; gap: 2px; min-width: 0; }
+.cp-feel dt {
+  font: 500 12.5px/1.25 var(--f);
+  color: var(--t1);
+}
+.cp-feel dd {
+  margin: 0;
+  font: 750 24px/1 var(--f);
+  font-stretch: 76%;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--t0);
+}
+
+.cp-hvac {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) 54px;
+  align-items: center;
+  gap: var(--s4);
+}
+.cp-hvac button {
+  width: 54px;
+  height: 54px;
+  border-radius: var(--r1);
+  background: var(--g2);
+  color: var(--t0);
+  font: 700 24px/1 var(--f);
+  display: grid;
+  place-items: center;
+  transition: background-color var(--fast), transform var(--fast);
+}
+.cp-hvac button:hover { background: var(--g3); }
+.cp-hvac button:active { transform: scale(0.96); }
+.cp-hvac-mid {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.cp-hvac-mid strong {
+  font: 800 44px/0.92 var(--f);
+  font-stretch: 76%;
+  font-variant-numeric: tabular-nums lining-nums;
+  text-align: center;
+  color: var(--t0);
+}
+.cp-hvac-bar {
+  height: 6px;
+  border-radius: var(--r1);
+  background: var(--g3);
+  overflow: hidden;
+}
+.cp-hvac-bar i {
+  display: block;
+  height: 100%;
+  border-radius: var(--r1);
+  background: var(--t0);
+  transition: width var(--mid) var(--out);
+}
+.cp-hvac-rng {
+  display: flex;
+  justify-content: space-between;
+  font: 500 12px/1 var(--f);
+  color: var(--t2);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.cp-swatches {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.cp-sw {
+  height: 44px;
+  border-radius: var(--r1);
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: transform var(--fast), outline-color var(--fast);
+}
+.cp-sw:active { transform: scale(0.96); }
+.cp-sw.on {
+  outline-color: var(--t0);
+}
+
+.cp-hexrow {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.cp-hexrow label {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  padding: 0 var(--s3);
+  border-radius: var(--r1);
+  background: var(--g2);
+  font: 550 13.5px/1.2 var(--f);
+  color: var(--t0);
+}
+.cp-hexrow input[type="color"] {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+.cp-amb-vol {
+  flex: 1;
+  min-width: 160px;
+  padding: 0 var(--s1);
+  font-size: 13px;
+  color: var(--t1);
 }
 
 .cp-toggles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--s2);
 }
 .cp-tog {
-  background: #232b36;
-  color: #d8e0e8;
-  border-radius: 12px;
-  padding: 10px 12px;
-  min-height: 46px;
+  min-height: 50px;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r1);
+  background: var(--g2);
+  color: var(--t0);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 13px;
-  font-weight: 600;
+  gap: var(--s2);
+  font: 600 14.5px/1.2 var(--f);
   text-align: left;
+  transition: background-color var(--fast), color var(--fast), transform var(--fast);
 }
+.cp-tog:hover { background: var(--g3); }
+.cp-tog:active { transform: scale(0.98); }
 .cp-tog b {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  opacity: 0.7;
+  font: 700 13px/1 var(--f);
+  font-stretch: 82%;
+  color: var(--t1);
+  flex: none;
 }
 .cp-tog.on {
-  background: #f2f5f8;
-  color: #0d1117;
+  background: var(--t0);
+  color: var(--on-light);
 }
-.cp-tog.on b { opacity: 0.9; }
+.cp-tog.on b { color: var(--on-light); }
 .cp-tog.warn.on {
-  background: #ff9c24;
-  color: #141008;
+  background: var(--warn);
+  color: var(--on-light);
 }
+.cp-tog.warn.on b { color: var(--on-light); }
 
-.cp-hvac {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  background: #0d1117;
-  border-radius: 13px;
-  padding: 6px;
+@media (max-width: 780px) {
+  .cp-car { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
 }
-.cp-hvac button {
-  width: 42px;
-  height: 40px;
-  border-radius: 10px;
-  background: #232b36;
-  color: #fff;
-  font-size: 18px;
-  font-weight: 700;
-}
-.cp-hvac b {
-  font-size: 20px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 640px) {
-  .cp-car { grid-template-columns: minmax(0, 1fr); }
+@media (max-height: 520px) {
+  .cp-car { gap: var(--s3) var(--s4); padding: 0 0 var(--s2); }
+  .cp-hvac-mid strong { font-size: 32px; }
+  .cp-hvac button { width: 46px; height: 46px; }
+  .cp-seg button { min-height: 44px; font-size: 13px; }
+  .cp-tog { min-height: 44px; padding: var(--s2); font-size: 13.5px; }
 }
