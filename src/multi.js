@@ -25,7 +25,7 @@ export class Multi {
   get me() { return this.hosting ? 'host' : this.p?.id; }
   get on() { return this.state === 'on'; }
   set(s, e) { this.state = s; this.err = e; this.refresh(); }
-  refresh() { this.G.phone.refresh(); this.G.lobby?.refresh(); }
+  refresh() { this.G.phone.refresh(); this.G.lobby?.refresh(); this.G.cloud?.badge(); }
   get here() { const I = this.G.inside; return I ? `${I.kind}:${I.o?.id || I.o?.home?.id || I.o?.name || ''}`.slice(0, 60) : ''; }
   async peer(id) { const { Peer } = await import('peerjs'); return new Promise((ok, no) => { const p = this.p = id ? new Peer(id) : new Peer(); p.on('call', m => this.G.calls.media(m)); const t = setTimeout(() => no(new Error('timeout')), 12000), back = () => setTimeout(() => { if (this.p === p && !p.destroyed && p.disconnected) p.reconnect(); }, 900); p.on('disconnected', back); this.back = back; p.on('open', () => { clearTimeout(t); ok(p); }); p.on('error', e => { clearTimeout(t); no(e); if (this.on && e.type !== 'peer-unavailable') this.G.hud.note(X('કનેક્શનમાં તકલીફ', 'Connection trouble'), 'warn'); }); }); }
   async host(again) { this.srv = null; this.leave(); this.set('wait'); const fresh = () => Array.from({ length: 5 }, () => ABC[Math.floor(Math.random() * ABC.length)]).join(''); let code = again || fresh(); try { let p; for (let i = 0; !p; i++) try { p = await this.peer(PRE + code); } catch (e) { if (!again || i > 5 || e.type !== 'unavailable-id') throw e; await new Promise(r => setTimeout(r, 1500)); } this.code = code; this.serve(p); } catch { this.fail(); } }

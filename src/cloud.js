@@ -25,6 +25,10 @@ export class Cloud {
   constructor(G) {
     this.G = G; this.trouble = new Trouble(G); this.tok = LS.get('gctr-acct', null); this.me = LS.get('gctr-me', null); this.dev = LS.get('gctr-dev', null); if (!this.dev) LS.set('gctr-dev', this.dev = newId());
     this.saves = []; this.servers = []; this.slot = LS.get('gctr-slot', null) || { id: newId(), name: '', rev: 0 }; this.prefs = LS.get('gctr-prefs', {}); this.t = 0; this.sent = ''; this.off = 0; this.known = 0; this.last = LS.get('gctr-solo', null);
+    // the saved data carries the game it belongs to; if the label next to it says something else, the data is right
+    const own = G.save.own; delete G.save.own; if (own?.id && own.id !== this.slot.id) this.slot = { id: own.id, name: own.name || '', rev: own.rev || 0, srv: own.srv || undefined, t: 0 };
+    // the same game open in two windows: the one started last plays
+    try { this.bc = new BroadcastChannel('gctr-game'); this.bc.onmessage = e => { if (e.data?.id === this.slot.id && G.playing && !G.demo && this.slot.stop !== 2) this.yield_(); }; } catch { /* old browser */ }
     const bye = () => { if (!G.demo && G.playing) { this.stash(); this.push(true); } }; document.addEventListener('visibilitychange', () => document.hidden && bye()); addEventListener('pagehide', () => { bye(); G.multi?.unhost(true); if (G.multi?.srv && this.tok) this.call('now', { srv: G.multi.srv.id, bye: 1 }, true); }); setInterval(() => this.now(), 3000);
   }
   get named() { return !!this.me?.name; }
@@ -59,8 +63,31 @@ export class Cloud {
   data() { const G = this.G, c = G.missions.cur, i = c ? MISSIONS.indexOf(c.m) : -1; return { v: 1, save: G.save, at: this.where(), char: G.set.char || 0, mi: i >= 0 ? { i, n: Math.max(0, c.i) } : null }; }
   sum() { const G = this.G, s = G.life.s; return { d: s.d, cash: Math.round(G.life.worth), done: G.save.done.length, char: G.set.char || 0, min: Math.round(num(G.save.st?.min)), km: Math.round(num(G.save.st?.km)), dev: this.dev, t: Date.now() }; }
   fresh() { const G = this.G; return !(G.save.done.length || G.save.cash !== 60 || G.life.s.d > 0 || num(G.save.st?.min) > 2); }
+  // what goes into the browser next to the game itself, and a game another window kept there is put on the shelf, not lost
+  mark() {
+    const S = this.slot, k = 'gctr-own', o = LS.get(k, null); if (o && o !== S.id) { const v = LS.get('gctr-save', null), l = LS.get('gctr-slot', null), m = l?.id === o ? l : {}; if (v?.own?.id === o && Array.isArray(v.done) && (v.done.length || v.cash !== 60)) { const { own, ...save } = v; this.shelf(o, { id: o, name: own.name || '', srv: own.srv, rev: own.rev || 0, sum: m.sum || null, t: num(m.t) || Date.now(), data: { v: 1, save, at: m.at, char: m.char, mi: m.mi } }); } }
+    if (o !== S.id) LS.set(k, S.id); return { id: S.id, name: S.name || '', rev: S.rev || 0, ...(S.srv ? { srv: S.srv } : {}) };
+  }
+  claim() { try { this.bc?.postMessage({ id: this.slot.id }); } catch { /* closed */ } }
+  // another window took this game over
+  yield_() {
+    const G = this.G; this.slot.stop = 2; G.multi.bye(); G.multi.out = 1; G.phone.close?.(); G.playing = false; const s = G.hud.open(`<h2>${this.b(X('આ ગેમ બીજી વિન્ડોમાં ખુલ્લી છે', 'This game is open in another window'))}</h2><div class="lb"><p>${this.b(X('ત્યાં ચાલુ રાખ, કે અહીં રમવું હોય તો નીચે દબાવ.', 'Carry on there, or press below to play here instead.'))}</p><button class="go" data-a="here">${this.b(X('અહીં રમો', 'Play here'))}</button></div>`); s.classList.add('main', 'lob'); s.locked = 1; s._esc = () => true; document.exitPointerLock?.(); s.onclick = e => { if (e.target.closest('[data-a]')) this.reload(); };
+  }
+  reload() { try { sessionStorage.gctrBack = JSON.stringify({ t: Date.now(), room: '', q: 1 }); } catch { /* private mode */ } location.reload(); }
+  // before the first step in: is what this window holds still the newest copy, and has the server let us in?
+  ready() {
+    const G = this.G, S = this.slot, l = LS.get('gctr-slot', null); this.claim(); if (S.stop === 2 || l?.id === S.id && num(l.t) > num(S.t) + 1500) { this.reload(); return false; }
+    if (S.srv && !G.multi.srv) { this.gate(); return false; } return true;
+  }
+  // a server's game opens only on its server: it never quietly turns into a game alone
+  async gate() {
+    if (this.gateB) return; this.gateB = 1; const G = this.G, h = G.hud, S = this.slot, srv = S.srv, sh = (t, x) => { const s = h.open(`<h2>${esc(srv.name)}</h2><div class="lb"><p class="big">${this.b(t)}</p>${x || ''}</div>`); s.classList.add('main', 'lob'); return s; };
+    sh(X('સર્વરમાં જોડાય છે…', 'Joining the server…')); const r = await this.server('enter', { id: srv.id }); this.gateB = 0; if (!r.error) { h.close(); return G.play(); }
+    const s = sh(why(r), `<button class="go" data-a="again">${this.b(X('ફરી પ્રયત્ન કર', 'Try again'))}</button><div class="two"><button class="go alt" data-a="solo">${this.b(X('મારી એકલાની ગેમ', 'My solo game'))}</button><button class="go alt" data-a="menu">${this.b(X('મેનૂ', 'Menu'))}</button></div>`);
+    s.onclick = async e => { const b = e.target.closest('[data-a]'), a = b?.dataset.a; if (!a || b.disabled) return; b.disabled = true; if (a === 'again') this.gate(); else if (a === 'solo') { await this.home(); h.close(); G.play(); } else h.title(true); };
+  }
   // on this device
-  stash() { const G = this.G; G.persist(); const d = this.data(); this.slot = { ...this.slot, at: d.at, mi: d.mi, char: d.char, sum: this.sum(), t: Date.now(), dirty: 1 }; LS.set('gctr-slot', this.slot); this.own(); }
+  stash() { const G = this.G; if (this.slot.stop === 2) return; G.persist(); const d = this.data(); this.slot = { ...this.slot, at: d.at, mi: d.mi, char: d.char, sum: this.sum(), t: Date.now(), dirty: 1 }; LS.set('gctr-slot', this.slot); this.own(); }
   tick(dt) {
     const G = this.G; if (G.demo || !G.playing) return; this.trouble.tick(dt); const st = G.save.st ||= { min: 0, km: 0 }, P = G.player; if (!G.paused) { st.min = num(st.min) + dt / 60; if (P.car) st.km = num(st.km) + Math.abs(P.car.speed) * dt / 1000; }
     if ((this.st = (this.st || 0) + dt) > 5) { this.st = 0; this.stash(); if (this.newPrefs && this.tok) this.sendPrefs(); } if (!G.paused && (this.t += dt) > (this.slot.rev ? 60 : 45)) { this.t = 0; this.push(); }
@@ -68,12 +95,12 @@ export class Cloud {
   async sendPrefs(keep) { if (keep && JSON.stringify(this.prefs).length > 3e4) keep = 0; this.newPrefs = 0; const r = await this.call('prefs', { prefs: this.prefs }, keep); if (r.error && r.error !== 'size') this.newPrefs = 1; }
   // to the database. keep: the page is closing, so nobody waits for the answer
   async push(keep) {
-    const G = this.G, S = this.slot; if (this.newPrefs && this.tok) this.sendPrefs(keep); if (this.busy && !keep || S.stop || this.fresh() && !S.srv) return; const d = this.data(), js = JSON.stringify(d); if (js === this.sent) return; if (!this.tok && (keep || !await this.need())) return;
+    const G = this.G, S = this.slot; if (this.newPrefs && this.tok) this.sendPrefs(keep); if (this.busy && !keep || this.gateB || S.stop || this.fresh() && !S.srv) return; const d = this.data(), js = JSON.stringify(d); if (js === this.sent) return; if (!this.tok && (keep || !await this.need())) return;
     if (keep && js.length > 6e4) return; this.busy = 1; const body = { id: S.id, name: S.name || '', srv: S.srv?.id, data: d, sum: this.sum(), rev: S.rev }; let r;
     if (this.newPrefs) this.sendPrefs(keep); r = await this.call('save', body, keep); this.busy = 0; if (S !== this.slot && S.id !== this.slot.id) return;
     if (r.rev && !r.conflict) { this.sent = js; this.slot.rev = r.rev; this.slot.dirty = 0; LS.set('gctr-slot', this.slot); this.shelf(S.id, null); this.take_(r); }
     else if (r.conflict) { const c = await this.call('load', { id: S.id }); if (!c.save || c.save.sum?.dev === this.dev) this.slot.rev = r.rev; else { this.slot.stop = 1; G.hud.note(X('આ ગેમ બીજા ડિવાઇસ પર ચાલુ છે. હવે ત્યાંની ગેમ સેવ થશે.', 'This game is being played on another device. That one is being saved now.'), 'warn'); } }
-    else if (r.error === 'gone') { this.slot.rev = 0; this.slot.id = newId(); } else if (r.error === 'full' && !this.toldFull) { this.toldFull = 1; G.hud.note(ERR.full, 'warn'); } else if (r.error === 'member') { this.slot.srv = null; this.slot.id = newId(); this.slot.rev = 0; }
+    else if (r.error === 'gone') { this.slot.rev = 0; this.slot.id = newId(); } else if (r.error === 'full' && !this.toldFull) { this.toldFull = 1; G.hud.note(ERR.full, 'warn'); } else if (r.error === 'srv') { await this.refresh(); this.heal(); } else if (r.error === 'member') { S.stop = 2; G.hud.note(X(`તું હવે ${S.srv?.name || 'એ'} સર્વરમાં નથી. તારી એકલાની ગેમ ખૂલે છે.`, `You are no longer on ${S.srv?.name || 'that server'}. Opening your solo game.`), 'warn'); await this.home(); }
   }
   // money, cars, help and powers sent to this saved game; each one is taken once
   take_(r) {
@@ -86,7 +113,10 @@ export class Cloud {
     } s.got = s.got.slice(-300); this.stash(); G.hud.money(); this.t = 1e3; if (W.length) G.hud.note(X(`તને મળ્યું: ${W.join(', ')}`, `You received: ${W.join(', ')}`), 'ok');
   }
   // who is on this server right now, and what somebody chose for its weather, season or hour (wx: what this player just chose)
+  // always on the screen: which game this is, and how many are in it
+  badge() { const G = this.G, M = G.multi, el = this.bel ||= document.getElementById('net'); if (!el || !M) return; const S = M.srv || this.slot.srv, n = M.others.size + 1, t = S || M.on ? `${S ? S.name : M.code} · ${this.b(M.on ? X(`${n} ઑનલાઇન`, `${n} online`) : X('જોડાય છે…', 'connecting…'))}` : this.b(X('એકલા રમે છે', 'Solo game')); if (el.textContent !== t) el.textContent = t; }
   async now(wx) {
+    this.badge();
     const G = this.G, M = G.multi, S = M?.srv; if (!S && M) this.rejoin(); if (!S || !this.tok || G.demo && !wx || this.nowB && !wx) return; this.nowB = 1; const r = await this.call('now', { srv: S.id, wx }); this.nowB = 0; if (r.error || M.srv !== S || !Array.isArray(r.who)) return;
     const sig = L => (L || []).map(q => `${q.n}${q.nick}${q.on ? 1 : 0}`).sort().join(), was = sig(this.who); this.who = r.who; M.rule(r.rule, num(r.t), !!wx); if (r.box) this.box(); if (sig(r.who) !== was) M.refresh();
   }
@@ -110,10 +140,14 @@ export class Cloud {
     if (!this.tok) return; const r = await this.call('me'); if (r.error) return; this.fill(r); await this.fresher(); this.redraw();
   }
   async fresher() {
+    this.heal();
     const G = this.G, S = this.slot, c = this.saves.find(v => v.id === S.id); if (!c) { if (S.rev) { S.rev = 0; S.id = newId(); } if (this.fresh() && !G.playing) { const L = this.saves.filter(v => !v.srv)[0]; if (L) await this.open(L.id, true); } return; }
     if (c.rev === S.rev) return; if (c.sum?.dev === this.dev) { S.rev = c.rev; return; } if (G.playing) return;
-    if (S.dirty && num(S.t) > num(c.t)) { S.rev = c.rev; return; } if (S.dirty && !this.fresh() && this.saves.filter(v => !v.srv).length < MAX) { const id = newId(); this.shelf(id, { id, name: (S.name || 'Game') + ' (2)', rev: 0, sum: S.sum, t: S.t, data: this.data() }); } await this.open(S.id, true);
+    if (S.dirty && num(S.t) > num(c.t)) { S.rev = c.rev; return; } if (S.dirty && !S.srv && !this.fresh() && this.saves.filter(v => !v.srv).length < MAX) { const id = newId(); this.shelf(id, { id, name: (S.name || 'Game') + ' (2)', rev: 0, sum: S.sum, t: S.t, data: this.data() }); } await this.open(S.id, true);
   }
+  // the database knows which games belong to a server; a label that lost it gets it back
+  srvOf(id) { const c = this.saves.find(v => v.id === id); if (!c?.srv) return c ? undefined : this.shelf(id)?.srv; const s = this.servers.find(q => q.id === c.srv); return { id: c.srv, name: s?.name || c.name || '', mine: s?.mine }; }
+  heal() { const S = this.slot, srv = this.srvOf(S.id); if (srv && !S.srv) { S.srv = srv; LS.set('gctr-slot', S); if (this.G.playing) this.gate(); } if (this.last && this.srvOf(this.last)) { this.last = this.saves.find(v => !v.srv)?.id || null; LS.set('gctr-solo', this.last); } }
   redraw() { const G = this.G; if (G.hud.sheet?.querySelector('.home') && !G.playing) G.hud.title(true); else G.lobby?.refresh(); }
   // ----- moving between games
   games() { const L = new Map(); for (const v of this.saves) if (!v.srv) L.set(v.id, v); for (const v of Object.values(this.shelf())) if (!v.srv && (!L.has(v.id) || v.t > L.get(v.id).t)) L.set(v.id, v); const S = this.slot; if (!S.srv && !this.fresh()) L.set(S.id, { ...L.get(S.id), id: S.id, name: S.name, sum: this.sum(), t: Date.now(), on: 1 }); return [...L.values()].sort((a, b) => (b.on || 0) - (a.on || 0) || b.t - a.t); }
@@ -122,16 +156,16 @@ export class Cloud {
   // start the given data as the current game
   wear(meta, d) {
     const G = this.G; G.multi.bye(); this.slot = { id: meta.id, name: meta.name || '', rev: meta.rev || 0, srv: meta.srv || undefined, at: d?.at, mi: d?.mi }; this.sent = ''; this.t = 0; this.toldFull = 0; const tube = this.prefs.tube || G.life.s.tube;
-    G.adopt(d?.save && typeof d.save === 'object' ? structuredClone(d.save) : null); if (tube?.length) G.life.s.tube = tube.slice(0, 60); if (who(d?.char) && Number.isInteger(d?.char) && d.char !== (G.set.char || 0)) G.setChar(d.char); if (d?.at) this.put(d.at); this.join(); this.mi = d?.mi; G.persist(); LS.set('gctr-slot', this.slot); G.settle?.();
+    G.adopt(d?.save && typeof d.save === 'object' ? structuredClone(d.save) : null); if (tube?.length) G.life.s.tube = tube.slice(0, 60); if (who(d?.char) && Number.isInteger(d?.char) && d.char !== (G.set.char || 0)) G.setChar(d.char); if (d?.at) this.put(d.at); this.join(); this.mi = d?.mi; this.slot.t = Date.now(); LS.set('gctr-own', this.slot.id); G.persist(); LS.set('gctr-slot', this.slot); G.settle?.(); if (G.playing) this.claim();
   }
   async open(id, quiet) {
     if (!quiet) await this.away(); const local = this.shelf(id), c = this.saves.find(v => v.id === id); let v = null; if (!local || c && c.t > local.t + 3000) v = (await this.call('load', { id })).save; if (!v && local) v = local; if (!v) { if (!quiet) this.G.hud.note(ERR.net, 'bad'); return false; }
-    this.wear({ id, name: v.name, rev: c?.rev || v.rev || 0 }, v.data); return true;
+    const srv = this.srvOf(id) || (v.srv?.id ? v.srv : undefined); this.wear({ id, name: srv?.name || v.name, rev: c?.rev || v.rev || 0, srv }, v.data); return true;
   }
   async fresh_(name) { await this.away(); this.wear({ id: newId(), name }, null); this.last = this.slot.id; }
   async drop(id) { this.shelf(id, null); this.saves = this.saves.filter(v => v.id !== id); if (this.tok) await this.call('drop', { id }); }
   // back from a server to your own game
-  async home() { const id = this.last; await this.away(); if (id && (this.shelf(id) || this.saves.some(v => v.id === id))) { if (await this.open(id, true)) return; } this.wear({ id: newId(), name: '' }, null); }
+  async home() { let id = this.last; if (id && this.srvOf(id)) id = this.saves.find(v => !v.srv)?.id; await this.away(); if (id && (this.shelf(id) || this.saves.some(v => v.id === id))) { if (await this.open(id, true)) return; } this.wear({ id: newId(), name: '' }, null); }
   // ----- servers
   async refresh() { if (!this.tok) return; const r = await this.call('me'); if (!r.error) { this.fill(r); this.G.lobby.refresh(); } }
   async server(op, o) { // make, join or enter
