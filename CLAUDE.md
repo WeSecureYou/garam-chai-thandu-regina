@@ -42,9 +42,9 @@ Work follows `studio/PLAN.md`, one phase at a time, one block first.
 Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file under 80 lines.
 
 ## Lessons
-- Old helper scripts go stale: always look at the first capture; a menu screen once passed every check.
-- A new quality setting can collide with an old key (`near`): read the running values back.
 - Judge a lighting change from one frozen scene shot both ways (`AB=1`), after loading has stopped.
 - Run builds, captures and speed tests through `sh studio/mac.sh`: one at a time, all threads.
 - Run `studio/mac.sh` from inside the repo: elsewhere it waits 15 min for a lock it cannot take.
 - Parallel threads work when each owns its own files: only CREDITS.md clashed across four.
+- Triangle and call counts swing with the shadow pass: compare min and max over 60 frames, one shot per run.
+- Editing `src/` during a capture reloads the page and kills it. Take before shots from a second worktree.
