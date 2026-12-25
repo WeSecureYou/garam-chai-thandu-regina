@@ -133,8 +133,14 @@ Spread the block's kit across the map, stream it by distance, then one performan
 
 - Step 0: measured except on a real phone. Frame rate swings about 10 fps between runs on the Air.
 - Phase 1: item 1 (tight shadow layer) done. Items 2-5 (contact shadows, sky light, temporal AA, grade) open.
-- Open check failures, neither from the shadow layer: `night` dark pixels 1.1-1.3% (limit 1%),
-  `aerial` draw calls 930-1000 (limit 900).
+- Phase 2: first slice in (CC0 scans for asphalt, stucco, boards; wall wear). Subtle from player range.
+- Phase 3: facade kit on one block near (-705, 285). Open: shop glass, signs, patio furniture, rest of city.
+- Phase 5: grown trees in (elm, ash, aspen, spruce). Open: far crowns look purplish, detail levels pop,
+  summer and fall looks not looked at.
+- Open check failure: `aerial` 1005 draw calls (limit 900). `night` passed once (0.79%, limit 1%).
+- Drive in snow at 108 km/h, old against new: no new freezes; possibly slightly heavier (auto sharpness
+  0.70 against 0.75 on average), inside run-to-run noise. Not tried on a phone.
+- Blizzard first-pass long frames: seen again, cause unproven. Next: trace first and second pass on a quiet Mac.
 
 ## Gates
 
