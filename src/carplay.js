@@ -4,6 +4,7 @@
 import { mySongs } from './mysongs.js';
 import './music.css';
 import { navScreen } from './cabins.js';
+import { carTabHTML, handleCarAction, saveCarCfg, carCfg, resolveAmbient } from './cabinfx.js';
 import {
   searchYouTube, MUS_ICONS as IC, PL_MAX, PL_ITEMS_MAX, PL_NAME_MAX,
   sameTrack, normTrack, musicStore, plTotalLen, plCoverHtml,
@@ -149,7 +150,7 @@ export function createCarPlayPanel(G) {
     plView: -1, plNewName: '', plRenameOpen: false, plRenameVal: '', plDelArm: -1,
     qSaveOpen: false, qSaveName: '',
     impOpen: false, impLink: '', impName: '',
-    sheet: null, sheetNew: '',
+    sheet: null, sheetNew: '', tab: 'music',
   };
   const el = document.createElement('div'); el.id = 'carplay'; el.hidden = true;
   document.body.append(el);
@@ -240,12 +241,18 @@ export function createCarPlayPanel(G) {
   }
   function render() {
     if (el.hidden) return;
+    const tabs = `<div class="cp-tabs">${[['music', L('સંગીત', 'Music')], ['car', L('ગાડી', 'Car')]].map(([k, n]) => `<button type="button" class="${st.tab === k ? 'on' : ''}" data-cp="tab:${k}">${n}</button>`).join('')}</div>`;
+    if (st.tab === 'car') { // colours, drive mode, climate and switches of this car
+      const at = el.querySelector('.cp-box')?.scrollTop || 0;
+      el.innerHTML = `<div class="cp-box" role="dialog" aria-label="CarPlay"><div class="cp-head"><b>CarPlay</b>${tabs}<button class="cp-x" data-cp="close" aria-label="Close">✕</button></div>${carTabHTML(G, car, G.cockpit?._int?.real)}</div>`;
+      el.querySelector('.cp-box').scrollTop = at; T.releaseSlot('carplay'); return;
+    }
     const cur = T.cur, { t: pos, d: dur } = T.getPos(), pc = dur ? Math.round(pos / dur * 1000) : 0;
     const saved = cur && inLib(G, cur);
     const qSaveForm = st.qSaveOpen && T.queue.length ? `<form class="cp-search" onsubmit="return false"><input id="cpqsave" type="text" maxlength="${PL_NAME_MAX}" placeholder="${L('પ્લેલિસ્ટનું નામ', 'Playlist name')}" value="${escQ(st.qSaveName)}" aria-label="Playlist name"><button type="button" class="cp-go" data-cp="qsave">${L('સાચવો', 'Save')}</button></form>` : '';
     const m = musicStore(G);
     el.innerHTML = `<div class="cp-box" role="dialog" aria-label="CarPlay">
-      <div class="cp-head"><b>CarPlay</b><span>${esc(keyName('KeyU'))} · ${L('બંધ કરવા ફરી દબાવો', 'press again to close')}</span><button class="cp-x" data-cp="close" aria-label="Close">✕</button></div>
+      <div class="cp-head"><b>CarPlay</b>${tabs}<span>${esc(keyName('KeyU'))} · ${L('બંધ કરવા ફરી દબાવો', 'press again to close')}</span><button class="cp-x" data-cp="close" aria-label="Close">✕</button></div>
       <div class="cp-grid"><div>
         <div class="cp-slot" data-cp-slot>${T.win && cur || cur?.file ? `<span>${L('ગાડીનાં સ્પીકરમાં વાગે છે', 'Playing through the car’s speakers')}</span>` : cur ? '' : `<span>${L('હાલ કંઈ વાગતું નથી', 'Nothing is playing')}</span>`}</div>
         ${cur ? `<div class="cp-now"><h3>${esc(T.liveTitle || titleOf(cur))}</h3><p>${cur.file ? esc(cur.by || L('મારું ગીત', 'My song')) : esc(T.liveAuthor || cur.by || 'YouTube') + ' · YouTube'}</p></div>
@@ -311,6 +318,7 @@ export function createCarPlayPanel(G) {
   function act(k, a) {
     const m = musicStore(G);
     if (k === 'close') return close();
+    if (k === 'tab') { st.tab = a[0]; render(); return; }
     if (k === 'toggle') { T.toggle(); setTimeout(render, 80); return; }
     if (k === 'prev') return T.prev();
     if (k === 'next') return T.next();
@@ -422,11 +430,14 @@ export function createCarPlayPanel(G) {
   }
   el.addEventListener('click', e => {
     if (e.target === el) return close();
+    const c = e.target.closest('[data-cfx]'); if (c) { const [k, ...a] = c.dataset.cfx.split(':'); handleCarAction(G, car, k, a); render(); return; }
     const b = e.target.closest('[data-cp],[data-hold]'); if (!b?.dataset.cp || b.disabled) return;
     const [k, ...a] = b.dataset.cp.split(':'); act(k, a);
   });
   el.addEventListener('input', e => {
-    const id = e.target.id;
+    const id = e.target.id, d = e.target.dataset;
+    if (d.cfxB !== undefined) { saveCarCfg(G, car, { ambb: +e.target.value }); e.target.nextElementSibling.textContent = Math.round(e.target.value * 100) + '%'; }
+    if (d.cfxC !== undefined) { const c = resolveAmbient(carCfg(G, car).amb, car.id).slice(0, 2); c[+d.cfxC] = e.target.value; saveCarCfg(G, car, { amb: c }); G.cockpit?.applyCarCfg(car); }
     if (id === 'cpq') st.q = e.target.value;
     else if (id === 'cppl') st.plNewName = e.target.value;
     else if (id === 'cpplren') st.plRenameVal = e.target.value;
@@ -437,7 +448,7 @@ export function createCarPlayPanel(G) {
     if (e.target.dataset.cpVol !== undefined) { G.set.radio = +e.target.value; const bb = el.querySelector('[data-cp-volb]'); if (bb) bb.textContent = Math.round(G.set.radio * 100); G.levels(); G.persist(); }
     if (e.target.dataset.cpSeek !== undefined) st.seeking = 1;
   });
-  el.addEventListener('change', e => { if (e.target.dataset.cpSeek !== undefined) { T.seekFrac(+e.target.value / 1000); st.seeking = 0; } });
+  el.addEventListener('change', e => { if (e.target.dataset.cfxC !== undefined) { e.target.blur(); render(); } if (e.target.dataset.cpSeek !== undefined) { T.seekFrac(+e.target.value / 1000); st.seeking = 0; } });
   el.addEventListener('pointerdown', e => { if (e.target.dataset.cpSeek !== undefined) st.seeking = 1; });
   el.addEventListener('pointerup', e => { if (e.target.dataset.cpSeek !== undefined) st.seeking = 0; });
   el.addEventListener('keydown', e => {
