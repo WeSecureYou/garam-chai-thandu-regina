@@ -376,57 +376,61 @@ export function carTabHTML(G, car, kind = '') {
   }).join('');
 
   const id = car?.id, M = driveProfile(id, cfg.dm), pct = v => `${v > 1 ? '+' : ''}${Math.round((v - 1) * 100)}%`;
-  const feel = [[L('તાકાત', 'Power'), pct(M.power)], [L('પકડ', 'Grip'), pct(M.grip)], [L('સ્ટિયરિંગ', 'Steering'), pct(M.steering)], [L('ગિયર બદલવાનો સમય', 'Shift time'), pct(M.shift)], [L('એક્ઝોસ્ટ', 'Exhaust'), pct(M.valve)]];
+  const feel = [[L('તાકાત', 'Power'), pct(M.power)], [L('પકડ', 'Grip'), pct(M.grip)], [L('સ્ટિયરિંગ', 'Steering'), pct(M.steering)], [L('ગિયર સમય', 'Shift time'), pct(M.shift)], [L('એક્ઝોસ્ટ', 'Exhaust'), pct(M.valve)]];
+  const hvacPct = Math.round(((cfg.hvac - 16) / 12) * 100);
   return `<div class="cp-car">
-    ${modes.length > 1 ? `<div class="cp-card span2">
-      <h4>${L('ડ્રાઇવ મોડ', 'Drive mode')} <b>${esc(modes[cfg.dm])}</b></h4>
-      <div class="cp-seg">
+    ${modes.length > 1 ? `<section class="cp-secblk">
+      <div class="cp-sechd"><h4>${L('ડ્રાઇવ મોડ', 'Drive mode')}</h4><b>${esc(modes[cfg.dm])}</b></div>
+      <div class="cp-seg" role="group" aria-label="${L('ડ્રાઇવ મોડ', 'Drive mode')}">
         ${modes.map((m, i) => `<button type="button" class="${cfg.dm === i ? 'on' : ''}" aria-pressed="${cfg.dm === i}" data-cfx="dm:${i}">${esc(m)}</button>`).join('')}
       </div>
       <dl class="cp-feel">${feel.map(([n, v]) => `<div><dt>${n}</dt><dd>${v}</dd></div>`).join('')}</dl>
-    </div>` : ''}
-    ${has(id, 'a') && !noStrips ? `<div class="cp-card span2">
-      <h4>${L('એમ્બિયન્ટ લાઇટ', 'Ambient lighting')} <b>${esc(ambName)}</b></h4>
+    </section>` : ''}
+    ${has(id, 'c') ? `<section class="cp-secblk">
+      <div class="cp-sechd"><h4>${has(id, 's') ? L('ક્લાઇમેટ અને સીટ', 'Climate and seats') : L('ક્લાઇમેટ', 'Climate')}</h4><b>${cfg.hvac}°C</b></div>
+      <div class="cp-hvac">
+        <button type="button" data-cfx="hvac:-1" aria-label="${L('ઠંડું કરો', 'Cooler')}">−</button>
+        <div class="cp-hvac-mid">
+          <strong>${cfg.hvac}°</strong>
+          <div class="cp-hvac-bar" aria-hidden="true"><i style="width:${hvacPct}%"></i></div>
+          <div class="cp-hvac-rng"><span>16°C</span><span>28°C</span></div>
+        </div>
+        <button type="button" data-cfx="hvac:1" aria-label="${L('ગરમ કરો', 'Warmer')}">+</button>
+      </div>
+      ${has(id, 's') ? `<div class="cp-seg cp-steps" role="group" aria-label="${L('સીટ હીટિંગ', 'Seat heating')}">
+        ${[0, 1, 2, 3].map(v => `<button type="button" class="${cfg.seatH === v ? 'on' : ''}" aria-pressed="${cfg.seatH === v}" data-cfx="seatH:${v}">${v ? L('સીટ ' + v, 'Level ' + v) : L('સીટ બંધ', 'Off')}</button>`).join('')}
+      </div>` : ''}
+    </section>` : ''}
+    ${has(id, 'a') && !noStrips ? `<section class="cp-secblk">
+      <div class="cp-sechd"><h4>${L('એમ્બિયન્ટ લાઇટ', 'Ambient lighting')}</h4><b>${esc(ambName)}</b></div>
       <div class="cp-swatches">${swatches}</div>
       <div class="cp-hexrow">
         <label>${L('પટ્ટી ૧', 'Primary')} <input type="color" data-cfx-c="0" value="${esc(c1)}"></label>
         <label>${L('પટ્ટી ૨', 'Secondary')} <input type="color" data-cfx-c="1" value="${esc(c2)}"></label>
-        <div class="cp-vol" style="flex:1;min-width:150px;padding:0 2px">
-          <span style="font-size:12px;color:#9aa7b4">${L('તેજ', 'Bright')}</span>
+        <div class="cp-vol cp-amb-vol">
+          <span>${L('તેજ', 'Brightness')}</span>
           <input type="range" min="0" max="1.5" step="0.05" value="${cfg.ambb}" data-cfx-b aria-label="Ambient brightness">
           <b>${Math.round(cfg.ambb * 100)}%</b>
         </div>
       </div>
-      <div class="cp-seg">
-        <button type="button" class="${cfg.ambm === 'solid' ? 'on' : ''}" data-cfx="ambm:solid">${L('સ્થિર', 'Solid')}</button>
-        <button type="button" class="${cfg.ambm === 'breathe' ? 'on' : ''}" data-cfx="ambm:breathe">${L('શ્વાસ', 'Breathe')}</button>
-        <button type="button" class="${cfg.ambm === 'music' ? 'on' : ''}" data-cfx="ambm:music">${L('સંગીત', 'Music')}</button>
+      <div class="cp-seg" role="group" aria-label="${L('લાઇટ મોડ', 'Light mode')}">
+        <button type="button" class="${cfg.ambm === 'solid' ? 'on' : ''}" aria-pressed="${cfg.ambm === 'solid'}" data-cfx="ambm:solid">${L('સ્થિર', 'Solid')}</button>
+        <button type="button" class="${cfg.ambm === 'breathe' ? 'on' : ''}" aria-pressed="${cfg.ambm === 'breathe'}" data-cfx="ambm:breathe">${L('શ્વાસ', 'Breathe')}</button>
+        <button type="button" class="${cfg.ambm === 'music' ? 'on' : ''}" aria-pressed="${cfg.ambm === 'music'}" data-cfx="ambm:music">${L('સંગીત', 'Music')}</button>
       </div>
-    </div>` : ''}
-    ${has(id, 'c') ? `<div class="cp-card span2">
-      <h4>${has(id, 's') ? L('ક્લાઇમેટ અને સીટ', 'Climate & seats') : L('ક્લાઇમેટ', 'Climate')} <b>${cfg.hvac}°C</b></h4>
-      <div class="cp-hvac">
-        <button type="button" data-cfx="hvac:-1" aria-label="Cooler">−</button>
-        <b>${cfg.hvac}°C</b>
-        <button type="button" data-cfx="hvac:1" aria-label="Warmer">+</button>
-      </div>
-      ${has(id, 's') ? `<div class="cp-seg" role="group" aria-label="Seat heating">
-        ${[0, 1, 2, 3].map(v => `<button type="button" class="${cfg.seatH === v ? 'on' : ''}" aria-pressed="${cfg.seatH === v}" data-cfx="seatH:${v}">${v ? L('સીટ ' + v, 'Seat heat ' + v) : L('સીટ બંધ', 'Seat heat off')}</button>`).join('')}
-      </div>` : ''}
-    </div>` : ''}
-
-    <div class="cp-card span2">
-      <h4>${L('ગાડીના નિયંત્રણો', 'Vehicle controls')}</h4>
+    </section>` : ''}
+    <section class="cp-secblk">
+      <div class="cp-sechd"><h4>${L('ગાડીના નિયંત્રણો', 'Vehicle controls')}</h4></div>
       <div class="cp-toggles">
-        ${has(id, 'h') ? `<button type="button" class="cp-tog${cfg.hud ? ' on' : ''}" data-cfx="hud"><span>${L('હેડ-અપ ડિસ્પ્લે', 'Head-up display')}</span><b>${cfg.hud ? L('ચાલુ', 'ON') : L('બંધ', 'OFF')}</b></button>` : ''}
-        <button type="button" class="cp-tog${cfg.dome ? ' on' : ''}" data-cfx="dome"><span>${L('છતની લાઇટ', 'Roof light')}</span><b>${cfg.dome ? L('ચાલુ', 'ON') : L('બંધ', 'OFF')}</b></button>
-        <button type="button" class="cp-tog${cfg.lock ? ' on' : ''}" data-cfx="lock"><span>${L('દરવાજા લોક', 'Door locks')}</span><b>${cfg.lock ? L('લોક', 'LOCKED') : L('ખુલ્લા', 'OPEN')}</b></button>
-        <button type="button" class="cp-tog warn${car._haz ? ' on' : ''}" data-cfx="haz"><span>${L('હેઝાર્ડ લાઇટ', 'Hazard lights')}</span><b>${car._haz ? L('ચાલુ', 'ON') : L('બંધ', 'OFF')}</b></button>
-        <button type="button" class="cp-tog${car._indMan === -1 ? ' on' : ''}" data-cfx="ind:-1"><span>◄ ${L('ડાબું ઇન્ડિકેટર', 'Left signal')}</span><b>${car._indMan === -1 ? L('ચાલુ', 'ON') : L('બંધ', 'OFF')}</b></button>
-        <button type="button" class="cp-tog${car._indMan === 1 ? ' on' : ''}" data-cfx="ind:1"><span>${L('જમણું ઇન્ડિકેટર', 'Right signal')} ►</span><b>${car._indMan === 1 ? L('ચાલુ', 'ON') : L('બંધ', 'OFF')}</b></button>
-        ${has(id, 't') ? `<button type="button" class="cp-tog${cfg.star ? ' on' : ''}" data-cfx="star"><span>${L('સ્ટાર રૂફ', 'Star roof')}</span><b>${cfg.star ? L('ચાલુ', 'ON') : L('બંધ', 'OFF')}</b></button>` : ''}
+        ${has(id, 'h') ? `<button type="button" class="cp-tog${cfg.hud ? ' on' : ''}" aria-pressed="${cfg.hud}" data-cfx="hud"><span>${L('હેડ-અપ ડિસ્પ્લે', 'Head-up display')}</span><b>${cfg.hud ? L('ચાલુ', 'On') : L('બંધ', 'Off')}</b></button>` : ''}
+        <button type="button" class="cp-tog${cfg.dome ? ' on' : ''}" aria-pressed="${cfg.dome}" data-cfx="dome"><span>${L('છતની લાઇટ', 'Roof light')}</span><b>${cfg.dome ? L('ચાલુ', 'On') : L('બંધ', 'Off')}</b></button>
+        <button type="button" class="cp-tog${cfg.lock ? ' on' : ''}" aria-pressed="${cfg.lock}" data-cfx="lock"><span>${L('દરવાજા લોક', 'Door locks')}</span><b>${cfg.lock ? L('લોક', 'Locked') : L('ખુલ્લા', 'Open')}</b></button>
+        <button type="button" class="cp-tog warn${car._haz ? ' on' : ''}" aria-pressed="${!!car._haz}" data-cfx="haz"><span>${L('હેઝાર્ડ લાઇટ', 'Hazard lights')}</span><b>${car._haz ? L('ચાલુ', 'On') : L('બંધ', 'Off')}</b></button>
+        <button type="button" class="cp-tog${car._indMan === -1 ? ' on' : ''}" aria-pressed="${car._indMan === -1}" data-cfx="ind:-1"><span>◄ ${L('ડાબું ઇન્ડિકેટર', 'Left signal')}</span><b>${car._indMan === -1 ? L('ચાલુ', 'On') : L('બંધ', 'Off')}</b></button>
+        <button type="button" class="cp-tog${car._indMan === 1 ? ' on' : ''}" aria-pressed="${car._indMan === 1}" data-cfx="ind:1"><span>${L('જમણું ઇન્ડિકેટર', 'Right signal')} ►</span><b>${car._indMan === 1 ? L('ચાલુ', 'On') : L('બંધ', 'Off')}</b></button>
+        ${has(id, 't') ? `<button type="button" class="cp-tog${cfg.star ? ' on' : ''}" aria-pressed="${cfg.star}" data-cfx="star"><span>${L('સ્ટાર રૂફ', 'Star roof')}</span><b>${cfg.star ? L('ચાલુ', 'On') : L('બંધ', 'Off')}</b></button>` : ''}
       </div>
-    </div>
+    </section>
   </div>`;
 }
 

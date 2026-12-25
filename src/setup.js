@@ -202,6 +202,42 @@ const PRESETS = [
   ['drag', X('ડ્રેગ', 'Drag'), (D, R) => ({ kr: D.kr * .7, hr: D.hr - 10, pr: 26, pf: 40, lp: 100, lc: Math.round(R * .52 / 250) * 250, st: .06, fin: FINAL * 1.06, wt: 2, ign: 2, sp: 70 })],
 ];
 const CARD = [['a', X('૦–૧૦૦', '0–100'), 's', 2, -1], ['b', X('૦–૨૦૦', '0–200'), 's', 1, -1], ['top', X('ટોપ સ્પીડ', 'Top speed'), 'km/h', 0, 1], ['br', X('બ્રેક ૧૦૦–૦', 'Braking 100–0'), 'm', 1, -1], ['g40', X('પકડ ૪૦ પર', 'Grip at 40'), 'g', 2, 1], ['g150', X('પકડ ૧૫૦ પર', 'Grip at 150'), 'g', 2, 1]];
+// What each setting actually alters in derive() / live() above (no invented numbers).
+const EFFECT = {
+  bar: X('વધુ બૂસ્ટ = વધુ પાવર અને ગરમી', 'More boost raises power and engine heat'),
+  ign: X('પાવર અને નૉક ગરમી બદલે છે', 'Shifts power and knock heat build-up'),
+  rl: X('ઉપરની rpm મર્યાદા બદલે છે', 'Sets the upper rpm rev limit'),
+  lc: X('ઊભેલી શરૂઆતમાં ટાયર પકડ', 'Sets launch rpm off the line'),
+  thr: X('પેડલનો પ્રતિભાવ ઝડપી કે ધીમો', 'Adjusts pedal lag and response'),
+  bur: X('લેગ ઘટાડે, એક્ઝોસ્ટ ફટાકા વધારે', 'Cuts lag and adds exhaust pops'),
+  fin: X('બધા ગિયર ટૂંકા કે લાંબા કરે', 'Scales every gear shorter or taller'),
+  st: X('ગિયર બદલવાનો પાવર કટ સમય', 'Length of power cut during shifts'),
+  own: X('ઓટો અથવા તમારા rpm પર શિફ્ટ', 'Switches between auto and custom shift rpm'),
+  up: X('આ rpm પર આગળનો ગિયર લે', 'Rpm where gearbox shifts up'),
+  dn: X('આ rpm પર નીચો ગિયર લે', 'Rpm where gearbox shifts down'),
+  kf: X('આગળની સસ્પેન્શન કઠોરતા અને રોલ', 'Front stiffness, body roll and balance'),
+  kr: X('પાછળની સસ્પેન્શન કઠોરતા અને રોલ', 'Rear stiffness, body roll and balance'),
+  dmp: X('ટર્ન-ઇન પ્રતિભાવ અને બમ્પ પકડ', 'Tunes turn-in response and bump grip'),
+  hf: X('આગળની ઊંચાઈ અને ગ્રાઉન્ડ ક્લિયરન્સ', 'Changes front height and clearance'),
+  hr: X('પાછળની ઊંચાઈ અને રેક બેલેન્સ', 'Changes rear height and rake balance'),
+  af: X('આગળના વળાંકમાં ઝોલ નિયંત્રણ', 'Controls front roll stiffness in corners'),
+  ar: X('પાછળના વળાંકમાં ઝોલ નિયંત્રણ', 'Controls rear roll stiffness in corners'),
+  cf: X('આગળના ટાયરની કોર્નર પકડ અને બ્રેકિંગ', 'Front corner grip vs straight braking'),
+  cr: X('પાછળના ટાયરની કોર્નર પકડ અને બેલેન્સ', 'Rear corner grip and turn balance'),
+  tf: X('સીધી લાઇન સ્થિરતા અને ટર્ન-ઇન', 'Affects turn-in sharpness and drag'),
+  tr: X('પાછળની સ્થિરતા અને ઓવરસ્ટીયર', 'Affects rear stability and drag'),
+  lp: X('એક્સિલરેશન વખતે ડિફ લૉક', 'Diff lock under throttle in corners'),
+  ll: X('પેડલ છોડતાં ડિફ લૉક', 'Diff lock off throttle in corners'),
+  sp: X('આગળ-પાછળ ટોર્ક વહેંચણી', 'Shifts torque split toward rear wheels'),
+  wt: X('વધુ ઝડપી પ્રવેગ, બ્રેક અને પકડ', 'Improves acceleration, braking and grip'),
+  pf: X('આગળના ટાયરની પકડ (બરફમાં ઓછું સારું)', 'Front grip and drag; lower helps on snow'),
+  pr: X('પાછળના ટાયરની પકડ (બરફમાં ઓછું સારું)', 'Rear grip and drag; lower helps on snow'),
+  bb: X('આગળ-પાછળ બ્રેક દબાણનું સંતુલન', 'Shifts braking balance front to rear'),
+  bp: X('કુલ બ્રેકિંગ શક્તિ', 'Scales braking force in dry and wet'),
+  df: X('ઝડપે આગળની પકડ, થોડો ડ્રેગ', 'Adds front grip at speed, adds drag'),
+  dr: X('ઝડપે પાછળની પકડ, વધુ ડ્રેગ', 'Adds rear grip at speed, adds drag'),
+};
+const effectOf = k => EFFECT[k] || (k[0] === 'g' && !Number.isNaN(+k.slice(1)) ? X('આ ગિયરની ઝડપ અને પ્રવેગ', 'Tunes this gear ratio and top speed') : null);
 const PARTIAL = { wing: ['wing', 1], split: ['front', 1] };
 // The setup page lives inside the workshop. io: rec() the car as it stands now, write(patch), choose([[key, value], ...]) puts parts in the order, price(key, value).
 export function bench(box, G, id, io) {
@@ -223,7 +259,7 @@ export function bench(box, G, id, io) {
     <h4>${T('બારીક સેટિંગ', 'Fine setup')}</h4><nav class="tb-row">${GROUPS.map(([k, n]) => `<button data-a="tab:${k}" class="${k === tab ? 'on' : ''}">${b(n)}</button>`).join('')}</nav>
     ${tab === 'eng' ? `<canvas class="tb-cv" data-c="p"></canvas><canvas class="tb-cv" data-c="t"></canvas>` : ''}${tab === 'gear' ? `<canvas class="tb-cv tb-gear" data-c="g"></canvas>` : ''}
     ${tab === 'tyre' ? `<div class="tb-row">${[0, 1, 2, 3].map(i => { const p = io.price('tyr', i); return `<button data-a="tyr:${i}" class="${t.tyr === i ? 'on' : ''}">${b([X('સ્ટ્રીટ', 'Street'), X('શિયાળુ', 'Winter'), X('સ્પોર્ટ', 'Sport'), X('સેમી-સ્લિક', 'Semi-slick')][i])}${p && t.tyr !== i ? ` · ${money(p)}` : ''}</button>`; }).join('')}</div>` : ''}
-    ${ok.map(f => `<label class="tb-set"><span>${en ? f.en : f.gu}</span><b>${fmt(f, v[f.k])}</b><input type="range" data-k="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${v[f.k]}"></label>`).join('')}
+    ${ok.map(f => { const ef = effectOf(f.k); return `<label class="tb-set"><span class="tb-lbl">${en ? f.en : f.gu}${ef ? `<small class="tb-ef">${b(ef)}</small>` : ''}</span><b>${fmt(f, v[f.k])}</b><input type="range" data-k="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${v[f.k]}"></label>`; }).join('')}
     ${Object.entries(groups).map(([g, l]) => { const [k, n] = g.split(':'); return `<div class="tb-short"><p>${l.map(f => en ? f.en.replace(/ \(.*/, '') : f.gu.replace(/ \(.*/, '')).join(', ')}</p>${addBtn([[k, +n]], `part:${k}:${n}`, T(`${partName(k, n)} ઉમેરો`, `Add ${partName(k, n)}`))}</div>`; }).join('')}
     ${tab === 'aero' ? `<p class="tb-note">${T('ડાઉનફોર્સ ઝડપે પકડ આપે છે, પણ ટોપ સ્પીડ ઘટાડે છે.', 'Downforce adds grip at speed and costs top speed.')}</p>` : ''}`;
     for (const el of box.querySelectorAll('input[data-k]')) el.value = v[el.dataset.k];
@@ -243,8 +279,10 @@ export function bench(box, G, id, io) {
   };
   const charts = () => {
     if (!box.isConnected) return; const t = rec(), v = values(id, t), su = derive(id, t), R = REDLINE[id] || 6500;
-    const paint = (cv, fn) => { const w = cv.clientWidth, h = cv.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (!w) return; cv.width = w * d; cv.height = h * d; const x = cv.getContext('2d'); x.scale(d, d); x.font = '600 11px system-ui, sans-serif'; fn(x, w, h); };
-    const axes = (x, w, h, xs, ys, mx, my, title, unit) => { x.strokeStyle = 'rgba(255,255,255,.12)'; x.fillStyle = '#aab3bd'; x.lineWidth = 1; x.textAlign = 'right'; for (let y = 0; y <= my; y += ys) { x.beginPath(); x.moveTo(38, Y(y)); x.lineTo(w - 8, Y(y)); x.stroke(); x.fillText(y, 34, Y(y) + 4); } x.textAlign = 'center'; for (let q = xs; q <= mx; q += xs) x.fillText(q, 38 + (w - 46) * q / mx, h - 5); x.textAlign = 'left'; x.fillStyle = '#fff'; x.fillText(title, 40, 12); x.textAlign = 'right'; x.fillStyle = '#aab3bd'; x.fillText(unit, w - 8, h - 17); function Y(y) { return h - 18 - (h - 36) * y / my; } };
+    const cs = getComputedStyle(box), tk = (k, d) => cs.getPropertyValue('--' + k).trim() || d;
+    const ink = tk('t0', '#f1f5f5'), muted = tk('t1', '#b4bebf'), dim = tk('t2', '#7f8a8c'), grid = tk('veil-2', 'rgba(236,243,244,.15)'), flare = tk('flare', '#ff5a26'), cold = tk('cold', '#9fd6e8'), good = tk('good', '#6fdc9c'), warn = tk('warn', '#ffc94a'), font = tk('f', '"Anek",system-ui,sans-serif');
+    const paint = (cv, fn) => { const w = cv.clientWidth, h = cv.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (!w) return; cv.width = w * d; cv.height = h * d; const x = cv.getContext('2d'); x.scale(d, d); x.font = '600 11px ' + font; fn(x, w, h); };
+    const axes = (x, w, h, xs, ys, mx, my, title, unit) => { x.strokeStyle = grid; x.fillStyle = muted; x.lineWidth = 1; x.textAlign = 'right'; for (let y = 0; y <= my; y += ys) { x.beginPath(); x.moveTo(38, Y(y)); x.lineTo(w - 8, Y(y)); x.stroke(); x.fillText(y, 34, Y(y) + 4); } x.textAlign = 'center'; for (let q = xs; q <= mx; q += xs) x.fillText(q, 38 + (w - 46) * q / mx, h - 5); x.textAlign = 'left'; x.fillStyle = ink; x.fillText(title, 40, 12); x.textAlign = 'right'; x.fillStyle = muted; x.fillText(unit, w - 8, h - 17); function Y(y) { return h - 18 - (h - 36) * y / my; } };
     const nice = m => { const p = 10 ** Math.floor(Math.log10(m / 4)); return [1, 2, 2.5, 5, 10].map(k => k * p).find(k => m / k <= 4); };
     const hp = tn.hp(id, t) * (su ? su.eng : 1), hp0 = tn.hp(id, { eng: 0, tur: 0, exh: 0 }), lim = v.rl, end = Math.max(R, lim) + 200;
     for (const [c, title, unit, f] of [['p', T('પાવર', 'Power'), 'rpm', (h, rpm) => h * curve(id, rpm / R)], ['t', T('ટોર્ક (Nm)', 'Torque (Nm)'), 'rpm', (h, rpm) => h * curve(id, rpm / R) * 7121 / rpm]]) {
@@ -252,10 +290,10 @@ export function bench(box, G, id, io) {
       paint(cv, (x, w, h) => {
         let m = 0; for (let r = 1000; r <= end; r += 100) m = Math.max(m, f(hp, r), f(hp0, r)); const step = nice(m), my = Math.ceil(m / step) * step, px = r => 38 + (w - 46) * r / end, py = y => h - 18 - (h - 36) * y / my;
         axes(x, w, h, 2000, step, end, my, c === 'p' ? T('પાવર (hp)', 'Power (hp)') : title, unit);
-        for (const [H, stop, col, wd] of [[hp0, R, '#7d8792', 1.5], [hp, lim, c === 'p' ? '#ff9a3d' : '#4fc3f7', 2.5]]) { x.strokeStyle = col; x.lineWidth = wd; x.beginPath(); for (let r = 1000; r <= stop; r += 100) x[r > 1000 ? 'lineTo' : 'moveTo'](px(r), py(f(H, r))); x.stroke(); }
+        for (const [H, stop, col, wd] of [[hp0, R, dim, 1.5], [hp, lim, c === 'p' ? flare : cold, 2.5]]) { x.strokeStyle = col; x.lineWidth = wd; x.beginPath(); for (let r = 1000; r <= stop; r += 100) x[r > 1000 ? 'lineTo' : 'moveTo'](px(r), py(f(H, r))); x.stroke(); }
         const r = hover && hover.c === c ? clamp(Math.round((hover.x - 38) / (w - 46) * end / 100) * 100, 1000, lim) : null;
-        x.fillStyle = '#fff'; x.textAlign = 'right';
-        if (r) { x.beginPath(); x.arc(px(r), py(f(hp, r)), 4, 0, 6.3); x.fill(); x.fillText(`${r} rpm · ${Math.round(f(hp, r))} ${c === 'p' ? 'hp' : 'Nm'} (${T('સ્ટોક', 'stock')} ${r <= R ? Math.round(f(hp0, r)) : '—'})`, w - 8, 12); }
+        x.fillStyle = ink; x.textAlign = 'right';
+        if (r) { x.beginPath(); x.arc(px(r), py(f(hp, r)), 4, 0, 6.3); x.fill(); x.fillText(`${r} rpm / ${Math.round(f(hp, r))} ${c === 'p' ? 'hp' : 'Nm'} (${T('સ્ટોક', 'stock')} ${r <= R ? Math.round(f(hp0, r)) : '—'})`, w - 8, 12); }
         else x.fillText(T('ગ્રે = સ્ટોક', 'grey = stock'), w - 8, 12);
       });
     }
@@ -263,9 +301,10 @@ export function bench(box, G, id, io) {
       const vi = stockGears(id), m = su ? su.m : ONE, l = su ? su.lim : 1, kit = { p: (1 + [0, .1, .2, .34][t.eng]) * (1 + [0, .12, .25][t.tur]) * (1 + t.exh * .015) }, top0 = VEHICLES[id].topSpeed * clamp(1 + (kit.p - 1) * .095, 1, 1.08) * 3.6;
       const spd = i => top0 * vi[i] * l / m[i], end = Math.ceil((spd(vi.length - 1) + 10) / 50) * 50, px = k => 38 + (w - 46) * k / end, rm = Math.ceil(v.rl / 2000) * 2000, py = r => h - 18 - (h - 36) * r / rm;
       axes(x, w, h, end > 250 ? 100 : 50, 2000, end, rm, T('ગિયર પ્રમાણે ઝડપ (rpm)', 'Speed in each gear (rpm)'), 'km/h');
-      vi.forEach((_, i) => { x.strokeStyle = `hsl(${30 + i * 37} 80% 62%)`; x.lineWidth = 2; x.beginPath(); x.moveTo(px(0), py(0)); x.lineTo(px(spd(i)), py(v.rl)); x.stroke(); x.fillStyle = x.strokeStyle; x.textAlign = 'center'; x.fillText(i + 1, px(spd(i)), py(v.rl) - 5); });
-      x.fillStyle = '#fff'; x.textAlign = 'right';
-      if (hover && hover.c === 'g') { const k = clamp((hover.x - 38) / (w - 46) * end, 0, spd(vi.length - 1)), i = vi.findIndex((_, j) => k <= spd(j)); x.fillText(`${Math.round(k)} km/h · ${T('ગિયર', 'gear')} ${i + 1} · ${Math.round(k / spd(i) * v.rl / 100) * 100} rpm`, w - 8, 12); }
+      const gearCols = [flare, warn, good, cold, ink, muted];
+      vi.forEach((_, i) => { x.strokeStyle = gearCols[i % gearCols.length]; x.lineWidth = 2; x.beginPath(); x.moveTo(px(0), py(0)); x.lineTo(px(spd(i)), py(v.rl)); x.stroke(); x.fillStyle = x.strokeStyle; x.textAlign = 'center'; x.fillText(i + 1, px(spd(i)), py(v.rl) - 5); });
+      x.fillStyle = ink; x.textAlign = 'right';
+      if (hover && hover.c === 'g') { const k = clamp((hover.x - 38) / (w - 46) * end, 0, spd(vi.length - 1)), i = vi.findIndex((_, j) => k <= spd(j)); x.fillText(`${Math.round(k)} km/h / ${T('ગિયર', 'gear')} ${i + 1} / ${Math.round(k / spd(i) * v.rl / 100) * 100} rpm`, w - 8, 12); }
     });
   };
   box.addEventListener('input', e => {
