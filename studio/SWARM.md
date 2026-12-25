@@ -19,3 +19,9 @@ Merge order: ground, facades, street life, light last (it tunes over the rest). 
 ## Queue
 hero and pedestrians in winter clothes; far trees (purple, clumped); vehicles (reflections, glass, salt);
 night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzard long frames; phones
+- 01:07 plugged in, charging; caffeinate -ims until 11:07, screen may switch off
+- 01:08 user reports: week 22% left, session 84% left (matches ours)
+- 01:07 measured: week 79, session 25 (launching wave 1 cost about 2% of the week and 9% of the session)
+- Decision: let wave 1 finish, then at most 2 threads at once. Only about 13% of the week is left before the 92% stop,
+  so spend it on: merge + full check, hero and pedestrians, night, then a speed test. Rest waits for the reset.
+  Keep 2% aside for the merge, the speed test and the morning report. If the 01:22 tick shows over 83%, stop one thread.
