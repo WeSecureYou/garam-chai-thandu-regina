@@ -3,4 +3,14 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 // browsers keep people/ and scan/ for a day; the address carries a fingerprint of the files so new code never meets old files
 const mark = d => { const h = createHash('md5'); for (const f of readdirSync(d, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => `${f.parentPath}/${f.name}`).sort()) h.update(f.slice(d.length)).update(readFileSync(f)); return JSON.stringify('?v=' + h.digest('hex').slice(0, 10)); };
-export default defineConfig({ base: './', define: { __PEOPLE__: mark('public/people'), __SCAN__: mark('public/scan') }, build: { target: 'es2022', chunkSizeWarningLimit: 3000 } });
+// A shader that is needed for the first time takes 20 to 80 ms to build, and three.js holds the whole picture up for it. With
+// this, a thing that has never been drawn waits a few frames off screen instead (only while playing: renderer.patient).
+const patient = { name: 'patient-shaders', enforce: 'pre', transform(code, id) {
+  if (!/three\/build\/three\.module\.js/.test(id)) return; const put = (a, b) => { if (code.split(a).length !== 2) throw new Error('three.js changed, look at patient-shaders in vite.config.js: ' + a); code = code.replace(a, () => b); };
+  put('const program = setProgram( camera, scene, geometry, material, object );', 'const program = setProgram( camera, scene, geometry, material, object );\nif ( program === null ) return;');
+  put('let refreshProgram = false;', 'if ( materialProperties.drawn !== true ) { if ( _this.patient === true && object.parent !== null && program.isReady() === false ) return null; materialProperties.drawn = true; }\nlet refreshProgram = false;');
+  return { code, map: null };
+} };
+export default defineConfig({ base: './', plugins: [patient], define: { __PEOPLE__: mark('public/people'), __SCAN__: mark('public/scan') }, build: { target: 'es2022', chunkSizeWarningLimit: 3000 },
+  // the background builder takes only the few functions it uses out of the shared files
+  worker: { format: 'es', rolldownOptions: { treeshake: { moduleSideEffects: id => /blockwork|workenv/.test(id) } } } });

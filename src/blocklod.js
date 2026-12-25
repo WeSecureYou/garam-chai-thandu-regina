@@ -4,19 +4,24 @@
 import * as THREE from 'three';
 import { LEAN, leanGeo } from './lean.js';
 
+// what add() needs to know about a mesh: P positions, I triangles. Plain numbers, so the background builder can do it too.
+export function sortBlocks(P, I, cell = 0) {
+  const N = I.length / 3, key = new Int32Array(N), bins = new Map();
+  for (let t = 0; t < N; t++) {
+    const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, s = Math.sqrt(x * x + y * y + z * z);
+    const l = s >= AREA[0] ? 0 : s >= AREA[1] ? 1 : s >= AREA[2] ? 2 : 3, k = cell ? (Math.floor((P[a] + P[b] + P[c]) / 3 / cell) + 512) * 1024 + Math.floor((P[a + 2] + P[b + 2] + P[c + 2]) / 3 / cell) + 512 : 0; key[t] = k * 4 + l; const q = bins.get(k); if (q) q[l]++; else { const n = [0, 0, 0, 0]; n[l]++; bins.set(k, n); }
+  }
+  const at = new Map(); for (const [k, n] of bins) { const ix = new Uint32Array((n[0] + n[1] + n[2] + n[3]) * 3), o = [0, n[0], n[0] + n[1], n[0] + n[1] + n[2]]; at.set(k, { ix, o, n, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }); }
+  for (let t = 0; t < N; t++) { const l = key[t] & 3, e = at.get(key[t] >> 2), w = e.o[l]++ * 3; for (let j = 0; j < 3; j++) { const v = e.ix[w + j] = I[t * 3 + j]; for (let d = 0; d < 3; d++) { const p = P[v * 3 + d]; if (p < e.lo[d]) e.lo[d] = p; if (p > e.hi[d]) e.hi[d] = p; } } }
+  return [...at.values()];
+}
 const AREA = [2.6, .7, .15], REACH = LEAN ? [240, 105, 38] : [430, 185, 68]; // metres up to which each next size is drawn
 export class Lod {
   constructor() { this.list = []; this.n = 0; this.far = 1; }
   // cell: size of the squares in metres (0 = keep in one piece). The pieces share one vertex buffer.
-  add(geo, mat, parent, cell = 0) {
-    const P = geo.attributes.position.array, I = geo.index.array, N = I.length / 3, key = new Int32Array(N), bins = new Map(), out = [];
-    for (let t = 0; t < N; t++) {
-      const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, s = Math.sqrt(x * x + y * y + z * z);
-      const l = s >= AREA[0] ? 0 : s >= AREA[1] ? 1 : s >= AREA[2] ? 2 : 3, k = cell ? (Math.floor((P[a] + P[b] + P[c]) / 3 / cell) + 512) * 1024 + Math.floor((P[a + 2] + P[b + 2] + P[c + 2]) / 3 / cell) + 512 : 0; key[t] = k * 4 + l; const q = bins.get(k); if (q) q[l]++; else { const n = [0, 0, 0, 0]; n[l]++; bins.set(k, n); }
-    }
-    const at = new Map(); for (const [k, n] of bins) { const ix = new Uint32Array((n[0] + n[1] + n[2] + n[3]) * 3), o = [0, n[0], n[0] + n[1], n[0] + n[1] + n[2]]; at.set(k, { ix, o, n, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }); }
-    for (let t = 0; t < N; t++) { const l = key[t] & 3, e = at.get(key[t] >> 2), w = e.o[l]++ * 3; for (let j = 0; j < 3; j++) { const v = e.ix[w + j] = I[t * 3 + j]; for (let d = 0; d < 3; d++) { const p = P[v * 3 + d]; if (p < e.lo[d]) e.lo[d] = p; if (p > e.hi[d]) e.hi[d] = p; } } }
-    for (const [k, e] of at) {
+  add(geo, mat, parent, cell = 0, bins = null) {
+    const out = [];
+    for (const e of bins || sortBlocks(geo.attributes.position.array, geo.index.array, cell)) {
       const g = new THREE.BufferGeometry(); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); g.setIndex(new THREE.BufferAttribute(e.ix, 1)); leanGeo(g);
       g.boundingBox = new THREE.Box3(new THREE.Vector3(...e.lo), new THREE.Vector3(...e.hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
       const m = new THREE.Mesh(g, mat), n = e.n; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.lod = { e, cut: [n[0] * 3, (n[0] + n[1]) * 3, (n[0] + n[1] + n[2]) * 3, Infinity] }; delete e.ix; g.setDrawRange(0, m.userData.lod.cut[1]); parent.add(m); this.list.push(m); out.push(m);
