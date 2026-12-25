@@ -8,6 +8,7 @@ import { SOUNDS } from './exhaust.js';
 import { LEAN } from './lean.js';
 import { SZ } from './season.js';
 import { X } from './lifeui.js';
+import { PIPES } from './pipes.js';
 import { clamp, rnd } from './actors.js';
 import { apply } from './setup.js';
 import { Workshop } from './workshop.js';
@@ -35,22 +36,8 @@ const SOUND_LABELS = {
 export const soundLabel = n => SOUND_LABELS[n] || VEHICLES[n] || X(n, n);
 // Exhaust tip positions [x, y, zOff, sideYaw] in vehicle local space (+Z forward, -Z rear)
 const EXHAUST_TIPS = {
-  m5: [[-.58, .33, -.02, 0], [-.44, .33, -.02, 0], [.44, .33, -.02, 0], [.58, .33, -.02, 0]],
-  gt63: [[-.62, .38, -.02, 0], [-.49, .38, -.02, 0], [.49, .38, -.02, 0], [.62, .38, -.02, 0]],
-  m3c: [[-.37, .31, -.02, 0], [-.28, .31, -.02, 0], [.28, .31, -.02, 0], [.37, .31, -.02, 0]],
-  m4c: [[-.42, .33, -.02, 0], [-.3, .33, -.02, 0], [.3, .33, -.02, 0], [.42, .33, -.02, 0]],
-  x5m: [[-.64, .32, -.02, 0], [-.52, .32, -.02, 0], [.52, .32, -.02, 0], [.64, .32, -.02, 0]],
-  rs6: [[-.63, .35, -.02, 0], [.63, .35, -.02, 0]],
-  p911: [[-.46, .32, -.02, 0], [.46, .32, -.02, 0]],
-  huracan: [[-.67, .39, -.02, 0], [-.54, .39, -.02, 0], [.54, .39, -.02, 0], [.67, .39, -.02, 0]],
-  m2c: [[-.42, .287, -.02, 0], [-.32, .287, -.02, 0], [.32, .287, -.02, 0], [.42, .287, -.02, 0]],
-  c7: [[-.24, .323, -.02, 0], [-.08, .323, -.02, 0], [.08, .323, -.02, 0], [.24, .323, -.02, 0]],
-  urus: [[-.706, .435, -.02, 0], [.706, .435, -.02, 0]],
-  gtr: [[-.72, .382, -.02, 0], [-.58, .382, -.02, 0], [.58, .382, -.02, 0], [.72, .382, -.02, 0]],
-  r8: [[-.665, .349, -.02, 0], [.665, .349, -.02, 0]],
-  ghost: [[-.519, .307, -.02, 0], [.519, .307, -.02, 0]],
   g63: [[-.94, .31, 1.55, 1.32], [.94, .31, 1.55, -1.32]],
-  m3: [[-.46, .28, -.02, 0], [-.35, .28, -.02, 0]],
+  m3: [[.51, .30, -.02, 0]],
   sedan: [[-.48, .28, -.02, 0], [.48, .28, -.02, 0]],
   suv: [[-.54, .34, -.02, 0], [.54, .34, -.02, 0]],
   police: [[-.54, .34, -.02, 0], [.54, .34, -.02, 0]],
@@ -144,7 +131,7 @@ class ExhaustFlames {
   }
   burst(c, power = 1) {
     if (!c || c.gone) return;
-    const G = this.G, tips = EXHAUST_TIPS[c.id] || [[-c.r * .52, .30, -.02, 0], [c.r * .52, .30, -.02, 0]];
+    const G = this.G, own = PIPES[c.id], tips = own || EXHAUST_TIPS[c.id] || [[-c.r * .52, .30, -.02, 0], [c.r * .52, .30, -.02, 0]];
     const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), rear = -c.spec.length / 2;
     const exh = c.kit?.t?.exh || 0, big = clamp(power * (.68 + exh * .18), .3, 1.55);
     const lenBase = Math.min(.84, (.28 + .36 * big) * (.78 + Math.random() * .48));
@@ -153,8 +140,8 @@ class ExhaustFlames {
     for (let i = 0; i < nTips; i++) {
       // On softer pops sometimes fire half the pipes for natural variation
       if (nTips > 2 && power < .8 && Math.random() < .35) continue;
-      const [tx, ty, tz, sy] = tips[i];
-      const z = rear + tz;
+      const [tx, ty, tz, sy] = own ? [tips[i].x, tips[i].y, tips[i].z - .02, 0] : tips[i];
+      const z = own ? tz : rear + tz;
       const wx = c.x + sn * z + cs * tx, wy = (c.y || 0) + ty - (c.kit?.low || 0), wz = c.z + cs * z - sn * tx;
       const len = lenBase * (.72 + Math.random() * .56);
       const life = .06 + Math.random() * .08; // 60-140 ms

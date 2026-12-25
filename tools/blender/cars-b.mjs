@@ -527,8 +527,8 @@ async function convertOne(id, variant) {
     let o = B[bucket].get(matName);
     if (!o) B[bucket].set(matName, o = { pos: [], nor: [], col: [], ix: [] });
     const base = o.pos.length / 3;
-    o.pos.push(...simp.pos);
-    o.nor.push(...simp.nor);
+    for (const x of simp.pos) o.pos.push(x);
+    for (const x of simp.nor) o.nor.push(x);
     const nV = simp.pos.length / 3;
     for (let i = 0; i < nV; i++) o.col.push(col[0], col[1], col[2]);
     for (const idx of simp.ix) o.ix.push(base + idx);
@@ -536,7 +536,7 @@ async function convertOne(id, variant) {
 
   for (const p of splitParts) {
     const srcTris = p.ix.length / 3;
-    const ratio = cfg.ratio(isMid, p.mn, srcTris, p.nn);
+    const HQ = +process.env.HQ || 1, ratio = HQ > 1 && /^wheel/.test(p._cls.role || '') ? 1 : Math.min(1, cfg.ratio(isMid, p.mn, srcTris, p.nn) * HQ);
     const targetTris = Math.max(12, Math.floor(srcTris * ratio));
     const role = p._cls.role || 'body';
     const maxErr = p._cls.mat === 'paint' ? (isMid ? 0.018 : 0.012) : (isMid ? 0.14 : 0.06);
@@ -654,6 +654,7 @@ async function convertOne(id, variant) {
 
 for (const id of process.argv.slice(2)) {
   const full = await convertOne(id, 'full');
+  if (process.env.HQ) continue; // only the detailed base for cars-finish.mjs
   const mid = await convertOne(id, 'm');
   fs.writeFileSync(`${OUT_DIR}/meta-${id}.json`, JSON.stringify({ id, real: CARS[id].real, full, mid }, null, 2));
 }

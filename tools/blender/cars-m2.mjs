@@ -7,7 +7,7 @@ import { fileURLToPath } from 'url';
 import { THREE, MeshBVH, MeshoptSimplifier, MeshoptEncoder, NodeIO, ALL_EXTENSIONS, Document, makeIO, sharp, meshopt } from './cabins/cab_kit.mjs';
 
 const S = process.env.CAB_SCRATCH || '/private/tmp/claude-501/-Users-dap711--t3-scratch-2026-12-23-build-a-gta-6-type-783cc5ca/1ab8d846-1741-4b65-a74e-6637921efeef/scratchpad';
-const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../public/models/cars');
+const HQ = +process.env.HQ || 1, OUT = process.env.OUT_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '../../public/models/cars');
 const io = await makeIO();
 const raw = await io.read(`${S}/gt/raw/m2.glb`);
 
@@ -116,6 +116,7 @@ const srcOf = { tex_front: 'MAT_FRONTLIGHT', tex_back: 'MAT_BACKLIGHT', tex_mech
 
 for (const lite of [false, true]) {
   const want = lite ? { paint: 8000, glass: 700, head: 500, tail: 400, tex_front: 800, tex_back: 600, tex_mech: 2000, wheel: 800 } : { paint: 30000, glass: 1600, head: 1800, tail: 1400, tex_front: 3200, tex_back: 2400, tex_mech: 11000, wheel: 2800 };
+  if (HQ > 1) { if (lite) break; for (const k in want) want[k] = k === 'wheel' ? 1e6 : want[k] * HQ; }
   const doc = new Document(), buf = doc.createBuffer(), sc = doc.createScene('scene'), mats = {};
   const mat = async name => {
     if (mats[name]) return mats[name];

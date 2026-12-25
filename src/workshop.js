@@ -86,7 +86,9 @@ export class Workshop {
       const env = sky.pm.fromScene(E, .012, .1, 60).texture; E.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
       const g = new THREE.CircleGeometry(15, 72, 0, Math.PI * 2).rotateX(-Math.PI / 2), R = new THREE.RingGeometry(.01, 15, 72, 14).rotateX(-Math.PI / 2), p = R.attributes.position, col = new Float32Array(p.count * 4); g.dispose();
       for (let i = 0; i < p.count; i++) { const r = Math.hypot(p.getX(i), p.getZ(i)) / 15; col[i * 4] = col[i * 4 + 1] = col[i * 4 + 2] = 1; col[i * 4 + 3] = clamp(1.25 - r * 1.35, 0, 1) ** 1.4; } R.setAttribute('color', new THREE.BufferAttribute(col, 4));
-      const floor = new THREE.Mesh(R, new THREE.MeshStandardMaterial({ color: '#4a4e55', roughness: .42, metalness: .1, vertexColors: true, transparent: true })); floor.receiveShadow = true; floor.renderOrder = -5; const grp = new THREE.Group(); grp.add(floor); this.set = { env, grp, floor };
+      const floor = new THREE.Mesh(R, new THREE.MeshStandardMaterial({ color: '#4a4e55', roughness: .42, metalness: .1, vertexColors: true, transparent: true })); floor.receiveShadow = true; floor.renderOrder = -5; const grp = new THREE.Group(); grp.add(floor);
+      // the dark patch where the tyres stand and the soft one under the body, without which a car seems to hover
+      const tex = new THREE.DataTexture(new Uint8Array(64 * 128 * 4), 64, 128); tex.magFilter = tex.minFilter = THREE.LinearFilter; const pad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })); pad.position.y = .006; pad.renderOrder = -4; grp.add(pad); this.set = { env, grp, floor, pad };
     }
     S.add(this.set.grp); S.background = this.bg ||= new THREE.Color(); S.environment = this.set.env; S.fog.density = 0; G.r.shadowMap.autoUpdate = false; sky.setShadowSize(5.5); if (this.dim === undefined) this.dim = false; this.mood();
     this.scale = G.scale; if ((G.scale || 1) < 1) { G.scale = 1; G.resize(); }
@@ -107,7 +109,16 @@ export class Workshop {
     S.background = K.bg; S.environment = K.env; S.environmentIntensity = K.ei; S.environmentRotation.y = K.er; S.fog.color.copy(K.fog); S.fog.density = K.fd; sky.setShadowSize(K.range); sky.sun.intensity = K.sun; sky.sun.color.copy(K.sc); sky.sun.position.copy(K.sp); sky.sun.target.position.copy(K.st); sky.hemi.intensity = K.hemi; G.hl.intensity = 0; G.r.shadowMap.autoUpdate = K.auto; G.shDirty = true;
     G.cam.clearViewOffset(); G.cam.fov = 62; G.cam.updateProjectionMatrix(); if (this.scale !== undefined && this.scale !== G.scale) { G.scale = this.scale; G.resize(); } this.keep = null;
   }
-  place() { const c = this.car, sun = this.G.sky.sun, y = (c.y || 0) - (this.floorLow() || 0), s = Math.sin(c.yaw), k = Math.cos(c.yaw), l = [-3.4, 8, 3]; this.set.grp.position.set(c.x, y + .004, c.z); this.G.scene.environmentRotation.y = c.yaw; sun.target.position.set(c.x, 0, c.z); sun.position.set(c.x + (k * l[0] + s * l[2]) * 12, l[1] * 12, c.z + (-s * l[0] + k * l[2]) * 12); }
+  place() { this.ground(); const c = this.car, sun = this.G.sky.sun, y = (c.y || 0) - (this.floorLow() || 0), s = Math.sin(c.yaw), k = Math.cos(c.yaw), l = [-3.4, 8, 3]; this.set.grp.position.set(c.x, y + .004, c.z); this.G.scene.environmentRotation.y = c.yaw; sun.target.position.set(c.x, 0, c.z); sun.position.set(c.x + (k * l[0] + s * l[2]) * 12, l[1] * 12, c.z + (-s * l[0] + k * l[2]) * 12); }
+  // drawn anew for each car, from where its wheels are
+  ground() {
+    const c = this.car, pad = this.set.pad, t = pad.material.map, D = t.image.data, W = c.spec.width + 1, L = c.spec.length + 1.2, w2 = c.spec.width / 2 - .12, l2 = c.spec.length / 2 - .25, wh = c.v.real?.wheels.map(w => [w.h.c.x, w.h.c.z, w.h.w * .5, w.h.r * .3]) || []; pad.rotation.y = c.yaw; pad.scale.set(W, 1, L);
+    for (let j = 0, i = 3; j < 128; j++) for (let k = 0; k < 64; k++, i += 4) { // rows run from the tail (0) to the nose
+      const x = ((k + .5) / 64 - .5) * W, z = (.5 - (j + .5) / 128) * L, d = Math.hypot(Math.max(0, Math.abs(x) - w2 + .3), Math.max(0, Math.abs(z) - l2 + .3)); let lit = 1 - .74 * clamp(1 - d / .72, 0, 1) ** 1.4;
+      for (const q of wh) { const e = Math.hypot(Math.max(0, Math.abs(x - q[0]) - q[2]), Math.max(0, Math.abs(z - q[1]) - q[3])); lit *= 1 - .94 * clamp(1 - e / .3, 0, 1) ** 1.7; } D[i] = 255 * (1 - lit);
+    }
+    t.needsUpdate = true; this.padFor = c.v.real?.wheels;
+  }
   // what the bench takes off the ride height moves the wheels too: the floor goes with them
   floorLow() { const t = this.rec(); return this.car.v.real ? (this.car.kit?.low || 0) - (RIDE_STEPS[t.ride || 0]?.drop || 0) - SUS_LOW[t.sus] : this.car.kit?.low || 0; }
 
@@ -128,7 +139,7 @@ export class Workshop {
   wake(t = .5) { this.hot = Math.max(this.hot || 0, t); }
   // called by the game's own loop. Draws at full speed while something moves and rests when nothing does.
   frame(dt) {
-    const G = this.G, C = this.cam, c = this.car, cam = G.cam; if (!c) return; dt = Math.min(dt, .05);
+    const G = this.G, C = this.cam, c = this.car, cam = G.cam; if (!c) return; dt = Math.min(dt, .05); if (this.padFor !== c.v.real?.wheels) { this.ground(); this.wake(); }
     if (!this.pts.size && C.va) { C.ta += C.va * dt; C.va *= Math.exp(-dt * 4.2); if (Math.abs(C.va) < .01) C.va = 0; }
     const k = 1 - Math.exp(-dt * (this.pts.size ? 26 : 9)); let mv = 0; for (const q of ['a', 'p', 'd', 'f']) { const e = C['t' + q] - C[q]; mv += Math.abs(e); C[q] += Math.abs(e) < 2e-5 ? e : e * k; } if (mv > 1e-3 || C.va) this.wake(.15);
     const fl = this.tn.flames; if (fl.m.visible || fl.list.length) { fl.update(dt); this.wake(.1); }
