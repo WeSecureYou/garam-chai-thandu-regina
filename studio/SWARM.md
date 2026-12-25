@@ -6,10 +6,10 @@ Baseline to beat: shots/studio/c2 (commit 3bfaaad).
 ## Running
 | Thread | Task | Branch | Deadline |
 |---|---|---|---|
-| 84b5ba21-8db0-4eb6-8eea-6827debdacfe | facades MERGED 01:23; winter clothes SENT BACK 01:55 (shoulders, boots, colours) | t3/night-people | 02:40 |
-| mcp:c81531e7-8499-4e2d-b520-db31b7df24cd | ground, trees MERGED 01:38; tall buildings SENT BACK 02:22 (speckled pale glass, dotted twigs) | t3/night-buildings | 03:00 |
-| mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | light, golden, night MERGED; now smooth frames while driving | t3/night-speed | 03:05 |
-| mcp:4bffd4fa-ebd2-4910-aec0-58ccac9f2c58 | street life MERGED 01:52; now the shader freeze FIRST (t3/night-nofreeze), then vehicles | t3/night-vehicles | 03:05 |
+| 84b5ba21-8db0-4eb6-8eea-6827debdacfe | facades MERGED 01:23; winter clothes MERGED 02:22; now hosting v2 as a separate project with its own database (user, 02:42). Next: street-level density | t3/night-v2 | 03:30 |
+| mcp:c81531e7-8499-4e2d-b520-db31b7df24cd | ground, trees MERGED 01:38; tall buildings MERGED 02:36; now admin panel "Trouble" actions (user, 02:42) | t3/night-admin | 03:30 |
+| mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | light, golden, night MERGED; now smooth frames while driving | t3/night-speed (now: cheaper ground shader) | 03:50 |
+| mcp:4bffd4fa-ebd2-4910-aec0-58ccac9f2c58 | street life MERGED 01:52; shader freeze MERGED 02:35 (being re-tested); now vehicles | t3/night-vehicles | 03:20 |
 
 Merge order: ground, facades, street life, light last (it tunes over the rest). Look at pictures at each merge.
 
@@ -43,3 +43,12 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - Merged golden + night (clear win).
 - Plan: finish this wave by about 03:05, merge, full capture c4 + speed test + one blind review, then stop launching near 85% session; use what is left of the week after the 05:10 reset.
 - User 02:10: GPL tools are fine if they help speed. sculta (GPL, Rust) only builds models offline, so it cannot make the game run faster; not used. REA (morluto/rea, MIT) not needed: measured the target directly.
+- 02:22 merged winter clothes. Left: trouser hem jagged, bright zip, pedestrians on Low still in summer jackets. For vehicles: car snow has a jagged toothed edge, `pair` shows a person standing inside the truck.
+- 02:22 tick: week 83, session 56, 80% on AC. Three threads running, all active within 5 min, queue 2 jobs (oldest 1.3 min). Next tick: if week is 85 or more, no new threads.
+- 02:36 merged the freeze fix (hand-resolved main.js) and tall buildings (win after rework). Running: load time, 3 drives, full capture c4. aerial draw calls swing 821-1018 between runs. Still weak: flat white roofs, houses, street level.
+- 02:42 tick: week 83, session 60. User: keep going, usage is fine; asked for /v2 hosting and more admin options. So four threads run again; the 92% week stop stays.
+- v2 rules: separate hosting project, separate database, prefixed browser storage. The orchestrator checks it, then adds ONE /v2 route on the live domain. Live code, main and live data stay untouched.
+- Drive 1 of 3 on the combined build: worst 37 ms, 0 new shaders (freeze fixed so far). Loading may be slower (28.6 s against 19.3 s in one noisy pair): measure again.
+- 02:50 combined build 4329906 verified. Speed, 3 drives / 6 passes: worst frame 30-40 ms, 0 over 50 ms, 1 shader in one pass (26 ms). Before the freeze fix 69-96. Still less even than the old build and the target: p95 19-27 ms, p99 23-35, sharpness scale 0.67-0.79. Full capture c4: all 15 shots in budget (max 3.98 M tris, 859 calls), one flag: `house` flatter than c2 (car bonnet fills the view).
+- c4 to fix: parked red pickup on the hero's start spot (down, night, snow, bluehour), `house` bonnet: both sent to vehicles, deadline 03:20. Load time still to be measured again before v2.
+- 02:59 week 84, session 68. night-speed report: diagnosis only, no gain, no game code changed. Driving is GPU-bound; ground shader is over half the scene (hidden: about 23 -> 9.5 ms, bench noise +-4), 2x MSAA 8-10 ms, post 3-5. This corrects the 01:37 note "ground shader costs no measurable frame time". Next for the same thread: cheaper ground shader, 03:50; MSAA stays on until pictures prove an alternative.
