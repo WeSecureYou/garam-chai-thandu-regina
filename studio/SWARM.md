@@ -73,3 +73,4 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - 04:24 tick: week 87, session 86, 80% on AC, nothing stuck, no Claude implementor. Gave Gemini one job: faster loading (own worktree, 45 min, until 05:10). Speed tools copied to shots/tools (local only).
 - 04:42 Gemini loading: menu 9.5 -> 5.4 s, but pressing Play at once then costs 25-32 stops and 4.3 s lost (worst 1.6 s) against 11-16 stops and 0.5 s before. NOT merged, sent back once: keep the real savings, no stutter after Play (test: shots/tools/fresh.mjs).
 - 04:42 tick: week 87, session 87, on AC. Gemini on loading, round 2.
+- 04:47 Gemini loading round 2: menu only 0.2 s sooner and slightly more stutter after Play, by its own report. NOT merged, stopped (branch t3/faster-game-load kept). Real costs left: painting the wall pictures 1.1 s (could be made ahead and shipped as a file), rooms 0.9 s, cars 2 s.
