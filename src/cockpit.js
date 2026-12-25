@@ -1207,16 +1207,16 @@ export class Cockpit {
   _rearView(car) {
     const G = this.G, it = this._int; if (!it || !this._rt || !G.r) return;
     try {
-      this._rear ||= new THREE.PerspectiveCamera(62, 3, .1, 170);
+      this._rear ||= new THREE.PerspectiveCamera(62, 3, .1, 130);
       const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
       // look out from the back window, so the car's own roof and pillars never fill the glass
       const e = this._eyeW, back = it.f1 ? 2.7 : (car.spec?.l || car.len || 4.6) * .3;
       this._rear.position.set(car.x - fx * back, e.y + .1, car.z - fz * back);
       this._rear.lookAt(car.x - fx * (back + 10), e.y - .7, car.z - fz * (back + 10));
-      it.group.visible = false; const pv = G.me?.group.visible; if (G.me?.group) G.me.group.visible = false;
+      it.group.visible = false; const lawn = G.meadow?.group || G.meadow?.mesh, lv = lawn?.visible; if (lawn) lawn.visible = false; const pv = G.me?.group.visible; if (G.me?.group) G.me.group.visible = false;
       const sm = G.r.shadowMap.autoUpdate, su = G.r.shadowMap.needsUpdate, mu = G.scene.matrixWorldAutoUpdate; G.r.shadowMap.autoUpdate = G.r.shadowMap.needsUpdate = false; G.scene.matrixWorldAutoUpdate = false; this._rear.updateMatrixWorld();
       G.r.setRenderTarget(this._rt); G.r.render(G.scene, this._rear); G.r.setRenderTarget(null); G.r.shadowMap.autoUpdate = sm; G.r.shadowMap.needsUpdate = su; G.scene.matrixWorldAutoUpdate = mu;
-      it.group.visible = true; if (G.me?.group) G.me.group.visible = pv;
+      it.group.visible = true; if (lawn) lawn.visible = lv; if (G.me?.group) G.me.group.visible = pv;
     } catch { /* mirror falls back to whatever texture it already has */ }
   }
   camera(dt) {
@@ -1364,7 +1364,7 @@ export class Cockpit {
         w.pv.rotation.z = lerp(w.sx * -1.42, w.sx * .22, sweep);
       }
       if ((this._scrT -= dt) <= 0) { this._scrT = 1 / 15; this._drawScreens(car); }
-      if (this._rt && ++this._fr % (G.set?.q === 'low' || (G.ft || 0) > 19 ? 4 : 2) === 0) this._rearView(car); // the mirrors give way first when time is short
+      if (this._rt && ++this._fr % (G.set?.q === 'low' || (G.ft || 0) > 19 ? 4 : 3) === 0) this._rearView(car); // the mirrors give way first when time is short
     }
     return true;
   }
