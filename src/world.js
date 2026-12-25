@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { LAMP_GLSL } from './lights.js';
 import { L, facadeMaterial } from './citytex.js';
 import { Lod } from './blocklod.js';
+import { Feed } from './feed.js';
+import helperUrl from './blockwork.js?worker&url';
 import { SCAN_GLSL, scanUniforms } from './scans.js';
 import { addIcicleRow, addWindowRelief, addFireEscape, addDownpipe, addRoofClutter, addHouseDetails, addEntranceRecess, addWallDetails, addSkylinePlant, addOfficeFrame } from './facade.js';
 export const TILE = 250;
@@ -1319,6 +1321,30 @@ function snowbank(g, e, s, side, A, B, zones) {
   }
 }
 
+// the heavy part of one square, every wall, roof and snow bank as plain numbers: in small steps here while the game opens,
+// in a background thread (blockwork.js) while you drive
+export function* shape(k, d, nr, allZones, detail) {
+  const g = new GB(), meta = detail >= 2 ? { plumes: [], bulbs: [] } : null;
+  for (const b of d.b) { yield; const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3); if (b.k === 0) house(g, b, r, r2, detail >= 1 ? (meta || { plumes: [], bulbs: [] }) : null); else if (b.k === 1) { const p = b.p, n = p.length / 2, c = HC[Math.floor(r * HC.length)]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.wall(p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1], 0, b.h, c, L.plain, 3, 3); } const o = obb(p); if (o) { const P = (a, h, q) => [a * o.ux - q * o.uz, h, a * o.uz + q * o.ux], m = (o.b0 + o.b1) / 2, e = .25, H = b.h + .9; g.quad([P(o.a0 - e, b.h, o.b1 + e), P(o.a1 + e, b.h, o.b1 + e), P(o.a1 + e, H, m), P(o.a0 - e, H, m)], SNOW, L.snow); g.quad([P(o.a1 + e, b.h, o.b0 - e), P(o.a0 - e, b.h, o.b0 - e), P(o.a0 - e, H, m), P(o.a1 + e, H, m)], SNOW, L.snow); g.quad([P(o.a0, b.h, o.b0), P(o.a0, b.h, o.b1), P(o.a0, H, m)], c, L.plain); g.quad([P(o.a1, b.h, o.b1), P(o.a1, b.h, o.b0), P(o.a1, H, m)], c, L.plain); } } else if (!named(g, b)) { block(g, b, r, r2, b.name, detail >= 2 ? meta : null); landmark(g, b, b.name); } }
+  const [tx, tz] = k.split(',').map(Number);
+  const cx = (tx + .5) * TILE, cz = (tz + .5) * TILE;
+  // Include adjacent curbs whose centreline belongs to this tile.
+  const zones = allZones.filter(([x, z, r]) => Math.max(Math.abs(x - cx), Math.abs(z - cz)) < TILE / 2 + r + 32);
+  const A = {}, B = {}, neighbor = {}, bk = new GB();
+  let en = 0; for (const [e, s] of d.e) {
+    if (en++ % 24 === 0) yield;
+    const start = (nr[e.a] || 0) + 6, end = e.len - (nr[e.b] || 0) - 6;
+    if (s < start || s + 4 > end) continue;
+    sampleEdge(e, s, A);
+    sampleEdge(e, s + 4, B);
+    if (curbFolds(A, B, e.w)) continue;
+    A.clear = s - 4 < start || curbFolds(sampleEdge(e, s - 4, neighbor), A, e.w);
+    B.clear = s + 8 > end || curbFolds(B, sampleEdge(e, s + 8, neighbor), e.w);
+    for (const side of [-1, 1]) snowbank(bk, e, s, side, A, B, zones);
+  }
+  return { g, bk, meta };
+}
+
 export class City {
   constructor(M, U, opt) {
     this.M = M; this.U = U; this.group = new THREE.Group();
@@ -1343,42 +1369,55 @@ export class City {
   build(k) { const it = this.steps(k); let r; do r = it.next(); while (!r.done); return r.value; }
   // one square of the city, a few houses at a time, so that driving into a new part of town never holds up the picture
   *steps(k) {
-    const d = this.T.get(k), G = new THREE.Group(); if (!d) return G; const g = new GB(), meta = this.detail >= 2 ? { plumes: [], bulbs: [] } : null;
-    for (const b of d.b) { yield; const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3); if (b.k === 0) house(g, b, r, r2, this.detail >= 1 ? (meta || { plumes: [], bulbs: [] }) : null); else if (b.k === 1) { const p = b.p, n = p.length / 2, c = HC[Math.floor(r * HC.length)]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.wall(p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1], 0, b.h, c, L.plain, 3, 3); } const o = obb(p); if (o) { const P = (a, h, q) => [a * o.ux - q * o.uz, h, a * o.uz + q * o.ux], m = (o.b0 + o.b1) / 2, e = .25, H = b.h + .9; g.quad([P(o.a0 - e, b.h, o.b1 + e), P(o.a1 + e, b.h, o.b1 + e), P(o.a1 + e, H, m), P(o.a0 - e, H, m)], SNOW, L.snow); g.quad([P(o.a1 + e, b.h, o.b0 - e), P(o.a0 - e, b.h, o.b0 - e), P(o.a0 - e, H, m), P(o.a1 + e, H, m)], SNOW, L.snow); g.quad([P(o.a0, b.h, o.b0), P(o.a0, b.h, o.b1), P(o.a0, H, m)], c, L.plain); g.quad([P(o.a1, b.h, o.b1), P(o.a1, b.h, o.b0), P(o.a1, H, m)], c, L.plain); } } else if (!named(g, b)) { block(g, b, r, r2, b.name, this.detail >= 2 ? meta : null); landmark(g, b, b.name); } }
-    const [tx, tz] = k.split(',').map(Number);
-    const cx = (tx + .5) * TILE, cz = (tz + .5) * TILE;
-    // Include adjacent curbs whose centreline belongs to this tile.
-    const zones = this.zones.filter(([x, z, r]) => Math.max(Math.abs(x - cx), Math.abs(z - cz)) < TILE / 2 + r + 32);
-    const A = {}, B = {}, neighbor = {}, bk = new GB();
-    let en = 0; for (const [e, s] of d.e) {
-      if (en++ % 24 === 0) yield;
-      const start = (this.M.nr[e.a] || 0) + 6, end = e.len - (this.M.nr[e.b] || 0) - 6;
-      if (s < start || s + 4 > end) continue;
-      sampleEdge(e, s, A);
-      sampleEdge(e, s + 4, B);
-      if (curbFolds(A, B, e.w)) continue;
-      A.clear = s - 4 < start || curbFolds(sampleEdge(e, s - 4, neighbor), A, e.w);
-      B.clear = s + 8 > end || curbFolds(B, sampleEdge(e, s + 8, neighbor), e.w);
-      for (const side of [-1, 1]) snowbank(bk, e, s, side, A, B, zones);
-    }
-    if (bk.i.length) { const m = new THREE.Mesh(yield* bk.geoSteps(), this.mat); m.receiveShadow = true; m.scale.y = this.bankY(); m.visible = m.scale.y > .02; m.userData.bank = 1; this.banks.add(m); G.add(m); }
+    const d = this.T.get(k), G = new THREE.Group(); if (!d) return G; const { g, bk, meta } = yield* shape(k, d, this.M.nr, this.zones, this.detail);
+    if (bk.i.length) this.bank(yield* bk.geoSteps(), G);
     yield; if (g.i.length) this.lod.add(yield* g.geoSteps(), this.mat, G, g.i.length > 150000 ? 125 : 0);
     if (d.s.length) { yield; G.add(this.signs(d.s)); }
     this.tileMeta.set(k, meta);
     return G;
+  }
+  bank(geo, G) { const m = new THREE.Mesh(geo, this.mat); m.receiveShadow = true; m.scale.y = this.bankY(); m.visible = m.scale.y > .02; m.userData.bank = 1; this.banks.add(m); G.add(m); }
+  // ----- the background builder. Squares come back ready made; until it is up, or if it fails, they are built here in steps
+  hire() {
+    if (this.hired) return; this.hired = 1; this.sent = new Map(); this.back = [];
+    try {
+      const w = new Worker(helperUrl + (helperUrl.includes('?') ? '&' : '?') + (LEAN ? 'lean=1&' : '') + 'lite=' + LITE, { type: 'module' });
+      const quit = e => { console.warn('block builder', e?.message || ''); w.terminate(); this.helper = null; this.sent.clear(); this.lx = null; };
+      w.onerror = quit; w.onmessage = ({ data: m }) => { if (m.ready) { w.postMessage({ nr: this.M.nr, detail: this.detail }); this.helper = w; return; } if (this.sent.delete(m.k)) m.bad ? quit({ message: m.bad }) : this.back.push(m); };
+    } catch (e) { console.warn('block builder', e); }
+  }
+  send(k) {
+    const d = this.T.get(k); if (!d) return this.tiles.set(k, new THREE.Group()); const slim = new Map(), [i, j] = k.split(',').map(Number), cx = (i + .5) * TILE, cz = (j + .5) * TILE;
+    const e = d.e.map(([e, s]) => { let q = slim.get(e); if (!q) slim.set(e, q = { id: e.id, a: e.a, b: e.b, w: e.w, len: e.len, p: e.p, cum: e.cum }); return [q, s]; });
+    const b = d.b.map(({ i, k, h, f, n, name, p, x, z, r }) => ({ i, k, h, f, n, name, p, x, z, r }));
+    this.sent.set(k, 1); this.helper.postMessage({ k, b, e, zones: this.zones.filter(([x, z, r]) => Math.max(Math.abs(x - cx), Math.abs(z - cz)) < TILE / 2 + r + 32) });
+  }
+  // a finished square: its numbers go to the graphics chip a little per frame, and only then is it shown
+  *settle(m) {
+    const G = new THREE.Group(), geo = q => { const g = new THREE.BufferGeometry(); for (const [n, a] of q.attr) g.setAttribute(n, new THREE.BufferAttribute(a, 3)); return g; };
+    if (m.bk) { const g = geo(m.bk); g.setIndex(new THREE.BufferAttribute(m.bk.ix, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...m.bk.ball), m.bk.ball[3]); this.bank(g, G); yield; }
+    if (m.g) { this.lod.add(geo(m.g), this.mat, G, 0, m.g.bins); yield; }
+    const seen = new Set(), feed = []; G.traverse(o => { if (o.geometry) for (const a of [...Object.values(o.geometry.attributes), o.geometry.index]) if (a && !seen.has(a)) { seen.add(a); feed.push(a); } });
+    let n = 0; for (const a of feed) { if (n && n + a.array.byteLength > 1.6e6) { yield 'chip'; n = 0; } n += a.array.byteLength; Feed.add(a); } do yield 'chip'; while (Feed.busy);
+    const s = this.T.get(m.k)?.s; if (s?.length) { G.add(this.signs(s)); yield; }
+    this.tileMeta.set(m.k, m.meta); return G;
   }
   signs(list) { // one canvas atlas per tile
     const cols = list.length > 12 ? 2 : 1, rows = Math.ceil(list.length / cols), W = 512 * cols, rh = 80, H = rows * rh, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), p = [], n = [], uv = [], ix = [];
     list.forEach((s, i) => { const nm = this.M.names[s[5]], gu = this.gu[nm], w = s[3] / 10, h = gu ? .95 : .74, X = (i % cols) * 512, Y = Math.floor(i / cols) * rh, st = /^sasktel$/i.test(nm), q = Math.floor(hash(s[0], s[1]) * PAL.length), [bg, fg] = st ? ['#ffffff', '#c9d1d8'] : PAL[q]; const pw = Math.min(508, w / h * rh); x.fillStyle = bg; x.fillRect(X, Y, 512, rh); x.strokeStyle = fg; x.globalAlpha = .5; x.lineWidth = 2; x.strokeRect(X + 5, Y + 5, 502, rh - 10); x.globalAlpha = 1; x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; const sx = 508 / pw; const put = (t, y, sz, wt) => { x.save(); x.translate(X + 256, y); x.scale(sx, 1); x.font = `${wt} ${sz}px "Baloo Bhai 2",sans-serif`; const m = x.measureText(t).width; if (m > pw - 26) x.scale((pw - 26) / m, 1); x.fillText(t, 0, 0); x.restore(); }; if (st) { x.save(); x.translate(X + 256, Y + rh / 2); x.scale(sx, 1); saskTel(x, 0, 0, Math.min(pw - 30, 330)); x.restore(); } else if (gu) { put(gu, Y + 28, 40, 700); put(nm, Y + 61, 23, 600); } else put(nm, Y + 43, 42, 700);
       const a = s[2] / 1000, nx = Math.sin(a), nz = Math.cos(a), rx = nz, rz = -nx, cx = s[0] / 10 + nx * .32, cz = s[1] / 10 + nz * .32, y = s[4] / 10 + .15; const o = p.length / 3; for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { p.push(cx + rx * u * w / 2, y + v * h, cz + rz * u * w / 2); n.push(nx, 0, nz); uv.push((X + 256 + u * 256) / W, 1 - (Y + (1 - v) * rh) / H); } ix.push(o, o + 1, o + 2, o, o + 2, o + 3); });
     const t = leanTex(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, roughness: .5 }); m.emissiveIntensity = .08 + this.U.night.value * 1.1; this.signMat.push(m); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); const M = new THREE.Mesh(g, m); M.userData.sign = m; return M; }
-  update(x, z, budget = 1, vx = 0, vz = 0) { this.lod.update(x, z); const whole = budget > 1; this.gN = (this.gN || 0) + 1; if (this.gN % 5 === 1 || budget > 1) this.ground.update(x, z, this.view > 1300 ? 3600 : this.view * 1.4 + 500); const cx = Math.floor(x / TILE), cz = Math.floor(z / TILE), R = Math.ceil(this.view / TILE); if (this.lx !== cx || this.lz !== cz || this.lv !== this.view) { this.lx = cx; this.lz = cz; this.lv = this.view; this.groundU.qual.value = this.view > 900 ? 1 : this.view > 600 ? .5 : 0; this.queue = []; for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { const k = (cx + i) + ',' + (cz + j), d = Math.hypot(i, j); if (d < 2.3) this.grow(k); if (d <= R + .3 && !this.tiles.has(k) && k !== this.job?.k && this.T.has(k)) this.queue.push([d, k]); } this.queue.sort((a, b) => a[0] - b[0]);
+  update(x, z, budget = 1, vx = 0, vz = 0) { this.lod.update(x, z); const whole = budget > 1; this.gN = (this.gN || 0) + 1; if (this.gN % 5 === 1 || budget > 1) this.ground.update(x, z, this.view > 1300 ? 3600 : this.view * 1.4 + 500); const cx = Math.floor(x / TILE), cz = Math.floor(z / TILE), R = Math.ceil(this.view / TILE); if (this.lx !== cx || this.lz !== cz || this.lv !== this.view) { this.lx = cx; this.lz = cz; this.lv = this.view; this.groundU.qual.value = this.view > 900 ? 1 : this.view > 600 ? .5 : 0; this.queue = []; for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { const k = (cx + i) + ',' + (cz + j), d = Math.hypot(i, j); if (d < 2.3) this.grow(k); if (d <= R + .3 && !this.tiles.has(k) && k !== this.job?.k && !this.sent?.has(k) && !this.back?.some(m => m.k === k) && this.T.has(k)) this.queue.push([d, k]); } this.queue.sort((a, b) => a[0] - b[0]);
       for (const [k, t] of this.tiles) { const [i, j] = k.split(',').map(Number); if (Math.hypot(i - cx, j - cz) > R + 1.6) { this.group.remove(t); t.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.userData.lod) this.lod.drop(o); if (o.userData.bank) this.banks.delete(o); if (o.userData.sign) { o.material.map.dispose(); o.material.dispose(); this.signMat.splice(this.signMat.indexOf(o.material), 1); } }); this.tiles.delete(k); this.tileMeta.delete(k); } } }
     // nearest tiles first, leaning towards where you are heading; anything close by is never left waiting
     if (this.queue.length > 1 && (this.qn = (this.qn || 0) + 1) % 8 === 0) { const px = (x + vx * 2.5) / TILE - .5, pz = (z + vz * 2.5) / TILE - .5; for (const q of this.queue) { const [i, j] = q[1].split(',').map(Number); q[0] = Math.hypot(i - px, j - pz); } this.queue.sort((a, b) => a[0] - b[0]); if (this.queue[0][0] < 1.6) budget++; }
     const put = (k, t) => { this.tiles.set(k, t); this.group.add(t); }, near = this.queue[0]?.[0] ?? 9;
     if (whole) { if (this.job) { const { k, it } = this.job; let r; do r = it.next(); while (!r.done); this.job = null; put(k, r.value); } while (budget-- > 0 && this.queue.length) { const [, k] = this.queue.shift(); put(k, this.build(k)); } }
-    else if (this.job || this.queue.length) { const end = performance.now() + (near < 1.3 ? 6 : 3); do { if (!this.job) { const k = this.queue.shift()[1]; this.job = { k, it: this.steps(k) }; } const r = this.job.it.next(); if (r.done) { put(this.job.k, r.value); this.job = null; if (!this.queue.length) break; } } while (performance.now() < end); }
-    return this.queue.length + (this.job ? 1 : 0); }
+    else if (this.helper) {
+      while (this.sent.size < 2 && this.queue.length) { const k = this.queue.shift()[1]; if (!this.tiles.has(k)) this.send(k); }
+      if (!this.job && this.back.length) { const m = this.back.shift(), [i, j] = m.k.split(',').map(Number); if (!this.tiles.has(m.k) && Math.hypot(i - cx, j - cz) <= R + 1.6) this.job = { k: m.k, it: this.settle(m) }; }
+      const end = performance.now() + 1.5; while (this.job) { const r = this.job.it.next(); if (r.done) { put(this.job.k, r.value); this.job = null; } if (r.done || r.value || performance.now() > end) break; }
+    } else if (this.job || this.queue.length) { if (!this.hired) this.hire(); const end = performance.now() + (near < 1.3 ? 6 : 3); do { if (!this.job) { const k = this.queue.shift()[1]; this.job = { k, it: this.steps(k) }; } const r = this.job.it.next(); if (r.done) { put(this.job.k, r.value); this.job = null; if (!this.queue.length) break; } } while (performance.now() < end); }
+    return this.queue.length + (this.job ? 1 : 0) + (this.sent?.size || 0) + (this.back?.length || 0); }
   night(v) { for (const m of this.signMat) m.emissiveIntensity = .08 + v * 1.1; }
 }

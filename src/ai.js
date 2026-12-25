@@ -15,7 +15,7 @@ const MOOD = ['busy and a bit tired', 'in a great mood', 'worried about somethin
 const cut = (t, n) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 export class Brain {
-  constructor(G) { this.G = G; this.off = 0; this.seen = []; try { speechSynthesis.getVoices(); } catch { /* no reading voices */ } }
+  constructor(G) { this.G = G; this.off = 0; this.seen = []; }
   get up() { return performance.now() > this.off && navigator.onLine !== false && this.G.set.live !== false; }
   // something the people you talk to could bring up
   did(en) { const L = this.seen, t = performance.now(); if (L.at(-1)?.en === en) { L.at(-1).t = t; return; } L.push({ en, t }); if (L.length > 5) L.shift(); }
@@ -32,6 +32,8 @@ export class Brain {
   person(c, p) { const l = p?.c?.look, r = this.G.talks.rel(c.id); p && (p.moodAi ??= pick(MOOD)); return { who: `${c.role.en}${l ? `, ${l.gender === 'f' ? 'woman' : 'man'}, about ${l.age}` : ''}, Gujarati, lives in Regina, met by chance.`, now: { you_feel: p?.moodAi || pick(MOOD), bond: r.b < -5 ? 'dislikes the player from before' : r.n ? 'has met the player before' : 'stranger' } }; }
   // null when there is no answer, so the caller can use what is written in the game
   async ask(o) {
+    // asking for the computer's own voices starts five programs on a Mac, so not before somebody actually talks
+    if (!this.voices) { this.voices = 1; try { speechSynthesis.getVoices(); } catch { /* no reading voices */ } }
     if (!this.up) return null; const C = new AbortController(), T = setTimeout(() => C.abort(), 13000);
     try {
       const r = await fetch('/api/talk', { method: 'POST', signal: C.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ who: o.who, now: this.facts(o), before: o.before, turn: o.turn, last: o.last, talk: o.talk }) });

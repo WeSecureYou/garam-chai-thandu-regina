@@ -328,7 +328,7 @@ export class Clutter {
   }
   drop(c) { const cut = (a, v) => { const i = a?.indexOf(v) ?? -1; if (i >= 0) a.splice(i, 1); }; cut(this.cars.get(Math.floor(c.x / 8) + ',' + Math.floor(c.z / 8)), c); for (const q of c.posts) cut(q.home, q); }
   // the player gets in: take the shape out of the street and hand back where it stood
-  take(c) { this.drop(c); for (const [k, v] of [['car_', c], ['snow_', c.top]]) { const a = c.items[k + c.id], i = a ? a.indexOf(v) : -1; if (i >= 0) a.splice(i, 1); } this.wireDirty = true; return c; }
+  take(c) { this.drop(c); for (const [k, v] of [['car_', c], ['snow_', c.top]]) { const a = c.items[k + c.id], i = a ? a.indexOf(v) : -1; if (i >= 0) a.splice(i, 1); } this.wireDirty = 'now'; return c; }
   constructor(G) {
     this.G = G;
     this.tier = (G.q.view || 700) > 800 ? 2 : (G.q.view || 700) > 550 ? 1 : 0; // 2=high, 1=med, 0=low
@@ -640,7 +640,7 @@ export class Clutter {
     this.buildSkyLife();
   }
 
-  genTile(k) {
+  *genTile(k) { let step = 0;
     const G = this.G;
     const d = G.city.T.get(k), AR = G.M.areasIn(k);
     // Pre-ensure parking lot bounding boxes once
@@ -674,6 +674,7 @@ export class Clutter {
     const edgesSeen = new Set();
     if (d) {
       for (const [e, s] of d.e) {
+        if (++step % 6 === 0) yield;
         if (!edgesSeen.has(e.id)) {
           edgesSeen.add(e.id);
           // Utility poles with sagging wires running cleanly along residential & secondary streets
@@ -687,7 +688,7 @@ export class Clutter {
               const nx = -q.dz * sd, nz = q.dx * sd;
               const px = q.x + nx * off, pz = q.z + nz * off;
               if (px < x0 - 4 || px > x0 + TILE + 4 || pz < z0 - 4 || pz > z0 + TILE + 4) { prev = null; continue; }
-              if (!okClear(px, pz, .45, e)) { prev = null; continue; }
+              yield; if (!okClear(px, pz, .45, e)) { prev = null; continue; }
               const ry = Math.atan2(q.dx, q.dz);
               push('utilPole', px, pz, ry, e.c === 4 ? .86 : 1);
               G.props?.post?.(px, pz, .22);
@@ -799,6 +800,7 @@ export class Clutter {
 
       // 3. Residential yard clutter around houses (fences, hedges/shrubs, sheds, bins, hoops, shovelled driveways)
       for (const b of d.b) {
+        if (++step % 2 === 0) yield;
         if (b.k === 0) {
           const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3);
           const p = b.p, n = p.length / 2;
@@ -872,6 +874,7 @@ export class Clutter {
       const sx0 = Math.max(x0, Math.floor(b[0] / 17) * 17);
       const sz0 = Math.max(z0, Math.floor(b[1] / 17) * 17);
       for (let lx = sx0; lx < Math.min(x0 + TILE, b[2]); lx += 17) {
+        yield;
         for (let lz = sz0; lz < Math.min(z0 + TILE, b[3]); lz += 17) {
           const cx = lx + 8.5, cz = lz + 8.5;
           if (!pip(cx, cz, a.p) || G.walls.inside(G.M, cx, cz)) continue;
@@ -899,7 +902,7 @@ export class Clutter {
     }
 
     // Round flower gardens in the parks
-    for (const a of AR) { if (a.k !== 'p') continue; const S5 = 38; for (let gx = Math.ceil(x0 / S5) * S5; gx < x0 + TILE; gx += S5) for (let gz = Math.ceil(z0 / S5) * S5; gz < z0 + TILE; gz += S5) { const h = hash(gx, gz, 71); if (h > .62) continue; const X = gx + (hash(gz, gx, 72) - .5) * 20, Z = gz + (hash(gx, gz, 73) - .5) * 20, R = 1.9 + h * 2.6; if (!pip(X, Z, a.p) || G.onIce(X, Z) || !okClear(X, Z, R + .8, null)) continue; const pal = PETAL[Math.floor(h * 971) % PETAL.length]; push('bed', X, Z, 0, R);
+    for (const a of AR) { if (a.k !== 'p') continue; yield; const S5 = 38; for (let gx = Math.ceil(x0 / S5) * S5; gx < x0 + TILE; gx += S5) for (let gz = Math.ceil(z0 / S5) * S5; gz < z0 + TILE; gz += S5) { const h = hash(gx, gz, 71); if (h > .62) continue; const X = gx + (hash(gz, gx, 72) - .5) * 20, Z = gz + (hash(gx, gz, 73) - .5) * 20, R = 1.9 + h * 2.6; if (!pip(X, Z, a.p) || G.onIce(X, Z) || !okClear(X, Z, R + .8, null)) continue; const pal = PETAL[Math.floor(h * 971) % PETAL.length]; push('bed', X, Z, 0, R);
       for (let q5 = .22, i = 0; q5 < .9; q5 += .72 / R, i++) { const n = Math.max(3, Math.round(6.283 * q5 * R / .78)); for (let w = 0; w < n; w++) { const an = w / n * 6.283 + i, f = hash(X + w, Z + i, 74); push('flower', X + Math.cos(an) * q5 * R, Z + Math.sin(an) * q5 * R, f * 6, 1.12 - q5 * .3 + f * .2, .06, pal[i % pal.length]); } } } }
 
     // 5. Empty prairie land & parks: clustered dead golden grass tufts, shrubs, field rocks, fence lines
@@ -907,6 +910,7 @@ export class Clutter {
     const grassStep = isOuter ? 10 : 14;
     for (let gx = x0; gx < x0 + TILE; gx += grassStep) {
       for (let gz = z0; gz < z0 + TILE; gz += grassStep) {
+        if (++step % 6 === 0) yield;
         const h = hash(gx, gz, 88);
         if (h > (isOuter ? .78 : .52)) continue;
         const X = gx + (hash(gz, gx, 31) - .5) * grassStep * .85;
@@ -931,7 +935,7 @@ export class Clutter {
         else if (h > .14 && h < .19 && isOuter) push('rock', X - 1.2, Z + 1.1, h * 17, .75 + hash(X, Z) * 1.2);
       }
     }
-    // Outer prairie post-and-wire fence lines
+    yield; // Outer prairie post-and-wire fence lines
     if (isOuter && (!d || d.b.length < 4)) {
       const fz = z0 + 60;
       for (let fx = x0; fx < x0 + TILE; fx += 3.85) {
@@ -947,6 +951,7 @@ export class Clutter {
 
   // Every frame: only cars the camera can see, detailed ones close by and light ones beyond
   showCars() {
+    if (this.job?.list) return; // the list of parked cars is being written afresh
     const cam = this.G.cam, e = cam.matrixWorld.elements, X = e[12], Z = e[14], fx = -e[8], fz = -e[10], l = Math.hypot(fx, fz), side = l > .5 ? -.12 * l : -2, all = !!this.G.cockpit?._rt && this.G.cockpit._on, near = this.tier === 2 ? 40 : 14, D = this.tier === 2 ? 34 : this.tier === 1 ? 26 : 17;
     const invL = l > 1e-4 ? 1 / l : 0, nfx = fx * invL, nfz = fz * invL;
     const sc = this._sc;
@@ -966,8 +971,8 @@ export class Clutter {
       K.forEach((m, k) => { m.count = n[k]; if (!n[k]) return; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, n[k] * 16); m.instanceMatrix.needsUpdate = true; if (k < 2) { m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, n[k] * 3); m.instanceColor.needsUpdate = true; } });
     }
   }
-  rebuildVisible(x, z) {
-    this._carsDirty = true;
+  // written over several frames; what is on screen changes only at the end
+  *rebuildVisible(x, z) {
     for (const id in this.lots) this.lots[id].n = 0;
     const cx = Math.floor(x / TILE), cz = Math.floor(z / TILE);
     const R = this.tier === 2 ? 2 : 1;
@@ -995,7 +1000,7 @@ export class Clutter {
       const t = this.tiles.get(tk);
       if (!t) continue;
 
-      for (const [type, list] of Object.entries(t.items)) {
+      yield; for (const [type, list] of Object.entries(t.items)) {
         if (lowSkip?.has(type)) continue;
         if (type.startsWith('car_')) { const L = this.lots[type.slice(4)]; for (const it of list) { if (L.n >= L.max) break; const n = L.n++; M4.compose(V.set(it.x, it.y, it.z), Q.setFromAxisAngle(UP, it.ry), S.setScalar(1)).toArray(L.m, n * 16); COL.set(it.col).toArray(L.c, n * 3); L.top[n] = it.top ? 1 : 0; } continue; }
         const mesh = this.meshes[type];
@@ -1043,11 +1048,13 @@ export class Clutter {
       for (const mh of t.manholes) if (Math.hypot(mh.x - x, mh.z - z) < 160) plumes.push(mh);
     }
 
-    for (const [type, mesh] of Object.entries(this.meshes)) {
-      mesh.count = counters[type];
-      mesh.visible = mesh.count > 0;
-      if (mesh.count > 0) { mesh.instanceMatrix.needsUpdate = true; mesh.computeBoundingSphere(); }
-      if (mesh.instanceColor && mesh.count > 0) mesh.instanceColor.needsUpdate = true;
+    const send = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
+    let sent = 0; for (const [type, mesh] of Object.entries(this.meshes)) {
+      const n = mesh.count = counters[type];
+      mesh.visible = n > 0; if (!n) continue;
+      (mesh.boundingSphere ||= new THREE.Sphere()).set(new THREE.Vector3(x, 0, z), (R + 1.2) * TILE * 1.5);
+      send(mesh.instanceMatrix, n); if (mesh.instanceColor) send(mesh.instanceColor, n);
+      if ((sent += n * 76) > 3e5) { sent = 0; yield 'frame'; }
     }
     this.lotPool.count = poolCount;
     this.lotPool.instanceMatrix.needsUpdate = true;
@@ -1067,7 +1074,7 @@ export class Clutter {
     this.wireMesh.geometry.dispose();
     this.wireMesh.geometry = wg;
 
-    this.sAnchors = plumes.slice(0, 64);
+    this.sAnchors = plumes.slice(0, 64); this._carsDirty = true;
   }
 
   update(x, z, dt) {
@@ -1150,7 +1157,7 @@ export class Clutter {
       this.queue = [];
       for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) {
         const tk = (cx + i) + ',' + (cz + j);
-        if (!this.tiles.has(tk)) this.queue.push([Math.hypot(i, j), tk]);
+        if (!this.tiles.has(tk) && this.job?.tk !== tk) this.queue.push([Math.hypot(i, j), tk]);
       }
       this.queue.sort((a, b) => a[0] - b[0]);
       // Evict far cached clutter tiles
@@ -1158,18 +1165,18 @@ export class Clutter {
         const [ti, tj] = tk.split(',').map(Number);
         if (Math.hypot(ti - cx, tj - cz) > R + 2) { for (const [k, a] of Object.entries(this.tiles.get(tk).items)) if (k.startsWith('car_')) for (const c of a) this.drop(c); this.tiles.delete(tk); }
       }
-      this.wireDirty = true;
+      this.wireDirty ||= true;
     }
 
-    if (this.queue.length) {
-      const [, tk] = this.queue.shift();
-      this.tiles.set(tk, this.genTile(tk));
-      this.wireDirty = true;
-    }
-
-    if (this.wireDirty) {
-      this.wireDirty = false;
-      this.rebuildVisible(x, z);
-    }
+    // a car was just taken: its parked double has to go at once
+    if (this.wireDirty === 'now' && !this.job?.tk) { for (const _ of this.rebuildVisible(x, z)); this.job = null; this.wireDirty = false; return; }
+    const end = performance.now() + (Math.hypot(this.G.focus.vx || 0, this.G.focus.vz || 0) > 8 ? 1.3 : 4); do {
+      if (!this.job) {
+        if (this.wireDirty && (!this.queue.length || this.wireDirty === 'now' || (this.fresh || 0) > 2)) { this.wireDirty = false; this.fresh = 0; this.job = { list: 1, it: this.rebuildVisible(x, z) }; }
+        else if (this.queue.length) { const [, tk] = this.queue.shift(); this.job = { tk, it: this.genTile(tk) }; } else break;
+      }
+      const j = this.job, r = j.it.next();
+      if (r.done) { this.job = null; if (j.tk) { this.tiles.set(j.tk, r.value); this.wireDirty ||= true; this.fresh = (this.fresh || 0) + 1; } } else if (r.value) break;
+    } while (performance.now() < end);
   }
 }

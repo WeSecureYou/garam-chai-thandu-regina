@@ -1147,7 +1147,8 @@ export class GameAudio {
         const g = typeof globalThis !== 'undefined' ? globalThis : {};
         const AC = g.AudioContext || g.webkitAudioContext;
         if (!AC) { this._failed = true; return false; }
-        const ctx = new AC({ latencyHint: 'interactive' });
+        // a slightly longer run-up than the shortest the browser offers: a busy moment in the game is not heard as a click
+        const ctx = new AC({ latencyHint: .035 });
         try {
           this.master = buildMaster(ctx, this.masterLevel);
           this.master.out.connect(ctx.destination);

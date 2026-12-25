@@ -80,7 +80,7 @@ function template(id, color, variant) {
   const info = BUILD[id](b, color, variant);
   const geo = {};
   for (const [k, v] of Object.entries(b.b)) geo[k] = merge(v);
-  const t = { geo, info, atlas, akey, n: 0, at: 0 };
+  const t = { geo, info, atlas, akey, n: 0, at: 0, look: [id, color, variant] };
   templates.set(key, t);
   return t;
 }
@@ -100,15 +100,18 @@ function release(t) {
   }
 }
 
-export function createVehicle(id, { color, seed = 0 } = {}) {
+// `quick`: take a look that has already been built, so a car turning up in traffic costs nothing
+export function createVehicle(id, { color, seed = 0, quick } = {}) {
   const spec = VEHICLES[id];
   if (!spec) throw new Error('unknown vehicle ' + id);
   const s = Math.abs(Math.floor(seed));
   const palette = DEFAULT_COLOR[id] || DEFAULT_COLOR[id === 'm3' ? 'm5' : 'suv'];
   const rawCol = color === undefined || color === null ? palette[s % palette.length] : new THREE.Color(color).getHex();
   const col = id === 'police' || id === 'rickshaw' || id === 'plow' || spec.lux || spec.track ? rawCol : muteCarColor(rawCol);
-  const tpl = template(id, col, LEAN && !spec.lux ? 0 : id === 'truck' || id === 'bus' ? s % 2 : s % 3), { geo, info, atlas } = tpl;
-  tpl.n++;
+  let look = [id, col, LEAN && !spec.lux ? 0 : id === 'truck' || id === 'bus' ? s % 2 : s % 3];
+  if (quick && !templates.has(look.join('|'))) { const L = [...templates.values()].filter(t => t.look[0] === id); if (L.length) { const t = L[s % L.length]; look = t.look; color = t.color; } }
+  const tpl = template(...look), { geo, info, atlas } = tpl;
+  tpl.n++; tpl.color ??= color;
 
   const group = new THREE.Group();
   group.name = 'vehicle:' + id;
@@ -205,7 +208,7 @@ export function createVehicle(id, { color, seed = 0 } = {}) {
   const real = realCar(id, { col, seed: s, host: group, deform: bend, onReady: () => { shell.visible = false; if (api) api.fresh = 1; if (real.root.children[0]) real.root.children[0].onBeforeRender = () => real.update(); } });
   if (real) group.userData.onLod = l => real.show(Math.max(0, l));
   let damaged = [], api = null;
-  return api = {
+  return api = { color: color ?? tpl.color,
     id, spec, group, shell, real,
     wheels: wheels.map(({ obj, radius: r, front }) => ({ obj, radius: r, front })),
     setSteer(rad) {
