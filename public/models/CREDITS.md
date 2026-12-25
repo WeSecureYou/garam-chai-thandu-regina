@@ -57,3 +57,4 @@ All fonts are licensed under the SIL Open Font License 1.1 (OFL), fetched from G
 - Pacifico by Vernon Adams, Jacques Le Bailly, Botjo Nikoltchev, Ani Petrova (OFL 1.1)
 - Monoton by Vernon Adams (OFL 1.1)
 - Oswald by Vernon Adams, Kalapi Gajjar, Cyreal (OFL 1.1)
+- Facade kit (`kit/facade.glb`): our own, built by `tools/blender/facade_kit.py`.
