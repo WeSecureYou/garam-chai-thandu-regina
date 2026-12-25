@@ -7,7 +7,7 @@ Baseline to beat: shots/studio/c2 (commit 3bfaaad).
 | Thread | Task | Branch | Deadline |
 |---|---|---|---|
 | 84b5ba21-8db0-4eb6-8eea-6827debdacfe | facades MERGED 01:23; now hero and pedestrians in winter clothes | t3/night-people | 02:20 |
-| mcp:c81531e7-8499-4e2d-b520-db31b7df24cd | ground MERGED 01:26; now trim snowbank triangles, then purple/clumped trees | t3/night-trees | 02:15 |
+| mcp:c81531e7-8499-4e2d-b520-db31b7df24cd | ground, trees MERGED 01:38; now taller buildings and houses | t3/night-buildings | 02:35 |
 | mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | light, contact, grade | t3/night-light | 02:15 |
 | mcp:4bffd4fa-ebd2-4910-aec0-58ccac9f2c58 | street life, ride/strip shots | t3/night-streetlife | 02:15 |
 
@@ -27,3 +27,5 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
   Keep 2% aside for the merge, the speed test and the morning report. If the 01:22 tick shows over 83%, stop one thread.
 - 01:22 week 79, session 29, on AC. Merged facades + shop rooms (clear win on doorstep, shopfront). aerial 920 calls.
 - 01:24 week 79, session 31, battery 50% charging. Merged ground (big win). shops 4.92M tris: must come down before street life merges.
+- 01:37 week 80, session 36. Merged trees + lighter banks (clear win; shops 2.47M tris). Ground shader costs no measurable frame time.
+- To check after wave 1: other seasons, twig shimmer in motion, phones (Low), truck parked on the bank in shops.
