@@ -13,8 +13,9 @@ export const BAFFLE = .115;
 
 /* ------------------------------------------------------------ reading a body */
 const CACHE = new Map();
-function read(mesh) {
-  const g = mesh.geometry, sk = mesh.skeleton, B = sk.bones, P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, n = P.count;
+// some bodies come in two or three meshes (body, head, hair): they are read as one person
+function read(meshes) {
+  const sk = meshes[0].skeleton, B = sk.bones;
   const at = {}, idx = {}; const m4 = new THREE.Matrix4();
   B.forEach((b, i) => { const k = b.name.replace('Bip01_', ''); idx[k] = i; at[k] = new THREE.Vector3().setFromMatrixPosition(m4.copy(sk.boneInverses[i]).invert()); });
   const need = ['Pelvis', 'Head', 'Neck', 'Spine2', 'L_UpperArm', 'R_UpperArm', 'L_Forearm', 'R_Forearm', 'L_Hand', 'R_Hand', 'L_Foot', 'R_Foot', 'L_Clavicle', 'R_Clavicle'];
@@ -35,15 +36,20 @@ function read(mesh) {
     }
     return 'torso';
   });
-  const V = [], C = [], W = [], v = new THREE.Vector3();
-  for (let i = 0; i < n; i++) {
-    V.push(loc(v.fromBufferAttribute(P, i).applyMatrix4(mesh.bindMatrix)));
-    let best = -1, bk = 0; const w = [];
-    for (let j = 0; j < 4; j++) { const x = SW.getComponent(i, j), k = SI.getComponent(i, j); if (x > 0) w.push([k, x]); if (x > best) { best = x; bk = k; } }
-    C.push(cls[bk]); W.push(w);
+  const V = [], C = [], W = [], I = [], from = [], v = new THREE.Vector3();
+  for (const mesh of meshes) {
+    const g = mesh.geometry, P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, base = V.length, mine = mesh.skeleton.bones.map(b => idx[b.name.replace('Bip01_', '')] ?? 0);
+    from.push(base);
+    for (let i = 0; i < P.count; i++) {
+      V.push(loc(v.fromBufferAttribute(P, i).applyMatrix4(mesh.bindMatrix)));
+      let best = -1, bk = 0; const w = [];
+      for (let j = 0; j < 4; j++) { const x = SW.getComponent(i, j), k = mine[SI.getComponent(i, j)]; if (x > 0) w.push([k, x]); if (x > best) { best = x; bk = k; } }
+      C.push(cls[bk]); W.push(w);
+    }
+    for (const k of g.index ? g.index.array : Array(P.count).keys()) I.push(k + base);
   }
-  const I = g.index ? Array.from(g.index.array) : [...Array(n).keys()];
-  return { V, C, W, I, J, idx, world, loc, m, n };
+  from.push(V.length);
+  return { V, C, W, I, J, idx, world, loc, m, n: V.length, from };
 }
 
 /* ------------------------------------------------------------ building */
@@ -52,7 +58,7 @@ class Shell {
   get count() { return this.part.length; }
   vert(x, y, z, part, qa, w) {
     const q = this.R.world(x, y, z); this.p.push(q.x, q.y, q.z); this.rest.push(x, y, z); this.part.push(part); this.qa.push(qa);
-    const top = w.slice().sort((a, b) => b[1] - a[1]).slice(0, 4), s = top.reduce((a, b) => a + b[1], 0) || 1;
+    const top = (w.length ? w.slice().sort((a, b) => b[1] - a[1]).slice(0, 4) : [[this.R.idx.Spine2, 1]]), s = top.reduce((a, b) => a + b[1], 0) || 1;
     for (let j = 0; j < 4; j++) { this.si.push(top[j]?.[0] ?? 0); this.sw.push((top[j]?.[1] ?? 0) / s); }
     return this.count - 1;
   }
@@ -307,27 +313,35 @@ export function wardrobe(look, meta, seed) {
 export function dress(meshes, lodOf, meta, style, lite) {
   const key = style.col.join(); let mat = MATS.get(key); if (!mat) MATS.set(key, mat = cloth(style.col.map(c => new THREE.Color(c))));
   const worn = [];
-  for (const mesh of meshes) {
-    const detail = lodOf(mesh) ? 0 : style.hero && !lite ? 2 : 1;
-    const ck = [meta.id, mesh.name, detail, +style.toque, +style.scarf, +style.hood, style.bag].join('|');
+  for (const low of [false, true]) {
+    const group = meshes.filter(m => !!lodOf(m) === low); if (!group.length) continue;
+    const detail = low ? 0 : style.hero && !lite ? 2 : 1;
+    const ck = [meta.id, detail, +style.toque, +style.scarf, +style.hood, style.bag].join('|');
     let c = CACHE.get(ck);
     if (c === undefined) {
-      const R = read(mesh); c = null;
+      const R = read(group); c = null;
       if (R) { const B = build(R, { detail, toque: style.toque, scarf: style.scarf, hood: style.hood, bag: style.bag });
-        const trim = new THREE.BufferGeometry(); for (const k in mesh.geometry.attributes) trim.setAttribute(k, mesh.geometry.attributes[k]); trim.setIndex(B.keep);
-        const P = mesh.geometry.attributes.position, moved = new Float32Array(P.count * 3), back = mesh.bindMatrix.clone().invert(), v = new THREE.Vector3();
-        for (let i = 0; i < P.count; i++) v.fromBufferAttribute(P, i).toArray(moved, i * 3);
-        for (const [i, x, y, z] of B.drape) R.world(x, y, z).applyMatrix4(back).toArray(moved, i * 3);
-        trim.setAttribute('position', new THREE.BufferAttribute(moved, 3)); trim.boundingSphere = mesh.geometry.boundingSphere;
-        c = { trim, shell: B.shell }; }
+        const trims = group.map((mesh, n) => {
+          const a = R.from[n], b = R.from[n + 1], trim = new THREE.BufferGeometry(); for (const k in mesh.geometry.attributes) trim.setAttribute(k, mesh.geometry.attributes[k]);
+          trim.setIndex(B.keep.filter(i => i >= a && i < b).map(i => i - a)); trim.boundingSphere = mesh.geometry.boundingSphere;
+          const mine = B.drape.filter(d => d[0] >= a && d[0] < b);
+          if (mine.length) { const P = mesh.geometry.attributes.position, moved = new Float32Array(P.count * 3), back = mesh.bindMatrix.clone().invert(), v = new THREE.Vector3();
+            for (let i = 0; i < P.count; i++) v.fromBufferAttribute(P, i).toArray(moved, i * 3);
+            for (const [i, x, y, z] of mine) R.world(x, y, z).applyMatrix4(back).toArray(moved, (i - a) * 3);
+            trim.setAttribute('position', new THREE.BufferAttribute(moved, 3)); }
+          return trim; });
+        c = { trims, shell: B.shell }; }
       CACHE.set(ck, c);
     }
     if (!c) continue;
-    for (const k in mesh.geometry.attributes) if (!c.trim.attributes[k]) c.trim.setAttribute(k, mesh.geometry.attributes[k]); // dye zones arrive with the first dyed wearer
-    const coat = new THREE.SkinnedMesh(c.shell, mat); coat.name = 'winter' + (lodOf(mesh) ? '_lod1' : '');
-    coat.boundingSphere = mesh.boundingSphere.clone(); coat.receiveShadow = coat.castShadow = true;
-    mesh.parent.add(coat); coat.bind(mesh.skeleton, new THREE.Matrix4());
-    worn.push({ mesh, coat, bare: mesh.geometry, trim: c.trim });
+    const first = group[0], coat = new THREE.SkinnedMesh(c.shell, mat); coat.name = 'winter' + (low ? '_lod1' : '');
+    coat.boundingSphere = first.boundingSphere.clone(); coat.receiveShadow = coat.castShadow = true;
+    first.parent.add(coat); coat.bind(first.skeleton, new THREE.Matrix4());
+    group.forEach((mesh, n) => {
+      const trim = c.trims[n];
+      for (const k in mesh.geometry.attributes) if (!trim.attributes[k]) trim.setAttribute(k, mesh.geometry.attributes[k]); // dye zones arrive with the first dyed wearer
+      worn.push({ mesh, coat: n ? null : coat, bare: mesh.geometry, trim });
+    });
   }
   return worn;
 }

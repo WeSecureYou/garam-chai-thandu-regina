@@ -516,7 +516,7 @@ export class RealisticAvatar {
     // Attach smooth winter accessories
     const style = wardrobe(look, meta, seed);
     this.worn = !LITE || style.hero ? dress([...this.lod0, ...this.lod1], (m) => this.lod1.includes(m), meta, style, LITE) : [];
-    for (const w of this.worn) (this.lod1.includes(w.mesh) ? this.lod1 : this.lod0).push(w.coat);
+    for (const w of this.worn) if (w.coat) (this.lod1.includes(w.mesh) ? this.lod1 : this.lod0).push(w.coat);
     this.acc = attachAccessories(this.bones, this.restWorldQ, look, meta, this.worn.length);
     this.wintry = null;
 
