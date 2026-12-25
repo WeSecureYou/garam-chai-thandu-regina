@@ -1,9 +1,8 @@
 import { LEAN } from './lean.js';
 import { Exhaust, SOUNDS } from './exhaust.js';
 import { SZ } from './season.js';
-// Garam Chai, Thandu Regina — fully synthesised WebAudio soundscape.
-// Everything here is generated live: no samples, no network, no known tunes.
-// All melodies / rhythms are original generative patterns.
+// Garam Chai, Thandu Regina — WebAudio soundscape: real recorded footsteps, engines, pops and tyres, the rest synthesised live.
+// Recorded files ship in public/engine (credits in public/models/CREDITS.md); no network, all melodies / rhythms are original generative patterns.
 
 // a horn can be asked for by vehicle model or by the older horn family name
 const HORN_KIND = { rickshaw: 'rickshaw', car: 'car', hatch: 'car', sedan: 'car', suv: 'car', scooter: 'scooter', bike: 'scooter', chakdo: 'tempo', tempo: 'tempo', truck: 'truck', plow: 'plow', bus: 'bus', citybus: 'bus', police: 'police', m5: 'lux', m3c: 'lux', m4c: 'lux', m2c: 'lux', x5m: 'lux', gt63: 'lux', rs6: 'lux', g63: 'g63', p911: 'sport', huracan: 'sport', c7: 'sport', gtr: 'sport', r8: 'sport', urus: 'lux', ghost: 'lux' };
@@ -133,6 +132,8 @@ function makeImpulse(ctx, seconds = 1.05, seed = 7) {
       a += (w - a) * (0.36 - 0.26 * Math.min(1, t / seconds)); c += (a - c) * 0.055; d[i] = c * env * 3.2;
     }
     for (const [t, g] of taps) { const i0 = Math.floor((t + ch * .004) * sr), len = Math.floor(sr * .004); for (let k = 0; k < len && i0 + k < n; k++) d[i0 + k] += g * (rnd() * 2 - 1) * (1 - k / len) * .45; }
+    // unit energy per channel, so the wet gain is a true ratio and not a loudness accident
+    let e = 0; for (let i = 0; i < n; i++) e += d[i] * d[i]; const g = 1 / Math.sqrt(Math.max(e, 1e-9)); for (let i = 0; i < n; i++) d[i] *= g;
   }
   return b;
 }
@@ -603,7 +604,7 @@ function loadSkid(ctx, kind) {
 // Real footstep recordings (Kenney "Impact Sounds" CC0; BigSoundBank 0179 tiling and 3363 snow, CC0).
 // Loaded once in idle time after unlock, decoded once and reused; a surface with no buffer yet keeps the old synthesis.
 export const STEP_SETS = { snow: 5, snowcold: 5, concrete: 5, tile: 5, grass: 5, wood: 5 };
-const STEP_GAIN = { snow: 0.6, snowcold: 1.05, concrete: 0.72, tile: 0.56, grass: 1.35, wood: 0.8 };
+const STEP_GAIN = { snow: 0.6, snowcold: 1.05, concrete: 1.9, tile: 0.8, grass: 2.0, wood: 0.9 };
 const stepBufs = {}, stepLoad = {}, stepLast = {}, stepLog = []; let stepLogOn = false;
 function loadSteps(ctx, only) {
   const out = [];
@@ -1804,7 +1805,7 @@ export class GameAudio {
     if (!this.ready || !n) return;
     try {
       const a = this._amb, now = this.ctx.currentTime, inCar = !!this._inCar, damp = inCar ? 0 : 1 - 0.8 * a.indoor;
-      const winter = SZ.sno.value, wind = a.wind * damp * (1 + .35 * winter), traffic = a.traffic * damp * damp, snow = inCar ? 0 : a.snow * (1 - 0.7 * a.indoor);
+      const winter = SZ.sno.value; let wind = a.wind * damp * (1 + .35 * winter), traffic = a.traffic * damp * damp, snow = inCar ? 0 : a.snow * (1 - 0.7 * a.indoor);
       // a soft bed duck under speech, and a little room: more between tall buildings downtown and indoors
       const duck = this.speaking ? 0.48 : 1;
       wind *= duck; traffic *= duck; snow *= duck; const rainD = (inCar ? 0 : (a.rain || 0) * (1 - 0.6 * a.indoor)) * duck;

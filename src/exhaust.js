@@ -160,7 +160,7 @@ export class Exhaust {
     }
     if (this.popN > 0 && now > (this.nextPop || 0)) {
       this.popN--; this.nextPop = now + (Math.random() < .35 ? .085 + Math.random() * .05 : .2 + Math.random() * .36);
-      this.firePop(clamp((.45 + Math.random() * .6) * (.42 + bl * .22), .2, 1.1), sp.gain, now);
+      this.firePop(clamp((.45 + Math.random() * .6) * (.32 + bl * .16), .18, .95), sp.gain, now);
     }
     // Bouncing off the limiter: a single crack at times, tuned exhausts only
     if (q.cut && bl > 1 && q.rpm > .9 && now > (this.limPop || 0)) { this.limPop = now + .3 + Math.random() * .7; this.firePop(.4 + Math.random() * .5, sp.gain, now); for (let i = 0; i < 3; i++) this.grain(now + .04 + i * .045 * (.7 + Math.random() * .6), .4 + Math.random() * .4, sp.gain); }
@@ -219,7 +219,7 @@ export class Exhaust {
   grain(at, v, sg) {
     if (!popBuf) return loadPops(this.A.ctx); if (!this.buf || sg < .03) return;
     const c = this.A.ctx, n = Math.floor(POPS.length * .7); let i = Math.floor(Math.random() * n); if (i === this.lastGrain) i = (i + 1 + Math.floor(Math.random() * Math.max(1, n - 1))) % n; this.lastGrain = i;
-    const [p, len] = POPS[i], s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), d = .045 + Math.random() * .055 + v * .03, a = v * .36 * Math.min(1.2, .75 + this.m.loud * .16) * sg;
+    const [p, len] = POPS[i], s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), d = .045 + Math.random() * .055 + v * .03, a = v * .3 * Math.min(1.2, .75 + this.m.loud * .16) * sg;
     s.buffer = popBuf; s.playbackRate.value = .5 + Math.random() * .3; f.type = 'lowpass'; f.Q.value = .8; f.frequency.value = 520 + 1500 * v * Math.min(1, sg + .3);
     g.gain.setValueAtTime(.0001, at); g.gain.linearRampToValueAtTime(a, at + .004); g.gain.setTargetAtTime(0, at + .012, d * .42);
     s.connect(f); f.connect(g); g.connect(this.popBus()); s.start(at, p, Math.min(len, d * 2)); s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
