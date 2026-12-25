@@ -152,10 +152,19 @@ export async function parkedClose(name) {
   const t = await take(name, true).p; if (!t) return null; t.n++; const by = new Map();
   const put = (p, c) => { const k = p.k === 'tex' ? p.m : ['paint', 'glass', 'chrome', 'head', 'tail'].includes(p.k) ? p.k : p.k === 'tips' ? 'chrome' : 'trim', col = k === 'trim' || k === 'chrome', src = p.g, g = new THREE.BufferGeometry(), n = src.attributes.position.count; g.setIndex(src.index || [...Array(n).keys()]); g.setAttribute('position', c ? src.attributes.position.clone() : src.attributes.position); g.setAttribute('normal', src.attributes.normal); if (p.k === 'tex') { if (!src.attributes.uv) return; const u = new Float32Array(n * 2); for (let i = 0; i < n; i++) { u[i * 2] = src.attributes.uv.getX(i); u[i * 2 + 1] = src.attributes.uv.getY(i); } g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); } if (col) { const a = new Float32Array(n * 3).fill(1), q = src.attributes.color; if (q) for (let i = 0; i < n; i++) { a[i * 3] = q.getX(i); a[i * 3 + 1] = q.getY(i); a[i * 3 + 2] = q.getZ(i); } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setAttribute('aHub', src.attributes.aHub || new THREE.BufferAttribute(new Float32Array(n * 3), 3)); } if (k === 'glass') g.setAttribute('aCowl', src.attributes.aCowl || new THREE.BufferAttribute(new Float32Array(n * 4), 4)); if (c) g.translate(c.x, c.y, c.z); let l = by.get(k); if (!l) by.set(k, l = []); l.push(g); };
   for (const p of t.body) put(p); for (const h of t.wheels) for (const p of h.parts) put(p, h.c);
-  const M = { paint: white ||= paint(0xffffff).clone(), glass, chrome, trim, head: new THREE.MeshStandardMaterial({ color: '#8fa5b2', roughness: .1, metalness: .15, envMapIntensity: 1.6 }), tail: new THREE.MeshStandardMaterial({ color: '#5f0705', roughness: .22, metalness: .1, envMapIntensity: 1.2 }) }; if (white && !white.userData.ok) { lined(white); white.userData.ok = 1; }
+  const M = { paint: white ||= paint(0xffffff).clone(), glass, chrome, trim, head: new THREE.MeshStandardMaterial({ color: '#8fa5b2', roughness: .1, metalness: .15, envMapIntensity: 1.6 }), tail: new THREE.MeshStandardMaterial({ color: '#5f0705', roughness: .22, metalness: .1, envMapIntensity: 1.2 }) }; if (white && !white.userData.ok) { lined(white); paintLook(white); white.userData.ok = 1; }
   return [...by].map(([k, l]) => { const g = l.length > 1 ? mergeGeometries(l) : l[0]; g.computeBoundingSphere(); return { g, k: typeof k === 'string' ? k : 'tex', m: typeof k === 'string' ? M[k] : k }; });
 }
 let white = null;
+// one of each car material, single and instanced, for the loading screen to compile: none may first appear mid-drive
+export async function warmCars() {
+  const g = new THREE.PlaneGeometry(.01, .01), n = g.attributes.position.count; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+  const one = m => new THREE.Mesh(g, m), many = (m, tint) => { const q = new THREE.InstancedMesh(g, m, 1); if (tint) q.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3).fill(1), 3); q.receiveShadow = true; return q; };
+  white ||= paint(0xffffff).clone(); if (!white.userData.ok) { lined(white); paintLook(white); white.userData.ok = 1; }
+  const out = [one(paint(0xffffff)), one(paint(0xf2f4f6, true)), one(glass), one(trim), one(chrome), many(white, 1), many(glass), many(trim), many(chrome)];
+  const skin = await skinCoat('sedan').catch(() => null); if (skin) out.push(one(skin), many(skin, 1));
+  for (const m of out) m.receiveShadow = true; return out;
+}
 // snow lying on the parked cars
 export const parkedSnow = () => file('snow.glb').then(({ scene }) => lowSet(scene), () => null);
 
