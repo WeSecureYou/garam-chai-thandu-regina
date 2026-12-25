@@ -37,7 +37,7 @@ export class Invites {
   }
   async send(kind, c) {
     const G = this.G, M = G.multi; if (!M.on || !M.others.size) { if (!M.on) { G.hud.note(X('રૂમ બને છે…', 'Opening a room…'), 'ok'); await M.host(); } if (M.on) G.lobby.share(kind === 'heist' ? G.life.s.heist?.mode || 'loud' : ''); return; }
-    if (kind === 'heist') { M.heist('inv', G.life.s.heist?.mode || 'loud'); G.hud.note(X('લૂંટનું આમંત્રણ મોકલ્યું', 'Everyone has been asked to join the heist'), 'ok'); } else if (kind === 'race') M.callRace(c); else if (kind === 'mission') M.callJob(); else M.meet();
+    if (kind === 'heist') M.askHeist(); else if (kind === 'race') M.callRace(c); else if (kind === 'mission') M.callJob(); else M.meet();
   }
   // ----- from the network (see got in multi.js)
   got(id, o, d) {
