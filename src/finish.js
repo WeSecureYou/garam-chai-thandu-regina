@@ -23,8 +23,8 @@ export class Finish extends Pass {
 float linZ(vec2 u){float d=texture2D(tD,u).r;return uNear*uFar/(uFar-d*(uFar-uNear));}
 void main(){
   vec2 q=v-.5; float r2=dot(q,q);
-  vec2 ca=q*r2*.0006; // more than a trace turns bare twigs purple against the sky
-  vec3 c=texture2D(tDiffuse,v).rgb; c.r=texture2D(tDiffuse,v+ca).r; c.b=texture2D(tDiffuse,v-ca).b;
+  // no lens colour fringe: even 0.3 px splits a one-pixel twig into red and blue edges, which reads as a purple crown
+  vec3 c=texture2D(tDiffuse,v).rgb;
   if(uDof>.01){
     float z=linZ(v), coc=smoothstep(uFoc+1.6,uFoc+16.,z)*uDof;
     if(coc>.01){

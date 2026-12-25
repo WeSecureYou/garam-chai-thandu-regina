@@ -51,27 +51,27 @@ function twigAtlas(S, season, leafImg) {
       let px = x, py = y;
       for (let i = 0; i < n; i++) {
         const aa = a + (i % 2 ? 1 : -1) * o.zig + (r() - .5) * .18, X = px + Math.sin(aa) * l / n, Y = py - Math.cos(aa) * l / n;
-        line(px, py, X, Y, Math.max(o.min, w * (1 - i / n * .4)), depth ? '#5a5049' : '#6d635a');
+        line(px, py, X, Y, Math.max(o.min, w * (1 - i / n * .4)), depth ? '#655f58' : '#777067');
         px = X; py = Y;
         if (depth > 0 && i < n - 1 || depth > 0 && o.pairs) {
           for (const s of o.pairs ? [-1, 1] : [i % 2 ? 1 : -1]) if (r() < o.fill) grow(px, py, aa + s * (o.spread + (r() - .5) * .35), l * (o.short + r() * .18) * (1 - i / n * .35), w * .58, depth - 1);
         }
-        if (!depth) { tips.push([px, py, aa]); if (r() < .5) bud(px + (r() - .5) * 6, py, aa, o.bud * .7, '#2e2622'); }
+        if (!depth) { tips.push([px, py, aa]); if (r() < .5) bud(px + (r() - .5) * 6, py, aa, o.bud * .5, '#4c453e'); }
       }
-      bud(px, py, a, o.bud, '#332924'); tips.push([px, py, a]);
+      bud(px, py, a, o.bud * .75, '#514941'); tips.push([px, py, a]);
     };
     for (const a of o.shoots) grow(256, 512, a + (r() - .5) * .15, o.len * (a ? .72 : 1), o.width, 2);
     return tips;
   };
   const dress = (tips, n, L) => { if (leafy) for (let i = 0; i < n; i++) { const [x, y] = tips[Math.floor(r() * tips.length)]; leaf(x + (r() - .5) * 46, y + (r() - .5) * 46, r() * 6.28, L * (.7 + r() * .6)); } };
-  cell(0, () => dress(spray({ shoots: [0, -.55, .6], len: 420, width: 8, joints: 5, zig: .22, spread: .95, short: .34, fill: .7, min: 2.6, bud: 3.6 }), 240, 34));
+  cell(0, () => dress(spray({ shoots: [0, -.55, .6], len: 420, width: 7, joints: 5, zig: .22, spread: .95, short: .34, fill: .7, min: 2, bud: 3 }), 240, 34));
   cell(1, () => {
-    const tips = spray({ shoots: [0, -.62, .62], len: 400, width: 11, joints: 3, zig: .05, spread: .85, short: .36, fill: .6, min: 4, bud: 5.5, pairs: true });
+    const tips = spray({ shoots: [0, -.62, .62], len: 400, width: 9, joints: 3, zig: .05, spread: .85, short: .36, fill: .6, min: 3, bud: 4, pairs: true });
     if (leafy && leafImg) for (let i = 0; i < 70; i++) { const [x, y, a] = tips[Math.floor(r() * tips.length)]; g.save(); g.translate(x, y); g.rotate(a + (r() - .5) * 1.8); g.drawImage(leafImg, -40, -86, 80, 90); g.restore(); }
     else dress(tips, 150, 36);
-    if (!leafy) for (let k = 0; k < 2; k++) { // bunches of last year's keys, which stay on green ash all winter
+    if (!leafy) for (let k = 0; k < 1; k++) { // bunches of last year's keys, which stay on green ash all winter
       const [x, y] = tips[Math.floor(r() * tips.length)];
-      for (let i = 0; i < 9; i++) { const dx = (r() - .5) * 34, dy = 16 + r() * 34; line(x, y, x + dx, y + dy, 1.6, '#6b5c46'); bud(x + dx, y + dy + 8, -dx * .02, 3.2, r() < .5 ? '#8a7656' : '#75634a'); }
+      for (let i = 0; i < 6; i++) { const dx = (r() - .5) * 34, dy = 16 + r() * 34; line(x, y, x + dx, y + dy, 1.6, '#6b5c46'); bud(x + dx, y + dy + 8, -dx * .02, 3.2, r() < .5 ? '#8a7656' : '#75634a'); }
     }
   });
   cell(2, () => dress(spray({ shoots: [0, -.5, .52], len: 390, width: 9, joints: 5, zig: .12, spread: .8, short: .27, fill: .7, min: 3, bud: 5 }), 200, 40));
@@ -133,6 +133,15 @@ function barkRows(geos) {
 }
 
 const SNOW = 'vec3(.78,.81,.87)';
+// Far-off twigs are thinner than a pixel. A plain cut-off turns their soft small copies into solid leaf-like clumps or
+// into nothing, so each pixel draws its own cut-off instead and a crown keeps its real share of sky (hashed alpha test).
+const TWIGS = `float twigCover(float a, vec2 uv, float res) {
+  float lod = max(0., log2(max(length(dFdx(uv)), length(dFdy(uv))) * res));
+  vec3 p = fract(vec3(floor(uv * res / exp2(floor(lod))).xyx) * .1031); p += dot(p, p.yzx + 33.33);
+  float cut = mix(.30, .09 + .60 * fract((p.x + p.y) * p.z), clamp(lod - .9, 0., 1.));
+  return step(cut, a * (1. + lod * .07));
+}
+`;
 function treeMaterial(bark) {
   const m = new THREE.MeshStandardMaterial({ alphaTest: .36, side: THREE.DoubleSide, roughness: .93 });
   const uLeaf = { value: 0 };
@@ -150,21 +159,29 @@ function treeMaterial(bark) {
         float sw = aTree.w * aTree.w;
         transformed.xz += vec2(sin(uT * 1.3 + ip.x * .31 + position.y * .45), cos(uT * 1.1 + ip.z * .29 + position.x * .4)) * .05 * sw;
         transformed.y += aTree.x * sin(uT * 3.7 + position.x * 4.1 + position.z * 3.3 + vMix * 19.) * .012 * sw;`);
-    s.fragmentShader = 'uniform float uSno,uLeaf;uniform vec3 uLA,uLB;uniform sampler2D uBark;varying vec2 vBark;varying vec3 vTree;varying float vMix;\n'
+    s.fragmentShader = 'uniform float uSno,uLeaf;uniform vec3 uLA,uLB;uniform sampler2D uBark;varying vec2 vBark;varying vec3 vTree;varying float vMix;\n' + TWIGS
       + s.fragmentShader
       .replace('#include <map_fragment>', `
         float barkH = 0.;
         if (vTree.x > .5) {
           diffuseColor = texture2D(map, vMapUv);
-          float mip = log2(max(1., length(fwidth(vMapUv)) * ${LOW ? '512.' : '1024.'}));
-          diffuseColor.a = min(1., diffuseColor.a * (1. + mip * .08)); // thin twigs thin out to nothing in the small copies, but too much of this fills a bare crown in
           bool spruce = vMapUv.x > .5 && vMapUv.y < .5;
+          if (spruce || uLeaf > .5) diffuseColor.a = min(1., diffuseColor.a * (1. + log2(max(1., length(fwidth(vMapUv)) * ${LOW ? '512.' : '1024.'})) * .08));
+          else diffuseColor.a = twigCover(diffuseColor.a, vMapUv, ${LOW ? '1024.' : '2048.'});
           if (uLeaf > .5 && !spruce && diffuseColor.g > .12) diffuseColor.rgb *= mix(uLA, uLB, vMix) * 1.5;
         } else {
           float row = floor((vBark.x + 50.) / 100.);
           vec2 q = vec2(vBark.x - row * 100., vBark.y);
           vec2 at = vec2(q.x, (row + fract(q.y) * .98 + .01) / 4.), gx = dFdx(q) * vec2(1., .25), gy = dFdy(q) * vec2(1., .25);
           diffuseColor.rgb = textureGrad(uBark, at, gx, gy).rgb;
+          if (abs(row - 1.) < .5) { // aspen: greener grey higher up, black rough bark at the foot, level scars
+            float foot = 1. - smoothstep(.6, 2.6, q.y + (textureGrad(uBark, at * vec2(3., 1.), gx, gy).r - .6) * 2.4);
+            vec3 rough = textureGrad(uBark, vec2(q.x * 2., (3. + fract(q.y * 1.3) * .98 + .01) / 4.), gx * 2., gy * 1.3).rgb;
+            float band = smoothstep(.72, .9, fract(sin(floor(q.y * 9.) * 91.7) * 437.5)) * step(.45, fract(q.x * 3. + floor(q.y * 9.) * .37));
+            diffuseColor.rgb *= vec3(.66, .66, .62) * (1. - .45 * band);
+            diffuseColor.rgb = mix(diffuseColor.rgb, rough * .7, foot);
+          }
+          else diffuseColor.rgb = mix(vec3(.10, .088, .075), diffuseColor.rgb, .72); // furrows, not stripes
           barkH = sqrt(dot(diffuseColor.rgb, vec3(.3, .59, .11)));
           float grain = fract(sin(dot(floor(q * vec2(90., 160.)), vec2(12.99, 78.23))) * 43758.55);
           float snow = smoothstep(.22, .55, vTree.y * (.8 + .4 * grain + barkH * .3)) * step(.5, uSno);
@@ -233,9 +250,10 @@ function flatMesh(cap) {
         vec4 mvPosition = viewMatrix * root;
         gl_Position = projectionMatrix * mvPosition;`)
       .replace('#include <worldpos_vertex>', 'vec4 worldPosition = root;');
-    s.fragmentShader = s.fragmentShader
+    s.fragmentShader = TWIGS + s.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
-        diffuseColor.a = min(1., diffuseColor.a * (1. + log2(max(1., length(fwidth(vMapUv)) * ${LOW ? '512.' : '1024.'})) * .06));`)
+        if (vMapUv.x > .5 && vMapUv.y < .5) diffuseColor.a = min(1., diffuseColor.a * (1. + log2(max(1., length(fwidth(vMapUv)) * ${LOW ? '512.' : '1024.'})) * .06));
+        else diffuseColor.a = twigCover(diffuseColor.a, vMapUv, ${LOW ? '512.' : '1024.'});`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90 = 0.; material.specularColorBlended *= .18;')
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); vec3 nonPerturbedNormal = normal;');
   };
@@ -267,7 +285,7 @@ export class TreeField {
   // kind is 'elm' or 'spruce' as the street planner has it; m the tree's place, turn and size; d metres from the player
   add(kind, x, z, m, d, reach = 1) {
     let name = kind;
-    if (kind === 'elm') { const h = hash(x, z); name = h < .46 ? 'elm' : h < .82 ? 'ash' : 'aspen'; }
+    if (kind === 'elm') { const h = hash(x, z); name = h < .54 ? 'elm' : h < .93 ? 'ash' : 'aspen'; }
     const lv = d < REACH[0] * reach ? 0 : d < REACH[1] * reach ? 1 : d < REACH[2] * reach ? 2 : 3;
     if (lv < 3) {
       if (this.n >= CAP) return;
