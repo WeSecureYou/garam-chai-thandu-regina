@@ -1,4 +1,3 @@
-import { SZ } from './season.js';
 // Cars, traffic, pedestrians and police.
 import { LEAN } from './lean.js'; import { LITE } from './power.js';
 import * as THREE from 'three';
