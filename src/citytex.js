@@ -434,15 +434,19 @@ export function facadeMaterial(aniso, U) {
           tC=vec4(1.,1.,1.,1.); gAux=vec4(0.,.91,.502,.502);
         } else if(lay>15.5){ gAux=vec4(0.,.86,.502,.502); tC=vec4(1.);
           float cd=distance(vWp,cameraPosition); vec3 wn0=normalize(vWn); float along=dot(vWp.xz,vec2(wn0.z,-wn0.x));
-          if(lay<16.5){ gAux=vec4(1.,.05,.502,.502); tC.rgb=vec3(.055,.075,.095);
-            vec2 q=fract(vT.xy); float id=h21(floor(vT.xy)*1.31+3.7), id2=h21(floor(vT.xy)*2.17+1.9); // curtains, blinds, or a bare pane
-            if(id<.5){ float open=mix(.16,.34,id2),e=min(q.x,1.-q.x); gCur=1.-smoothstep(open-.02,open+.02,e+.03*sin(q.y*3.)); float fo=.62+.38*sin(e*120.+sin(q.y*4.)*.6); tC.rgb=mix(tC.rgb,mix(vec3(.52,.47,.40),vec3(.38,.42,.46),id2)*fo,gCur); gCur*=fo; }
-            else if(id<.78){ float dn=1.-mix(.3,.9,id2); gCur=step(dn,q.y); float sl=.55+.45*smoothstep(.15,.5,abs(fract(q.y*26.)-.5)*2.); tC.rgb=mix(tC.rgb,vec3(.55,.54,.50)*sl,gCur); gCur*=sl; } }
-          else if(lay<17.5){ float P=.135,f=fract(vWp.y/P),row=floor(vWp.y/P),fw=fwidth(vWp.y/P),vis=1.-smoothstep(.55,1.55,fw); // crisp lapped siding with real overlap shadow & weathering
-            float sh=1.-(.56*smoothstep(.13+fw,.0,f)+.11*(1.-f))*vis; gLap.y=(-.22+.88*smoothstep(.08,.0,f))*vis; float bt=fract((along+h21(vec2(row,3.))*3.7)/3.7)*3.7; sh*=1.-.42*vis*smoothstep(.014,.0,abs(bt-1.8));
-            float gr=cn2(vec2(along*2.2,vWp.y*46.+row*7.)), ageW=cn2(vec2(along*.35,vWp.y*.85)); tC.rgb*=sh*(1.-.10*(gr-.5)*vis)*(1.-.08*(ageW-.5))*(.93+.14*h21(vec2(row,floor((along+h21(vec2(row,3.))*3.7)/3.7)))); gAux.g=.60+.14*gr; }
-          else if(lay<18.5){ vec2 sp=vec2(along,vWp.y); sp+=.05*vec2(cn2(sp*6.),cn2(sp*6.+9.)); float n1=cn2(sp*37.+5.)*.6+cn2(sp*83.)*.4,n2=cn2(sp*29.+17.)*.6+cn2(sp*71.+3.)*.4; float vis=1.-smoothstep(18.,55.,cd); gLap=vec2(n1-.5,n2-.5)*.3*vis; tC.rgb*=(1.+(n2-.5)*.19*vis)*(1.+(cn2(sp*3.2)-.5)*.08); gAux.g=.94; }
-          else if(lay<19.5){ float P=.32,f=fract(along/P),fw=fwidth(along/P),vis=1.-smoothstep(.50,1.45,fw),e=smoothstep(.07,.055,abs(f-.5)); tC.rgb*=(1.-.46*vis*(smoothstep(.12,.07,abs(f-.5))-e))*(.94+.12*h21(vec2(floor(along/P),4.1))); gLap.x=(f>.5?1.:-1.)*.85*vis*smoothstep(.03,.0,abs(abs(f-.5)-.07)); gAux.g=.70; }
+          if(lay<16.5){ gAux=vec4(1.,.06,.502,.502); tC.rgb=vec3(.012,.018,.030);
+            vec2 q=fract(vT.xy); float id=h21(floor(vT.xy)*1.31+3.7), id2=h21(floor(vT.xy)*2.17+1.9); // dark reflective glass with subtle recessed curtains, blinds, or bare pane
+            if(id<.40){ float open=mix(.10,.22,id2),e=min(q.x,1.-q.x); gCur=1.-smoothstep(open-.02,open+.02,e+.025*sin(q.y*3.)); float fo=.58+.42*sin(e*120.+sin(q.y*4.)*.6); tC.rgb=mix(tC.rgb,mix(vec3(.13,.11,.085),vec3(.09,.10,.12),id2)*fo,gCur); gCur*=fo; }
+            else if(id<.64){ float dn=1.-mix(.20,.56,id2); gCur=step(dn,q.y); float sl=.50+.50*smoothstep(.15,.5,abs(fract(q.y*24.)-.5)*2.); tC.rgb=mix(tC.rgb,vec3(.16,.15,.14)*sl,gCur); gCur*=sl; }
+            // Recessed inner reveal shadow (deepest at top under lintel/head and along jambs)
+            float pAO=smoothstep(0.,.15,q.x)*smoothstep(0.,.15,1.-q.x)*smoothstep(0.,.24,1.-q.y)*smoothstep(0.,.09,q.y);
+            tC.rgb*=mix(.28,1.,pAO)*mix(.68,1.06,1.-q.y*.70); }
+          else if(lay<17.5){ float P=.155,f=fract(vWp.y/P),row=floor(vWp.y/P),fw=fwidth(vWp.y/P),vis=1.-smoothstep(.55,1.55,fw); // crisp lapped siding without mid-distance moire
+            float sh=1.-(.58*smoothstep(.15+fw,.0,f)+.13*(1.-f))*vis; gLap.y=(-.24+.96*smoothstep(.09,.0,f))*vis; float bt=fract((along+h21(vec2(row,3.))*3.7)/3.7)*3.7; sh*=1.-.42*vis*smoothstep(.015,.0,abs(bt-1.8));
+            float gr=cn2(vec2(along*2.2,vWp.y*42.+row*7.)), ageW=cn2(vec2(along*.35,vWp.y*.85)); float rowVar=.91+.18*h21(vec2(row,floor((along+h21(vec2(row,3.))*3.7)/3.7)));
+            float bandVar=.94+.12*cn2(vec2(along*.22,vWp.y*.75)); tC.rgb*=sh*(1.-.12*(gr-.5)*vis)*(1.-.14*(ageW-.5))*rowVar*bandVar; gAux.g=.56+.16*gr; }
+          else if(lay<18.5){ vec2 sp=vec2(along,vWp.y); sp+=.05*vec2(cn2(sp*6.),cn2(sp*6.+9.)); float n1=cn2(sp*37.+5.)*.6+cn2(sp*83.)*.4,n2=cn2(sp*29.+17.)*.6+cn2(sp*71.+3.)*.4; float vis=1.-smoothstep(24.,92.,cd); gLap=vec2(n1-.5,n2-.5)*.42*vis; tC.rgb*=(1.+(n2-.5)*.24*vis)*(1.+(cn2(sp*2.1)-.5)*.14); gAux.g=.94; }
+          else if(lay<19.5){ float P=.32,f=fract(along/P),fw=fwidth(along/P),vis=1.-smoothstep(.65,2.0,fw),e=smoothstep(.075,.055,abs(f-.5)); tC.rgb*=(1.-.56*vis*(smoothstep(.13,.075,abs(f-.5))-e))*(.90+.20*h21(vec2(floor(along/P),4.1))); gLap.x=(f>.5?1.:-1.)*.95*vis*smoothstep(.032,.0,abs(abs(f-.5)-.07)); gAux.g=.68; }
           else if(lay>20.5)gAux.g=.93;
         }
         // Under the snow: shingles on pitched roofs, gravel and stone on flat ones
@@ -509,12 +513,23 @@ export function facadeMaterial(aniso, U) {
                 diffuseColor.rgb*=1.-seam*.14-min(1.,tie)*.24*cv;
                 gSN.y-=(1.-smoothstep(.0,.04,cf.y))*.28*cv;
               } else if(li==5){
-                // Metal panel standing seams + slight oil-canning wave
-                float pf=fract(wp2.x/1.0); float pid=floor(wp2.x/1.0);
-                float mv=1.-smoothstep(.15,.7,fwidth(wp2.x));
+                // Metal panel standing seams, horizontal lap seams, fastener drip streaks, slight oil-canning & sun fade
+                float pf=fract(wp2.x/.96); float pid=floor(wp2.x/.96);
+                float hy=fract(wp2.y/2.4); float hid=floor(wp2.y/2.4);
+                float mv=1.-smoothstep(.18,.80,fwidth(wp2.x));
                 float wave=sin(wp2.y*1.9+pid*2.7+wp2.x*3.1)*sin(pf*3.14159);
-                gSN.x+=wave*.18*mv; gSN.y+=cos(wp2.y*1.6+pid*1.9)*.12*mv;
-                diffuseColor.rgb*=1.-smoothstep(.03,.0,min(pf,1.-pf))*.22*mv;
+                gSN.x+=wave*.22*mv; gSN.y+=cos(wp2.y*1.6+pid*1.9)*.14*mv;
+                float vSeam=smoothstep(.036,.0,min(pf,1.-pf));
+                float hSeam=smoothstep(.022,.0,hy);
+                // Fastener dots near horizontal girt lines + faint dark/rust streaks dripping below
+                float fx=fract(wp2.x/.24);
+                float bolt=(1.-smoothstep(.06,.14,length(vec2((fx-.5)*.24,(hy-.035)*2.4))))*step(.5,mv);
+                float streakMask=smoothstep(.55,.95,h21(vec2(floor(wp2.x/.24),hid*7.3+3.1)));
+                float streak=streakMask*exp(-max(0.,2.4-hy*2.4)*1.9)*(1.-smoothstep(.05,.18,abs(fx-.5)))*(1.-hSeam)*smoothstep(.0,.08,hy);
+                float panVar=.90+.20*h21(vec2(pid,hid*3.7));
+                float sunFade=.93+.12*smoothstep(1.2,7.5,wp2.y);
+                diffuseColor.rgb*=panVar*sunFade*(1.-vSeam*.28*mv-hSeam*.26*mv-bolt*.32-streak*.20);
+                gSN.y-=hSeam*.40*mv;
               }
             }
             // Rain, soot & water streaks below sills and parapets
@@ -538,11 +553,21 @@ export function facadeMaterial(aniso, U) {
           // no two walls weathered alike: a tone of its own for each wall plane (its distance from the origin never changes across it)
           float wall=floor(dot(vWp.xz,wnG.xz)*.7+.5)+floor(atan(wnG.z,wnG.x)*5.+.5)*37.;
           float wh=h21(vec2(wall,3.7)), wh2=h21(vec2(wall,11.3));
-          diffuseColor.rgb*=(.89+.2*wh)*mix(vec3(1.04,1.,.95),vec3(.96,1.,1.05),wh2);
+          float hClad=(int(lay)==17||int(lay)==18||int(lay)==19)?1.:0.;
+          diffuseColor.rgb*=mix(.89+.2*wh,.80+.36*wh,hClad)*mix(vec3(1.06,1.,.93),vec3(.94,1.,1.07),wh2);
           // damp: meltwater soaks up from the foot in ragged patches, dark and a little shiny
           float damp=(1.-smoothstep(.3,1.5,wq.y-1.1*cn2(vec2(wq.x*.7,wall))))*smoothstep(.52,.72,cn2(wq*vec2(1.3,2.1)+wh*19.));
           diffuseColor.rgb*=1.-.24*damp; gRough-=.22*damp;
           if(int(lay)==9||int(lay)==10) gLap+=vec2(cn2(wq*23.)-.5,cn2(wq*23.+11.)-.5)*.34*near;
+        }
+        // Uneven wind-sculpted snow drift relief & slight thin-shingle peek on pitched house roofs
+        if(uSno>.12&&int(lay)==7&&vNy>.25&&vNy<.965){
+          float dr1=cn2(vWp.xz*.42+vec2(2.3,5.1)), dr2=cn2(vWp.xz*1.35+vec2(9.2,1.7));
+          float drift=dr1*.65+dr2*.35;
+          gSN+=vec2(dr1-.5,dr2-.5)*1.15*(1.-smoothstep(65.,190.,distance(vWp,cameraPosition)));
+          diffuseColor.rgb*=mix(.86,1.06,drift);
+          float thin=smoothstep(.78,.94,cn2(vWp.xz*.38+vec2(4.1,7.8)));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.16,.15),thin*.46);
         }
         // Subtle drifting cloud shadow modulation on building exteriors & roofs
         if(uCloud > .08){
@@ -871,7 +896,8 @@ export function facadeMaterial(aniso, U) {
               gRef=gRef*.3+(env*(.09+.6*pow(1.-clamp(r.z,0.,1.),3.))*(1.-.45*uCloud)+rc*a*.55)*day;
             }
             else if(shop){ gRef=gRef*.8+mix(vec3(.02,.03,.05),vec3(.16,.22,.30),smoothstep(.2,.9,q.y))*fr*day*(1.-.6*uCloud); if(!closedShop) gRef+=rc*a*.07*day; }
-            else if(lay!=16.){ float cl=cn2(vec2(alongS*.45+vWp.y*.6,vWp.y*.22)); gRef+=(rc*max(dress,blind*.5)*.14+mix(vec3(.03,.05,.08),vec3(.20,.27,.36),smoothstep(.3,.85,cl+q.y*.3-.15))*fr*.9*(1.-max(dress,blind)*.7))*day*(1.-.6*uCloud); }
+            else if(lay==16.){ vec3 rf=reflect(vd,wn); float skyK=smoothstep(-.05,.18,rf.y); vec3 env=mix(vec3(.04,.05,.07),mix(vec3(.28,.36,.48),vec3(.09,.18,.34),clamp(rf.y*1.6,0.,1.)),skyK); gRef+=env*(.08+.36*fr)*(1.-gCur*.82)*day*(1.-.45*uCloud); }
+            else { float cl=cn2(vec2(alongS*.45+vWp.y*.6,vWp.y*.22)); gRef+=(rc*max(dress,blind*.5)*.14+mix(vec3(.03,.05,.08),vec3(.20,.27,.36),smoothstep(.3,.85,cl+q.y*.3-.15))*fr*.9*(1.-max(dress,blind)*.7))*day*(1.-.6*uCloud); }
 
             // Stair core columns on apartments / offices (steady utilitarian glow every ~24m)
             float core=0.;
@@ -973,7 +999,7 @@ export function facadeMaterial(aniso, U) {
         }`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.indirectSpecular*=mix(.10,1.,gSky);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=(gAux.r>.5)?clamp(gAux.g*.75,.04,.22):clamp((gAux.g-grain*.19+gRough*.8)*mix(1.,.38,gWet),.11,1.);')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=(lay==11.||lay==4.||lay==12.||gAux.r>.5)?.42*(1.-gAux.g):0.;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=(lay==11.||lay==4.||lay==12.||gAux.r>.5)?(lay==16.?.22:.42)*(1.-gAux.g):0.;')
       .replace('#include <normal_fragment_maps>', 'if(abs(vNy)<.98){vec3 upv=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);vec3 T=normalize(cross(upv,normal));vec3 Bn=cross(normal,T);vec2 nn=(gAux.ba-.502)*2.+vec2(gSN.x,gSN.y)+gLap;normal=normalize(normal+T*nn.x*.95+Bn*nn.y*.95);}')
       .replace('#include <emissivemap_fragment>', `
         totalEmissiveRadiance+=gRef;

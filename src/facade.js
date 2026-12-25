@@ -452,8 +452,76 @@ export function addHouseDetails(g, { x0, z0, dx, dz, le, nx, nz, ry, y, r, r2, d
   }
 
   // Subtle icicles along front eave
-  if (r2 > .32 && le > 4.5) {
-    addIcicleRow(g, x0 + nx * .42, z0 + nz * .42, x0 + dx * le + nx * .42, z0 + dz * le + nz * .42, y - .12, nx, nz, r * 91 + r2 * 13, .42, .95);
+  if (r2 > .22 && le > 4.2) {
+    addIcicleRow(g, x0 + nx * .44, z0 + nz * .44, x0 + dx * le + nx * .44, z0 + dz * le + nz * .44, y - .12, nx, nz, r * 91 + r2 * 13, .52, .82);
+  }
+
+  // Front step handrails for narrow houses (porch() only handles le >= 7)
+  if (fine && le > 3 && le <= 7) {
+    for (const s of [-1, 1]) {
+      const rp = at(dt + s * .88, .66);
+      g.box(rp[0], rp[1], .06, 1.18, .92, .99, ry, IRON, L.plain);
+      for (const d of [.22, 1.18]) {
+        const pp = at(dt + s * .88, d);
+        g.box(pp[0], pp[1], .055, .055, .36, .96, ry, IRON, L.plain);
+      }
+    }
+  }
+
+  // Rounded uneven roof snow lip at both eaves & bare shingle melt patch around chimney (fine only, low vertex count)
+  if (fine && o && y1 > y + .35) {
+    const e = .45, H = y1 - y, half = (o.b1 - o.b0) / 2 + e, hip = r < .35 ? (o.b1 - o.b0) * .35 : 0;
+    const Pr = (a, h, q) => [a * o.ux - q * o.uz, h, a * o.uz + q * o.ux];
+    const roofY = q => y + .06 + (H + .1) * Math.max(0, Math.min(1, 1 - Math.abs(q - bm) / half));
+    const aL = o.a0 - e + hip * .35, aR = o.a1 + e - hip * .35;
+    if (aR - aL > 2.2) {
+      const N = 5;
+      for (const side of [-1, 1]) {
+        const qE = side < 0 ? o.b0 - e : o.b1 + e;
+        const rBack = [], rTop = [], rLip = [], rBot = [];
+        for (let i = 0; i <= N; i++) {
+          const t = i / N, a = aL + (aR - aL) * t;
+          const fn = Math.sin((r * 41.7 + r2 * 19.3 + i * 2.13 + side * 7.1) * 12.9898) * 43758.5453;
+          const fv = fn - Math.floor(fn);
+          const endT = Math.sin(t * Math.PI);
+          const thick = (.11 + fv * .24) * (.55 + .45 * endT);
+          const drop = .05 + fv * .11;
+          const qIn = qE - side * .46;
+          rBack.push(Pr(a, roofY(qIn) + .02, qIn));
+          rTop.push(Pr(a, roofY(qE) + thick, qE - side * .06));
+          rLip.push(Pr(a, roofY(qE) + thick * .35, qE + side * (.08 + fv * .08)));
+          rBot.push(Pr(a, roofY(qE) - drop, qE + side * .02));
+        }
+        band(g, rBack, rTop, SNOW, L.snow + .3);
+        band(g, rTop, rLip, SNOW, L.snow + .3);
+        band(g, rLip, rBot, SNOW_DIRT, L.snow + .3);
+      }
+    }
+    // Bare shingle melt patch + raised flue cap on houses that have a chimney (matches world.js r > .28)
+    if (r > .28) {
+      const ca = o.a0 + (o.a1 - o.a0) * (.3 + r2 * .4);
+      const cq = bm + (o.b1 - o.b0) * .12;
+      const side = cq >= bm ? 1 : -1;
+      const mw = 1.15 + r2 * .48, mq0 = Math.max(bm + side * .08, cq - .82), mq1 = Math.min(o.b1 + e - .26, Math.max(bm + side * .40, cq + .78));
+      if (mq1 - mq0 > .25) {
+        const SHINGLE_DARK = lin('#2e2a28');
+        const lift = .035;
+        const p0 = Pr(ca - mw, roofY(mq0) + lift, mq0);
+        const p1 = Pr(ca + mw, roofY(mq0) + lift, mq0);
+        const p2 = Pr(ca + mw * .82, roofY(mq1) + lift, mq1);
+        const p3 = Pr(ca - mw * .78, roofY(mq1) + lift, mq1);
+        const sN = side < 0 ? [o.uz, .85, -o.ux] : [-o.uz, .85, o.ux];
+        const nl = Math.hypot(sN[0], sN[1], sN[2]) || 1;
+        const i0 = g.v(p0[0], p0[1], p0[2], sN[0] / nl, sN[1] / nl, sN[2] / nl, SHINGLE_DARK, 0, 0, L.shingle);
+        const i1 = g.v(p1[0], p1[1], p1[2], sN[0] / nl, sN[1] / nl, sN[2] / nl, SHINGLE_DARK, 1, 0, L.shingle);
+        const i2 = g.v(p2[0], p2[1], p2[2], sN[0] / nl, sN[1] / nl, sN[2] / nl, SHINGLE_DARK, 1, 1, L.shingle);
+        const i3 = g.v(p3[0], p3[1], p3[2], sN[0] / nl, sN[1] / nl, sN[2] / nl, SHINGLE_DARK, 0, 1, L.shingle);
+        g.i.push(i0, i1, i2, i0, i2, i3);
+      }
+      const ch = Pr(ca, 0, cq);
+      g.cyl(ch[0], ch[2], .11, .11, y1 + .80, y1 + 1.04, DARK, L.plain, 6);
+      g.cyl(ch[0], ch[2], .22, .06, y1 + 1.06, y1 + 1.13, IRON, L.plain, 6);
+    }
   }
 
   // Warm porch sconce beside front door
