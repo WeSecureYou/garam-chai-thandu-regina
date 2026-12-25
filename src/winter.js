@@ -303,7 +303,7 @@ export function wardrobe(look, meta, seed) {
   const hat = hero ? '#27292e' : HATS[r(HATS.length)];
   const scarf = !meta.police && (hero ? !!(look.muffler || look.shawlScarf) : r(5) < 3);
   return {
-    hero, toque: !turban && !meta.police, scarf, hood: !meta.police, bag: hero || meta.police ? 0 : [0, 0, 0, 1, 2, 0, 1, 0][r(8)],
+    hero, toque: !turban && !meta.police && meta.id !== 'm_hoodie', scarf, hood: !meta.police, bag: hero || meta.police ? 0 : [0, 0, 0, 1, 2, 0, 1, 0][r(8)],
     col: [coat, shade(coat, .65), hat, FURS[hero ? 0 : r(FURS.length)], ['#161412', '#2b2018', '#1b1e22'][r(3)], hero ? '#241b15' : ['#2a1e16', '#151413', '#4a3724'][r(3)], '#100f0e',
       hero ? '#4a242a' : SCARVES[r(SCARVES.length)], ['#1b1d21', '#3a2e22', '#262c26', '#3e211e'][r(4)]],
   };
