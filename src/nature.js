@@ -135,10 +135,10 @@ function barkRows(geos) {
 const SNOW = 'vec3(.78,.81,.87)';
 // Far-off twigs are thinner than a pixel. A plain cut-off turns their soft small copies into solid leaf-like clumps or
 // into nothing, so each pixel draws its own cut-off instead and a crown keeps its real share of sky (hashed alpha test).
-const TWIGS = `float twigCover(float a, vec2 uv, float res) {
+const TWIGS = `float twigCover(float a, vec2 uv, float res, float far) {
   float lod = max(0., log2(max(length(dFdx(uv)), length(dFdy(uv))) * res));
   vec3 p = fract(vec3(floor(uv * res / exp2(floor(lod))).xyx) * .1031); p += dot(p, p.yzx + 33.33);
-  float cut = mix(.30, .09 + .60 * fract((p.x + p.y) * p.z), clamp(lod - .9, 0., 1.));
+  float cut = mix(mix(.50, .30, far), .09 + .60 * fract((p.x + p.y) * p.z), clamp(lod - .9, 0., 1.) * far);
   return step(cut, a * (1. + lod * .07));
 }
 `;
@@ -167,7 +167,7 @@ function treeMaterial(bark) {
           diffuseColor = texture2D(map, vMapUv);
           bool spruce = vMapUv.x > .5 && vMapUv.y < .5;
           if (spruce || uLeaf > .5) diffuseColor.a = min(1., diffuseColor.a * (1. + log2(max(1., length(fwidth(vMapUv)) * ${LOW ? '512.' : '1024.'})) * .08));
-          else diffuseColor.a = twigCover(diffuseColor.a, vMapUv, ${LOW ? '1024.' : '2048.'});
+          else diffuseColor.a = twigCover(diffuseColor.a, vMapUv, ${LOW ? '1024.' : '2048.'}, smoothstep(55., 95., length(vViewPosition)));
           if (uLeaf > .5 && !spruce && diffuseColor.g > .12) diffuseColor.rgb *= mix(uLA, uLB, vMix) * 1.5;
         } else {
           float row = floor((vBark.x + 50.) / 100.);
@@ -253,7 +253,7 @@ function flatMesh(cap) {
     s.fragmentShader = TWIGS + s.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
         if (vMapUv.x > .5 && vMapUv.y < .5) diffuseColor.a = min(1., diffuseColor.a * (1. + log2(max(1., length(fwidth(vMapUv)) * ${LOW ? '512.' : '1024.'})) * .06));
-        else diffuseColor.a = twigCover(diffuseColor.a, vMapUv, ${LOW ? '512.' : '1024.'});`)
+        else diffuseColor.a = twigCover(diffuseColor.a, vMapUv, ${LOW ? '512.' : '1024.'}, 1.);`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90 = 0.; material.specularColorBlended *= .18;')
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); vec3 nonPerturbedNormal = normal;');
   };

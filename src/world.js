@@ -7,7 +7,7 @@ import { buildLandmark } from './landmarks.js';
 import * as THREE from 'three';
 import { LAMP_GLSL } from './lights.js';
 import { L, facadeMaterial } from './citytex.js';
-import { Lod } from './blocklod.js';
+import { Lod, cellFor } from './blocklod.js';
 import { Feed } from './feed.js';
 import helperUrl from './blockwork.js?worker&url';
 import { SCAN_GLSL, scanUniforms } from './scans.js';
@@ -1348,6 +1348,8 @@ function house(g, b, r, r2, meta) {
   g.quad([A, B, C, D], soffitC, L.plain); if (!hip) { g.quad([R0, R1, C, D], soffitC, L.plain); g.quad([R1, R0, A, B], soffitC, L.plain); }
   for (const [q, w] of [[A, B], [B, C], [C, D], [D, A]]) { g.quad([[w[0], w[1] - .12, w[2]], [q[0], q[1] - .12, q[2]], up(q), up(w)], trim, L.plain); }
   if (!hip) for (const [q, w] of [[D, R0], [R0, A], [B, R1], [R1, C]]) g.quad([w, q, up(q), up(w)].map(v => [v[0], v[1], v[2]]), trim, L.plain);
+  // snow hanging over both eaves, thicker in some stretches than others
+  if (fine) for (const q of [b0 - e + .05, b1 + e - .05]) for (let s = 0; s < 3; s++) { const len = (a1 - a0 + e * 2 - hip * .6) / 3, c = P(a0 - e + hip * .3 + len * (s + .5), 0, q), t = .08 + .16 * hash(b.x + s, b.z + q, 63); g.box(c[0], c[2], len + .02, .26 + t * .4, y - .02, y + t, Math.atan2(-uz, ux), SNOW, L.snow + .3); }
   if (fine) roofTrim(g, b, { P, a0, a1, b0, b1, bm, e, y, y1, H, hip, rc, k, trim, col, l, ux, uz, fl, fj, p, fdt, fle, h3 });
   if (r > .28) { const c = P(a0 + (a1 - a0) * (.3 + r2 * .4), 0, bm + (b1 - b0) * .12); g.box(c[0], c[2], .78, .64, y, y1 + .75, 0, lin('#8a5240'), L.brick, SNOW, L.snow); g.box(c[0], c[2], .9, .76, y1 + .65, y1 + .8, 0, lin('#4c5055'), L.plain, SNOW, L.snow); }
   const f = b.f, j = (f + 1) % n, x0 = p[f * 2], z0 = p[f * 2 + 1], dx = p[j * 2] - x0, dz = p[j * 2 + 1] - z0, le = Math.hypot(dx, dz) || 1, nx = dz / le, nz = -dx / le, t = .3 + r2 * .4, dx0 = x0 + dx * t, dz0 = z0 + dz * t, ry = Math.atan2(nx, nz);
@@ -1387,9 +1389,14 @@ function porch(g, { x0, z0, dx, dz, le, nx, nz, ry, r, r2, y, dt, col }) {
   // Connected porch side railings anchored to house wall and front post
   for (const s of [-1, 1]) { const q = at(dt + s * 1.0, .68); g.box(q[0], q[1], .08, 1.32, .94, 1.03, ry, TRIM); g.box(q[0], q[1], .06, 1.32, .48, .54, ry, TRIM); for (let i = 0; i < 4; i++) { const e = at(dt + s * 1.0, .16 + i * .39); g.box(e[0], e[1], .06, .06, .42, .96, ry, TRIM); } }
 }
+// neighbouring office blocks are different stone and metal: warm limestone, buff, grey, bronze, plain
+const TOWER = ['#ffffff', '#f1e2c8', '#d9c3a6', '#c9cdd2', '#b9a797', '#e8ded0'].map(lin);
 function block(g, b, r, r2, name, meta) {
-  const p = b.p, n = p.length / 2, k = b.k; const mc = /McCallum Hill Centre - Tower/.test(name), ley = k === 2 ? (r2 > .72 ? L.arch : L.brick) : k === 3 ? (r < .5 ? L.apt : r < .62 ? L.ribbon : L.brick) : k === 4 ? (mc || r < .2 ? L.bluglass : r < .45 ? L.curtain : r < .62 ? L.glass : r < .85 ? L.ribbon : L.apt) : k === 5 ? L.metal : L.stone, col = k === 2 ? BC[Math.floor(r * BC.length)] : k === 3 ? (ley === L.apt ? HC[Math.floor(r2 * HC.length)] : BC[Math.floor(r2 * BC.length)]) : k === 5 ? lin(['#c8d0d4', '#9fb3c4', '#d8cdb8', '#a8b8a6'][Math.floor(r * 4)]) : k === 6 ? STONE : mc ? lin('#9fc4d4') : WHITE;
+  const p = b.p, n = p.length / 2, k = b.k; const mc = /McCallum Hill Centre - Tower/.test(name), ley = k === 2 ? (r2 > .72 ? L.arch : L.brick) : k === 3 ? (r < .5 ? L.apt : r < .62 ? L.ribbon : L.brick) : k === 4 ? (mc || r < .2 ? L.bluglass : r < .45 ? L.curtain : r < .62 ? L.glass : r < .85 ? L.ribbon : L.apt) : k === 5 ? L.metal : L.stone;
+  let col = k === 2 ? BC[Math.floor(r * BC.length)] : k === 3 ? (ley === L.apt ? HC[Math.floor(r2 * HC.length)] : BC[Math.floor(r2 * BC.length)]) : k === 5 ? lin(['#c8d0d4', '#9fb3c4', '#d8cdb8', '#a8b8a6'][Math.floor(r * 4)]) : k === 6 ? STONE : mc ? lin('#9fc4d4') : ley === L.ribbon || ley === L.glass || ley === L.curtain ? TOWER[Math.floor(r2 * TOWER.length)] : WHITE;
   const fh = k === 4 ? 3.5 : k === 6 ? 4.2 : k === 5 ? 4 : 3.4, cw = k === 4 ? 3.2 : k === 6 ? 3.8 : k === 5 ? 6 : 3.6, sh = k === 2 || (k === 4 && b.h > 14) ? Math.min(3.6, b.h - .7) : 0, ov = Math.floor(r2 * 13), H = b.h, par = Math.min(.6, H * .08);
+  // tall neighbours are never one stone: each takes its own depth of tone
+  if (H > 18) { const t = [1, .74, 1.06, .86, .64][Math.floor(hash(b.x, b.z, 91) * 5)]; col = col.map(v => v * t); }
   let fireDone = false, adDone = false;
   for (let i = 0; i < (inKit(b) ? 0 : n); i++) { const j = (i + 1) % n, a = [p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1]]; const le = Math.hypot(a[2] - a[0], a[3] - a[1]), front = i === b.f || k === 4;
     const nx = le > 0.01 ? (a[3] - a[1]) / le : 0, nz = le > 0.01 ? -(a[2] - a[0]) / le : 0;
@@ -1434,7 +1441,7 @@ function block(g, b, r, r2, name, meta) {
   g.flat(p, H - par, SNOW, L.snow);
   const o = obb(p);
   if (meta && o) addRoofClutter(g, b, o, par, r, r2, hash, pip, meta.plumes);
-  else if (!meta && o && H > 24 && !/Sasktel|Legislative/.test(name)) addSkylinePlant(g, b, o, par, r, r2, pip);
+  else if (!meta && o && H > 24 && !/Sasktel|Legislative/.test(name)) { addSkylinePlant(g, b, o, par, r, r2, pip); if (!LEAN && !LITE) addRoofClutter(g, b, o, par, r, r2, hash, pip, null); }
 }
 // what makes a wall read as a building: cornices, piers, awnings, canopies, balconies
 const AWN = ['#a3262c', '#1f5c46', '#1d3f6e', '#c98414', '#3a3d42', '#6b2447'].map(lin), RAIL = lin('#3a4046');
@@ -1596,7 +1603,7 @@ export class City {
   *steps(k) {
     const d = this.T.get(k), G = new THREE.Group(); if (!d) return G; const { g, bk, meta } = yield* shape(k, d, this.M.nr, this.zones, this.detail);
     if (bk.i.length) this.bank(yield* bk.geoSteps(), G);
-    yield; if (g.i.length) this.lod.add(yield* g.geoSteps(), this.mat, G, g.i.length > 150000 ? 125 : 0);
+    yield; if (g.i.length) this.lod.add(yield* g.geoSteps(), this.mat, G, cellFor(g.i.length));
     if (d.s.length) { yield; G.add(this.signs(d.s)); }
     const kit = facadeKit(d.b, this.mat); if (kit) G.add(kit);
     this.tileMeta.set(k, meta);

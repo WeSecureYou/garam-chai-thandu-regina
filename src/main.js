@@ -125,6 +125,7 @@ class Game {
     if (!this.thin) for (const id of new Set(this.traffic.bag)) for (let k = 0; k < 2; k++) { const v = createVehicle(id, { color: COLORS[(k * 5 + id.length * 3) % COLORS.length], seed: 11 + k * 7 + id.length }); v.col = COLORS.indexOf(v.color); for (const l of [1, 2, 3, 0]) setLod(v.group, l, cells); g.add(v.group); made.push([id, v]); if (k) await tick(); }
     const st = Object.keys(STALLS).map(id => createStall(id, 5)); for (const s of st) g.add(s.group); await tick(); for (const c of (this.chars || []).concat(this.peds.list.map(p => p.c)).slice(0, 14)) { for (const l of [1, 2, 0]) setLod(c.group, l, [.028, .06]); } const sp = this.thin ? [] : this.pieces.list.map(p => createSetpiece(p.id, 7)); for (const s of sp) g.add(s.group);
     if (!this.thin) for (const k of ['home', 'cafe']) { const I = new Inside(this, k, { home: this.life.home, name: 'Tim Hortons', seed: 3 }); this.cam.position.set(OX, 1.6, OZ + I.d / 2 - .4); this.cam.lookAt(OX, 1.2, OZ); this.cam.updateMatrixWorld(); this.r.compile(this.scene, this.cam); this.comp ? this.comp.render(.016) : this.r.render(this.scene, this.cam); I.dispose(); await tick(); }
+    await Promise.race([this.me._avatarReady, new Promise(r => setTimeout(r, 6000))]); // the winter cloth compiles with the hero, not at the first passer-by
     const looks = await warmCars(); g.add(...looks);
     g.position.set(this.player.x, -40, this.player.z); g.traverse(o => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; seen.push(o); } }); this.scene.add(g); this.camera(.016); await tick(); this.r.compile(this.scene, this.cam); this.comp ? this.comp.render(.016) : this.r.render(this.scene, this.cam); this.scene.remove(g); for (const o of seen) o.frustumCulled = true; g.position.set(0, 0, 0); await this.prewarmHidden(); for (const [id, v] of made) { g.remove(v.group); (this.pool[id] ||= []).push(v); } for (const s of [...st, ...sp]) { g.remove(s.group); s.dispose(); } g.remove(...looks); }
   // what the first frames never show: the trains (their models load on demand) and everything culled, empty or hidden while loading.
@@ -295,7 +296,7 @@ class Game {
       if (n > .02 && !this.inside) {
         for (const [x, z] of this.props.streetLights) {
           const dist = Math.hypot(x - F.x, z - F.z);
-          if (dist < 25) L.push([dist, x, 6.23, z, 0xffe4c4, 36 * (1 - THREE.MathUtils.smoothstep(dist, 14, 25))]);
+          if (dist < 25) L.push([dist, x, 6.23, z, 0xffb768, 42 * (1 - THREE.MathUtils.smoothstep(dist, 14, 25))]);
         }
         const ad = (o, x, z, yaw) => { const cs = Math.cos(yaw), sn = Math.sin(yaw); for (const l of o.lights || []) { const p = Array.isArray(l.pos) ? l.pos : [l.pos.x, l.pos.y, l.pos.z], X = x + p[0] * cs + p[2] * sn, Z = z - p[0] * sn + p[2] * cs; L.push([Math.hypot(X - F.x, Z - F.z), X, p[1], Z, l.color]); } }; for (const s of this.stalls.list) if (s.o && s.d < 70) ad(s.o, s.x, s.z, s.yaw); for (const p of this.pieces.list) if (p.o && p.d < 90) ad(p.o, p.x, p.z, p.yaw); L.sort((a, b) => a[0] - b[0]);
       }
