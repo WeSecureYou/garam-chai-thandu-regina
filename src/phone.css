@@ -1648,3 +1648,11 @@ body.touch #phone .walls { inset: 0; border-radius: 0; }
 #phone .a-set input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; max-width: none; height: 26px; margin: 0; background: none; }
 #phone .a-set input[type=range]::-webkit-slider-runnable-track { height: 12px; border-radius: 4px; background: linear-gradient(90deg, #ff5a26 var(--v, 50%), #d9dee6 0); }
 #phone .a-set input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 26px; margin-top: -7px; border-radius: 5px; background: #16181c; box-shadow: 0 2px 8px rgba(10, 14, 20, .35); }
+
+/* ---------- On a real phone: the page ends where the status line and the dock begin, notch included. No mask here: it would switch the frosting off */
+body.touch #phone .homescr .pg { -webkit-mask-image: none; mask-image: none; margin-top: 44px; padding-top: 6px; }
+@media (orientation: portrait) { body.touch #phone .homescr .pg { padding-bottom: calc(130px + var(--sb, 0px)); } }
+@media (orientation: landscape) {
+  body.touch #phone .homescr .pg { padding: 6px 14px 40px calc(18px + var(--sl, 0px)); margin-right: calc(88px + var(--sr, 0px)); }
+  body.touch #phone .homescr .dock { width: 64px; margin: 0; right: calc(12px + var(--sr, 0px)); }
+}
