@@ -19,6 +19,7 @@ put('src/menu.js', "${title.replace(', ', ',<br>')}</span>", "${title.replace(',
 // saves, accounts and numbers go to this project's own functions; say, talk and yt stay absolute (the live ones)
 put('src/cloud.js', "fetch('/api/cloud'", "fetch('api/cloud'");
 put('src/pulse.js', "fetch('/api/pulse'", "fetch('api/pulse'");
+put('src/baka.js', "fetch('/api/baka'", "fetch('api/baka'");
 put('public/stats.html', "fetch('/api/pulse'", "fetch('api/pulse'");
 // files that were asked for from the top of the address
 put('src/boards.js', "B = '/models/street/signs_'", "B = import.meta.env.BASE_URL + 'models/street/signs_'");
@@ -29,6 +30,7 @@ put('public/app.webmanifest', '"start_url": "/"', '"start_url": "./"');
 put('src/multi.js', "PRE = 'gctr-regina-'", "PRE = 'gctr-v2-'");
 // under /v2 the page's origin is the live site while the function answers for this project
 for (const f of ['api/cloud.js', 'api/pulse.js']) put(f, "new URL(from).host !== req.headers.get('host')", `![req.headers.get('host'), ...${JSON.stringify(LIVE)}].includes(new URL(from).host)`);
+put('api/baka.js', "new URL(req.headers.get('origin')).host !== req.headers.get('host')", `![req.headers.get('host'), ...${JSON.stringify(LIVE)}].includes(new URL(req.headers.get('origin')).host)`);
 for (const f of ['say.js', 'talk.js', 'yt.js', '_say.js']) rmSync(join(dir, 'api', f));
 const v = JSON.parse(readFileSync(join(dir, 'vercel.json'), 'utf8'));
 v.headers.push({ source: '/(.*)', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] });
