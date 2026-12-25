@@ -16,17 +16,47 @@ Object.assign(CAST, {
 export const WHO = [['jigo', 'જીગો', 'Jigo'], ['dev', 'દેવ', 'Dev'], ['brother', 'પાર્થ', 'Parth'], ['planner', 'ક્રિશ સોલંકી', 'Krish Solanki'], ['coder', 'ક્રિશ પરમાર', 'Krish Parmar'], ['gym', 'મિલિંદ', 'Milind'], ['montu', 'મોન્ટુ', 'Montu'], ['uncle_a', 'દાદા', 'Dada'], ['hetal', 'કિંજલ', 'Kinjal', 1], ['student_f', 'રિયા', 'Riya', 1], ['auntie_a', 'ભાવના માસી', 'Bhavna Masi', 1], ['champakmasi', 'હસુમતી બા', 'Hasumati Ba', 1], ['sevpuri', 'લાલાકાકા', 'Lala Kaka']];
 export const who = i => WHO[i] || WHO[0];
 const shots = [];
+export const faceCanvas = k => { const i = WHO.findIndex(w => w[0] === k); return i >= 0 ? shots[i] || null : null; };
 export class Lobby {
   constructor(G) { this.G = G; }
   b(o) { return this.G.hud.lang() === 'en' ? esc(o.en) : esc(o.gu); }
   // who in the room already has this character, if anyone
   owner(i) { for (const o of this.G.multi.others.values()) if (o.d.c === i) return o.d.n; return null; }
   get up() { return !!this.el?.isConnected; }
+  // draw one character portrait by WHO index or key, cached in shots[]
+  async faceOne(k) {
+    const i = typeof k === 'number' ? k : WHO.findIndex(w => w[0] === k);
+    if (i < 0) return null;
+    if (shots[i]) return shots[i];
+    if (this.busy?.has(i)) return null;
+    const G = this.G, W = 132, H = 150;
+    (this.busy ||= new Set()).add(i);
+    try {
+      const s = new THREE.Scene(), c = createCharacter(WHO[i][0], 1), cam = new THREE.PerspectiveCamera(24, W / H, .05, 20);
+      s.add(new THREE.HemisphereLight('#fff6ea', '#7a6a60', 2.1));
+      const key = new THREE.DirectionalLight('#fff0dc', 2.4); key.position.set(1.3, 2.6, 2.6); s.add(key, c.group);
+      await Promise.race([c._avatarReady, new Promise(r => setTimeout(r, 6000))]);
+      c.update(.016, { speed: 0, state: 'idle' });
+      const y = c.headY || 1.6; cam.position.set(.22, y - .02, 1.72); cam.lookAt(0, y - .13, 0);
+      const rt = new THREE.WebGLRenderTarget(W * 2, H * 2, { samples: 4 }), r = G.r, sh = r.shadowMap.enabled;
+      r.shadowMap.enabled = false;
+      if (i < 3) { r.setRenderTarget(rt); r.render(s, cam); r.setRenderTarget(null); await new Promise(q => setTimeout(q, 500)); c.update(.016, { speed: 0, state: 'idle' }); }
+      const ca = r.getClearAlpha(); r.setClearAlpha(0); r.setRenderTarget(rt); r.clear(); r.render(s, cam); r.setClearAlpha(ca);
+      const px = new Uint8Array(W * H * 16); r.readRenderTargetPixels(rt, 0, 0, W * 2, H * 2, px); r.setRenderTarget(null); r.shadowMap.enabled = sh;
+      const cv = document.createElement('canvas'); cv.width = W * 2; cv.height = H * 2;
+      const g = cv.getContext('2d'), d = g.createImageData(W * 2, H * 2);
+      for (let j = 0; j < H * 2; j++) for (let q = 0; q < W * 8; q++) { const o = j * W * 8 + q, al = px[o - q % 4 + 3]; d.data[(H * 2 - 1 - j) * W * 8 + q] = q % 4 === 3 ? al : al ? 255 * Math.pow(Math.min(1, px[o] / al), .4545) : 0; }
+      g.putImageData(d, 0, 0); shots[i] = cv; rt.dispose(); s.remove(c.group); c.dispose();
+    } finally { this.busy.delete(i); }
+    return shots[i] || null;
+  }
   // a small portrait of each character, drawn once with the game's own renderer
   async faces() {
-    const G = this.G, W = 132, H = 150; for (let i = 0; i < WHO.length; i++) {
-      if (!shots[i] && !this.busy?.has(i)) { (this.busy ||= new Set()).add(i); const s = new THREE.Scene(), c = createCharacter(WHO[i][0], 1), cam = new THREE.PerspectiveCamera(24, W / H, .05, 20); s.add(new THREE.HemisphereLight('#fff6ea', '#7a6a60', 2.1)); const k = new THREE.DirectionalLight('#fff0dc', 2.4); k.position.set(1.3, 2.6, 2.6); s.add(k, c.group); await Promise.race([c._avatarReady, new Promise(r => setTimeout(r, 6000))]); c.update(.016, { speed: 0, state: 'idle' }); const y = c.headY || 1.6; cam.position.set(.22, y - .02, 1.72); cam.lookAt(0, y - .13, 0); const rt = new THREE.WebGLRenderTarget(W * 2, H * 2, { samples: 4 }), r = G.r, sh = r.shadowMap.enabled; r.shadowMap.enabled = false; if (i < 3) { r.setRenderTarget(rt); r.render(s, cam); r.setRenderTarget(null); await new Promise(q => setTimeout(q, 500)); c.update(.016, { speed: 0, state: 'idle' }); } const ca = r.getClearAlpha(); r.setClearAlpha(0); r.setRenderTarget(rt); r.clear(); r.render(s, cam); r.setClearAlpha(ca); const px = new Uint8Array(W * H * 16); r.readRenderTargetPixels(rt, 0, 0, W * 2, H * 2, px); r.setRenderTarget(null); r.shadowMap.enabled = sh; const cv = document.createElement('canvas'); cv.width = W * 2; cv.height = H * 2; const g = cv.getContext('2d'), d = g.createImageData(W * 2, H * 2); for (let j = 0; j < H * 2; j++) for (let q = 0; q < W * 8; q++) { const o = j * W * 8 + q, al = px[o - q % 4 + 3]; d.data[(H * 2 - 1 - j) * W * 8 + q] = q % 4 === 3 ? al : al ? 255 * Math.pow(Math.min(1, px[o] / al), .4545) : 0; } g.putImageData(d, 0, 0); shots[i] = cv; rt.dispose(); s.remove(c.group); c.dispose(); this.busy.delete(i); }
-      const t = this.el?.querySelector(`[data-w="${i}"] canvas`); if (t && shots[i]) t.getContext('2d').clearRect(0, 0, t.width, t.height), t.getContext('2d').drawImage(shots[i], 0, 0, t.width, t.height); await new Promise(r => setTimeout(r, 0)); }
+    for (let i = 0; i < WHO.length; i++) {
+      await this.faceOne(i);
+      const t = this.el?.querySelector(`[data-w="${i}"] canvas`); if (t && shots[i]) t.getContext('2d').clearRect(0, 0, t.width, t.height), t.getContext('2d').drawImage(shots[i], 0, 0, t.width, t.height);
+      await new Promise(r => setTimeout(r, 0));
+    }
   }
   open(mode = 'mp') { const G = this.G; if (!G.hud.requireAccount()) return; this.mode = mode; G.demo = G.demo || !G.playing; this.draw(); if (G.roomLink && mode === 'mp') this.invite = G.roomLink; }
   draw() {

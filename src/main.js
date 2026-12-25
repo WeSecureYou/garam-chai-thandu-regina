@@ -10,6 +10,7 @@ import './game.css';
 import './ios.css';
 import './mobile.css';
 import './ui.css';
+import './phone.css';
 import { portrait } from './menu.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
