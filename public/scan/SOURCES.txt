@@ -1,4 +1,5 @@
-Photo-scanned materials from Poly Haven (https://polyhaven.com), CC0: snow_02, snow_floor, asphalt_02, asphalt_snow, brushed_concrete, red_brick_03, concrete_wall_008, white_rough_plaster, grey_roof_01, corrugated_iron_02, fir_tree_01 twig, pine_bark, withered_grass, leaves_forest_ground.
+Photo-scanned materials from Poly Haven (https://polyhaven.com), CC0: snow_02, snow_floor, asphalt_04, asphalt_snow, brushed_concrete, red_brick_03, concrete_wall_008, white_stucco_02, fine_grained_wood, grey_roof_01, corrugated_iron_02, fir_tree_01 twig, pine_bark, withered_grass, leaves_forest_ground.
+r*.webp are the roughness maps of the same sets. Repacked with tools/pack_scans.py.
 
 Grass004 from ambientCG (https://ambientcg.com/view?id=Grass004), CC0.
 ash.webp: ash leaves from EZ-Tree by Daniel Greenheck (https://github.com/dgreenheck/ez-tree), MIT License.

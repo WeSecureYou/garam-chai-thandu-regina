@@ -65,3 +65,7 @@ All fonts are licensed under the SIL Open Font License 1.1 (OFL), fetched from G
 ## Buildings
 
 - Facade kit (`kit/facade.glb`): our own, built by `tools/blender/facade_kit.py`.
+
+## Surface scans (public/scan)
+
+CC0 sets from Poly Haven (https://polyhaven.com) and ambientCG (https://ambientcg.com); each one is named in public/scan/SOURCES.txt. Added with this round: asphalt_04, white_stucco_02 and fine_grained_wood (Poly Haven, CC0), plus roughness maps.
