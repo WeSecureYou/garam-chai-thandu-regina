@@ -123,11 +123,6 @@ const LAYERS = [
   // 1: brick commercial / apartment
   layer((c, h, m) => {
     box(c, '#cfc2b6', 0, 0, S, S); speck(c, 650, '#847062', .14, 16);
-    // Subtle running-bond mortar relief
-    for (let y = 0, r = 0; y < S; y += 16, r++) {
-      box(c, 'rgba(218,212,202,.18)', 0, y, S, 1.5); box(h, '#626262', 0, y, S, 1.5);
-      for (let x = (r % 2 ? 16 : 0); x < S; x += 32) { box(c, 'rgba(218,212,202,.14)', x, y, 1.5, 16); }
-    }
     each((x, y) => { pane(c, h, m, x + 28, y + 30, 72, 68, { frame: '#443b34', bars: 1, lintel: true }); });
   }),
   // 2: storefront retail ground floor (clean dark glazing; rich varied interiors come from parallax shader)
@@ -407,7 +402,7 @@ export function facadeMaterial(aniso, U) {
         varying vec3 vT; varying float vNy; varying vec3 vWp,vWn;
         ${SCAN_GLSL}
         ${SNOW_GLSL}
-        vec4 gAux; vec2 gSN,gLap; float gCur,gWet=0.; vec3 gRoomEmis,gRef=vec3(0.); float grain=0.,gSky=1.;
+        vec4 gAux; vec2 gSN,gLap; float gCur,gWet=0.; vec3 gRoomEmis,gRef=vec3(0.); float grain=0.,gSky=1.,gRough=0.;
         float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
         float cn2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
       `)
@@ -440,7 +435,7 @@ export function facadeMaterial(aniso, U) {
           else if(lay<17.5){ float P=.135,f=fract(vWp.y/P),row=floor(vWp.y/P),fw=fwidth(vWp.y/P),vis=1.-smoothstep(.55,1.55,fw); // crisp lapped siding with real overlap shadow & weathering
             float sh=1.-(.56*smoothstep(.13+fw,.0,f)+.11*(1.-f))*vis; gLap.y=(-.22+.88*smoothstep(.08,.0,f))*vis; float bt=fract((along+h21(vec2(row,3.))*3.7)/3.7)*3.7; sh*=1.-.42*vis*smoothstep(.014,.0,abs(bt-1.8));
             float gr=cn2(vec2(along*2.2,vWp.y*46.+row*7.)), ageW=cn2(vec2(along*.35,vWp.y*.85)); tC.rgb*=sh*(1.-.10*(gr-.5)*vis)*(1.-.08*(ageW-.5))*(.93+.14*h21(vec2(row,floor((along+h21(vec2(row,3.))*3.7)/3.7)))); gAux.g=.60+.14*gr; }
-          else if(lay<18.5){ vec2 sp=vec2(along,vWp.y); sp+=.05*vec2(cn2(sp*6.),cn2(sp*6.+9.)); float n1=cn2(sp*37.+5.)*.6+cn2(sp*83.)*.4,n2=cn2(sp*29.+17.)*.6+cn2(sp*71.+3.)*.4; float vis=1.-smoothstep(18.,55.,cd); gLap=vec2(n1-.5,n2-.5)*.78*vis; tC.rgb*=(1.+(n2-.5)*.19*vis)*(1.+(cn2(sp*3.2)-.5)*.08); gAux.g=.94; }
+          else if(lay<18.5){ vec2 sp=vec2(along,vWp.y); sp+=.05*vec2(cn2(sp*6.),cn2(sp*6.+9.)); float n1=cn2(sp*37.+5.)*.6+cn2(sp*83.)*.4,n2=cn2(sp*29.+17.)*.6+cn2(sp*71.+3.)*.4; float vis=1.-smoothstep(18.,55.,cd); gLap=vec2(n1-.5,n2-.5)*.3*vis; tC.rgb*=(1.+(n2-.5)*.19*vis)*(1.+(cn2(sp*3.2)-.5)*.08); gAux.g=.94; }
           else if(lay<19.5){ float P=.32,f=fract(along/P),fw=fwidth(along/P),vis=1.-smoothstep(.50,1.45,fw),e=smoothstep(.07,.055,abs(f-.5)); tC.rgb*=(1.-.46*vis*(smoothstep(.12,.07,abs(f-.5))-e))*(.94+.12*h21(vec2(floor(along/P),4.1))); gLap.x=(f>.5?1.:-1.)*.85*vis*smoothstep(.03,.0,abs(abs(f-.5)-.07)); gAux.g=.70; }
           else if(lay>20.5)gAux.g=.93;
         }
@@ -474,37 +469,29 @@ export function facadeMaterial(aniso, U) {
         }
         diffuseColor.rgb*=tC.rgb; gSN=vec2(0.); gRoomEmis=vec3(0.);
         {
-          int sc=-1; float ts=2.,am=1.,nm=1.; int li=int(lay);
-          if(li==1||li==15||li==20||li==22){sc=5;ts=1.25;} else if(li==17||li==19){sc=7;ts=2.2;am=.3;nm=.3;} else if(li==18){sc=7;ts=1.4;am=.7;} else if(li==21){sc=4;ts=2.2;} else if(li==5){sc=9;ts=1.7;nm=1.35;} else if(li==7){sc=0;ts=2.1;nm=1.7;}
-          else if(li==8){sc=8;ts=1.9;} if(bare){sc=pitched>.5?8:2;ts=pitched>.5?1.9:2.6;am=1.;nm=1.;} else if(li==0||li==9){sc=7;ts=1.8;am=.45;nm=.65;} else if(li==10){sc=7;ts=1.4;}
+          int sc=-1; float ts=2.,am=1.,nm=1.; int li=int(lay); bool boards=li==0||li==17||li==19; gRough=0.;
+          if(li==1||li==15||li==20||li==22){sc=5;ts=1.25;} else if(boards){sc=12;ts=1.1;am=.8;nm=.8;} else if(li==18){sc=7;ts=1.7;} else if(li==21){sc=4;ts=2.2;} else if(li==5){sc=9;ts=1.7;nm=1.35;} else if(li==7){sc=0;ts=2.1;nm=1.7;}
+          else if(li==8){sc=8;ts=1.9;} if(bare){sc=pitched>.5?8:2;ts=pitched>.5?1.9:2.6;am=1.;nm=1.;} else if(li==9){sc=7;ts=1.8;am=.55;nm=.65;} else if(li==10){sc=7;ts=1.7;}
           else if(li==2||li==3||li==13||li==6||li==14){sc=6;ts=2.7;nm=.95;}
           if(sc>=0){
             vec3 wn=normalize(vWn); float hz=max(1e-3,length(wn.xz)); vec2 tg=vec2(wn.z,-wn.x)/hz;
-            vec2 p=abs(wn.y)>.97||(li==7&&wn.y>.3)?vWp.xz:vec2(dot(vWp.xz,tg),vWp.y/max(.25,hz)); p/=ts;
+            vec2 p=abs(wn.y)>.97||(li==7&&wn.y>.3)?vWp.xz:vec2(dot(vWp.xz,tg),vWp.y/max(.25,hz)); p/=ts; if(li==19)p=p.yx; // battens stand upright, so does their grain
             float cdw=distance(vWp,cameraPosition);
             float fa=1.-smoothstep(65.,240.,cdw);
             float k=tC.a*am; if(li==8&&!bare)k*=1.-smoothstep(.45,.8,tC.g);
             vec3 d=scD(p,sc);
             if(sc==0)d=clamp(mix(d,scD(p*.37+.4,0),.5),vec3(.7),vec3(1.18));
-            if(sc==7){d=mix(vec3(1.),clamp(d,vec3(.6),vec3(1.2)),.22);nm*=.3;}
-            if(sc==5)d*=.85+.30*h21(floor(vWp.xz*.07));
+            if(sc==7){d=mix(vec3(1.),clamp(d,vec3(.6),vec3(1.25)),.8);}
+            if(sc==12)d=clamp(mix(vec3(1.),d,.75),vec3(.7),vec3(1.3));
+            if(sc==5)d*=.92+.16*cn2(vec2(dot(vWp.xz,tg),vWp.y)*.6);
             diffuseColor.rgb*=mix(vec3(1.),d,k*mix(.45,1.,fa));
-            gSN=scN(p,sc)*k*nm*fa;
+            gSN=scN(p,sc)*k*nm*fa; if(li==19)gSN=gSN.yx;
+            gRough=scR(p,sc)*k*fa;
             grain=clamp(dot(d,vec3(.3,.59,.11))-1.,-.7,.7)*k*fa;
             // Per-material procedural surface realism (mortar depth + brick tone, concrete form marks, metal panel oil-canning)
             if(abs(vNy)<.5&&tC.a>.5){
               vec2 wp2=vec2(dot(vWp.xz,tg),vWp.y);
               if(li==1||li==15||li==20){
-                // Individual brick tone variation + running-bond mortar recess + occasional repaired patch
-                vec2 br=wp2/vec2(.22,.072); float row=floor(br.y); br.x+=mod(row,2.)*.5;
-                vec2 bid=floor(br), bf=fract(br);
-                float bm=1.-smoothstep(.05,.12,bf.x)*smoothstep(.05,.12,1.-bf.x)*smoothstep(.08,.18,bf.y)*smoothstep(.08,.18,1.-bf.y);
-                float bw=1.-smoothstep(.15,.75,fwidth(br.y));
-                float bh=h21(bid+vec2(3.1,7.7));
-                vec3 bVar=mix(vec3(.82,.76,.72),vec3(1.14,1.03,.94),bh);
-                diffuseColor.rgb*=mix(bVar,vec3(.82,.80,.76),bm*.65*bw);
-                gSN.y+= (smoothstep(.0,.14,bf.y)-smoothstep(.86,1.,bf.y))*.42*bw;
-                gSN.x+= (smoothstep(.0,.10,bf.x)-smoothstep(.90,1.,bf.x))*.28*bw;
                 // Rare repaired brick patch
                 vec2 pch=floor(wp2/vec2(2.6,1.4)); float ph=h21(pch*3.7+1.9);
                 if(ph>.93){ vec2 pf=fract(wp2/vec2(2.6,1.4)); float pm=step(.15,pf.x)*step(pf.x,.82)*step(.2,pf.y)*step(pf.y,.78); diffuseColor.rgb*=mix(1.,1.18,pm*(.55+.45*cn2(wp2*3.))); }
@@ -527,8 +514,11 @@ export function facadeMaterial(aniso, U) {
             // Rain, soot & water streaks below sills and parapets
             float st=texture(tSC,vec3(vec2(p.x*ts/5.,vWp.y/26.),6.)).g/uMean[6].g;
             if(abs(vNy)<.5&&li!=7){
-              float sillS=smoothstep(.0,.35,1.-fract(vT.y))*smoothstep(.35,.78,cn2(vec2(p.x*6.2,vWp.y*.25)));
-              diffuseColor.rgb*=mix(1.,clamp(st,.52,1.16),.58*tC.a)*(1.-sillS*.16*tC.a);
+              // runs of grime hang from the sill of each window, heaviest at its two ends
+              float hw=li==1?.28:li==6?.23:li==15?.21:li==3?.37:.30; vec2 q=fract(vT.xy); float ex=abs(q.x-.5);
+              float win=li==1||li==3||li==6||li==14||li==15?1.:0.;
+              float sillS=win*smoothstep(.0,.21,q.y)*(1.-smoothstep(.20,.23,q.y))*(1.-smoothstep(hw,hw+.06,ex))*(.6+.6*smoothstep(hw*.6,hw,ex))*smoothstep(.3,.75,cn2(vec2(p.x*ts*9.,vWp.y*.6)));
+              diffuseColor.rgb*=mix(1.,clamp(st,.52,1.16),.58*tC.a)*(1.-sillS*.3*tC.a);
             }
           }
         }
@@ -539,6 +529,13 @@ export function facadeMaterial(aniso, U) {
           diffuseColor.rgb*=1.+((blot-.5)*.26+(run-.5)*.12)*(.4+.6*near);
           float splash=(1.-smoothstep(.12,.55+.5*cn2(vec2(wq.x*1.7,.5)),wq.y))*(.55+.45*cn2(wq*7.));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.23,.215),splash*.55*uSno);
+          // no two walls weathered alike: a tone of its own for each wall plane (its distance from the origin never changes across it)
+          float wall=floor(dot(vWp.xz,wnG.xz)*.7+.5)+floor(atan(wnG.z,wnG.x)*5.+.5)*37.;
+          float wh=h21(vec2(wall,3.7)), wh2=h21(vec2(wall,11.3));
+          diffuseColor.rgb*=(.89+.2*wh)*mix(vec3(1.04,1.,.95),vec3(.96,1.,1.05),wh2);
+          // damp: meltwater soaks up from the foot in ragged patches, dark and a little shiny
+          float damp=(1.-smoothstep(.3,1.5,wq.y-1.1*cn2(vec2(wq.x*.7,wall))))*smoothstep(.52,.72,cn2(wq*vec2(1.3,2.1)+wh*19.));
+          diffuseColor.rgb*=1.-.24*damp; gRough-=.22*damp;
           if(int(lay)==9||int(lay)==10) gLap+=vec2(cn2(wq*23.)-.5,cn2(wq*23.+11.)-.5)*.34*near;
         }
         // Subtle drifting cloud shadow modulation on building exteriors & roofs
@@ -558,6 +555,9 @@ export function facadeMaterial(aniso, U) {
             float saltN=cn2(vec2((vWp.x+vWp.z)*2.1,vWp.y*4.5));
             float saltBand=smoothstep(.04,.16,vWp.y)*(1.-smoothstep(.30+.24*saltN,.62,vWp.y))*smoothstep(.34,.72,saltN)*smoothstep(.12,.55,uSno);
             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.79,.77),saltBand*.46);
+            // the tide line: a thin crust where the splashed brine dried
+            float tide=.34+.2*cn2(vec2((vWp.x+vWp.z)*1.3,.3))+.05*cn2(vec2((vWp.x+vWp.z)*9.,.7));
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.73,.72),(1.-smoothstep(.008,.03,abs(vWp.y-tide)))*.5*smoothstep(.12,.55,uSno)*(1.-gAux.r));
           }
           if(uWet>.02&&lay!=7.){
             bool porous=lay==1.||lay==3.||lay==6.||lay==10.||lay==13.||lay==14.||lay==15.||lay==18.||lay==20.||lay==21.||lay==22.;
@@ -875,7 +875,7 @@ export function facadeMaterial(aniso, U) {
           #endif
         }`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.indirectSpecular*=mix(.10,1.,gSky);')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=(gAux.r>.5)?clamp(gAux.g*.75,.04,.22):clamp((gAux.g-grain*.19)*mix(1.,.38,gWet),.11,1.);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=(gAux.r>.5)?clamp(gAux.g*.75,.04,.22):clamp((gAux.g-grain*.19+gRough*.8)*mix(1.,.38,gWet),.11,1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=(lay==11.||lay==4.||lay==12.||gAux.r>.5)?.42*(1.-gAux.g):0.;')
       .replace('#include <normal_fragment_maps>', 'if(abs(vNy)<.98){vec3 upv=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);vec3 T=normalize(cross(upv,normal));vec3 Bn=cross(normal,T);vec2 nn=(gAux.ba-.502)*2.+vec2(gSN.x,gSN.y)+gLap;normal=normalize(normal+T*nn.x*.95+Bn*nn.y*.95);}')
       .replace('#include <emissivemap_fragment>', `
@@ -898,6 +898,6 @@ export function facadeMaterial(aniso, U) {
         #endif
       `);
   };
-  m.customProgramCacheKey = () => 'fac11' + (U.rooms ? 'r' : 'f');
+  m.customProgramCacheKey = () => 'fac12' + (U.rooms ? 'r' : 'f');
   return m;
 }

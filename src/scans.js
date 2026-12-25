@@ -1,10 +1,12 @@
 // Photo-scanned surfaces (Poly Haven, CC0) packed into two texture arrays shared by the ground, the walls and the trees.
 import * as THREE from 'three';
 import { LITE } from './power.js';
-export const SC = { snow: 0, crust: 1, asphalt: 2, salted: 3, concrete: 4, brick: 5, cast: 6, plaster: 7, shingle: 8, metal: 9, grass: 10, leaves: 11 };
-const N = 12;
+export const SC = { snow: 0, crust: 1, asphalt: 2, salted: 3, concrete: 4, brick: 5, cast: 6, plaster: 7, shingle: 8, metal: 9, grass: 10, leaves: 11, wood: 12 };
+const N = 13;
+// layers with a roughness scan (r<k>.webp), carried in the colour array's alpha as 128 + variation
+const ROUGH = [5, 6, 7, 8, 9, 12];
 // linear mean colour of each scan: dividing by it turns a photo into detail that any paint colour can wear
-const SRGB = [[166, 165, 167], [104, 104, 100], [91, 89, 85], [121, 116, 119], [106, 99, 88], [106, 83, 75], [141, 133, 111], [183, 182, 175], [87, 86, 82], [89, 88, 81], [97, 103, 70], [114, 87, 48]];
+const SRGB = [[166, 165, 167], [104, 104, 100], [135, 130, 127], [121, 116, 119], [106, 99, 88], [106, 83, 75], [141, 133, 111], [174, 173, 170], [87, 86, 82], [89, 88, 81], [97, 103, 70], [114, 87, 48], [55, 51, 48]];
 const lin = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
 export const MEAN = SRGB.map(c => new THREE.Vector3(...c.map(lin)));
 // a device short of memory unpacks the pictures one after another
@@ -73,6 +75,9 @@ async function loadColors(size, aniso) {
     else for (let i = k * stride; i < (k + 1) * stride; i += 4) {
       data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = 255;
     }
+    // written into the array by hand: a canvas would premultiply the colour by an alpha
+    const rough = ROUGH.includes(k) ? await grab(base + 'r' + k + '.webp', size).catch(() => null) : null;
+    for (let i = 0; i < size * size; i++) data[k * stride + 4 * i + 3] = rough ? rough[4 * i] : 128;
   }));
   return arrayTexture(data, size, aniso, true);
 }
@@ -105,5 +110,6 @@ export async function loadScans(quality) {
 export const SCAN_GLSL = `
   precision highp sampler2DArray; uniform sampler2DArray tSC,tSN; uniform vec3 uMean[${N}];
   vec3 scD(vec2 p,int k){return texture(tSC,vec3(p,float(k))).rgb/uMean[k];}
+  float scR(vec2 p,int k){return texture(tSC,vec3(p,float(k))).a-.502;}
   vec2 scN(vec2 p,int k){return (texture(tSN,vec3(p,float(k))).rg-.502)*2.;}`;
 export const scanUniforms = sh => Object.assign(sh.uniforms, { tSC: scans.col, tSN: scans.nor, uMean: { value: MEAN } });

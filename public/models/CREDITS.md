@@ -57,3 +57,7 @@ All fonts are licensed under the SIL Open Font License 1.1 (OFL), fetched from G
 - Pacifico by Vernon Adams, Jacques Le Bailly, Botjo Nikoltchev, Ani Petrova (OFL 1.1)
 - Monoton by Vernon Adams (OFL 1.1)
 - Oswald by Vernon Adams, Kalapi Gajjar, Cyreal (OFL 1.1)
+
+## Surface scans (public/scan)
+
+CC0 sets from Poly Haven (https://polyhaven.com) and ambientCG (https://ambientcg.com); each one is named in public/scan/SOURCES.txt. Added with this round: asphalt_04, white_stucco_02 and fine_grained_wood (Poly Haven, CC0), plus roughness maps.
