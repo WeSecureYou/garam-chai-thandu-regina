@@ -9,6 +9,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { LEAN, leanModel, leanLoad } from './lean.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { dress, wardrobe } from './winter.js';
 
 const BASE = (import.meta.env?.BASE_URL ?? '/') + 'people/';
 const { PI, sin, cos, abs, min, max, atan2, sqrt, exp } = Math;
@@ -30,14 +31,16 @@ const matte = function (sh) {
   diffuseColor.rgb = mix(q, d.rgb * (.22 + pow(l, .62) * 2.1), d.a * max(t, b) * (1. - s)); }`); }
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-{ float k = mix(.12, 1., smoothstep(.02, .16, dot(diffuseColor.rgb, vec3(.3, .59, .11)))); material.specularColor *= k; material.specularColorBlended *= k; }`)
+{ float k = mix(.12, 1., smoothstep(.02, .16, dot(diffuseColor.rgb, vec3(.3, .59, .11)))); material.specularColor *= k; material.specularColorBlended *= k;
+  float sk = smoothstep(.02, .12, diffuseColor.r - diffuseColor.b) * smoothstep(.005, .065, diffuseColor.r - diffuseColor.g) * smoothstep(.06, .26, dot(diffuseColor.rgb, vec3(.3, .59, .11)));
+  material.roughness = mix(material.roughness, max(material.roughness, .76), sk); material.specularColor *= 1. - .4 * sk; material.specularColorBlended *= 1. - .4 * sk; }`)
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 { float luma = dot(diffuseColor.rgb, vec3(.3, .59, .11));
   float skin = smoothstep(.02, .12, diffuseColor.r - diffuseColor.b) * smoothstep(.005, .065, diffuseColor.r - diffuseColor.g) * smoothstep(.06, .26, luma);
   float nv = saturate(dot(geometryNormal, geometryViewDir));
   float rim = pow(1.0 - nv, 2.6);
-  reflectedLight.directDiffuse += vec3(.44, .15, .08) * skin * (.12 + rim * .28) * luma;
-  reflectedLight.indirectDiffuse += vec3(.22, .08, .04) * skin * luma;
+  reflectedLight.directDiffuse += vec3(.44, .15, .08) * skin * (.06 + rim * .16) * luma;
+  reflectedLight.indirectDiffuse += vec3(.22, .08, .04) * skin * luma * .55;
   float cloth = (1.0 - skin) * smoothstep(.62, .92, material.roughness) * smoothstep(.04, .22, luma);
   reflectedLight.indirectDiffuse += diffuseColor.rgb * cloth * pow(1.0 - nv, 3.2) * .26;
 }`);
@@ -107,7 +110,7 @@ function loadAvatar(id) {
             } else {
               m.roughness = LEAN ? .8 : 1.0; // multiplied by packed metallicRoughnessTexture (skin ~0.58, cloth ~0.88)
               m.metalness = 0;
-              m.envMapIntensity = 0.62;
+              m.envMapIntensity = 0.55;
               if (m.normalMap) m.normalScale?.set(1.0, 1.0);
             }
           }
@@ -363,7 +366,7 @@ function buildAccessoryGroup(bone, boneRestWorldQ) {
   return inner;
 }
 
-function attachAccessories(bones, restWorldQ, look, meta) {
+function attachAccessories(bones, restWorldQ, look, meta, dressed) {
   const out = { cup: null };
   if (meta.police) return out; // keep police uniform clean with its real cap
 
@@ -383,7 +386,7 @@ function attachAccessories(bones, restWorldQ, look, meta) {
       g.position.set(0, 0.102, 0.008);
       g.scale.set(1.03, 1.0, 1.12);
       g.rotateX(-0.08);
-    } else if (hat && (hat.type === 'toque' || hat.type === 'monkey' || hat.type === 'topi') && look.id !== 'dhruvil' && look.id !== 'kirtiseth') {
+    } else if (!dressed && hat && (hat.type === 'toque' || hat.type === 'monkey' || hat.type === 'topi') && look.id !== 'dhruvil' && look.id !== 'kirtiseth') {
       const g = buildAccessoryGroup(head, restWorldQ.get('Bip01_Head'));
       const m = new THREE.Mesh(getBeanieGeo(), knitMat(hat.color || '#2f4a5e', 0.95));
       m.castShadow = m.receiveShadow = true;
@@ -397,7 +400,7 @@ function attachAccessories(bones, restWorldQ, look, meta) {
 
   // Snug wool scarf ONLY on jackets/sweaters where the collar fits cleanly (skip suit lapels/hoodies)
   const scarfCol = look.muffler?.color || look.shawlScarf;
-  const skipScarf = !scarfCol || look.gender === 'f' || meta.cloth === 'suit' || meta.cloth === 'blazer' || meta.cloth === 'hoodie' || look.id === 'jigo' || look.id === 'kirtiseth' || look.id === 'champakmasi' || look.id === 'auntie_a';
+  const skipScarf = dressed || !scarfCol || look.gender === 'f' || meta.cloth === 'suit' || meta.cloth === 'blazer' || meta.cloth === 'hoodie' || look.id === 'jigo' || look.id === 'kirtiseth' || look.id === 'champakmasi' || look.id === 'auntie_a';
   if (neck && !skipScarf) {
     const g = buildAccessoryGroup(neck, restWorldQ.get('Bip01_Neck'));
     const m = new THREE.Mesh(getScarfGeo(), knitMat(scarfCol, 0.95));
@@ -511,7 +514,11 @@ export class RealisticAvatar {
     });
 
     // Attach smooth winter accessories
-    this.acc = attachAccessories(this.bones, this.restWorldQ, look, meta);
+    const style = wardrobe(look, meta, seed);
+    this.worn = !LITE || style.hero ? dress([...this.lod0, ...this.lod1], (m) => this.lod1.includes(m), meta, style, LITE) : [];
+    for (const w of this.worn) (this.lod1.includes(w.mesh) ? this.lod1 : this.lod0).push(w.coat);
+    this.acc = attachAccessories(this.bones, this.restWorldQ, look, meta, this.worn.length);
+    this.wintry = null;
 
     // Record jaw rest quaternion for procedural lip motion
     const jaw = this.bones.get('Bip01_MJaw');
@@ -554,6 +561,37 @@ export class RealisticAvatar {
     mixer.update(0.001);
     this.root.updateMatrixWorld(true);
     this.applyLod(0);
+    this.season();
+  }
+
+  // winter clothes come off with the snow, and indoors (the inside of every building is far out at 9000, 9000)
+  season(group) {
+    const on = (now.snowy || now.id === 'winter') && !(group && group.position.x > 8000 && group.position.z > 8000);
+    if (on === this.wintry) return; this.wintry = on;
+    for (const w of this.worn) w.mesh.geometry = on ? w.trim : w.bare;
+    this.applyLod(this.lodLevel);
+  }
+
+  // standing about: the weight settles on one leg, then the other, and the arms hang easy
+  relax(dt, parentGroup, idle) {
+    this.ease = (this.ease || 0) + ((idle ? 1 : 0) - (this.ease || 0)) * (1 - exp(-dt * 3)); const w = this.ease; if (w < .02) return;
+    const B = this.bones, R = this.root, bip = B.get('Bip01'), lf = B.get('Bip01_L_Foot'), rf = B.get('Bip01_R_Foot'); if (!bip || !lf || !rf) return;
+    const s = clamp(sin(this.t * .38 + (this.fidT0 ||= 1 + this.phase * 6)) * 2.2, -1, 1), breath = sin(this.t * 1.7);
+    applyCharEuler(B.get('Bip01_L_UpperArm'), R, .02 * w, 0, -.085 * w + breath * .006); applyCharEuler(B.get('Bip01_R_UpperArm'), R, -.02 * w, 0, .085 * w - breath * .006);
+    applyCharEuler(B.get('Bip01_L_Forearm'), R, -(.14 + .06 * s) * w, 0, 0); applyCharEuler(B.get('Bip01_R_Forearm'), R, -(.14 - .06 * s) * w, 0, 0);
+    if (this.lodLevel > 0) return;
+    R.updateWorldMatrix(true, true);
+    const V = this._rx ||= [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()), Q = this._rq ||= [0, 1, 2].map(() => new THREE.Quaternion());
+    lf.getWorldPosition(V[0]); rf.getWorldPosition(V[1]); lf.getWorldQuaternion(Q[0]); rf.getWorldQuaternion(Q[1]); R.getWorldQuaternion(Q[2]);
+    this.hip = (this.hip || new THREE.Vector3()).copy(bip.position); this.shifted = true;
+    bip.getWorldPosition(V[2]); V[2].add(V[3].set(s * .05 * this.scale, -.02 * this.scale * (.4 + abs(s)), 0).multiplyScalar(w).applyQuaternion(Q[2])); bip.parent.worldToLocal(V[2]); bip.position.copy(V[2]);
+    applyCharEuler(B.get('Bip01_Pelvis'), R, 0, s * .05 * w, s * .055 * w);
+    applyCharEuler(B.get('Bip01_Spine1'), R, .012 * breath * w, -s * .04 * w, -s * .06 * w);
+    applyCharEuler(B.get('Bip01_Head'), R, .02 * w, sin(this.t * .23) * .12 * w, s * .02 * w);
+    for (const [side, i, k] of [['L', 0, 1], ['R', 1, -1]]) { // the resting leg's foot steps out a little, its knee soft
+      const ease = max(0, -s * k) * w; V[4].set(k * .035 * ease, 0, .07 * ease).multiplyScalar(this.scale).applyQuaternion(Q[2]).add(V[i]); V[5].set(k * .12, 0, 1).applyQuaternion(Q[2]); this.ik(side, V[4], V[5], 1);
+      const f = i ? rf : lf; f.parent.getWorldQuaternion(IQ[4]).invert(); f.quaternion.copy(IQ[4].multiply(Q[i]));
+    }
   }
 
   action(k) {
@@ -593,8 +631,8 @@ export class RealisticAvatar {
     this.lodLevel = level;
     const useLow = level >= 1 && this.lod1.length > 0;
     const cast = level < 2;
-    for (const m of this.lod0) { m.visible = !useLow; m.castShadow = cast; }
-    for (const m of this.lod1) { m.visible = useLow; m.castShadow = cast; }
+    for (const m of this.lod0) { m.visible = !useLow && (this.wintry !== false || !m.name.startsWith('winter')); m.castShadow = cast; }
+    for (const m of this.lod1) { m.visible = useLow && (this.wintry !== false || !m.name.startsWith('winter')); m.castShadow = cast; }
   }
 
   updateHeadY(parentGroup) {
@@ -610,6 +648,7 @@ export class RealisticAvatar {
     this.t += dt;
     this.accDt += dt;
     this.frameCount++;
+    this.season(parentGroup);
 
     if (state !== this.state) {
       this.state = state;
@@ -653,6 +692,7 @@ export class RealisticAvatar {
     // otherwise they pile up and arms and heads slowly wind round.
     this.release(); const HB = this.held ||= [...this.bones.values()].filter((b) => !/Finger|Eye|Mouth|lip|Cheek|Jaw|Nub/i.test(b.name)).map((b) => ({ b, q: b.quaternion.clone() }));
     if (this.posed) for (const h of HB) h.b.quaternion.copy(h.q);
+    if (this.shifted) { this.bones.get('Bip01').position.copy(this.hip); this.shifted = false; } // the mixer leaves a still bone alone
     this.mixer.update(stepDt);
     for (const h of HB) h.q.copy(h.b.quaternion); this.posed = true;
 
@@ -774,6 +814,7 @@ export class RealisticAvatar {
       root.position.y += abs(sin(PI * beat)) * 0.035;
     }
 
+    if (this.lodLevel < 2 && parentGroup) this.relax(stepDt, parentGroup, state === 'idle' && speed < .12 && !this.fid);
     if ((state === 'eat' || state === 'drinkchai') && this.reach && this.lodLevel < 2) this.feed(this.reach);
     // Toggle chai cup prop
     this.holdFood(state === 'eat' || state === 'drinkchai' ? prop : null, prog);

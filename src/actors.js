@@ -3,6 +3,7 @@ import { LEAN } from './lean.js'; import { LITE } from './power.js';
 import * as THREE from 'three';
 import { VEHICLES, createVehicle } from './vehicles.js';
 import { createCharacter, randomPedLook } from './characters.js';
+import { SZ } from './season.js';
 import { sampleEdge, hash, pip, TILE } from './world.js';
 import { knock, tumble } from './ragdoll.js';
 export const rnd = (a = 1, b = 0) => b + Math.random() * (a - b), pick = a => a[Math.floor(Math.random() * a.length)], clamp = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -446,6 +447,12 @@ export class Peds {
       return p; }
   }
   make(path, x, z, yaw, want) { const G = this.G, seed = Math.floor(rnd(1e6)), c = G.takeChar(null, seed, want), old = (c.look?.age || 30) > 58; const p = { c, path, d: .5, x, z, yaw, sp: old ? rnd(1.05, .75) : rnd(1.55, 1.1), off: rnd(.35, -.35), st: 'walk', t: 0, y: 0, vy: 0, vx: 0, vz: 0, seed, idle: rnd(60, 12), phone: Math.random() < .14, eye: new THREE.Vector3() }; G.scene.add(c.group); this.list.push(p); return p; }
+  // warm breath hangs in front of a face for a moment on a cold day; it borrows the shared puffs, so it costs nothing extra
+  breathe(o, c, x, y, z, yaw, vx, vz, dt) {
+    if (SZ.sno.value < .5 || x > 8000 && z > 8000 || (o.br = (o.br ?? rnd(3)) - dt) > 0) return; o.br = rnd(3.8, 2.8);
+    const h = y + (c._avatar?.headY || 1.62) - .2, s = Math.sin(yaw), k = Math.cos(yaw);
+    for (let i = 0; i < 3; i++) this.G.fx.emit(x + s * (.17 + i * .03), h - i * .006, z + k * (.17 + i * .03), vx + s * rnd(.3, .14) + rnd(.04, -.04), rnd(.1, .03), vz + k * rnd(.3, .14) + rnd(.04, -.04), rnd(.09, .06), rnd(1.3, .8), .16);
+  }
   // vx, vz: how the vehicle was moving when it hit
   hurt(p, vx, vz, hard, car) { if (p.st === 'fall') return; p.st = 'fall'; p.cross = false; knock(p, vx, vz, car); if (hard) p.rag.lie += 1.5; this.G.sfx('punch', p); }
   remove(i) { const p = this.list[i]; this.list.splice(i, 1); p.gone = 1; this.G.scene.remove(p.c.group); this.G.giveChar(p.c); }
@@ -461,7 +468,7 @@ export class Peds {
     let nx = p.x - HIT.x, nz = p.z - HIT.z, l = Math.hypot(nx, nz); if (l < .2) { nx = -HIT.dz; nz = HIT.dx; l = Math.hypot(nx, nz) || 1; } p.wd = (p.wd || 0) + .25; p.out = true; p.kx = HIT.x + nx / l * (HIT.w / 2 + 1.2); p.kz = HIT.z + nz / l * (HIT.w / 2 + 1.2); p.path = null; p.lead = null; p.xc = null;
   }
   update(dt) {
-    const G = this.G, F = G.focus, P = G.player; this.t -= dt; if (this.t < 0) { this.t = .35; if (Math.hypot(F.x - (this._cx ?? 1e9), F.z - (this._cz ?? 1e9)) > 20) { this._cx = F.x; this._cz = F.z; this._cap = this.localCap(F.x, F.z); } if (this.list.length < this._cap) this.spawn(45, 110); }
+    const G = this.G, F = G.focus, P = G.player; this.t -= dt; if (!P.car && !P.ride && G.me) this.breathe(P, G.me, P.x, P.y, P.z, P.yaw, P.vx || 0, P.vz || 0, dt); if (this.t < 0) { this.t = .35; if (Math.hypot(F.x - (this._cx ?? 1e9), F.z - (this._cz ?? 1e9)) > 20) { this._cx = F.x; this._cz = F.z; this._cap = this.localCap(F.x, F.z); } if (this.list.length < this._cap) this.spawn(45, 110); }
     for (let i = this.list.length - 1; i >= 0; i--) { const p = this.list[i], d = Math.hypot(p.x - F.x, p.z - F.z); p.near = d < 60; p.dist = d; if (d > 140 || p.wd > 2 && d > 80) { this.remove(i); continue; }
       p.t -= dt; let st = 'idle', sp = 0, rag = null, look = d < 5 ? G.headPos : undefined; if (p.st === 'fall') { rag = p.rag && tumble(p, dt, G.walls, G.surface(p.x, p.z).grip); if (p.rag?.thud) { p.rag.thud = 0; if (d < 40) G.sfx('step_snow', p); for (let k = 0; k < 5; k++) G.fx.emit(p.x + rnd(.6, -.6), .06, p.z + rnd(.6, -.6), rnd(.7, -.7), rnd(.6, .1), rnd(.7, -.7), .4, .8, .2, G.fx.dirt, 1.4); } st = rag ? 'tumble' : 'idle'; look = undefined; if (!rag) { p.st = 'flee'; p.t = rnd(6, 3); p.vx = p.vz = 0; p.path = null; p.kT = 0; } }
       else {
@@ -495,6 +502,7 @@ export class Peds {
               if (run) { wx = ax; wz = az; pace = 3.9; } else { wx += ax; wz += az; const q = Math.hypot(wx, wz) || 1; wx /= q; wz /= q; } const k = 1 - Math.exp(-dt * (run ? 9 : 4.5)); p.vx += (wx * pace - p.vx) * k; p.vz += (wz * pace - p.vz) * k; const bx = p.x, bz = p.z; p.x += p.vx * dt; p.z += p.vz * dt; G.walls.push(p, .3); G.hitPost(p, .28); sp = dt > 0 ? Math.min(pace + .6, Math.hypot(p.x - bx, p.z - bz) / dt) : 0; p.v = sp; if (pace > .5 && !p.cross && !p.out) { if (p.stkT === undefined) { p.stkT = 0; p.ax = p.x; p.az = p.z; } if ((p.stkT += dt) > 2.4) { if (Math.hypot(p.x - p.ax, p.z - p.az) < .45) { p.path = null; p.lead = null; p.hold = 0; } p.stkT = 0; p.ax = p.x; p.az = p.z; } } else p.stkT = undefined; if (sp > .25) { const dy = angd(p.yaw, Math.atan2(p.vx, p.vz)); p.yaw += clamp(dy * (1 - Math.exp(-dt * 6)), -(run ? 9 : 3.4) * dt, (run ? 9 : 3.4) * dt); } st = sp > 2.6 ? 'run' : sp > .12 ? 'walk' : 'idle'; } } } }
       // phone users keep their eyes on the screen
       if (p.phone && p.st !== 'fall' && p.st !== 'talk' && !p.cross && d < 45) look = p.eye.set(p.x + Math.sin(p.yaw) * .45, .85, p.z + Math.cos(p.yaw) * .45);
+      if (d < 30 && p.st !== 'fall') this.breathe(p, p.c, p.x, p.y, p.z, p.yaw, p.vx, p.vz, dt);
       const g = p.c.group; g.visible = d < 120; g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw; p.skip = (p.skip || 0) + dt; if (d < 45 || (p.f = !p.f)) { p.c.update(p.skip, { speed: sp, state: st, talking: p.st === 'talk' && G.talk?.who === 'npc', look, rag }); p.skip = 0; } else if (p.c._avatar) { p.c._avatar.root.userData.skipBones = 1; }
       if (d < 7 && st === 'walk' && !P.car && !p.said && Math.random() < dt * .045) { p.said = 1; setTimeout(() => p.said = 0, 40000 + Math.random() * 60000); G.bark(p, G.lines.pick('street', { f: p.c?.look?.gender === 'f' })); }
     }
