@@ -35,3 +35,6 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - 01:52 merged street life (toy umbrellas gone, props, new shots ride + strip). Weak: garland rings, plain mailbox. Walk-through collision unchecked.
 - For the morning: a real supermarket name is on a sign in `strip` (was there before tonight): owner decides before publishing.
 - 01:55 people-3 not merged: square shoulders, broken boots, teal/orange reads cartoon.
+- Speed test (from the repo): vite build to a folder, then sh <orchestrator scratchpad>/speed/run.sh <folder>; old = 9c4e658 build
+- 02:03 user shared 10 repos (x.com/mikenevermiss/status/2136052445700632610). Used: world-taste, blender-skills, open-3d-skills guides (MIT). Skipped: Hunyuan3D (needs 29 GB, own licence), modly (same kind, too heavy tonight), sculta (GPL, not needed), img2threejs / image-to-sculpt / bob (Blender kit already does it).
+- 02:02 speed, first pair: old worst 28-33 ms, combined worst 74-96 ms with 1-5 shaders compiled while driving. FIX before more rendering merges.
