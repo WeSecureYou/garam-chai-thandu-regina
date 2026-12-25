@@ -311,7 +311,7 @@ class Game {
     if (!q.bloom) return;
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
     const c = this.comp = new EffectComposer(r, rt);
-    this.occ = new Occlusion(this.scene, this.cam, q.samples, q.samples > 2 ? 10 : 8);
+    this.occ = new Occlusion(this.scene, this.cam, q.samples, q.samples > 2 ? 10 : 8); this.occ.onScene = on => this.city.ground.front(on);
     c.addPass(this.occ);
     const depth = this.occ.capture.depthTexture;
     this.cinematic = new CinematicPass(this.cam, depth, { ssrSteps: q.ssrSteps, raySteps: q.raySteps });

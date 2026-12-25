@@ -37,7 +37,8 @@ export class Occlusion extends RenderPass {
     super(scene, cam);
     this.needsSwap = true;
     this.capture = new THREE.WebGLRenderTarget(4, 4, {
-      type: THREE.HalfFloatType, samples, depthTexture: new THREE.DepthTexture(4, 4),
+      type: THREE.HalfFloatType, samples, stencilBuffer: true, resolveStencilBuffer: false, // the ground is shaded once per pixel with it
+      depthTexture: Object.assign(new THREE.DepthTexture(4, 4, THREE.UnsignedInt248Type), { format: THREE.DepthStencilFormat }),
     });
     this.cam = cam;
     this.sunView = new THREE.Vector3(0, 1, 0);
@@ -214,7 +215,7 @@ export class Occlusion extends RenderPass {
 
   render(r, out) {
     const inp = this.capture;
-    super.render(r, out, inp);
+    this.onScene?.(true); super.render(r, out, inp); this.onScene?.(false);
     const c = this.cam, d = inp.depthTexture, th = Math.tan(c.fov * Math.PI / 360);
     for (const m of [this.ao, this.bl]) {
       const u = m.uniforms;
