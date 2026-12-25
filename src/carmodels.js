@@ -13,7 +13,7 @@ const DIR = 'models/cars/', RICH = !LEAN;
 export const REAL = {
   sedan: { f: ['sedan', 'sedan', 'oldsedan'] }, hatch: { f: ['hatch'], head: [.66, .62] }, suv: { f: ['suv'] }, police: { f: ['suv'], police: 1 }, pickup: { f: ['pickup'], head: [.8, 1.16] },
   truck: { f: ['truck'], head: [.88, .55], tail: [.98, .38] }, m3: { f: ['m5'] }, m5: { f: ['f90'], def: 0x1e382a }, rs6: { f: ['rs6'] }, gt63: { f: ['gt634'] }, m3c: { f: ['m3c'] }, m4c: { f: ['m4c'] }, x5m: { f: ['x5m'] }, g63: { f: ['g63'] },
-  p911: { f: ['p911'], head: [.68, .815], tail: [.6, .78] }, huracan: { f: ['huracan'] }, f1: { f: ['f1'], def: 0x0b1836 },
+  p911: { f: ['p911'], head: [.68, .815], tail: [.6, .78] }, huracan: { f: ['huracan'] }, c7: { f: ['c7'] }, urus: { f: ['urus'] }, gtr: { f: ['gtr'] }, r8: { f: ['r8'] }, ghost: { f: ['ghost'] }, m2c: { f: ['m2c'] }, f1: { f: ['f1'], def: 0x0b1836 },
 };
 // cabin measurements taken from each shape: driver's eye [x,y,z], windscreen base and top [y,z], half widths at the doors and the roof
 export const CABS = {
@@ -26,12 +26,17 @@ export const CABS = {
   rs6: { eye: [.38, 1.21, -.14], cowl: [1.01, 1.1], top: [1.42, .2], hw: .8, rw: .65 }, f90: { eye: [.37, 1.18, -.08], cowl: [.94, 1.06], top: [1.38, .29], hw: .81, rw: .62 },
   m3c: { eye: [.37, 1.15, -.1], cowl: [.93, 1.06], top: [1.35, .32], hw: .79, rw: .62 }, m4c: { eye: [.37, 1.13, -.1], cowl: [.97, .98], top: [1.33, .32], hw: .78, rw: .63 },
   x5m: { eye: [.4, 1.45, -.06], cowl: [1.12, 1.14], top: [1.64, .28], hw: .87, rw: .68 }, gt634: { eye: [.37, 1.18, -.16], cowl: [1.0, 1.07], top: [1.4, .22], hw: .81, rw: .64 },
+  c7: { eye: [.36, .97, -.22], cowl: [.82, .75], top: [1.13, .1], hw: .78, rw: .63 }, urus: { eye: [.4, 1.4, -.02], cowl: [1.17, 1.2], top: [1.59, .36], hw: .87, rw: .68 },
+  gtr: { eye: [.41, 1.15, -.17], cowl: [.95, .99], top: [1.34, .19], hw: .87, rw: .63 }, r8: { eye: [.41, .95, .15], cowl: [.85, 1.13], top: [1.14, .51], hw: .88, rw: .6 },
+  ghost: { eye: [.41, 1.27, .06], cowl: [1.11, 1.04], top: [1.46, .42], hw: .96, rw: .67 },
+  m2c: { eye: [.37, 1.12, -.1], cowl: [.92, .92], top: [1.31, .29], hw: .77, rw: .63 },
   f1: { eye: [0, .88, .04], cowl: [.62, .42], top: [.92, -.3], hw: .3, rw: .24 },
 };
 // glare in front of the lamps: head x, y, z, width, tail x, y, z, width
-const LAMPS = { f90: [.64, .7, 2.29, .32, .62, .88, -2.37, .28], m3c: [.62, .64, 2.22, .32, .55, .87, -2.3, .3], m4c: [.62, .67, 2.2, .3, .58, .89, -2.29, .3], x5m: [.66, .78, 2.36, .32, .62, 1.04, -2.37, .34], gt634: [.68, .68, 2.38, .32, .56, .88, -2.48, .34] };
+const LAMPS = { f90: [.64, .7, 2.29, .32, .62, .88, -2.37, .28], m3c: [.62, .64, 2.22, .32, .55, .87, -2.3, .3], m4c: [.62, .67, 2.2, .3, .58, .89, -2.29, .3], x5m: [.66, .78, 2.36, .32, .62, 1.04, -2.37, .34], gt634: [.68, .68, 2.38, .32, .56, .88, -2.48, .34],
+  m2c: [.651, .655, 2.04, .3, .616, .829, -2.065, .28], c7: [.683, .688, 2, .3, .606, .662, -2.2, .28], urus: [.718, .903, 2.34, .32, .643, 1.08, -2.4, .34], gtr: [.707, .737, 1.99, .3, .607, .913, -2.25, .26], r8: [.651, .569, 2.01, .3, .614, .745, -2.1, .28], ghost: [.731, .711, 2.58, .32, .71, .857, -2.65, .26] };
 const loader = leanLoad(new GLTFLoader()).setMeshoptDecoder(MeshoptDecoder), got = new Map(), v3 = new THREE.Vector3();
-const file = f => loader.loadAsync(DIR + f + '?v=10'); // raise when a model file changes
+const file = f => loader.loadAsync(DIR + f + '?v=11'); // raise when a model file changes
 
 // ---- shared materials
 const Paint = RICH ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial, paints = new Map();
@@ -59,7 +64,7 @@ if (gl_FrontFacing && abs(vNo.x) > .45) { vec2 q = vec2((vP.x > 0. ? -vP.z : vP.
 }
 
 // ---- seats, dash, wheel and floor for each shape, sized from its cabin measurements and its own windows
-const TWO = new Set(['huracan', 'p911']);
+const TWO = new Set(['huracan', 'p911', 'c7', 'gtr', 'r8']);
 function inside(name, body, mid) {
   const C = CABS[name]; if (!C) return null; const [ex, ey, ez] = C.eye, [cy, cz] = C.cowl, belt = cy - .04, W = C.hw - .07, out = [], c = new THREE.Color();
   let zr = 9; for (const p of body) if (p.k === 'glass') { const P = p.g.attributes.position; for (let i = 0; i < P.count; i++) if (P.getY(i) > belt + .06 && Math.abs(P.getX(i)) < W && P.getZ(i) < zr) zr = P.getZ(i); }

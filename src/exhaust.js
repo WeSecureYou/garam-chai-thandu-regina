@@ -4,7 +4,7 @@ import { LOOPS, POPS } from './exhaustdata.js';
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, bufs = {};
 export const SOUNDS = Object.keys(LOOPS);
 export async function loadExhaust(ctx, id) { if (!LOOPS[id]) return null; return bufs[id] ||= fetch(`engine/${id}.mp3`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => ctx.decodeAudioData(b)).catch(() => { delete bufs[id]; return null; }); }
-const SPORT = new Set(['m5', 'gt63', 'g63', 'rs6', 'p911', 'huracan', 'm3c', 'm4c']);
+const SPORT = new Set(['m5', 'gt63', 'g63', 'rs6', 'p911', 'huracan', 'm3c', 'm4c', 'm2c', 'c7', 'gtr', 'r8', 'urus']);
 let popBuf = null, popWait = 0, hiss = null, abBuf = null, abWait = 0;
 const noise = ctx => { if (hiss) return hiss; const b = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return hiss = b; };
 const satCurves = new Map();
@@ -237,7 +237,7 @@ export class Exhaust {
   }
 }
 // An automatic gearbox: which gear, neutral mode, rev limiter bounce, and short cut in power on each change.
-const GEARS = { f1: 8, m5: 8, m3c: 7, m4c: 8, x5m: 8, gt63: 9, g63: 9, rs6: 8, p911: 8, huracan: 7, m3: 6, accord: 6, explorer: 10, f150: 10 };
+const GEARS = { c7: 7, gtr: 6, r8: 7, urus: 8, ghost: 8, f1: 8, m5: 8, m3c: 7, m2c: 7, m4c: 8, x5m: 8, gt63: 9, g63: 9, rs6: 8, p911: 8, huracan: 7, m3: 6, accord: 6, explorer: 10, f150: 10 };
 export class Gearbox {
   constructor(c) {
     const n = this.n = GEARS[c.id] || (c.spec.twoWheeler || c.id === 'rickshaw' || c.id === 'chakdo' ? 4 : 5), a = n > 6 ? .17 : .24;

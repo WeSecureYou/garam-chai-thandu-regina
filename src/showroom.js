@@ -10,10 +10,11 @@ import { sampleEdge } from './world.js';
 import { esc } from './hud.js';
 
 const EXCLUDE = new Set(['f1', 'police', 'rickshaw', 'plow', 'citybus']);
-const ORDER_DESK = ['huracan', 'p911', 'm5', 'x5m', 'm3c', 'm4c', 'm3', 'sedan', 'hatch', 'suv', 'pickup', 'gt63', 'rs6', 'g63', 'bike', 'scooter', 'tempo', 'chakdo', 'truck', 'bus'];
-const ORDER_MOB = ['huracan', 'sedan', 'suv', 'p911', 'm5', 'x5m', 'm3c', 'm4c', 'm3', 'hatch', 'pickup', 'gt63', 'rs6', 'bike', 'g63', 'scooter', 'tempo', 'chakdo', 'truck', 'bus'];
+const ORDER_DESK = ['huracan', 'p911', 'r8', 'gtr', 'c7', 'urus', 'ghost', 'm5', 'x5m', 'm3c', 'm4c', 'm2c', 'm3', 'sedan', 'hatch', 'suv', 'pickup', 'gt63', 'rs6', 'g63', 'bike', 'scooter', 'tempo', 'chakdo', 'truck', 'bus'];
+const ORDER_MOB = ['huracan', 'gtr', 'c7', 'r8', 'urus', 'ghost', 'sedan', 'suv', 'p911', 'm5', 'x5m', 'm3c', 'm4c', 'm2c', 'm3', 'hatch', 'pickup', 'gt63', 'rs6', 'bike', 'g63', 'scooter', 'tempo', 'chakdo', 'truck', 'bus'];
 const DEF_COL = {
-  huracan: '#e5580e', p911: '#f0c312', m5: '#0f5a34', gt63: '#5b6066', m3c: '#14366e', m4c: '#1f6fb8', x5m: '#18325e', rs6: '#a31219', g63: '#0b0c0e',
+  c7: '#a31219', gtr: '#5b6066', r8: '#e9ecee', urus: '#f0c312', ghost: '#0b0c0e',
+  huracan: '#e5580e', p911: '#f0c312', m5: '#0f5a34', gt63: '#5b6066', m3c: '#14366e', m4c: '#1f6fb8', m2c: '#e9ecee', x5m: '#18325e', rs6: '#a31219', g63: '#0b0c0e',
   sedan: '#e9ecee', hatch: '#0a72c9', suv: '#0f5a34', bike: '#a31219', scooter: '#6ab01e', tempo: '#f0c312',
   chakdo: '#1b3f7a', truck: '#e5580e', bus: '#a31219',
 };

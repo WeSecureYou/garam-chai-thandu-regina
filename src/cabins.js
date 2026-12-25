@@ -9,6 +9,7 @@ import { LEAN, leanModel, leanLoad } from './lean.js';
 const CABIN = {
   sedan: ['acc20', 'honda'], oldsedan: ['e34', 'classic'], hatch: ['nano', 'small'], suv: ['f150', 'ford'], police: ['f150', 'ford'], pickup: ['f150', 'ford'],
   m3: ['f80', 'bmw'], m3c: ['f80', 'bmw'], m4c: ['m4c', 'bmw'], x5m: ['m4c', 'bmw'], m5: ['m5cs', 'bmwm'], rs6: ['a7b', 'audi'], gt63: ['gt63', 'amg'], g63: ['gt63', 'amg'], p911: ['taycan', 'porsche'], huracan: ['avent', 'lambo', , .1], gtr: ['gtr', 'nissan'], c7: ['c7', 'chevy'], ghost: ['ghost', 'rolls'],
+  urus: ['avent', 'lambo'], r8: ['a7b', 'audi'], m2c: ['m4c', 'bmw'],
 };
 export const AMBIENT_PRESETS = [
   ['#2bd4ff', '#823bff', 'Ice Blue / M Violet'], ['#ff2838', '#e8eef5', 'Red / White'],
@@ -17,7 +18,7 @@ export const AMBIENT_PRESETS = [
   ['#ffd9a0', '#ffb86a', 'Warm White'], ['#ff2f92', '#8a4bff', 'Magenta / Purple'],
   ['#ff1418', '#ff5a14', 'Red / Orange'], ['#dfeaff', '#9fc4ff', 'Polar White'],
 ];
-const AMB_DEFAULT = { gt63: 1, g63: 1, m3: 0, m3c: 0, m4c: 0, x5m: 0, m5: 0, rs6: 4, p911: 2, huracan: 2, ghost: 6 };
+const AMB_DEFAULT = { gt63: 1, g63: 1, m3: 0, m3c: 0, m4c: 0, x5m: 0, m5: 0, rs6: 4, p911: 2, huracan: 2, ghost: 6, c7: 8, gtr: 1, urus: 2, r8: 4, m2c: 0 };
 export const defaultAmbientOf = id => AMB_DEFAULT[id] ?? 0;
 export const cabinOf = car => CABIN[car.v.real?.name === 'oldsedan' ? 'oldsedan' : car.id] || null;
 
@@ -26,7 +27,7 @@ const loader = leanLoad(new GLTFLoader()).setMeshoptDecoder(MeshoptDecoder), got
 export function cabin(name) {
   let e = got.get(name); if (e) return e;
   e = { t: null, bad: 0 }; got.set(name, e);
-  e.p = loader.loadAsync(`models/cabins/${name}${LEAN ? '_m' : ''}.glb?v=9`).then(({ scene }) => { scene.updateMatrixWorld(true); leanModel(scene); return e.t = scene; }, () => { e.bad = 1; got.delete(name); return null; });
+  e.p = loader.loadAsync(`models/cabins/${name}${LEAN ? '_m' : ''}.glb?v=10`).then(({ scene }) => { scene.updateMatrixWorld(true); leanModel(scene); return e.t = scene; }, () => { e.bad = 1; got.delete(name); return null; });
   return e;
 }
 

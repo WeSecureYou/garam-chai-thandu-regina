@@ -7,8 +7,8 @@ import { X } from './lifeui.js';
 import { money } from './life.js';
 import './setup.css';
 
-const GEARS = { f1: 8, m5: 8, m3c: 7, m4c: 8, x5m: 8, gt63: 9, g63: 9, rs6: 8, p911: 8, huracan: 7, m3: 6 };
-const REDLINE = { m5: 7200, m3: 7600, m3c: 7600, m4c: 7500, x5m: 7200, gt63: 7000, g63: 7000, rs6: 6800, p911: 7500, huracan: 8500, f1: 12000, sedan: 6800, hatch: 6200, suv: 6500, pickup: 6000, bike: 6500, scooter: 8500, rickshaw: 5500, chakdo: 4000, tempo: 4500, truck: 2600, bus: 2600, citybus: 2600, plow: 2600 };
+const GEARS = { c7: 7, gtr: 6, r8: 7, urus: 8, ghost: 8, f1: 8, m5: 8, m3c: 7, m2c: 7, m4c: 8, x5m: 8, gt63: 9, g63: 9, rs6: 8, p911: 8, huracan: 7, m3: 6 };
+const REDLINE = { c7: 6600, gtr: 7000, r8: 8500, urus: 6800, ghost: 6500, m5: 7200, m3: 7600, m3c: 7600, m4c: 7500, m2c: 7600, x5m: 7200, gt63: 7000, g63: 7000, rs6: 6800, p911: 7500, huracan: 8500, f1: 12000, sedan: 6800, hatch: 6200, suv: 6500, pickup: 6000, bike: 6500, scooter: 8500, rickshaw: 5500, chakdo: 4000, tempo: 4500, truck: 2600, bus: 2600, citybus: 2600, plow: 2600 };
 const NA = new Set(['huracan', 'f1', 'm3', 'bike', 'scooter']);
 // share of peak power against rpm / stock redline
 const PT = [[0, 0], [.15, .14], [.32, .45], [.5, .7], [.68, .93], [.85, 1], [.93, 1], [1, .96], [1.1, .86], [1.3, .6]];
