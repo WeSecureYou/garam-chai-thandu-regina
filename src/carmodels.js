@@ -123,7 +123,7 @@ const lowSet = scene => { scene.updateMatrixWorld(true); const o = {}; scene.tra
 async function build(name, mid) {
   const { scene } = await file(name + (mid ? '_m' : '') + '.glb'); leanModel(scene); scene.updateMatrixWorld(true); const t = { body: [], wheels: [], n: 0, at: 0, tex: new Set() }, hubs = new Map();
   scene.traverse(o => {
-    if (!o.isMesh) return; let w = o; while (w && !/^(body|wheel_)/.test(w.name)) w = w.parent; const nm = w?.name.match(/^wheel_([a-z]+)/)?.[1], k = o.material.name; let hub = null;
+    if (!o.isMesh) return; let w = null; for (let q = o; q; q = q.parent) if (/^(body|wheel_)/.test(q.name)) w = q; /* the outermost name: two wheels may share one shape, and the shape carries the first one's name */ const nm = w?.name.match(/^wheel_([a-z]+)/)?.[1], k = o.material.name; let hub = null;
     if (nm && !(hub = hubs.get(nm))) hubs.set(nm, hub = { nm, parts: [] });
     const g = bake(o), tex = k.startsWith('tex'); if (tex) for (const q of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) o.material[q] && t.tex.add(o.material[q]);
     if (tex && LEAN) { o.material.normalMap = null; } (nm ? hub.parts : t.body).push({ g, k: tex ? 'tex' : k, m: tex ? o.material : null });
@@ -170,6 +170,24 @@ const glareMat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite:
 #include <colorspace_fragment>
 }` });
 
+// What the outside of a body looks like straight from the front or back: depth and part at any point near the lamps.
+function faceOf(t, front, y, h) { // only the band at lamp height is looked at
+  const key = front ? 'fF' : 'fR'; if (t[key]) return t[key]; const C = .05, cells = new Map(), s = front ? 1 : -1;
+  for (const p of t.body) { const P = p.g.attributes.position, I = p.g.index, n = I ? I.count : P.count; for (let i = 0; i < n; i += 3) {
+    const a = I ? I.getX(i) : i, b = I ? I.getX(i + 1) : i + 1, c = I ? I.getX(i + 2) : i + 2, az = P.getZ(a) * s, bz = P.getZ(b) * s, cz = P.getZ(c) * s; if (Math.max(az, bz, cz) < .9) continue; const ya = P.getY(a), yb = P.getY(b), yc = P.getY(c); if (Math.max(ya, yb, yc) < y - h || Math.min(ya, yb, yc) > y + h) continue;
+    const q = [P.getX(a), P.getY(a), az, P.getX(b), P.getY(b), bz, P.getX(c), P.getY(c), cz, p.k], x0 = Math.floor(Math.min(q[0], q[3], q[6]) / C), x1 = Math.floor(Math.max(q[0], q[3], q[6]) / C), y0 = Math.floor(Math.min(q[1], q[4], q[7]) / C), y1 = Math.floor(Math.max(q[1], q[4], q[7]) / C);
+    if (Math.abs((q[3] - q[0]) * (q[7] - q[1]) - (q[6] - q[0]) * (q[4] - q[1])) < 1e-9) continue;
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = x * 1000 + y; let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(q); } } }
+  return t[key] = (x, y) => { let best = null; for (const q of cells.get(Math.floor(x / C) * 1000 + Math.floor(y / C)) || []) {
+    const [ax, ay, az, bx, by, bz, cx, cy, cz, k] = q, d = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay), u = ((x - ax) * (cy - ay) - (cx - ax) * (y - ay)) / d, v = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / d; if (u < -.001 || v < -.001 || u + v > 1.002) continue;
+    const z = az + (bz - az) * u + (cz - az) * v; if (!best || z > best.z) best = { z, k }; } return best && { z: best.z * s, k: best.k }; };
+}
+// Lays a small lamp detail onto that surface. Pieces that would hang in the air or land on the paintwork are left out.
+function settle(g, face, front, z0, free) {
+  const P = g.attributes.position, n = P.count, Z = []; let on = 0, lo = 9, hi = -9; for (let i = 0; i < n; i++) { const h = face(P.getX(i), P.getY(i)); if (!h) return false; if (h.k !== 'paint' && h.k !== 'trim') on++; Z.push(h.z); lo = Math.min(lo, h.z); hi = Math.max(hi, h.z); }
+  if (!free && (on < n * .7 || hi - lo > .16)) return false; for (let i = 0; i < n; i++) P.setZ(i, Z[i] + (P.getZ(i) - z0) * (free ? 0 : 1) + (front ? .004 : -.004)); return true;
+}
+
 // The real body of one vehicle. show(level): 0 full, 1 mid, 2+ far. Returns null when this vehicle has none.
 export function realCar(id, { col, seed, host, onReady, deform }) {
   const R = REAL[id]; if (!R) return null; const name = R.f[seed % R.f.length], root = new THREE.Group(), police = !!R.police; root.name = 'real'; host.add(root);
@@ -192,10 +210,10 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
     const H0 = place(R.head ? null : s.hf, R.head, true, .32, .18), T0 = place(R.tail ? null : s.tf, R.tail, false, .3, .2);
     { const q = LAMPS[name], r = v => +v.toFixed(3); LAMP_AT.set(id, q ? { h: [q[0], q[1], q[2]], t: [q[4], q[5], q[6]] } : { h: [r(H0.cx), r(H0.cy), r(H0.z)], t: [r(T0.cx), r(T0.cy), r(T0.z)] }); }
     const tag = (g, ch, day) => { const n = g.attributes.position.count, a = new Float32Array(n).fill(ch), d = new Float32Array(n * 3); for (let i = 0; i < n; i++) d.set(day, i * 3); g.setAttribute('aCh', new THREE.BufferAttribute(a, 1)); g.setAttribute('aDay', new THREE.BufferAttribute(d, 3)); DP.push(g); };
-    const piece = (g, ch, day, x, y, z, rz = 0, ry = 0, rx = 0) => { if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); if (rz) g.rotateZ(rz); g.translate(x, y, z); tag(g, ch, day); };
-    const DAYP = [.16, .19, .22], DAYD = [.38, .42, .46], DAYI = [.3, .1, .015], DAYR = [.32, .33, .34], DAYB = [.2, .015, .012];
+    const piece = (g, ch, day, x, y, z, rz = 0, ry = 0, rx = 0) => { if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); if (rz) g.rotateZ(rz); g.translate(x, y, z); const f = z > 0; if (settle(g, f ? faceOf(t, 1, H0.cy, H0.h * .6 + .06) : faceOf(t, 0, T0.cy, T0.h * .6 + .06), f, z, ch === 5)) tag(g, ch, day); };
+    const DAYP = [.16, .19, .22], DAYD = [.38, .42, .46], DAYI = [.13, .045, .01], DAYR = [.32, .33, .34], DAYB = [.2, .015, .012];
     const disc = (r, ch, day, x, y, z, ry, rx) => piece(new THREE.CircleGeometry(r, 14), ch, day, x, y, z, 0, ry, rx);
-    const seg = (w, h, ch, day, x, y, z, rz, ry = 0) => piece(new THREE.PlaneGeometry(w, h), ch, day, x, y, z, rz, ry);
+    const seg = (w, h, ch, day, x, y, z, rz, ry = 0) => piece(new THREE.PlaneGeometry(w, h, Math.max(1, Math.round(w / .04)), 1), ch, day, x, y, z, rz, ry);
     const ring = (r, x, y, z) => { const g = new THREE.TorusGeometry(r, Math.max(.006, r * .22), 6, 20); g.scale(1, .82, 1); piece(g, 1, DAYD, x, y, z); };
     for (const sg of [-1, 1]) {
       const ind = sg > 0 ? 3 : 2, hz = H0.z + .012, tz = T0.z - .012, pr = Math.min(.042, Math.max(.015, H0.h * .3)), X = o => sg * (H0.cx + o);
