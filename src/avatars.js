@@ -9,7 +9,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { LEAN, leanModel, leanLoad } from './lean.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { dress, wardrobe } from './winter.js';
+import { dress, prepare, wardrobe } from './winter.js';
 
 const BASE = (import.meta.env?.BASE_URL ?? '/') + 'people/';
 const { PI, sin, cos, abs, min, max, atan2, sqrt, exp } = Math;
@@ -921,13 +921,23 @@ export class RealisticAvatar {
   }
 }
 
+// the newcomer's winter clothes, cut before the body is put together
+function ahead({ scene, meta }, look, seed) {
+  const style = wardrobe(look, meta, seed), meshes = [], low = new Set();
+  if (LITE && !style.hero) return null;
+  scene.traverse(o => { if (o.isSkinnedMesh) { meshes.push(o); if ((o.name || o.parent?.name || '').includes('lod1')) low.add(o); } });
+  return prepare([...meshes.filter(m => !low.has(m)), ...meshes.filter(m => low.has(m))], m => low.has(m), meta, style, LITE);
+}
+
 export function attachRealisticAvatar(character, seed = 1) {
   const look = character.look;
   const id = pickAvatarId(look, seed);
   character._avatarId = id;
   character._avatarDisposed = false;
   character._avatarReady = loadAvatar(id)
-    .then((loaded) => {
+    .then(async (loaded) => {
+      if (character._avatarDisposed) return null;
+      await ahead(loaded, look, seed);
       if (character._avatarDisposed) return null;
       const av = new RealisticAvatar(loaded, look, seed);
       // Sync current state & LOD level right away

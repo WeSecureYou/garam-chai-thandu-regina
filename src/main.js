@@ -23,6 +23,7 @@ import { Router, MapView } from './minimap.js';
 import { nearbyShopBlips } from './bigmap.js';
 import { createCharacter, randomPedLook, CAST } from './characters.js';
 import { warmPeople } from './avatars.js';
+import { clothes } from './winter.js';
 import { VEHICLES, createVehicle } from './vehicles.js';
 import { STALLS, createStall } from './stalls.js';
 import { createSetpiece } from './setpieces.js';
@@ -118,7 +119,7 @@ class Game {
     this.hl = new THREE.SpotLight('#ffe2b0', 0, 75, .5, .55, 1.3); this.hl.position.set(0, 1.1, 0); this.scene.add(this.hl, this.hl.target); this.pl = Array.from({ length: this.thin ? 2 : 5 }, () => { const l = new THREE.PointLight('#ffc069', 0, 17, 1.6); this.scene.add(l); return l; });
     await load(78, 'રિક્ષાનું એન્જિન ગરમ કરીએ છીએ', 'Plugging in the rickshaw'); let n = 0; while (this.city.update(this.player.x, this.player.z, 2) > 26 && n++ < 60) if (n % 6 === 0) await load(78 + n / 4, 'બસ, બે મિનિટ!', 'Just two minutes'); for (let i = 0; i < (LITE ? 4 : 16); i++) { this.traffic.spawnAI(20, 150, null, true); this.peds.spawn(12, 70); if (LITE) await tick(); } this.props.update(this.player.x, this.player.z, 0);
     await load(93, 'ટ્રકો શણગારીએ છીએ', 'Decorating the trucks'); if (!LITE) await this.prewarm(); this.demo = true; this.paused = true; this.demoA = 0; this.frame(1 / 60); await load(97, 'ચા તૈયાર છે!', 'Chai is ready'); this.r.compile(this.scene, this.cam); $('ui').hidden = false; $('ui').style.visibility = 'hidden'; !this.roomLink && this.lastRoom(); this.roomLink || this.serverLink ? this.lobby.open() : this.hud.title(true); $('load').remove(); this.fresh(); this.cloud.boot(); this.pulse = new Pulse(this); setTimeout(() => opening(0), 25000); gate(this); let last = performance.now(); const loop = t => { requestAnimationFrame(loop); if (t - last < (this.cap60 || this.set.hz === '60' ? 10.6 : 6.2)) return; // up to 120 a second on a fast screen, phones too (144 Hz draws 144, 240 Hz every second one)
-      const dt = Math.min(.05, (t - last) / 1000); this.now = t; this.perf(t - last); this.pulse.frame(t - last); last = t; if (dt > 0 && !document.hidden) { const c = performance.now(); this.frame(dt); this.cpu = (this.cpu || 5) * .95 + (performance.now() - c) * .05; } }; requestAnimationFrame(loop); this.live = 1; this.r.patient = true; warmPeople(this.r).catch(() => {});
+      const dt = Math.min(.05, (t - last) / 1000); this.now = t; this.perf(t - last); this.pulse.frame(t - last); last = t; if (dt > 0 && !document.hidden) { const c = performance.now(); this.frame(dt); this.cpu = (this.cpu || 5) * .95 + (performance.now() - c) * .05; } }; requestAnimationFrame(loop); this.live = 1; this.r.patient = true; clothes.ahead = true; warmPeople(this.r).catch(() => {});
   }
   async prewarm() { // build every model, LOD level, texture and shader once so nothing hitches while playing
     const g = new THREE.Group(), cells = [.05, .11, .24], made = [], seen = []; for (const id of Object.keys(VEHICLES)) { const v = this.pool[id]?.pop() || createVehicle(id, { seed: 11 }); for (const l of [1, 2, 3, 0]) setLod(v.group, l, cells); v.setLights({ head: 1, brake: 1, indicator: 0, beacon: 0 }); g.add(v.group); made.push([id, v]); await tick(); }
