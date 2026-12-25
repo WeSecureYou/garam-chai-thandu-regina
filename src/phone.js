@@ -223,13 +223,12 @@ export class Phone {
     case 'mhost': M.host(); return 1; case 'mjob': M.callJob(); return 1; case 'mmeet': M.meet(); this.close(); return 1; case 'mpin': if (G.waypoint) { M.tell('way', { x: G.waypoint.x, z: G.waypoint.z }, a[0]); G.hud.note(X('મોકલ્યું', 'Sent'), 'ok'); } return 1; case 'mcash': { const v = +a[1], o = M.others.get(a[0]); if (o && v > 0 && this.L.spend(v, X(`${o.d.n}ને મોકલ્યા`, `Sent to ${o.d.n}`))) { M.tell('cash', { v }, a[0]); G.hud.note(X(`${money(v)} મોકલ્યા`, `Sent ${money(v)}`), 'ok'); this.keep = 1; this.render(); } return 1; } case 'mjoin': M.join(this.el.querySelector('#mcode').value); document.activeElement?.blur(); return 1; case 'mleave': M.bye(); this.render(); return 1; case 'mlob': this.close(); G.lobby.open(); return 1; case 'mcopy': if (matchMedia('(pointer:coarse)').matches) { G.lobby.share(); return 1; } { const u = `${location.origin}${location.pathname}?room=${M.code}`; navigator.clipboard?.writeText(u).then(() => G.hud.note(X('લિંક કૉપિ થઈ ગઈ', 'Invite link copied'), 'ok'), () => G.hud.note(X(M.code, 'Room code: ' + M.code), 'ok')); return 1; } case 'msay': M.say(+a[0]); return 1; case 'mdance': M.emote = G.time + 8; this.close(); G.dance = G.time + 8; return 1; case 'mgo': { const o = M.others.get(a.join(':')); if (o) this.way(o); return 1; } } }
   go(name) { const G = this.G, p = G.shops.find(name); if (!p) return; this.way(p); } way(p) { const G = this.G; G.waypoint = { x: p.x, z: p.z, r: 3.2 }; G.routeT = 0; G.hud.note(X('નકશા પર રસ્તો મૂકી દીધો', 'Route set on your map'), 'ok'); this.close(); }
   dials() { return this.G.own ? this.G.dials.page(this) : ''; }
-  tune() { return this.G.tune.page(this); }
   showroom() { return this.G.showroom.page(this); }
   air() { return this.G.airport.page(this); }
   race() { return this.G.race.page(this); }
   street() { return this.G.hustle.page(this); }
   do(f, a) {
-    if (/^t(car|buy|rev|fix|go)$/.test(f)) return this.G.tune.do(this, f, a); if (/^dz/.test(f)) { this.keep = 1; return this.G.hustle.do(this, f, a); } if (/^r(go|inv|quit|k)$/.test(f)) return this.G.race.do(this, f, a); if (f === 'app' && a[0] === 'tune') this.G.tune.shop = null;
+    if (/^dz/.test(f)) { this.keep = 1; return this.G.hustle.do(this, f, a); } if (/^r(go|inv|quit|k)$/.test(f)) return this.G.race.do(this, f, a); if (f === 'app' && a[0] === 'tune') { this.close(); return this.G.tune.open(null); }
     if (/^air/.test(f)) return this.G.airport.do(this, f, a);
     if (/^sh/.test(f)) return this.G.showroom.do(this, f, a); if (f === 'mus') return musicDo(this, a); if (this.act2(f, a)) return;
     const G = this.G, L = this.L, s = this.s; this.keep = 1; if (f === 'x') return; if (f === 'app') { if (a[0] === 'mapp') { this.close(); return G.hud.full(() => G.play()); } this.app = a[0]; this.arg = null; this.keep = 0; return this.render(); } if (f === 'arg') { this.arg = a.join(':'); this.keep = 0; return this.render(); }

@@ -5,7 +5,6 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LEAN } from './lean.js';
 import { lining, glass as BASE_GLASS, CABS } from './carmodels.js';
 import { X } from './lifeui.js';
-import './parts.css';
 
 // ---- Catalog (prices scaled by vehicle multiplier in tune.js)
 const O = (id, gu, en, c, extra) => ({ id, gu, en, c, ...extra });
@@ -204,8 +203,8 @@ function makeCarbonTextures() {
       const crown = Math.sin(t * Math.PI); // cylindrical tow curvature
       const gap = Math.min(1, Math.min(t, 1 - t) * 7.5);
       const micro = 0.92 + 0.08 * Math.sin(s * Math.PI * 10);
-      const shade = (warp ? 1.15 : 0.56) * (0.35 + 0.65 * crown) * (0.42 + 0.58 * gap) * micro;
-      const lum = Math.max(8, Math.min(82, Math.round(shade * 46)));
+      // sRGB 24..62 = linear albedo about .01...05
+      const lum = Math.round((warp ? 62 : 38) * (0.68 + 0.32 * crown) * (0.72 + 0.28 * gap) * micro);
       const i = (y * S + x) * 4;
       d[i] = lum; d[i + 1] = lum + 1; d[i + 2] = lum + 3; d[i + 3] = 255;
       if (bd) {
@@ -231,20 +230,10 @@ function makeCarbonTextures() {
 export function getCarbonMat() {
   if (_carbonMat) return _carbonMat;
   const { map, bump } = makeCarbonTextures();
-  if (LEAN) {
-    _carbonMat = new THREE.MeshStandardMaterial({
-      map, color: '#ffffff', metalness: .35, roughness: .24,
-      envMapIntensity: 1.35, side: THREE.DoubleSide,
-      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-    });
-  } else {
-    _carbonMat = new THREE.MeshPhysicalMaterial({
-      map, bumpMap: bump, bumpScale: .0026, color: '#aeb6bf',
-      metalness: .24, roughness: .38, clearcoat: .88, clearcoatRoughness: .085,
-      envMapIntensity: 1.25, side: THREE.DoubleSide,
-      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-    });
-  }
+  const base = { map, color: '#ffffff', metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 };
+  _carbonMat = LEAN
+    ? new THREE.MeshStandardMaterial({ ...base, roughness: .36, envMapIntensity: .6 })
+    : new THREE.MeshPhysicalMaterial({ ...base, bumpMap: bump, bumpScale: .0026, roughness: .46, specularIntensity: .45, clearcoat: .45, clearcoatRoughness: .2, envMapIntensity: .6 });
   return _carbonMat;
 }
 function getMetalMat() {
@@ -344,6 +333,7 @@ export function getCustomPaint(hex, fin = 0, strp = 0, col2 = '#111418', beltY =
   return m;
 }
 
+const CARBON_UV = 11; // one weave tile is 9 cm, a tow about 11 mm
 // ---- Geometry helpers (box-free lofting, proper tri-planar carbon UVs, vertex coloring)
 function applyCarbonUV(g, scale = 18) {
   const P = g.attributes.position, N = g.attributes.normal;
@@ -358,7 +348,7 @@ function applyCarbonUV(g, scale = 18) {
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return g;
 }
-function prepCarbon(g, scale = 18) {
+function prepCarbon(g, scale = CARBON_UV) {
   if (g.index) g = g.toNonIndexed();
   g.computeVertexNormals();
   g.deleteAttribute('color');
@@ -419,6 +409,76 @@ function extrudeSide(ptsYZ, xCenter, thickness) {
   g.rotateY(-Math.PI / 2); // shape X -> world Z, shape Y -> world Y, depth -> -X
   g.translate(xCenter + thickness / 2, 0, 0);
   return g;
+}
+
+// ---- Surface grids: the body seen from the front, rear, side and top, 2 cm cells
+const CELL = .02;
+function makeGrid(u0, u1, v0, v1) {
+  const nu = Math.ceil((u1 - u0) / CELL), nv = Math.ceil((v1 - v0) / CELL), d = new Float32Array(nu * nv).fill(-1e9);
+  const put = (u, v, w) => { const i = Math.floor((u - u0) / CELL), j = Math.floor((v - v0) / CELL); if (i >= 0 && j >= 0 && i < nu && j < nv && w > d[j * nu + i]) d[j * nu + i] = w; };
+  return {
+    tri(au, av, aw, bu, bv, bw, cu, cv, cw) {
+      put(au, av, aw); put(bu, bv, bw); put(cu, cv, cw); put((au + bu + cu) / 3, (av + bv + cv) / 3, (aw + bw + cw) / 3);
+      const i0 = Math.max(0, Math.floor((Math.min(au, bu, cu) - u0) / CELL)), i1 = Math.min(nu - 1, Math.floor((Math.max(au, bu, cu) - u0) / CELL));
+      const j0 = Math.max(0, Math.floor((Math.min(av, bv, cv) - v0) / CELL)), j1 = Math.min(nv - 1, Math.floor((Math.max(av, bv, cv) - v0) / CELL));
+      const det = (bv - cv) * (au - cu) + (cu - bu) * (av - cv);
+      if (Math.abs(det) < 1e-9) return;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const u = u0 + (i + .5) * CELL, v = v0 + (j + .5) * CELL;
+        const l1 = ((bv - cv) * (u - cu) + (cu - bu) * (v - cv)) / det, l2 = ((cv - av) * (u - cu) + (au - cu) * (v - cv)) / det, l3 = 1 - l1 - l2;
+        if (l1 < 0 || l2 < 0 || l3 < 0) continue;
+        const w = l1 * aw + l2 * bw + l3 * cw, k = j * nu + i; if (w > d[k]) d[k] = w;
+      }
+    },
+    // highest value inside a window; -1e9 when nothing is there
+    max(a, b, c, e) {
+      let m = -1e9;
+      const i0 = Math.max(0, Math.floor((a - u0) / CELL)), i1 = Math.min(nu - 1, Math.floor((b - u0) / CELL));
+      const j0 = Math.max(0, Math.floor((c - v0) / CELL)), j1 = Math.min(nv - 1, Math.floor((e - v0) / CELL));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (d[j * nu + i] > m) m = d[j * nu + i];
+      return m;
+    },
+  };
+}
+function surfaceGrids(made) {
+  const front = makeGrid(-1.4, 1.4, 0, 1.4), rear = makeGrid(-1.4, 1.4, 0, 1.4), side = makeGrid(-3.2, 3.2, 0, 1.4), top = makeGrid(-1.4, 1.4, -3.2, 3.2);
+  for (const q of made) {
+    if (q.m.userData.k === 'glass') continue;
+    const P = q.base.attributes.position, I = q.base.index, n = I ? I.count : P.count;
+    for (let i = 0; i < n; i += 3) {
+      const a = I ? I.getX(i) : i, b = I ? I.getX(i + 1) : i + 1, c = I ? I.getX(i + 2) : i + 2;
+      const ax = P.getX(a), ay = P.getY(a), az = P.getZ(a), bx = P.getX(b), by = P.getY(b), bz = P.getZ(b), cx = P.getX(c), cy = P.getY(c), cz = P.getZ(c);
+      top.tri(ax, az, ay, bx, bz, by, cx, cz, cy);
+      if (Math.max(az, bz, cz) > .6) front.tri(ax, ay, az, bx, by, bz, cx, cy, cz);
+      if (Math.min(az, bz, cz) < -.6) rear.tri(ax, ay, -az, bx, by, -bz, cx, cy, -cz);
+      if (Math.min(ay, by, cy) < .9) side.tri(az, ay, Math.abs(ax), bz, by, Math.abs(bx), cz, cy, Math.abs(cx));
+    }
+  }
+  return { front, rear, side, top };
+}
+// median of 5 then a light average, kept near the typical value
+const smooth = (a, near) => {
+  const mid = [...a].sort((x, y) => x - y)[a.length >> 1];
+  const m = a.map((_, i) => [-2, -1, 0, 1, 2].map(k => a[THREE.MathUtils.clamp(i + k, 0, a.length - 1)]).sort((x, y) => x - y)[2]);
+  return m.map((v, i) => { const s = (v * 2 + m[Math.max(0, i - 1)] + m[Math.min(m.length - 1, i + 1)]) / 4; return near ? THREE.MathUtils.clamp(s, mid - near, mid + near) : s; });
+};
+const along = (arr, t) => { const f = THREE.MathUtils.clamp(t, 0, 1) * (arr.length - 1), i = Math.min(arr.length - 2, Math.floor(f)); return arr[i] + (arr[i + 1] - arr[i]) * (f - i); };
+// Lower edge of a bumper across the car: how low it reaches and how far out its lip is (in the grid's own direction)
+function bumperLine(grid, halfMax) {
+  const N = 33, ys = [], ws = [], mid = Math.max(grid.max(-.3, .3, .1, .75), -1e8);
+  const col = x => {
+    const out = grid.max(x - .025, x + .025, .08, .75);
+    if (out < mid - .45) return null;
+    let y = .07; while (y < .6 && grid.max(x - .025, x + .025, y, y + .001) < out - .2) y += CELL;
+    return [Math.floor(y / CELL) * CELL, grid.max(x - .025, x + .025, y, y + .07), out];
+  };
+  let hw = .5; for (let x = .5; x <= halfMax; x += .02) { const a = col(x), b = col(-x); if (!a || !b || Math.min(a[1], b[1]) < mid - .34) break; hw = x; }
+  for (let i = 0; i < N; i++) {
+    const x = Math.abs(i / (N - 1) * 2 - 1) * hw, a = col(x), b = col(-x);
+    ys.push(((a?.[0] ?? .25) + (b?.[0] ?? .25)) / 2); ws.push(Math.max(a?.[1] ?? mid - .3, b?.[1] ?? mid - .3));
+  }
+  const Y = smooth(ys, .05), W = smooth(ws);
+  return { hw, y: x => along(Y, (x / hw + 1) / 2), w: x => along(W, (x / hw + 1) / 2) };
 }
 
 // ---- Automatic car body measurement (cached per GLB name + LOD)
@@ -542,61 +602,20 @@ export function measureCar(real, carId) {
   const roofZProf = fillBins(roofZBins, roofEndZ).map(z => THREE.MathUtils.clamp(z, roofEndZ - .06, roofEndZ + .10));
   const roofYProf = fillBins(roofYBins, roofY).map(y => THREE.MathUtils.clamp(y, roofY - .06, roofY + .025));
 
-  // Front bumper lower contour (11 X bins) for splitter (stay strictly on lower chin so nose overhang doesn't push splitter forward)
-  const frontLowPts = bodyPts.filter(p => p[2] > fz + fr * .55 && p[1] >= sillY - .05 && p[1] <= sillY + .16);
-  const frontY = THREE.MathUtils.clamp(pct(frontLowPts.map(p => p[1]), .06) || sillY, .08, .44);
-  const frontW = THREE.MathUtils.clamp(pct(frontLowPts.map(p => Math.abs(p[0])), .98) || sillW, .65, sillW * 1.03);
-  const fZBins = Array(NBIN).fill(null);
-  for (const p of frontLowPts) {
-    if (p[1] > frontY + .09) continue;
-    const b = THREE.MathUtils.clamp(Math.floor(((p[0] / frontW + 1) * .5) * NBIN), 0, NBIN - 1);
-    if (fZBins[b] === null || p[2] > fZBins[b]) fZBins[b] = p[2];
+  // Bumper, sill and top surfaces taken from the real triangles
+  const G = surfaceGrids(made);
+  const chin = bumperLine(G.front, Math.min(bodyW, sillW * 1.02)), tail = bumperLine(G.rear, Math.min(bodyW, sillW * 1.02));
+  const frontY = chin.y(0), frontW = chin.hw, diffY = tail.y(0), rearW = tail.hw;
+  const topAt = (x, z, def) => { const y = G.top.max(x - .025, x + .025, z - .025, z + .025); return y > -1e8 ? y : def; };
+  const sz0 = rz + rr + .07, sz1 = fz - fr - .07, sys = [], sxs = [];
+  for (let i = 0; i <= 16; i++) {
+    const z = sz0 + (sz1 - sz0) * i / 16;
+    let y = .07; while (y < .6 && G.side.max(z - .03, z + .03, y, y + .001) < sillW - .14) y += CELL;
+    y = Math.floor(y / CELL) * CELL;
+    sys.push(y); sxs.push(Math.max(sillW - .14, G.side.max(z - .03, z + .03, y, y + .08)));
   }
-  const frontZProf = fillBins(fZBins, frontMaxZ - .08);
-
-  // Rear bumper lower contour (11 X bins) for diffuser (stay strictly on lower valance!)
-  const rearLowPts = bodyPts.filter(p => p[2] < rz - rr * .55 && p[1] >= sillY - .05 && p[1] <= sillY + .20);
-  const diffY = THREE.MathUtils.clamp(pct(rearLowPts.map(p => p[1]), .08) || sillY, .10, .48);
-  const rearW = THREE.MathUtils.clamp(pct(rearLowPts.map(p => Math.abs(p[0])), .98) || sillW, .65, sillW * 1.02);
-  const rZBins = Array(NBIN).fill(null);
-  for (const p of rearLowPts) {
-    if (p[1] > diffY + .11) continue;
-    const b = THREE.MathUtils.clamp(Math.floor(((p[0] / rearW + 1) * .5) * NBIN), 0, NBIN - 1);
-    if (rZBins[b] === null || p[2] < rZBins[b]) rZBins[b] = p[2];
-  }
-  const rearZProf = fillBins(rZBins, rearMinZ + .08);
-
-  // Exact surface height sampler for stanchions/pads
-  const sampleTopY = (x, z, yMin = H * .42, yMax = H * .95, r = .13) => {
-    let best = null;
-    for (const t of paintTris) {
-      if (t[4] < .35 || t[1] < yMin || t[1] > yMax) continue;
-      if (Math.abs(t[0] - x) < r && Math.abs(t[2] - z) < r) {
-        if (best === null || t[1] > best) best = t[1];
-      }
-    }
-    return best ?? deckY0;
-  };
-  const sampleBackZ = (x, y, yTol = .08, xTol = .14) => {
-    let best = null;
-    for (const p of bodyPts) {
-      if (p[2] > -.5 || p[3] === 'glass') continue;
-      if (Math.abs(p[0] - x) < xTol && Math.abs(p[1] - y) < yTol) {
-        if (best === null || p[2] < best) best = p[2];
-      }
-    }
-    return best ?? rearMinZ;
-  };
-  const sampleFrontZ = (x, y, yTol = .08, xTol = .14) => {
-    let best = null;
-    for (const p of bodyPts) {
-      if (p[2] < .5 || p[3] === 'glass') continue;
-      if (Math.abs(p[0] - x) < xTol && Math.abs(p[1] - y) < yTol) {
-        if (best === null || p[2] > best) best = p[2];
-      }
-    }
-    return best ?? frontMaxZ;
-  };
+  const skirtY = smooth(sys, .035), skirtX = smooth(sxs, .05);
+  const sill = { z0: sz0, z1: sz1, y: t => along(skirtY, t), x: t => along(skirtX, t) };
 
   // Side mirror clusters (for carbon mirror caps)
   const mirrors = [];
@@ -615,9 +634,11 @@ export function measureCar(real, carId) {
     ? THREE.MathUtils.clamp(diffY + .11, .34, .56)
     : THREE.MathUtils.clamp((diffY + deckY0) * .56 + (Q.plateY || 0), diffY + .18, Math.max(diffY + .24, deckY0 - .08));
   const rPlateX = Q.plateX || 0;
-  const rPlateZ = Q.spareRear ? (rearMinZ - .022) : (sampleBackZ(rPlateX, rPlateY, .09, .18) - .014);
+  const rz0 = G.rear.max(rPlateX - .16, rPlateX + .16, rPlateY - .078, rPlateY + .078);
+  const rPlateZ = (rz0 > -1e8 ? -rz0 : rearMinZ) - .008;
   const fPlateY = THREE.MathUtils.clamp(frontY + .22, frontY + .15, Math.min(frontY + .38, beltY - .22));
-  const fPlateZ = sampleFrontZ(0, fPlateY, .08, .18) + .016;
+  const fz0 = G.front.max(-.15, .15, fPlateY - .072, fPlateY + .072);
+  const fPlateZ = (fz0 > -1e8 ? fz0 : frontMaxZ) + .008;
 
   const M = {
     name: real.name, Q, H, sillY, sillW, bodyW, beltY, cowlZ,
@@ -629,9 +650,7 @@ export function measureCar(real, carId) {
     deckYAt: x => interpBin(deckYProf, x, deckW, deckY0),
     roofZAt: x => interpBin(roofZProf, x, roofW, roofEndZ),
     roofYAt: x => interpBin(roofYProf, x, roofW, roofY),
-    frontZAt: x => interpBin(frontZProf, x, frontW, frontMaxZ - .04),
-    rearZAt: x => interpBin(rearZProf, x, rearW, rearMinZ + .04),
-    sampleTopY, sampleBackZ, sampleFrontZ, mirrors,
+    frontZAt: chin.w, rearZAt: x => -tail.w(x), chin, tail, sill, topAt, G, mirrors,
     plateRear: { x: rPlateX, y: rPlateY, z: rPlateZ, w: .32, h: .155 },
     plateFront: { x: 0, y: fPlateY, z: fPlateZ, w: .30, h: .145 },
   };
@@ -639,77 +658,76 @@ export function measureCar(real, carId) {
   return M;
 }
 
-// ---- Triangle-exact carbon panel extractor (follows real bodywork, syncs with damage!)
-function extractPanel(base, pred) {
-  const P = base.attributes.position, N = base.attributes.normal, I = base.index;
-  if (!P || !N) return null;
-  const keep = [], cnt = I ? I.count : P.count;
-  for (let i = 0; i < cnt; i += 3) {
-    const a = I ? I.getX(i) : i, b = I ? I.getX(i + 1) : i + 1, c = I ? I.getX(i + 2) : i + 2;
-    const mx = (P.getX(a) + P.getX(b) + P.getX(c)) / 3;
-    const my = (P.getY(a) + P.getY(b) + P.getY(c)) / 3;
-    const mz = (P.getZ(a) + P.getZ(b) + P.getZ(c)) / 3;
-    const ny = (N.getY(a) + N.getY(b) + N.getY(c)) / 3;
-    const nx = (N.getX(a) + N.getX(b) + N.getX(c)) / 3;
-    const nz = (N.getZ(a) + N.getZ(b) + N.getZ(c)) / 3;
-    if (pred(mx, my, mz, nx, ny, nz)) keep.push(a, b, c);
+// ---- Carbon panels: the paint triangles themselves, cut along straight edges (follows real bodywork and damage)
+function clipPoly(poly, f) {
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], fa = f(a), fb = f(b);
+    if (fa >= 0) out.push(a);
+    if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); out.push(a.map((v, k) => v + (b[k] - v) * t)); }
   }
-  if (keep.length < 6) return null;
-  const n = keep.length, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
-  const eps = .0028;
-  for (let i = 0; i < n; i++) {
-    const vi = keep[i];
-    const nx = N.getX(vi), ny = N.getY(vi), nz = N.getZ(vi);
-    pos[i * 3] = P.getX(vi) + nx * eps;
-    pos[i * 3 + 1] = P.getY(vi) + ny * eps;
-    pos[i * 3 + 2] = P.getZ(vi) + nz * eps;
-    nor[i * 3] = nx; nor[i * 3 + 1] = ny; nor[i * 3 + 2] = nz;
+  return out;
+}
+function extractPanel(bases, planes, accept) {
+  const pos = [], nor = [];
+  for (const base of bases) {
+    const P = base.attributes.position, N = base.attributes.normal, I = base.index;
+    if (!P || !N) continue;
+    const cnt = I ? I.count : P.count;
+    for (let i = 0; i < cnt; i += 3) {
+      let poly = [0, 1, 2].map(j => { const v = I ? I.getX(i + j) : i + j; return [P.getX(v), P.getY(v), P.getZ(v), N.getX(v), N.getY(v), N.getZ(v)]; });
+      if (planes.some(f => poly.every(p => f(p) < 0))) continue;
+      const c = [0, 1, 2, 3, 4, 5].map(k => (poly[0][k] + poly[1][k] + poly[2][k]) / 3);
+      if (!accept(c)) continue;
+      for (const f of planes) if (poly.length) poly = clipPoly(poly, f);
+      for (let j = 1; j + 1 < poly.length; j++) for (const p of [poly[0], poly[j], poly[j + 1]]) {
+        pos.push(p[0] + p[3] * .003, p[1] + p[4] * .003, p[2] + p[5] * .003); nor.push(p[3], p[4], p[5]);
+      }
+    }
   }
+  if (pos.length < 18) return null;
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  applyCarbonUV(g, 19);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  applyCarbonUV(g, CARBON_UV);
   return g;
 }
 
 // ---- Sculpted Aero Part Builders
+// Where the boot lid (or hatch) ends at this x, on the real surface
+function deckLine(M, hw) {
+  const N = 17, zs = [];
+  for (let i = 0; i < N; i++) {
+    const x = (i / (N - 1) * 2 - 1) * hw;
+    let z = M.deckEndZ - .1; while (z < M.deckEndZ + .2 && M.topAt(x, z, -9) < M.deckY0 - .09) z += CELL;
+    zs.push(z);
+  }
+  const Z = smooth(zs.map((v, i) => (v + zs[N - 1 - i]) / 2), .09);
+  return x => along(Z, (x / hw + 1) / 2);
+}
+
 function buildLip(M) {
   if (M.isWagon || M.Q.isWagonFix) return buildRoofSpoiler(M);
-  const hw = M.deckW * .94, N = LEAN ? 7 : 13, rings = [];
+  const hw = M.deckW * .94, N = LEAN ? 8 : 16, rings = [], line = deckLine(M, hw);
   for (let i = 0; i <= N; i++) {
     const u = i / N * 2 - 1, x = u * hw, edge = 1 - u * u * u * u;
-    const z = M.deckZAt(x) + .02, y = M.deckYAt(x) - .006;
-    const h = (.034 + .018 * (1 - u * u * .4)) * (.55 + .45 * edge);
-    const d = .085 * (.6 + .4 * edge);
-    // Clean sculpted wedge lip tucked into deck
-    rings.push([
-      [x, y - .014, z + d * .65],
-      [x, y + h * .38, z + d * .45],
-      [x, y + h, z - d * .32],
-      [x, y + h * .72, z - d * .58],
-      [x, y - .014, z - d * .35],
-    ]);
+    const z = line(x), yE = M.topAt(x, z + .035, M.deckYAt(x)), yF = M.topAt(x, z + .1, yE);
+    const h = .034 * (.4 + .6 * edge);
+    rings.push([[x, yF - .012, z + .11], [x, yF + .004, z + .085], [x, yE + h, z + .008], [x, yE + h * .7, z - .01], [x, yE - .022, z + .012]]);
   }
-  return { carbon: [prepCarbon(loftRings(rings), 16)], metal: [] };
+  return { carbon: [prepCarbon(loftRings(rings))], metal: [] };
 }
 
 function buildDucktail(M) {
-  const hw = M.deckW * .98, N = LEAN ? 7 : 13, rings = [];
+  if (M.isWagon || M.Q.isWagonFix) return buildRoofSpoiler(M, 1.7); // a hatch has no boot lid: a bigger roof piece instead
+  const hw = M.deckW * .95, N = LEAN ? 8 : 16, rings = [], line = deckLine(M, hw);
   for (let i = 0; i <= N; i++) {
     const u = i / N * 2 - 1, x = u * hw, edge = 1 - u * u * u * u;
-    const z = M.deckZAt(x) + .035, y = M.deckYAt(x) - .01;
-    const h = (.095 + .035 * (1 - Math.abs(u) * .25)) * (.6 + .4 * edge);
-    const kick = .145 * (.7 + .3 * edge);
-    rings.push([
-      [x, y - .022, z + .14],
-      [x, y + h * .32, z + .05],
-      [x, y + h * .82, z - kick * .62],
-      [x, y + h, z - kick * .95],
-      [x, y + h * .68, z - kick],
-      [x, y - .024, z - kick * .28],
-    ]);
+    const z = line(x), yE = M.topAt(x, z + .035, M.deckYAt(x)), yF = M.topAt(x, z + .17, yE);
+    const h = .092 * (.45 + .55 * edge);
+    rings.push([[x, yF - .012, z + .18], [x, yF + .008, z + .14], [x, yE + h * .75, z + .012], [x, yE + h, z - .035], [x, yE + h * .65, z - .042], [x, yE - .024, z + .02]]);
   }
-  return { carbon: [prepCarbon(loftRings(rings), 15)], metal: [] };
+  return { carbon: [prepCarbon(loftRings(rings))], metal: [] };
 }
 
 // Cambered NACA-inspired airfoil cross-section along Z/Y centered at (0,0)
@@ -731,7 +749,7 @@ function buildGTWing(M, swan = false) {
   const baseZ = isW ? M.roofEndZ + .02 : M.deckEndZ + .17;
   const wingZ = isW ? M.roofEndZ - .13 : M.deckEndZ + (swan ? .02 : .04);
   const mountX = Math.min(hw * .46, M.deckW * .58) * (M.Q.mountMul || 1);
-  const deckY = isW ? M.roofYAt(mountX) : M.sampleTopY(mountX, baseZ, M.H * .45, M.H * .95, .15);
+  const deckY = M.topAt(mountX, isW ? M.roofZAt(mountX) + .04 : baseZ, isW ? M.roofY : M.deckY0);
   const wingY = deckY + (isW ? .14 : swan ? .20 : .17);
   const chord = swan ? .26 : .23, thick = swan ? .125 : .11;
   // Negative angle of attack: leading edge (+Z) low, trailing edge (-Z) raised for real downforce!
@@ -744,7 +762,7 @@ function buildGTWing(M, swan = false) {
     const sc = 1 - Math.abs(u) * .08;
     rings.push(prof.map(([pz, py]) => [x, wingY + arch + py * sc, wingZ + sweep + pz * sc]));
   }
-  const carbon = [prepCarbon(loftRings(rings), 16)], metal = [];
+  const carbon = [prepCarbon(loftRings(rings))], metal = [];
 
   // End plates centered tightly on the airfoil chord at the swept wingtips
   const endSc = .92, epOffZ = -(swan ? .04 : .025) - .012;
@@ -752,14 +770,16 @@ function buildGTWing(M, swan = false) {
   const epPts = swan
     ? [[cz + ch * .52, wingY + .035], [cz + ch * .10, wingY + .068], [cz - ch * .56, wingY + .082], [cz - ch * .62, wingY - .01], [cz - ch * .50, wingY - .062], [cz + ch * .24, wingY - .052], [cz + ch * .54, wingY - .012]]
     : [[cz + ch * .52, wingY + .032], [cz - ch * .56, wingY + .074], [cz - ch * .58, wingY - .046], [cz + ch * .44, wingY - .042]];
-  for (const s of [-1, 1]) carbon.push(prepCarbon(extrudeSide(epPts, s * hw, .011), 16));
+  for (const s of [-1, 1]) carbon.push(prepCarbon(extrudeSide(epPts, s * hw, .011)));
 
   // Stanchions / Uprights seated flush on the exact sampled boot/roof surface
   for (const s of [-1, 1]) {
     const mx = s * mountX;
-    const localY = isW ? M.roofYAt(mx) : M.sampleTopY(mx, baseZ, M.H * .45, M.H * .95, .15);
     const mz = isW ? M.roofZAt(mx) + .04 : baseZ;
-    const pad = new THREE.BoxGeometry(.052, .016, .11).translate(mx, localY + .003, mz);
+    // the foot goes down to the lowest point of the surface under it, so no gap shows
+    const def = isW ? M.roofY : M.deckY0, hs = [-.04, -.02, 0, .02, .045].map(d => M.topAt(mx, mz + d, def));
+    const top = M.topAt(mx, mz + .01, def), localY = Math.max(top - .06, Math.min(...hs));
+    const pad = new THREE.BoxGeometry(.052, .02 + top - localY, .11).translate(mx, (top + localY) / 2, mz);
     metal.push(prepVC(pad, '#15181c'));
     if (swan) {
       // Sleek CNC top-mounted swan-neck pylon arching cleanly over the airfoil leading edge
@@ -791,13 +811,13 @@ function buildGTWing(M, swan = false) {
   return { carbon, metal };
 }
 
-function buildRoofSpoiler(M) {
+function buildRoofSpoiler(M, size = 1) {
   const hw = M.roofW * .96, N = LEAN ? 7 : 13, rings = [];
   for (let i = 0; i <= N; i++) {
     const u = i / N * 2 - 1, x = u * hw, edge = 1 - u * u * u * u;
-    const z = M.roofZAt(x) + .04, y = M.roofYAt(x) - .006;
-    const d = (M.isWagon ? .17 : .11) * (.75 + .25 * edge);
-    const lift = .028 * (.5 + .5 * edge);
+    const z = M.roofZAt(x) + .04, y = M.topAt(x, z, M.roofYAt(x)) - .012;
+    const d = (M.isWagon ? .17 : .11) * (.75 + .25 * edge) * (.4 + .6 * size);
+    const lift = .028 * (.5 + .5 * edge) * size;
     rings.push([
       [x, y - .010, z + .075],
       [x, y + .016, z + .018],
@@ -806,106 +826,90 @@ function buildRoofSpoiler(M) {
       [x, y - .010, z - d * .35],
     ]);
   }
-  const carbon = [prepCarbon(loftRings(rings), 16)];
+  const carbon = [prepCarbon(loftRings(rings))];
   for (const s of [-1, 1]) {
-    const x = s * hw, z = M.roofZAt(x), y = M.roofYAt(x);
-    carbon.push(prepCarbon(extrudeSide([[z + .065, y + .008], [z - .10, y + .024], [z - .11, y - .036], [z - .01, y - .018]], x, .009), 16));
+    const x = s * hw, z = M.roofZAt(x), y = M.topAt(x, z + .04, M.roofYAt(x));
+    carbon.push(prepCarbon(extrudeSide([[z + .065, y + .008], [z - .10, y + .024], [z - .11, y - .036], [z - .01, y - .018]], x, .009)));
   }
   return { carbon, metal: [] };
 }
 
-function buildSplitter(M) {
-  const hw = M.frontW * .99, N = LEAN ? 8 : 14, rings = [];
-  const y = M.frontY - .012;
+// Thin blade under the chin, following the bumper's lower edge and curve
+function buildSplitter(M, race) {
+  const C = M.chin, hw = C.hw, N = LEAN ? 12 : 24, rings = [];
+  const out = x => .036 - .012 * (x / hw) ** 2;
   for (let i = 0; i <= N; i++) {
-    const u = i / N * 2 - 1, x = u * hw, ext = .038 * (1 - u * u * .35) + .012;
-    const zF = M.frontZAt(x) + ext;
-    const zB = M.frontZAt(x) - .18;
-    rings.push([
-      [x, y + .014, zF - .01],
-      [x, y + .016, zB],
-      [x, y - .008, zB],
-      [x, y - .008, zF],
-      [x, y + .005, zF + .008],
-    ]);
+    const x = (i / N * 2 - 1) * hw, y = C.y(x), zF = C.w(x) + out(x), zB = C.w(x) - .12;
+    rings.push([[x, y + .006, zF - .006], [x, y + .012, zB], [x, y - .002, zB], [x, y - .006, zF - .006], [x, y, zF]]);
   }
-  const carbon = [prepCarbon(loftRings(rings), 16)], metal = [];
+  const carbon = [prepCarbon(loftRings(rings))], metal = [];
   for (const s of [-1, 1]) {
-    const x = s * hw, z = M.frontZAt(x);
-    carbon.push(prepCarbon(extrudeSide([[z + .038, y], [z - .11, y], [z - .10, y + .055], [z + .015, y + .035]], x, .009), 16));
-    const rx = s * hw * .34, rz = M.frontZAt(rx) + .02;
-    const rod = new THREE.CylinderGeometry(.0045, .0045, .13, 6);
-    rod.rotateX(-.26); rod.translate(rx, y + .068, rz - .022);
-    metal.push(prepVC(rod, '#adb6c0'));
+    const x = s * (hw - .004), z = C.w(x), y = C.y(x);
+    carbon.push(prepCarbon(extrudeSide([[z + out(x), y - .006], [z - .09, y - .004], [z - .075, y + .042], [z - .01, y + .028]], x, .007)));
+    if (!race) continue;
+    const rx = s * hw * .4, a = new THREE.Vector3(rx, C.y(rx) + .004, C.w(rx) + out(rx) - .012);
+    const hit = M.G.front.max(rx - .02, rx + .02, a.y + .08, a.y + .1);
+    const b = new THREE.Vector3(rx, a.y + .09, Math.min(a.z - .01, Math.max(a.z - .12, hit > -1e8 ? hit - .004 : a.z - .05)));
+    const d = b.clone().sub(a), rod = new THREE.CylinderGeometry(.0035, .0035, d.length(), 6);
+    rod.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
+    rod.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    metal.push(prepVC(rod, '#8d96a0'));
   }
   return { carbon, metal };
 }
 
+// Small dive planes on the side of the bumper corner: inner edge sunk into the skin, wider and higher to the rear
 function buildCanards(M) {
-  const carbon = [], hw = M.frontW * .97, y0 = M.frontY + .11;
+  const carbon = [], hw = M.chin.hw, y0 = M.chin.y(hw * .85), zTip = M.chin.w(hw * .93);
+  const zEnd = Math.max(M.fz + M.fr + .03, zTip - .2), N = 6;
+  if (zTip - zEnd < .07) return { carbon, metal: [] };
   for (const s of [-1, 1]) {
-    const z0 = M.frontZAt(s * hw * .92) - .06;
-    for (const [dy, len, w] of [[0, .16, .038], [.075, .12, .030]]) {
-      const rings = [];
-      for (let i = 0; i <= 4; i++) {
-        const t = i / 4;
-        const x = s * (hw - .025 + t * w);
-        const z = z0 - t * .045, y = y0 + dy + t * .018;
-        rings.push([
-          [x, y + .006, z + len * .45],
-          [x, y + .007, z - len * .55 * (1 - t * .25)],
-          [x, y - .005, z - len * .55 * (1 - t * .25)],
-          [x, y - .005, z + len * .45],
-        ]);
+    for (const [dy, reach] of [[.12, .042], [.215, .032]]) {
+      const pts = []; let last = 0;
+      for (let i = 0; i <= N; i++) {
+        const t = i / N, z = zTip + (zEnd - zTip) * t, y = y0 + dy + t * .045;
+        const hit = M.G.side.max(z - .012, z + .012, y - .015, y + .015);
+        last = hit > last - .06 ? hit : last;
+        pts.push([last || hw * .9, y, z]);
       }
-      const g = loftRings(s > 0 ? rings : rings.slice().reverse());
-      carbon.push(prepCarbon(g, 18));
+      const rings = pts.map(([x, y, z], i) => {
+        const o = .004 + reach * Math.sin(Math.PI * .62 * i / N);
+        const r = [[x - .03, y + .006], [x + o, y + .002], [x + o, y - .004], [x - .03, y - .004]].map(([a, b]) => [s * a, b, z]);
+        return s > 0 ? r : r.reverse();
+      });
+      carbon.push(prepCarbon(loftRings(rings)));
     }
   }
   return { carbon, metal: [] };
 }
 
+// Blade along the sill between the arches, 3 cm proud of the bodywork
 function buildSkirts(M) {
-  const carbon = [], z0 = M.rz + M.rr * 1.04, z1 = M.fz - M.fr * 1.04;
-  if (z1 - z0 < .4) return { carbon, metal: [] };
-  const y = M.sillY - .014, hw = M.sillW;
+  const carbon = [], S = M.sill, N = LEAN ? 10 : 20;
+  if (S.z1 - S.z0 < .4) return { carbon, metal: [] };
   for (const s of [-1, 1]) {
-    const xIn = s * (hw - .10), xOut = s * (hw + .034);
     const rings = [];
-    for (let i = 0; i <= 4; i++) {
-      const z = z0 + (z1 - z0) * (i / 4);
-      const flare = i === 0 ? .012 : 0;
-      const a = xIn, b = xOut + s * flare;
-      rings.push(s > 0
-        ? [[a, y + .016, z], [b, y + .014, z], [b, y - .007, z], [a, y - .007, z]]
-        : [[b, y + .014, z], [a, y + .016, z], [a, y - .007, z], [b, y - .007, z]]);
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, z = S.z0 + (S.z1 - S.z0) * t, x = S.x(t), y = S.y(t);
+      const r = [[x - .09, y + .006], [x - .006, y + .034], [x + .004, y + .032], [x + .03, y + .004], [x + .028, y - .008], [x - .09, y - .004]].map(([a, b]) => [s * a, b, z]);
+      rings.push(s > 0 ? r : r.reverse());
     }
-    carbon.push(prepCarbon(loftRings(rings), 16));
-    carbon.push(prepCarbon(extrudeSide([[z0 + .14, y + .004], [z0, y], [z0, y + .075], [z0 + .11, y + .03]], xOut + s * .004, .009), 16));
+    carbon.push(prepCarbon(loftRings(rings)));
   }
   return { carbon, metal: [] };
 }
 
+// Panel under the rear bumper with fins hanging from it
 function buildDiffuser(M) {
-  const hw = M.rearW * .84, y = M.diffY - .012, N = LEAN ? 7 : 13, rings = [];
+  const C = M.tail, hw = C.hw * .8, N = LEAN ? 8 : 16, rings = [];
   for (let i = 0; i <= N; i++) {
-    const u = i / N * 2 - 1, x = u * hw;
-    // Tuck cleanly underneath the rear bumper lip instead of protruding backward like a shelf
-    const zR = M.rearZAt(x) + .055;
-    const zF = zR + .30;
-    const h = .052 * (1 - u * u * .4);
-    rings.push([
-      [x, y + h, zR + .04],
-      [x, y + .014, zF],
-      [x, y - .010, zF],
-      [x, y - .012, zR],
-      [x, y + h * .55, zR + .005],
-    ]);
+    const x = (i / N * 2 - 1) * hw, y = C.y(x), zR = -C.w(x) - .006, zF = zR + .26;
+    rings.push([[x, y + .022, zR + .012], [x, y + .012, zF], [x, y - .018, zF], [x, y - .008, zR]]);
   }
-  const carbon = [prepCarbon(loftRings(rings), 16)];
-  for (const fx of [-.42, -.16, .16, .42]) {
-    const x = fx * hw, z = M.rearZAt(x) + .06;
-    carbon.push(prepCarbon(extrudeSide([[z + .24, y - .005], [z - .016, y - .006], [z - .010, y + .085], [z + .16, y + .035]], x, .010), 16));
+  const carbon = [prepCarbon(loftRings(rings))];
+  for (const f of [-.62, -.22, .22, .62]) {
+    const x = f * hw, z = -C.w(x), y = C.y(x);
+    carbon.push(prepCarbon(extrudeSide([[z + .25, y - .012], [z + .004, y - .004], [z - .012, y - .05], [z + .09, y - .052]], x, .008)));
   }
   return { carbon, metal: [] };
 }
@@ -929,7 +933,8 @@ function buildExhaustTips(M, carId, kind) {
   const metal = [], tip = [];
   for (const [tx, ty, tz, sy, r] of pts) {
     // Seat flush with the bumper cutout (no excessive protrusion)
-    const z = M.rearZAt(tx) + tz + .072;
+    const hit = M.G.rear.max(tx - .02, tx + .02, ty - .02, ty + .02), edge = M.rearZAt(tx);
+    const z = THREE.MathUtils.clamp(hit > -1e8 ? -hit : edge, edge - .03, edge + .12) + tz + .072;
     const g = new THREE.CylinderGeometry(r, r * .94, .14, LEAN ? 10 : 16, 1, true);
     g.rotateX(Math.PI / 2);
     const lip = new THREE.TorusGeometry(r * .95, .0055, 6, LEAN ? 10 : 16);
@@ -1005,54 +1010,40 @@ function buildPlates(M, text) {
 }
 
 // ---- Rim design face + tyre lettering + brake caliper builder (replaces rim mesh -> ~0 net extra draws!)
+// The stock wheel with the front of its rim cut away: the tyre and the brake behind it stay.
+function withoutFace(g, r, w, side) {
+  const P = g.attributes.position, I = g.index; if (!P?.count) return null; const n = I ? I.count : P.count, keep = [], R = r * .8, x0 = w * .06;
+  for (let i = 0; i < n; i += 3) { const v = [0, 1, 2].map(j => I ? I.getX(i + j) : i + j); if (v.every(q => Math.hypot(P.getY(q), P.getZ(q)) < R && P.getX(q) * side > x0)) continue; keep.push(...v); }
+  if (keep.length === n) return null; const o = new THREE.BufferGeometry(), used = new Map(); for (const v of keep) if (!used.has(v)) used.set(v, used.size);
+  for (const [k, a] of Object.entries(g.attributes)) { const b = new Float32Array(used.size * a.itemSize); for (const [v, i] of used) for (let c = 0; c < a.itemSize; c++) b[i * a.itemSize + c] = a.getComponent(v, c); o.setAttribute(k, new THREE.BufferAttribute(b, a.itemSize)); }
+  o.setIndex(keep.map(v => used.get(v))); return o;
+}
+// Built like a real wheel: a turned lip, a barrel going in, spokes that taper, bend inward to the hub and carry a bevel.
 function buildRimFace(design, r, w, side) {
-  const parts = [], rRim = r * .67, xOut = side * (w * .49);
-  const lip = new THREE.TorusGeometry(rRim, r * .045, 6, LEAN ? 16 : 26);
-  lip.rotateY(Math.PI / 2); lip.translate(xOut - side * .018, 0, 0);
-  parts.push(lip);
-  const hub = new THREE.CylinderGeometry(r * .14, r * .15, .04, 12);
-  hub.rotateZ(Math.PI / 2); hub.translate(xOut - side * .028, 0, 0);
-  parts.push(hub);
-  const addSpoke = (ang, len, wid, thk, offs = 0, xShift = -.025) => {
-    const b = new THREE.BoxGeometry(thk, len, wid);
-    b.translate(xOut + side * xShift, len / 2 + offs, 0);
-    b.rotateX(ang);
-    parts.push(b);
+  const parts = [], R = r * .755, X0 = w * .5, seg = LEAN ? 28 : 48;
+  const lathe = (pts, n = seg) => { const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), n); g.rotateZ(-Math.PI / 2); parts.push(g.toNonIndexed()); g.dispose(); }; // profile: [radius, distance outwards]
+  const deep = design === 5 ? w * .2 : design === 4 ? .012 : r * .13, foot = X0 - (design === 5 ? w * .13 : .012);
+  lathe([[R * .93, X0 - w * .8], [R * .93, X0 - .03], [R * .955, X0 - .012], [R * .985, X0 - .002], [R * 1.02, X0 - .004], [R * 1.035, X0 - .016]]);
+  // a spoke from the hub to the rim: a0/a1 the angle at either end, w0/w1 the widths
+  const spoke = (a0, a1, w0, w1, r0 = r * .1, r1 = R * .965, thick = r * .075) => {
+    const n = LEAN ? 4 : 7, ring = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, rr = r0 + (r1 - r0) * t, a = a0 + (a1 - a0) * t * t * (3 - 2 * t), hw = (w0 + (w1 - w0) * t) / 2, x = foot - deep * (1 - t) ** 2.2, c = Math.cos(a), q = Math.sin(a), at = (d, o) => [x - d, rr * c - o * q, rr * q + o * c];
+      ring.push([at(thick, -hw * 1.25), at(hw * .3, -hw), at(0, -hw * .62), at(0, hw * .62), at(hw * .3, hw), at(thick, hw * 1.25)]);
+    }
+    const pos = [], tri = (A, B, C) => pos.push(...A, ...B, ...C); for (let i = 0; i < n; i++) for (let j = 0; j < 5; j++) { const A = ring[i][j], B = ring[i][j + 1], C = ring[i + 1][j], D = ring[i + 1][j + 1]; tri(A, B, C); tri(B, D, C); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals(); parts.push(g);
   };
-  if (design === 1) { // 5-spoke concave
-    for (let i = 0; i < 5; i++) addSpoke(i / 5 * Math.PI * 2, rRim * .88, r * .10, .026, r * .08, -.026);
-  } else if (design === 2) { // 10-spoke motorsport
-    for (let i = 0; i < 10; i++) addSpoke(i / 10 * Math.PI * 2, rRim * .88, r * .055, .022, r * .08, -.024);
-  } else if (design === 3) { // Split Y-spoke GT3
-    for (let i = 0; i < 5; i++) {
-      const a = i / 5 * Math.PI * 2;
-      for (const d of [-.14, .14]) {
-        const b = new THREE.BoxGeometry(.02, rRim * .66, r * .046);
-        b.translate(0, rRim * .33, 0);
-        b.rotateX(d * 1.45);
-        b.translate(xOut - side * .024, r * .16, 0);
-        b.rotateX(a);
-        parts.push(b);
-      }
-      addSpoke(a, r * .22, r * .06, .022, r * .06, -.028);
-    }
-  } else if (design === 4) { // Sculpted turbofan aero disc
-    const disc = new THREE.CylinderGeometry(rRim * .95, rRim * .95, .02, LEAN ? 16 : 28);
-    disc.rotateZ(Math.PI / 2); disc.translate(xOut - side * .018, 0, 0);
-    parts.push(disc);
-    for (let i = 0; i < 16; i++) addSpoke(i / 16 * Math.PI * 2, rRim * .55, r * .026, .028, rRim * .32, -.010);
-  } else if (design === 5) { // Deep-dish stepped split-5
-    const barrel = new THREE.CylinderGeometry(rRim, rRim * .96, w * .34, LEAN ? 16 : 24, 1, true);
-    barrel.rotateZ(Math.PI / 2); barrel.translate(xOut - side * (w * .17), 0, 0);
-    parts.push(barrel);
-    for (let i = 0; i < 5; i++) {
-      const a = i / 5 * Math.PI * 2;
-      for (const d of [-.07, .07]) addSpoke(a + d, rRim * .86, r * .044, .024, r * .08, -.058);
-    }
-  }
-  const merged = mergeGeometries(parts.map(g => g.index ? g.toNonIndexed() : g));
-  for (const g of parts) g.dispose();
-  merged.computeVertexNormals();
+  const T = Math.PI * 2;
+  if (design === 1) for (let i = 0; i < 5; i++) spoke(i / 5 * T, i / 5 * T, r * .15, r * .2);
+  else if (design === 2) for (let i = 0; i < 10; i++) spoke(i / 10 * T, i / 10 * T, r * .075, r * .06);
+  else if (design === 3) for (let i = 0; i < 7; i++) { const a = i / 7 * T; spoke(a, a, r * .085, r * .075, r * .1, R * .52); for (const d of [-.2, .2]) spoke(a, a + d, r * .06, r * .055, R * .46); }
+  else if (design === 4) { lathe([[r * .12, foot - .012], [R * .42, foot - .004], [R * .72, foot + .002], [R * .9, foot - .006], [R * .95, foot - .02]]); for (let i = 0; i < 20; i++) spoke(i / 20 * T, i / 20 * T + .1, r * .02, r * .034, R * .5, R * .93, .02); }
+  else if (design === 5) for (let i = 0; i < 5; i++) for (const d of [-.1, .1]) spoke(i / 5 * T + d * .8, i / 5 * T + d * 1.25, r * .07, r * .075, r * .08, R * .93);
+  const hx = foot - deep; lathe([[r * .165, hx - r * .06], [r * .165, hx - .004], [r * .15, hx + .006], [r * .085, hx + .008]], 24); lathe([[r * .075, hx + .002], [r * .072, hx + .016], [r * .05, hx + .02], [.0001, hx + .021]], 20);
+  for (let i = 0; i < 5; i++) { const a = (i + .5) / 5 * T, g = new THREE.CylinderGeometry(r * .02, r * .022, .016, 6); g.rotateZ(-Math.PI / 2); g.translate(hx + .012, Math.cos(a) * r * .118, Math.sin(a) * r * .118); parts.push(g.toNonIndexed()); g.dispose(); }
+  const merged = mergeGeometries(parts); for (const g of parts) g.dispose();
+  if (side < 0) merged.rotateY(Math.PI);
   return merged;
 }
 
@@ -1115,7 +1106,7 @@ export function disposeParts(v) {
 export function partsKey(t) {
   if (!t) return '';
   return [
-    t.col || '', t.fin || 0, t.strp || 0, t.col2 || '',
+    t.sus || 0, t.col || '', t.fin || 0, t.strp || 0, t.col2 || '',
     t.wing || 0, t.rwing || 0, t.front || 0, t.skirt || 0, t.diff || 0, t.tip || 0,
     t.cbon ? 1 : 0, t.croof ? 1 : 0, t.cboot ? 1 : 0, t.cmir ? 1 : 0,
     t.rim || 0, t.rcol || '', t.cal || '', t.tlet ? 1 : 0,
@@ -1124,26 +1115,27 @@ export function partsKey(t) {
 }
 
 function buildPanelGeos(real, M, t) {
-  const paintEntry = (real.made || []).find(q => q.m.userData.k === 'paint');
-  if (!paintEntry) return [];
-  const base = paintEntry.base, out = [];
+  const bases = (real.made || []).filter(q => q.m.userData.k === 'paint').map(q => q.base);
+  if (!bases.length) return [];
+  const out = [], add = g => g && out.push(g);
+  // only the surface seen from above, never a second skin underneath
+  const onTop = p => p[1] > M.topAt(p[0], p[2], p[1]) - .035;
+  const panel = (z0, z1, x0, x1, y0, y1, ny) => {
+    const k = z => (z - z0) / Math.max(.05, z1 - z0), hx = z => x0 + (x1 - x0) * k(z), ly = z => y0 + (y1 - y0) * k(z);
+    add(extractPanel(bases, [p => p[2] - z0, p => z1 - p[2], p => hx(p[2]) - p[0], p => hx(p[2]) + p[0], p => p[1] - ly(p[2])], p => p[4] > ny && onTop(p)));
+  };
   if (t.cbon) {
-    // Tighter upward-normal threshold keeps carbon hood strictly inside the bonnet panel (no headlamp brow bleed!)
-    const g = extractPanel(base, (x, y, z, nx, ny) => z > M.cowlZ - .04 && z < M.frontMaxZ - .07 && Math.abs(x) < M.sillW * .78 && y > M.frontY + .20 && y < M.beltY + .14 && ny > .68);
-    if (g) out.push(g);
+    const ref = M.topAt(0, M.fz - .1, M.beltY), limit = M.frontMaxZ - .14;
+    let z1 = M.fz - .1; while (z1 < limit && M.topAt(0, z1 + CELL, -9) > ref - .14) z1 += CELL;
+    const z0 = M.cowlZ + .03;
+    panel(z0, z1, M.sillW * .72, M.sillW * .56, M.topAt(0, z0 + .1, M.beltY) - .17, M.topAt(0, z1 - .03, ref) - .1, .3);
   }
-  if (t.croof) {
-    const g = extractPanel(base, (x, y, z, nx, ny) => z > M.roofEndZ + .01 && z < M.roofFrontZ + .04 && Math.abs(x) < M.roofW * .94 && y > M.roofY - .14 && ny > .72);
-    if (g) out.push(g);
-  }
-  if (t.cboot) {
-    const g = extractPanel(base, (x, y, z, nx, ny) => z < (M.isWagon ? M.roofEndZ + .04 : M.deckEndZ + .72) && z > M.rearMinZ - .02 && Math.abs(x) < M.deckW * .96 && y > (M.isWagon ? M.diffY + .38 : M.deckY0 - .12) && ny > .52);
-    if (g) out.push(g);
-  }
-  if (t.cmir && M.mirrors.length) {
-    const g = extractPanel(base, (x, y, z) => M.mirrors.some(m => Math.hypot(x - m.x, y - m.y, z - m.z) < .19));
-    if (g) out.push(g);
-  }
+  if (t.croof) panel(M.roofEndZ + .02, M.roofFrontZ, M.roofW * .9, M.roofW * .9, M.roofY - .14, M.roofY - .14, .55);
+  if (t.cboot && M.isWagon) { // tailgate below the window: only the outermost rear-facing skin
+    const y0 = M.diffY + .42, y1 = M.beltY + .02, hx = M.deckW * .72;
+    add(extractPanel(bases, [p => p[1] - y0, p => y1 - p[1], p => hx - p[0], p => hx + p[0], p => -.9 - p[2]], p => p[5] < -.6 && -p[2] > M.G.rear.max(p[0] - .02, p[0] + .02, p[1] - .02, p[1] + .02) - .05));
+  } else if (t.cboot) panel(M.rearMinZ - .02, M.deckEndZ + .6, M.deckW * .92, M.deckW * .92, M.deckY0 - .1, M.deckY0 - .1, .45);
+  if (t.cmir) for (const m of M.mirrors) add(extractPanel(bases, [], p => Math.hypot(p[0] - m.x, p[1] - m.y, p[2] - m.z) < .19));
   return out;
 }
 
@@ -1183,6 +1175,9 @@ export function applyParts(v, carId, look, dmg = 0) {
   } else {
     real.setPaintMat(null);
   }
+  const bodyMat = (real.made || []).find(q => q.m.userData.k === 'paint')?.m.material;
+  const wheelMat = t.strp && !real.police ? getCustomPaint(cleanHex(t.col) || '#' + (real.baseCol || 0xe9ecee).toString(16).padStart(6, '0'), t.fin || 0, 0) : bodyMat;
+  if (wheelMat) for (const w of real.wheels) for (const ch of w.s.children) if (ch.isMesh && ch.userData.k === 'paint') ch.material = wheelMat;
 
   // 2. Window tint (0 extra draw calls!)
   real.setGlassMat(t.tint ? getTintedGlass(t.tint) : null);
@@ -1191,7 +1186,7 @@ export function applyParts(v, carId, look, dmg = 0) {
   real.setHeadCol(t.hl ? (HEAD_COLS[t.hl]?.hex || null) : null);
 
   // 4. Ride height & wheel spacers (keep tyres firmly planted on y = 0!)
-  const drop = RIDE_STEPS[t.ride || 0]?.drop || 0;
+  const drop = (RIDE_STEPS[t.ride || 0]?.drop || 0) + (SUS_LOW[t.sus] || 0); // the body comes down, the wheels stay on the road
   const spc = SPACERS[t.spc || 0]?.out || 0;
   for (const w of real.wheels) {
     w.g.position.set(w.h.c.x + Math.sign(w.h.c.x) * spc, w.h.c.y + drop, w.h.c.z);
@@ -1206,7 +1201,7 @@ export function applyParts(v, carId, look, dmg = 0) {
   else if (t.wing === 3) { const p = buildGTWing(M, false); carbonParts.push(...p.carbon); metalParts.push(...p.metal); }
   else if (t.wing === 4) { const p = buildGTWing(M, true); carbonParts.push(...p.carbon); metalParts.push(...p.metal); }
   if (t.rwing) { const p = buildRoofSpoiler(M); carbonParts.push(...p.carbon); }
-  if (t.front === 1 || t.front === 3) { const p = buildSplitter(M); carbonParts.push(...p.carbon); metalParts.push(...p.metal); }
+  if (t.front === 1 || t.front === 3) { const p = buildSplitter(M, t.front === 3); carbonParts.push(...p.carbon); metalParts.push(...p.metal); }
   if (t.front === 2 || t.front === 3) { const p = buildCanards(M); carbonParts.push(...p.carbon); }
   if (t.skirt) { const p = buildSkirts(M); carbonParts.push(...p.carbon); }
   if (t.diff) { const p = buildDiffuser(M); carbonParts.push(...p.carbon); }
@@ -1257,7 +1252,7 @@ export function applyParts(v, carId, look, dmg = 0) {
       color: t.rcol || '#c6ccd2',
       roughness: rimColInfo[4] ?? .24,
       metalness: rimColInfo[5] ?? .85,
-      envMapIntensity: 1.4,
+      envMapIntensity: 1.4, side: THREE.DoubleSide,
     });
     mats.push(customRimMat);
   }
@@ -1279,6 +1274,10 @@ export function applyParts(v, carId, look, dmg = 0) {
           ch.visible = false; rimHidden.push(ch);
         }
       }
+      for (const ch of [...w.s.children]) {
+        if (!ch.isMesh || !ch.visible || ch.userData.parts) continue; const g = withoutFace(ch.geometry, w.h.r, w.h.w, Math.sign(w.h.c.x)); if (!g) continue;
+        const m = new THREE.Mesh(g, ch.material); m.castShadow = ch.castShadow; m.receiveShadow = ch.receiveShadow; m.userData.parts = 1; m.userData.k = ch.userData.k; ch.visible = false; rimHidden.push(ch); w.s.add(m); geos.push(g); rimAdded.push(m);
+      }
       const rg = buildRimFace(t.rim, w.h.r, w.h.w, Math.sign(w.h.c.x));
       const rm = new THREE.Mesh(rg, customRimMat);
       rm.receiveShadow = true; rm.userData.parts = 1;
@@ -1286,7 +1285,7 @@ export function applyParts(v, carId, look, dmg = 0) {
     }
     if (t.tlet) {
       const s = Math.sign(w.h.c.x);
-      const tq = new THREE.RingGeometry(w.h.r * .68, w.h.r * .97, LEAN ? 16 : 24);
+      const tq = new THREE.RingGeometry(w.h.r * .72, w.h.r * .985, LEAN ? 16 : 24);
       tq.rotateY(s > 0 ? Math.PI / 2 : -Math.PI / 2);
       tq.translate(s * (w.h.w * .505), 0, 0);
       const tm = new THREE.MeshBasicMaterial({ map: getTyreLetterTex(), transparent: true, alphaTest: .25, depthWrite: false });
@@ -1298,103 +1297,6 @@ export function applyParts(v, carId, look, dmg = 0) {
 
   real.root.add(group);
   v._parts = { group, geos, mats, texs, panelMeshes, rimAdded, rimHidden, rimOrig, tyreAdded };
-}
-
-// ---- Live preview orbit camera controller (runs while the Tuning / Body Shop app is open)
-const CAM_PRESETS = {
-  q3: { a: .72, p: .22, d: 1.48, y: .56 },   // 3/4 hero centered above minimap
-  rear: { a: Math.PI + .24, p: .19, d: 1.38, y: .56 },
-  front: { a: .22, p: .17, d: 1.36, y: .52 },
-  side: { a: Math.PI / 2, p: .14, d: 1.46, y: .52 },
-  top: { a: .55, p: .88, d: 1.54, y: .68 },
-  wheel: { a: 1.18, p: .08, d: .90, y: .36 },
-};
-
-export class PreviewCam {
-  constructor(G, onStop) {
-    this.G = G; this.onStop = onStop; this.on = false; this.raf = 0; this.car = null;
-    this.yaw = .68; this.pitch = .22; this.dist = 1.38; this.ty = .72;
-    this.tYaw = .68; this.tPitch = .22; this.tDist = 1.38; this.tY = .72;
-    this.spin = true; this.preset = 'q3'; this.last = 0; this.lastDraw = 0; this.drag = null;
-  }
-  angle(name) {
-    const P = CAM_PRESETS[name]; if (!P) return;
-    this.preset = name; this.spin = name === 'q3';
-    this.tYaw = P.a; this.tPitch = P.p; this.tDist = P.d; this.tY = P.y;
-  }
-  start(car, ph) {
-    this.car = car; this.ph = ph;
-    if (this.on) return;
-    if (!car || !this.G || innerWidth < 680) return;
-    this.on = true; this.origCam = this.G.camera;
-    this.yaw = this.tYaw = .68; this.pitch = this.tPitch = .22; this.dist = this.tDist = 1.38; this.ty = this.tY = .72;
-    this.spin = true; this.last = performance.now(); this.lastDraw = 0;
-    const onDown = e => {
-      if (e.target.closest('#phone')) return;
-      this.spin = false;
-      this.drag = { x: e.clientX, y: e.clientY, y0: this.tYaw, p0: this.tPitch };
-    };
-    const onMove = e => {
-      if (!this.drag) return;
-      this.tYaw = this.drag.y0 - (e.clientX - this.drag.x) * .008;
-      this.tPitch = THREE.MathUtils.clamp(this.drag.p0 + (e.clientY - this.drag.y) * .005, .04, 1.15);
-    };
-    const onUp = () => { this.drag = null; };
-    this._ev = { onDown, onMove, onUp };
-    addEventListener('pointerdown', onDown, true);
-    addEventListener('pointermove', onMove, true);
-    addEventListener('pointerup', onUp, true);
-    const loop = now => {
-      if (!this.on) return;
-      if (!this.ph?.el?.isConnected || this.ph.app !== 'tune' || !this.car || this.car.gone) { this.stop(); return; }
-      const dt = Math.min(.08, (now - this.last) / 1000); this.last = now;
-      if (this.spin && !this.drag) this.tYaw += dt * .32;
-      const k = 1 - Math.exp(-dt * 8);
-      this.yaw += (this.tYaw - this.yaw) * k;
-      this.pitch += (this.tPitch - this.pitch) * k;
-      this.dist += (this.tDist - this.dist) * k;
-      this.ty += (this.tY - this.ty) * k;
-      // Cap preview render rate on fanless Mac / phones (~28fps desktop, ~15fps LEAN)
-      if (now - this.lastDraw >= (LEAN ? 66 : 36)) {
-        this.lastDraw = now;
-        this.applyCam();
-        if (this.G.comp) this.G.comp.render(dt);
-        else this.G.r.render(this.G.scene, this.G.cam);
-      }
-      this.raf = requestAnimationFrame(loop);
-    };
-    this.raf = requestAnimationFrame(loop);
-  }
-  applyCam() {
-    const c = this.car, G = this.G, cam = G.cam; if (!c || !cam) return;
-    const len = c.spec?.length || 4.8, R = len * .82 * this.dist;
-    const a = c.yaw + this.yaw;
-    const tx = c.x, ty = (c.y || 0) + this.ty, tz = c.z;
-    // Shift look target slightly toward the right side of the camera so the car sits in the open viewport left of the phone!
-    const px = tx + Math.sin(a) * Math.cos(this.pitch) * R;
-    const py = ty + Math.sin(this.pitch) * R;
-    const pz = tz + Math.cos(a) * Math.cos(this.pitch) * R;
-    cam.position.set(px, Math.max(.22, py), pz);
-    const rx = Math.cos(a), rz = -Math.sin(a);
-    const shift = innerWidth > 760 ? Math.min(2.6, len * .42) : 0;
-    cam.lookAt(tx + rx * shift, ty, tz + rz * shift);
-    cam.fov = 44; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-  }
-  stop() {
-    if (!this.on) return;
-    this.on = false;
-    cancelAnimationFrame(this.raf);
-    if (this._ev) {
-      removeEventListener('pointerdown', this._ev.onDown, true);
-      removeEventListener('pointermove', this._ev.onMove, true);
-      removeEventListener('pointerup', this._ev.onUp, true);
-      this._ev = null;
-    }
-    this.drag = null; this.car = null;
-    if (this.G && Object.hasOwn(this.G, 'camera')) delete this.G.camera;
-    this.G?.cam && (this.G.cam.fov = 62, this.G.cam.updateProjectionMatrix());
-    this.onStop?.();
-  }
 }
 
 // ---- Inline SVG icons for rim designs
@@ -1439,6 +1341,7 @@ export function unpackLook(raw) {
   } catch { return null; }
 }
 
+export const SUS_LOW = [0, .035, .055];
 export const lookLow = t => RIDE_STEPS[t?.ride || 0]?.drop || 0;
 export const bodyPrice = (k, v) => {
   if (BODY_CATS[k]) return BODY_CATS[k].l[v]?.c || 0;
@@ -1456,7 +1359,3 @@ export const bodyPrice = (k, v) => {
   if (k === 'plate') return v ? 150 : 0;
   return 0;
 };
-export const PREVIEW_ANGLES = [
-  ['q3', '3/4', '3/4'], ['rear', 'પાછળ', 'Rear'], ['front', 'આગળ', 'Front'],
-  ['side', 'બાજુ', 'Side'], ['top', 'ઉપર', 'Roof'], ['wheel', 'વ્હીલ', 'Wheels'],
-];

@@ -1,0 +1,66 @@
+/* The workshop. The car fills the free part of the screen; the panel sits beside it, or below it on an upright phone. */
+body.bay #ui,body.bay #touch,body.bay #pad{visibility:hidden!important}
+body .over:has(#ws),body.touch .over:has(#ws){display:block;padding:0;background:none;animation:none}
+#ws{position:absolute;inset:0;color:#eef1f4;font:500 15px/1.3 var(--ui);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;--pw:min(430px,44vw);--gold:#ffb02e}
+#ws button{border:0;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation}
+#ws svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ws-view{position:absolute;inset:0 calc(var(--pw) + 14px) 0 0;touch-action:none;cursor:grab}
+.ws-view:active{cursor:grabbing}
+.ws-top{position:absolute;left:calc(14px + env(safe-area-inset-left));top:calc(14px + env(safe-area-inset-top));right:calc(var(--pw) + 28px);display:flex;gap:10px;pointer-events:none}
+.ws-top>*{pointer-events:auto}
+#ws .ws-ic{width:46px;height:46px;padding:0;display:grid;place-items:center;flex:none;border-radius:14px;background:rgba(28,33,41,.86)}
+.ws-cars{display:flex;gap:6px;min-width:0;overflow-x:auto;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-x}
+.ws-cars::-webkit-scrollbar,.ws-tabs::-webkit-scrollbar{display:none}
+#ws .ws-cars button,#ws .ws-tools button{height:46px;padding:0 16px;border-radius:14px;background:rgba(28,33,41,.86);white-space:nowrap;flex:none}
+#ws .ws-cars button.on{background:#eef1f4;color:#14181e;font-weight:600}
+.ws-tools{position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:6px}
+#ws .ws-tools .ws-ic{padding:0;width:46px}
+.ws-panel{position:absolute;top:calc(14px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:var(--pw);display:flex;flex-direction:column;background:#14181e;border-radius:20px;overflow:hidden}
+.ws-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:10px 10px 6px;flex:none}
+#ws .ws-tabs button{display:grid;justify-items:center;gap:3px;padding:8px 4px 7px;border-radius:12px;background:none;color:#aab3bd;font-size:13px}
+#ws .ws-tabs button.on{background:#2a313c;color:#fff}
+.ws-stat{display:grid;grid-template-columns:auto auto 1fr 1fr;align-items:center;gap:14px;padding:8px 18px 10px;flex:none;font-size:13px;color:#aab3bd}
+.ws-stat p{margin:0;white-space:nowrap}.ws-stat p b{font-size:19px;color:#fff;font-variant-numeric:tabular-nums}.ws-stat em{font-style:normal;color:#6fdc8c}
+.ws-stat span{display:block;font-size:12px;margin-bottom:4px}.ws-stat i{display:block;position:relative;height:5px;border-radius:3px;background:#2a313c;overflow:hidden}
+.ws-stat u{position:absolute;inset:0;border-radius:3px;background:#e4e8ec;transform-origin:0 0;transition:transform .25s}.ws-stat u.up{background:#6fdc8c}
+.ws-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:2px 14px 18px;scrollbar-width:thin;scrollbar-color:#3a4350 transparent;overflow-anchor:none}
+.ws-body h4{margin:16px 4px 9px;font:600 15px/1.2 var(--ui);color:#fff}
+.ws-body h4 em{font-style:normal;color:var(--gold)}
+.ws-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ws-grid.ws-3{grid-template-columns:repeat(3,1fr)}
+#ws .ws-opt{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:62px;padding:11px 13px;text-align:left;border-radius:14px;background:#1f252e;outline:2px solid transparent;outline-offset:-2px}
+#ws .ws-opt b{font-weight:600;font-size:14.5px}#ws .ws-opt small{color:#aab3bd;font-size:12.5px}
+#ws .ws-opt em,#ws .ws-sw em{margin-top:auto;font-style:normal;font-size:12.5px;color:#aab3bd}
+#ws .ws-opt.on{background:#39424f;outline-color:#eef1f4}#ws .ws-opt.on em{color:#fff}
+#ws .ws-opt.due{background:#40341c;outline-color:var(--gold)}#ws .ws-opt.due em,#ws .ws-sw.due em{color:var(--gold)}
+#ws .ws-rim{align-items:center;text-align:center;padding:12px 6px 10px}#ws .ws-rim svg{width:46px;height:46px;stroke-width:initial;fill:initial;stroke:initial}
+.ws-sws{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px}
+#ws .ws-sw{display:grid;justify-items:center;align-content:start;gap:4px;padding:9px 3px 8px;border-radius:14px;background:none;font-size:12.5px;line-height:1.15;outline:2px solid transparent;outline-offset:-2px}
+#ws .ws-sw i{width:38px;height:38px;border-radius:50%;box-shadow:0 0 0 1px rgba(255,255,255,.16)}
+#ws .ws-sw.on{background:#39424f;outline-color:#eef1f4}#ws .ws-sw.due{background:#40341c;outline-color:var(--gold)}
+.ws-any{display:flex;align-items:center;gap:12px;margin-top:8px;padding:8px 13px;border-radius:14px;background:#1f252e;cursor:pointer}
+.ws-any input{width:46px;height:34px;padding:0;border:0;background:none;cursor:pointer}
+#ws .ws-all{width:100%;min-height:48px;margin-top:12px;border-radius:14px;background:#2a313c;font-weight:600}
+.ws-plate input{width:100%;box-sizing:border-box;height:58px;border:0;border-radius:12px;background:#eef2f3;color:#1a3d28;text-align:center;font:800 28px/1 ui-monospace,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase;-webkit-user-select:text;user-select:text}
+.ws-plate input::placeholder{color:#a9b8af}
+.ws-shops{display:grid;gap:6px}#ws .ws-shops button{display:grid;gap:2px;text-align:left;padding:11px 13px;border-radius:14px;background:#1f252e}#ws .ws-shops b{font-weight:600}#ws .ws-shops small{color:#aab3bd}
+.ws-body details{margin:16px 4px 0;color:#aab3bd;font-size:12.5px}.ws-body summary{min-height:32px;cursor:pointer}.ws-none{margin:28px 6px;color:#aab3bd}
+.ws-order{display:flex;align-items:center;gap:8px;padding:10px 14px 14px;flex:none;min-height:50px;background:#1a1f27}
+.ws-order>span{flex:1;padding-left:4px;color:#aab3bd}
+#ws .ws-order button,#ws .ws-box>button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:50px;padding:0 16px;border-radius:14px;background:#2a313c;font-weight:600;white-space:nowrap}
+#ws .ws-order .ws-list{flex:1;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#5c6774}
+#ws .ws-go,#ws .ws-order .ws-go,#ws .ws-box>.ws-go{background:var(--gold);color:#1b1305;font-weight:700}#ws .ws-go:disabled{opacity:.5;cursor:default}
+.ws-ask{position:absolute;inset:0;display:grid;place-items:center;padding:20px;background:rgba(5,8,12,.62);z-index:2}.ws-ask[hidden]{display:none}
+.ws-box{display:flex;flex-direction:column;gap:8px;width:min(420px,100%);max-height:calc(100dvh - 40px);box-sizing:border-box;padding:20px;border-radius:20px;background:#1a1f27}
+.ws-box h3{margin:0 0 6px;font:700 20px/1.2 var(--ui)}.ws-box>*{flex:none}.ws-box ul{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:4px;flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+.ws-box li{display:flex;align-items:center;gap:10px;min-height:46px}.ws-box li span{flex:1}.ws-box li small{display:block;color:#aab3bd;font-size:13px}#ws .ws-box li button{width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:#2a313c}
+#ws button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media (max-width:820px) and (orientation:portrait){
+  #ws{--ph:56dvh}.ws-view{inset:0 0 var(--ph) 0}
+  .ws-top{right:14px}.ws-tools{bottom:calc(var(--ph) + 10px);gap:5px}#ws .ws-tools button{height:40px;padding:0 12px;font-size:14px}#ws .ws-tools .ws-ic{width:40px}
+  .ws-panel{top:auto;left:0;right:0;bottom:0;width:auto;height:var(--ph);border-radius:20px 20px 0 0;padding-bottom:0}
+  .ws-tabs{display:flex;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;overscroll-behavior:contain}#ws .ws-tabs button{flex:none;min-width:66px}
+  .ws-order{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+}
+@media (max-height:520px) and (orientation:landscape){
+  #ws{--pw:min(390px,50vw)}.ws-panel{top:8px;bottom:8px;right:calc(8px + env(safe-area-inset-right))}.ws-tabs{display:flex;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;padding:6px 8px 2px}#ws .ws-tabs button{flex:none;display:flex;padding:8px 12px}.ws-stat{padding:4px 16px 6px}.ws-order{padding:6px 10px 8px;min-height:44px}#ws .ws-order button{min-height:44px}#ws .ws-tools button{height:40px;padding:0 11px;font-size:13.5px}
+}

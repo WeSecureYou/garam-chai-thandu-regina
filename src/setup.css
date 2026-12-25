@@ -1,16 +1,9 @@
-/* tuning bench: its own scrolling panel, big thumbs, no edge strips */
-.over .tbench{box-sizing:border-box;width:min(1040px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:14px;border-radius:18px;background:#14181e;color:#eef1f4;text-align:left;font-size:14px;-webkit-overflow-scrolling:touch}
-.tbench header{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.tbench h3{margin:0;font-size:18px}
+/* the setup page inside the workshop */
 .tbench button{min-height:40px;padding:6px 13px;border:0;border-radius:10px;background:#262d37;color:inherit;font:inherit;cursor:pointer}
 .tbench button.on{background:#e8681c;color:#fff}
 .tbench button:disabled{opacity:.35;cursor:default}
-.tbench .tb-x{width:44px;height:44px;padding:0;display:grid;place-items:center}
-.tbench .tb-x svg{width:20px;height:20px;stroke:currentColor;stroke-width:2.4;fill:none}
 .tb-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .tb-slot{display:flex;gap:2px}
-.tb-cols{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:14px}
-.tb-read{align-self:start;position:sticky;top:0}
 .tb-cards{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
 .tb-cards div{background:#1d232b;border-radius:12px;padding:8px 10px}
 .tb-cards small,.tb-cards span{display:block;color:#aab3bd;font-size:12px}
@@ -27,7 +20,11 @@
 .tb-set input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-11px;border-radius:50%;background:#ff9a3d}
 .tb-set input::-moz-range-track{height:8px;border-radius:4px;background:#333c48}
 .tb-set input::-moz-range-thumb{width:30px;height:30px;border:0;border-radius:50%;background:#ff9a3d}
-.tb-set.off>span,.tb-set.off>b,.tb-set.off input{opacity:.35}
-.tb-set em{grid-column:1/-1;font-size:12px;font-style:normal;color:#aab3bd}
 .tb-note{color:#aab3bd;font-size:12px}
-@media (max-width:700px){.tbench .tb-row{flex-wrap:nowrap;overflow-x:auto;touch-action:pan-x pan-y;scrollbar-width:none}.tbench .tb-row>*{flex:none}.tbench nav.tb-row{position:sticky;top:-10px;z-index:1;padding:6px 0;background:#14181e}.tb-cols{display:block}.tb-read{position:static}.tbench{padding:10px}}
+.tbench{padding-top:8px;font-size:14px}
+.tb-cards{grid-template-columns:repeat(3,1fr)!important}
+#ws .tbench button{min-height:42px;padding:6px 13px;border-radius:11px;background:#262d37}
+#ws .tbench button.on{background:#eef1f4;color:#14181e;font-weight:600}
+#ws .tbench .tb-add{background:#ffb02e;color:#1b1305;font-weight:700}
+.tb-short{margin-top:8px;padding:12px 13px;border-radius:14px;background:#1f252e}.tb-short p{margin:0 0 10px;color:#c4ccd5;line-height:1.4}
+.tb-set{touch-action:pan-y}
