@@ -940,7 +940,7 @@ export class Clutter {
     this._sc.X = X; this._sc.Z = Z; this._sc.fx = nfx; this._sc.fz = nfz; this._sc.all = all;
     const C = this._cl ||= [], R = [13, 22, 28][this.tier]; C.length = 0; for (const id in this.lots) { const L = this.lots[id]; L.on = 0; (L.cl ||= new Uint8Array(L.max)).fill(0); if (L.close) for (let i = 0; i < L.n; i++) { const d = Math.hypot(L.m[i * 16 + 12] - X, L.m[i * 16 + 14] - Z); if (d < R) C.push({ d, L, i }); } }
     if (C.length > this.nClose) C.sort((a, b) => a.d - b.d); for (let q = 0; q < C.length && q < this.nClose; q++) { const { L, i } = C[q]; L.cl[i] = 1; L.im.array.set(L.m.subarray(i * 16, i * 16 + 16), L.on * 16); L.ic.array.set(L.c.subarray(i * 3, i * 3 + 3), L.on * 3); L.on++; }
-    let shade = 0; const U = this.under; for (const id in this.lots) { const L = this.lots[id], long = id === 'pickup' ? 1.15 : 1; for (let i = 0; i < L.n && shade < 64; i++) { const k = i * 16; if (Math.hypot(L.m[k + 12] - X, L.m[k + 14] - Z) > 45) continue; const a = U.instanceMatrix.array, o = shade++ * 16; a.set(L.m.subarray(k, k + 16), o); a[o + 8] *= long; a[o + 10] *= long; } } U.count = shade; U.instanceMatrix.needsUpdate = true;
+    let shade = 0; const U = this.under; for (const id in this.lots) { const L = this.lots[id], wide = id === 'pickup' ? 1.0 : id === 'suv' ? .96 : .92, long = id === 'pickup' ? 1.0 : .86; for (let i = 0; i < L.n && shade < 64; i++) { const k = i * 16; if (Math.hypot(L.m[k + 12] - X, L.m[k + 14] - Z) > 45) continue; const a = U.instanceMatrix.array, o = shade++ * 16; a.set(L.m.subarray(k, k + 16), o); a[o + 0] *= wide; a[o + 2] *= wide; a[o + 8] *= long; a[o + 10] *= long; } } U.count = shade; U.instanceMatrix.needsUpdate = true;
     for (const id in this.lots) {
       const L = this.lots[id], K = [L.near, L.far, L.snow, L.fsnow], n = [0, 0, 0, 0]; if (L.close) { for (const m of L.close) m.count = L.on; if (L.on) L.im.needsUpdate = L.ic.needsUpdate = true; }
       const put = (k, i) => { K[k].instanceMatrix.array.set(L.m.subarray(i * 16, i * 16 + 16), n[k]++ * 16); };
@@ -1078,6 +1078,14 @@ export class Clutter {
       this.lotPool.material.opacity = night * .36;
       this.lotPool.visible = night > .02;
       this.bulbs.visible = night > .08;
+    }
+    const su = this.under?.userData?.u;
+    if (su) {
+      const sk = this.G.sky;
+      su.uSun.value.copy(sk.sunDir || sk.U.sunDir?.value || UP);
+      su.uNight.value = night;
+      su.uSnow.value = sk.w?.snowy || 0;
+      su.uOver.value = sk.w?.cloud || 0;
     }
 
     // Animate birds wheeling slowly overhead (30 Hz update is smooth in the sky)
