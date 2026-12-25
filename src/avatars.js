@@ -428,6 +428,7 @@ const _qA = new THREE.Quaternion();
 const _qB = new THREE.Quaternion();
 const _qC = new THREE.Quaternion();
 const _qD = new THREE.Quaternion();
+const _qE = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _vA = new THREE.Vector3();
 const _vB = new THREE.Vector3();
@@ -456,8 +457,7 @@ function charEuler(x, y, z, order = 'YXZ') {
 
 function applyCharEuler(bone, root, x, y, z, order = 'YXZ') {
   if (!bone || !bone.parent) return;
-  const q = new THREE.Quaternion().setFromEuler(_e.set(x, y, z, order));
-  applyCharRot(bone, root, q);
+  applyCharRot(bone, root, _qE.setFromEuler(_e.set(x, y, z, order)));
 }
 
 const SEATED = new Set(['drive', 'sit', 'ride']);
@@ -574,6 +574,8 @@ export class RealisticAvatar {
 
   // standing about: the weight settles on one leg, then the other, and the arms hang easy
   relax(dt, parentGroup, idle) {
+    if (!FREE.has(this.state)) { this.ease = 0; return; }
+    if (LITE && this.look.preset) return;
     this.ease = (this.ease || 0) + ((idle ? 1 : 0) - (this.ease || 0)) * (1 - exp(-dt * 3)); const w = this.ease; if (w < .02) return;
     const B = this.bones, R = this.root, bip = B.get('Bip01'), lf = B.get('Bip01_L_Foot'), rf = B.get('Bip01_R_Foot'); if (!bip || !lf || !rf) return;
     const s = clamp(sin(this.t * .38 + (this.fidT0 ||= 1 + this.phase * 6)) * 2.2, -1, 1), breath = sin(this.t * 1.7);
