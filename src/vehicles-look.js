@@ -2,6 +2,7 @@
 // wiped arcs on the windscreen, tyre relief, snow with a broken edge. No textures, no extra draws.
 import * as THREE from 'three';
 import { SZ } from './season.js';
+import { LEAN } from './lean.js';
 
 const NOISE = `
 float vh(vec3 p){ return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.55); }
@@ -29,7 +30,8 @@ const REFLECT = `#include <lights_fragment_maps>
     clearcoatRadiance = cityMirror(clearcoatRadiance, inverseTransformDirection(reflect(-geometryViewDir, geometryClearcoatNormal), viewMatrix));
   #endif
 #endif`;
-const hook = (m, key, fn) => { const was = m.onBeforeCompile, k = m.customProgramCacheKey(); m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.uniforms.uSalt = SZ.sno; fn(s); }; m.customProgramCacheKey = () => k + key; return m; };
+const hook = (m, key, fn) => { if (LEAN) return m; // phones keep the plain materials
+  const was = m.onBeforeCompile, k = m.customProgramCacheKey(); m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.uniforms.uSalt = SZ.sno; fn(s); }; m.customProgramCacheKey = () => k + key; return m; };
 const local = (s, decl, set) => { s.vertexShader = 'varying vec3 vCar;\n' + decl + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCar = position;' + set); };
 
 // paint: salt and slush thick on the sills, arches, tail and lower doors, thinning upwards
@@ -96,6 +98,7 @@ diffuseColor.a = mix(diffuseColor.a, .93, film);`)
 }
 // the far-away skins have paint and glass in one picture, so they get the lower film and the mirrored street
 export function skinSalt(f) {
+  if (LEAN) return 'varying vec3 vCar;\n' + f;
   return NOISE + MIRROR + 'uniform float uSalt;\nvarying vec3 vCar;\n' + f
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 float patchy = vn(vCar * 7.);
@@ -125,5 +128,5 @@ export function contactShadow(max) {
   g.filter = 'blur(7px)'; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(11, 12, 42, 104, 14); g.fill();
   const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.6, 5.4).rotateX(-Math.PI / 2).translate(0, .03, 0),
     new THREE.MeshBasicMaterial({ color: 0x05070a, alphaMap: new THREE.CanvasTexture(c), transparent: true, opacity: .68, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), max);
-  m.count = 0; m.frustumCulled = false; m.matrixAutoUpdate = false; return m;
+  m.count = 0; m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = !LEAN; return m;
 }

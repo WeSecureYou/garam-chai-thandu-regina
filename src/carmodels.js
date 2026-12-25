@@ -46,8 +46,8 @@ export const lining = f => f.replace('#include <color_fragment>', '#include <col
 const lined = m => { m.onBeforeCompile = s => { s.fragmentShader = lining(s.fragmentShader); }; m.customProgramCacheKey = () => 'car-lined'; };
 const paint = (hex, police) => { const k = hex + '|' + !!police; let m = paints.get(k); if (m) return m; const froz = hex === 0x1e382a; m = new Paint({ color: hex, metalness: froz ? .5 : .46, roughness: froz ? .4 : .3, envMapIntensity: 1.3, side: THREE.DoubleSide, shadowSide: THREE.BackSide }); if (RICH) { m.clearcoat = froz ? .7 : 1; m.clearcoatRoughness = froz ? .2 : .03; } lined(m); if (police) livery(m); paintLook(m); if (paints.size > 40) paints.delete(paints.keys().next().value); paints.set(k, m); return m; };
 export const glass = new Paint({ color: '#0b0f12', metalness: .1, roughness: .05, transparent: true, opacity: .8, envMapIntensity: 1.5, side: THREE.DoubleSide, forceSinglePass: true });
-glass.opacity = .58;
-glass.onBeforeCompile = s => { s.vertexShader = 'varying float vBack;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBack = position.z;'); s.fragmentShader = 'varying float vBack;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a = mix(.86, diffuseColor.a, smoothstep(-.75, -.45, vBack));'); }; // darker behind the front seats, as on real cars
+if (RICH) glass.opacity = .58;
+glass.onBeforeCompile = s => { s.vertexShader = 'varying float vBack;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBack = position.z;'); s.fragmentShader = 'varying float vBack;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a = mix(' + (RICH ? '.86' : '.95') + ', diffuseColor.a, smoothstep(-.75, -.45, vBack));'); }; // darker behind the front seats, as on real cars
 glassLook(glass);
 const trim = grimeLook(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .08, roughness: .6, side: THREE.DoubleSide }));
 const chrome = grimeLook(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .85, roughness: .34, envMapIntensity: 1.3 }));
