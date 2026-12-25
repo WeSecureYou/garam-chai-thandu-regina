@@ -117,3 +117,10 @@ Usage at start: week 88 (resets 27 Dec 05:00). Stop Claude jobs at 94, keep the 
 - UI still old: lobby, settings, dialogs, phone home and most apps, full map, CarPlay frame, workshop. Rules in studio/UI.md, tokens in src/ui.css.
 - Crowd: round 1 rejected (slower, nobody near the player), round 2 running. Not built: own relay for strict networks.
 - Tests: scratchpad mp/two.mjs with phone, dup, iso, iso2, cars, ui scenarios.
+
+### 25 Dec, 14:55
+- New and on /v2: lobby, servers, quick room, character pick, solo games, settings, missions, full map (src/lobby.css, sheets.css, bigmap.css). Checked at desktop and both phone shapes; saves stay apart (iso2).
+- Still old: phone (Gemini, t3/ui-phone2, due 15:50), CarPlay and workshop (Gemini, t3/ui-car2, due 14:50), controls screen, dials, subtitles, dialogs.
+- Crowd round 2 (t3/day-crowd2, 21ee7e5) NOT merged: report says 34 people in front at Victoria Park, its own picture shows none; one of two speed runs slower (55 against 60 fps).
+- Baka on /v2 answers locally: the v2 project has no GROQ_API_KEY.
+- A killed job left the test lock for 40 minutes: mac.sh now frees it. Never edit mac.sh while a job waits in it.
