@@ -11,7 +11,7 @@ import { Lod, cellFor } from './blocklod.js';
 import { Feed } from './feed.js';
 import helperUrl from './blockwork.js?worker&url';
 import { SCAN_GLSL, scanUniforms } from './scans.js';
-import { addIcicleRow, addWindowRelief, addFireEscape, addDownpipe, addRoofClutter, addHouseDetails, addEntranceRecess, addWallDetails, addSkylinePlant, roofDeck, dressWall, capColour, addOfficeFrame, inKit } from './facade.js';
+import { addIcicleRow, addWindowRelief, addFireEscape, addDownpipe, addRoofClutter, addHouseDetails, addEntranceRecess, addStreetBase, addWallDetails, addSkylinePlant, roofDeck, dressWall, capColour, addOfficeFrame, inKit } from './facade.js';
 import { facadeKit, kitDrop, kitUpdate } from './facadekit.js';
 export const TILE = 250;
 export const hash = (x, z, k = 0) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
@@ -1422,15 +1422,18 @@ function block(g, b, r, r2, name, meta) {
     if (le > 1) { g.box((a[0] + a[2]) / 2, (a[1] + a[3]) / 2, le + .26, .42, H - .04, H + .22, Math.atan2(nx, nz), k === 6 ? STONE : LEAN || LITE ? DARK : capColour(r2), L.plain, LEAN || LITE ? SNOW : capColour(r2), LEAN || LITE ? L.snow : L.plain);
       if (le > 5) {
         trims(g, a, le, nx, nz, { k, H, sh, front: i === b.f, col, r, r2, ley, i });
+        if (meta && !LEAN && !LITE && (k === 6 || (i === b.f && (k === 3 || (k === 4 && !sh))))) {
+          addStreetBase(g, a, le, nx, nz, { k, H, sh: k === 6 ? Math.min(3.8, H * .34) : sh, col, r, r2, i, front: i === b.f });
+        }
         if ((k === 3 || k === 4 || k === 6) && i === b.f && (meta || H > 26)) addEntranceRecess(g, a, le, nx, nz, { k, H, front: true, col, sh, r });
         if ((meta || H > 26) && k === 4 && !mc) addOfficeFrame(g, a, le, nx, nz, { H, sh: sh && front ? sh : 0, fh, r });
         else if (meta && !LEAN && !LITE && k !== 5 && !(k === 2 && H < 6) && ley !== L.bluglass && ley !== L.curtain && (front || ((k === 2 || k === 3) && r > .45) || k === 6)) {
-          addWindowRelief(g, a, le, nx, nz, { y0: sh && front ? sh + .25 : 0, y1: H - .6, cw, fh, k, col, r });
+          addWindowRelief(g, a, le, nx, nz, { y0: sh && front ? sh + .25 : (k === 6 || k === 3 ? Math.min(3.9, H * .34) : 0), y1: H - .6, cw, fh, k, col, r });
         }
         if (meta && i === b.f && H < 14 && r > .45) {
           addIcicleRow(g, a[0] + nx * .18, a[1] + nz * .18, a[2] + nx * .18, a[3] + nz * .18, H - .12, nx, nz, b.x + i * 7.3, .45, 2.2);
         }
-        if (meta && (k === 2 || k === 3 || k === 5) && i % 2 === 0 && H < 28) addDownpipe(g, a[0], a[1], nx, nz, 0, H - .2);
+        if (meta && (k === 2 || k === 3 || k === 5 || k === 6) && i % 2 === 0 && H < 28) addDownpipe(g, a[0], a[1], nx, nz, 0, H - .2);
         if (meta && i !== b.f && H < 26) addWallDetails(g, a, le, nx, nz, { k, H, r, r2, i, front: i === b.f });
         if (meta && !fireDone && k === 2 && i !== b.f && H >= 7 && H < 24 && le > 6 && r < .48) {
           fireDone = true;

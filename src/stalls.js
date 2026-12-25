@@ -1063,18 +1063,18 @@ function buildLariBase(c, {
       const wx = sx * (w * 0.45);
       const wz = sz * (d * 0.38);
       // Rubber tire ring
-      c.add('painted', new THREE.TorusGeometry(wheelR - 0.035, 0.038, 8, 18), {
+      c.add('painted', new THREE.TorusGeometry(wheelR - 0.035, 0.038, 12, 36), {
         pos: [wx, wheelR, wz],
         rot: [0, Math.PI / 2, 0],
         color: 0x202226,
       });
       // Painted rim + hub
-      c.add('metal', new THREE.TorusGeometry(wheelR - 0.068, 0.015, 6, 16), {
+      c.add('metal', new THREE.TorusGeometry(wheelR - 0.068, 0.015, 10, 36), {
         pos: [wx, wheelR, wz],
         rot: [0, Math.PI / 2, 0],
         color: trimColor,
       });
-      c.addCyl('metal', 0.045, 0.045, 0.06, 10, {
+      c.addCyl('metal', 0.045, 0.045, 0.06, 16, {
         pos: [wx, wheelR, wz],
         rot: [0, 0, Math.PI / 2],
         color: 0x444952,
