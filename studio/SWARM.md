@@ -104,3 +104,9 @@ Usage at start: week 88 (resets 27 Dec 05:00). Stop Claude jobs at 94, keep the 
 - Mall merged, with walking round trees and kiosks instead of sticking.
 - 12:18 signs merged (better design, no cost). Next round: Sobeys raised letters look like pixel blocks, Readiness Fitness plain yellow (world.js), pink phone-shop window. Mirrors live on Low too (cockpit.js).
 - Owner: lag is in sunny summer, everywhere. First number, old live build, sunny, 108 km/h, High: 51 fps, p95 30 ms, 95 slow frames, sharpness 0.72: summer is much heavier than the snow we always tested. Cost breakdown running. No new graphics before this is fixed.
+
+### Multiplayer (25 Dec, 13:00)
+- Phone, messages and crew: only real players, with an Online label. Weather, season and hour a player picks land at once for all; the database (`now` in api/cloud.js, every 3 s) carries them and who is online when the direct link is down.
+- Updates install themselves when a player stands still (`fresh`, `idle`, `renew` in main.js). Heist, texts and voice calls tested with 3 browsers and the real server code on a local Postgres.
+- PeerJS's free relay servers are gone (no DNS), so two players behind strict networks cannot link. Next: our own relay.
+- Same change on the live version: local branch `mp-live` (on top of origin/main), not pushed. OpenCode: free limit used up. GPT through T3 Code: "Bad Request" on every job since 12:47.
