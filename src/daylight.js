@@ -33,7 +33,7 @@ export function daylight(hour, cloud, dec = -.27) {
   const night = 1 - smooth(-.24, -.02, y);
   const gold = smooth(-.16, .015, y) * (1 - smooth(.08, .44, y)) * (1 - .9 * overcast);
   const twilight = smooth(-.28, -.10, y) * (1 - smooth(-.03, .16, y));
-  const lamps = 1 - smooth(-.045, .13, y);
+  const lamps = 1 - smooth(-.02, .15, y); // on by blue hour, as photocells are on a winter evening
   // The single shadow map changes direction only while both lights are dark.
   const sun = smooth(-.012, .105, y) * (2.25 + 2.05 * smooth(.05, .38, y));
   const moon = .48 * (1 - smooth(-.185, -.035, y));
