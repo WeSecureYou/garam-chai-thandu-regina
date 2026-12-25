@@ -78,3 +78,4 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - 05:00 merged street level (clear win in ride; the pink window is a phone shop, not a bug). 2+2 interleaved drives on a cool Mac: new worst 21-24 ms, p99 18.6-19.4, sharpness 1.00, no freeze; the build before it 25-67. c7 check PASS, aerial 894 calls.
 - 05:02 tick: week 87, session 89, on AC, no one running. /v2 holds 05:00 build. Gemini gets kerb trees + truck shadow (45 min); Claude starts the Play stutters after 05:10.
 - 05:14 session reset (0), week 87. Merged soft car shade + kerb trees (Gemini), with small steps added so new blocks cost no frame. 4+4 drive passes: new worst 23-27 ms, p99 19-20, sharpness 1.00, 0 freezes. c8 in budget (aerial 881). Now: Claude (night-speed, fresh) on stops right after Play and loading, 06:10.
+- 05:22 tick: week 87, session 3, on AC. One Claude thread (start stutters).
