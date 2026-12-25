@@ -86,8 +86,8 @@ export function home(h, first) {
   const existing = !!(S || room || G.playing || C.slot.name || C.slot.rev || !C.fresh());
   const count = M.on ? G.calls.list.length + 1 : server?.online;
   const mode = S ? t('સર્વર','Server') : room ? t('રૂમ','Room') : t('એકલા','Solo');
-  const name = S ? S.name : room ? M.code : C.slot.name;
-  const state = S || room ? (Number.isInteger(count) ? t(`${count} ઑનલાઇન`, `${count} online`) : t('હાજરી તપાસાય છે…','Checking players…'))
+  const name = S ? t('સર્વર પર', 'On the server') : room ? M.code : C.slot.name;
+  const state = S || room ? (Number.isInteger(count) ? S ? t(`મિત્રોનું સર્વર, ${count} ઑનલાઇન`, `Server with friends, ${count} online`) : t(`${count} ઑનલાઇન`, `${count} online`) : t('હાજરી તપાસાય છે…','Checking players…'))
     : `${t('દિવસ','Day')} ${L.s.d + 1} <span>$${Math.round(L.worth).toLocaleString('en-CA')}</span>`;
   const title = existing ? t('ચાલુ રાખો','Continue') : t('રમવાનું શરૂ કરો','Start game');
   const s = h.open(`<div class="home">
@@ -98,7 +98,7 @@ export function home(h, first) {
       <button type="button" class="toggle" data-a="more" aria-expanded="false" aria-label="${t('મેનુ','Menu')}">${icon('more')}</button>
     </header>
     <div class="menu">
-      <h1>${mode}</h1>
+      <h1>${S ? esc(S.name) : mode}</h1>
       <div class="destination"><span class="${S ? 'onlineCount' : ''}">${state}</span></div>
       <p class="connectivity" role="status"></p>
       <button type="button" class="go" data-a="go">${icon('play')}<span>${title}${name ? `<em>${esc(name)}</em>` : ''}</span><kbd>Enter</kbd></button>
