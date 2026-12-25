@@ -384,7 +384,7 @@ export class Sky {
       vertexShader: `attribute float aIdx; uniform vec4 uLP[${lampsN}],uLC[${lampsN}]; uniform int uLN; uniform float uA,uFog,uNight; varying vec2 vP; varying vec3 vC; varying float vS,vNear;
         void main(){ int id = int(aIdx); vP = position.xy; vS = aIdx;
           // street lamps only: a signal head or a shop sign gets no cone of its own
-          if(id >= uLN || max(uA, uNight) < .01 || uLP[id].y < 5.){ gl_Position = vec4(2.,2.,2.,1.); vC = vec3(0.); return; }
+          if(id >= uLN || max(uA, uNight) < .01 || (uA < .01 && abs(uLP[id].y - 6.2) > .05)){ gl_Position = vec4(2.,2.,2.,1.); vC = vec3(0.); return; }
           vec4 lp = uLP[id]; vec4 v = viewMatrix * vec4(lp.xyz, 1.); float z = -v.z;
           float R = 4.3; // the quad hangs below its lamp and ends at the ground
           v.xy += (position.xy - vec2(0., .42)) * R; gl_Position = projectionMatrix * v; vNear = smoothstep(2., 9., z);
@@ -405,6 +405,7 @@ export class Sky {
             s += step(.80, h(id + 9.7)) * (1. - smoothstep(.04, .2, length(fract(c) - .5 - o * .55))); }
           float lit = exp(-d*d*3.2) * .5 + cone * .7;
           g = (g + s * lit * .55 * vNear) * uNight + uA * (exp(-d*d*5.5) * .45);
+          if(g * edge < .002) discard;
           gl_FragColor = vec4(vC * g * edge, 1.);
 #include <colorspace_fragment>
 }`,
@@ -541,6 +542,7 @@ export class Sky {
       .lerp(C('#0f191e').lerp(C('#6a7a82'), day), w.storm * .85)
       .lerp(C('#cddcff'), this.flash * .45);
 
+    MOOD.dusk.value = twilight * (1 - night) * (1 - overcast);
     u.uGold.value = gold;
     u.uDusk.value = twilight;
     u.uDark.value = night;
@@ -565,7 +567,7 @@ export class Sky {
     this.scene.fog.density = w.fog * this.fogMul * (1 + .75 * day * (1 - ss(.0006, .0012, w.fog)) + .28 * twilight + .14 * gold + isFall * .12 * (1 - overcast));
 
     // low prairie sun: the light that reaches a wall or a snow bank late in the day is gold, and the shade stays blue
-    const low = MOOD.gold.value = gold * (1 - overcast) * ss(.03, .13, y); // gone by the time the sun touches the horizon: blue hour is blue
+    const low = MOOD.gold.value = gold * (1 - overcast) * ss(.03, .13, y) * (1 - ss(.24, .36, y)); // gone by the time the sun touches the horizon: blue hour is blue
     const lunar = y < -.024;
     // (a touch higher than the true golden-hour sun, so some of it clears the roofs and reaches the snow)
     const dirY = lunar ? this.moonDir.y : mix(Math.max(.032, y0 + .06 * low), Math.max(.58, y0), overcast * (1 - w.storm * .6));

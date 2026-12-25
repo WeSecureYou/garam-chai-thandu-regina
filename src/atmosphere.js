@@ -42,8 +42,8 @@ const prairie = (lean) => `
     }
     sky = mix(sky, night, uDark);
     // the town's own light on the air low over the horizon
-    sky += vec3(.075, .042, .030) * max(uDark, uDusk * .5) * exp(-y * 8.) * (1. - uHaze);
-    sky *= mix(vec3(1.), vec3(.72, .83, 1.08), uDusk * (1. - uDark) * (1. - uOvercast) * smoothstep(.02, .35, y));
+    sky += vec3(.052, .030, .022) * max(uDark, uDusk * .5) * exp(-y * 11.) * (1. - uHaze);
+    sky *= mix(vec3(1.), vec3(.55, .72, 1.12), uDusk * (1. - uDark) * (1. - uOvercast) * smoothstep(.02, .35, y));
     // pale haze standing on the horizon, thinning upward; thinner toward a sunset so its colour stays
     float hazeBand = .46 * exp(-y * 6.5) * (1. - uDark) * (1. - .6 * max(uGold, uDusk));
     sky = mix(sky, uHorizon * (1. + .1 * (1. - uDark)), min(1., .58 * exp(-y * 26.) + hazeBand));
