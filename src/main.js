@@ -11,6 +11,7 @@ import './mobile.css';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { Finish } from './finish.js';
 import { LEAN } from './lean.js';
 import { QUAL, weak, noChip, died, mark, gaveUp, LITE, SPARE, opening, sharp } from './power.js';
@@ -311,7 +312,8 @@ class Game {
     if (!q.bloom) return;
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
     const c = this.comp = new EffectComposer(r, rt);
-    this.occ = new Occlusion(this.scene, this.cam, q.samples, q.samples > 2 ? 10 : 8); this.occ.onScene = on => this.city.ground.front(on);
+    const post = /[?&]aa=post\b/.test(location.search); // ?aa=post: no multisampling, edges are smoothed afterwards. Off unless asked for: it is being compared
+    this.occ = new Occlusion(this.scene, this.cam, post ? 0 : q.samples, q.samples > 2 ? 10 : 8); this.occ.onScene = on => this.city.ground.front(on);
     c.addPass(this.occ);
     const depth = this.occ.capture.depthTexture;
     this.cinematic = new CinematicPass(this.cam, depth, { ssrSteps: q.ssrSteps, raySteps: q.raySteps });
@@ -320,7 +322,8 @@ class Game {
     c.addPass(this.blur);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .02, .39, 1.20);
     c.addPass(this.bloom);
-    c.addPass(this.grade = new Finish(this.occ)); }
+    c.addPass(this.grade = new Finish(this.occ));
+    if (post) { this.grade.needsSwap = true; c.addPass(new FXAAPass()); } }
   resize() { const w = innerWidth, h = innerHeight, P = sharp(w, h, this.q.px), p = P * (this.scale || 1), c = this.comp ? P : p, k = w + ' ' + h + ' ' + c; if (k !== this.canvasK) { this.canvasK = k; this.r.setDrawingBufferSize(w, h, c); } /* the page's own picture keeps its size (changing it stops the game for 70 ms): only the drawing inside gets smaller, and the last step stretches it */ this.r.inner = Math.round(h * p); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); if (this.comp) { this.comp._pixelRatio = p; this.comp.setSize(w, h); if (this.bloom) this.bloom.setSize(Math.max(2, (w * p) >> 1), Math.max(2, (h * p) >> 1)); } }
   // the season follows the calendar unless the player (or the friend hosting the city) picked one
   seasons(snap) {
