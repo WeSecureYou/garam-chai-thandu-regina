@@ -6,7 +6,7 @@ Baseline to beat: shots/studio/c2 (commit 3bfaaad).
 ## Running
 | Thread | Task | Branch | Deadline |
 |---|---|---|---|
-| mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | stops right after Play, then loading time (wall pictures made ahead) | t3/night-start | 06:10 |
+| mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | done: stops after Play, ready-made wall pictures MERGED 05:50 | | |
 | mcp:c81531e7-8499-4e2d-b520-db31b7df24cd | idle: roofs and blank walls MERGED 03:38. Next after 05:10: houses, shed walls above the brick foot | | |
 | mcp:4bffd4fa-ebd2-4910-aec0-58ccac9f2c58 | idle: cars MERGED 03:04 | | |
 | 84b5ba21-8db0-4eb6-8eea-6827debdacfe | idle: v2 project is up at garam-chai-v2.vercel.app, script MERGED 03:04 | | |
@@ -82,3 +82,7 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - 05:28 /v2 redeployed with kerb trees and soft car shade. Phone at Low: smooth in a hidden desktop browser posing as a phone (p99 19 ms, 0.3 M tris, 161-235 calls), a real phone not tried. Summer looks right (green trees, grates); one 85 ms stop just after switching season. Street signs are blank and were before tonight: Gemini puts the real names on (35 min, until 06:05). A car can still fill the phone camera.
 - 05:40 merged street names on the corner signs (Gemini), top blade raised 7 cm. 4 drive passes: worst 21-29 ms, p99 19-20, 0 freezes, +1 draw call.
 - 05:43 tick: week 88, session 7, 80% on AC. One Claude thread (start stutters, t3/night-start: 4 commits, code read, looks sound; it is alternating its last two commits to settle a noisy result). No new jobs before the report.
+- 05:50 merged t3/night-start. Same session: menu 7.4-7.6 s against 9.2-9.6 for the build before it, stops after Play 2 / 2 against 19 / 13. Capture c9: fine, `aerial` 936 calls and 5.03 M once, 839 and 3.01 M on a repeat.
+- 05:58 /v2 redeployed (index-thkTyoEF); the script now ships tools/facades.mjs, without it the build failed. Played live: no crash.
+- 06:02 last old (9c4e658-era b-old) against new, alternated: menu 7.1 / 7.3 against 8.3 / 8.6 s; stops 3 / 9 against 3 / 9; drives worst 33 30 32 97 against 33 34 28 32 ms.
+- 06:10 week 88, session 9. Report written, PLAN.md status updated, watchdog paused. Swarm finished.

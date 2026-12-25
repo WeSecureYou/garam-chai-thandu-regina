@@ -129,18 +129,24 @@ zoom from the sky to the street. A robot player drives around hunting for clippi
 
 Spread the block's kit across the map, stream it by distance, then one performance pass and a real-phone test.
 
-## Status, 25 Dec 2026
+## Status, 25 Dec 2026, 06:10 (after the night swarm)
 
-- Step 0: measured except on a real phone. Frame rate swings about 10 fps between runs on the Air.
-- Phase 1: item 1 (tight shadow layer) done. Items 2-5 (contact shadows, sky light, temporal AA, grade) open.
-- Phase 2: first slice in (CC0 scans for asphalt, stucco, boards; wall wear). Subtle from player range.
-- Phase 3: facade kit on one block near (-705, 285). Open: shop glass, signs, patio furniture, rest of city.
-- Phase 5: grown trees in (elm, ash, aspen, spruce). Open: far crowns look purplish, detail levels pop,
-  summer and fall looks not looked at.
-- Open check failure: `aerial` 1005 draw calls (limit 900). `night` passed once (0.79%, limit 1%).
-- Drive in snow at 108 km/h, old against new: no new freezes; possibly slightly heavier (auto sharpness
-  0.70 against 0.75 on average), inside run-to-run noise. Not tried on a phone.
-- Blizzard first-pass long frames: seen again, cause unproven. Next: trace first and second pass on a quiet Mac.
+Pictures: `shots/studio/c9` (all 16 views) against `c2` (before). Preview at `/v2`; nothing published to `/`.
+
+- In: snow on ground, kerbs and roads; bare winter trees, also along downtown kerbs; winter clothes; warm low sun
+  and lamp glow at night; soft shade under parked cars; snowy, salty cars; shop fronts, cafe tables, garlands;
+  street level of big buildings; roofs and shed walls; real street names; owner's Trouble panel; `/v2`.
+- Speed (High, Retina, snow, 108 km/h, old and new alternated): about as smooth as before, sharper. Passes over
+  50 ms: old 1 of 4, new 0 of 4. Sharpness scale: old 0.78-1.00, new 0.94-1.00.
+- Loading: menu 8.3-8.6 s against 7.1-7.3 s before, so still about 1.2 s slower. Stops after Play: about equal
+  (3 and 9 against 3 and 9 in alternated runs); they swing a lot with the Mac's state.
+- Check: 15 of 16 views in budget. `aerial` swings 3.0-5.0 M triangles and 776-936 calls (limits 5 M and 900).
+- Below the target: fewer people and less detail downtown, plain house and tower walls, pale roofs from above,
+  some flat shop glass. Phases 6 (people), 9 and 10 (camera, riding view) hardly started.
+- Fix before publishing: real brand names on shop signs (owner decides); a real phone, Safari and sound by ear;
+  Trouble actions with two real players; the menu time.
+- Small and open: `f1.webp` and `f1_n.webp` missing (older); cars can block the phone camera; rare freeze
+  (70-190 ms) seen earlier tonight, cause unproven; new people may appear about 2 s late.
 
 ## Gates
 
