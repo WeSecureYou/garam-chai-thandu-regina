@@ -5,7 +5,9 @@ const clamp = (x, a, b) => x < a ? a : x > b ? b : x, bufs = {};
 export const SOUNDS = Object.keys(LOOPS);
 export async function loadExhaust(ctx, id) { if (!LOOPS[id]) return null; return bufs[id] ||= fetch(`engine/${id}.mp3`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => ctx.decodeAudioData(b)).catch(() => { delete bufs[id]; return null; }); }
 const SPORT = new Set(['m5', 'gt63', 'g63', 'rs6', 'p911', 'huracan', 'm3c', 'm4c', 'm2c', 'c7', 'gtr', 'r8', 'urus']);
-let popBuf = null, popWait = 0, hiss = null, abBuf = null, abWait = 0;
+// never burble: heavy diesels, buses, three-wheelers and EVs (sporty cars are the SPORT set; a tuned exhaust makes them louder)
+const NEVER_POP = new Set(['bus', 'truck', 'rickshaw', 'tempo', 'chakdo', 'scooter', 'bullet', 'ghost', 'electric', 'ev']);
+let popBuf = null, popWait = 0, popPromise = null, hiss = null, abBuf = null, abWait = 0;
 const noise = ctx => { if (hiss) return hiss; const b = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return hiss = b; };
 const satCurves = new Map();
 function satCurve(k) {
@@ -18,7 +20,7 @@ function loadAirbrake(ctx) {
   if (abBuf || abWait) return; abWait = 1;
   fetch('engine/airbrake.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => ctx.decodeAudioData(b)).then(b => { abBuf = b; }).catch(() => { abWait = -1; });
 }
-function loadPops(ctx) { if (popBuf || popWait) return; popWait = 1; fetch('engine/pops.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => ctx.decodeAudioData(b)).then(b => { popBuf = b; }).catch(() => { popWait = 0; }); }
+function loadPops(ctx) { if (popBuf) return Promise.resolve(popBuf); if (popPromise) return popPromise; popWait = 1; return popPromise = fetch('engine/pops.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => ctx.decodeAudioData(b)).then(b => { popBuf = b; return b; }).catch(() => { popWait = 0; popPromise = null; return null; }); }
 export class Exhaust {
   constructor(A, id, synth) {
     this.A = A; this.id = id; this.D = LOOPS[id]; this.on = this.D.l.filter(l => l[0] === 'on'); this.off = this.D.l.filter(l => l[0] === 'off');
@@ -38,7 +40,9 @@ export class Exhaust {
     this.out = g(0, this.pan);
     this.lim = c.createDynamicsCompressor(); this.lim.threshold.value = -2; this.lim.knee.value = 3; this.lim.ratio.value = 20; this.lim.attack.value = .001; this.lim.release.value = .055; this.lim.connect(this.out);
     this.tone = c.createBiquadFilter(); this.tone.type = 'lowpass'; this.tone.frequency.value = 6000; this.tone.Q.value = .45; this.tone.connect(this.lim);
-    this.sat = c.createWaveShaper(); this.sat.oversample = '2x'; this.sat.curve = satCurve(this.m.sat || 0); this.sat.connect(this.tone);
+    this.sat = c.createWaveShaper(); this.sat.oversample = '2x'; this.sat.curve = satCurve(this.m.sat || 0);
+    // load-dependent drive stage: more harmonics under throttle, clean off it
+    this.drv = c.createWaveShaper(); this.drv.oversample = '2x'; this.drv.curve = satCurve(0); this.dk = 0; this.sat.connect(this.drv); this.drv.connect(this.tone);
     this.mid = c.createBiquadFilter(); this.mid.type = 'peaking'; this.mid.frequency.value = 340; this.mid.Q.value = 1.05; this.mid.gain.value = 0; this.mid.connect(this.sat);
     this.low = c.createBiquadFilter(); this.low.type = 'lowshelf'; this.low.frequency.value = 115; this.low.gain.value = 2.5; this.low.connect(this.mid);
     this.syn?.stop(); this.syn = null; this.apply(1);
@@ -50,6 +54,7 @@ export class Exhaust {
     if (this.buf) {
       if (o.own !== undefined && o.own !== wasOwn && this.pan) { try { this.pan.disconnect(); this.pan.connect(this._dest()); } catch { /* noop */ } }
       if (o.sat !== undefined && o.sat !== wasSat && this.sat) this.sat.curve = satCurve(this.m.sat || 0);
+      if (this.poppy()) loadPops(this.A.ctx);
       this.apply(0);
     } else if (o.own !== undefined) this.syn?.mod?.({ own: o.own });
   }
@@ -63,6 +68,7 @@ export class Exhaust {
     if (Number.isFinite(p.speed)) q.speed = p.speed;
     if (p.neutral !== undefined) q.neutral = p.neutral ? 1 : 0;
     if (p.cut !== undefined) q.cut = p.cut ? 1 : 0;
+    if (Number.isFinite(p.shift)) q.shift = p.shift;
     if (!this.buf) { this.syn?.set(p); if (!this.bad) this.start(); return; }
     this.apply(0);
   }
@@ -87,58 +93,77 @@ export class Exhaust {
     const t = clamp(Math.log(r / a[1]) / Math.log(b[1] / a[1]), 0, 1);
     W.set(a, k * Math.cos(t * 1.5708)); W.set(b, k * Math.sin(t * 1.5708));
   }
+  // How much overrun burble this car is allowed: sporty cars only (the SPORT list above, chosen from the exhaust data),
+  // always a little on stock pipes and more with a tuned exhaust (stage / burble map 0-3).
+  // Never buses, trucks, rickshaws, scooters or EVs, tuned or not.
+  popLevel() {
+    const m = this.m, st = Math.round(clamp(m.stage || 0, 0, 3)), bur = Math.round(clamp(m.burble ?? 0, 0, 3));
+    if (NEVER_POP.has(this.id) || !SPORT.has(this.id)) return 0;
+    return clamp(Math.max(1, st, bur), 0, 3);
+  }
+  poppy() { return this.popLevel() > 0; }
   apply() {
     const A = this.A, c = A.ctx, now = c.currentTime, q = this.p, D = this.D;
     const dt = Math.min(.1, now - this.last || .016), was = this.thr; this.last = now;
     this.thr += (q.throttle - this.thr) * (1 - Math.exp(-dt * 15));
-    if (q.rpm < (this.want ?? 0) - .1 && this.thr > .4 && !q.neutral) this.dip = now + .12;
-    this.want = q.rpm;
+    const t = this.thr;
+    // gear shift: the gearbox reports shift ±1 on the frame it changes -> a short cut in level and brightness
+    if (q.shift && !q.neutral) { if (q.shift > 0 && t > .35) this.dip = now + (this.m.quick ? .075 : .105); else if (q.shift < 0) this.dip = now + .055; }
+    q.shift = 0;
     this.rpm += (q.rpm - this.rpm) * (1 - Math.exp(-dt * (q.neutral ? 24 : 18)));
-    const r = D.idle + this.rpm * (D.max - D.idle), t = this.thr, W = new Map(), first = this.on[0][1], idle = r < first * 1.25;
+    const r = D.idle + this.rpm * (D.max - D.idle), W = this._W || (this._W = new Map()); W.clear();
+    const first = this.on[0][1], idle = r < first * 1.25;
     if (this.off.length && !idle) {
       const k = clamp(t * 1.25, 0, 1);
       this.blend(this.on, r, Math.sqrt(k), W);
       this.blend(this.off, r, Math.sqrt(1 - k) * .82, W);
     } else this.blend(this.on, r, 1, W);
-    for (const l of new Set([...W.keys(), ...this.live.keys()])) this.voice(l, W.get(l) || 0, r, now);
-    const sp = A._spatial(q.x, q.z), m = this.m, st = m.stage || 0;
-    // Scale baseline conservatively so stage 3 (loud ~2.85) reaches ~2.5-3x RMS without clipping against the limiter.
-    const gain = .095 * m.loud * sp.gain * (.48 + .32 * q.rpm + .44 * t) * (now < (this.dip || 0) ? .62 : 1) * (this.A._inCar && !m.own ? 0 : 1);
-    this.out.gain.setTargetAtTime(gain, now, .04);
-    this.low.gain.setTargetAtTime(2.5 + st * 2.6 + (m.firm ? 1.5 : 0), now, .06);
-    this.mid.gain.setTargetAtTime(st * 1.8 + (m.firm ? 2.4 : 0), now, .06);
-    this.tone.frequency.setTargetAtTime((1200 + 5400 * t + 2800 * q.rpm) * (.72 + .35 * Math.min(2.2, m.loud)), now, .045);
+    for (const l of this.on) this.voice(l, W.get(l) || 0, r, now);
+    for (const l of this.off) this.voice(l, W.get(l) || 0, r, now);
+    const sp = A._spatial(q.x, q.z), m = this.m, st = m.stage || 0, cutting = now < (this.dip || 0);
+    // level: revs + load, with a short cut on every shift
+    const gain = .095 * m.loud * sp.gain * ((.42 + .24 * this.rpm) + t * (.3 + .22 * this.rpm)) * (cutting ? .42 : 1) * (this.A._inCar && !m.own ? 0 : 1);
+    this.out.gain.setTargetAtTime(gain, now, cutting ? .012 : .04);
+    // on throttle fuller (more lows and mids) and brighter; off throttle duller and softer
+    this.low.gain.setTargetAtTime(2 + st * 2.4 + t * 3.2 + (m.firm ? 1.5 : 0), now, .05);
+    this.mid.gain.setTargetAtTime(.4 + st * 1.5 + t * 2.8 + (m.firm ? 2.2 : 0), now, .05);
+    const dk = Math.round((t * 2.6 + st * .5) * 4) / 4;
+    if (dk !== this.dk && this.drv) { this.dk = dk; this.drv.curve = satCurve(dk); }
+    const cut = ((650 + 2500 * this.rpm) * (1 - .5 * t) + t * (2500 + 3600 * this.rpm)) * (.72 + .35 * Math.min(2.2, m.loud)) * (cutting ? .55 : 1);
+    this.tone.frequency.setTargetAtTime(cut, now, cutting ? .015 : .045);
     this.pan.pan.setTargetAtTime(sp.pan, now, .04);
-    // Intake roar under load
+    // Intake roar under load: band rises with revs, level follows throttle squared
     if (!this.ind) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise(c); s.loop = true; f.type = 'bandpass'; f.Q.value = 1.3; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(this.pan); s.start(); this.ind = { s, f, g }; }
-    this.ind.f.frequency.setTargetAtTime(580 + this.rpm * 2600, now, .08);
-    this.ind.g.gain.setTargetAtTime(.02 * t * this.rpm * sp.gain * (.7 + st * .35), now, .08);
-    // Lift-off: unburnt fuel burning in the pipes. A soft, uneven burble that dies away with the revs, and on top of it one or a
-    // few full bangs. A standard car only gurgles a little; every stage of exhaust makes it longer, deeper and richer.
-    const lift = was > .45 && q.throttle < .15 && q.rpm > .4, lv = m.own ? Math.round(st) : Math.min(1, Math.round(st)), bl = clamp(m.burble ?? lv, 0, 3);
+    this.ind.f.frequency.setTargetAtTime(520 + this.rpm * 2900, now, .08);
+    this.ind.g.gain.setTargetAtTime(.003 * t * sp.gain + .03 * t * t * (.35 + .65 * this.rpm) * Math.sqrt(m.loud) * sp.gain * (cutting ? .35 : 1), now, .07);
+    // Lift-off: unburnt fuel burning in the pipes. Irregular clusters of small soft pops for 0.5 to 1.5 s,
+    // dying with the revs; stronger with a tuned exhaust. Sporty cars only.
+    const bl = this.popLevel(), lift = was > .45 && q.throttle < .15 && q.rpm > .4;
     if (q.throttle > .3) this.ovr = 0;
     if (lift && now > (this.popT || 0)) {
-      this.popT = now + [2.6, 2, 1.7, 1.5][lv];
-      if (this.poppy() && sp.gain > .05 && (m.own || sp.gain > .2)) {
-        const hot = clamp((q.rpm - .3) / .6, 0, 1); this.ovr = this.ovr0 = [.45, .9, 1.4, 1.9][bl] * (.45 + .75 * hot) * (.8 + Math.random() * .4); this.nextB = now + .07 + Math.random() * .05;
-        if (Math.random() < [.16, .5, .75, .92][bl] * (.5 + .5 * hot)) { this.popN = 1 + Math.floor(Math.random() * [1, 1.8, 2.6, 3.6][bl]); this.nextPop = now + .1 + Math.random() * .22; }
+      this.popT = now + [2.4, 1.9, 1.6, 1.4][bl] + Math.random() * .4;
+      if (bl > 0 && sp.gain > .05 && (m.own || sp.gain > .2)) {
+        const hot = clamp((q.rpm - .4) / .6, 0, 1);
+        this.ovr = this.ovr0 = clamp([.55, .84, 1.08, 1.3][bl] * (.78 + .38 * hot) * (.88 + Math.random() * .24), .5, 1.5);
+        this.nextB = now + .06 + Math.random() * .07;
+        if (Math.random() < [.2, .55, .8, .95][bl] * (.55 + .45 * hot)) { this.popN = 1 + Math.floor(Math.random() * [.8, 1.7, 2.6, 3.8][bl]); this.nextPop = now + .08 + Math.random() * .3; }
       }
       if (m.turbo > 0) this.flutter(m.turbo * sp.gain, now);
     }
     if (this.ovr > 0) {
       this.ovr -= dt; const left = clamp(this.ovr / this.ovr0, 0, 1);
       for (let k = 0; k < 4 && now + .03 > this.nextB && this.ovr > 0; k++) {
-        this.grain(Math.max(now, this.nextB), (.35 + Math.random() * Math.random() * .75) * (.35 + .65 * left) * [.42, .7, .88, 1][bl], sp.gain);
+        this.grain(Math.max(now, this.nextB), (.3 + Math.random() * Math.random() * .7) * (.3 + .7 * left) * [.3, .55, .72, .85][bl], sp.gain);
         // uneven, like cylinders that catch or miss: quick pairs and threes, then a breath
-        this.nextB = Math.max(now, this.nextB) + (Math.random() < .62 ? .026 + Math.random() * .034 : .07 + Math.random() * .13) * (1.25 - .3 * this.rpm);
+        this.nextB = Math.max(now, this.nextB) + (Math.random() < .62 ? .024 + Math.random() * .038 : .06 + Math.random() * .15) * (1.25 - .3 * this.rpm) * [1.1, 1, .9, .82][bl];
       }
     }
     if (this.popN > 0 && now > (this.nextPop || 0)) {
       this.popN--; this.nextPop = now + (Math.random() < .35 ? .085 + Math.random() * .05 : .2 + Math.random() * .36);
-      this.firePop(clamp((.45 + Math.random() * .6) * (.42 + bl * .22), .2, 1.1), sp.gain, now);
+      this.firePop(clamp((.45 + Math.random() * .6) * (.32 + bl * .16), .18, .95), sp.gain, now);
     }
     // Bouncing off the limiter: a single crack at times, tuned exhausts only
-    if (q.cut && lv > 1 && q.rpm > .9 && now > (this.limPop || 0)) { this.limPop = now + .3 + Math.random() * .7; this.firePop(.4 + Math.random() * .5, sp.gain, now); for (let i = 0; i < 3; i++) this.grain(now + .04 + i * .045 * (.7 + Math.random() * .6), .4 + Math.random() * .4, sp.gain); }
+    if (q.cut && bl > 1 && q.rpm > .9 && now > (this.limPop || 0)) { this.limPop = now + .3 + Math.random() * .7; this.firePop(.4 + Math.random() * .5, sp.gain, now); for (let i = 0; i < 3; i++) this.grain(now + .04 + i * .045 * (.7 + Math.random() * .6), .4 + Math.random() * .4, sp.gain); }
     // Turbo spool whistle
     if (m.turbo > 0 && !this.wh) {
       const o = this.wh = c.createOscillator(); this.whg = c.createGain(); this.whg.gain.value = 0;
@@ -178,11 +203,10 @@ export class Exhaust {
       this.puffAt(now + .03, .16 * sg, 1900, .75, 'bandpass', .9);
     }
   }
-  poppy() { return SPORT.has(this.id) || this.m.stage > 0; }
   // One recorded backfire. power picks how big a bang, with a little change in pitch so no two are alike.
   firePop(power, sg, now = this.A.ctx.currentTime) {
     if (!this.buf || sg < .008) return; if (!popBuf) return loadPops(this.A.ctx);
-    const c = this.A.ctx, n = POPS.length; let i = clamp(Math.floor((power / 1.1 * .75 + Math.random() * .25) * n), 0, n - 1); if (i === this.lastPop) i = i ? i - 1 : 1; this.lastPop = i;
+    const c = this.A.ctx, n = POPS.length; let i = clamp(Math.floor((power / 1.1 * .75 + Math.random() * .25) * n), 0, n - 1); if (i === this.lastPop) i = (i + 1 + Math.floor(Math.random() * (n - 1))) % n; this.lastPop = i;
     const [at, len] = POPS[i], s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), rate = .74 + Math.random() * .2, loud = Math.min(1.2, .75 + this.m.loud * .16) * sg, bus = this.popBus();
     s.buffer = popBuf; s.playbackRate.value = rate; f.type = 'lowpass'; f.frequency.value = (2200 + 4600 * power) * (.45 + .55 * Math.min(1, sg)); g.gain.value = clamp(.34 + power * .5, .2, .9) * loud;
     s.connect(f); f.connect(g); g.connect(bus); s.start(now, at, len); s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
@@ -194,7 +218,8 @@ export class Exhaust {
   // One soft burble: the body of a recorded bang, slowed down, cut short and without its sharp edge.
   grain(at, v, sg) {
     if (!popBuf) return loadPops(this.A.ctx); if (!this.buf || sg < .03) return;
-    const c = this.A.ctx, [p, len] = POPS[Math.floor(Math.random() * POPS.length * .7)], s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), d = .05 + Math.random() * .05 + v * .03, a = v * .42 * Math.min(1.2, .75 + this.m.loud * .16) * sg;
+    const c = this.A.ctx, n = Math.floor(POPS.length * .7); let i = Math.floor(Math.random() * n); if (i === this.lastGrain) i = (i + 1 + Math.floor(Math.random() * Math.max(1, n - 1))) % n; this.lastGrain = i;
+    const [p, len] = POPS[i], s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), d = .045 + Math.random() * .055 + v * .03, a = v * .3 * Math.min(1.2, .75 + this.m.loud * .16) * sg;
     s.buffer = popBuf; s.playbackRate.value = .5 + Math.random() * .3; f.type = 'lowpass'; f.Q.value = .8; f.frequency.value = 520 + 1500 * v * Math.min(1, sg + .3);
     g.gain.setValueAtTime(.0001, at); g.gain.linearRampToValueAtTime(a, at + .004); g.gain.setTargetAtTime(0, at + .012, d * .42);
     s.connect(f); f.connect(g); g.connect(this.popBus()); s.start(at, p, Math.min(len, d * 2)); s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
@@ -209,9 +234,13 @@ export class Exhaust {
     a.connect(lo); lo.connect(md); md.connect(hi); hi.connect(sh); sh.connect(cp); cp.connect(out); out.connect(this.pan); cp.connect(dl); dl.connect(dq); dq.connect(dg); dg.connect(this.pan); this.pb = [a, lo, md, hi, sh, cp, out, dl, dq, dg]; return a;
   }
   // a gear change at full throttle: only a tuned exhaust answers, and not every time
+  // a gear change at full throttle: only a sporty / tuned exhaust answers, and not every time; sometimes a louder crack
   crack(power = 1) {
-    if (!this.buf) return; const now = this.A.ctx.currentTime, lv = Math.round(this.m.stage || 0); if (!lv || now < (this.crT || 0) || Math.random() > [0, .35, .55, .7][lv]) return;
-    this.crT = now + 1.5; for (let i = 0; i < lv; i++) this.grain(now + .05 + i * (.035 + Math.random() * .03), .4 + Math.random() * .4, this.A._spatial(this.p.x, this.p.z).gain); this.firePop(clamp(power * (.3 + lv * .16) * (.8 + Math.random() * .4), .2, .9), this.A._spatial(this.p.x, this.p.z).gain, now);
+    if (!this.buf) return; const now = this.A.ctx.currentTime, lv = this.popLevel(); if (!lv || now < (this.crT || 0)) return;
+    if (Math.random() > [0, .45, .62, .78][lv]) return;
+    this.crT = now + 1.4; const sg = this.A._spatial(this.p.x, this.p.z).gain;
+    for (let i = 0; i < lv; i++) this.grain(now + .045 + i * (.032 + Math.random() * .03), .34 + Math.random() * .34, sg);
+    if (Math.random() < [0, .5, .68, .85][lv]) this.firePop(clamp(power * (.3 + lv * .16) * (.8 + Math.random() * .4), .2, .9), sg, now);
   }
   puffAt(at, v, f, d, type, Q) {
     const c = this.A.ctx, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain();
@@ -232,7 +261,7 @@ export class Exhaust {
       try { this.ind?.s.stop(); } catch { /* stopped */ }
       for (const n of Object.values(this.ind || {})) n.disconnect();
       try { this.wh?.stop(); } catch { /* stopped */ }
-      for (const n of [...(this.pb || []), this.wh, this.whg, this.low, this.mid, this.sat, this.tone, this.lim, this.out, this.pan]) n?.disconnect();
+      for (const n of [...(this.pb || []), this.wh, this.whg, this.low, this.mid, this.sat, this.drv, this.tone, this.lim, this.out, this.pan]) n?.disconnect();
     }, 360);
   }
 }
@@ -276,3 +305,6 @@ export class Gearbox {
   }
   get name() { return this.neutral ? 'N' : this.g + 1; }
 }
+
+// Offline test hook (shots/studio/sound/measure.mjs); not used by the game.
+export const __exTest = { loadExhaust, loadPops, SPORT, NEVER_POP };
