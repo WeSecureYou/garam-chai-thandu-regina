@@ -29,3 +29,5 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - 01:24 week 79, session 31, battery 50% charging. Merged ground (big win). shops 4.92M tris: must come down before street life merges.
 - 01:37 week 80, session 36. Merged trees + lighter banks (clear win; shops 2.47M tris). Ground shader costs no measurable frame time.
 - To check after wave 1: other seasons, twig shimmer in motion, phones (Low), truck parked on the bank in shops.
+- 01:42 tick: week 80, session 39, battery 74% charging. All four healthy, queueing for the Mac (4 jobs, oldest 2.5 min).
+  Cheaper check next time: `git log -1 --format='%h %ar %s' t3/night-*` plus the job list; read a thread only if its branch is over 25 min old.
