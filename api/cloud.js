@@ -22,7 +22,7 @@ const num = u => parseInt(createHash('sha256').update('n' + u).digest('hex').sli
 async function limit(ip, what, max, secs) { if (await count(`${what}:${sha(ip + 'regina').slice(0, 16)}`, secs) > max) no('slow', 429); }
 async function session(uid) { const t = id(32); await sql`insert into sessions (id, uid) values (${sha(t)}, ${uid})`; return t; }
 const saves = uid => sql`select v.id, v.name, v.sum, v.rev, v.srv, (extract(epoch from v.seen) * 1000)::float8 as t from saves v where v.uid = ${uid} order by v.seen desc`;
-const servers = uid => sql`select s.id, s.name, s.owner = ${uid} as mine, s.pass is not null as locked, (extract(epoch from s.seen) * 1000)::float8 as t, coalesce(s.host_at > now() - interval '75 seconds', false) as live, s.world -> 'on' as online, (select count(*)::int from members m where m.srv = s.id) as n, (select coalesce(json_agg(q.nick), '[]') from (select nick from members m where m.srv = s.id and nick is not null order by m.seen desc limit 6) q) as who from members b join servers s on s.id = b.srv where b.uid = ${uid} order by s.seen desc`;
+const servers = uid => sql`select s.id, s.name, s.owner = ${uid} as mine, s.pass is not null as locked, (extract(epoch from s.seen) * 1000)::float8 as t, coalesce(s.host_at > now() - interval '75 seconds', false) as live, (select count(*)::int from members m where m.srv = s.id and m.seen > now() - interval '16 seconds') as online, (select count(*)::int from members m where m.srv = s.id) as n, (select coalesce(json_agg(q.nick), '[]') from (select nick from members m where m.srv = s.id and nick is not null and m.seen > now() - interval '16 seconds' order by m.seen desc limit 6) q) as who from members b join servers s on s.id = b.srv where b.uid = ${uid} order by s.seen desc`;
 async function all(u) { const [S, V] = await Promise.all([saves(u.id), servers(u.id)]); return { me: { name: u.name, n: num(u.id), prefs: u.prefs || {}, ...(u.boss ? { own: 1 } : {}) }, saves: S, servers: V }; }
 // what the server gives each of its players, until their saved game says it has been taken
 async function owed(k, srv, d) {
@@ -34,8 +34,8 @@ async function owed(k, srv, d) {
 }
 async function enter(u, s, by) { // everything a player needs to walk into a server
   await sql`insert into members (srv, uid, nick) values (${s.id}, ${u.id}, ${by}) on conflict (srv, uid) do update set seen = now(), nick = coalesce(excluded.nick, members.nick)`;
-  const [v] = await sql`select id, name, sum, data, rev from saves where uid = ${u.id} and srv = ${s.id}`, who = await sql`select nick, uid, (extract(epoch from seen) * 1000)::float8 as t from members where srv = ${s.id} order by seen desc limit 40`;
-  return { srv: { id: s.id, name: s.name, mine: s.owner === u.id, world: s.world }, save: v || null, ...await owed(v?.id, s.id, v?.data), who: who.map(q => ({ nick: q.nick, n: num(q.uid), t: q.t })) };
+  const [v] = await sql`select id, name, sum, data, rev from saves where uid = ${u.id} and srv = ${s.id}`, who = await sql`select nick, uid, (extract(epoch from seen) * 1000)::float8 as t from members where srv = ${s.id} and uid <> ${u.id} and seen > now() - interval '16 seconds' order by seen desc limit 40`;
+  return { srv: { id: s.id, name: s.name, mine: s.owner === u.id, world: s.world }, save: v || null, ...await owed(v?.id, s.id, v?.data), who: who.map(q => ({ nick: q.nick, n: num(q.uid), t: q.t, on: 1 })) };
 }
 
 const OPEN = { // no sign-in needed
@@ -109,8 +109,8 @@ const SIGNED = {
     const t = Date.now(), o = b.wx || {}, W = {}; if (/^\w{1,16}$/.test(o.w || '')) W.w = { v: o.w, n: t }; if (/^\w{1,16}$/.test(o.s || '')) W.s = { v: o.s, n: t }; if (Number.isFinite(o.h) && o.h >= 0 && o.h < 24) W.h = { v: o.h, n: t };
     const [m] = await sql`update members set seen = now() where srv = ${k} and uid = ${u.id} returning 1 as y`; if (!m) no('member', 403);
     if (Object.keys(W).length) await sql`update servers set world = jsonb_set(coalesce(world, '{}'), '{rule}', case when jsonb_typeof(world -> 'rule') = 'object' then world -> 'rule' else '{}'::jsonb end || ${JSON.stringify(W)}::jsonb) where id = ${k}`;
-    const [[s], who, [g]] = await Promise.all([sql`select world -> 'rule' as rule from servers where id = ${k}`, sql`select nick, uid, (extract(epoch from seen) * 1000)::float8 as t, seen > now() - interval '16 seconds' as on from members where srv = ${k} and nick is not null order by seen desc limit 40`, sql`select count(*)::int as n from gives g join saves v on v.id = g.save where v.srv = ${k} and v.uid = ${u.id}`]);
-    return { t, rule: s?.rule || {}, box: g?.n || 0, who: who.map(q => ({ nick: q.nick, n: num(q.uid), t: q.t, on: q.on ? 1 : 0 })) };
+    const [[s], who, [g]] = await Promise.all([sql`select world -> 'rule' as rule from servers where id = ${k}`, sql`select nick, uid, (extract(epoch from seen) * 1000)::float8 as t from members where srv = ${k} and nick is not null and uid <> ${u.id} and seen > now() - interval '16 seconds' order by seen desc limit 40`, sql`select count(*)::int as n from gives g join saves v on v.id = g.save where v.srv = ${k} and v.uid = ${u.id}`]);
+    return { t, rule: s?.rule || {}, box: g?.n || 0, who: who.map(q => ({ nick: q.nick, n: num(q.uid), t: q.t, on: 1 })) };
   },
   async unhost(b, u) { const w = b.world ? obj(b.world, 2e4) : null; await sql`update servers s set host = null, host_at = null, world = coalesce(${w}::jsonb || jsonb_build_object('rule', s.world -> 'rule'), s.world) where s.id = ${isId(b.id)} and s.host = ${isId(b.peer)} and exists (select 1 from members m where m.srv = s.id and m.uid = ${u.id})`; return {}; },
   // the owner can change the password; everyone who is already a member stays one

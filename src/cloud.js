@@ -86,10 +86,12 @@ export class Cloud {
   }
   // who is on this server right now, and what somebody chose for its weather, season or hour (wx: what this player just chose)
   async now(wx) {
-    const G = this.G, M = G.multi, S = M?.srv; if (!S || !this.tok || G.demo && !wx || this.nowB && !wx) return; this.nowB = 1; const r = await this.call('now', { srv: S.id, wx }); this.nowB = 0; if (r.error || M.srv !== S || !Array.isArray(r.who)) return;
+    const G = this.G, M = G.multi, S = M?.srv; if (!S && M) this.rejoin(); if (!S || !this.tok || G.demo && !wx || this.nowB && !wx) return; this.nowB = 1; const r = await this.call('now', { srv: S.id, wx }); this.nowB = 0; if (r.error || M.srv !== S || !Array.isArray(r.who)) return;
     const sig = L => (L || []).map(q => `${q.n}${q.nick}${q.on ? 1 : 0}`).sort().join(), was = sig(this.who); this.who = r.who; M.rule(r.rule, num(r.t), !!wx); if (r.box) this.box(); if (sig(r.who) !== was) M.refresh();
   }
   // is anything waiting? asked when another player says so, and when play starts
+  // a server's game is only ever played on that server: however play was started, and after a bad connection, it goes back in by itself
+  async rejoin() { const G = this.G, M = G.multi, s = this.slot.srv, t = performance.now(); if (!s || !G.playing || G.demo || M.srv || M.out || M.state !== 'off' || this.joinB || t < (this.joinT || 0)) return; this.joinB = 1; const r = await this.server('enter', { id: s.id }); this.joinB = 0; this.joinT = performance.now() + (['nosrv', 'member', 'auth'].includes(r.error) ? 6e4 : 6000); }
   async box() { const S = this.slot; if (!this.tok || !S.rev || this.boxT && performance.now() - this.boxT < 900) return; this.boxT = performance.now(); const r = await this.call('box', { id: S.id, got: (this.G.life.s.got || []).slice(-300) }); if (!r.error && this.slot.id === S.id) this.take_(r); }
   // saved games that could not be copied to the database yet wait here
   shelf(id, v) { const L = LS.get('gctr-shelf', {}); if (v === undefined) return id ? L[id] : L; if (v === null) { if (!L[id]) return; delete L[id]; } else L[id] = v; LS.set('gctr-shelf', L); }

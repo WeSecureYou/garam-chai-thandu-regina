@@ -13,14 +13,14 @@ const COL = ['#f08a24', '#2f9e6e', '#d8405c', '#5a6fe0', '#8a5cf6', '#0f9bb0', '
 export class Calls {
   constructor(G) { this.G = G; this.c = null; this.typed = {}; }
   // with other people the phone is about them; alone it is the story's own cast
-  get real() { const M = this.G.multi; return !!(M && (M.on || M.srv)); }
-  get list() { // everyone reachable: here now, or a member of this server who is away
-    const G = this.G, M = G.multi, L = new Map(), me = M.sid, col = n => COL[Math.abs(Math.floor(n)) % COL.length], P = this.book;
-    if (M.srv) for (const q of G.cloud.who || []) if (q.n !== me && q.nick) L.set('p' + q.n, { id: 'p' + q.n, n: q.n, gu: q.nick, en: q.nick, c: col(q.n), t: q.t, on: q.on });
-    for (const [key, o] of M.others) { const id = 'p' + o.d.id; P[id] = o.d.n; L.set(id, { id, n: o.d.id, gu: o.d.n, en: o.d.n, c: col(o.d.id), key, o, on: 1, x: o.x, z: o.z }); }
-    if (M.srv && !G.cloud.who?.length) for (const id in P) if (!L.has(id) && +id.slice(1) !== me) L.set(id, { id, n: +id.slice(1), gu: P[id], en: P[id], c: col(+id.slice(1)) });
-    const here = new Set([...L.values()].filter(p => p.on).map(p => p.en)); // somebody back on another device is one person, not two
-    return [...L.values()].filter(p => p.on || !here.has(p.en)).sort((a, b) => !!b.key - !!a.key || num(b.on) - num(a.on) || num(b.t) - num(a.t));
+  get real() { const M = this.G.multi; return !!(M && (M.on || M.srv || this.G.cloud?.slot?.srv)); }
+  // in the solo game the phone says so, with the way to the others
+  alone() { const S = this.G.cloud.servers || []; return `<p class="mut">${this.b(X('તું અત્યારે એકલો રમે છે. નીચે વાર્તાનાં પાત્રો છે. મિત્રો સાથે રમવા સર્વરમાં જા.', 'You are in your solo game, so these are story characters. Join a server to play with real people.'))}</p>${S.slice(0, 3).map(q => `<button class="cta" data-a="sjoin:${q.id}">${this.b(X('સર્વર', 'Join'))} ${esc(q.name)}</button>`).join('') || `<button class="cta" data-a="sjoin">${this.b(X('મિત્રો સાથે રમો', 'Play with friends'))}</button>`}`; }
+  get list() { // only people who are playing right now, each of them once
+    const G = this.G, M = G.multi, L = new Map(), mine = new Set([M.sid, G.cloud.me?.n]), names = new Set([G.myName('en').slice(0, 14).toLowerCase()]), col = n => COL[Math.abs(Math.floor(n)) % COL.length], P = this.book;
+    for (const [key, o] of M.others) { const id = 'p' + o.d.id; if (mine.has(o.d.id)) continue; P[id] = o.d.n; names.add(o.d.n.toLowerCase()); L.set(id, { id, n: o.d.id, gu: o.d.n, en: o.d.n, c: col(o.d.id), key, o, on: 1, x: o.x, z: o.z }); }
+    if (M.srv) for (const q of G.cloud.who || []) { const id = 'p' + q.n, k = String(q.nick || '').toLowerCase(); if (!q.on || !k || mine.has(q.n) || L.has(id) || names.has(k)) continue; names.add(k); P[id] = q.nick; L.set(id, { id, n: q.n, gu: q.nick, en: q.nick, c: col(q.n), t: q.t, on: 1 }); }
+    return [...L.values()].sort((a, b) => !!b.key - !!a.key || num(b.t) - num(a.t));
   }
   get book() { return this.G.life.s.book ||= {}; }
   by(id) { if (!/^p\d+$/.test(id || '')) return null; return this.list.find(p => p.id === id) || (this.book[id] ? { id, n: +id.slice(1), gu: this.book[id], en: this.book[id], c: COL[+id.slice(1) % COL.length] } : null); }
@@ -102,7 +102,7 @@ export class Calls {
   // ----- the screens
   b(o) { return this.G.phone.b(o); }
   empty() { return `<p class="mut">${this.b(X('હજી કોઈ જોડાયું નથી. મિત્રોને લિંક મોકલ.', 'Nobody else is here yet. Send your friends the link.'))}</p>`; }
-  chats() { const ph = this.G.phone, L = this.list, seen = new Set(L.map(p => p.id)); for (const id in this.G.life.s.chat) if (/^p\d+$/.test(id) && !seen.has(id) && this.G.life.s.chat[id].length) { const p = this.by(id); if (p) L.push(p); } return L.map(p => { const T = this.thread(p.id), l = T.at(-1), u = T.filter(m => m.u).length; return `<button class="rw cv" data-a="arg:${p.id}">${ph.av(p)}<span class="tx">${esc(p.en)}${this.tag(p)}<em>${l && !(this.typed[p.id] > performance.now()) ? esc(l.t.en) : this.b(this.doing(p))}</em></span><span class="rt"><em>${l ? this.when(l) : ''}</em>${u ? `<i class="un">${u}</i>` : ''}</span></button>`; }).join('') || this.empty(); }
+  chats() { const ph = this.G.phone, L = this.list, seen = new Set(L.map(p => p.id)); for (const id in this.G.life.s.chat) if (/^p\d+$/.test(id) && !seen.has(id) && this.G.life.s.chat[id].some(m => m.u)) { const p = this.by(id); if (p) L.push(p); } return L.map(p => { const T = this.thread(p.id), l = T.at(-1), u = T.filter(m => m.u).length; return `<button class="rw cv" data-a="arg:${p.id}">${ph.av(p)}<span class="tx">${esc(p.en)}${this.tag(p)}<em>${l && !(this.typed[p.id] > performance.now()) ? esc(l.t.en) : this.b(this.doing(p))}</em></span><span class="rt"><em>${l ? this.when(l) : ''}</em>${u ? `<i class="un">${u}</i>` : ''}</span></button>`; }).join('') || this.empty(); }
   talk(p) {
     const ph = this.G.phone, T = this.thread(p.id), Q = QK; T.forEach(m => m.u = 0); return `<div class="wa"><div class="top">${ph.av(p, 36)}<span><b>${esc(p.en)}${this.tag(p)}</b><small>${this.b(this.doing(p))}</small></span><button data-a="dial:${p.id}:v" aria-label="Video call">${SYS.video}</button><button data-a="dial:${p.id}" aria-label="Call">${SYS.phone}</button></div>${T.map(m => `<div class="bub ${m.m ? 'mine' : ''}"><p>${esc(m.t.en === m.t.gu ? m.t.en : this.G.hud.lang() === 'en' ? m.t.en : m.t.gu)}</p><small>${this.when(m)}${m.m ? m.ok === 1 ? ' ✓✓' : m.ok === -1 ? ' ' + this.b(X('ગયો નહીં', 'not sent')) : ' ✓' : ''}</small></div>`).join('') || `<p class="mut">${this.b(X('પહેલો મેસેજ મોકલ', 'Say something first'))}</p>`}${this.typed[p.id] > performance.now() ? '<div class="bub"><div class="dots"><i></i><i></i><i></i></div></div>' : ''}<div class="bot"><div class="chips">${Q.map((q, i) => `<button data-a="rsay:${p.id}:${i}">${this.b(q)}</button>`).join('')}</div><form class="mine" data-f="${p.id}"><input maxlength="300" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" placeholder="${this.b(X('મેસેજ', 'Message'))}" value="${esc(ph.draft || '')}"><button type="submit" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M4 12 20 4l-5 16-3.500-6.500z" fill="currentColor"/></svg></button></form></div></div>`;
   }
