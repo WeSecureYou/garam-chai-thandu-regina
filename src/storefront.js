@@ -1,10 +1,10 @@
-// Real shop fronts on the nearest shops: lit channel letters, sliding doors, windows you can see into, pylon signs and the
-// clutter outside. Each front is a handful of merged meshes and one painted sheet per brand, built near and freed far.
+// Real shop fronts on the nearest shops: raised channel letters, aluminium light boxes, painted wood & gilt fascias,
+// projecting blade signs, sliding doors, windows with OPEN neon & vinyl decals, pylon signs and clutter outside.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LEAN, leanTex } from './lean.js';
 import { SZ } from './season.js';
-import { drawSign, word, hoursText, PROMOS } from './brands.js';
+import { drawSign, signTypeFor, word, hoursText, PROMOS } from './brands.js';
 
 const NEAR = 180, FAR = 230, MAX = LEAN ? 6 : 14;
 const UNIT = { box: new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), quad: new THREE.PlaneGeometry(1, 1).toNonIndexed(), cyl: new THREE.CylinderGeometry(1, 1, 1, 10).toNonIndexed(), ball: new THREE.IcosahedronGeometry(1, 0) };
@@ -19,7 +19,6 @@ export class Kit {
     if (uv) { const [u0, v0, u1, v1] = uv, a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, u0 + a.getX(i) * (u1 - u0), v0 + a.getY(i) * (v1 - v0)); }
     (this.parts.get(bin) || this.parts.set(bin, []).get(bin)).push(g);
   }
-  // y is the bottom of boxes and posts, the centre of everything else
   box(color, x, y, z, w, h, d, ry = 0, bin = 'solid', rx = 0, rz = 0) { this.add(bin, 'box', color, x, y + h / 2, z, w, h, d, ry, rx, rz); }
   cyl(color, x, y, z, r, h, bin = 'solid') { this.add(bin, 'cyl', color, x, y + h / 2, z, r, h, r); }
   ball(color, x, y, z, r, bin = 'solid', ry = r) { this.add(bin, 'ball', color, x, y, z, r, ry, r); }
@@ -37,7 +36,7 @@ export const texture = c => { const t = new THREE.CanvasTexture(c); t.colorSpace
 
 // ----- the painted sheet, 1024 x 1024: sign, pylon face, inside view, posters, hours
 const uv = (x, y, w, h) => [x / 1024, 1 - (y + h) / 1024, (x + w) / 1024, 1 - y / 1024];
-const UV = { sign: uv(0, 0, 1024, 256), pylon: uv(0, 256, 512, 384), inside: uv(512, 256, 512, 384), poster: uv(0, 640, 256, 320), poster2: uv(256, 640, 256, 320), hours: uv(512, 640, 256, 256) };
+const UV = { sign: uv(0, 0, 1024, 256), pylon: uv(0, 256, 512, 384), inside: uv(512, 256, 512, 384), poster: uv(0, 640, 256, 320), poster2: uv(256, 640, 256, 320), hours: uv(512, 640, 256, 256), openNeon: uv(768, 640, 256, 160) };
 
 // a one-point-perspective view through the window
 function paintInside(g, x, y, w, h, b) {
@@ -55,7 +54,6 @@ function paintInside(g, x, y, w, h, b) {
   q(wallBack, 0, 0, .22, .22, .22, .66, 0, 1);
   q(darkBase, 1, 0, .78, .22, .78, .66, 1, 1);
   r(food ? '#231712' : wallBack, .22, .22, .56, .44);
-  // Warm pendant or linear LED ceiling fixtures
   for (let i = 0; i < 4; i++) {
     const k = i / 4;
     if (food || th === 'boutique' || th === 'clothing') {
@@ -69,7 +67,6 @@ function paintInside(g, x, y, w, h, b) {
   }
   const hues = ['#9a3d36', '#c29132', '#33648c', '#437352', '#c7bfb0', '#634373', '#b3662d'];
   if (food) {
-    // Dark backlit menu boards, espresso/prep bar, counter, seated silhouettes & tables
     for (let i = 0; i < 3; i++) {
       r('#101215', .25 + i * .17, .25, .155, .13);
       r(b.acc, .26 + i * .17, .26, .135, .022);
@@ -82,12 +79,11 @@ function paintInside(g, x, y, w, h, b) {
       r('#2c2420', a - .015 * sc, t + .02, .045 * sc, .18 * sc); r('#2c2420', a + .19 * sc, t + .02, .045 * sc, .18 * sc);
     }
   } else if (th === 'bank') {
-    // Teller line with glass dividers, glowing blue/green ATM/display screen, neat calm lobby
     r('#1b222a', .26, .28, .48, .12);
     r('#2563eb', .27, .29, .14, .1); r('#60a5fa', .28, .31, .11, .016); r('#dceeff', .28, .34, .09, .012);
     r('#d4dbe0', .44, .31, .28, .018); r('#a3c4dc', .44, .34, .28, .014);
     r('#3a424a', .22, .48, .56, .18); r('#8c96a0', .21, .47, .58, .024);
-    for (let i = 0; i < 3; i++) { r('#8da4b8', .29 + i * .16, .39, .008, .09); }
+    for (let i = 0; i < 3; i++) r('#8da4b8', .29 + i * .16, .39, .008, .09);
     for (const a of [.06, .84]) { r('#2f4a34', a, .60, .09, .14); r('#5c4a38', a + .018, .74, .054, .09); }
   } else if (th === 'clothing' || th === 'boutique') {
     for (let i = 0; i < 14; i++) r(hues[i % 7], .24 + i * .037, .34, .031, .2);
@@ -102,7 +98,6 @@ function paintInside(g, x, y, w, h, b) {
     }
     r('#c6cbd0', .08, .74, .84, .048); for (let i = 0; i < 8; i++) r('#15181d', .12 + i * .098, .695, .044, .05);
   } else {
-    // Grounded retail shelves with muted natural packaging & back counter
     for (let l = 0; l < 4; l++) {
       r('#22262b', .22, .25 + l * .09, .56, .085);
       for (let i = 0; i < 16; i++) r(hues[(i * 3 + l * 5) % 7], .232 + i * .033, .27 + l * .09, .024, .056);
@@ -114,29 +109,89 @@ function paintInside(g, x, y, w, h, b) {
     }
     r(b.bg, .34, .56, .32, .1); r('#beb8ae', .33, .55, .34, .02);
   }
-  // Subtle interior glass reflection & vertical vignette
   const gr = g.createLinearGradient(x, y, x + w, y + h);
   gr.addColorStop(0, 'rgba(220,235,250,.18)'); gr.addColorStop(.32, 'rgba(255,255,255,0)'); gr.addColorStop(.68, 'rgba(170,205,235,.08)'); gr.addColorStop(1, 'rgba(0,0,0,.38)');
   g.fillStyle = gr; g.fillRect(x, y, w, h);
-  // Subtle dark sill/header inner shadow
   r('rgba(0,0,0,.32)', 0, 0, 1, .06); r('rgba(0,0,0,.28)', 0, .92, 1, .08);
 }
+
 function paintSheet(b, seed, gu) {
   const k = LEAN ? .5 : 1, c = canvas(1024 * k, 1024 * k), g = c.getContext('2d'); g.scale(k, k);
+  // Crisp brand sign (alpha-cutout for raised channel letters)
   drawSign(g, 1024, 256, b);
-  // pylon face
-  g.save(); g.translate(0, 256); g.fillStyle = b.bg; g.fillRect(0, 0, 512, 384); g.save(); g.translate(0, 40); g.scale(.5, .5); drawSign(g, 1024, 256, b); g.restore();
-  g.fillStyle = '#15171a'; g.fillRect(36, 200, 440, 150); word(g, b.drive ? 'ડ્રાઇવ-થ્રુ' : 'ખુલ્લું', 256, 236, 44, '#ffd76a', { font: 'guj', max: 420 }); word(g, b.drive ? 'DRIVE-THRU' : hoursText(b.hours).en, 256, 282, 36, '#fff', { max: 420 }); word(g, PROMOS[seed % PROMOS.length].gu, 256, 326, 26, '#9fe0ff', { font: 'guj', wt: 600, max: 420 }); g.restore();
+
+  // Pylon face: branded header + real fuel prices for petrol stations, or drive-thru/hours LED board
+  g.save(); g.translate(0, 256);
+  g.fillStyle = b.bg; g.fillRect(0, 0, 512, 384);
+  g.save(); g.translate(0, 28); g.scale(.5, .5); drawSign(g, 1024, 256, b); g.restore();
+  g.fillStyle = '#121518'; g.fillRect(28, 178, 456, 178);
+  g.strokeStyle = 'rgba(255,255,255,0.2)'; g.lineWidth = 3; g.strokeRect(28, 178, 456, 178);
+  if (b.prices) {
+    const labels = [['REGULAR', b.prices[0], '#ff3b30'], ['PREMIUM', b.prices[1], '#ffd23f'], ['DIESEL', b.prices[2], '#38d36d']];
+    labels.forEach(([lbl, pr, col], idx) => {
+      const py = 212 + idx * 52;
+      word(g, lbl, 54, py, 26, '#d0d7de', { font: 'sans', wt: 700, align: 'left', max: 180 });
+      word(g, pr + '¢', 456 - 90, py, 38, col, { font: 'cond', wt: 900, max: 180 });
+    });
+  } else {
+    word(g, b.drive ? 'ડ્રાઇવ-થ્રુ' : 'ખુલ્લું', 256, 224, 42, '#ffd76a', { font: 'guj', max: 420 });
+    word(g, b.drive ? 'DRIVE-THRU' : hoursText(b.hours).en, 256, 274, 34, '#fff', { max: 420 });
+    word(g, PROMOS[seed % PROMOS.length].gu, 256, 322, 24, '#9fe0ff', { font: 'guj', wt: 600, max: 420 });
+  }
+  g.restore();
+
   paintInside(g, 512, 256, 512, 384, b);
-  for (const i of [0, 1]) { const p = PROMOS[(seed + i * 3 + 1) % PROMOS.length], x = i * 256; g.fillStyle = i ? '#fdf6e3' : b.bg; g.fillRect(x + 8, 648, 240, 304); const fg = i ? '#7c1230' : b.fg; const lines = []; let l = ''; for (const s of p.gu.split(' ')) { if ((l + ' ' + s).length > 13 && l) { lines.push(l); l = s; } else l = l ? l + ' ' + s : s; } lines.push(l); lines.forEach((t, n) => word(g, t, x + 128, 710 + n * 46, 34, fg, { font: 'guj', max: 220 })); word(g, p.en, x + 128, 920, 18, fg, { font: 'sans', wt: 600, max: 224 }); }
-  g.fillStyle = '#fff'; g.fillRect(520, 648, 240, 240); word(g, gu ? gu : b.show, 640, 690, 30, '#111', { font: 'guj', max: 220 }); const t = hoursText(b.hours); word(g, t.gu, 640, 760, 30, '#111', { font: 'guj', max: 220 }); word(g, t.en, 640, 806, 24, '#333', { max: 220 }); word(g, '♿  VISA · Interac', 640, 852, 20, '#555', { font: 'sans', wt: 600, max: 220 });
+
+  // Two designed window promo posters with graphic framing, badge & small print
+  for (const i of [0, 1]) {
+    const p = PROMOS[(seed + i * 3 + 1) % PROMOS.length], x = i * 256;
+    g.save();
+    g.fillStyle = i ? '#f8f2e4' : b.bg; g.fillRect(x + 8, 648, 240, 304);
+    const fg = i ? '#7c1230' : b.fg;
+    const ac = i ? '#c96f00' : (b.acc === b.bg ? '#ffd23f' : b.acc);
+    // Header ribbon
+    g.fillStyle = ac; g.fillRect(x + 8, 648, 240, 42);
+    word(g, i ? 'WINTER SPECIAL' : 'LIMITED OFFER', x + 128, 669, 17, i ? '#fff' : '#111', { font: 'cond', wt: 900, track: 2, max: 210 });
+    g.strokeStyle = ac; g.lineWidth = 3; g.strokeRect(x + 18, 700, 220, 240);
+    const lines = []; let l = ''; for (const s of p.gu.split(' ')) { if ((l + ' ' + s).length > 13 && l) { lines.push(l); l = s; } else l = l ? l + ' ' + s : s; } lines.push(l);
+    lines.forEach((t, n) => word(g, t, x + 128, 748 + n * 40, 30, fg, { font: 'guj', max: 204 }));
+    word(g, p.en, x + 128, 886, 15, fg, { font: 'sans', wt: 700, max: 204 });
+    word(g, 'ASK INSIDE · DETAILS APPLY', x + 128, 922, 11, fg, { font: 'sans', wt: 600, max: 204 });
+    g.restore();
+  }
+
+  // Crisp vinyl door hours decal with border & payment badges
+  g.save();
+  g.fillStyle = 'rgba(255,255,255,0.96)'; g.fillRect(520, 648, 240, 240);
+  g.strokeStyle = '#1b1f24'; g.lineWidth = 4; g.strokeRect(528, 656, 224, 224);
+  g.fillStyle = b.bg; g.fillRect(532, 660, 216, 46);
+  word(g, gu ? gu : b.show, 640, 683, 24, b.fg, { font: 'guj', max: 200 });
+  const t = hoursText(b.hours);
+  word(g, 'OPEN · ખુલ્લું', 640, 730, 16, '#007a33', { font: 'sans', wt: 800, track: 2, max: 200 });
+  word(g, t.gu, 640, 766, 26, '#111', { font: 'guj', max: 208 });
+  word(g, t.en, 640, 804, 21, '#333', { max: 208 });
+  word(g, '♿  VISA · MC · Interac', 640, 850, 17, '#444', { font: 'sans', wt: 700, max: 208 });
+  g.restore();
+
+  // Window neon OPEN / ખુલ્લું sign
+  g.save();
+  g.translate(768, 640);
+  g.fillStyle = '#0d0e12'; g.beginPath(); g.roundRect(12, 12, 232, 136, 18); g.fill();
+  g.strokeStyle = '#29c8ff'; g.lineWidth = 6; g.beginPath(); g.roundRect(22, 22, 212, 116, 14); g.stroke();
+  g.shadowColor = '#ff2a55'; g.shadowBlur = 16;
+  word(g, 'OPEN', 128, 62, 54, '#ff476e', { font: 'heavy' });
+  g.shadowColor = '#ffd23f'; g.shadowBlur = 10;
+  word(g, 'ખુલ્લું', 128, 112, 34, '#ffe07a', { font: 'guj' });
+  g.restore();
+
   return c;
 }
+
 const sheets = new Map();
 function takeSheet(b, seed) {
   let s = sheets.get(b.id); if (s) { s.n++; return s; }
   const t = texture(paintSheet(b, seed));
-  const art = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: .2, vertexColors: true, alphaTest: .4, roughness: .5 });
+  const art = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: .2, vertexColors: true, alphaTest: .4, roughness: .48 });
   const side = new THREE.MeshLambertMaterial({ map: t, vertexColors: true, alphaTest: .4 });
   s = { n: 1, t, art, side, id: b.id }; sheets.set(b.id, s); return s;
 }
@@ -152,12 +207,11 @@ export class Storefronts {
     if ((this.t -= dt) < 0) { this.t = .25; this.stream(F); }
     const night = G.sky.U.night.value, M = sharedMats(); M.glow.color.setScalar(.45 + night * .75);
     for (const f of this.live.values()) {
-      f.sheet.art.emissiveIntensity = .08 + night * .48;
+      f.sheet.art.emissiveIntensity = .08 + night * .52;
       const d = Math.hypot(f.s.x - F.x, f.s.z - F.z), want = d < 3.4 && G.shops.open(f.s) ? 1 : 0;
       if (f.doors && Math.abs(f.open - want) > .001) { f.open += (want - f.open) * Math.min(1, dt * 5); f.doors[0].position.x = -.5 - f.open * .8; f.doors[1].position.x = .5 + f.open * .8; }
     }
   }
-  // nearest first, chains a little ahead of independents; one new front per tick so nothing hitches
   stream(F) {
     this.list ||= this.G.shops.list.filter(s => s.brand && s.sy !== undefined && !['vault', 'office', 'dc', 'tune'].includes(s.kind));
     const want = [];
@@ -169,7 +223,6 @@ export class Storefronts {
   }
   free(s, f) { this.G.scene.remove(f.g); for (const g of f.geos) g.dispose(); for (const w of f.walls) this.G.walls.remove(w); giveSheet(f.sheet); this.live.delete(s); }
   clear() { for (const [s, f] of this.live) this.free(s, f); }
-  // how far the wall runs each side of the sign, and how close the next sign is
   room(sx, sz, a) {
     const M = this.G.M, ux = Math.cos(a), uz = -Math.sin(a), nx = Math.sin(a), nz = Math.cos(a); let half = 3.2;
     for (const b of M.blds) { if (Math.abs(b.x - sx) > b.r + 2 || Math.abs(b.z - sz) > b.r + 2) continue; const p = b.p, n = p.length / 2;
@@ -184,25 +237,75 @@ export class Storefronts {
     const solid = (x, z, w, d) => { const c = [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]].map(q => world(...q)); for (let i = 0; i < 4; i++) walls.push(G.walls.add(...c[i], ...c[(i + 1) % 4], 1.1)); };
     const big = !!b.big, W = Math.max(Math.min(this.room(ox, oz, a) - .05, big ? 7.5 : 4.6), s.sw / 2 + .12, 1.75), fb = Math.max(2.45, s.sy - .12), fh = Math.max(s.sy + 1.2 - fb, big ? 1.55 : 1.2), top = fb + fh;
     const wall = b.wall || THEME_WALL[b.theme] || '#9a948a';
+    const stype = signTypeFor(b);
+    const snow = SZ.sno.value > .25;
+
     // fascia, parapet and cladding
     k.box(b.bg, 0, fb, .2, W * 2, fh, .44);
     k.box('#2b2d31', 0, top, .2, W * 2 + .1, .09, .52); k.box('#2b2d31', 0, fb - .06, .2, W * 2 + .06, .06, .5);
+    // Snow cap resting along parapet top edge
+    if (snow) k.box('#e9f0f7', 0, top + .09, .22, W * 2 + .04, .065, .44);
     if (b.stripes) b.stripes.forEach((c, i) => k.box(c, 0, fb + .05 + i * .075, .425, W * 2, .07, .01));
     for (const x of [-W + .13, W - .13]) { k.box(wall, x, 0, .09, .26, fb, .2); k.box('#34373c', x, 0, .1, .3, .32, .24); }
     k.box('#34373c', -(W + 1.06) / 2, 0, .07, W - 1.06, .42, .14); k.box('#34373c', (W + 1.06) / 2, 0, .07, W - 1.06, .42, .14);
     k.box(wall, 0, 2.38, .06, W * 2 - .5, fb - 2.38, .12);
-    if (b.roof) { k.box(b.acc, 0, top, .2, W * 1.7, .22, .8, 0, 'solid', 0, 0); k.box(b.acc, 0, top + .22, .2, W * 1.15, .3, .62); for (const s of [-1, 1]) k.box(b.acc, s * W * .72, top + .14, .2, W * .5, .16, .7, 0, 'solid', 0, -s * .34); }
-    // lit letters, standing off the fascia in layers so their edges show
-    let lw = Math.min(W * 2 - .2, (fh - .06) * 4), lh = lw / 4; if (b.solo && lh < fh * .8) { lh = fh * .92; lw = lh * 4; if (lw > W * 2 + .4) { lw = W * 2 + .4; lh = lw / 4; } }
+    if (b.roof) { k.box(b.acc, 0, top, .2, W * 1.7, .22, .8, 0, 'solid', 0, 0); k.box(b.acc, 0, top + .22, .2, W * 1.15, .3, .62); for (const sd of [-1, 1]) k.box(b.acc, sd * W * .72, top + .14, .2, W * .5, .16, .7, 0, 'solid', 0, -sd * .34); }
+
+    let lw = Math.min(W * 2 - .28, (fh - .1) * 4), lh = lw / 4;
+    if (b.solo && lh < fh * .8) { lh = fh * .9; lw = lh * 4; if (lw > W * 2 + .3) { lw = W * 2 + .3; lh = lw / 4; } }
     const ly = fb + fh / 2;
-    for (let i = 0; i < (LEAN ? 1 : 3); i++) k.quad('side', 0, ly, .435 + i * .022, lw, lh, UV.sign, 0, '#5a5a5a');
-    k.quad('art', 0, ly, .505, lw, lh, UV.sign);
+
+    if (stype === 'lightbox') {
+      // Extruded aluminium light-box cabinet with frame bezel, seams & mounting brackets
+      const bx = lw + .18, bh = lh + .14;
+      k.box('#22262b', 0, ly - bh / 2, .45, bx, bh, .14);
+      k.box('#4d535a', 0, ly + bh / 2 - .02, .51, bx + .02, .05, .06);
+      k.box('#4d535a', 0, ly - bh / 2 - .03, .51, bx + .02, .05, .06);
+      k.box('#4d535a', -bx / 2, ly - bh / 2, .51, .05, bh, .06);
+      k.box('#4d535a', bx / 2, ly - bh / 2, .51, .05, bh, .06);
+      for (const u of [-bx * .35, bx * .35]) k.box('#2c3035', u, ly + bh / 2 - .02, .42, .08, .08, .12);
+      if (snow) k.box('#e6eef6', 0, ly + bh / 2 + .03, .48, bx * .94, .05, .14);
+      k.quad('art', 0, ly, .528, lw, lh, UV.sign);
+    } else if (stype === 'wood_gilt') {
+      // Heritage painted timber fascia with gilt trim & gooseneck downlights
+      const bx = lw + .24, bh = lh + .18;
+      k.box('#3b281c', 0, ly - bh / 2, .44, bx, bh, .08);
+      k.box('#d9a441', 0, ly + bh / 2 - .025, .485, bx, .03, .03);
+      k.box('#d9a441', 0, ly - bh / 2, .485, bx, .03, .03);
+      k.quad('art', 0, ly, .495, lw, lh, UV.sign);
+      // Gooseneck wall lamps over the sign
+      for (const lx of [-Math.min(W * .6, 2.2), 0, Math.min(W * .6, 2.2)]) {
+        k.box('#222428', lx, top - .08, .48, .04, .04, .32);
+        k.cyl('#222428', lx, top - .18, .62, .11, .07);
+        k.ball('#ffebc2', lx, top - .19, .62, .06, 'glow');
+      }
+    } else {
+      // Raised channel letters standing off the fascia on aluminium raceways
+      for (const ry of [ly - lh * .26, ly + lh * .26]) k.box('#26292e', 0, ry, .425, lw * .88, .045, .035);
+      for (let i = 0; i < (LEAN ? 1 : 3); i++) k.quad('side', 0, ly, .44 + i * .022, lw, lh, UV.sign, 0, '#5a5a5a');
+      k.quad('art', 0, ly, .512, lw, lh, UV.sign);
+    }
     for (let x = -W + .5; x <= W - .4; x += 1.1) k.box('#fff2cf', x, fb - .09, .4, .2, .03, .09, 0, 'glow');
-    // entrance: frame, mat and the dark hall behind the sliding doors
+
+    // Projecting double-sided blade sign for local/cafe/restaurant shops
+    if (!big && !b.solo && W > 2.2 && (!b.chain || /coffee|pizza|restaurant|pharmacy/.test(b.theme))) {
+      const bx = -W + .28, by = fb + .42;
+      k.box('#1e2024', bx, by + .36, .42, .04, .04, .78);
+      k.box('#1e2024', bx, by - .32, .42, .04, .04, .72);
+      k.box(b.bg, bx, by - .26, .76, .08, .56, .62);
+      k.box(b.acc, bx, by + .28, .76, .095, .04, .64);
+      k.box(b.acc, bx, by - .28, .76, .095, .04, .64);
+      if (snow) k.box('#eef3f8', bx, by + .32, .76, .1, .04, .58);
+      k.quad('art', bx + .046, by + .02, .76, .52, .22, UV.sign, Math.PI / 2);
+      k.quad('art', bx - .046, by + .02, .76, .52, .22, UV.sign, -Math.PI / 2);
+    }
+
+    // entrance: frame, mat and dark hall behind sliding doors
     k.quad('art', 0, 1.18, .045, 2.02, 2.32, UV.inside, 0, '#8a8a8a');
     for (const x of [-1.07, 1.07]) k.box('#c9ced2', x, 0, .13, .12, 2.4, .26);
     k.box('#c9ced2', 0, 2.34, .14, 2.26, .14, .28); k.box('#111316', 0, 2.37, .29, .3, .08, .02); k.box('#5dff9a', 0, 2.4, .302, .04, .03, .01, 0, 'glow');
     k.box('#3a3d42', 0, 0, .55, 1.9, .025, .8);
+
     // windows either side
     const ww = W - .26 - 1.13;
     if (ww > .35) for (const sd of [-1, 1]) {
@@ -210,14 +313,29 @@ export class Storefronts {
       k.quad('art', cx, 1.36, .05, ww, 1.9, crop);
       const n = Math.max(1, Math.round(ww / 1.3)); for (let i = 0; i <= n; i++) k.box('#2e3135', sd * (1.13 + i * ww / n), .41, .11, .055, 1.92, .1);
       k.box('#2e3135', cx, 2.3, .11, ww, .08, .1); k.box('#8e9398', cx, .38, .14, ww + .05, .07, .2); k.box('#2e3135', cx, 1.9, .09, ww, .035, .06);
-      // something real just behind the glass
       for (let i = 0; i < Math.min(5, ww * 2.2 | 0); i++) { const x = sd * (1.4 + i * .42); if (b.theme === 'clothing') { k.cyl('#d8d2c8', x, .45, .09, .015, .7); k.box(['#c97b84', '#4a5a78', '#d9a441', '#8ba888'][i % 4], x, .85, .09, .26, .52, .09); k.ball('#d8c4ac', x, 1.52, .09, .09); } else if (!/coffee|fastfood|pizza|restaurant|bank/.test(b.theme)) { k.box('#cfd2d4', x, .45, .09, .36, .04, .1); k.box(['#d9443a', '#f0b429', '#2f7fc1', '#3f9b5b'][(i + s.seed) % 4], x, .49, .09, .24, .2 + (i % 3) * .08, .08); } }
     }
-    if (ww > 1) { k.quad('art', -(W - .75), 1.2, .17, .56, .7, UV.poster); k.quad('art', W - .75, 1.2, .17, .56, .7, UV.poster2); }
+    if (ww > 1) {
+      k.quad('art', -(W - .75), 1.2, .17, .56, .7, UV.poster);
+      k.quad('art', W - .75, 1.2, .17, .56, .7, UV.poster2);
+    }
+    // Vinyl hours decal + glowing OPEN neon sign in window
     k.quad('art', 1.4, 1.45, .175, .36, .36, UV.hours);
-    if (/coffee|restaurant|pizza|boutique|clothing/.test(b.theme) && !big) for (const sd of ww > .35 ? [-1, 1] : []) { const cx = sd * (1.13 + ww / 2); for (let i = 0, n = Math.max(2, ww / .3 | 0); i < n; i++) { const x = sd * (1.13 + (i + .5) * ww / n); k.box(i % 2 ? '#f4efe6' : b.bg === '#f4f1ea' || b.bg === '#fbf7ee' ? b.acc : b.bg, x, 2.27, .48, ww / n + .005, .04, .74, 0, 'solid', .38); k.box(i % 2 ? '#f4efe6' : b.acc, x, 2.04, .82, ww / n - .02, .15, .02); } k.box('#555a60', cx, 2.42, .14, ww, .05, .05); }
+    if (ww > .9) k.quad('art', -1.55, 1.65, .165, .52, .32, UV.openNeon);
+
+    // Striped awning with valance
+    if (/coffee|restaurant|pizza|boutique|clothing/.test(b.theme) && !big) for (const sd of ww > .35 ? [-1, 1] : []) {
+      const cx = sd * (1.13 + ww / 2);
+      for (let i = 0, n = Math.max(2, ww / .3 | 0); i < n; i++) {
+        const x = sd * (1.13 + (i + .5) * ww / n);
+        k.box(i % 2 ? '#f4efe6' : b.bg === '#f4f1ea' || b.bg === '#fbf7ee' ? b.acc : b.bg, x, 2.27, .48, ww / n + .005, .04, .74, 0, 'solid', .38);
+        k.box(i % 2 ? '#f4efe6' : b.acc, x, 2.04, .82, ww / n - .02, .15, .02);
+      }
+      if (snow) k.box('#edf2f7', cx, 2.34, .44, ww, .04, .58, 0, 'solid', .38);
+      k.box('#555a60', cx, 2.42, .14, ww, .05, .05);
+    }
+
     // outside: seasonal pots, bins, bollards, trolleys, propane
-    const snow = SZ.sno.value > .25;
     for (const x of [-1.38, 1.38]) if (free(x, .45, .18)) { k.cyl('#5c554d', x, 0, .45, .2, .42); if (snow) { k.ball('#2f5d40', x, .66, .45, .17, 'solid', .34); k.ball('#f2f5f8', x, .92, .45, .09); k.ball('#c8102e', x + .1, .62, .58, .04, 'glow'); } else { k.ball('#3f7d4c', x, .5, .45, .2, 'solid', .14); for (let i = 0; i < 7; i++) k.ball(['#e8477c', '#f0b429', '#f4f0f8', '#8e5bd1'][(i + s.seed) % 4], x + Math.cos(i * .9) * .13, .6 + (i % 3) * .02, .45 + Math.sin(i * .9) * .13, .05); } }
     if (W > 2.4 && free(-2, .4)) { k.cyl('#2f4a3a', -2, 0, .42, .2, .85); k.cyl('#1c1f22', -2, .85, .42, .23, .06); solid(-2, .42, .4, .4); }
     if (big || b.pylon && b.theme !== 'coffee') for (const x of [-2.7, -1.6, 1.6, 2.7]) if (Math.abs(x) < W && free(x, 1.35, .16)) { k.cyl('#e6b422', x, 0, 1.35, .09, .95); k.ball('#e6b422', x, .97, 1.35, .09); solid(x, 1.35, .14, .14); }
@@ -231,7 +349,6 @@ export class Storefronts {
     G.scene.add(g);
     return { s, g, geos, walls, sheet, doors, open: 0 };
   }
-  // a tall sign at the kerb, only on real streets (never among houses) with room between the shop and the road
   pylon(k, s, b, ox, oz, a, world, solid) {
     const G = this.G, q = G.roads.near(ox, oz, e => e.main && e.c < 3, 45); if (!q) return;
     const dx = q.x - ox, dz = q.z - oz, d = Math.hypot(dx, dz), back = q.e.w / 2 + 1.6; if (d - back < 6) return;
@@ -239,12 +356,14 @@ export class Storefronts {
     for (const off of [6, -6, 9, -9]) {
       const px = q.x - dx / d * back + tx * off, pz = q.z - dz / d * back + tz * off; if (!G.clear(px, pz, 1.1, .3)) continue;
       const lx = (px - ox) * Math.cos(a) - (pz - oz) * Math.sin(a), lz = (px - ox) * Math.sin(a) + (pz - oz) * Math.cos(a);
-      // faces look up and down the road
-      const ry = Math.atan2(tx, tz) - a, ux = Math.cos(ry), uz = -Math.sin(ry), h = b.big ? 7 : 5.4, w = b.big ? 3.2 : 2.4, fh = w * .75;
-      for (const u of [-w * .32, w * .32]) k.box('#8b9197', lx + ux * u, 0, lz + uz * u, .16, h - fh, .16, ry);
-      k.box('#2b2e33', lx, h - fh - .06, lz, w + .14, fh + .12, .26, ry);
-      for (const side of [0, Math.PI]) k.quad('art', lx + Math.sin(ry + side) * .14, h - fh / 2, lz + Math.cos(ry + side) * .14, w, fh, UV.pylon, ry + side);
-      k.box('#4a4f55', lx, 0, lz, w * .8, .2, .5, ry);
+      const ry = Math.atan2(tx, tz) - a, ux = Math.cos(ry), uz = -Math.sin(ry), h = b.big ? 7.2 : 5.6, w = b.big ? 3.2 : 2.5, fh = w * .75;
+      for (const u of [-w * .32, w * .32]) k.box('#8b9197', lx + ux * u, 0, lz + uz * u, .18, h - fh, .18, ry);
+      k.box('#25282d', lx, h - fh - .06, lz, w + .18, fh + .14, .3, ry);
+      // Branded top trim & winter snow cap
+      k.box(b.acc || b.bg, lx, h + .06, lz, w + .2, .08, .32, ry);
+      if (SZ.sno.value > .25) k.box('#ecf1f6', lx, h + .14, lz, w + .12, .08, .28, ry);
+      for (const side of [0, Math.PI]) k.quad('art', lx + Math.sin(ry + side) * .16, h - fh / 2, lz + Math.cos(ry + side) * .16, w, fh, UV.pylon, ry + side);
+      k.box('#565b61', lx, 0, lz, w * .85, .36, .58, ry);
       solid(lx - ux * w * .32, lz - uz * w * .32, .2, .2); solid(lx + ux * w * .32, lz + uz * w * .32, .2, .2); return;
     }
   }

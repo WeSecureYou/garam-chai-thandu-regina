@@ -11,16 +11,187 @@ const W = LEAN ? 1024 : 2048, FN = '"Baloo Bhai 2","Hind Vadodara",system-ui,san
 const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 function sheet() { // 2048 square: 3x4 flat signs (each 682x170), 8 blades (170x520), 6 billboards (682x410)
   const c = document.createElement('canvas'); c.width = c.height = W; const g = c.getContext('2d'); g.scale(W / 2048, W / 2048); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  const tube = (fn, col, w) => { for (const [b, a, k] of [[34, .55, w * 1.6], [16, .8, w * 1.2], [0, 1, w]]) { g.save(); g.shadowColor = col; g.shadowBlur = b; g.globalAlpha = a; g.strokeStyle = g.fillStyle = col; g.lineWidth = k; fn(); g.restore(); } g.save(); g.strokeStyle = g.fillStyle = '#fff'; g.globalAlpha = .82; g.lineWidth = w * .34; fn(1); g.restore(); };
-  FLAT.forEach(([t, col], i) => { const x = (i % 3) * 682 + 341, y = Math.floor(i / 3) * 170 + 85; let s = 92; g.font = `800 ${s}px ${FN}`; while (g.measureText(t).width > 560) g.font = `800 ${s -= 4}px ${FN}`; tube(() => g.strokeText(t, x, y + 8), col, 6); if (i % 2) tube(() => { g.beginPath(); g.roundRect(x - 312, y - 66, 624, 132, 30); g.stroke(); }, FLAT[(i + 5) % 12][1], 5); else tube(() => { g.beginPath(); g.moveTo(x - 250, y + 62); g.lineTo(x + 250, y + 62); g.stroke(); }, FLAT[(i + 3) % 12][1], 5); });
-  BLADE.forEach(([t, col], i) => { const x = i * 170 + 85, y = 700; g.fillStyle = '#0b0c12'; g.beginPath(); g.roundRect(x - 70, y + 8, 140, 504, 22); g.fill(); tube(() => { g.beginPath(); g.roundRect(x - 62, y + 16, 124, 488, 18); g.stroke(); }, col, 5); const n = t.length, h = 440 / n; g.font = `800 ${Math.min(92, h * 1.02)}px ${FN}`; for (let k = 0; k < n; k++) tube(() => g.strokeText(t[k], x, y + 44 + h * (k + .5) + 6), k % 2 ? '#ffe9c9' : col, 6); });
-  const bill = (i, a, b, fn) => { const x = (i % 3) * 682, y = 1228 + Math.floor(i / 3) * 410; g.save(); g.beginPath(); g.rect(x + 2, y + 2, 678, 406); g.clip(); const q = g.createLinearGradient(x, y, x + 682, y + 410); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(x, y, 682, 410); g.translate(x + 341, y + 205); fn(); g.restore(); }, txt = (t, s, y, col, w = 620) => { g.font = `800 ${s}px ${FN}`; while (g.measureText(t).width > w) g.font = `800 ${s -= 4}px ${FN}`; g.fillStyle = col; g.fillText(t, 0, y); };
-  bill(0, '#ff7a18', '#c21f3a', () => { txt('ગરમ ચા', 150, -40, '#fff4d8'); txt('ઠંડું રેજાઈના', 74, 92, '#ffe08a'); });
-  bill(1, '#12082b', '#5a1bd1', () => { txt('GARBA', 170, -58, '#ffd21f'); txt('ALL NIGHT · આખી રાત', 60, 82, '#ff7ad9'); for (let k = 0; k < 40; k++) { g.fillStyle = `hsl(${k * 37},95%,65%)`; g.beginPath(); g.arc(-330 + (k * 97 % 660), 135 + (k * 53 % 55), 5, 0, 7); g.fill(); } });
-  bill(2, '#021a2e', '#0a7ac9', () => { txt('વડોદરા → REGINA', 82, -60, '#ffffff'); txt('DAILY FLIGHTS', 62, 40, '#7fe3ff'); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-190, 128); g.lineTo(150, 100); g.quadraticCurveTo(200, 104, 196, 120); g.lineTo(-180, 150); g.fill(); g.beginPath(); g.moveTo(-30, 120); g.lineTo(-90, 180); g.lineTo(-60, 180); g.lineTo(50, 116); g.fill(); });
-  bill(3, '#0a0a0c', '#2a0508', () => { txt('DRIFT NIGHT', 118, -50, '#ff2a2a'); txt('રાત્રે 12 વાગે', 74, 54, '#ffffff'); g.strokeStyle = '#ff2a2a'; g.lineWidth = 10; for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(-290, 130 + k * 20); g.bezierCurveTo(-80, 70 + k * 20, 60, 200 + k * 10, 290, 110 + k * 22); g.stroke(); } });
-  bill(4, '#f6f6f3', '#ffe3cf', () => { g.fillStyle = '#e3122d'; g.beginPath(); g.moveTo(20, -10); g.bezierCurveTo(-70, -80, -60, -165, 0, -165); g.quadraticCurveTo(20, -165, 20, -135); g.quadraticCurveTo(20, -165, 45, -165); g.bezierCurveTo(105, -165, 110, -80, 20, -10); g.fill(); g.font = `800 170px ${FN}`; g.fillStyle = '#141414'; g.fillText('I', -110, -78); txt('REGINA', 170, 100, '#141414'); });
-  bill(5, '#00261c', '#00a86b', () => { txt('સેવ ઉસળ', 140, -56, '#fff6d2'); txt('તીખું. મસાલેદાર. 24H', 64, 62, '#ffd21f'); });
+  const tube = (fn, col, w) => { for (const [b, a, k] of [[30, .42, w * 1.85], [14, .75, w * 1.25], [0, 1, w]]) { g.save(); g.shadowColor = col; g.shadowBlur = b; g.globalAlpha = a; g.strokeStyle = g.fillStyle = col; g.lineWidth = k; fn(); g.restore(); } g.save(); g.strokeStyle = g.fillStyle = '#fffdf8'; g.globalAlpha = .9; g.lineWidth = w * .34; fn(1); g.restore(); };
+  FLAT.forEach(([t, col], i) => { const x = (i % 3) * 682 + 341, y = Math.floor(i / 3) * 170 + 85; let s = 88; g.font = `800 ${s}px ${FN}`; while (g.measureText(t).width > 540) g.font = `800 ${s -= 4}px ${FN}`; tube(() => g.strokeText(t, x, y + 6), col, 5.5); if (i % 2) tube(() => { g.beginPath(); g.roundRect(x - 312, y - 66, 624, 132, 30); g.stroke(); }, FLAT[(i + 5) % 12][1], 4.5); else tube(() => { g.beginPath(); g.moveTo(x - 255, y + 62); g.lineTo(x + 255, y + 62); g.stroke(); }, FLAT[(i + 3) % 12][1], 4.5); });
+  BLADE.forEach(([t, col], i) => { const x = i * 170 + 85, y = 700; g.fillStyle = '#090a0f'; g.beginPath(); g.roundRect(x - 70, y + 8, 140, 504, 22); g.fill(); tube(() => { g.beginPath(); g.roundRect(x - 62, y + 16, 124, 488, 18); g.stroke(); }, col, 4.5); const n = t.length, h = 440 / n; g.font = `800 ${Math.min(92, h * 1.02)}px ${FN}`; for (let k = 0; k < n; k++) tube(() => g.strokeText(t[k], x, y + 44 + h * (k + .5) + 6), k % 2 ? '#ffe9c9' : col, 5.5); });
+
+  // Six composed LED billboards with vector illustration, framing, callout badges & small print
+  const bill = (i, a, b, fn) => {
+    const x = (i % 3) * 682, y = 1228 + Math.floor(i / 3) * 410;
+    g.save();
+    g.beginPath(); g.rect(x + 2, y + 2, 678, 406); g.clip();
+    const q = g.createLinearGradient(x, y, x + 682, y + 410); q.addColorStop(0, a); q.addColorStop(1, b);
+    g.fillStyle = q; g.fillRect(x, y, 682, 410);
+    // Subtle corner framing
+    g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 3; g.strokeRect(x + 14, y + 14, 654, 382);
+    g.translate(x + 341, y + 205);
+    fn();
+    g.restore();
+  };
+  const txt = (t, s, x, y, col, w = 420, al = 'center', font = FN) => {
+    g.save(); g.textAlign = al; g.font = `800 ${s}px ${font}`;
+    while (s > 12 && g.measureText(t).width > w) { s -= 3; g.font = `800 ${s}px ${font}`; }
+    g.fillStyle = col; g.fillText(t, x, y); g.restore();
+  };
+  const pill = (t, x, y, pw, ph, bg, fg, sz = 20) => {
+    g.save(); g.fillStyle = bg; g.beginPath(); g.roundRect(x - pw / 2, y - ph / 2, pw, ph, ph / 2); g.fill();
+    txt(t, sz, x, y + 1, fg, pw - 20); g.restore();
+  };
+  const footer = (t, col = 'rgba(255,255,255,0.78)') => {
+    g.save(); g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(-339, 152, 678, 52);
+    txt(t, 17, 0, 178, col, 630, 'center', '"Helvetica Neue",Arial,sans-serif'); g.restore();
+  };
+
+  // 0: Garam Chai — illustrated clay kulhad cup with sunburst & steam
+  bill(0, '#4a1208', '#c44b12', () => {
+    const rad = g.createRadialGradient(-185, -10, 12, -185, -10, 210);
+    rad.addColorStop(0, 'rgba(255,214,102,0.55)'); rad.addColorStop(1, 'rgba(255,140,40,0)');
+    g.fillStyle = rad; g.fillRect(-339, -203, 678, 406);
+    // Sun rays
+    g.save(); g.translate(-185, 25); g.strokeStyle = 'rgba(255,220,140,0.22)'; g.lineWidth = 4;
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; g.beginPath(); g.moveTo(Math.cos(a) * 58, Math.sin(a) * 58); g.lineTo(Math.cos(a) * 140, Math.sin(a) * 140); g.stroke(); }
+    // Clay kulhad cup
+    g.fillStyle = '#a85a2a'; g.beginPath(); g.moveTo(-58, -32); g.lineTo(58, -32); g.lineTo(40, 82); g.lineTo(-40, 82); g.closePath(); g.fill();
+    g.fillStyle = '#d48248'; g.beginPath(); g.ellipse(0, -32, 58, 13, 0, 0, 7); g.fill();
+    g.fillStyle = '#4f240e'; g.beginPath(); g.ellipse(0, -32, 48, 8, 0, 0, 7); g.fill();
+    g.strokeStyle = '#ffd996'; g.lineWidth = 4; g.beginPath(); g.moveTo(-50, 10); g.lineTo(50, 10); g.stroke();
+    // Swirling steam
+    g.strokeStyle = 'rgba(255,244,216,0.82)'; g.lineWidth = 6; g.lineCap = 'round';
+    for (const sx of [-24, 0, 24]) { g.beginPath(); g.moveTo(sx, -48); g.bezierCurveTo(sx - 18, -82, sx + 18, -110, sx, -142); g.stroke(); }
+    g.restore();
+    pill('REGINA WINTER SPECIAL', 110, -120, 280, 34, '#ffd23f', '#3a0e05', 16);
+    txt('ગરમ ચા', 120, 110, -35, '#fff4d8', 380);
+    txt('ઠંડું રેજાઈના', 54, 110, 52, '#ffd23f', 370);
+    txt('FRESH MASALA CHAI · $2.49', 26, 110, 112, '#ffe8b8', 370);
+    footer('13TH AVE & ALBERT ST  ·  OPEN 24 HOURS  ·  DINE-IN & DRIVE-THRU');
+  });
+
+  // 1: Garba Night — mandala rosette, crossed dandiya & festoon lights
+  bill(1, '#14062b', '#4d1599', () => {
+    // Festive mandala behind right edge
+    g.save(); g.translate(-210, -10); g.strokeStyle = 'rgba(255,210,63,0.32)'; g.lineWidth = 3;
+    for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; g.beginPath(); g.ellipse(Math.cos(a) * 62, Math.sin(a) * 62, 54, 18, a, 0, 7); g.stroke(); }
+    g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(0, 0, 22, 0, 7); g.fill();
+    // Crossed dandiya sticks
+    g.lineCap = 'round'; g.lineWidth = 14;
+    g.strokeStyle = '#ff4fd8'; g.beginPath(); g.moveTo(-66, 62); g.lineTo(66, -62); g.stroke();
+    g.strokeStyle = '#38f2ff'; g.beginPath(); g.moveTo(66, 62); g.lineTo(-66, -62); g.stroke();
+    g.restore();
+    // Fairy lights arc at top
+    g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(-339, -155); g.quadraticCurveTo(0, -105, 339, -155); g.stroke();
+    for (let k = 0; k < 17; k++) {
+      const u = k / 16, bx = -320 + u * 640, by = -153 + Math.sin(u * Math.PI) * 28;
+      g.fillStyle = `hsl(${k * 38},95%,68%)`; g.beginPath(); g.arc(bx, by, 5.5, 0, 7); g.fill();
+    }
+    pill('THIS FRIDAY · 9 PM TO LATE', 100, -108, 300, 34, '#ff4fd8', '#ffffff', 16);
+    txt('GARBA', 124, 100, -32, '#ffd21f', 390);
+    txt('ALL NIGHT · આખી રાત', 44, 100, 50, '#ffffff', 380);
+    txt('LIVE DHOL · FREE PARKING', 25, 100, 106, '#a0f0ff', 380);
+    footer('CONEXUS ARTS CENTRE  ·  TICKETS $15 AT DOOR  ·  GUJARATI SAMAJ REGINA');
+  });
+
+  // 2: Flights Vadodara -> Regina — globe horizon, route arc & vector jet
+  bill(2, '#021526', '#0b5ca3', () => {
+    // Globe curve
+    g.fillStyle = '#07365e'; g.beginPath(); g.arc(0, 410, 470, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(127,227,255,0.32)'; g.lineWidth = 2;
+    g.beginPath(); g.arc(0, 410, 470, 0, 7); g.stroke();
+    // Dashed route arc
+    g.save(); g.setLineDash([12, 10]); g.strokeStyle = '#ffd23f'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(-225, 86); g.quadraticCurveTo(0, -110, 225, 58); g.stroke(); g.restore();
+    // Route pins
+    for (const [px, py, code] of [[-225, 86, 'BDQ'], [225, 58, 'YQR']]) {
+      g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(px, py, 9, 0, 7); g.fill();
+      txt(code, 28, px, py + 32, '#7fe3ff', 100, 'center', '"Helvetica Neue",Arial,sans-serif');
+    }
+    // Modern jet silhouette
+    g.save(); g.translate(18, -14); g.rotate(-0.08);
+    g.fillStyle = '#ffffff';
+    g.beginPath(); g.moveTo(-64, 0); g.lineTo(54, -8); g.quadraticCurveTo(78, 0, 54, 10); g.lineTo(-64, 10); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(-10, -2); g.lineTo(-42, -38); g.lineTo(-20, -38); g.lineTo(22, -2); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(-58, 0); g.lineTo(-76, -24); g.lineTo(-56, -24); g.lineTo(-36, 0); g.closePath(); g.fill();
+    g.restore();
+    pill('NON-STOP CONNECTIONS', 0, -142, 270, 32, '#ffd23f', '#021a2e', 16);
+    txt('વડોદરા  →  REGINA', 76, 0, -76, '#ffffff', 600);
+    txt('FROM $899 ONE-WAY', 32, 0, 114, '#ffe58a', 460);
+    footer('REGINA INTERNATIONAL (YQR)  ·  BOOK ONLINE  ·  TAXES & WINTER FEES APPLY');
+  });
+
+  // 3: Drift Night — sleek car silhouette & light trails
+  bill(3, '#070709', '#2b060a', () => {
+    // Checkered flag strip left
+    for (let r = 0; r < 10; r++) for (let k = 0; k < 2; k++) {
+      g.fillStyle = (r + k) % 2 ? 'rgba(255,255,255,0.22)' : 'rgba(255,42,42,0.22)';
+      g.fillRect(-325 + k * 18, -190 + r * 36, 18, 36);
+    }
+    // Red speed light trails
+    g.strokeStyle = '#ff2a2a'; g.lineWidth = 8; g.lineCap = 'round';
+    for (let k = 0; k < 3; k++) {
+      g.globalAlpha = 0.45 + k * 0.25;
+      g.beginPath(); g.moveTo(-280, 92 + k * 18); g.bezierCurveTo(-110, 42 + k * 18, 80, 118 - k * 8, 290, 56 + k * 14); g.stroke();
+    }
+    g.globalAlpha = 1;
+    // Sleek coupe silhouette
+    g.save(); g.translate(150, 74); g.scale(1.15, 1.15);
+    g.fillStyle = '#0d0e12'; g.strokeStyle = '#ff3b30'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(-98, 12); g.lineTo(-92, -6); g.lineTo(-50, -16); g.lineTo(-10, -34); g.lineTo(44, -30); g.lineTo(86, -8); g.lineTo(100, 12); g.closePath();
+    g.fill(); g.stroke();
+    g.fillStyle = '#ffffff'; g.fillRect(86, -2, 10, 6);
+    g.fillStyle = '#ff2a2a'; g.fillRect(-94, -4, 10, 6);
+    for (const wx of [-56, 56]) { g.fillStyle = '#1d1f26'; g.beginPath(); g.arc(wx, 12, 16, 0, 7); g.fill(); g.strokeStyle = '#888'; g.lineWidth = 2; g.stroke(); }
+    g.restore();
+    pill('MIDNIGHT MEET · 12:00 AM', -95, -122, 300, 34, '#ff2a2a', '#ffffff', 16);
+    txt('DRIFT NIGHT', 94, -95, -48, '#ffffff', 420);
+    txt('રાત્રે 12 વાગે · DEWDNEY', 42, -95, 22, '#ff6b57', 410);
+    footer('QUEEN CITY PERFORMANCE  ·  SNOW TYRES RECOMMENDED  ·  SPECTATORS FREE');
+  });
+
+  // 4: I LOVE REGINA — editorial poster with prairie sky & Legislative dome silhouette
+  bill(4, '#f7f4ec', '#e8dfd0', () => {
+    // Horizon skyline band
+    g.fillStyle = '#1b365d';
+    g.fillRect(-339, 80, 678, 76);
+    // Simplified Saskatchewan Legislative dome silhouette
+    g.fillStyle = '#1b365d';
+    g.fillRect(-100, 56, 200, 26);
+    g.beginPath(); g.arc(0, 56, 38, Math.PI, 0); g.fill();
+    g.fillRect(-3, 2, 6, 24);
+    g.fillRect(-260, 42, 48, 40); g.fillRect(-200, 26, 36, 56); g.fillRect(190, 38, 52, 44);
+    // Crisp heart
+    g.fillStyle = '#d81b2a';
+    g.beginPath(); g.moveTo(22, -6); g.bezierCurveTo(-56, -64, -48, -138, 0, -138); g.quadraticCurveTo(22, -138, 22, -110); g.quadraticCurveTo(22, -138, 44, -138); g.bezierCurveTo(92, -138, 100, -64, 22, -6); g.fill();
+    txt('I', 132, -84, -74, '#141923', 80, 'center', 'Georgia,serif');
+    txt('REGINA', 92, 0, 12, '#141923', 560, 'center', 'Georgia,serif');
+    txt('QUEEN CITY · WINTER 2026', 22, 160, -82, '#8b2626', 280, 'center', '"Helvetica Neue",Arial,sans-serif');
+    footer('VISIT REGINA  ·  SASKATCHEWAN, CANADA  ·  #WARMCHAIREGINA', '#fff8eb');
+  });
+
+  // 5: Sev Usal — illustrated bowl, chili accents & price callout
+  bill(5, '#03291d', '#0b6e4a', () => {
+    // Ornate corner brackets
+    g.strokeStyle = '#ffd23f'; g.lineWidth = 4;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      g.beginPath(); g.moveTo(sx * 310, sy * 125); g.lineTo(sx * 310, sy * 170); g.lineTo(sx * 260, sy * 170); g.stroke();
+    }
+    // Illustrated bowl of sev usal
+    g.save(); g.translate(-195, 16);
+    g.fillStyle = '#c84b18'; g.beginPath(); g.ellipse(0, -12, 86, 28, 0, 0, 7); g.fill();
+    g.fillStyle = '#f2c14e'; for (let i = 0; i < 16; i++) g.fillRect(-52 + (i * 19 % 104), -24 + (i * 11 % 22), 18, 3);
+    g.fillStyle = '#f5f0e6'; g.beginPath(); g.arc(0, -6, 92, 0, Math.PI); g.closePath(); g.fill();
+    g.fillStyle = '#0e5238'; g.fillRect(-90, 8, 180, 12);
+    g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 5; g.lineCap = 'round';
+    for (const sx of [-28, 0, 28]) { g.beginPath(); g.moveTo(sx, -50); g.quadraticCurveTo(sx - 12, -78, sx, -104); g.stroke(); }
+    g.restore();
+    // Price starburst circle
+    g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(255, -88, 52, 0, 7); g.fill();
+    txt('$9.99', 30, 255, -96, '#08281c', 90);
+    txt('COMBO', 16, 255, -66, '#8a1c1c', 90);
+    txt('સેવ ઉસળ', 102, 70, -28, '#fff6d2', 360);
+    txt('તીખું · મસાલેદાર · 24H', 42, 70, 56, '#ffd23f', 370);
+    footer('VADODARA STYLE  ·  SERVED WITH PAV, ONIONS & GREEN CHUTNEY');
+  });
+
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return leanTex(t);
 }
 export class Neon {
@@ -44,7 +215,8 @@ export class Neon {
         void main(){ vec4 o; float on=mix(.34,1.,k);
           if(q.x<-.5){ o=vec4(c*2.6*k,1.); if(k<.03)discard; }
           else if(q.x>.5){ float n=q.x-1.+t/7.+q.y, a=floor(n), f=fract(n), i=mod(a,6.); // six ads, one wiped over the other
-            if(f>.94&&u.x<(f-.94)/.06)i=mod(i+1.,6.); vec2 p=vec2((mod(i,3.)+u.x*.992+.004)/3.,1.-(1228.+410.*(floor(i/3.)+1.-u.y*.985-.007))/2048.); o=vec4(texture2D(m,p).rgb,1.); o.rgb*=mix(.55,1.9,k);
+            if(f>.94&&u.x<(f-.94)/.06)i=mod(i+1.,6.); vec2 p=vec2((mod(i,3.)+u.x*.992+.004)/3.,1.-(1228.+410.*(floor(i/3.)+1.-u.y*.985-.007))/2048.); o=vec4(texture2D(m,p).rgb,1.);
+            float vig=1.-0.28*dot((u-.5)*vec2(1.4,1.2),(u-.5)*vec2(1.4,1.2)); o.rgb*=mix(.58,1.55,k)*vig;
             vec2 g=fract(u*vec2(240.,144.))-.5; float far=smoothstep(26.,9.,z); o.rgb*=mix(1.,1.5*smoothstep(.62,.2,length(g)),far); vec2 e=min(u,1.-u); if(min(e.x*1.66,e.y)<.012)o.rgb=vec3(.015); }
           else { o=texture2D(m,u); float bad=step(.86,fract(q.y*37.)), fl=1.-bad*step(.55,sin(t*31.)*sin(t*7.3+q.y*50.))*.8; o.rgb*=on*mix(.8,2.5,k)*fl/max(o.a,.3); if(o.a<.02)discard; float gy=dot(o.rgb,vec3(.3,.59,.11)); o.rgb=mix(vec3(gy)*.7+o.rgb*.3,o.rgb,k); o.a*=mix(smoothstep(.45,.95,o.a),1.,k); } // by day only the unlit tubes show
           float h=exp(-z*z*fd*fd); gl_FragColor=abs(q.x)>.5?vec4(mix(fc,o.rgb,h),1.):vec4(o.rgb,o.a*h);
@@ -52,7 +224,7 @@ export class Neon {
         }` }));
     const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3)); hg.setAttribute('uv', new THREE.Float32BufferAttribute(hu, 2)); hg.setAttribute('color', new THREE.Float32BufferAttribute(hc, 3)); hg.setIndex(hi);
     this.halo = new THREE.Mesh(hg, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-      vertexShader: 'attribute vec3 color; varying vec2 u; varying vec3 c; varying float z; void main(){ u=uv; c=color; vec4 v=viewMatrix*vec4(position,1.); z=-v.z; gl_Position=projectionMatrix*v; }', fragmentShader: 'uniform float k,fd; varying vec2 u; varying vec3 c; varying float z; void main(){ float d=1.-min(1.,length(u)); gl_FragColor=vec4(c*d*d*(.35+.65*d)*k*.5*exp(-z*z*fd*fd),0.); }' }));
+      vertexShader: 'attribute vec3 color; varying vec2 u; varying vec3 c; varying float z; void main(){ u=uv; c=color; vec4 v=viewMatrix*vec4(position,1.); z=-v.z; gl_Position=projectionMatrix*v; }', fragmentShader: 'uniform float k,fd; varying vec2 u; varying vec3 c; varying float z; void main(){ float d=1.-min(1.,length(u)); gl_FragColor=vec4(c*d*d*d*(.25+.75*d)*k*.5*exp(-z*z*fd*fd),0.); }' }));
     for (const m of [this.signs, this.halo]) { m.frustumCulled = false; m.matrixAutoUpdate = false; G.scene.add(m); } BD.build(this.u); this.halo.renderOrder = 6.6; this.signs.renderOrder = 7;
     for (let i = 0; i < M.adj.length; i++) if (M.adj[i].length >= 3) { const x = M.nodes[i * 2], z = M.nodes[i * 2 + 1]; if (Math.hypot(x - cx, z - cz) < 900 && hash(x, z, 5) < .55) this.steam.push([x + hash(x, z, 6) * 5 - 2.5, z + hash(z, x, 7) * 5 - 2.5]); }
   }
