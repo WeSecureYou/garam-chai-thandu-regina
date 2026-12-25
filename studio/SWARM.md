@@ -6,7 +6,7 @@ Baseline to beat: shots/studio/c2 (commit 3bfaaad).
 ## Running
 | Thread | Task | Branch | Deadline |
 |---|---|---|---|
-| mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | cheaper ground shader, then vertex size and an MSAA comparison | t3/night-speed | 03:50, then the 100 ms frame, 04:15 |
+| mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | cheaper ground shader, then vertex size and an MSAA comparison | t3/night-speed: 100 ms frame, then shimmer test of aa=post | 04:25 |
 | mcp:c81531e7-8499-4e2d-b520-db31b7df24cd | idle: roofs and blank walls MERGED 03:38. Next after 05:10: houses, shed walls above the brick foot | | |
 | mcp:4bffd4fa-ebd2-4910-aec0-58ccac9f2c58 | idle: cars MERGED 03:04 | | |
 | 84b5ba21-8db0-4eb6-8eea-6827debdacfe | idle: v2 project is up at garam-chai-v2.vercel.app, script MERGED 03:04 | | |
@@ -61,3 +61,4 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - c5 (6 views) in budget (max 4.15 M, 677 calls). `shops` and `drive` flagged flatter: empty street and different cabin/traffic, looked fine. A passer-by can stand right in the camera in `house`.
 - 03:22 tick: week 86, session 79 (+8 in 19 min), 80% on AC. Speed and roofs both healthy (roofs first commit 32b467f). At this pace the session hits 90% near 03:50: finish these two, launch nothing more before the 05:10 reset.
 - 03:38 merged roofs + blank walls: modest win (aerial roofs no longer blank slabs; shed got vents, brick foot, drift). aerial 776-888 calls over 60 frames. Left: roofs still pale from high up, shed wall flat above the foot, big mall roofs bare, houses not started (after the 05:10 reset).
+- 03:42 night-speed, ground: goal missed, about -7% (12.0 -> 11.3 ms, stencil so each pixel is shaded once, picture identical); no visible gain in drives. The better lever is ?aa=post (FXAA, no multisampling): sharpness scale 0.93-1.00 against 0.67-0.79, p99 23-29 against 20-31, stills at least as good. Default on High only if a shimmer test passes. Rare long tasks of 98-186 ms seen in several builds: named and fixed first, 04:25. Nothing merged yet from this branch.
