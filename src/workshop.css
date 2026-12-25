@@ -1,7 +1,7 @@
 /* The workshop. The car is the picture; controls sit cleanly at the edges.
    Tokens only from src/ui.css. No edge strips, no tracked capitals, no nested cards. */
 
-body.bay #ui, body.bay #touch, body.bay #pad { visibility: hidden !important; }
+body.bay #ui, body.bay #notes, body.bay #touch, body.bay #pad { visibility: hidden !important; }
 body .over:has(#ws), body.touch .over:has(#ws) { display: block; padding: 0; background: none; animation: none; }
 
 #ws {

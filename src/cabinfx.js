@@ -426,8 +426,8 @@ export function carTabHTML(G, car, kind = '') {
         <button type="button" class="cp-tog${cfg.dome ? ' on' : ''}" aria-pressed="${cfg.dome}" data-cfx="dome"><span>${L('છતની લાઇટ', 'Roof light')}</span><b>${cfg.dome ? L('ચાલુ', 'On') : L('બંધ', 'Off')}</b></button>
         <button type="button" class="cp-tog${cfg.lock ? ' on' : ''}" aria-pressed="${cfg.lock}" data-cfx="lock"><span>${L('દરવાજા લોક', 'Door locks')}</span><b>${cfg.lock ? L('લોક', 'Locked') : L('ખુલ્લા', 'Open')}</b></button>
         <button type="button" class="cp-tog warn${car._haz ? ' on' : ''}" aria-pressed="${!!car._haz}" data-cfx="haz"><span>${L('હેઝાર્ડ લાઇટ', 'Hazard lights')}</span><b>${car._haz ? L('ચાલુ', 'On') : L('બંધ', 'Off')}</b></button>
-        <button type="button" class="cp-tog${car._indMan === -1 ? ' on' : ''}" aria-pressed="${car._indMan === -1}" data-cfx="ind:-1"><span>◄ ${L('ડાબું ઇન્ડિકેટર', 'Left signal')}</span><b>${car._indMan === -1 ? L('ચાલુ', 'On') : L('બંધ', 'Off')}</b></button>
-        <button type="button" class="cp-tog${car._indMan === 1 ? ' on' : ''}" aria-pressed="${car._indMan === 1}" data-cfx="ind:1"><span>${L('જમણું ઇન્ડિકેટર', 'Right signal')} ►</span><b>${car._indMan === 1 ? L('ચાલુ', 'On') : L('બંધ', 'Off')}</b></button>
+        <button type="button" class="cp-tog${car._indMan === -1 ? ' on' : ''}" aria-pressed="${car._indMan === -1}" data-cfx="ind:-1"><span>◄&nbsp;${L('ડાબું ઇન્ડિકેટર', 'Left signal')}</span><b>${car._indMan === -1 ? L('ચાલુ', 'On') : L('બંધ', 'Off')}</b></button>
+        <button type="button" class="cp-tog${car._indMan === 1 ? ' on' : ''}" aria-pressed="${car._indMan === 1}" data-cfx="ind:1"><span>${L('જમણું ઇન્ડિકેટર', 'Right signal')}&nbsp;►</span><b>${car._indMan === 1 ? L('ચાલુ', 'On') : L('બંધ', 'Off')}</b></button>
         ${has(id, 't') ? `<button type="button" class="cp-tog${cfg.star ? ' on' : ''}" aria-pressed="${cfg.star}" data-cfx="star"><span>${L('સ્ટાર રૂફ', 'Star roof')}</span><b>${cfg.star ? L('ચાલુ', 'On') : L('બંધ', 'Off')}</b></button>` : ''}
       </div>
     </section>

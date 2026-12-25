@@ -54,11 +54,19 @@ function cover(url) {
   img.onerror = () => { e.bad = 1; };
   img.src = url; return e;
 }
-function genCover(g, x, y, s, title) {
+function genCover(g, x, y, s, title, empty = false) {
   const c = tk();
   g.fillStyle = c.g2; g.fillRect(x, y, s, s);
   g.strokeStyle = c.veil2; g.lineWidth = Math.max(1, s * .025);
   g.beginPath(); g.arc(x + s * .5, y + s * .5, s * .34, 0, Math.PI * 2); g.stroke();
+  if (empty) {
+    const cx = x + s * .5, cy = y + s * .5;
+    g.strokeStyle = c.t1; g.fillStyle = c.t1; g.lineWidth = Math.max(1.8, s * .045); g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(cx - s * .04, cy + s * .11); g.lineTo(cx - s * .04, cy - s * .14); g.lineTo(cx + s * .12, cy - s * .17); g.lineTo(cx + s * .12, cy + s * .08); g.stroke();
+    g.beginPath(); g.arc(cx - s * .09, cy + s * .12, s * .055, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(cx + s * .07, cy + s * .09, s * .055, 0, Math.PI * 2); g.fill();
+    return;
+  }
   g.beginPath(); g.arc(x + s * .5, y + s * .5, s * .11, 0, Math.PI * 2); g.stroke();
   const ini = String(title || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => [...w][0]).join('').toUpperCase() || '';
   if (ini) {
@@ -66,14 +74,14 @@ function genCover(g, x, y, s, title) {
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ini, x + s / 2, y + s * .52);
   }
 }
-function drawCover(g, x, y, s, t, title) {
+function drawCover(g, x, y, s, t, title, empty = false) {
   const r = Math.min(8, s * .08);
   g.save(); rr(g, x, y, s, s, r); g.clip();
   const e = t ? cover(picOf(t)) : null;
   if (e?.ok && e.img?.width) {
     const iw = e.img.width, ih = e.img.height, m = Math.min(iw, ih);
-    try { g.drawImage(e.img, (iw - m) / 2, (ih - m) / 2, m, m, x, y, s, s); } catch { genCover(g, x, y, s, title); }
-  } else genCover(g, x, y, s, title);
+    try { g.drawImage(e.img, (iw - m) / 2, (ih - m) / 2, m, m, x, y, s, s); } catch { genCover(g, x, y, s, title, empty); }
+  } else genCover(g, x, y, s, title, empty);
   g.restore();
 }
 function appIcon(g, cx, cy, s, kind, active) {
@@ -229,7 +237,7 @@ export function drawCarPlay(G, g, x, y, W, H) {
   const ty = ay2 - innerH * .095;
   const sPic = Math.min(cardW - cp * 2, Math.max(40, ty - pad - innerH * .09));
   const px = cardX + (cardW - sPic) / 2;
-  drawCover(g, px, pad + cp, sPic, cur, title);
+  drawCover(g, px, pad + cp, sPic, cur, title, !cur && !stn);
   g.textBaseline = 'middle'; g.textAlign = 'left';
   g.fillStyle = c.t0; g.font = `750 ${Math.max(14, innerH * .068)}px ${c.f}`;
   g.fillText(fit(g, title, cardW - cp * 2), cardX + cp, ty);
@@ -330,7 +338,7 @@ export function createCarPlayPanel(G) {
       <div class="cp-chips"><button type="button" data-cp="impdo">${L('ઉમેરો', 'Import')}</button><button type="button" data-cp="imptog">${L('રદ કરો', 'Cancel')}</button></div>
       <p class="cp-note">${L('YouTube શોધ API પ્લેલિસ્ટનાં ગીતોની યાદી નથી આપતું; આ લિંક આખી પ્લેલિસ્ટ તરીકે ઉમેરાશે.', 'The YouTube search API does not list songs inside a playlist; the link is saved as a playable playlist item.')}</p>
     </form>` : '';
-    return `<div class="cp-sec">${L('પ્લેલિસ્ટ', 'Playlists')} · ${m.playlists.length}/${PL_MAX}</div>
+    return `<div class="cp-sec">${L('પ્લેલિસ્ટ', 'Playlists')} ${m.playlists.length}/${PL_MAX}</div>
       ${rows || `<p class="cp-note">${L('હજી કોઈ પ્લેલિસ્ટ નથી.', 'No playlists yet.')}</p>`}
       <form class="cp-search" onsubmit="return false"><input id="cppl" type="text" maxlength="${PL_NAME_MAX}" placeholder="${L('નવી પ્લેલિસ્ટનું નામ', 'New playlist name')}" value="${escQ(st.plNewName)}" aria-label="Playlist name"><button type="button" class="cp-go" data-cp="newpl">${L('બનાવો', 'Create')}</button></form>
       <div class="cp-chips"><button data-cp="imptog">${L('YouTube પ્લેલિસ્ટ લિંક ઉમેરો', 'Import YouTube playlist link')}</button></div>${impForm}`;

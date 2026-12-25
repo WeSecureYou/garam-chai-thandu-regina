@@ -282,29 +282,29 @@ export function bench(box, G, id, io) {
     const cs = getComputedStyle(box), tk = (k, d) => cs.getPropertyValue('--' + k).trim() || d;
     const ink = tk('t0', '#f1f5f5'), muted = tk('t1', '#b4bebf'), dim = tk('t2', '#7f8a8c'), grid = tk('veil-2', 'rgba(236,243,244,.15)'), flare = tk('flare', '#ff5a26'), cold = tk('cold', '#9fd6e8'), good = tk('good', '#6fdc9c'), warn = tk('warn', '#ffc94a'), font = tk('f', '"Anek",system-ui,sans-serif');
     const paint = (cv, fn) => { const w = cv.clientWidth, h = cv.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (!w) return; cv.width = w * d; cv.height = h * d; const x = cv.getContext('2d'); x.scale(d, d); x.font = '600 11px ' + font; fn(x, w, h); };
-    const axes = (x, w, h, xs, ys, mx, my, title, unit) => { x.strokeStyle = grid; x.fillStyle = muted; x.lineWidth = 1; x.textAlign = 'right'; for (let y = 0; y <= my; y += ys) { x.beginPath(); x.moveTo(38, Y(y)); x.lineTo(w - 8, Y(y)); x.stroke(); x.fillText(y, 34, Y(y) + 4); } x.textAlign = 'center'; for (let q = xs; q <= mx; q += xs) x.fillText(q, 38 + (w - 46) * q / mx, h - 5); x.textAlign = 'left'; x.fillStyle = ink; x.fillText(title, 40, 12); x.textAlign = 'right'; x.fillStyle = muted; x.fillText(unit, w - 8, h - 17); function Y(y) { return h - 18 - (h - 36) * y / my; } };
+    const axes = (x, w, h, xs, ys, mx, my, title, unit) => { x.strokeStyle = grid; x.fillStyle = muted; x.lineWidth = 1; x.textAlign = 'right'; for (let y = 0; y <= my; y += ys) { x.beginPath(); x.moveTo(42, Y(y)); x.lineTo(w - 8, Y(y)); x.stroke(); x.fillText(y, 38, Y(y) + 4); } x.textAlign = 'center'; for (let q = xs; q <= mx; q += xs) x.fillText(q, 42 + (w - 50) * q / mx, h - 5); x.textAlign = 'left'; x.fillStyle = ink; x.fillText(title, 42, 13); x.textAlign = 'right'; x.fillStyle = muted; x.fillText(unit, w - 8, h - 22); function Y(y) { return h - 20 - (h - 46) * y / my; } };
     const nice = m => { const p = 10 ** Math.floor(Math.log10(m / 4)); return [1, 2, 2.5, 5, 10].map(k => k * p).find(k => m / k <= 4); };
     const hp = tn.hp(id, t) * (su ? su.eng : 1), hp0 = tn.hp(id, { eng: 0, tur: 0, exh: 0 }), lim = v.rl, end = Math.max(R, lim) + 200;
     for (const [c, title, unit, f] of [['p', T('પાવર', 'Power'), 'rpm', (h, rpm) => h * curve(id, rpm / R)], ['t', T('ટોર્ક (Nm)', 'Torque (Nm)'), 'rpm', (h, rpm) => h * curve(id, rpm / R) * 7121 / rpm]]) {
       const cv = box.querySelector(`[data-c="${c}"]`); if (!cv) continue;
       paint(cv, (x, w, h) => {
-        let m = 0; for (let r = 1000; r <= end; r += 100) m = Math.max(m, f(hp, r), f(hp0, r)); const step = nice(m), my = Math.ceil(m / step) * step, px = r => 38 + (w - 46) * r / end, py = y => h - 18 - (h - 36) * y / my;
+        let m = 0; for (let r = 1000; r <= end; r += 100) m = Math.max(m, f(hp, r), f(hp0, r)); const step = nice(m), my = Math.ceil(m / step) * step, px = r => 42 + (w - 50) * r / end, py = y => h - 20 - (h - 46) * y / my;
         axes(x, w, h, 2000, step, end, my, c === 'p' ? T('પાવર (hp)', 'Power (hp)') : title, unit);
         for (const [H, stop, col, wd] of [[hp0, R, dim, 1.5], [hp, lim, c === 'p' ? flare : cold, 2.5]]) { x.strokeStyle = col; x.lineWidth = wd; x.beginPath(); for (let r = 1000; r <= stop; r += 100) x[r > 1000 ? 'lineTo' : 'moveTo'](px(r), py(f(H, r))); x.stroke(); }
-        const r = hover && hover.c === c ? clamp(Math.round((hover.x - 38) / (w - 46) * end / 100) * 100, 1000, lim) : null;
+        const r = hover && hover.c === c ? clamp(Math.round((hover.x - 42) / (w - 50) * end / 100) * 100, 1000, lim) : null;
         x.fillStyle = ink; x.textAlign = 'right';
-        if (r) { x.beginPath(); x.arc(px(r), py(f(hp, r)), 4, 0, 6.3); x.fill(); x.fillText(`${r} rpm / ${Math.round(f(hp, r))} ${c === 'p' ? 'hp' : 'Nm'} (${T('સ્ટોક', 'stock')} ${r <= R ? Math.round(f(hp0, r)) : '—'})`, w - 8, 12); }
-        else x.fillText(T('ગ્રે = સ્ટોક', 'grey = stock'), w - 8, 12);
+        if (r) { x.beginPath(); x.arc(px(r), py(f(hp, r)), 4, 0, 6.3); x.fill(); x.fillText(`${r} rpm / ${Math.round(f(hp, r))} ${c === 'p' ? 'hp' : 'Nm'} (${T('સ્ટોક', 'stock')} ${r <= R ? Math.round(f(hp0, r)) : '—'})`, w - 8, 13); }
+        else x.fillText(T('ગ્રે = સ્ટોક', 'grey = stock'), w - 8, 13);
       });
     }
     const cv = box.querySelector('[data-c="g"]'); if (cv) paint(cv, (x, w, h) => {
       const vi = stockGears(id), m = su ? su.m : ONE, l = su ? su.lim : 1, kit = { p: (1 + [0, .1, .2, .34][t.eng]) * (1 + [0, .12, .25][t.tur]) * (1 + t.exh * .015) }, top0 = VEHICLES[id].topSpeed * clamp(1 + (kit.p - 1) * .095, 1, 1.08) * 3.6;
-      const spd = i => top0 * vi[i] * l / m[i], end = Math.ceil((spd(vi.length - 1) + 10) / 50) * 50, px = k => 38 + (w - 46) * k / end, rm = Math.ceil(v.rl / 2000) * 2000, py = r => h - 18 - (h - 36) * r / rm;
+      const spd = i => top0 * vi[i] * l / m[i], end = Math.ceil((spd(vi.length - 1) + 10) / 50) * 50, px = k => 42 + (w - 50) * k / end, rm = Math.ceil(v.rl / 2000) * 2000, py = r => h - 20 - (h - 46) * r / rm;
       axes(x, w, h, end > 250 ? 100 : 50, 2000, end, rm, T('ગિયર પ્રમાણે ઝડપ (rpm)', 'Speed in each gear (rpm)'), 'km/h');
       const gearCols = [flare, warn, good, cold, ink, muted];
       vi.forEach((_, i) => { x.strokeStyle = gearCols[i % gearCols.length]; x.lineWidth = 2; x.beginPath(); x.moveTo(px(0), py(0)); x.lineTo(px(spd(i)), py(v.rl)); x.stroke(); x.fillStyle = x.strokeStyle; x.textAlign = 'center'; x.fillText(i + 1, px(spd(i)), py(v.rl) - 5); });
       x.fillStyle = ink; x.textAlign = 'right';
-      if (hover && hover.c === 'g') { const k = clamp((hover.x - 38) / (w - 46) * end, 0, spd(vi.length - 1)), i = vi.findIndex((_, j) => k <= spd(j)); x.fillText(`${Math.round(k)} km/h / ${T('ગિયર', 'gear')} ${i + 1} / ${Math.round(k / spd(i) * v.rl / 100) * 100} rpm`, w - 8, 12); }
+      if (hover && hover.c === 'g') { const k = clamp((hover.x - 42) / (w - 50) * end, 0, spd(vi.length - 1)), i = vi.findIndex((_, j) => k <= spd(j)); x.fillText(`${Math.round(k)} km/h / ${T('ગિયર', 'gear')} ${i + 1} / ${Math.round(k / spd(i) * v.rl / 100) * 100} rpm`, w - 8, 13); }
     });
   };
   box.addEventListener('input', e => {
