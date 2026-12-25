@@ -7,9 +7,9 @@ Baseline to beat: shots/studio/c2 (commit 3bfaaad).
 | Thread | Task | Branch | Deadline |
 |---|---|---|---|
 | 84b5ba21-8db0-4eb6-8eea-6827debdacfe | facades MERGED 01:23; winter clothes MERGED 02:22 (clear win). IDLE to save usage; next after 05:10: street-level density like the target | - | - |
-| mcp:c81531e7-8499-4e2d-b520-db31b7df24cd | ground, trees MERGED 01:38; tall buildings SENT BACK 02:22 (speckled pale glass, dotted twigs) | t3/night-buildings | 03:00 |
+| mcp:c81531e7-8499-4e2d-b520-db31b7df24cd | ground, trees MERGED 01:38; tall buildings, cleaner twigs MERGED 02:36. IDLE to save usage | - | - |
 | mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | light, golden, night MERGED; now smooth frames while driving | t3/night-speed | 03:05 |
-| mcp:4bffd4fa-ebd2-4910-aec0-58ccac9f2c58 | street life MERGED 01:52; now the shader freeze FIRST (t3/night-nofreeze), then vehicles | t3/night-vehicles | 03:05 |
+| mcp:4bffd4fa-ebd2-4910-aec0-58ccac9f2c58 | street life MERGED 01:52; shader freeze MERGED 02:35 (being re-tested); now vehicles | t3/night-vehicles | 03:05 |
 
 Merge order: ground, facades, street life, light last (it tunes over the rest). Look at pictures at each merge.
 
@@ -45,3 +45,4 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - User 02:10: GPL tools are fine if they help speed. sculta (GPL, Rust) only builds models offline, so it cannot make the game run faster; not used. REA (morluto/rea, MIT) not needed: measured the target directly.
 - 02:22 merged winter clothes. Left: trouser hem jagged, bright zip, pedestrians on Low still in summer jackets. For vehicles: car snow has a jagged toothed edge, `pair` shows a person standing inside the truck.
 - 02:22 tick: week 83, session 56, 80% on AC. Three threads running, all active within 5 min, queue 2 jobs (oldest 1.3 min). Next tick: if week is 85 or more, no new threads.
+- 02:36 merged the freeze fix (hand-resolved main.js) and tall buildings (win after rework). Running: load time, 3 drives, full capture c4. aerial draw calls swing 821-1018 between runs. Still weak: flat white roofs, houses, street level.
