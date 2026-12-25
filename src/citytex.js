@@ -373,6 +373,9 @@ export function facadeMaterial(aniso, U) {
 
   const matOpts = { vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 1.15 };
   if (U.rooms) matOpts.defines = { ROOMS: 1 };
+  // path-traced shop interiors (tools/blender/shop_rooms.py); until the picture arrives the drawn rooms stand in
+  const tRooms = { value: null }, roomsOn = { value: 0 };
+  if (U.rooms) new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'models/kit/rooms.webp', t => { t.colorSpace = THREE.SRGBColorSpace; tRooms.value = t; roomsOn.value = 1; });
   const m = new THREE.MeshStandardMaterial(matOpts);
 
   m.onBeforeCompile = sh => {
@@ -380,6 +383,8 @@ export function facadeMaterial(aniso, U) {
     sh.uniforms.tCol = { value: color };
     sh.uniforms.tAux = { value: aux };
     sh.uniforms.tAd = { value: ads };
+    sh.uniforms.tRooms = tRooms;
+    sh.uniforms.uRoomsOn = roomsOn;
     sh.uniforms.uNight = U.night;
     sh.uniforms.uSunDir = U.sunDir;
     sh.uniforms.uCloud = U.uCloud;
@@ -396,7 +401,8 @@ export function facadeMaterial(aniso, U) {
       .replace('#include <common>', `#include <common>
         precision highp sampler2DArray;
         uniform sampler2DArray tCol,tAux;
-        uniform sampler2D tAd;
+        uniform sampler2D tAd,tRooms;
+        uniform float uRoomsOn;
         uniform float uNight,uCloud,uCloudT,uTime,uSno,uWet;
         uniform vec3 uSunDir;
         varying vec3 vT; varying float vNy; varying vec3 vWp,vWn;
@@ -774,11 +780,18 @@ export function facadeMaterial(aniso, U) {
 
             // Depth attenuation + people silhouette
             rc *= shop ? mix(1.12, .70, clamp(hp.z, 0., 1.)) * (.74 + .26*q.y) : mix(.92, .32, clamp(hp.z, 0., 1.)) * (.56 + .44*q.y);
+            // open shops: the photographed room, seen from where its picture was taken and moved to where you stand
+            bool snapped = shop && stype<8 && uRoomsOn>.5;
+            if(snapped){
+              vec2 rp = clamp(.5+(hp.xy-.5)/(1.+hp.z), vec2(.003,.004), vec2(.997,.996));
+              rc = textureLod(tRooms, vec2((float(stype-(stype/4)*4)+rp.x)*.25, (1.-float(stype/4)+rp.y)*.5), log2(max(1.,ds/9.))).rgb*1.5;
+              who = 0.; shopLightCol = vec3(1.); shopEmitMul = .85;
+            }
             rc = mix(rc, vec3(.04,.04,.055)+.06*vec3(id,id2,fract(id*5.)), who);
 
             // Subtle front-glass stickers, hours card, frosting strip & lit door frame on open shops
             float doorFrame=0.;
-            if(shop&&!closedShop){
+            if(shop&&!closedShop&&!snapped){ // the drawn rooms wear stickers; on the real ones they read as white boxes
               if(stype==2||stype==5||stype==7){
                 float band=smoothstep(.46,.47,q.y)*(1.-smoothstep(.52,.53,q.y));
                 rc=mix(rc,vec3(.78,.82,.86),band*.38);
@@ -846,10 +859,18 @@ export function facadeMaterial(aniso, U) {
             float fr=.14+.86*pow(1.-clamp(r.z,0.,1.),3.0);
             float a=(1.-smoothstep(40.,120.,ds))*(closedShop?.92:(1.-fr)*(shop?.88:lay==16.?.9:.72))*(1.-step(.05,gCur));
             a=max(a,max(dress,blind)*.9*(1.-smoothstep(40.,120.,ds)));
-            diffuseColor.rgb=mix(diffuseColor.rgb, rc*mix(1., shop?.42:1., 1.-uNight), a); // by day a shop is darker inside than the street
+            diffuseColor.rgb=mix(diffuseColor.rgb, rc*mix(1., snapped?.08:shop?.42:1., 1.-uNight), a); // by day a shop is darker inside than the street
             // Daylight: shop lamps and dressing show through the reflection; upper panes mirror a broken sky
             float day=1.-uNight;
-            if(shop){ gRef=gRef*.8+mix(vec3(.02,.03,.05),vec3(.16,.22,.30),smoothstep(.2,.9,q.y))*fr*day*(1.-.6*uCloud); if(!closedShop) gRef+=rc*a*.07*day; }
+            if(snapped){
+              // the room shows by its own lamps; over it, the glass mirrors sky above and the dark street across the way
+              vec3 rf=reflect(vd,wn); float az=rf.x*3.1+rf.z*2.3;
+              float sky=smoothstep(-.02,.04,rf.y-.04-.2*cn2(vec2(az*1.7,1.3)));
+              vec3 low=mix(vec3(.50,.53,.60), vec3(.07,.065,.07)*(.5+1.1*cn2(vec2(az*7.,rf.y*24.))), smoothstep(-.16,-.05,rf.y));
+              vec3 env=mix(low, mix(vec3(.66,.75,.88),vec3(.24,.40,.70),clamp(rf.y*1.8,0.,1.)), sky);
+              gRef=gRef*.3+(env*(.09+.6*pow(1.-clamp(r.z,0.,1.),3.))*(1.-.45*uCloud)+rc*a*.55)*day;
+            }
+            else if(shop){ gRef=gRef*.8+mix(vec3(.02,.03,.05),vec3(.16,.22,.30),smoothstep(.2,.9,q.y))*fr*day*(1.-.6*uCloud); if(!closedShop) gRef+=rc*a*.07*day; }
             else if(lay!=16.){ float cl=cn2(vec2(alongS*.45+vWp.y*.6,vWp.y*.22)); gRef+=(rc*max(dress,blind*.5)*.14+mix(vec3(.03,.05,.08),vec3(.20,.27,.36),smoothstep(.3,.85,cl+q.y*.3-.15))*fr*.9*(1.-max(dress,blind)*.7))*day*(1.-.6*uCloud); }
 
             // Stair core columns on apartments / offices (steady utilitarian glow every ~24m)
@@ -898,6 +919,6 @@ export function facadeMaterial(aniso, U) {
         #endif
       `);
   };
-  m.customProgramCacheKey = () => 'fac12' + (U.rooms ? 'r' : 'f');
+  m.customProgramCacheKey = () => 'fac13' + (U.rooms ? 'r' : 'f');
   return m;
 }

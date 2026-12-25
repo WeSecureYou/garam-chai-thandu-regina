@@ -69,3 +69,7 @@ All fonts are licensed under the SIL Open Font License 1.1 (OFL), fetched from G
 ## Surface scans (public/scan)
 
 CC0 sets from Poly Haven (https://polyhaven.com) and ambientCG (https://ambientcg.com); each one is named in public/scan/SOURCES.txt. Added with this round: asphalt_04, white_stucco_02 and fine_grained_wood (Poly Haven, CC0), plus roughness maps.
+
+## Shop interiors
+
+- `kit/rooms.webp`: our own, rendered by `tools/blender/shop_rooms.py`. The way of looking into them (interior mapping) is after Joost van Dongen's published technique.
