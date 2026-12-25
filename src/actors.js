@@ -35,6 +35,9 @@ export class Car {
     let tm = Math.min(1.08, clamp(kit?.top || 1, 1, 1.08) * (1 + Math.min(.03, (b - 1) * .1)));
     // a tuning-bench setup (src/setup.js, only on the player's own cars): multipliers for this step, null for everyone else
     const su = kit?.su, L = su ? su.live(this, dt, th, st, hb, v, surf, kit) : null; this.L = L; if (L) { th = L.throttle; tm = Math.min(1.08, tm * su.top); }
+    // trouble from the server owner (src/trouble.js): a dead engine or empty tank only rolls and brakes; a flat pulls and crawls
+    const ail = this.mode === 'player' && G.life?.s.ail?.car === this.id ? G.life.s.ail : null;
+    if (ail) { if ((ail.broke || ail.dry) && (th > 0 && f > -.3 || th < 0 && f < .3)) th = 0; if (ail.flat && v > .5) { st = clamp(st + .3, -1, 1); if (v > 8) { if (th * f > 0) th = 0; const k = Math.exp(-dt * .6); this.vx *= k; this.vz *= k; } } }
     const kg = kit?.grip || 1, cg = kg > 1 ? 1 + (kg - 1) * .4 : kg, kb = Math.min(1.12, kit?.brake || 1), rk = clamp(kit?.roll || 1, .5, 1.2);
     const snowy = kit?.t?.tyr === 1 && (sk === 'snow' || sk === 'ice') ? 1 : 0; // winter compound really bites here
     const top = Math.max(4, s.topSpeed * surf.speed * tm * own), pw = (s.pw ?? s.accel * 9) * own * own, tl = s.tl ?? .85, brk = s.brk ?? .95;

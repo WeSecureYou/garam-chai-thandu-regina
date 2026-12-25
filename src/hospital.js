@@ -710,7 +710,7 @@ export class Hospitals {
     const hasCard = !!G.life.s.hc;
     const bill = hasCard ? 0 : 40;
     G.whiteout(title, hasCard ? X('હેલ્થ કાર્ડ છે એટલે ઈલાજ મફત ($0)', 'Covered by your health card ($0)') : sub, 'chaistall', 0, () => {
-      if (bill) G.pay(-Math.min(G.save.cash, bill));
+      if (bill) G.pay(-Math.max(0, Math.min(G.save.cash, bill)));
       G.player.hp = 60;
       G.player.warm = 100;
       G.player.hurtT = 0;

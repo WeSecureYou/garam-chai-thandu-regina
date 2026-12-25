@@ -338,7 +338,7 @@ export class Tune {
   nitro(c) { return !!c?.kit?.t?.nos; }
   // Nitrous on KeyX: acceleration shove only (~1.2x), refills by itself.
   boost(c, dt, th) { const n = c.kit?.t?.nos; if (!n) return 1; const want = this.G.keys.KeyX && th > 0 && this.tank > 0 && !this.dry; if (want) { this.tank = Math.max(0, this.tank - dt / (n > 1 ? 5 : 2.5)); if (!this.tank) this.dry = 1; } else { this.tank = Math.min(1, this.tank + dt / 14); if (this.tank > .25) this.dry = 0; } if (want && !this.on) this.G.sfx('nos', c); this.on = want ? 1 : 0; if (want && Math.random() < dt * 28) this.flame(c, 1.15); return want ? 1.2 : 1; }
-  repair(c) { const G = this.G, v = Math.round((80 + c.dmg * 900) * (c.spec.lux ? 2 : 1) / 10) * 10; if (c.dmg < .02 && !c.dead) return G.hud.note(X('ગાડી એકદમ બરાબર છે', 'Nothing to fix'), 'ok'); if (!G.life.spend(v, X('ગાડી રિપેર', 'Car repair'))) return; c.dmg = 0; c.dead = 0; c.v.setDamage(0); G.sfx('mission_pass'); }
+  repair(c) { const G = this.G, v = Math.round((80 + c.dmg * 900) * (c.spec.lux ? 2 : 1) / 10) * 10; if (c.dmg < .02 && !c.dead && G.life.s.ail?.car !== c.id) return G.hud.note(X('ગાડી એકદમ બરાબર છે', 'Nothing to fix'), 'ok'); if (!G.life.spend(v, X('ગાડી રિપેર', 'Car repair'))) return; c.dmg = 0; c.dead = 0; c.v.setDamage(0); if (G.life.s.ail?.car === c.id) G.cloud.trouble.fixed(); G.sfx('mission_pass'); }
   open(s) { const G = this.G; this.shop = s; this.id = this.ride()?.id || null; if (G.player.car?.id === 'police') return G.hud.note(X('પોલીસની ગાડી ટ્યુન ન થાય!', 'Nobody here will touch a police car!'), 'warn'); this.bay.open(this.id); }
   // Nearby traffic car real-loop engines (max 4 on desktop, 2 on phones; silent while player is inside a vehicle)
   trafficAudio() {
