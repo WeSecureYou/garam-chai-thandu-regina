@@ -4,6 +4,7 @@ import { WEATHER } from './sky.js';
 import { SEASONS, YEAR } from './season.js';
 import { UI, MISSIONS } from './story.js';
 import { home, icon } from './menu.js';
+import './sheets.css';
 import { TIMES, periodAt } from './daylight.js';
 import { TOUCH_HTML } from './touch.js';
 import { openBigMap } from './bigmap.js';

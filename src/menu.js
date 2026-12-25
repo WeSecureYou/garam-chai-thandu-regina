@@ -24,6 +24,9 @@ const paths = {
   check: 'M4 12l5 5L20 6',
   copy: 'M4 16V4h12M8 8h12v12H8z',
   clock: 'M12 3a9 9 0 1 0 .01 18A9 9 0 0 0 12 3Zm0 4v5l4 2',
+  map: 'M9 3 3 6v15l6-3 6 3 6-3V3l-6 3-6-3Zm0 0v15m6-12v15',
+  moon: 'M20 14A9 9 0 1 1 10 4a7 7 0 0 0 10 10Z',
+  flag: 'M5 22V3h14l-3 5 3 5H5',
   mission: 'M12 2 22 12 12 22 2 12ZM10 12h4',
   snow: 'M12 2v20M3 7l18 10m0-10L3 17M9 4l3 3 3-3m0 16-3-3-3 3',
   sun: 'M12 7a5 5 0 1 0 .01 10A5 5 0 0 0 12 7ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1m0-14-1 1M6 18l-1 1',
@@ -37,7 +40,14 @@ export function brand(h) {
 
 // Borrow two street lights during the title shot. glow() owns them again on the first play frame.
 export function portrait(G) {
-  const { player: P, me, cam: C } = G, tall = C.aspect < 1;
+  const { player: P, me, cam: C } = G, tall = C.aspect < 1, car = P.car;
+  if (car) {
+    const L = car.spec.length, a = car.yaw + .62, R = L * (tall ? 1.75 : 1.2) + .6, side = tall ? 0 : L * .34;
+    const sn = Math.sin(a), cs = Math.cos(a), y = car.y || 0;
+    C.position.set(car.x + sn * R, y + 1.12, car.z + cs * R);
+    C.lookAt(car.x - cs * side, y + (tall ? .1 : .62), car.z + sn * side);
+    return 38;
+  }
   let rig = G.hud.rig;
   if (!rig || rig.x !== P.x || rig.z !== P.z || rig.actor !== me) {
     const css = getComputedStyle(document.documentElement);
