@@ -1,6 +1,7 @@
 // Saved games, accounts and named servers. Everything is kept on this device first, then copied to the database (api/cloud.js),
 // so the game still works without a connection and carries on from the same moment on any other device.
 import { esc } from './hud.js';
+import { brand, icon } from './menu.js';
 import { who } from './lobby.js';
 import { MISSIONS } from './story.js';
 import { VEHICLES } from './vehicles.js';
@@ -186,20 +187,120 @@ export class Cloud {
     s.onclick = async e => { const b = e.target.closest('[data-a]'); if (!b) return; const [a, id] = b.dataset.a.split(':'); G.audio.unlock(); if (a === 'go') return play(); if (a === 'load') { b.disabled = true; b.textContent = '…'; if (await this.open(id)) play(); else this.list(); } if (a === 'del') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = this.G.hud.lang() === 'en' ? 'Sure?' : 'પાક્કું?'; return; } await this.drop(id); this.list(); } };
   }
   account(mode, msg, code) {
-    const G = this.G, h = G.hud; mode ||= this.named ? 'in' : 'new'; const inp = (n, gu, en, t = 'text', ac = 'off') => `<label><span>${this.b(X(gu, en))}</span><input name="${n}" type="${t}" autocomplete="${ac}" autocapitalize="off" spellcheck="false" maxlength="${n === 'pass' ? 100 : 24}"></label>`;
-    const err = msg ? `<p class="bad">${this.b(msg)}</p>` : '', st = G.save.st || {};
-    const body = code ? `<p class="big">${this.b(X('આ કોડ લખી રાખ', 'Write this code down'))}</p><b class="code sm">${code.replace(/(.{4})(?=.)/g, '$1-')}</b><p>${this.b(X('પાસવર્ડ ભૂલી જાય તો આ કોડથી જ ખાતું પાછું મળશે. ઇમેઇલ નથી એટલે બીજો રસ્તો નથી.', 'If you forget your password, this code is the only way back in. There is no email.'))}</p><button class="go" data-a="ok">${this.b(X('લખી લીધું', 'I wrote it down'))}</button>`
-      : mode === 'in' ? `<p class="big">${esc(this.me.name)}</p><p>${this.line({ sum: this.sum() })}${st.km >= 1 ? ` · ${Math.round(st.km)} km` : ''}</p><p>${this.b(X(`${this.games().length} ગેમ અને ${this.servers.length} સર્વર સેવ છે.`, `${this.games().length} saved game${this.games().length === 1 ? '' : 's'}, ${this.servers.length} server${this.servers.length === 1 ? '' : 's'}.`))}</p><div class="two"><button class="go" data-a="saves">${this.b(X('સેવ કરેલી ગેમ', 'Saved games'))}</button><button class="go alt" data-a="out">${this.b(X('સાઇન આઉટ', 'Sign out'))}</button></div>`
-      : `<div class="tabs"><button data-a="m:new" class="${mode === 'new' ? 'on' : ''}">${this.b(X('નવું એકાઉન્ટ', 'New account'))}</button><button data-a="m:log" class="${mode === 'log' ? 'on' : ''}">${this.b(X('સાઇન ઇન', 'Sign in'))}</button></div><form class="ac">${inp('name', 'નામ', 'Name', 'text', 'username')}${mode === 'rec' ? inp('code', 'લખી રાખેલો કોડ', 'Recovery code') : ''}${inp('pass', mode === 'rec' ? 'નવો પાસવર્ડ' : 'પાસવર્ડ', mode === 'rec' ? 'New password' : 'Password', 'password', mode === 'log' ? 'current-password' : 'new-password')}${err}<button class="go">${this.b(mode === 'new' ? X('એકાઉન્ટ બનાવો', 'Make account') : mode === 'log' ? X('સાઇન ઇન', 'Sign in') : X('પાસવર્ડ બદલો', 'Set new password'))}</button></form>${mode === 'log' ? `<button class="lk" data-a="m:rec">${this.b(X('પાસવર્ડ ભૂલી ગયો?', 'Forgot your password?'))}</button>` : mode === 'new' ? `<p>${this.b(X('અત્યાર સુધીની ગેમ એમની એમ રહેશે.', 'Your progress so far stays with you.'))}</p>` : ''}`;
-    const s = h.open(`<h2>${this.b(X('એકાઉન્ટ', 'Account'))}</h2><div class="lb acct">${body}</div><p class="tip">${this.b(X('ડેટાબેઝમાં શું રહે છે: નામ, વાંચી ન શકાય એવો પાસવર્ડ, ગેમની પ્રગતિ, પૈસા, સેટિંગ્સ, પ્લેલિસ્ટ અને સર્વર. ઇમેઇલ કે સાચું સરનામું નહીં.', 'Kept in the game database: your name, a scrambled password nobody can read, your progress, money, settings, playlists and servers. No email or real address.'))}</p>${this.tok && !code ? `<button class="lk" data-a="forget">${this.b(X('મારું બધું ડિલીટ કરો', 'Delete everything about me'))}</button>` : ''}`); s.classList.add('main', 'lob');
-    h.back(s, () => h.title(!G.playing)); const f = s.querySelector('form');
-    if (f) f.onsubmit = async e => {
-      e.preventDefault(); const v = Object.fromEntries(new FormData(f)), b = f.querySelector('.go'); b.disabled = true; let r; const had = !this.fresh() && !this.slot.srv;
-      if (mode === 'new') { if (!await this.need()) r = { error: 'busy' }; else { r = await this.call('signup', v); if (!r.error) { this.fill(r); this.push(); return this.account('in', null, r.code); } } }
-      else { if (had && G.playing) this.stash(); const old = this.tok; if (old) await this.push(); r = await this.call(mode === 'log' ? 'login' : 'recover', v); if (!r.error) { this.prefs.t = 0; const S = this.slot; this.saves = []; this.sign(r); if (this.saves.some(q => q.id === S.id)) await this.fresher(); else if (had) { this.slot = { ...S, id: newId(), rev: 0, srv: undefined }; this.sent = ''; LS.set('gctr-slot', this.slot); await this.push(); await this.refresh(); G.hud.note(X('આ ડિવાઇસની ગેમ પણ તારા એકાઉન્ટમાં ઉમેરાઈ', 'The game on this device was added to your account'), 'ok'); } else { const L = this.saves.filter(q => !q.srv)[0]; if (L) await this.open(L.id, true); else { this.slot = { id: newId(), name: '', rev: 0 }; LS.set('gctr-slot', this.slot); } } return this.account('in', null, r.code); } }
-      this.account(mode, why(r)); const g = G.hud.sheet.querySelector('form'); for (const k of ['name', 'code']) if (g?.elements[k]) g.elements[k].value = v[k] || '';
+    const G = this.G, h = G.hud, en = h.lang() === 'en', t = (gu, english) => en ? english : gu;
+    const guest = !this.named && !this.fresh();
+    mode ||= this.named && this.tok ? 'in' : guest ? 'new' : 'log';
+    const signed = mode === 'in', log = mode === 'log', rec = mode === 'rec', create = mode === 'new';
+    const label = log ? t('સાઇન ઇન','Sign in') : create ? t('એકાઉન્ટ બનાવો','Create account') : t('પાસવર્ડ બદલો','Reset password');
+    const field = (name, title, type, auto, hint = '') =>
+      `<label><span>${title}${hint ? `<small>${hint}</small>` : ''}</span>
+        <input type="${type}" name="${name}" autocomplete="${auto}" autocapitalize="off" spellcheck="false" required
+          maxlength="${name === 'pass' ? 100 : 24}" aria-describedby="account-error"></label>`;
+    const finish = () => G.roomLink || G.serverLink ? G.lobby.open() : h.title(!G.playing);
+    const language = `<button type="button" class="quiet" data-a="lang">${en ? 'ગુજરાતી' : 'English'}</button>`;
+    let body;
+    if (code) {
+      body = `<h1>${t('રિકવરી કોડ','Recovery code')}</h1>
+        <p>${t('હમણાં જ આ કોડ સાચવી રાખ. પાસવર્ડ ભૂલી જાય તો આ એક જ રસ્તો છે. કોડ ફરી નહીં દેખાય.', 'Save this code now. It only appears once, and it’s the only way to reset your password.')}</p>
+        <div class="recovery"><strong class="code">${esc(code.replace(/(.{4})(?=.)/g, '$1-'))}</strong>
+        <button type="button" class="quiet" data-a="copy">${icon('copy')}${t('કૉપિ','Copy')}</button></div>
+        <button type="button" class="go primary" data-a="ok">${t('કોડ સાચવી લીધો','I saved my code')}</button>`;
+    } else if (signed) {
+      body = `<h1>${esc(this.me.name)}</h1>
+        <p class="snapshot">${this.line({ sum: this.sum() })}${G.save.st?.km >= 1 ? ` <span>${Math.round(G.save.st.km)} km</span>` : ''}</p>
+        <div class="accountLinks">
+          <button type="button" class="quiet" data-a="saves">${icon('saves')}${t('એકલાની ગેમ','Solo games')} <b>${this.games().length}</b></button>
+          <button type="button" class="quiet" data-a="mp">${icon('server')}${t('સર્વર','Servers')} <b>${this.servers.length}</b></button>
+          <button type="button" class="quiet" data-a="out">${t('સાઇન આઉટ','Sign out')}</button>
+        </div>`;
+    } else {
+      body = `<h1>${label}</h1>
+        ${guest && create ? `<p>${t('એકાઉન્ટ બનાવવાથી તારી અત્યારની ગેમ પણ સાચવાશે.', 'Create an account to keep the game on this device.')}</p>` : ''}
+        <form class="ac">
+          ${field('name',t('નામ','Name'),'text','username', create ? t('૩–૨૦ અક્ષર, જગ્યા વગર','3–20 characters, no spaces') : '')}
+          ${rec ? field('code',t('રિકવરી કોડ','Recovery code'),'text','off') : ''}
+          ${field('pass',rec ? t('નવો પાસવર્ડ','New password') : t('પાસવર્ડ','Password'),'password',log ? 'current-password' : 'new-password', log ? '' : t('ઓછામાં ઓછા ૬ અક્ષર','At least 6 characters'))}
+          <p role="alert" class="bad" id="account-error">${msg ? this.b(msg) : ''}</p>
+          <button type="submit" class="go primary">${label}</button>
+        </form>
+        <div class="accountOptions">
+          ${log && !this.lapsed ? `<button type="button" data-a="m:new">${t('એકાઉન્ટ બનાવો','Create account')}</button>` : ''}
+          ${log ? `<button type="button" data-a="m:rec">${t('પાસવર્ડ ભૂલી ગયો?', 'Forgot password?')}</button>` : `<button type="button" data-a="m:log">${t('સાઇન ઇન','Sign in')}</button>`}
+        </div>`;
+    }
+    const privacy = `<details><summary>${t('શું સેવ થાય છે?', 'What gets saved?')}</summary><p>${t('નામ, સુરક્ષિત પાસવર્ડ, ગેમની પ્રગતિ, પૈસા, સેટિંગ્સ, પ્લેલિસ્ટ અને સર્વર. ઇમેઇલ કે ઘરનું સરનામું નહીં.', 'Your account stores your name, password hash, progress, money, settings, playlists and servers. No email or home address.')}</p>
+      ${this.tok ? `<button type="button" class="danger" data-a="forget">${t('મારું બધું ડિલીટ કરો','Delete my account and all data')}</button>` : ''}</details>`;
+    const s = h.open(`<div class="accountPage"><header>${brand(h)}${language}</header>
+      <section class="acct">${body}<p class="connectivity" role="status"></p>${!code && !rec ? privacy : ''}</section></div>`);
+    s.classList.add('main','access');
+    if (signed && !code) { h.back(s, finish); s.querySelector('header').prepend(h.bk); }
+    else { s.locked = true; s._esc = () => true; }
+    const f = s.querySelector('form');
+    if (f && this.named) f.elements.name.value = this.me.name;
+    h.connection();
+    const busy = on => {
+      s.setAttribute('aria-busy', String(on));
+      for (const el of s.querySelectorAll('button,input')) el.disabled = on;
+      if (f) f.querySelector('.go').textContent = on ? label + '…' : label;
     };
-    s.onclick = async e => { const b = e.target.closest('[data-a]'); if (!b) return; const [a, x] = b.dataset.a.split(':'); if (a === 'm') this.account(x); else if (a === 'ok') this.account('in'); else if (a === 'saves') this.list(); else if (a === 'out') { b.disabled = true; await this.away(); await this.call('logout'); this.leaveAll(); this.account('log'); } else if (a === 'forget') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = this.G.hud.lang() === 'en' ? 'This cannot be undone. Tap again to delete.' : 'પાછું નહીં આવે. ડિલીટ કરવા ફરી દબાવ.'; return; } const r = await this.call('forget'); if (r.error) return G.hud.note(why(r), 'bad'); this.leaveAll(); G.hud.note(X('બધું ડિલીટ થઈ ગયું', 'Everything was deleted'), 'ok'); h.title(true); } };
+    if (f) f.onsubmit = async e => {
+      e.preventDefault();
+      const v = Object.fromEntries(new FormData(f));
+      const fail = r => {
+        busy(false);
+        f.querySelector('[role=alert]').textContent = this.b(why(r));
+        const k = ['name','taken'].includes(r.error) ? 'name' : r.error === 'code' ? 'code' : 'pass';
+        const input = f.elements[k];
+        input.setAttribute('aria-invalid','true'); input.focus();
+        input.oninput = () => { input.removeAttribute('aria-invalid'); f.querySelector('[role=alert]').textContent = ''; };
+      };
+      if (navigator.onLine === false) return fail({ error:'net' });
+      if (create && !/^[\p{L}\p{M}\p{N}_.-]{3,20}$/u.test(v.name.trim())) return fail({error:'name'});
+      if (!log && v.pass.length < 6) return fail({error:'pass'});
+      busy(true);
+      let r; const had = !this.fresh() && !this.slot.srv;
+
+      if (mode === 'new') { if (!await this.need()) r = { error: 'busy' }; else { r = await this.call('signup', v); if (!r.error) { this.fill(r); this.push(); return r.code ? this.account('in', null, r.code) : finish(); } } }
+      else { if (had && G.playing) this.stash(); const old = this.tok; if (old) await this.push(); r = await this.call(mode === 'log' ? 'login' : 'recover', v); if (!r.error) { this.prefs.t = 0; const S = this.slot; this.saves = []; this.sign(r); if (this.saves.some(q => q.id === S.id)) await this.fresher(); else if (had) { this.slot = { ...S, id: newId(), rev: 0, srv: undefined }; this.sent = ''; LS.set('gctr-slot', this.slot); await this.push(); await this.refresh(); G.hud.note(X('આ ડિવાઇસની ગેમ પણ તારા એકાઉન્ટમાં ઉમેરાઈ', 'The game on this device was added to your account'), 'ok'); } else { const L = this.saves.filter(q => !q.srv)[0]; if (L) await this.open(L.id, true); else { this.slot = { id: newId(), name: '', rev: 0 }; LS.set('gctr-slot', this.slot); } } return r.code ? this.account('in', null, r.code) : finish(); } }
+      if (!r.error) return finish();
+      fail(r);
+    };
+    s.onclick = async e => {
+      const b = e.target.closest('[data-a]');
+      if (!b || b.disabled) return;
+      const [a, x] = b.dataset.a.split(':');
+      if (a === 'm' || a === 'lang') {
+        const v = f && new FormData(f);
+        if (a === 'lang') { G.set.lang = en ? 'gu' : 'en'; G.persist(); }
+        this.account(x || mode, null, code);
+        const form = h.sheet.querySelector('form');
+        if (form && v) for (const k of ['name','code',...(a === 'lang' ? ['pass'] : [])]) {
+          if (form.elements[k]) form.elements[k].value = v.get(k) || '';
+        }
+      } else if (a === 'copy') {
+        const el = s.querySelector('.code');
+        try {
+          await navigator.clipboard.writeText(el.textContent);
+          b.innerHTML = icon('check') + t('કૉપિ થઈ','Copied');
+        } catch {
+          const range = document.createRange(); range.selectNodeContents(el);
+          const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+          h.note(X('કોડ પસંદ કર્યો છે. કૉપિ કરી લે.', 'Code selected. Use your device’s Copy command.'), 'warn');
+        }
+      } else if (a === 'ok') finish();
+      else if (a === 'saves') this.list();
+      else if (a === 'mp') G.lobby.open();
+      else if (a === 'out') {
+        busy(true); s.locked = true; h.bk = null;
+        await this.away(); await this.call('logout'); this.leaveAll(); this.account('log');
+      } else if (a === 'forget') {
+        if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = t('પાછું નહીં આવે. ડિલીટ કરવા ફરી દબાવ.', 'This cannot be undone. Press again to delete.'); return; }
+        busy(true);
+        const r = await this.call('forget');
+        if (r.error) { busy(false); return h.note(why(r), 'bad'); }
+        this.leaveAll(); h.note(X('બધું ડિલીટ થઈ ગયું', 'Everything was deleted'), 'ok'); h.title(true);
+      }
+    };
   }
   // sign out or delete: this device starts clean
   leaveAll() { const G = this.G; this.tok = null; this.me = null; G.owns(); this.saves = []; this.servers = []; this.last = null; this.lapsed = 0; for (const k of ['gctr-acct', 'gctr-me', 'gctr-shelf', 'gctr-solo', 'gctr-prefs']) LS.set(k, null); this.prefs = {}; G.life.s.tube = []; this.wear({ id: newId(), name: '' }, null); G.demo = true; G.playing = false; }

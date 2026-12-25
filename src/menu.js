@@ -92,14 +92,15 @@ export function home(h, first) {
   const title = existing ? t('ચાલુ રાખો','Continue') : t('રમવાનું શરૂ કરો','Start game');
   const s = h.open(`<div class="home">
     <header class="mast">${brand(h)}
-      <nav>${b('go', t('રમો','Play'))}${b('who',t('પાત્ર','Character'))}${b('garage',t('ગેરેજ','Garage'))}${b('missions',t('મિશન','Missions'))}${b('map',t('નકશો','Map'))}</nav>
+      <nav>${b('play-tab', t('રમો','Play'))}${b('who',t('પાત્ર','Character'))}${b('garage',t('ગેરેજ','Garage'))}${b('missions',t('મિશન','Missions'))}${b('map',t('નકશો','Map'))}</nav>
       <div class="tools">${G.own ? tool('dials', t('નિયંત્રણ','Control')) : ''}${tool('phone',t('ફોન','Phone'))}${tool('keys',t('કંટ્રોલ','Controls'))}${tool('set',t('સેટિંગ્સ','Settings'))}</div>
       <button type="button" class="identity" data-a="acct">${icon('acct')}<span>${esc(C.me?.name || G.myName())}</span></button>
       <button type="button" class="toggle" data-a="more" aria-expanded="false" aria-label="${t('મેનુ','Menu')}">${icon('more')}</button>
     </header>
     <div class="menu">
       <h1>${mode}</h1>
-      <div class="destination">${name ? `<strong>${esc(name)}</strong>` : ''}<span>${state}</span></div>
+      <div class="destination"><span class="${S ? 'onlineCount' : ''}">${state}</span></div>
+      <p class="connectivity" role="status"></p>
       <button type="button" class="go" data-a="go">${icon('play')}<span>${title}${name ? `<em>${esc(name)}</em>` : ''}</span><kbd>Enter</kbd></button>
       <nav class="routes">${b('mp',icon('mp') + t('મિત્રો સાથે રમો','Play with friends'))}
         ${b('saves',icon('saves') + t('એકલાની ગેમ','Solo games'))}
@@ -125,6 +126,7 @@ export function home(h, first) {
     G.audio.unlock();
     switch (a) {
       case 'more': return expand(!s.classList.contains('expanded'));
+      case 'play-tab': expand(false); go.focus(); return;
       case 'go':
         if (!existing && G.set.char === undefined) { G.set.char = 0; return G.lobby.open('solo'); }
         h.close(); return G.play();

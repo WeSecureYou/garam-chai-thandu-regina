@@ -15,12 +15,20 @@ const VI = { hp: 'M12 20C5 15 3 12 3 8.500a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0
 const vital = k => `<div class="vt" id="${k}"><svg viewBox="0 0 24 24"><path d="${VI[k]}"/></svg><i><b></b></i></div>`;
 export const TONES = [['natural', 'કુદરતી', 'Natural'], ['warm', 'ઊંડો', 'Warm'], ['bright', 'તીણો', 'Bright'], ['radio', 'રેડિયો', 'Radio']];
 // key names mean nothing on a phone, so they are replaced or left out there
+const localTest = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && !!new URLSearchParams(location.search).get('q');
 const coarse = matchMedia('(pointer:coarse)').matches;
 const cut = s => String(s).replace(/\s*\[(?:[A-Z]|Space(?:\s*\/\s*Click)?)\]/g, '').replace(/  +/g, ' ').trim();
 const touchify = s => cut(s).replace(/\btap Space\b/gi, 'tap Drift').replace(/\bSpace\b/g, 'Drift').replace(/\bW A S D\b/g, 'the stick').replace(/\bY\s*\/\s*N\b/g, 'Answer / Decline');
 const tap = o => coarse ? { ...o, gu: touchify(o.gu), en: touchify(o.en) } : o;
 export class Hud {
   constructor(G) {
+    for (const event of ['offline', 'online']) addEventListener(event, () => {
+      this.connection();
+      if (event === 'online' && G.cloud?.tok) G.cloud.refresh().then(() => {
+        if (this.sheet?.querySelector('.home')) this.title(!G.playing);
+        else this.connection();
+      });
+    });
     this.G = G; const ui = this.ui = document.getElementById('ui'); ui.innerHTML = `<div id="frost"></div><div id="hurt"></div><div id="mini"><canvas></canvas></div>
     <div id="bars">${['hp', 'warm', 'food', 'nrg'].map(vital).join('')}</div>
     <div id="top"><div id="cash"></div><div id="gain"></div><div id="clock"></div><div id="net"></div><div id="stars">${STAR.repeat(5)}</div></div><div id="obj"></div><div id="sub"></div><div id="choose"></div><div id="prompt" hidden></div><div id="speed" hidden><div class="v"></div><div class="u">km/h</div><div class="rpm"><b></b></div><div class="rpm nosm" hidden><b></b></div><div class="c"></div></div><div id="radio" hidden></div><div id="street"></div><div id="nav"></div><button id="trip"></button><div id="toast" hidden></div>
@@ -78,7 +86,7 @@ export class Hud {
   card({ title, sub, body = '', close, cls = '', lock }) { const s = this.raw(`<div class="card ${cls}" role="dialog"><header><h3>${typeof title === 'string' ? esc(title) : this.t(title, '')}</h3>${lock ? '' : '<button class="x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'}</header>${sub ? `<div class="sub">${sub}</div>` : ''}${body}</div>`, close || (() => this.G.play())); s.locked = lock; const x = s.querySelector('.x'); if (x) x.onclick = () => this.close(); s.onclick = e => { if (e.target === s && !lock) this.close(); }; return s; }
   raw(html, onClose) { const s = this.open(html, onClose); s.className = 'over'; document.activeElement?.blur(); return s; }
   escape(code) { const s = this.sheet; if (!s) return; if (s._esc?.(code)) return; if (this.bk?.isConnected) this.bk.click(); else if (s.locked) return; else if (s.className === 'over') this.close(); }
-  open(html, onClose) { this.sheet?.remove(); this.sheet = $(`<div class="sheet">${html}</div>`); document.body.append(this.sheet); this.onClose = onClose; this.bk = null;
+  open(html, onClose) { this.sheet?.remove(); document.documentElement.lang = this.lang() === 'en' ? 'en' : 'gu'; this.sheet = $(`<div class="sheet">${html}</div>`); document.body.append(this.sheet); this.onClose = onClose; this.bk = null;
     this.sheet.addEventListener('keydown', e => {
       if (e.key !== 'Tab' || e.defaultPrevented) return;
       e.stopPropagation();
@@ -87,7 +95,31 @@ export class Hud {
       const i = nodes.indexOf(document.activeElement);
       if (i < 0 || (e.shiftKey ? i === 0 : i === nodes.length - 1)) { e.preventDefault(); nodes[e.shiftKey ? nodes.length - 1 : 0].focus(); }
     }); this.G.unlock(); this.sheet.querySelector('button:not([disabled])')?.focus({ preventScroll: true }); return this.sheet; }
-  title(first) { home(this, first); }
+  requireAccount() {
+    const C = this.G.cloud;
+    if (localTest || (C.tok && C.named)) return true;
+    if (!this.sheet?.classList.contains('access') || this.sheet.querySelector('.accountLinks')) {
+      C.account(undefined, C.lapsed ? { gu:'સેશન પૂરું થયું. ફરી સાઇન ઇન કર.', en:'Session expired. Sign in again.' } : null);
+    }
+    return false;
+  }
+  connection() {
+    const G = this.G, C = G.cloud, status = this.sheet?.querySelector('.connectivity');
+    if (!C) return;
+    if (C.lapsed && !this.sheet?.querySelector('.ac')) return this.requireAccount();
+    if (!status) return;
+    const en = this.lang() === 'en', offline = navigator.onLine === false || (C.named && !C.known && C.checked) || performance.now() < C.off;
+    status.textContent = !offline ? '' : C.named && C.tok
+      ? (en ? 'Offline. You can play solo. Saves stay on this device until you reconnect.' : 'ઑફલાઇન. એકલા રમી શકાશે. ફરી જોડાય ત્યાં સુધી ગેમ અહીં સેવ થશે.')
+      : (en ? 'Can’t reach the server. Reconnect to sign in.' : 'સર્વર સાથે જોડાણ નથી. સાઇન ઇન કરવા ફરી જોડાઓ.');
+    const count = this.sheet.querySelector('.onlineCount');
+    if (count && offline && !G.multi.on) count.textContent = en ? 'Server offline' : 'સર્વર ઑફલાઇન';
+  }
+  title(first) {
+    if (!this.requireAccount()) return;
+    home(this, first);
+    this.connection();
+  }
   m(o) { const l = this.lang(); return l === 'en' ? esc(o.en) : esc(o.gu) + (l === 'both' ? `<small>${esc(o.en)}</small>` : ''); }
   back(s, fn) { const b = $(`<button class="back">${esc(this.lang() === 'en' ? UI.back.en : UI.back.gu)}</button>`); b.onclick = () => { this.close(); fn(); }; s.append(b); this.bk = b; }
   missions(back) { const G = this.G, nx = G.missions.next(); const s = this.open(`<h2>${this.lang() === 'en' ? UI.missions.en : UI.missions.gu}</h2><div class="rows">${MISSIONS.map((m, i) => { const d = G.save.done.includes(m.id), on = d || m === nx; return `<button class="row" data-i="${i}" ${on ? '' : 'disabled'}><span>${on ? this.t(m, '') : esc(this.lang() === 'en' ? UI.locked.en : UI.locked.gu)}</span><span class="p">${d ? '✓ ' : ''}$${m.reward}</span></button>`; }).join('')}</div>`); s.onclick = e => { const b = e.target.closest('.row'); if (!b) return; G.audio.unlock(); this.close(); G.play(); G.missions.goTo(MISSIONS[b.dataset.i]); }; this.back(s, back); }
