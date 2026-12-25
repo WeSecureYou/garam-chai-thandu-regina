@@ -89,7 +89,29 @@ function furnish(name, t, mid) {
 // ---- templates
 function bake(o) { // quantised + node transform -> plain metres, so damage and the livery can use the numbers directly
   const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, n = P.count, a = new Float32Array(n * 3), b = new Float32Array(n * 3), nm = new THREE.Matrix3().getNormalMatrix(o.matrixWorld), out = new THREE.BufferGeometry();
-  for (let i = 0; i < n; i++) { v3.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).toArray(a, i * 3); v3.fromBufferAttribute(N, i).applyMatrix3(nm).normalize().toArray(b, i * 3); }
+  const me = o.matrixWorld.elements, ne = nm.elements;
+  const m0 = me[0], m4 = me[4], m8 = me[8], m12 = me[12];
+  const m1 = me[1], m5 = me[5], m9 = me[9], m13 = me[13];
+  const m2 = me[2], m6 = me[6], m10 = me[10], m14 = me[14];
+  const n0 = ne[0], n3 = ne[3], n6 = ne[6];
+  const n1 = ne[1], n4 = ne[4], n7 = ne[7];
+  const n2 = ne[2], n5 = ne[5], n8 = ne[8];
+  const fastP = !P.isInterleavedBufferAttribute && !P.normalized && P.array instanceof Float32Array;
+  const fastN = N && !N.isInterleavedBufferAttribute && !N.normalized && N.array instanceof Float32Array;
+  const pa = fastP ? P.array : null, na = fastN ? N.array : null;
+  for (let i = 0; i < n; i++) {
+    const k = i * 3;
+    const px = pa ? pa[k] : P.getX(i), py = pa ? pa[k + 1] : P.getY(i), pz = pa ? pa[k + 2] : P.getZ(i);
+    a[k] = m0 * px + m4 * py + m8 * pz + m12;
+    a[k + 1] = m1 * px + m5 * py + m9 * pz + m13;
+    a[k + 2] = m2 * px + m6 * py + m10 * pz + m14;
+    if (N) {
+      const nx0 = na ? na[k] : N.getX(i), ny0 = na ? na[k + 1] : N.getY(i), nz0 = na ? na[k + 2] : N.getZ(i);
+      const rx = n0 * nx0 + n3 * ny0 + n6 * nz0, ry = n1 * nx0 + n4 * ny0 + n7 * nz0, rz = n2 * nx0 + n5 * ny0 + n8 * nz0;
+      const rl = Math.hypot(rx, ry, rz) || 1;
+      b[k] = rx / rl; b[k + 1] = ry / rl; b[k + 2] = rz / rl;
+    }
+  }
   out.setAttribute('position', new THREE.BufferAttribute(a, 3)); out.setAttribute('normal', new THREE.BufferAttribute(b, 3)); for (const k of ['uv', 'color']) if (g.attributes[k]) out.setAttribute(k, g.attributes[k]); out.setIndex(g.index); out.computeBoundingSphere(); g.dispose(); return out;
 }
 const lowSet = scene => { scene.updateMatrixWorld(true); const o = {}; scene.traverse(m => { if (m.isMesh) o[m.name] = bake(m); }); return o; };
@@ -150,7 +172,7 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
   const mats = { head: new THREE.MeshStandardMaterial({ color: '#8fa5b2', emissive: '#fff3da', emissiveIntensity: 0, roughness: .1, metalness: .15, envMapIntensity: 1.6 }), tail: new THREE.MeshStandardMaterial({ color: '#5f0705', emissive: '#e00d06', emissiveIntensity: 0, roughness: .22, metalness: .1, envMapIntensity: 1.2 }) }; let lampGeos = [];
   const carCol = police ? 0xf2f4f6 : R.def && seed !== 7 ? R.def : col;
   const mat = p => p.m || (p.k === 'paint' ? paint(carCol, police) : p.k === 'glass' ? glass : p.k === 'chrome' ? chrome : mats[p.k] || trim);
-  const add = (p, to, body) => { const m = new THREE.Mesh(p.g, mat(p)); m.userData.real = 1; m.userData.k = p.k; m.castShadow = p.k !== 'glass'; m.receiveShadow = true; if (p.k === 'glass') m.renderOrder = 2; to.add(m); if (body) made.push({ m, base: p.g }); return m; };
+  const add = (p, to, body) => { const m = new THREE.Mesh(p.g, mat(p)); m.userData.real = 1; m.userData.k = p.k; m.matrixAutoUpdate = false; m.castShadow = p.k !== 'glass' && p.k !== 'head' && p.k !== 'tail' && p.k !== 'chrome'; m.receiveShadow = true; if (p.k === 'glass') m.renderOrder = 2; to.add(m); if (body) made.push({ m, base: p.g }); return m; };
   const clear = () => { for (const q of made) if (q.m.geometry !== q.base) q.m.geometry.dispose(); made = []; for (const g of lampGeos) g.dispose(); lampGeos = []; root.clear(); S.wheels = []; if (held) { drop(held); held = null; } };
   const lights = t => { // lamp internals and soft glare, fitted into each lamp's own face; plus the police bar
     const s = t.spots, L = {}, DP = [], GP = [];

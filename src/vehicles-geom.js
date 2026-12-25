@@ -110,24 +110,31 @@ export function computeCreaseNormals(geo, creaseDeg = 42) {
     fnu[i] = nx / len; fnu[i + 1] = ny / len; fnu[i + 2] = nz / len;
   }
 
-  // Group vertices by snapped position
-  const map = new Map();
+  // Group vertices by snapped position using numeric hash (zero per-vertex strings)
+  const qx = new Int32Array(n), qy = new Int32Array(n), qz = new Int32Array(n);
+  const head = new Map(), next = new Int32Array(n).fill(-1);
+  const vHead = new Int32Array(n);
   for (let i = 0; i < n; i++) {
-    const k = `${Math.round(P[i * 3] * 1000)},${Math.round(P[i * 3 + 1] * 1000)},${Math.round(P[i * 3 + 2] * 1000)}`;
-    let arr = map.get(k);
-    if (!arr) map.set(k, (arr = []));
-    arr.push(i);
+    const x = Math.round(P[i * 3] * 1000) | 0;
+    const y = Math.round(P[i * 3 + 1] * 1000) | 0;
+    const z = Math.round(P[i * 3 + 2] * 1000) | 0;
+    qx[i] = x; qy[i] = y; qz[i] = z;
+    const h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791);
+    const prev = head.get(h);
+    if (prev !== undefined) next[i] = prev;
+    head.set(h, i);
+    vHead[i] = h;
   }
 
   const outN = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
-    const f = Math.floor(i / 3) * 3;
+    const f = ((i / 3) | 0) * 3;
     const nux = fnu[f], nuy = fnu[f + 1], nuz = fnu[f + 2];
-    const k = `${Math.round(P[i * 3] * 1000)},${Math.round(P[i * 3 + 1] * 1000)},${Math.round(P[i * 3 + 2] * 1000)}`;
-    const group = map.get(k);
+    const x = qx[i], y = qy[i], z = qz[i];
     let sx = 0, sy = 0, sz = 0;
-    for (let j = 0; j < group.length; j++) {
-      const ff = Math.floor(group[j] / 3) * 3;
+    for (let j = head.get(vHead[i]); j !== -1; j = next[j]) {
+      if (qx[j] !== x || qy[j] !== y || qz[j] !== z) continue;
+      const ff = ((j / 3) | 0) * 3;
       const dot = nux * fnu[ff] + nuy * fnu[ff + 1] + nuz * fnu[ff + 2];
       if (dot >= cosThresh) {
         sx += fn[ff]; sy += fn[ff + 1]; sz += fn[ff + 2];

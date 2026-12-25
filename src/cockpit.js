@@ -93,19 +93,20 @@ function atlasMat(atlas, tile, rough = .9, metal = 0) {
 // Rain on the windscreen. Every bead is a small lens that shows the road upside down. The shader knows the path of each wiper
 // blade, so a drop is gone the moment the blade passes and new ones land behind it; outside the wiped arcs the water stays
 // and runs off slowly. size: the sheet in metres. wipers: pivot x, pivot y (from the sheet's lower left middle), rest angle, end angle.
+const UPY = new THREE.Vector3(0, 1, 0);
 function rainGlass(size, wipers) {
   const w = wipers.map(q => new THREE.Vector4(...q));
   return new THREE.ShaderMaterial({
-    uniforms: { uS: GLASS.uS, uHas: GLASS.uHas, uRes: GLASS.uRes, uSz: { value: new THREE.Vector2(...size) }, uW0: { value: w[0] }, uW1: { value: w[1] }, uR: { value: new THREE.Vector2(size[1] * .12, size[1] * .93) }, uPh: { value: 0 }, uHz: { value: .6 }, uT: { value: 0 }, uA: { value: 0 }, uN: { value: 0 }, uV: { value: 0 }, uHit: { value: 99 }, uHk: { value: 0 }, uHs: { value: 0 } },
+    uniforms: { uS: GLASS.uS, uHas: GLASS.uHas, uRes: GLASS.uRes, uSz: { value: new THREE.Vector2(...size) }, uW0: { value: w[0] }, uW1: { value: w[1] }, uR: { value: new THREE.Vector2(size[1] * .12, size[1] * .93) }, uPh: { value: 0 }, uHz: { value: .6 }, uT: { value: 0 }, uA: { value: 0 }, uF: { value: 0 }, uN: { value: 0 }, uV: { value: 0 }, uHit: { value: 99 }, uHk: { value: 0 }, uHs: { value: 0 } },
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `uniform sampler2D uS; uniform float uHit, uHk, uHs, uHas, uPh, uHz, uT, uA, uN, uV; uniform vec2 uRes, uSz, uR; uniform vec4 uW0, uW1; varying vec2 vU;
+    fragmentShader: `uniform sampler2D uS; uniform float uHit, uHk, uHs, uHas, uPh, uHz, uT, uA, uF, uN, uV; uniform vec2 uRes, uSz, uR; uniform vec4 uW0, uW1; varying vec2 vU;
       float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       // seconds since a blade last crossed this spot, 99 where none reaches
       float swept(vec2 p, vec4 w){ vec2 d = p - w.xy; float r = length(d), q = (atan(-d.x, d.y) - w.z) / (w.w - w.z); if(r < uR.x || r > uR.y || q < 0. || q > 1.) return 99.;
         float f = acos(1. - 2. * q) / 6.28319; return min(fract(uPh - f), fract(uPh + f)) / uHz; }
       float dryFor(vec2 p){ return min(swept(p, uW0), swept(p, uW1)); }
-      vec3 scene(vec2 s){ if(uHas > .5) return texture2D(uS, clamp(s, .01, .99)).rgb; return mix(mix(vec3(.10, .11, .11), vec3(.62, .68, .73), smoothstep(.42, .62, s.y)), mix(vec3(.02), vec3(.05, .055, .07), smoothstep(.42, .62, s.y)), uN); }
+      vec3 scene(vec2 s){ if(uHas > .5) { vec3 q = texture2D(uS, clamp(s, .01, .99)).rgb; return uHas > 1.5 ? pow(q, vec3(2.2)) : q; } return mix(mix(vec3(.10, .11, .11), vec3(.62, .68, .73), smoothstep(.42, .62, s.y)), mix(vec3(.02), vec3(.05, .055, .07), smoothstep(.42, .62, s.y)), uN); }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + 1.), f.x), f.y); }
       // a sheet of water thrown up by a tyre: it bursts, runs down in ropes and stays until the blade takes it
       float sheet(vec2 p){ p.y += uHit * .05; p += uHs * 17.; return vn(p * vec2(7., 4.)) * .5 + vn(p * vec2(26., 11.) + 5.) * .32 + vn(p * vec2(70., 42.)) * .18; }
@@ -116,16 +117,27 @@ function rainGlass(size, wipers) {
         if(s < 50.) { born = b * 1.9 + .08; if(s < born) return vec3(0.); r = min(1., .45 + (s - born) * 1.4) * (.12 + .16 * k); }
         else { float life = 6. + 9. * b, t = fract(uT / life + k); r = smoothstep(0., .12, t) * (.17 + .17 * k); o.y += (uV - .55) * smoothstep(.72, 1., t) * 2.2 * k; r *= 1. - smoothstep(.93, 1., t); }
         vec2 d = (g - o) / max(r, .001); d.x += .16 * sin(d.y * 2.3 + a * 40.); d.y *= .86; float l = length(d), e = px / (cell * max(r, .001)); return vec3(d, 1. - smoothstep(1. - min(e, .6), 1. + e * .3, l)); }
+      // snow on warm glass: a flake lands as a soft star, sits a moment and melts; many land in the time between two wipes
+      float flake(vec2 p, float cell, float fill, float sd, float px){
+        vec2 c = floor(p / cell); float m = 0.; float s = dryFor((c + .5) * cell), k = h(c + sd + 3.1), a = h(c + sd + floor(s > 50. ? uT / (3. + 3. * k) + k : uPh)); if(a > fill) return 0.;
+        float age = s > 50. ? fract(uT / (3. + 3. * k) + k) * 6. : s - h(c + sd + 7.7) * 1.5; if(age < 0.) return 0.;
+        vec2 d = p / cell - c - .5 - (vec2(h(c + sd), h(c + sd + 9.)) - .5) * .45; float l = length(d), an = atan(d.y, d.x), r = (.17 + .20 * k) * (.86 + .14 * cos(an * 6. + k * 6.)) * smoothstep(0., .06, age), e = px / cell;
+        return (1. - smoothstep(r * .45, r + e, l)) * (1. - .75 * smoothstep(1.2, 5., age)); }
       void main(){
         vec2 p = vec2((vU.x - .5) * uSz.x, vU.y * uSz.y), s = gl_FragCoord.xy / uRes; float px = max(length(dFdx(p)), length(dFdy(p))), on = min(1., uA * 1.5), t = dryFor(p);
         vec3 col = vec3(0.); float al = 0.;
         // the thin wet trail right behind the blade, and the blurred film where no blade reaches
         if(t < .34) { vec2 q = p - (swept(p, uW0) < swept(p, uW1) ? uW0.xy : uW1.xy); float r = length(q), n = h(vec2(floor(r * 210.), 3.)) - .5; al = (1. - t / .34) * on * (.16 + .5 * abs(n)); col = scene(s + vec2(n * .02, .008 + n * .03)); }
         else if(t > 50.) { al = .30 * on; col = scene(s + (vec2(h(floor(p * 300.)), h(floor(p * 300.) + 7.)) - .5) * .02); }
-        vec3 b = bead(p, .0085, on * .46, 1.3, px); vec3 b2 = bead(p + .31, .0150, on * .30, 4.1, px); if(b2.z > .01) b = b2; b2 = bead(p + .77, .0270, on * (t > 50. ? .34 : .10), 8.6, px); if(b2.z > .01) b = b2;
+        if(uHas < .5) on *= .8; vec3 b = bead(p, .0085, on * .46, 1.3, px); vec3 b2 = bead(p + .31, .0150, on * .30, 4.1, px); if(b2.z > .01) b = b2; b2 = bead(p + .77, .0270, on * (t > 50. ? .34 : .10), 8.6, px); if(b2.z > .01) b = b2;
         if(b.z > .01) { float l = min(1., length(b.xy)), l2 = l * l; vec2 lean = b.xy * (.35 + .65 * l2);
           vec3 q = scene(s - lean * vec2(.075, .17)); q = q * mix(1.12, .48, smoothstep(.62, 1., l)) + scene(vec2(s.x, .8)) * .35 * smoothstep(.35, .8, -b.y) * (1. - smoothstep(.8, 1., l));
-          float c = b.z * .92; col = mix(col * al, q, c) / max(.001, al * (1. - c) + c); al = al * (1. - c) + c; }
+          float c = b.z * (uHas > .5 ? .92 : .30 + .45 * smoothstep(.5, 1., l)); col = mix(col * al, q, c) / max(.001, al * (1. - c) + c); al = al * (1. - c) + c; }
+        if(uF > .02){
+          vec3 white = mix(vec3(.80, .85, .91), vec3(.105, .125, .165), uN); float w = max(max(flake(p, .011, uF * .62, 21.3, px), flake(p + .19, .019, uF * .50, 44.7, px)), flake(p + .53, .034, uF * .26, 71.9, px));
+          // where no blade reaches it packs up, thickest along the edges; behind the blades it is swept into a ridge
+          if(t > 50.) { float ed = 1. - min(min(vU.x, 1. - vU.x) * uSz.x, min(vU.y, 1. - vU.y) * uSz.y) / .16, n = vn(p * 46.) * .6 + vn(p * 130.) * .4; float k = mix(.80, .52, smoothstep(.25, .9, uF)); w = max(w, smoothstep(k, k + .22, n * .55 + ed * .62) * smoothstep(.08, .45, uF)); }
+          w *= .93; col = mix(col * al, white, w) / max(.001, al * (1. - w) + w); al = al * (1. - w) + w; }
         if(uHit < 5. && t > uHit){
           float th = mix(.62, .40, uHk) + uHit * .07, n = sheet(p), m = smoothstep(th, th + .07, n) * smoothstep(5., 3., uHit) * smoothstep(0., .07, uHit + .02);
           if(m > .01){ vec2 gr = vec2(sheet(p + vec2(.004, 0.)) - n, sheet(p + vec2(0., .004)) - n) * 26.; vec3 q = scene(s + clamp(gr * .05, -.14, .14)) * (1. - .34 * smoothstep(.0, 1.1, length(gr)) * (1. - smoothstep(th + .05, th + .14, n))) + scene(vec2(s.x, .85)) * .30 * smoothstep(.25, .9, dot(gr, vec2(-.4, .9))); float c = m * .94; col = mix(col * al, q, c) / max(.001, al * (1. - c) + c); al = al * (1. - c) + c; }
@@ -145,6 +157,9 @@ function glassSheet(frost) {
     for (let i = 0; i < 70; i++) edge(rnd() * W, H - rnd() * H * .24, 12 + rnd() * 34, .55);
     for (let i = 0; i < 46; i++) edge(rnd() * W * .12, rnd() * H, 10 + rnd() * 24, .45);
     for (let i = 0; i < 46; i++) edge(W - rnd() * W * .12, rnd() * H, 10 + rnd() * 24, .45);
+    // ice grows as needles and ferns, so the soft bank is cut up by thousands of fine clear and bright strokes
+    for (const [op, n, a] of [['destination-out', 5200, .5], ['source-atop', 2600, .55]]) { g.globalCompositeOperation = op; g.strokeStyle = `rgba(246,250,255,${a})`; for (let i = 0; i < n * (LEAN ? .4 : 1); i++) { const x = rnd() * W, y = rnd() * H, d = Math.floor(rnd() * 6) * 1.047 + .3 + rnd() * .25, l = 2 + rnd() * rnd() * 16; g.lineWidth = .5 + rnd() * 1.1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(d) * l, y + Math.sin(d) * l); g.stroke(); } }
+    g.globalCompositeOperation = 'source-over';
   } else {
     for (let i = 0; i < (LEAN ? 260 : 700); i++) {
       const x = rnd() * W, y = rnd() * H, r = .8 + rnd() * 2.4;
@@ -386,26 +401,291 @@ export class Cockpit {
     this._int = { group, wipers, glassRain, glassFrost, screenMats, clusterTex: tx.cluster, centreTex: tx.map, laptopTex, style: { kind: 'real' }, kind: 'cab', id: car.id, real: kind, up, seat, wheel: F.wheel, lit: F.lit, amb: F.amb, amb2: F.amb2, ambLights, own, n: 0 };
     this._car = car; this._dist = 0; this._scrT = 0; this._mirT = 0; if (laptopTex) paintLaptop(laptopTex.image.getContext('2d'), 320, 200, this._state(car)); this._drawScreens(car); this._drawScreens(car);
   }
-  // The back of the cabin, built only when somebody rides there: bench, doors with their window frames, pillars, roof lining, shelf.
-  _rearCabin(car, d0, zs) {
-    const sp = car.spec, K = this._cab(car) || { cowl: [d0.y + .56], top: [d0.y + 1.03], hw: sp.width / 2 - .12, rw: sp.width / 2 - .28 }, g = new THREE.Group(), ey = d0.y + .74, ze = zs - .12 + .12, belt = Math.min(K.cowl[0] + .01, ey - .13), top = K.top[0] + .015, fl = ey - .97, hw = K.hw - .03, rw = K.rw, z0 = d0.z + .04, z1 = ze - .42;
-    const grain = makeCanvas(128, 128), c = grain.getContext('2d'); c.fillStyle = '#808080'; c.fillRect(0, 0, 128, 128); for (let i = 0; i < 2600; i++) { c.fillStyle = `rgba(${i % 2 ? 255 : 0},${i % 2 ? 255 : 0},${i % 2 ? 255 : 0},.09)`; c.beginPath(); c.arc(Math.random() * 128, Math.random() * 128, .6 + Math.random() * 1.6, 0, TAU); c.fill(); } const bump = canvasTex(grain); bump.wrapS = bump.wrapT = THREE.RepeatWrapping; bump.repeat.set(3, 3); this._int.own?.push(bump);
-    const M = (color, roughness, o) => new THREE.MeshStandardMaterial({ color, roughness, ...o }), hide = M('#26272b', .55, { emissive: '#08080a', bumpMap: bump, bumpScale: .5 }), soft = M('#1d1e22', .8, { emissive: '#060607', bumpMap: bump, bumpScale: .35 }), roof = M('#4a4b50', .97, { emissive: '#1d1d21', bumpMap: bump, bumpScale: .2 }), floor = M('#0b0b0d', 1), trim = M('#2b2e33', .34, { metalness: .5 }), red = M('#7c1c1d', .6), parts = new Map(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
-    const box = (m, w, h, l, x, y, z, rx = 0, ry = 0, rz = 0, r = .02) => { const b = new RoundedBoxGeometry(w, h, l, 3, Math.min(r, w / 2.05, h / 2.05, l / 2.05)); b.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), one)); const L = parts.get(m); L ? L.push(b) : parts.set(m, [b]); };
-    const beam = (m, w, t, a, b) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), n = B.clone().sub(A), L = n.length(), gg = new RoundedBoxGeometry(t, L, w, 2, t / 2.1), look = new THREE.Matrix4(), up = n.normalize(), rt = new THREE.Vector3().crossVectors(up, new THREE.Vector3(0, 0, 1)).normalize(), fw = new THREE.Vector3().crossVectors(rt, up); look.makeBasis(rt, up, fw).setPosition(A.add(B).multiplyScalar(.5)); gg.applyMatrix4(look); const P = parts.get(m); P ? P.push(gg) : parts.set(m, [gg]); };
-    const zl = z0 - z1, zm = (z0 + z1) / 2, sm = car.v.real?.name === 'f90' || car.v.real?.name === 'm3c' || car.v.real?.name === 'm4c' ? red : trim;
-    box(floor, hw * 2, .04, zl + .9, 0, fl, zm + .4); box(floor, .24, .2, zl, 0, fl + .1, zm, 0, 0, 0, .05);
-    for (const s of [1, -1]) { // doors: lower card, padded middle, armrest, pocket, handle, and the frame round the glass
-      box(soft, .05, belt - fl, zl, s * hw, (belt + fl) / 2, zm); box(hide, .05, .2, zl * .8, s * (hw - .03), belt - .15, zm, 0, 0, s * .06, .022); box(hide, .1, .05, zl * .55, s * (hw - .06), belt - .3, zm - .02, 0, 0, 0, .024); box(trim, .014, .022, zl * .74, s * (hw - .055), belt - .045, zm, 0, 0, 0, .006); box(soft, .06, .13, zl * .6, s * (hw - .04), fl + .16, zm, 0, 0, 0, .03); box(trim, .016, .028, .13, s * (hw - .06), belt - .14, z0 - .2, 0, 0, 0, .008); box(soft, .075, .03, zl + .04, s * (hw - .005), belt + .005, zm, 0, 0, 0, .014);
-      beam(soft, .13, .05, [s * hw, belt, z0], [s * rw, top, z0 - .05]); beam(soft, .2, .05, [s * hw, belt, z1 - .1], [s * rw, top, z1 + .18]); beam(soft, .22, .05, [s * hw, belt, z1 - .5], [s * rw, top, z1 + .02]); beam(roof, .05, .05, [s * (rw - .005), top - .012, z0 + .1], [s * (rw - .005), top - .012, z1 + .1]);
-      box(soft, .04, .5, .8, s * hw, belt - .25, z1 - .36);
-      box(hide, .5, .15, .52, s * hw * .5, ey - .64, ze + .02, -.1, 0, 0, .06); box(hide, .5, .56, .13, s * hw * .5, ey - .4, ze - .31, -.24, 0, 0, .06); for (const k of [-.11, 0, .11]) box(soft, .092, .4, .03, s * hw * .5 + k, ey - .4, ze - .235, -.24, 0, 0, .014); box(hide, .27, .15, .09, s * hw * .5, ey - .06, ze - .4, -.14, 0, 0, .042); box(sm, .5, .012, .012, s * hw * .5, ey - .12, ze - .32, 0, 0, 0, .005);
-      box(trim, .1, .014, .02, s * (rw - .05), top - .05, zm + .05, 0, 0, 0, .006);
+  // Procedural textures for the rear cabin: pebble leather grain + bump, stitched panel, speaker grille, woven headliner, ribbed carpet.
+  _rearTex() {
+    if (this._rTex) return this._rTex;
+    const S = LEAN ? 256 : 512, rep = (c, rx, ry) => { const t = canvasTex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = LEAN ? 2 : 4; return t; };
+    const rng = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    // 1. Leather pebble bump map
+    const bc = makeCanvas(S / 2, S / 2), bg = bc.getContext('2d'), R = rng(19);
+    bg.fillStyle = '#808080'; bg.fillRect(0, 0, S / 2, S / 2);
+    for (let i = 0; i < (LEAN ? 1400 : 3800); i++) {
+      const x = R() * S / 2, y = R() * S / 2, r = .7 + R() * 1.9, hi = i % 2;
+      bg.fillStyle = hi ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.18)';
+      bg.beginPath(); bg.arc(x, y, r, 0, TAU); bg.fill();
     }
-    box(hide, .24, .14, .5, 0, ey - .63, ze + .01, -.1, 0, 0, .05); box(hide, .24, .52, .11, 0, ey - .41, ze - .31, -.24, 0, 0, .05);
-    box(roof, rw * 2, .03, z0 - z1 + .1, 0, top + .012, zm + .06); box(roof, rw * 2, .05, .08, 0, top - .005, z1 + .02); box(soft, hw * 2, .03, .62, 0, belt - .02, z1 - .3);
-    if (car.v.real?.name === 'rs6') for (const s of [1, -1]) { const x = s * d0.x, z = d0.z - .2; box(hide, .5, .64, .1, x, ey - .42, z, -.16, 0, 0, .05); box(soft, .4, .42, .03, x, ey - .44, z - .06, -.16, 0, 0, .014); box(hide, .27, .17, .09, x, ey - .02, z - .05, -.1, 0, 0, .042); } // this cabin file has seats without backs
-    this._int.group.traverse(o => { const m = o.isMesh && o.material; if (m && !Array.isArray(m) && !m.transparent && m.side === THREE.FrontSide) { m.side = THREE.DoubleSide; m.needsUpdate = true; } }); // the front seats are seen from behind now
+    const bump = rep(bc, 6, 4);
+    // 2. Stitched leather panel (fine grain + subtle pleated seams + contrast twin-stitching)
+    const lc = makeCanvas(S, S), lg = lc.getContext('2d'), R2 = rng(31);
+    lg.fillStyle = '#3b3e47'; lg.fillRect(0, 0, S, S);
+    for (let i = 0; i < (LEAN ? 1800 : 5200); i++) {
+      lg.fillStyle = i % 2 ? 'rgba(255,255,255,.055)' : 'rgba(0,0,0,.075)';
+      lg.fillRect(R2() * S, R2() * S, 1.8, 1.8);
+    }
+    // subtle diagonal diamond quilt / flute shading
+    lg.strokeStyle = 'rgba(0,0,0,.24)'; lg.lineWidth = Math.max(1.5, S * .006);
+    for (let i = -S; i < S * 2; i += S / 8) {
+      lg.beginPath(); lg.moveTo(i, 0); lg.lineTo(i + S, S); lg.stroke();
+      lg.beginPath(); lg.moveTo(i, S); lg.lineTo(i + S, 0); lg.stroke();
+    }
+    // crisp light dashed stitch border
+    const st = S * .045;
+    lg.strokeStyle = 'rgba(216,222,234,.68)'; lg.lineWidth = Math.max(1.4, S * .0055); lg.setLineDash([S * .018, S * .014]);
+    lg.strokeRect(st, st, S - st * 2, S - st * 2);
+    lg.strokeRect(st * 1.55, st * 1.55, S - st * 3.1, S - st * 3.1);
+    lg.setLineDash([]);
+    const stitch = rep(lc, 1, 1);
+    // 3. Door/seat hide leather diffuse (subtle pebble grain + matte sheen variation)
+    const hc = makeCanvas(S / 2, S / 2), hg = hc.getContext('2d'), R3 = rng(43);
+    hg.fillStyle = '#41444e'; hg.fillRect(0, 0, S / 2, S / 2);
+    for (let i = 0; i < (LEAN ? 1200 : 3400); i++) {
+      hg.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.07)';
+      hg.beginPath(); hg.arc(R3() * S / 2, R3() * S / 2, .6 + R3() * 1.4, 0, TAU); hg.fill();
+    }
+    const hideTex = rep(hc, 4, 3);
+    // 4. Woven light headliner fabric
+    const rc = makeCanvas(S / 2, S / 2), rg = rc.getContext('2d'), R4 = rng(59);
+    rg.fillStyle = '#92959d'; rg.fillRect(0, 0, S / 2, S / 2);
+    rg.strokeStyle = 'rgba(255,255,255,.07)'; rg.lineWidth = 1;
+    for (let y = 0; y < S / 2; y += 4) { rg.beginPath(); rg.moveTo(0, y); rg.lineTo(S / 2, y); rg.stroke(); }
+    rg.strokeStyle = 'rgba(0,0,0,.06)';
+    for (let x = 0; x < S / 2; x += 4) { rg.beginPath(); rg.moveTo(x, 0); rg.lineTo(x, S / 2); rg.stroke(); }
+    for (let i = 0; i < (LEAN ? 700 : 1800); i++) { rg.fillStyle = i % 2 ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.05)'; rg.fillRect(R4() * S / 2, R4() * S / 2, 1.5, 1.5); }
+    const roofTex = rep(rc, 5, 4);
+    // 5. Speaker grille (radial perforated mesh inside a dark ring)
+    const gc = makeCanvas(S / 2, S / 2), gg = gc.getContext('2d'), mid = S / 4;
+    gg.fillStyle = '#14161a'; gg.fillRect(0, 0, S / 2, S / 2);
+    const grd = gg.createRadialGradient(mid, mid, S * .02, mid, mid, S * .23);
+    grd.addColorStop(0, '#2c3038'); grd.addColorStop(.82, '#1d2026'); grd.addColorStop(1, '#0e1014');
+    gg.fillStyle = grd; gg.beginPath(); gg.arc(mid, mid, S * .24, 0, TAU); gg.fill();
+    gg.fillStyle = '#07080a';
+    const step = Math.max(5, S / 30);
+    for (let y = step; y < S / 2; y += step) for (let x = step; x < S / 2; x += step) {
+      const dx = x - mid, dy = y - mid, r = Math.hypot(dx, dy);
+      if (r < S * .205 && r > S * .03) { gg.beginPath(); gg.arc(x + ((Math.round(y / step) % 2) * step * .5), y, step * .24, 0, TAU); gg.fill(); }
+    }
+    // subtle metallic speaker centre cap & ring
+    gg.strokeStyle = '#6c7380'; gg.lineWidth = Math.max(2, S * .014);
+    gg.beginPath(); gg.arc(mid, mid, S * .215, 0, TAU); gg.stroke();
+    const spkTex = canvasTex(gc);
+    // 6. Ribbed automotive carpet
+    const fc = makeCanvas(S / 2, S / 2), fg = fc.getContext('2d'), R5 = rng(73);
+    fg.fillStyle = '#1c1e23'; fg.fillRect(0, 0, S / 2, S / 2);
+    for (let x = 0; x < S / 2; x += 6) { fg.fillStyle = 'rgba(255,255,255,.03)'; fg.fillRect(x, 0, 2, S / 2); }
+    for (let i = 0; i < (LEAN ? 700 : 1800); i++) { fg.fillStyle = i % 2 ? 'rgba(255,255,255,.03)' : 'rgba(0,0,0,.08)'; fg.fillRect(R5() * S / 2, R5() * S / 2, 1.5, 1.5); }
+    const floorTex = rep(fc, 6, 6);
+    this._rTex = { bump, stitch, hideTex, roofTex, spkTex, floorTex };
+    return this._rTex;
+  }
+  // Hide leftover cabin GLB triangles behind the front seats (only while a rear passenger is on board; never changes driver/front view).
+  // Uses exact plane-triangle slicing where triangles cross the cut line so edges stay razor-straight (no saw-tooth comb spikes).
+  _applyRearClip(it, bk, car, d0) {
+    if (!it?.real || it.rearClip === bk) return;
+    it.rearClip = bk;
+    const rn = car.v.real?.name || '', K = this._cab(car), hw = K ? K.hw : car.spec.width / 2 - .12, ex = d0.x;
+    const isF150 = rn === 'suv' || rn === 'pickup' || rn === 'police';
+    const isM = rn === 'f90' || rn === 'm4c' || rn === 'x5m';
+    const isG = rn === 'g63' || rn === 'gt634';
+    const isP = rn === 'p911', isClean = isF150 || rn === 'hatch';
+    // Conservative per-zone Z cuts (in cabin-GLB space where driver eye is z=0):
+    // - backZ: strictly behind ALL front seat backs & headrests so zero seats get bitten.
+    // - sideZ: outer side door/window wedges behind the B-pillar (|carX| > outerX).
+    // - roofZ: overhead roof panel (y > roofY) behind the windshield header/visors.
+    const backZ = isClean ? -.62 : -.52;
+    const sideZ = isM || isG || isP ? -.10 : -.52;
+    const outerX = isM || isG ? .66 : Math.min(.64, hw - .12);
+    const roofY = isF150 || rn === 'rs6' || rn === 'hatch' ? .19 : .14;
+    const roofZ = isClean ? -.48 : -.16;
+    const cacheKey = `${rn}|v6`;
+    it.group.traverse(o => {
+      if (!o.isMesh || !o.userData.keep) return;
+      if (it.rear && (o === it.rear || o.parent === it.rear)) return;
+      if (!bk) {
+        if (o.userData._origGeo) o.geometry = o.userData._origGeo;
+        return;
+      }
+      const g = o.userData._origGeo ||= o.geometry;
+      if (!g?.index || !g.attributes?.position) return;
+      if (it.wheel && o.parent === it.wheel) return;
+      let rg = g.userData._rearGeoKey === cacheKey ? g.userData._rearGeo : undefined;
+      if (rg === undefined) {
+        const P = g.attributes.position, I = g.index, mw = o.matrix, e = mw.elements;
+        const attrs = Object.keys(g.attributes).filter(k => g.attributes[k].itemSize <= 4);
+        const out = {}; for (const k of attrs) out[k] = [];
+        let changed = 0;
+        const tx = i => e[0] * P.getX(i) + e[4] * P.getY(i) + e[8] * P.getZ(i) + e[12];
+        const ty = i => e[1] * P.getX(i) + e[5] * P.getY(i) + e[9] * P.getZ(i) + e[13];
+        const tz = i => e[2] * P.getX(i) + e[6] * P.getY(i) + e[10] * P.getZ(i) + e[14];
+        const getA = (k, i) => { const a = g.attributes[k], s = a.itemSize, r = new Float32Array(s); for (let j = 0; j < s; j++) r[j] = j === 0 ? a.getX(i) : j === 1 ? a.getY(i) : j === 2 ? a.getZ(i) : a.getW(i); return r; };
+        const lerpA = (A, B, t) => { const r = {}; for (const k of attrs) { const a = A[k], b = B[k], s = a.length, c = new Float32Array(s); for (let j = 0; j < s; j++) c[j] = a[j] + (b[j] - a[j]) * t; r[k] = c; } return r; };
+        const pushV = v => { for (const k of attrs) for (let j = 0; j < v[k].length; j++) out[k].push(v[k][j]); };
+        const sliceZ = (poly, zc) => {
+          const res = [];
+          for (let i = 0; i < poly.length; i++) {
+            const A = poly[i], B = poly[(i + 1) % poly.length], da = A.z - zc, db = B.z - zc;
+            if (da >= 0) res.push(A);
+            if ((da >= 0) !== (db >= 0)) {
+              const t = da / (da - db);
+              res.push({ x: A.x + (B.x - A.x) * t, y: A.y + (B.y - A.y) * t, z: zc, a: lerpA(A.a, B.a, t) });
+            }
+          }
+          return res;
+        };
+        for (let i = 0; i < I.count; i += 3) {
+          const ia = I.getX(i), ib = I.getX(i + 1), ic = I.getX(i + 2);
+          const v0 = { x: tx(ia) + ex, y: ty(ia), z: tz(ia) };
+          const v1 = { x: tx(ib) + ex, y: ty(ib), z: tz(ib) };
+          const v2 = { x: tx(ic) + ex, y: ty(ic), z: tz(ic) };
+          const minZ = Math.min(v0.z, v1.z, v2.z), maxZ = Math.max(v0.z, v1.z, v2.z);
+          if (minZ >= roofZ) { // fast path: completely ahead of every cut plane
+            for (const idx of [ia, ib, ic]) { const a = {}; for (const k of attrs) a[k] = getA(k, idx); pushV(a); }
+            continue;
+          }
+          const avgX = Math.abs((v0.x + v1.x + v2.x) / 3);
+          const avgY = (v0.y + v1.y + v2.y) / 3;
+          const maxY = Math.max(v0.y, v1.y, v2.y);
+          // Pick the tightest applicable cut plane for this triangle's zone
+          let zc = backZ;
+          if (avgX > outerX) zc = Math.max(zc, sideZ);
+          if ((isM || isG) && avgX > .56 && avgY > -.24) zc = Math.max(zc, -.31);
+          if ((isM || isG) && avgX > .50 && avgY > .04) zc = Math.max(zc, -.12);
+          if ((isM || isG) && avgX > .62 && avgY > -.24) zc = Math.max(zc, -.10);
+          if (!isClean && maxY > roofY && avgY > roofY - .05) zc = Math.max(zc, roofZ);
+          // Hide small loose red/dark leftover splinters right behind front seats on M5/M4/X5M outer seat zone
+          const maxE = Math.max(Math.hypot(v1.x - v0.x, v1.y - v0.y, v1.z - v0.z), Math.hypot(v2.x - v1.x, v2.y - v1.y, v2.z - v1.z), Math.hypot(v0.x - v2.x, v0.y - v2.y, v0.z - v2.z));
+          if (isM && maxE < .08 && avgX > .56 && maxZ < -.34) { changed++; continue; }
+          if (minZ >= zc) {
+            for (const idx of [ia, ib, ic]) { const a = {}; for (const k of attrs) a[k] = getA(k, idx); pushV(a); }
+            continue;
+          }
+          changed++;
+          if (maxZ <= zc) continue;
+          const mk = (v, idx) => { const a = {}; for (const k of attrs) a[k] = getA(k, idx); return { ...v, a }; };
+          const clipped = sliceZ([mk(v0, ia), mk(v1, ib), mk(v2, ic)], zc);
+          for (let j = 1; j < clipped.length - 1; j++) { pushV(clipped[0].a); pushV(clipped[j].a); pushV(clipped[j + 1].a); }
+        }
+        if (changed > 0 && out.position.length > 0) {
+          rg = new THREE.BufferGeometry();
+          for (const k of attrs) rg.setAttribute(k, new THREE.Float32BufferAttribute(out[k], g.attributes[k].itemSize));
+          rg.computeBoundingSphere();
+          g.userData._rearGeo = rg;
+          g.userData._rearGeoKey = cacheKey;
+        } else {
+          g.userData._rearGeo = false;
+          g.userData._rearGeoKey = cacheKey;
+          rg = null;
+        }
+      }
+      if (rg) o.geometry = rg;
+    });
+  }
+  // The back of the cabin, built only when somebody rides there: bench, sculpted doors with handles/speakers/switches, pillars, lighter roof lining, shelf.
+  _rearCabin(car, d0, zs) {
+    const sp = car.spec, rn = car.v.real?.name, K = this._cab(car) || { cowl: [d0.y + .56], top: [d0.y + 1.03], hw: sp.width / 2 - .12, rw: sp.width / 2 - .28 };
+    const g = new THREE.Group(), ey = d0.y + .74, ze = zs, top = K.top[0] + .018, fl = ey - .98, hw = K.hw - .03, rw = K.rw, z0 = d0.z + .04, z1 = ze - .44;
+    const belt = clamp(K.cowl[0] + .02, ey - .25, ey - .14);
+    const TX = this._rearTex();
+    const isSport = rn === 'f90' || rn === 'm3c' || rn === 'm4c' || rn === 'x5m' || rn === 'gt634' || rn === 'g63' || rn === 'p911';
+    const isM = rn === 'f90' || rn === 'm3c' || rn === 'm4c' || rn === 'x5m';
+    const isRS6 = rn === 'rs6';
+    const M = (color, roughness, o) => { const m = new THREE.MeshStandardMaterial({ color, roughness, envMapIntensity: .85, ...o }); if (o?.map || o?.bumpMap) m.userData.sharedTex = 1; return m; };
+    const hide = M('#41444e', .52, { map: TX.hideTex, emissive: '#111217', bumpMap: TX.bump, bumpScale: .009 });
+    const soft = M('#383b44', .7, { map: TX.stitch, emissive: '#0e1014', bumpMap: TX.bump, bumpScale: .007 });
+    const roof = M(isSport ? '#8e929c' : '#a8abb2', .94, { map: TX.roofTex, emissive: isSport ? '#464852' : '#52545d', emissiveIntensity: 1, bumpMap: TX.bump, bumpScale: .003 });
+    const floor = M('#22242a', .98, { map: TX.floorTex, emissive: '#050608' });
+    const trim = M('#7c8492', .26, { metalness: .74, envMapIntensity: 1.25 });
+    const spkM = M('#d4d8e0', .55, { map: TX.spkTex, metalness: .35 });
+    const accent = isM ? M('#962426', .5) : isRS6 ? M('#6f4c36', .56, { map: TX.hideTex, bumpMap: TX.bump, bumpScale: .007 }) : trim;
+    if (this._int) this._int.rearRoof = roof;
+    const parts = new Map(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), seg = LEAN ? 1 : 2;
+    const push = (m, gg) => { const L = parts.get(m); L ? L.push(gg.index ? gg.toNonIndexed() : gg) : parts.set(m, [gg.index ? gg.toNonIndexed() : gg]); };
+    const box = (m, w, h, l, x, y, z, rx = 0, ry = 0, rz = 0, r = .018, sg = seg) => {
+      const b = r > 0 ? new RoundedBoxGeometry(w, h, l, sg, Math.min(r, w / 2.05, h / 2.05, l / 2.05)) : new THREE.BoxGeometry(w, h, l);
+      b.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), one));
+      push(m, b);
+    };
+    const cyl = (m, r, h, x, y, z, rx = 0, ry = 0, rz = 0, ns = 14) => {
+      const b = new THREE.CylinderGeometry(r, r, h, ns);
+      b.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), one));
+      push(m, b);
+    };
+    const beam = (m, w, t, a, b) => {
+      const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), n = B.clone().sub(A), L = n.length();
+      if (L < .005) return;
+      const gg = new RoundedBoxGeometry(t, L, w, 1, Math.min(t / 2.2, w / 2.2, L / 2.2)), look = new THREE.Matrix4(), up = n.normalize();
+      const ref = Math.abs(up.z) > .9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
+      const rt = new THREE.Vector3().crossVectors(up, ref).normalize(), fw = new THREE.Vector3().crossVectors(rt, up);
+      look.makeBasis(rt, up, fw).setPosition(A.add(B).multiplyScalar(.5));
+      gg.applyMatrix4(look);
+      push(m, gg);
+    };
+    const zl = z0 - z1, zm = (z0 + z1) / 2;
+    // Continuous carpet floorpan + central tunnel closing tightly under front seats to rear parcel shelf
+    box(floor, hw * 2.12, .05, zl + 1.45, 0, fl, zm + .35, 0, 0, 0, 0);
+    box(floor, .26, .18, zl + .55, 0, fl + .09, zm + .22, 0, 0, 0, .035, 1);
+    for (const s of [1, -1]) {
+      // Lower door card backing + upper shoulder rail + sculpted leather pad + stitched inset + armrest
+      const dx = s * hw, dw = zl + .22;
+      box(hide, .055, belt - fl + .06, dw, dx, (belt + fl) / 2 - .01, zm + .04, 0, 0, 0, 0);
+      box(hide, .06, .16, zl * .86, s * (hw - .025), belt - .10, zm + .01, 0, 0, s * .05, .02);
+      box(soft, .042, Math.max(.18, (belt - fl) * .38), zl * .72, s * (hw - .042), belt - .25, zm, 0, 0, 0, .016, 1);
+      box(hide, .095, .052, zl * .56, s * (hw - .062), belt - .31, zm - .03, 0, 0, 0, .02, 1);
+      box(accent, .014, .014, zl * .78, s * (hw - .056), belt - .05, zm + .01, 0, 0, 0, 0);
+      box(hide, .08, .032, dw + .04, s * (hw - .008), belt + .01, zm + .04, 0, 0, 0, .012, 1); // beltline seal
+      // Door map pocket lip along the bottom
+      box(soft, .068, .12, zl * .62, s * (hw - .042), fl + .15, zm, 0, 0, 0, .02, 1);
+      // Brushed interior door handle + recessed pull cup
+      box(floor, .024, .056, .145, s * (hw - .056), belt - .12, z0 - .22, 0, 0, 0, .006, 1);
+      box(trim, .018, .02, .115, s * (hw - .072), belt - .12, z0 - .22, 0, 0, 0, .006, 1);
+      // Window switch bezel & tiny toggle on the armrest
+      box(floor, .052, .016, .11, s * (hw - .07), belt - .282, z0 - .26, 0, 0, 0, .004, 1);
+      box(trim, .022, .018, .036, s * (hw - .07), belt - .276, z0 - .25, -.08, 0, 0, .003, 1);
+      // Lower door speaker woofer grille + metallic ring bezel + upper tweeter
+      const sy = fl + .26, sz = z0 - .26;
+      cyl(trim, .084, .022, s * (hw - .052), sy, sz, 0, 0, Math.PI / 2, 16);
+      cyl(spkM, .072, .026, s * (hw - .054), sy, sz, 0, 0, Math.PI / 2, 16);
+      cyl(trim, .029, .018, s * (hw - .058), belt - .11, z0 - .11, 0, 0, Math.PI / 2, 12);
+      cyl(spkM, .022, .022, s * (hw - .06), belt - .11, z0 - .11, 0, 0, Math.PI / 2, 12);
+      // Sleek B, C, D pillars & side roof rails closing neatly without blocking the side glass
+      beam(hide, .10, .048, [dx, belt, z0 + .02], [s * rw, top, z0 - .04]);
+      beam(trim, .016, .014, [s * (hw - .03), belt + .16, z0 + .01], [s * (rw + .01), top - .1, z0 - .03]); // seatbelt strap hint
+      beam(hide, .14, .052, [dx, belt, z1 - .08], [s * rw, top, z1 + .10]);
+      beam(hide, .16, .052, [dx, belt, z1 - .44], [s * rw, top, z1 - .04]);
+      beam(roof, .055, .052, [s * (rw - .008), top - .015, z0 + .16], [s * (rw - .008), top - .015, z1 - .02]);
+      // Rear quarter lower wall closing cleanly floor-to-belt
+      box(hide, .055, belt - fl + .06, .88, dx, (belt + fl) / 2 - .01, z1 - .36, 0, 0, 0, 0);
+      // Contoured rear bench seat: cushion, reclined backrest, stitched flute insert, side bolster, headrest, accent piping
+      box(hide, .52, .15, .52, s * hw * .5, ey - .64, ze + .02, -.1, 0, 0, .05);
+      box(hide, .52, .56, .13, s * hw * .5, ey - .4, ze - .31, -.24, 0, 0, .05);
+      box(soft, .34, .41, .035, s * hw * .5, ey - .4, ze - .235, -.24, 0, 0, .012, 1);
+      box(hide, .09, .48, .12, s * (hw * .5 + .23), ey - .42, ze - .27, -.24, s * -.12, 0, .03, 1); // outer bolster
+      box(hide, .26, .15, .09, s * hw * .5, ey - .06, ze - .4, -.14, 0, 0, .036, 1);
+      box(accent, .48, .014, .014, s * hw * .5, ey - .12, ze - .32, 0, 0, 0, 0);
+      // Overhead grab handle running lengthwise along the roof rail (Z axis) with mounting feet
+      box(trim, .022, .014, .12, s * (rw - .042), top - .045, zm + .04, 0, 0, 0, .005, 1);
+      for (const fz of [-.048, .048]) box(hide, .024, .036, .022, s * (rw - .042), top - .026, zm + .04 + fz, 0, 0, 0, .004, 1);
+    }
+    // Centre bench section & folding armrest hint
+    box(hide, .28, .14, .5, 0, ey - .63, ze + .01, -.1, 0, 0, .04);
+    box(hide, .28, .52, .11, 0, ey - .41, ze - .31, -.24, 0, 0, .04);
+    box(soft, .22, .26, .04, 0, ey - .44, ze - .24, -.24, 0, 0, .012, 1);
+    // Lighter textured headliner extending seamlessly forward past the B-pillar, plus subtle rear header & dome lamp trim
+    box(roof, rw * 2.08, .036, z0 - z1 + .38, 0, top + .014, zm + .14, 0, 0, 0, 0);
+    box(roof, rw * 2.08, .055, .10, 0, top - .008, z1 - .02, 0, 0, 0, 0);
+    box(trim, .12, .014, .06, 0, top - .012, zm + .08, 0, 0, 0, .004, 1); // overhead dome bezel
+    // Rear parcel shelf closing tightly to rear walls
+    box(hide, hw * 2.08, .045, .68, 0, belt - .015, z1 - .32, 0, 0, 0, 0);
+    // RS6 (a7b.glb) front seats have no backs behind z=-0.35; align cleanly to exact seat cushion bounds (carX +/-0.40, back at d0.z-0.25)
+    if (isRS6) for (const s of [1, -1]) {
+      const x = s * (Math.abs(d0.x) + .02), z = d0.z - .25;
+      box(hide, .48, .60, .09, x, ey - .42, z, -.18, 0, 0, .04);
+      box(soft, .36, .34, .028, x, ey - .44, z - .052, -.18, 0, 0, .01, 1);
+      box(accent, .46, .022, .085, x, ey - .14, z + .005, -.18, 0, 0, .008, 1);
+      box(hide, .23, .14, .08, x, ey - .05, z + .02, -.14, 0, 0, .032, 1);
+      // Map pocket lip
+      box(accent, .32, .14, .018, x, ey - .52, z - .062, -.18, 0, 0, .005, 1);
+    }
+    this._int.group.traverse(o => { const m = o.isMesh && o.material; if (m && !Array.isArray(m) && !m.transparent && m.side === THREE.FrontSide) { m.side = THREE.DoubleSide; m.needsUpdate = true; } });
     for (const [m, L] of parts) { const o = new THREE.Mesh(mergeGeometries(L), m); o.receiveShadow = true; g.add(o); for (const b of L) b.dispose(); }
     return g;
   }
@@ -447,8 +727,9 @@ export class Cockpit {
       it.group.parent?.remove(it.group);
       if (it.own) for (const x of it.own) x.dispose();
       it.group.traverse(o => {
+        if (o.userData._origGeo) { o.geometry = o.userData._origGeo; }
         if (o.userData.keep) return; o.geometry?.dispose?.(); if (o.userData.shared) return;
-        for (const m of [].concat(o.material || [])) { if (m.userData?.rt) continue; m.map?.dispose?.(); if (m.emissiveMap && m.emissiveMap !== m.map) m.emissiveMap.dispose?.(); m.dispose?.(); }
+        for (const m of [].concat(o.material || [])) { if (m.userData?.rt) continue; if (!m.userData?.sharedTex) { m.map?.dispose?.(); if (m.emissiveMap && m.emissiveMap !== m.map) m.emissiveMap.dispose?.(); } m.dispose?.(); }
       });
     }
     if (this._rt) { this._rt.dispose(); this._rt = null; }
@@ -864,8 +1145,9 @@ export class Cockpit {
     const aGlow = .9 + st.night * 2.5, lGlow = .06 + st.night * .52;
     for (const m of [...(it.amb || []), ...(it.amb2 || [])]) m.emissiveIntensity = aGlow;
     for (const l of it.ambLights || []) l.intensity = lGlow;
-    if (it.glassRain) { const u = it.glassRain.uniforms; u.uA.value = clamp(st.rain * 1.1); u.uN.value = st.night; }
-    if (it.glassFrost) it.glassFrost.opacity = clamp(st.snow * clamp((3 - st.temp) / 10, 0, 1) * .9);
+    if (it.rearRoof) it.rearRoof.emissiveIntensity = 1 - st.night * .75;
+    if (it.glassRain) { const u = it.glassRain.uniforms; const fall = this.G.sky?.w?.fall || 0; u.uF.value = clamp(fall * 1.05); u.uA.value = Math.max(clamp(st.rain * 1.1), fall > .1 ? .12 + fall * .16 : 0); u.uN.value = st.night; }
+    if (it.glassFrost) { it.heat = Math.min(1, (it.heat || 0) + 1 / 900); it.glassFrost.opacity = clamp(st.snow * clamp((3 - st.temp) / 10, 0, 1) * (.6 - .42 * it.heat)); it.glassFrost.color.setScalar(1 - .72 * (st.night ?? this.G.sky?.U?.night?.value ?? 0)); } // the heater slowly clears it
     if (this._staticMirror && !this._rt) { const c = this._staticMirror.canvas; this._mirT -= 1; if (this._mirT <= 0) { this._mirT = 90; paintMirrorStatic(c.getContext('2d'), c.width, c.height, st); this._staticMirror.tex.needsUpdate = true; } }
   }
   _rearView(car) {
@@ -948,10 +1230,10 @@ export class Cockpit {
   }
   _carCam(dt, P, C, car) {
     const G = this.G, spec = car.spec, d0 = this._drv(car), R = !P.car; let d = d0, bk = 0;
-    if (R) { const L = G.multi.seats(spec), q = L[Math.min(P.seat || 0, L.length - 1)] || [spec.driver.x, spec.driver.y, spec.driver.z - .7], k = spec.driver, back = q[2] < k.z - .3; d = { x: Math.abs(q[0] + k.x) < .01 ? -d0.x : Math.abs(q[0] - k.x) < .01 ? d0.x : q[0], y: d0.y + (back ? .05 : 0), z: d0.z + q[2] - k.z }; bk = back && !spec.twoWheeler; if (bk && this._cab(car)) { const K = this._cab(car); d.x *= .5; d.z += .1; d.y = Math.max(d.y, Math.min(d0.y + .07, K.top[0] - .17 - .74)); } this.rx = d0.x - d.x; this.rz = d0.z - d.z; }
+    if (R) { const L = G.multi.seats(spec), q = L[Math.min(P.seat || 0, L.length - 1)] || [spec.driver.x, spec.driver.y, spec.driver.z - .7], k = spec.driver, back = q[2] < k.z - .3; d = { x: Math.abs(q[0] + k.x) < .01 ? -d0.x : Math.abs(q[0] - k.x) < .01 ? d0.x : q[0], y: d0.y + (back ? .04 : 0), z: d0.z + q[2] - k.z }; bk = back && !spec.twoWheeler; if (bk && this._cab(car)) { const K = this._cab(car), rn = car.v.real?.name; d.x *= .5; d.z += .1; d.y = Math.min(d0.y + (rn === 'hatch' ? .07 : .04), K.top[0] - .145 - .74); } this.rx = d0.x - d.x; this.rz = d0.z - d.z; }
     if (car.v.fresh) { car.v.fresh = 0; this._clearCar(); this._car = null; }
     if (this._car !== car) { this._clearCar(); try { this._build(car); } catch (err) { console.warn('cockpit build failed', err?.message); this._car = car; this._int = null; } }
-    if (this._int?.kind === 'cab') { const it = this._int; if (bk && !it.rear) { try { it.group.add(it.rear = this._rearCabin(car, d0, d0.z - (this.rz || 0))); } catch (err) { console.warn('rear cabin', err?.message); it.rear = new THREE.Group(); } } if (it.rear) it.rear.visible = !!bk; }
+    if (this._int?.kind === 'cab') { const it = this._int; if (bk && !it.rear) { try { it.group.add(it.rear = this._rearCabin(car, d0, d0.z - (this.rz || 0))); } catch (err) { console.warn('rear cabin', err?.message); it.rear = new THREE.Group(); } } if (it.rear) it.rear.visible = !!bk; this._applyRearClip(it, !!bk, car, d0); }
     const isF1 = this._int?.f1;
     this._setHead(true);
     if (G.me?.group) G.me.group.visible = !isF1; // F1 uses sculpted gloved hands on the wheel grips so the torso never clips the low eye
@@ -968,14 +1250,14 @@ export class Cockpit {
       G.cp += (rest - (G.cp || 0)) * (1 - Math.exp(-dt * 1.6));
     }
     const accel = dt > 0 ? clamp((speed - this._pv) / dt, -14, 14) : 0; this._pv = speed;
-    this._ax += (accel - this._ax) * (1 - Math.exp(-dt * (isF1 ? 9 : 6)));
+    this._ax += (accel - this._ax) * (1 - Math.exp(-dt * (isF1 ? 9 : 3.2)));
     const lat = clamp((car.yr || 0) * speed, -10, 10); this._lat += (lat - this._lat) * (1 - Math.exp(-dt * (isF1 ? 9 : 6)));
     const kerb = isF1 ? clamp((car.bp || 0) * .18, -.018, .018) : 0;
     const localX = d.x + clamp(-this._lat * (isF1 ? .008 : .005), -.05, .05);
     const sit = R ? [0, 0] : SIT[car.id] || [0, 0]; const localZ = d.z + .12 + sit[1] + (this._int?.kind === 'cab' ? .07 : 0) + clamp(-this._ax * (isF1 ? .005 : .004), -.045, .045);
     const sp01 = clamp(Math.abs(speed) / (isF1 ? 75 : 12), 0, 1);
-    const vib = isF1 ? (Math.sin((G.time || 0) * 39) * .0024 + Math.sin((G.time || 0) * 71) * .0014) * sp01 + kerb : Math.sin((G.time || 0) * 27) * .0016 * sp01;
-    const st = this._int?.seat, lift = isF1 ? ((G.set?.seat ?? .5) - .5) * .08 : (st ? clamp(st.up + ((G.set?.seat ?? .5) - .5) * .16, -.06, st.top) : ((G.set?.seat ?? .5) - .5) * .12);
+    const vib = isF1 ? (Math.sin((G.time || 0) * 39) * .0024 + Math.sin((G.time || 0) * 71) * .0014) * sp01 + kerb : Math.sin((G.time || 0) * 27) * .0004 * sp01;
+    const st = this._int?.seat, lift = isF1 ? ((G.set?.seat ?? .5) - .5) * .08 : bk ? ((G.set?.seat ?? .5) - .5) * .08 : (st ? clamp(st.up + ((G.set?.seat ?? .5) - .5) * .16, -.06, st.top) : ((G.set?.seat ?? .5) - .5) * .12);
     const eyeY = d.y + .74 + (this._int?.up || 0) + sit[0] + lift + vib + clamp(-this._ax * (isF1 ? .0025 : .002), -.02, .02);
     const sn = Math.sin(car.yaw), cs = Math.cos(car.yaw);
     const ex = car.x + localX * cs + localZ * sn, ez = car.z - localX * sn + localZ * cs;
@@ -989,6 +1271,8 @@ export class Cockpit {
     _t.set(ex + fx * co * 10, C.position.y - Math.sin(cp) * 10, ez + fz * co * 10);
     C.lookAt(_t);
     C.rotateZ(clamp(-this._lat * (isF1 ? .011 : .006), -.05, .05) - this._gl * .12 + (isF1 ? kerb * .8 : 0));
+    // the head moves with the car: pitch, roll and bumps tilt the road outside, while the dashboard stays still in front of you
+    if (!isF1 && !spec.twoWheeler) { const g = car.v.group, q = this._rq ||= new THREE.Quaternion(), y = this._yq ||= new THREE.Quaternion(), v = this._rv ||= new THREE.Vector3(); if (Math.abs(g.rotation.x) + Math.abs(g.rotation.z) > 2e-4) { q.copy(g.quaternion).multiply(y.setFromAxisAngle(UPY, -g.rotation.y)); v.set(ex - car.x, eyeY, ez - car.z).applyQuaternion(q); C.position.set(car.x + v.x, v.y + (car.y || 0), car.z + v.z); C.quaternion.premultiply(q); this._eyeW.copy(C.position); } }
     G.headPos?.set(ex, C.position.y, ez);
     const it = this._int;
     if (it) {
@@ -1005,14 +1289,14 @@ export class Cockpit {
       if (it.wheel) { const a = wheelAngle(car.steer || 0, .62); it.wheel.quaternion.setFromAxisAngle(it.wheel.userData.ax, a); if (!R) this._hold(it, a); }
       const rain = G.sky?.w?.rain || 0;
       if (it.visorMat) { it.visorMat.uniforms.uT.value = (G.time || 0) % 3600; it.visorMat.uniforms.uA.value = clamp(rain * 1.1); it.visorMat.uniforms.uV.value = clamp(Math.abs(speed) / 60); this._visor.visible = rain > .05; }
-      if (it.glassRain) { const u = it.glassRain.uniforms; u.uT.value = (G.time || 0) % 3600; u.uV.value = Math.min(1, Math.hypot(car.vx || 0, car.vz || 0) / 26); u.uHit.value += dt; if (G.wetHit && u.uHit.value > 1.6) { u.uHit.value = 0; u.uHk.value = G.wetHit; u.uHs.value = Math.random(); if (rain <= .08) this._wp = Math.max(this._wp, .001); } G.wetHit = 0; it.glassRain.visible = u.uA.value > .03 || u.uHit.value < 5; GLASS.want = it.glassRain.visible ? 1 : 0; }
-      const hz = rain > .75 ? .95 : .62, wn = this._wp + dt * hz; this._wp = rain > .08 ? wn % 1000 : this._wp && Math.floor(wn) === Math.floor(this._wp) ? wn : 0; const wiping = rain > .08 || this._wp > 0; const sweep = (1 - Math.cos(this._wp * Math.PI * 2)) / 2; if (it.glassRain) { it.glassRain.uniforms.uPh.value = this._wp; it.glassRain.uniforms.uHz.value = hz; }
+      if (it.glassRain) { const u = it.glassRain.uniforms; u.uT.value = (G.time || 0) % 3600; u.uV.value = Math.min(1, Math.hypot(car.vx || 0, car.vz || 0) / 26); u.uHit.value += dt; if (G.wetHit && u.uHit.value > 1.6) { u.uHit.value = 0; u.uHk.value = G.wetHit; u.uHs.value = Math.random(); if (rain <= .08) this._wp = Math.max(this._wp, .001); } G.wetHit = 0; it.glassRain.visible = u.uA.value > .03 || u.uF.value > .03 || u.uHit.value < 5; GLASS.want = it.glassRain.visible ? 1 : 0; }
+      const fall = G.sky?.w?.fall || 0, wetG = rain > .08 || fall > .2; const hz = rain > .75 || fall > .9 ? .95 : .62, wn = this._wp + dt * hz; this._wp = wetG ? wn % 1000 : this._wp && Math.floor(wn) === Math.floor(this._wp) ? wn : 0; const wiping = wetG || this._wp > 0; const sweep = (1 - Math.cos(this._wp * Math.PI * 2)) / 2; if (it.glassRain) { it.glassRain.uniforms.uPh.value = this._wp; it.glassRain.uniforms.uHz.value = hz; }
       for (const w of it.wipers || []) {
         if (w.both) { w.pv.visible = wiping; w.pv.rotation.z = lerp(1.42, -.12, sweep); continue; }
         w.pv.rotation.z = lerp(w.sx * -1.42, w.sx * .22, sweep);
       }
       if ((this._scrT -= dt) <= 0) { this._scrT = 1 / 15; this._drawScreens(car); }
-      if (this._rt && (++this._fr % 2 === 0 || !weak)) this._rearView(car);
+      if (this._rt && (++this._fr % 2 === 0 || !weak && (G.cpu || 0) < 7.5 && (G.ft || 0) < 17.4)) this._rearView(car); // the mirrors give way first when time is short
     }
     return true;
   }

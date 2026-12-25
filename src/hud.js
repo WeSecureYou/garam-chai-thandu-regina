@@ -26,6 +26,8 @@ export class Hud {
     <div id="top"><div id="cash"></div><div id="gain"></div><div id="clock"></div><div id="stars">${STAR.repeat(5)}</div></div><div id="obj"></div><div id="sub"></div><div id="choose"></div><div id="prompt" hidden></div><div id="speed" hidden><div class="v"></div><div class="u">km/h</div><div class="rpm"><b></b></div><div class="rpm nosm" hidden><b></b></div><div class="c"></div></div><div id="radio" hidden></div><div id="street"></div><div id="nav"></div><button id="trip"></button><div id="toast" hidden></div>
     ${TOUCH_HTML}`;
     for (const k of ['mini', 'hp', 'warm', 'food', 'nrg', 'cash', 'gain', 'clock', 'stars', 'obj', 'sub', 'choose', 'prompt', 'speed', 'street', 'nav', 'trip', 'toast', 'frost', 'hurt', 'radio']) this[k + (k === 'gain' ? 'El' : '')] = ui.querySelector('#' + k); this.starEl = this.stars; this.starEl.hidden = true; this.stars = n => { this.starEl.hidden = !n; [...this.starEl.children].forEach((s, i) => s.classList.toggle('on', i < n)); }; this.mc = this.mini.querySelector('canvas'); this.sheet = null; this.cache = {}; this.rpm = this.speed.querySelector('.rpm b');
+    this.spV = this.speed.querySelector('.v'); this.spC = this.speed.querySelector('.c'); this.spU = this.speed.querySelector('.u'); this.spN = this.speed.querySelector('.nosm'); this.spNb = this.spN.firstChild;
+    this.barB = {}; for (const k of ['hp', 'warm', 'food', 'nrg']) this.barB[k] = this[k].querySelector('b');
     this.notes = $('<div id="notes" aria-live="polite"></div>'); document.body.append(this.notes);
   }
   lang() { return this.G.set.lang; }
@@ -39,9 +41,31 @@ export class Hud {
   note(o, k = 'ok') { const n = $(`<div class="nt ${k}"><i>${{ ok: '<path d="M6 12l4 4 8-9"/>', warn: '<path d="M12 6v8M12 17.500v.5"/>', bad: '<path d="M7 7l10 10M17 7L7 17"/>', msg: '<path d="M4 6h16v10H10l-4 4v-4H4z"/>' }[k].replace(/^/, '<svg viewBox="0 0 24 24">') + '</svg>'}</i><p>${this.t(o)}</p></div>`); for (const q of this.notes.children) if (q.textContent === n.textContent) q.remove(); this.notes.append(n); while (this.notes.children.length > (coarse ? 1 : 3)) this.notes.firstChild.remove(); n.onpointerdown = e => { const y = e.clientY; n.setPointerCapture(e.pointerId); n.onpointermove = v => { n.style.transform = `translateY(${Math.min(8, v.clientY - y)}px)`; }; n.onpointerup = n.onpointercancel = () => { n.onpointermove = null; n.classList.add('out'); setTimeout(() => n.remove(), 250); }; }; const ms = coarse ? (document.body.classList.contains('nav') ? 2600 : 3400) : 3000 + Math.min(4200, (o.en || '').length * 45); setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 300); }, ms); }
   nowPlaying(tr) { if (!tr?.t) return; for (const q of this.notes.querySelectorAll('.nt.now')) q.remove(); const n = $(`<div class="nt now msg"><i>${tr.pic ? `<img src="${esc(tr.pic).replace(/"/g, '&quot;')}" alt="" style="width:30px;height:30px;border-radius:50%;object-fit:cover;display:block" onerror="this.remove()">` : '<svg viewBox="0 0 24 24"><path d="M9 17.5A2.8 2.8 0 1 1 6.2 14.7c.5 0 1 .1 1.4.3V4.8L20 2.5v12.7a2.8 2.8 0 1 1-2.8-2.8c.5 0 1 .1 1.4.3V5.6L9.6 7.3v10.2z" fill="currentColor"/></svg>'}</i><p>${esc(tr.t)}<small>${esc(tr.by || 'YouTube')} · YouTube</small></p></div>`); this.notes.append(n); while (this.notes.children.length > (matchMedia('(pointer:coarse)').matches ? 1 : 3)) this.notes.firstChild.remove(); setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 300); }, 3000); }
   tick(dt) {
-    const G = this.G, P = G.player, s = G.sky, L = G.life, h = Math.floor(s.time), m = Math.floor(s.time % 1 * 60), c = this.lang(), bar = (k, v) => { const e = this[k]; if (Math.abs((e._v ?? -9) - v) > .4) { e._v = v; e.querySelector('b').style.transform = `scaleX(${Math.max(0, v) / 100})`; e.classList.toggle('low', v < 25); } }; bar('hp', P.hp); bar('warm', P.warm); bar('food', L.s.hunger); bar('nrg', L.s.energy); this.frost.style.opacity = Math.max(0, 1 - P.warm / 38) * .95; this.hurt.style.opacity = Math.max(0, P.hurtT) * .7;
-    this.put('clock', `<b>${h}:${String(m - m % 5).padStart(2, '0')}</b><span>${esc(c === 'en' ? L.date.en : L.date.gu)}</span><span>${String(s.temp).replace('-', '−')}°C, ${c === 'en' ? 'feels' : 'લાગે'} ${String(s.windchill).replace('-', '−')}°</span>`);
-    const car = P.car || (P.ride?.net ? P.ride : null); this.speed.hidden = !car; if (car) { this.put('sv', String(Math.round(Math.abs(car.speed) * 3.6)), this.speed.querySelector('.v')); this.put('sc', esc(c === 'en' ? car.spec.en : car.spec.gu), this.speed.querySelector('.c')); this.rpm.style.transform = `scaleX(${Math.min(1, .08 + (car.rpm || 0) * .92).toFixed(2)})`; this.put('su', `km/h${G.box && P.car ? `<em>${car.speed < -.5 ? 'R' : G.box.name}</em>` : ''}`, this.speed.querySelector('.u')); const nm = this.speed.querySelector('.nosm'), ni = P.car && G.tune.nitro(car); nm.hidden = !ni; if (ni) nm.firstChild.style.transform = `scaleX(${G.tune.tank.toFixed(2)})`; } const rn = G.tube.on ? '' : G.audio.radio?.nameGu || ''; this.radio.hidden = !rn; this.put('radio', esc(rn));
+    const G = this.G, P = G.player, s = G.sky, L = G.life, h = Math.floor(s.time), m = Math.floor(s.time % 1 * 60), m5 = m - m % 5, c = this.lang();
+    const bar = (k, v) => { const e = this[k]; if (Math.abs((e._v ?? -9) - v) > .4) { e._v = v; this.barB[k].style.transform = `scaleX(${Math.max(0, v) / 100})`; e.classList.toggle('low', v < 25); } };
+    bar('hp', P.hp); bar('warm', P.warm); bar('food', L.s.hunger); bar('nrg', L.s.energy);
+    const fr = Math.max(0, 1 - P.warm / 38) * .95, frQ = fr < .002 ? 0 : Math.round(fr * 200) / 200;
+    if (this._fr !== frQ) { this._fr = frQ; this.frost.style.opacity = frQ; }
+    const hu = Math.max(0, P.hurtT) * .7, huQ = hu < .002 ? 0 : Math.round(hu * 200) / 200;
+    if (this._hu !== huQ) { this._hu = huQ; this.hurt.style.opacity = huQ; }
+    const ck = `${h}:${m5}|${c}|${s.temp}|${s.windchill}|${L.date.en}`;
+    if (this._ck !== ck) { this._ck = ck; this.put('clock', `<b>${h}:${String(m5).padStart(2, '0')}</b><span>${esc(c === 'en' ? L.date.en : L.date.gu)}</span><span>${String(s.temp).replace('-', '−')}°C, ${c === 'en' ? 'feels' : 'લાગે'} ${String(s.windchill).replace('-', '−')}°</span>`); }
+    const car = P.car || (P.ride?.net ? P.ride : null), spH = !car;
+    if (this.speed.hidden !== spH) this.speed.hidden = spH;
+    if (car) {
+      this.put('sv', String(Math.round(Math.abs(car.speed) * 3.6)), this.spV);
+      this.put('sc', esc(c === 'en' ? car.spec.en : car.spec.gu), this.spC);
+      const rp = Math.min(1, .08 + (car.rpm || 0) * .92).toFixed(2);
+      if (this._rp !== rp) { this._rp = rp; this.rpm.style.transform = `scaleX(${rp})`; }
+      const gName = G.box && P.car ? (car.speed < -.5 ? 'R' : G.box.name) : '';
+      if (this._gu !== gName) { this._gu = gName; this.put('su', `km/h${gName ? `<em>${gName}</em>` : ''}`, this.spU); }
+      const ni = !(P.car && G.tune.nitro(car));
+      if (this.spN.hidden !== ni) this.spN.hidden = ni;
+      if (!ni) { const nt = G.tune.tank.toFixed(2); if (this._nt !== nt) { this._nt = nt; this.spNb.style.transform = `scaleX(${nt})`; } }
+    }
+    const rn = G.tube.on ? '' : G.audio.radio?.nameGu || '', rH = !rn;
+    if (this.radio.hidden !== rH) this.radio.hidden = rH;
+    this.put('radio', esc(rn));
     if (this.subT > 0 && (this.subT -= dt) <= 0) this.put('sub', ''); G.pad?.update();
   }
   sub_(who, l, k) { l = this.me(l); if (k) this.subT = 0; const c = l.gu === l.en ? 'en' : this.lang(); this.put('sub', `<div class="w">${esc(who || '')}</div>${c !== 'en' ? `<div class="g">${esc(l.gu)}</div>` : ''}${c !== 'gu' ? `<div class="${c === 'en' ? 'g' : 'e'}">${esc(l.en)}</div>` : ''}${k ? `<div class="k">${coarse ? (c === 'en' ? 'Tap to continue' : 'આગળ વધવા ટેપ કરો') : `<kbd>${esc(keyName('KeyE'))}</kbd>${c === 'en' ? 'next' : 'આગળ'}`}</div>` : ''}`); }
