@@ -119,6 +119,23 @@ for (const x of [38.2, 42.0]) for (const z of [-7.5, -3.8, 0, 3.8, 7.5]) {
   OBST.push([x - .55, x + .55, z - .55, z + .55]);
 }
 
+// 1 on the edge of a thing standing on the ground floor, less inside it: rounded corners, so nobody catches on them
+const PAD = .26, within = (o, x, z) => {
+  const u = Math.abs(x - (o[0] + o[1]) / 2) / ((o[1] - o[0]) / 2 + PAD), v = Math.abs(z - (o[2] + o[3]) / 2) / ((o[3] - o[2]) / 2 + PAD);
+  return u >= 1 || v >= 1 ? 1 : o[3] - o[2] > 6 ? Math.max(u, v) : Math.sqrt(Math.sqrt(u * u * u * u + v * v * v * v));
+};
+// walking into a tree, kiosk or table leads you round it instead of stopping you dead
+const SLID = [0, 0];
+function slideRound(x, z) {
+  for (const o of OBST) {
+    const k = within(o, x, z); if (k >= 1 || o[3] - o[2] > 6) continue;
+    const cx = (o[0] + o[1]) / 2, cz = (o[2] + o[3]) / 2; let dx = x - cx, dz = z - cz;
+    if (Math.abs(dz) < .08) dz += dz < 0 ? -.03 : .03; else if (Math.abs(dx) < .08) dx += dx < 0 ? -.03 : .03;
+    const q = 1.002 / Math.max(.05, k); x = cx + dx * q; z = cz + dz * q;
+  }
+  SLID[0] = x; SLID[1] = z;
+}
+
 // which floor is underfoot at (x, z) when coming from height y; null means you cannot step there
 function floorAt(x, z, y) {
   if (x < -34.6 || x > 48.6 || Math.abs(z) > (x > 35.2 ? 10.6 : 7.6)) return null;
@@ -133,7 +150,7 @@ function floorAt(x, z, y) {
     }
   }
   if (upperFloor(x, z)) tryH(UP);
-  if (!covered && Math.abs(0 - y) < .85 && !OBST.some(o => x > o[0] - .26 && x < o[1] + .26 && z > o[2] - .26 && z < o[3] + .26)) tryH(0);
+  if (!covered && Math.abs(0 - y) < .85 && !OBST.some(o => within(o, x, z) < .995)) tryH(0);
   return best;
 }
 
@@ -1251,7 +1268,8 @@ Inside.prototype.mall = function (o) {
   const lamps = this.lights;
   const tick = dt => {
     const P = G.player; t += dt;
-    let x = P.x - OX, z = P.z - OZ, h = floorAt(x, z, fy);
+    let x = P.x - OX, z = P.z - OZ; if (fy < .85) { slideRound(x, z); x = SLID[0]; z = SLID[1]; }
+    let h = floorAt(x, z, fy);
     if (h === null) {
       if ((h = floorAt(x, oz, fy)) !== null) z = oz;
       else if ((h = floorAt(ox, z, fy)) !== null) x = ox;
