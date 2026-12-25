@@ -110,3 +110,10 @@ Usage at start: week 88 (resets 27 Dec 05:00). Stop Claude jobs at 94, keep the 
 - Updates install themselves when a player stands still (`fresh`, `idle`, `renew` in main.js). Heist, texts and voice calls tested with 3 browsers and the real server code on a local Postgres.
 - PeerJS's free relay servers are gone (no DNS), so two players behind strict networks cannot link. Next: our own relay.
 - Same change on the live version: local branch `mp-live` (on top of origin/main), not pushed. OpenCode: free limit used up. GPT through T3 Code: "Bad Request" on every job since 12:47.
+
+## New UI and fixes (25 Dec, 14:00)
+- Live (main 1b158f3): every player once and only while playing; saves carry their own game (`save.own`), a server game opens only on its server, two windows cannot share a game, label of the game on screen.
+- Merged here, on /v2 only: signs, walls and roofs (Gemini); car sound (one shaper before the bass shelf, no drive stage; deeper pops, about 25 % more), drive modes and bench that change the car, features by car (`HAS` in cabinfx.js), first part of the new UI (GPT, stopped by its limit after 8 minutes).
+- UI still old: lobby, settings, dialogs, phone home and most apps, full map, CarPlay frame, workshop. Rules in studio/UI.md, tokens in src/ui.css.
+- Crowd: round 1 rejected (slower, nobody near the player), round 2 running. Not built: own relay for strict networks.
+- Tests: scratchpad mp/two.mjs with phone, dup, iso, iso2, cars, ui scenarios.
