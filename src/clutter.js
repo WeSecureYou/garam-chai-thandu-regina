@@ -12,6 +12,7 @@ import { signalMap, kerbDist } from './actors.js';
 import { parkedClose } from './carmodels.js';
 import { skinShape, skinCoat } from './carskin.js';
 import { AIRFIELD } from './plane.js';
+import { Dressing, dressSpot } from './dressing.js';
 
 const M4 = new THREE.Matrix4();
 const Q = new THREE.Quaternion();
@@ -59,12 +60,6 @@ const merge = list => {
 // Shared material helper
 const vMat = (rough = .85, metal = 0, extra = {}) => bareCaps(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal, ...extra }));
 
-// every second panel of a parasol, with its little valance
-function cloth(X, odd) {
-  const P = [], N = 8, R = 1.32, at = (i, r, y) => [X + Math.cos(i / N * 6.2832) * r, y, Math.sin(i / N * 6.2832) * r], tri = (a, b, c) => P.push(...a, ...b, ...c, ...a, ...c, ...b);
-  for (let i = odd; i < N; i += 2) { const t = [X, 2.72, 0], a = at(i, R, 2.24), b = at(i + 1, R, 2.24), c = at(i, R, 2.06), d = at(i + 1, R, 2.06); tri(t, b, a); tri(a, b, d); tri(a, d, c); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return normGeo(g, odd ? '#ffffff' : '#efe8d8');
-}
 // ----- Low-poly procedural asset library (muted, realistic Saskatchewan winter palette)
 function buildAssets() {
   const snow = '#eef3fa', wood = '#6a5643', woodD = '#4f3e30', iron = '#33383e', galv = '#9aa2a9', dark = '#2b2e33';
@@ -84,17 +79,6 @@ function buildAssets() {
       bx(.18, .32, .13, 0, 1.25, 0, '#5a6168'),
       bx(.14, .12, .14, 0, 1.29, .01, '#2d3742'),
       bx(.19, .04, .14, 0, 1.43, 0, snow),
-    ]),
-    mailbox: merge([
-      bx(.58, 1.02, .48, 0, .51, 0, '#9c2d2d'),
-      bx(.62, .16, .52, 0, 1.06, 0, '#9c2d2d'),
-      bx(.60, .06, .50, 0, 1.16, 0, snow),
-      bx(.42, .12, .04, 0, .86, .24, '#e6e1d4'),
-    ]),
-    newsbox: merge([
-      bx(.52, .96, .42, 0, .48, 0, '#2c4c6e'),
-      bx(.38, .34, .04, 0, .72, .21, '#7a94a8'),
-      bx(.54, .05, .44, 0, .98, 0, snow),
     ]),
     elecBox: merge([
       bx(1.15, .14, .95, 0, .07, 0, '#8d8c88'),
@@ -129,33 +113,6 @@ function buildAssets() {
       bx(.80, .14, .036, 0, 2.50, .38, '#e8e6de', 0, Math.PI / 2),
       bx(.76, .11, .042, 0, 2.50, .38, '#1e5238', 0, Math.PI / 2),
       bx(.62, .055, .048, 0, 2.50, .38, '#ebe8df', 0, Math.PI / 2),
-    ]),
-    aBoard: merge([
-      bx(.58, .88, .04, 0, .44, -.16, '#2d3136', .22),
-      bx(.58, .88, .04, 0, .44, .16, '#2d3136', -.22),
-      bx(.46, .58, .05, 0, .47, .17, '#dcd6c6', -.22),
-      bx(.46, .58, .05, 0, .47, -.17, '#dcd6c6', .22),
-    ]),
-    planter: merge([
-      bx(1.1, .68, 1.1, 0, .34, 0, '#8f8b84'),
-      bx(1.18, .10, 1.18, 0, .70, 0, '#a6a29a'),
-      bx(.98, .12, .98, 0, .74, 0, snow),
-      cy(.05, .07, .65, 0, 1.02, 0, '#4f3f30', 5),
-      cy(.03, .05, .45, .14, 1.12, .08, '#4f3f30', 5, .25, -.4),
-      cy(.03, .05, .42, -.12, 1.1, -.08, '#4f3f30', 5, -.2, .45),
-    ]),
-    // a pavement cafe: two tables under parasols, wooden chairs; the coloured cloth is its own mesh so every place has its own
-    cafe: merge([-1.25, 1.25].flatMap(X => [cy(.36, .36, .035, X, .74, 0, '#7a5a3c', 14), cy(.03, .03, 2.5, X, 1.25, 0, '#e9e4d8', 6), cy(.24, .26, .06, X, .03, 0, '#3a3d40', 10),
-      ...[0, 2.1, 4.2].flatMap(a => { const x = X + Math.sin(a) * .74, z = Math.cos(a) * .74, r = a, p = (dx, dz) => [x + dx * Math.cos(r) + dz * Math.sin(r), z - dx * Math.sin(r) + dz * Math.cos(r)], b = (w, h, d, dx, y, dz, c) => { const [px, pz] = p(dx, dz); return bx(w, h, d, px, y, pz, c, 0, r); };
-        return [b(.40, .035, .40, 0, .45, 0, '#8a6644'), b(.40, .09, .03, 0, .82, .19, '#8a6644'), b(.40, .07, .03, 0, .66, .19, '#8a6644'), ...[-1, 1].flatMap(q => [b(.035, .45, .035, q * .17, .225, -.17, '#5d4430'), b(.035, .88, .035, q * .17, .44, .18, '#5d4430')])]; }),
-      cloth(X, 0)])),
-    parasol: merge([-1.25, 1.25].map(X => cloth(X, 1))),
-    tub: merge([bx(1.5, .52, .56, 0, .26, 0, '#6b4a30'), bx(1.56, .05, .62, 0, .50, 0, '#7d5a3c'), bx(1.38, .04, .46, 0, .52, 0, '#2b2018'), ...[-.5, 0, .5].map(x => bx(.03, .5, .585, x, .26, 0, '#4d3522'))]),
-    bikeRack: merge([
-      cy(.025, .025, .85, -.38, .425, 0, galv, 6),
-      cy(.025, .025, .85, .38, .425, 0, galv, 6),
-      bx(.78, .05, .05, 0, .83, 0, galv),
-      bx(.78, .04, .04, 0, .48, 0, galv),
     ]),
     barricade: merge([
       bx(1.8, .22, .05, 0, .85, 0, '#c76424'),
@@ -353,7 +310,7 @@ export class Clutter {
     const vmLot = vMat(.62, .35);
 
     const cap = this.tier === 2 ? 1.0 : this.tier === 1 ? .62 : .16;
-    const lowSkip = this.tier === 0 ? new Set(['cafe', 'parasol', 'tub', 'dumpster', 'aBoard', 'planter', 'wheelie', 'shed', 'hoop', 'cart', 'trailer', 'fence', 'hedge', 'bikeRack', 'barricade', 'newsbox', 'mailbox', 'elecBox', 'manhole', 'flag']) : null;
+    const lowSkip = this.tier === 0 ? new Set(['dumpster', 'wheelie', 'shed', 'hoop', 'cart', 'trailer', 'fence', 'hedge', 'barricade', 'elecBox', 'manhole', 'flag']) : null;
     const mk = (geo, mat, max, sh = false, key = '') => {
       const m = new THREE.InstancedMesh(geo, mat, lowSkip?.has(key) ? 0 : Math.max(4, Math.round(max * cap)));
       m.count = 0; m.frustumCulled = true; m.matrixAutoUpdate = false; m.castShadow = sh; m.receiveShadow = !sh;
@@ -364,16 +321,10 @@ export class Clutter {
     this.meshes = {
       utilPole: mk(A.utilPole, vm, 220, this.tier >= 1, 'utilPole'),
       meter: mk(A.meter, vmMetal, 200, false, 'meter'),
-      mailbox: mk(A.mailbox, vm, 55, false, 'mailbox'),
-      newsbox: mk(A.newsbox, vm, 55, false, 'newsbox'),
       elecBox: mk(A.elecBox, vm, 75, false, 'elecBox'),
       dumpster: mk(A.dumpster, vm, 110, false, 'dumpster'),
       stopSign: mk(A.stopSign, vmMetal, 110, false, 'stopSign'),
       streetSign: mk(A.streetSign, vmMetal, 110, false, 'streetSign'),
-      aBoard: mk(A.aBoard, vm, 65, false, 'aBoard'),
-      planter: mk(A.planter, vm, 85, false, 'planter'),
-      cafe: mk(A.cafe, vm, 70, this.tier >= 1, 'cafe'), parasol: mk(A.parasol, vMat(1, 0), 70, this.tier >= 1, 'parasol'), tub: mk(A.tub, vm, 160, this.tier >= 1, 'tub'),
-      bikeRack: mk(A.bikeRack, vmMetal, 55, false, 'bikeRack'),
       barricade: mk(A.barricade, vm, 45, false, 'barricade'),
       flag: mk(A.flag, vm, 90, false, 'flag'),
       manhole: mk(A.manhole, wetIron, 220, false, 'manhole'),
@@ -388,7 +339,7 @@ export class Clutter {
       prairieFence: mk(A.prairieFence, vm, 240, false, 'prairieFence'),
     };
 
-    onSeason(({ snowy }) => { this.meshes.cafe.visible = this.meshes.parasol.visible = !snowy; });
+    this.dress = new Dressing(G, this.group, this.tier === 0);
     const cars = parkedShapes(), snowMat = new THREE.MeshStandardMaterial({ color: '#eef3fa', roughness: .9 });
     // Each kind has two meshes: `car_` for the few close to the camera and `far_` for the rest (see showCars)
     const NC = this.tier === 2 ? 100 : this.tier === 1 ? 62 : 32, one = (geo, mat, n, sh) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = sh; m.receiveShadow = !sh; if (mat === vmCar) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); this.group.add(m); return m; };
@@ -412,7 +363,8 @@ export class Clutter {
       this.meshes.flower = mk(crossedQuads(.95, .66), nat.flowerMat, 3000, false);
       const soil = new THREE.LatheGeometry([[0, .13], [.72, .11], [.93, .05], [.94, .14], [1, .14], [1.01, 0]].map(q => new THREE.Vector2(...q)).reverse(), 26), n = soil.attributes.position, c = []; for (let i = 0; i < n.count; i++) { const e = Math.hypot(n.getX(i), n.getZ(i)) > .935; c.push(...(e ? [.2, .185, .165] : [.045, .03, .02])); } soil.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
       this.meshes.bed = mk(soil, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }), 120, false);
-      onSeason(({ id }) => { this.meshes.flower.visible = this.meshes.bed.visible = id === 'spring' || id === 'summer'; });
+      // the material, not the mesh: every rebuild sets the mesh visible again
+      onSeason(({ id }) => { this.meshes.flower.material.visible = this.meshes.bed.material.visible = id === 'spring' || id === 'summer'; });
     }
 
     // Flat shovelled driveway strips (subtle concrete rectangle slightly above ground)
@@ -669,6 +621,17 @@ export class Clutter {
     const [ti, tj] = k.split(',').map(Number);
     const x0 = ti * TILE, z0 = tj * TILE;
     const q = {};
+    // shop and downtown fronts around this tile: anything that is not a house
+    const fronts = G.M.blds.filter(b => b.k && b.x > x0 - 60 && b.x < x0 + TILE + 60 && b.z > z0 - 60 && b.z < z0 + TILE + 60);
+    const dress = [];
+    const put = (id, x, z, ry, rad, sx) => {
+      if (AIRFIELD(x, z)) return;
+      // rad 0: fixed to a wall or slung overhead, with nothing on the ground to walk into
+      if (rad && !okClear(x, z, Math.abs(rad), this._e)) return;
+      dress.push({ id, x, z, ry, sx });
+      if (rad > 0) G.props?.post?.(x, z, rad * .75);
+      else if (rad < 0) for (const u of [-1.15, 1.15]) G.props?.post?.(x + Math.cos(ry) * u, z - Math.sin(ry) * u, .5);
+    };
 
     // 1. Road-edge furniture, utility poles + sagging wires, dumpsters in back lanes, manholes
     const edgesSeen = new Set();
@@ -737,8 +700,10 @@ export class Clutter {
         }
 
         // Cars parked along the kerb
-        if (e.main && e.c >= 2 && e.c <= 3 && e.w >= 9 && e.w < 12 && !e.one && i % 2 === 0 && s > r0 + 5 && s < e.len - r1 - 5) for (const sd of [-1, 1]) {
-          if (hash(e.id * 1.9 + sd, i, 83) > (e.c === 2 ? .42 : .34)) continue;
+        const shopSide = sd => { const x = q.x - q.dz * sd * (e.w / 2 + 7), z = q.z + q.dx * sd * (e.w / 2 + 7); return fronts.some(b => Math.hypot(b.x - x, b.z - z) < b.r + 4); };
+        const busy = e.c >= 1 && e.c <= 3 && (shopSide(1) || shopSide(-1)); // the kerb is full outside shops
+        if (e.main && e.c >= 1 && e.c <= 3 && e.w >= 9 && e.w < 16 && (busy || (e.c > 1 && e.w < 12 && !e.one)) && i % 2 === 0 && s > r0 + 5 && s < e.len - r1 - 5) for (const sd of [-1, 1]) {
+          if (hash(e.id * 1.9 + sd, i, 83) > (busy ? .72 : e.c === 2 ? .42 : .34)) continue;
           const o = e.w / 2 + .02, px = q.x - q.dz * sd * o, pz = q.z + q.dx * sd * o; if (G.occupied(px, pz, 4) || this.carAt(px, pz, 6) || G.walls.push({ x: px, z: pz }, 1.2)) continue;
           this.putCar(items, px, pz, Math.atan2(q.dx * sd, q.dz * sd) + (hash(px, pz) - .5) * .05);
         }
@@ -748,19 +713,21 @@ export class Clutter {
           const nx = -q.dz * sd, nz = q.dx * sd;
           // Keep walking line (w/2 + 0.6 to +2.6) clear! Place on curb verge (~w/2 + 0.42) or building edge (~w/2 + 2.9..3.3)
           let id = null, o = 0, rad = .35;
-          if (e.c <= 3 && !(e.c === 3 && !e.main) && i % 3 === 0) { // shop streets: a terrace here, planters there
-            const ox = q.x + nx * (e.w / 2 + 4.3), oz = q.z + nz * (e.w / 2 + 4.3), t = hash(e.id * 7.7 + sd, i, 61), ry = Math.atan2(-nx, -nz);
-            if (t < .46 && paved(ox, oz)) {
-              if (t < .20 && okClear(ox, oz, 1.45, e)) { push('cafe', ox, oz, ry); push('parasol', ox, oz, ry, 1, 0, ['#a8322d', '#2f6b4f', '#c9772b', '#2f5f86', '#d8b23c', '#7f3550'][Math.floor(t * 991) % 6]); for (const u of [-1.25, 1.25]) G.props?.post?.(ox + q.dx * u, oz + q.dz * u, .55); continue; }
-              const tx = q.x + nx * (e.w / 2 + 3.15), tz = q.z + nz * (e.w / 2 + 3.15);
-              if (t >= .20 && okClear(tx, tz, .7, e)) { push('tub', tx, tz, ry); for (const u of [-.42, 0, .42]) { push(t < .36 ? 'shrub' : 'flower', tx + q.dx * u, tz + q.dz * u, u * 7 + t * 9, t < .36 ? .44 : .8, .46, t < .36 ? null : ['#e0553f', '#f0b429', '#d86a9c', '#f3efe4'][Math.floor(t * 377) % 4]); } G.props?.post?.(tx, tz, .55); continue; }
+          // shop and downtown fronts are dressed by their own rules
+          if (e.c <= 3 && !(e.c === 3 && !e.main) && shopSide(sd)) {
+            this._e = e;
+            const wall = G.walls.ray(q.x, q.z, nx, nz, e.w / 2 + 11);
+            const solid = wall < e.w / 2 + 10 && G.walls.inside(G.M, q.x + nx * (wall + .6), q.z + nz * (wall + .6));
+            dressSpot({ e, i, sd, q, nx, nz, wall: solid ? wall : 99, r0, r1, s }, put);
+            // garlands across the street where there are shops on both sides
+            if (sd > 0 && e.c >= 2 && e.w < 14 && i % 8 === 4 && shopSide(-1)) {
+              const sx = (e.w + 1.1) / 14;
+              put('garland', q.x, q.z, Math.atan2(q.dx, q.dz), 0, sx);
+              for (const u of [-1, 1]) G.props?.post?.(q.x - q.dz * u * 7 * sx, q.z + q.dx * u * 7 * sx, .1);
             }
+            continue;
           }
           if (e.c <= 1 && i % 5 === 1 && h < .55) { id = 'meter'; o = .46; rad = .14; }
-          else if (e.c <= 2 && h > .968) { id = 'aBoard'; o = 3.05; rad = .38; }
-          else if (e.c <= 2 && h > .950) { id = 'planter'; o = 3.15; rad = .62; }
-          else if (e.c <= 2 && h > .939) { id = 'bikeRack'; o = .52; rad = .48; }
-          else if (e.c <= 2 && h > .929) { id = h2 < .5 ? 'mailbox' : 'newsbox'; o = 3.12; rad = .38; }
           else if (e.c <= 3 && h > .918) { id = 'elecBox'; o = 4.1; rad = .68; }
           else if (e.c <= 2 && h > .913) { id = 'barricade'; o = .48; rad = .85; }
           else if (h > .985) { id = 'flag'; o = 1.9; rad = 0; } // hydrant snow-marker flag
@@ -946,6 +913,8 @@ export class Clutter {
       }
     }
 
+    // filed under 'planter', which the street kit already keeps clear of
+    if (dress.length) items.planter = dress;
     return { items, wirePos, wireIdx, manholes };
   }
 
@@ -1122,6 +1091,7 @@ export class Clutter {
       this.birds.instanceMatrix.needsUpdate = true;
     }
     this.skyLife(dt, x, z);
+    this.dress.update(x, z);
     for (const r of this.rings || []) { r.position.x = x; r.position.z = z; }
 
     // Animate steam / smoke plumes drifting downwind from chimneys, HVAC vents & manholes
@@ -1163,7 +1133,7 @@ export class Clutter {
       // Evict far cached clutter tiles
       for (const tk of this.tiles.keys()) {
         const [ti, tj] = tk.split(',').map(Number);
-        if (Math.hypot(ti - cx, tj - cz) > R + 2) { for (const [k, a] of Object.entries(this.tiles.get(tk).items)) if (k.startsWith('car_')) for (const c of a) this.drop(c); this.tiles.delete(tk); }
+        if (Math.hypot(ti - cx, tj - cz) > R + 2) { for (const [k, a] of Object.entries(this.tiles.get(tk).items)) if (k.startsWith('car_')) for (const c of a) this.drop(c); this.dress.remove(this.tiles.get(tk).items.planter); this.tiles.delete(tk); }
       }
       this.wireDirty ||= true;
     }
@@ -1176,7 +1146,7 @@ export class Clutter {
         else if (this.queue.length) { const [, tk] = this.queue.shift(); this.job = { tk, it: this.genTile(tk) }; } else break;
       }
       const j = this.job, r = j.it.next();
-      if (r.done) { this.job = null; if (j.tk) { this.tiles.set(j.tk, r.value); this.wireDirty ||= true; this.fresh = (this.fresh || 0) + 1; } } else if (r.value) break;
+      if (r.done) { this.job = null; if (j.tk) { this.tiles.set(j.tk, r.value); this.dress.add(r.value.items.planter || []); this.wireDirty ||= true; this.fresh = (this.fresh || 0) + 1; } } else if (r.value) break;
     } while (performance.now() < end);
   }
 }

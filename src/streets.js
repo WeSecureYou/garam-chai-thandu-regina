@@ -12,6 +12,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { sigState, signalMap, mastPlan, stopSpot, cowSpots, isExpressway } from './actors.js';
 import { Clutter } from './clutter.js';
+import { dressParts, dressMaterial } from './dressing.js';
 const M4 = new THREE.Matrix4(), TM = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3();
 const LAMP = ['#ff2a1c', '#ffb31c', '#24ff8c'];
 const HARD = { elm: .28, spruce: .4, streetlight: .16, billboard: .3, sig: .2, cow: .8 };
@@ -106,7 +107,7 @@ export class Props {
     this.streetLights = [];
     this.contacts = new GroundContacts();
     this.group.add(this.contacts);
-    const cap = G.q.props; this.trees = treesReady() ? new TreeField(this.group) : null; for (const [id, near, far, nc] of [['streetlight', 110, 330, 60], ['hydrant', 70, 0, 20], ['bench', 70, 0, 26], ['garbagebin', 70, 0, 30], ['blockheater', 45, 0, 30], ['busstop', 180, 0, 12], ['billboard', 330, 0, 10], ['cow', 160, 0, 8], ['toran', 200, 0, 12]]) { let parts; try { parts = propParts(id); } catch (e) { console.warn('prop', id, e.message); continue; } if (!parts?.length) continue;
+    const cap = G.q.props; this.trees = treesReady() ? new TreeField(this.group) : null; for (const [id, near, far, nc] of [['streetlight', 110, 330, 60], ['hydrant', 70, 0, 20], ['bench', 70, 0, 26], ['garbagebin', 70, 0, 30], ['blockheater', 45, 0, 30], ['busstop', 180, 0, 12], ['billboard', 330, 0, 10], ['cow', 160, 0, 8], ['toran', 200, 0, 12]]) { let parts; try { parts = id === 'hydrant' || id === 'bench' || id === 'garbagebin' ? [{ geometry: dressParts(id), material: this.dressed ||= dressMaterial(G.sky.U.night) }] : propParts(id); } catch (e) { console.warn('prop', id, e.message); continue; } if (!parts?.length) continue;
       if (id === 'streetlight') {
         // The stall bulbs share this atlas. Only the street fixtures follow the clock.
         const lamp = parts.find(p => p.material.emissiveMap);
