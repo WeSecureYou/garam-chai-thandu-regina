@@ -100,3 +100,5 @@ Usage at start: week 88 (resets 27 Dec 05:00). Stop Claude jobs at 94, keep the 
 | full load before play | orchestrator, last | |
 - 11:45 all four started. Deadlines: road 12:50, mall 13:05, sound 13:05, movement 13:05 (thread mcp:22064f97-7a8f-447f-876e-7a096df9f959). Then per job: look at pictures, merge, two drives, next job. Mac on battery (80%).
 - 11:50 movement round 1 reviewed: excellent (doors, duck, sit, crouch jump). Sent back until 12:30 for a one-frame flash on the roof, SUV door cut too long, a black blot after closing, winter and odd vehicles. Gemini stopped early once, resumed (13:15).
+- 12:15 owner: v2 lags a lot on High, water missing on Low. They were playing while four jobs used the Mac (both fell to about 35 fps): mac.sh now waits while the owner's browser works hard. Added relief steps on a hand-picked quality (reflections, then view and traffic, then softer picture). Roads by GPT (t3/day-road 9ea3850) NOT merged: puddles have good shapes, but wet roads turned dull, winter is blotchy, and it was slower in rain (numbers unsafe, the owner was playing).
+- Mall merged, with walking round trees and kiosks instead of sticking.

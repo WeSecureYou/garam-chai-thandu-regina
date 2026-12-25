@@ -355,9 +355,17 @@ class Game {
     }
   }
   setQuality(k) {
+    this.eased = this.slowS = 0;
     loadScans(LEAN ? 'low' : k).catch(e => console.warn('Texture quality change failed', e));
     this.q = Object.assign(this.q, QUAL[k]); this.q.shadow = Math.min(this.q.shadow, 4096); this.city.view = this.q.view; this.city.lx = null;
     this.city.update(this.focus.x, this.focus.z); this.sky.setShadowSize(this.q.range); this.sky.cascade.size(this.q.sunNear, this.q.sunNearMap); const s = this.sky.sun.shadow; s.mapSize.set(this.q.shadow, this.q.shadow); s.map?.dispose(); s.map = null; this.shDirty = true; this.scale = 1; this.composer(); this.resize(); }
+  // The player chose the quality, but this machine is too busy or too warm for it right now: give up what is missed least,
+  // one step at a time. Only numbers change, no shader is built and no texture made. Choosing a quality starts afresh.
+  ease() {
+    const n = this.eased = Math.min(4, (this.eased || 0) + 1), q = this.q; this.slowS = 0; if (n > 3 || this.set.q === 'low') return;
+    if (n === 1) q.ssr = q.rays = 0;
+    if (n === 2) { q.view = Math.min(q.view, 700); q.traffic = Math.round(q.traffic * .65); q.peds = Math.round(q.peds * .65); this.city.view = q.view; this.city.lx = null; }
+  }
   // Keeps the frame rate up. Once a second it looks at the typical frame: too slow and the picture gets as much less sharp as
   // needed, straight away; at the floor, it goes down a quality level. If sharpness turns out not to matter, the processor is
   // the limit (go down a level) or the phone is holding 30 fps to save power (leave the picture alone).
@@ -366,12 +374,13 @@ class Game {
     const pr = this.r.info.programs; if (pr.length !== this.prN && pr.length < 420) { this.prN = pr.length; for (const p of pr) if (!p.kept) { p.kept = 1; p.usedTimes++; } } // a shader once built is kept, or it would be built again for the next shop sign
     const F = this.pf ||= { n: [], t: 0, skip: 400 }; if (F.skip > 0) { F.skip -= ms; return; } F.n.push(ms); F.t += ms; if (F.t < 1000) return;
     const L = F.n.sort((a, b) => a - b), k = Math.max(1, Math.floor(L.length * .9)), ft = this.ft = L.slice(0, k).reduce((a, b) => a + b, 0) / k; F.n = []; F.t = 0; const fast = !this.cap60 && this.set.hz !== '60' && (this.hz = Math.min(this.hz || 99, L[Math.floor(L.length * .1)])) < 9.5, goal = fast ? 9.4 : 17.6;
-    const at = sharp(innerWidth, innerHeight, this.q.px), lo = Math.min(1, (this.set.q === 'low' ? LEAN ? .95 : .7 : 1) / at), D = this.drop; let s = this.scale || 1;
-    const down = () => { this.drop = null; this.held = 0; if (!this.set.auto) return; if (this.set.q !== 'low') { this.set.q = this.set.q === 'high' ? 'med' : 'low'; this.setQuality(this.set.q); } else if (!this.lite) { this.lite = 1; Object.assign(this.q, { view: 340, traffic: 9, peds: 6, parked: 3, range: 34, flakes: 900 }); this.city.view = 340; this.city.lx = null; this.sky.setShadowSize(34); } };
+    const at = sharp(innerWidth, innerHeight, this.q.px), lo = Math.min(1, (this.set.q === 'low' ? LEAN ? .95 : .7 : this.eased > 2 ? .8 : 1) / at), D = this.drop; let s = this.scale || 1;
+    const down = () => { this.drop = null; this.held = 0; if (!this.set.auto) return this.ease(); if (this.set.q !== 'low') { this.set.q = this.set.q === 'high' ? 'med' : 'low'; this.setQuality(this.set.q); } else if (!this.lite) { this.lite = 1; Object.assign(this.q, { view: 340, traffic: 9, peds: 6, parked: 3, range: 34, flakes: 900 }); this.city.view = 340; this.city.lx = null; this.sky.setShadowSize(34); } };
     if (ft > (this.held || 18.4)) {
       if (D && s <= D.s * .85 && ft > D.ft * .93 && ++D.n > 1) { if (this.cpu > 13) return down(); this.held = ft * 1.25; this.drop = null; s = 1; }
       else if (s > lo + .01) { this.drop ||= { ft, s, n: 0 }; if (this.upT && this.time - this.upT < 5) this.upW = Math.min(240, (this.upW || 12) * 2); s = Math.max(lo, s * Math.min(.94, Math.max(.7, Math.sqrt(17 / ft)))); }
       else if (ft > 24) return down();
+      else if (ft > 19.5 && (this.slowS = (this.slowS || 0) + 1) > 2) { this.slowS = 0; this.ease(); }
     } else if (fast && LEAN && ft > 11.5 && s <= Math.max(lo, .72) + .01 && (this.lag = (this.lag || 0) + 1) > 5) { this.cap60 = 1; s = 1; this.held = 0; } // a phone that cannot keep 120 gets a steady 60 instead
     else if (fast && ft > 10.6 && s > Math.max(lo, .72)) { s = Math.max(lo, .72, s * .93); this.upT = this.time; }
     else if (ft < goal && s < 1 && this.time - (this.upT || 0) > (this.upW || 9)) { s = Math.min(1, s + .16); this.upT = this.time; this.drop = null; }
