@@ -6,7 +6,7 @@ Baseline to beat: shots/studio/c2 (commit 3bfaaad).
 ## Running
 | Thread | Task | Branch | Deadline |
 |---|---|---|---|
-| 84b5ba21-8db0-4eb6-8eea-6827debdacfe | facades MERGED 01:23; now hero and pedestrians in winter clothes | t3/night-people | 02:20 |
+| 84b5ba21-8db0-4eb6-8eea-6827debdacfe | facades MERGED 01:23; winter clothes SENT BACK 01:55 (shoulders, boots, colours) | t3/night-people | 02:40 |
 | mcp:c81531e7-8499-4e2d-b520-db31b7df24cd | ground, trees MERGED 01:38; now taller buildings and houses | t3/night-buildings | 02:35 |
 | mcp:ae9ec612-da0c-464d-9807-6df738f2a67c | light MERGED 01:50; now golden hour and night | t3/night-golden | 02:35 |
 | mcp:4bffd4fa-ebd2-4910-aec0-58ccac9f2c58 | street life MERGED 01:52; now garland fix, parked cars on banks, vehicles | t3/night-vehicles | 02:40 |
@@ -34,3 +34,7 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - 01:50 merged light: modest win (contact, neutral snow, warm lamps); golden got greyer, sent back. AO about +0.2 ms. `drive` loads one of two cabins by timing: compare with care.
 - 01:52 merged street life (toy umbrellas gone, props, new shots ride + strip). Weak: garland rings, plain mailbox. Walk-through collision unchecked.
 - For the morning: a real supermarket name is on a sign in `strip` (was there before tonight): owner decides before publishing.
+- 01:55 people-3 not merged: square shoulders, broken boots, teal/orange reads cartoon.
+- Speed test (from the repo): vite build to a folder, then sh <orchestrator scratchpad>/speed/run.sh <folder>; old = 9c4e658 build
+- 02:03 user shared 10 repos (x.com/mikenevermiss/status/2136052445700632610). Used: world-taste, blender-skills, open-3d-skills guides (MIT). Skipped: Hunyuan3D (needs 29 GB, own licence), modly (same kind, too heavy tonight), sculta (GPL, not needed), img2threejs / image-to-sculpt / bob (Blender kit already does it).
+- 02:02 speed, first pair: old worst 28-33 ms, combined worst 74-96 ms with 1-5 shaders compiled while driving. FIX before more rendering merges.
