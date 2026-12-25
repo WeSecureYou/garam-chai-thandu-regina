@@ -307,7 +307,8 @@ vec2 pudRip(vec2 p,float t,float hi){
         gSnow=1.; gWet=0.; gPud=0.; gIce=0.; gPaint=0.; gMetal=0.;
         // Macro prairie snow drift gradient (alias-free 0.35m finite difference, only 2 extra taps on snowy areas)
         vec2 driftN=vec2(0.);
-        if(uSno>.004 && (l<1.5||l==2.||l==5.||l==6.||l==7.||l==8.||l==9.)){
+        bool carriage=l==7.||l==8.||l==9.;
+        if(uSno>.004 && (l<1.5||l==2.||l==5.||l==6.)){
           float e=.35;
           float dA=n2.r;
           float dX=texture2D(tN,(vW+vec2(e,0.))*.087).r;
@@ -317,7 +318,7 @@ vec2 pudRip(vec2 p,float t,float hi){
         // Anti-tiled Poly Haven snow_02 (0) & wind-packed snow_floor crust (1)
         vec2 sUv1=vW/3.8+warp*.24;
         vec3 sd=vec3(1.); vec2 snN=vec2(0.);
-        bool lying=uSno>.004;
+        bool lying=uSno>.004 && !carriage; // ploughed roads use their own salt and slush below
         if(lying){ sd=scD(sUv1,0); snN=sN(sUv1,0); }
         float crustMask=smoothstep(.42,.74,n1.b*.58+n2.g*.42);
         vec3 crust=vec3(1.);
@@ -398,7 +399,7 @@ vec2 pudRip(vec2 p,float t,float hi){
           gR=mix(snowR,.78,.35);
         }
         else if(l>=2.){
-          float cover=0.; float rutBias=.5; float isRoad=0.;
+          float cover=0.; float rutBias=.5;
           vec3 asp=vec3(.05); vec2 aN=vec2(0.); float aggH=.5; float baseR=.86;
           float kerbH=0., faceEnd=.14; vec2 kerbDir=vec2(0.);
           if(l==3.){
@@ -555,10 +556,10 @@ vec2 pudRip(vec2 p,float t,float hi){
           }
           else {
             // Asphalt surfaces: parking (2), service (6), minor (7), major (8), joint (9)
-            vec2 aUv1=vW/1.45+warp*.05;
+            vec2 aUv1=vW*(carriage?.30:.69)+warp*.05;
             vec3 ad=scD(aUv1,2);
             aN=sN(aUv1,2);
-            if(hi>.25 && gFar<.92){
+            if(!carriage && hi>.25 && gFar<.92){
               float aMix=smoothstep(.26,.74,n1.g*.5+n2.b*.5)*blendFade;
               vec2 aUv2=ROT1*(vW/3.7)+vec2(.61,.19);
               ad=mix(ad,scD(aUv2,2),aMix);
@@ -571,7 +572,7 @@ vec2 pudRip(vec2 p,float t,float hi){
             aN*=.42*(1.-gFar*.82);
             baseR=mix(.87,.74,aggH);
             // Visible crushed-stone aggregate up close (hi only, fades before aliasing)
-            if(hi>.25 && gDCam<20.){
+            if(!carriage && hi>.25 && gDCam<20.){
               vec2 g1c=floor(vW*26.), g1f=fract(vW*26.)-.5, j1=h22g(g1c)-.5, d1=g1f-j1*.48;
               float ch1=(1.-smoothstep(.16,.40,length(d1)))*(1.-smoothstep(9.,20.,gDCam));
               float hc1=h21g(g1c+7.1);
@@ -682,7 +683,6 @@ vec2 pudRip(vec2 p,float t,float hi){
             }
             else {
               // Minor (7), major (8), intersection joint (9)
-              isRoad=1.;
               bool jt=l==9.;
               float ln=max(1.,mod(v2.x,100.)), one=step(100.,v2.x);
               float d0=jt?0.:s-abs(v2.y), d1=jt?0.:v2.w-s-abs(v2.z);
@@ -707,43 +707,48 @@ vec2 pudRip(vec2 p,float t,float hi){
               faceEnd=.14+faceW;
               // Wheel path polish (smoother specular, exposed aggregate contrast) + gutter AO
               float curbAO=jt?1.:mix(.68,1.,smoothstep(0.,.65,max(0.,k-faceEnd)));
-              asp*=mix(1.,.80,tr*.45)*curbAO;
+              // Mip-filtered stone and grit. Share the packed noise channels with salt, tar and water.
+              float detail=1.-smoothstep(10.,38.,gDCam);
+              vec4 grit=vec4(.5);
+              if(gDCam<38.) grit=mix(grit,texture2D(tN,ROT1*vW*1.73),detail);
+              float grain=clamp((aggH-.4)*.74+(grit.g-.5)*1.65,-.55,.65);
+              float age=(n1.b-.5)*.75+(n2.g-.5)*.94;
+              float dirt=1.-smoothstep(.18,.88,k+(n3.g-.5)*.48+(grit.b-.5)*.32);
+              asp*=curbAO*max(.28,1.14+age+grain+tr*.27);
+              asp=mix(asp,vec3(.061,.044,.030)*(.35+grit.r*1.45),dirt*.8);
+              aN*=1.+detail*1.35;
               baseR=mix(baseR,.58,tr*.55);
               // Tar-filled cracks (longitudinal, cross, alligator)
               float crack=0.;
               if(!jt){
                 float cG1=smoothstep(.38,.58,n1.b*.65+n2.g*.35);
-                crack=max(crack,crackLine(lx-.55+(n2.r-.5)*.55+(n3.g-.5)*.12,.016)*cG1);
+                crack=max(crack,crackLine(lx-.55+(n2.r-.5)*.55+(n3.g-.5)*.19+(grit.b-.5)*.048,.024)*cG1);
                 float cG2=smoothstep(.46,.68,n1.g*.55+n2.b*.45);
-                crack=max(crack,crackLine(lx+.62+(n2.b-.5)*.60+(n3.r-.5)*.14,.014)*cG2);
+                crack=max(crack,crackLine(lx+.62+(n2.b-.5)*.60+(n3.r-.5)*.21+(grit.r-.5)*.05,.021)*cG2);
                 float cs=floor(s/9.0), ch=h21g(vec2(cs,floor((u+20.)/3.5)));
-                if(ch>.52){
+                if(ch>.32){
                   float s0=(cs+.2+.6*h21g(vec2(cs,9.1)))*9.0;
                   float sw=(n2.g-.5)*.42+(n3.r-.5)*.11;
                   float span=step(abs(lx-(ch-.75)*1.4),.9+ch*.8);
-                  crack=max(crack,crackLine(s-s0+sw,.015)*span);
+                  crack=max(crack,crackLine(s-s0+sw+(grit.g-.5)*.055,.027)*span);
                 }
               } else {
                 float cx0=floor(vW.x/7.5), cz0=floor(vW.y/8.5);
                 if(h21g(vec2(cx0,cz0))>.45) crack=max(crack,crackLine(vW.x-(cx0+.5)*7.5+(n2.r-.5)*.6,.016)*smoothstep(.3,.5,n2.b));
                 if(h21g(vec2(cz0+3.,cx0))>.48) crack=max(crack,crackLine(vW.y-(cz0+.5)*8.5+(n2.g-.5)*.6,.015)*smoothstep(.3,.5,n2.r));
               }
-              if(hi>.25 && gDCam<28.){
-                float aMask=smoothstep(.66,.75,n1.g*.58+n2.r*.42+tr*.08);
-                if(aMask>.01) crack=max(crack,crackLine(alligCrack(vW*3.6+(n3.rg-.5)*.16),.012)*aMask*(1.-smoothstep(14.,28.,gDCam)));
-              }
               // Rectangular repair patches of a different age with tar edges
               if(!jt && k>.30 && inn>1.){
                 vec2 pCell=vec2(floor(s/13.0),floor((u+24.)/3.4));
                 float hp=h21g(pCell+31.7);
-                if(hp>.76){
+                if(hp>.62){
                   vec2 lc=vec2(fract(s/13.0)-.5,fract((u+24.)/3.4)-.5)*vec2(13.0,3.4);
                   vec2 r2=h22g(pCell+11.3), ctr=(r2-.5)*vec2(4.2,.7), hSz=vec2(1.1+r2.x*2.1,.60+r2.y*.60);
-                  float boxD=max(abs(lc.x-ctr.x)-hSz.x,abs(lc.y-ctr.y)-hSz.y);
+                  float boxD=max(abs(lc.x-ctr.x)-hSz.x,abs(lc.y-ctr.y)-hSz.y)+(grit.r-.5)*.063;
                   float inP=1.-smoothstep(-pixelFootprint,pixelFootprint,boxD);
                   float tEdge=crackLine(boxD,.024);
                   float newer=step(.88,hp);
-                  asp=mix(asp,newer>.5?asp*.56:asp*1.24,inP*.84);
+                  asp=mix(asp,newer>.5?asp*.44:asp*1.50,inP*.84);
                   baseR=mix(baseR,newer>.5?.60:.88,inP*.65);
                   crack=max(crack,tEdge);
                 }
@@ -753,14 +758,14 @@ vec2 pudRip(vec2 p,float t,float hi){
               aN*=1.-crack*.65;
               // Oil drips in lane center & near stop lines + rubber braking marks near crossings
               if(!jt){
-                float laneCtr=1.-smoothstep(.08,.36,abs(lx));
+                float laneCtr=1.-smoothstep(.05,.54,abs(lx+offset));
                 float oilZ=laneCtr*smoothstep(.42,.68,n2.r*.65+n1.b*.35)*(inn<15.?1.:.45);
                 float drip=0.;
                 if(hi>.25 && gDCam<22. && laneCtr>.05){
                   vec2 oc=floor(vW*3.8); float oh=h21g(oc+9.2);
                   drip=(1.-smoothstep(.12,.25,length(fract(vW*3.8)-.5-(h22g(oc)-.5)*.45)))*step(.74,oh)*laneCtr*(1.-smoothstep(12.,22.,gDCam));
                 }
-                float oil=clamp(oilZ*.52+drip*.82,0.,.88);
+                float oil=clamp(laneCtr*.46+oilZ*.48+drip*.82,0.,.88);
                 asp*=1.-oil*.58; baseR=mix(baseR,.38,oil*.72);
                 if(sg && inn>3.5 && inn<18. && sideOk>.5){
                   float bZone=smoothstep(3.5,5.2,inn)*(1.-smoothstep(10.,18.,inn))*tr;
@@ -769,16 +774,13 @@ vec2 pudRip(vec2 p,float t,float hi){
                   baseR=mix(baseR,.54,rub*.6);
                 }
               }
-              // Snow cover on roads: cleared in wheel paths, thicker along kerb/center
-              float edgeDrift=jt?0.:smoothstep(w*.5-1.25,w*.5,abs(u))*.78;
-              cover=(l==7.?.58:.26)*(1.-tr*.76)+(1.-tr)*.18*n2.g+(n3.g-.5)*.14+edgeDrift;
-              cover=smoothstep(.24,.72,cover)*sm;
               // Faded & chipped lane markings with tyre dirt over them
               float paint=0.;
               vec3 pCol=vec3(.84);
               if(!jt&&inn>0.){
                 float chip=smoothstep(.18,.52,n3.r*.55+ad.r*.45)*(1.-smoothstep(.65,.92,aggH)*.45);
-                float worn=(.52+.48*n2.g)*chip;
+                float worn=(.42+.58*n2.g)*chip*(1.-crack);
+                worn*=smoothstep(.25,.53,grit.r*.48+n3.b*.35+aggH*.17);
                 vec3 yel=vec3(.88,.60,.11);
                 if(l==8.){
                   float fs=fract(s/9.);
@@ -809,13 +811,12 @@ vec2 pudRip(vec2 p,float t,float hi){
               }
               gPaint=paint;
               asp=mix(asp,pCol,paint);
-              cover*=1.-paint*.40;
               aN*=mix(1.,.55,paint);
               // Round manhole covers (~every 48m) & slotted storm drains at the kerb near crossings
-              if(!jt && uSno<.999 && inn>4.5){
-                float mhCell=floor(s/48.0), hMh=h21g(vec2(mhCell,floor(v2.w*7.3+w*3.1)));
+              if(!jt && gDCam<48. && inn>4.5){
+                float mhCell=floor(s/32.0), hMh=h21g(vec2(mhCell,floor(v2.w*7.3+w*3.1)));
                 if(hMh<.78){
-                  float sMh=(mhCell+.28+.44*h21g(vec2(mhCell,v2.w+3.)))*48.0;
+                  float sMh=(mhCell+.28+.44*h21g(vec2(mhCell,v2.w+3.)))*32.0;
                   float uMh=(h21g(vec2(mhCell+2.,v2.w))>.5?1.:-1.)*(w*.20);
                   vec2 dM=vec2(s-sMh,u-uMh); float rM=length(dM);
                   if(rM<.56){
@@ -835,20 +836,20 @@ vec2 pudRip(vec2 p,float t,float hi){
                     }
                     vec3 ironCol=mix(vec3(.042,.040,.038),vec3(.082,.062,.046),n3.r*.6)*(.85+.45*pat);
                     asp*=1.-collar*.48;
-                    asp=mix(asp,ironCol,frame*(1.-sm));
+                    asp=mix(asp,ironCol,frame);
                     asp*=1.-gap*.68;
                     if(rM>.01){
                       vec2 rDir=normalize(dM.x*tS+dM.y*tU);
                       float rimSlp=(1.-smoothstep(0.,.035,abs(rM-.39)))*sign(rM-.35);
-                      aN=mix(aN,-rDir*.85,frame*(1.-sm)*abs(rimSlp));
+                      aN=mix(aN,-rDir*.85,frame*abs(rimSlp));
                     }
-                    baseR=mix(baseR,mix(.42,.26,pat),frame*(1.-sm));
-                    gMetal=max(gMetal,frame*.78*(1.-sm));
+                    baseR=mix(baseR,mix(.42,.26,pat),frame);
+                    gMetal=max(gMetal,frame*.78);
                     gPaint*=1.-frame;
                   }
                 }
               }
-              if(!jt && uSno<.999 && v2.w>22.){
+              if(!jt && gDCam<48. && v2.w>22.){
                 float drainDs=abs(inn-5.8), drainDk=k-faceEnd;
                 if(drainDs<.46 && drainDk>-.01 && drainDk<.48){
                   float f=pixelFootprint;
@@ -859,83 +860,64 @@ vec2 pudRip(vec2 p,float t,float hi){
                   bar=max(bar,1.-smoothstep(.022-f,.022+f,abs(drainDk-.23)));
                   bar=mix(1.,bar,1.-smoothstep(16.,32.,gDCam));
                   vec3 dCol=mix(vec3(.006,.006,.008),vec3(.062,.060,.056),bar);
-                  asp=mix(asp,dCol,inBox*(1.-sm));
-                  baseR=mix(baseR,mix(.95,.34,bar),inGrate*(1.-sm));
-                  gMetal=max(gMetal,inGrate*bar*.85*(1.-sm));
+                  asp=mix(asp,dCol,inBox);
+                  baseR=mix(baseR,mix(.95,.34,bar),inGrate);
+                  gMetal=max(gMetal,inGrate*bar*.85);
                   gPaint*=1.-inBox;
                 }
               }
               // Wet film + crisp, large natural puddles in kerb low spots & wheel paths with a sharp dark rim
-              float wetField=SOAK(smoothstep(.32,.66,n2.r*.68+n1.b*.32+tr*.10));
-              gWet=gWl*(1.-smoothstep(.08,.62,cover))*wetField;
-              float gutterLow=jt?0.:smoothstep(w*.5-1.55,w*.5-.22,abs(u))*.30;
-              float pudField=n1.g*.62+n1.b*.24+n2.r*.14+(n2.g-.5)*.16+(n3.r-.5)*.035+gutterLow+rutBias*.16;
-              float pTh=.66-uSoak*.10, pEw=.012+pixelFootprint*.7;
-              float pFade=1.-smoothstep(.05,.30,cover);
-              gPud=pudEnable*smoothstep(pTh-pEw,pTh+pEw,pudField)*pFade;
-              float pRim=pudEnable*smoothstep(pTh-.065,pTh-.004,pudField)*(1.-gPud)*pFade;
-              float wetAgg=(1.-smoothstep(.16,.76,aggH))*gWet;
-              // Wet asphalt is deeply dark charcoal; puddle rim is sharply darkened; wet iron turns glossy
-              asp*=mix(1.,mix(.30,.66,paint),gWet*.82);
-              asp*=1.-pRim*.48;
-              asp*=mix(1.,.32,gPud);
-              baseR=mix(baseR,mix(.38,.12,wetAgg),gWet);
-              baseR=mix(baseR,.20,pRim*.7);
-              baseR=mix(baseR,mix(.54,.18,gWet),paint*(1.-gPud));
-              baseR=mix(baseR,.10,gMetal*max(gWet,gPud));
-              baseR=mix(baseR,.035,gPud);
-              aN=aN*mix(1.,.38,gWet)*mix(1.,.05,gPud)+pudRip(vW,uTime,hi)*max(gPud,gWet*.22)*(1.-gFar);
+              if(gWl>.001 || pudEnable>.001){
+                float bowl=(n1.g-.5)*.38+(n2.r-.5)*.66+(n3.b-.5)*.31+(grit.b-.5)*.13;
+                float depth=bowl+tr*.136+dirt*.18-.195+uSoak*.06;
+                float fw=.009+pixelFootprint*.33;
+                gPud=pudEnable*smoothstep(-fw,fw,depth);
+                float rim=smoothstep(-.092,0.,depth)*(1.-gPud)*pudEnable;
+                gWet=gWl*clamp(.72+bowl+tr*.21+grain*.28,.32,1.);
+                asp*=1.-gWet*mix(.68,.32,paint);
+                asp*=1.-rim*.60-gPud*.56;
+                baseR=mix(baseR,.28+grain*.17,gWet);
+                baseR=mix(baseR,.055,gPud);
+                aN*=mix(1.,.29,gWet)*(1.-gPud);
+                if(gPud>.02 && gDCam<38.) aN+=pudRip(vW,uTime,hi)*gPud*detail;
+              }
             }
           }
-          // Snow accumulation & winter slush/salt transition (compacted tracks + brown slush + salt lines + footprints)
-          cover=clamp(cover+uSnow*sm*(l==3.?.28:.74)*(.6+n2.r*.58),0.,1.);
-          float brk=clamp((cl-.95)*1.05+(1.-aggH)*.28,-.42,.42);
-          float cv=smoothstep(.20,.79,cover+brk*(1.-abs(cover*2.-1.))*.74)*smoothstep(0.,.3,sm);
-          // Footprints on snowy pavements
-          if(l==5. && hi>.25 && gDCam<24. && cv>.18 && w>0.){
-            float wallDist=w*.5-abs(u);
-            float trackZone=smoothstep(.55,.85,wallDist)*(1.-smoothstep(1.85,2.15,wallDist));
-            if(trackZone>.01){
-              float stride=.68, stepId=floor(s/stride), sLoc=fract(s/stride)-.5;
-              float sideSign=mod(stepId,2.)*2.-1.;
-              float uOff=sideSign*.11+(n2.r-.5)*.16;
-              vec2 fp=vec2(sLoc*stride,wallDist-1.25-uOff);
-              float bootD=length(fp/vec2(.13,.052));
-              float foot=(1.-smoothstep(.75,1.05,bootD))*trackZone*(1.-smoothstep(14.,24.,gDCam));
-              cv*=1.-foot*.38;
-              snowCol*=1.-foot*.22;
-              vec2 fDir=normalize(fp.x*tS+fp.y*tU+vec2(1e-5));
-              snN+=fDir*smoothstep(.5,1.,bootD)*(1.-smoothstep(1.,1.25,bootD))*.85*cv;
+          if(carriage){
+            c=asp; gR=baseR; gN=aN; gSnow=0.;
+          } else {
+            // Snow accumulation & winter slush/salt transition (compacted tracks + brown slush + salt lines + footprints)
+            cover=clamp(cover+uSnow*sm*(l==3.?.28:.74)*(.6+n2.r*.58),0.,1.);
+            float brk=clamp((cl-.95)*1.05+(1.-aggH)*.28,-.42,.42);
+            float cv=smoothstep(.20,.79,cover+brk*(1.-abs(cover*2.-1.))*.74)*smoothstep(0.,.3,sm);
+            // Footprints on snowy pavements
+            if(l==5. && hi>.25 && gDCam<24. && cv>.18 && w>0.){
+              float wallDist=w*.5-abs(u);
+              float trackZone=smoothstep(.55,.85,wallDist)*(1.-smoothstep(1.85,2.15,wallDist));
+              if(trackZone>.01){
+                float stride=.68, stepId=floor(s/stride), sLoc=fract(s/stride)-.5;
+                float sideSign=mod(stepId,2.)*2.-1.;
+                float uOff=sideSign*.11+(n2.r-.5)*.16;
+                vec2 fp=vec2(sLoc*stride,wallDist-1.25-uOff);
+                float bootD=length(fp/vec2(.13,.052));
+                float foot=(1.-smoothstep(.75,1.05,bootD))*trackZone*(1.-smoothstep(14.,24.,gDCam));
+                cv*=1.-foot*.38;
+                snowCol*=1.-foot*.22;
+                vec2 fDir=normalize(fp.x*tS+fp.y*tU+vec2(1e-5));
+                snN+=fDir*smoothstep(.5,1.,bootD)*(1.-smoothstep(1.,1.25,bootD))*.85*cv;
+              }
             }
+            vec3 slushBase=mix(vec3(.23,.22,.21)*mix(crust,vec3(1.),.42),snowCol,.88+.12*smoothstep(.85,1.,cover));
+            c=mix(asp,slushBase,cv);
+            gR=mix(baseR,snowR,cv);
+            gN=mix(aN,snN*.86+driftN*1.35,cv);
+            gSnow=cv;
+            gWet*=1.-cv;
+            gPud*=1.-cv;
+            gIce*=1.-cv;
+            gPaint*=1.-cv*.88;
+            gMetal*=1.-cv;
           }
-          // Road salt lines along lane center & track edges + brown slush in compacted tyre tracks
-          float laneCtrS=isRoad>.5&&l!=9.?1.-smoothstep(.08,.36,abs((l==7.?u:(fract((u+w*.5)/max(1.,w/max(1.,mod(v2.x,100.))))-.5)*max(1.,w/max(1.,mod(v2.x,100.)))))):0.;
-          float saltMask=isRoad*smoothstep(.02,.35,cover)*(1.-smoothstep(.72,.95,cover))*(.35+.55*rutBias+.45*laneCtrS)*uSno;
-          vec3 saltCol=asp;
-          if(saltMask>.01){
-            vec3 saltScan=scD(vW/2.1+warp*.1,3);
-            float saltLine=smoothstep(.36,.68,n2.g*.5+n3.r*.3+laneCtrS*.4);
-            saltCol=asp+vec3(.11,.105,.098)*saltScan*(.55+.75*saltLine)*(1.-gPud*.75);
-          }
-          float slushEdge=isRoad>.5?smoothstep(.08,.38,rutBias)*(1.-smoothstep(.55,.88,rutBias)):0.;
-          float snowFraction=isRoad>.5?min(1.,.24+.58*smoothstep(.54,.94,cover)+uSnow*.38):.88+.12*smoothstep(.85,1.,cover);
-          vec3 slushTone=mix(vec3(.23,.22,.21),vec3(.20,.15,.11),slushEdge*(1.-uSnow*.65));
-          vec3 slushBase=mix(slushTone*mix(crust,vec3(1.),.42),snowCol,snowFraction);
-          if(isRoad>.5 && rutBias>.25 && cv>.05 && hi>.25 && gDCam<24.){
-            float tread=cos(u*95.)*.5+.5;
-            slushBase*=mix(1.,.86+.18*tread,rutBias*(1.-uSnow*.5)*(1.-smoothstep(12.,24.,gDCam)));
-          }
-          c=mix(mix(asp,saltCol,.68*saltMask),slushBase,cv);
-          float saltR=.72;
-          gR=mix(mix(baseR,saltR,saltMask*.45),mix(snowR,mix(.74,.44,rutBias*.7),isRoad*(1.-smoothstep(.5,.9,cover))),cv);
-          vec2 roadSlushN=snN*.86+(isRoad>.5&&hi>.25?sN(vW/1.8,1)*.38*(1.-gFar)*blendFade:vec2(0.));
-          gN=mix(aN,roadSlushN+driftN*1.35,cv);
-          gSnow=cv;
-          gWet*=1.-cv;
-          gPud*=1.-cv;
-          gIce*=1.-cv;
-          gPaint*=1.-cv*.88;
-          gMetal*=1.-cv;
           if((l==5.||l==10.)&&sm>.001){
             // A shovelled city walk: trampled grey snow, concrete showing through in patches, deep rough snow along both edges
             float wd=w>0.?w*.5-abs(u):1.15;
@@ -998,21 +980,22 @@ vec2 pudRip(vec2 p,float t,float hi){
             gN=mix(gN,wn,sm);
             gSnow=mix(gSnow,1.-bare,sm); gPud*=1.-sm; gWet*=1.-sm*(1.-wetEdge*.4); gPaint*=1.-sm*.6;
           }
-          if((l==7.||l==8.||l==9.)&&sm>.001){
+          if(carriage&&sm>.001){
             // Winter carriageway: salt-whitened asphalt, dark wheel paths, brown slush between lanes and in the gutter
             float fresh=uSnow*.8;
             float ln=max(1.,mod(v2.x,100.)), lw=l==9.?1.:w/max(ln,2.);
             float lx=l==7.?u:(fract((u+w*.5)/lw)-.5)*lw;
             float k=l==9.?9.:w*.5-abs(u);
-            float g1=texture2D(tN,vW*1.7+.41).r, g2=texture2D(tN,ROT1*vW*6.1).g;
+            vec4 packSalt=texture2D(tN,vW*1.7+.41);
+            float g1=packSalt.r, g2=packSalt.g;
             float near=1.-smoothstep(18.,45.,gDCam);
             vec2 streakUv=l==9.?vW*.09:vec2(u*.21+n2.r*.05,s*.0075);
             float streak=texture2D(tN,streakUv).a*.6+texture2D(tN,streakUv*vec2(3.1,2.3)+.37).b*.4;
             float track=l==9.?.35:smoothstep(.25,.75,rutBias);
-            float salt=(1.-track*.9)*smoothstep(.36,.66,streak+(n3.r-.5)*.3)*(1.-fresh);
+            float salt=(1.-track*.9)*smoothstep(.45,.65,streak+(n3.r-.5)*.52+(g1-.5)*.34)*(1.-fresh)*(1.-gMetal);
             float saltMul=.75+.5*g2;
-            vec3 road=asp*mix(1.15,.62,track);
-            road=mix(road,vec3(.245,.243,.232)*saltMul,salt*.78);
+            vec3 road=asp*mix(1.09,.81,track);
+            road=mix(road,vec3(.245,.243,.232)*saltMul,salt*.57);
             road=mix(road,vec3(.34,.335,.32),smoothstep(.62,.74,g1*.5+n3.g*.5)*salt*.6*near);
             // slush ridges: lane lines, crown of a side street, gutter
             float wig=(n2.g-.5)*.34+(g1-.5)*.16;
@@ -1027,13 +1010,14 @@ vec2 pudRip(vec2 p,float t,float hi){
             slushCol=mix(slushCol,vec3(.62,.63,.64),smoothstep(.55,.75,n3.g*.6+g2*.4)*gut*.7);
             slushCol=mix(slushCol,snowCol,fresh);
             road=mix(road,slushCol,slush);
-            road=mix(road,vec3(.66,.655,.63),gPaint*.55*(1.-slush));
+            road*=1.+(g2-.5)*near*.58;
             float keep=smoothstep(faceEnd-.02,faceEnd+.02,k);
             road*=.84+.32*smoothstep(.3,.7,n2.r*.7+n3.b*.3);
             c=mix(c,road,sm*keep);
-            vec2 sn=vec2(g1-texture2D(tN,vW*1.7+vec2(.41+.02,.41)).r, g1-texture2D(tN,vW*1.7+vec2(.41,.41+.02)).r);
-            gR=mix(gR,mix(mix(.84,.56,track),.80,max(salt,slush)),sm*keep);
-            gN=mix(gN,aN+sn*9.*slush*(1.-gFar),sm*keep);
+            vec2 sn=packSalt.ba-.5;
+            float glaze=track*smoothstep(.42,.67,n2.r*.6+n3.b*.4)*(1.-slush);
+            gR=mix(gR,mix(mix(baseR,.22,glaze),.80,max(salt,slush)),sm*keep);
+            gN=mix(gN,aN*(1.-glaze*.82)+sn*.72*slush*near,sm*keep);
             gSnow=mix(gSnow,slush*fresh,sm*keep); gPud*=1.-sm; gWet*=1.-sm*(1.-track*(1.-salt)*.35); gPaint*=1.-slush*sm;
           }
           if(verge>0.&&uSno<.999){
@@ -1171,14 +1155,14 @@ vec2 pudRip(vec2 p,float t,float hi){
           float graz=grOm*grOm*grOm;
           float wetSpec=specBase*(.55+graz*1.25)*(1.-gSnow*.85);
           vec3 Pw=vec3(vW.x,0.,vW.y), Vw=normalize(cameraPosition-Pw), Nw=normalize(vec3(gWN.x*.55,1.,gWN.z*.55));
-          float film=max(max(gWet*.85,gPud),gIce)*(1.-gSnow), sheen=(.07+film)*(1.-gSnow*.9), gl=mix(.34,mix(.135,.045,max(gPud,gIce)),film);
+          float film=max(max(gWet*.85,gPud),gIce)*(1.-gSnow), sheen=(.07+film)*(1.-gSnow*.9), gl=mix(.34,mix(.16,.065,max(gPud,gIce)),film);
           vec3 mir=vec3(0.);
           for(int i=0;i<uLN;i++){
             vec4 lp=uLP[i], lc=uLC[i]; vec3 dl=lp.xyz-Pw; float k=lp.w;
             if(lc.w<8.){ vec3 dn=normalize(dl); k*=smoothstep(.05,.6,-dot(dn.xz,vec2(sin(lc.w),cos(lc.w)))); } // a signal only shines the way it faces
             if(k>.001) mir+=lc.rgb*k*wspec(dl,Vw,Nw,gl);
           }
-          totalEmissiveRadiance+=mir*sheen*uNight*330.;
+          totalEmissiveRadiance+=mir*sheen*uNight*(330.+film*165.);
           for(int i=0;i<8;i++){
             vec4 cp=uCarP[i], cc=uCarC[i];
             if(cc.x+cc.y+cc.z<.01) continue;
