@@ -345,7 +345,19 @@ export function addDownpipe(g, x, z, nx, nz, y0, y1) {
   g.box(px + nx * .14, pz + nz * .14, .11, .26, y0 + .02, y0 + .12, Math.atan2(nx, nz), PIPE, L.plain);
 }
 
-// Ultra-lightweight rooftop silhouette plant for distant/tall skyline towers (stair hut + cooling unit + mast)
+// Zero-seam opaque contact-shadow apron under rooftop units (vT.x: 0 at unit edge -> 1 at outer fade, tagged L.snow + .14)
+function shadowPad(g, cx, cz, w, d, y, ry = 0, pad = .65) {
+  const c = Math.cos(ry), s = Math.sin(ry), hw = w * .5, hd = d * .5, ow = hw + pad, od = hd + pad;
+  const pt = (a, b) => [cx + a * c + b * s, cz - a * s + b * c];
+  const inner = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([a, b]) => pt(a, b));
+  const outer = [[-ow, -od], [ow, -od], [ow, od], [-ow, od]].map(([a, b]) => pt(a, b));
+  const yy = y + .048;
+  const iv = inner.map(([x, z]) => g.v(x, yy, z, 0, 1, 0, SNOW, 0, 0, L.snow + .14));
+  const ov = outer.map(([x, z]) => g.v(x, yy, z, 0, 1, 0, SNOW, 1, 0, L.snow + .14));
+  for (let k = 0; k < 4; k++) { const j = (k + 1) % 4; g.i.push(iv[k], iv[j], ov[j], iv[k], ov[j], ov[k]); }
+}
+
+// Ultra-lightweight rooftop silhouette plant for distant/tall skyline towers (stair hut + cooling unit + mast + contact shadow)
 export function addSkylinePlant(g, b, o, par, r, r2, pipFn) {
   if (!o || o.A < 80 || b.k === 6) return;
   const yR = b.h - par, ry = Math.atan2(-o.uz, o.ux), ux = o.ux, uz = o.uz;
@@ -355,6 +367,7 @@ export function addSkylinePlant(g, b, o, par, r, r2, pipFn) {
     const ph = b.k === 4 ? 3.8 : 2.6, pw = Math.min(8.5, W * .30), pd = Math.min(6.5, D * .30);
     const [px, pz] = toXZ(o.a0 + W * (.3 + r * .4), o.b0 + D * (.3 + r2 * .4));
     if (pipFn(px, pz, b.p)) {
+      shadowPad(g, px, pz, pw, pd, yR, ry, 1.15);
       g.box(px, pz, pw, pd, yR, yR + ph, ry, METAL_D, L.metal, SNOW, L.snow);
       g.box(px + ux * (pw * .51), pz + uz * (pw * .51), .22, pd * .42, yR + ph * .4, yR + ph * .82, ry, DARK, L.plain);
       if (r > .28) g.cyl(px, pz, .09, .03, yR + ph, yR + ph + 8.5, METAL_D, L.plain, 6);
@@ -362,7 +375,9 @@ export function addSkylinePlant(g, b, o, par, r, r2, pipFn) {
   }
   const [hx, hz] = toXZ(o.a0 + W * (.72 - r * .25), o.b0 + D * (.28 + r2 * .25));
   if (pipFn(hx, hz, b.p)) {
-    g.box(hx, hz, Math.min(4.2, W * .22), Math.min(3.0, D * .22), yR, yR + 1.8, ry, METAL, L.metal, SNOW, L.snow);
+    const hw = Math.min(4.2, W * .22), hd = Math.min(3.0, D * .22);
+    shadowPad(g, hx, hz, hw, hd, yR, ry, .85);
+    g.box(hx, hz, hw, hd, yR, yR + 1.8, ry, METAL, L.metal, SNOW, L.snow);
   }
 }
 
@@ -383,6 +398,7 @@ export function addRoofClutter(g, b, o, par, r, r2, hashFn, pipFn, plumes) {
     const pa = o.a0 + W * (.28 + r * .44), pc = o.b0 + D * (.28 + r2 * .44);
     const [px, pz] = toXZ(pa, pc);
     if (pipFn(px, pz, b.p)) {
+      shadowPad(g, px, pz, pw, pd, yR, ry, 1.25);
       g.box(px, pz, pw, pd, yR, yR + ph, ry, lin('#aeb4b8'), L.metal, SNOW, L.snow);
       // Louvered exhaust hood on side
       g.box(px + ux * (pw * .52), pz + uz * (pw * .52), .22, pd * .45, yR + ph * .4, yR + ph * .82, ry, DARK, L.plain);
@@ -397,6 +413,7 @@ export function addRoofClutter(g, b, o, par, r, r2, hashFn, pipFn, plumes) {
   if (b.k === 2 && H > 9 && H < 28 && o.A > 200 && r2 > .72) {
     const [wx, wz] = toXZ(o.a0 + W * .3, o.b0 + D * .3);
     if (pipFn(wx, wz, b.p)) {
+      shadowPad(g, wx, wz, 2.5, 2.5, yR, ry, .95);
       const ty = yR + 2.6;
       for (const sx of [-.9, .9]) for (const sz of [-.9, .9]) {
         const lx = wx + sx * ux - sz * uz, lz = wz + sx * uz + sz * ux;
@@ -409,7 +426,7 @@ export function addRoofClutter(g, b, o, par, r, r2, hashFn, pipFn, plumes) {
     }
   }
 
-  // HVAC units with sheet-metal ducts
+  // HVAC units with sheet-metal ducts + contact shadow aprons
   const nHvac = Math.min(7, Math.max(1, Math.floor(o.A / 160)));
   for (let q = 0; q < nHvac; q++) {
     const ha = o.a0 + W * (.16 + hashFn(b.x, b.z, q + 11) * .68);
@@ -417,6 +434,7 @@ export function addRoofClutter(g, b, o, par, r, r2, hashFn, pipFn, plumes) {
     const [x, z] = toXZ(ha, hc);
     if (!pipFn(x, z, b.p)) continue;
     const uw = 1.8 + hashFn(q, b.x, 3) * 1.4, ud = 1.4 + hashFn(b.z, q, 5) * 1.0, uh = .95 + hashFn(b.x, q, 7) * .65;
+    shadowPad(g, x, z, uw, ud, yR, ry, .72);
     g.box(x, z, uw, ud, yR, yR + uh, ry, METAL, L.metal, SNOW, L.snow);
     // Dark fan/louver ring on top
     g.cyl(x, z, Math.min(uw, ud) * .3, Math.min(uw, ud) * .3, yR + uh, yR + uh + .09, IRON, L.plain, 8);
@@ -440,9 +458,11 @@ export function addRoofClutter(g, b, o, par, r, r2, hashFn, pipFn, plumes) {
     if (!pipFn(vx, vz, b.p)) continue;
     const vh = 1.1 + hashFn(vx, vz, 71) * 1.4;
     if (v === 0 && b.k === 2) {
+      shadowPad(g, vx, vz, .85, .85, yR, ry, .5);
       g.box(vx, vz, .85, .85, yR, yR + vh + .5, ry, BRICK_C, L.brick, DARK, L.plain);
       if (plumes) plumes.push({ x: vx, y: yR + vh + .6, z: vz, k: 'chimney' });
     } else {
+      shadowPad(g, vx, vz, .5, .5, yR, ry, .4);
       g.cyl(vx, vz, .22, .18, yR, yR + vh, METAL_D, L.plain, 7);
       g.cyl(vx, vz, .32, .32, yR + vh, yR + vh + .1, DARK, L.plain, 7);
     }
@@ -670,32 +690,16 @@ const band = (g, u, v, col, l) => { const n = u.length, faces = []; for (let k =
 
 export function roofDeck(g, b, o, par, r, r2, hashFn, pipFn, near, rim = true) {
   const p = b.p, n = p.length / 2, y = b.h - par, R = seeded(hashFn, b);
-  // what kind of roof: deep snow, windswept gravel, seamed membrane, or old and patchy
-  const kind = Math.floor(hashFn(b.z, b.x, 137) * 4), tone = [1, .78, .66, .88][kind] * (.93 + R() * .1);
-  const snow = [SNOW[0] * tone, SNOW[1] * tone, SNOW[2] * tone * (kind === 3 ? .95 : 1.01)];
-  const bare = kind === 1 || kind === 3 ? GRAVEL : MEMBRANE, bareL = bare === GRAVEL ? L.slab : L.plain, scour = [.55, 1.25, 1, .9][kind];
-  // a swept roof is bare gravel with snow lying on it in patches, the others are snow with bare places
-  const swept = kind === 1 && o && o.A > 120 && R() < .7;
-  g.flat(p, y, swept ? GRAVEL : snow, swept ? L.slab : L.snow);
+  // Base deck tagged L.snow + .1 so the shader paints gravel/seamed membrane/stains in summer & wind-scoured snow in winter
+  const tone = .85 + R() * .2;
+  const snow = [SNOW[0] * tone, SNOW[1] * tone, SNOW[2] * tone];
+  g.flat(p, y, [tone, tone, Math.min(1, tone * 1.02)], L.snow + .1);
   if (!o || o.A < 40) return;
   const W = o.a1 - o.a0, D = o.b1 - o.b0, toXZ = (a, c) => [a * o.ux - c * o.uz, a * o.uz + c * o.ux];
   const inside = (x, z) => pipFn(x, z, p);
-  // a ragged patch stretched along the wind, pulled in where it would pass the roof edge
-  const blob = (cx, cz, rad, col, l, h, stretch = 1.5, sides = 7) => {
-    const ring = [];
-    for (let i = 0; i < sides; i++) {
-      const t = i / sides * 6.28319, q = rad * (.55 + R() * .8), al = Math.cos(t) * q * stretch, ac = Math.sin(t) * q;
-      let x = cx + WIND[0] * al - WIND[1] * ac, z = cz + WIND[1] * al + WIND[0] * ac;
-      for (let k = 0; k < 4 && !inside(x, z); k++) { x = (x + cx) / 2; z = (z + cz) / 2; }
-      ring.push([x, y + h, z]);
-    }
-    skin(g, [[cx, y + h, cz], ...ring], ring.map((_, i) => [0, 1 + i, 1 + (i + 1) % sides]), col, l);
-  };
-  const patch = (x, z, rad, stretch) => { if (swept) { blob(x, z, rad * 1.9, snow, L.snow, .035, stretch); return; } blob(x, z, rad * 1.35, THIN, L.snow, .03, stretch); blob(x, z, rad, bare, bareL, .06, stretch); };
-  // a random point well inside the roof
   const spot = (m = .12) => { for (let k = 0; k < 6; k++) { const q = toXZ(o.a0 + W * (m + R() * (1 - 2 * m)), o.b0 + D * (m + R() * (1 - 2 * m))); if (inside(q[0], q[1])) return q; } return null; };
 
-  // the parapet: its inside face, then drifts on the sheltered side and a scoured strip on the other, and lumpy snow on the cap
+  // Parapet inside face + zero-seam AO skirt along roof edge + winter leeward drifts & cap snow (melted in summer via +.3)
   const small = Math.min(W, D);
   for (let i = 0; i < (rim ? n : 0); i++) {
     const j = (i + 1) % n, ax = p[i * 2], az = p[i * 2 + 1], bx = p[j * 2], bz = p[j * 2 + 1], le = Math.hypot(bx - ax, bz - az);
@@ -703,67 +707,55 @@ export function roofDeck(g, b, o, par, r, r2, hashFn, pipFn, near, rim = true) {
     const tx = (bx - ax) / le, tz = (bz - az) / le, nx = tz, nz = -tx, at = (s, d, h) => [ax + tx * s - nx * d, y + h, az + tz * s - nz * d];
     const A = at(0, .2, 0), B = at(le, .2, 0);
     g.wall(B[0], B[2], A[0], A[2], y, b.h, CONC_IN, L.slab, 3, 3);
-    if (le < 3.5 || small < 5) continue;
-    const lee = nx * WIND[0] + nz * WIND[1], m = Math.min(8, Math.max(2, Math.round(le / 4.5))), step = (le - .4) / m;
-    const rows = [];
-    for (let k = 0; k <= m; k++) {
-      const s = .2 + step * k;
-      if (lee < .2) { const w = Math.min(small * .3, .6 + R() * R() * 2.8 * (.5 - lee * .6)), h = Math.min(par - .02, .16 + R() * .34); rows.push([at(s, .2, h), at(s, .2 + w * .45, h * .42 + .03), at(s, .2 + w, .012)]); }
-      else { const w = Math.min(small * .34, Math.max(0, R() * 5 - .8) * scour); rows.push([at(s, .2, .065), at(s, .2 + w, .065), at(s, .2 + w + (w ? .25 + R() * .7 : 0), .035)]); }
+    // Seamless parapet contact-shadow strip (fades from 0.22 against wall to 1.0 at 2.1 m inward)
+    if (small > 4) {
+      const AO = [at(0, .2, .032), at(le, .2, .032), at(le, 2.3, .032), at(0, 2.3, .032)];
+      const i0 = g.v(AO[0][0], AO[0][1], AO[0][2], 0, 1, 0, SNOW, 0, 0, L.snow + .14);
+      const i1 = g.v(AO[1][0], AO[1][1], AO[1][2], 0, 1, 0, SNOW, 0, 0, L.snow + .14);
+      const o1 = g.v(AO[2][0], AO[2][1], AO[2][2], 0, 1, 0, SNOW, 1, 0, L.snow + .14);
+      const o0 = g.v(AO[3][0], AO[3][1], AO[3][2], 0, 1, 0, SNOW, 1, 0, L.snow + .14);
+      g.i.push(i0, o0, o1, i0, o1, i1);
     }
-    const col3 = q => rows.map(v => v[q]);
-    band(g, col3(0), col3(1), lee < .2 ? DRIFT : bare, lee < .2 ? L.snow : bareL); band(g, col3(1), col3(2), lee < .2 ? snow : THIN, L.snow);
-    for (let s = R() * 1.2; s < le - .4;) {
-      const len = Math.min(le - s, .6 + R() * 2.6), h = .06 + R() * .12, c = (q, d, hh) => at(s + len * q, d, par + .22 + hh);
-      skin(g, [c(0, -.2, 0), c(1, -.2, 0), c(.12, 0, h), c(.88, 0, h * .7), c(0, .2, 0), c(1, .2, 0)], [[0, 1, 3], [0, 3, 2], [2, 3, 5], [2, 5, 4]], DRIFT, L.snow);
-      s += len + (R() < .6 ? 1 + R() * 3 : 0);
+    if (le < 4.5 || small < 6) continue;
+    const lee = nx * WIND[0] + nz * WIND[1];
+    if (lee < .2) {
+      const m = Math.min(5, Math.max(2, Math.round(le / 6.5))), step = (le - .4) / m;
+      const r0 = [], r1 = [], r2 = [];
+      for (let k = 0; k <= m; k++) {
+        const s = .2 + step * k, w = Math.min(small * .26, .8 + R() * R() * 2.6 * (.5 - lee * .55)), h = Math.min(Math.max(.18, par - .02), .18 + R() * .38);
+        r0.push(at(s, .2, h)); r1.push(at(s, .2 + w * .45, h * .42 + .03)); r2.push(at(s, .2 + w, .02));
+      }
+      band(g, r0, r1, DRIFT, L.snow + .3); band(g, r1, r2, snow, L.snow + .3);
+    }
+    for (let s = R() * 1.4; s < le - .5;) {
+      const len = Math.min(le - s, .9 + R() * 3.0), h = .06 + R() * .12, c = (q, d, hh) => at(s + len * q, d, par + .22 + hh);
+      skin(g, [c(0, -.2, 0), c(1, -.2, 0), c(.12, 0, h), c(.88, 0, h * .7), c(0, .2, 0), c(1, .2, 0)], [[0, 1, 3], [0, 3, 2], [2, 3, 5], [2, 5, 4]], DRIFT, L.snow + .3);
+      s += len + (R() < .55 ? 1.4 + R() * 3.5 : .4);
     }
   }
 
-  // open patches and, on membrane roofs, the welded seams showing through thin snow
-  const nPatch = Math.min(9, Math.round(o.A / 170 * (swept ? 1.6 : scour)));
-  for (let q = 0; q < nPatch; q++) { const s = spot(.16); if (s) patch(s[0], s[1], Math.min(small * .16, .8 + R() * R() * 3.6), 1.2 + R() * 1.4); }
-  if (kind === 2 || (kind === 1 && R() < .5)) {
-    const step = Math.max(3.6 + R() * 3, W / 16), long = D;
-    for (let a = o.a0 + step * (.4 + R() * .5); a < o.a1 - 1; a += step) for (let c = o.b0 + .4; c < o.b0 + long - 1; c += 4.4) {
-      if (R() < .3) continue;
-      const P = [[a, c], [a + .22, c], [a + .22, c + 4], [a, c + 4]].map(([u, v]) => toXZ(u, v));
-      if (!P.every(q => inside(q[0], q[1]))) continue;
-      skin(g, P.map(q => [q[0], y + .075, q[1]]), [[0, 1, 2], [0, 2, 3]], TAR, L.plain);
-    }
-  }
-  // long low drifts the wind has shaped, each with a soft crest that catches the sun on one side
-  const nRidge = Math.min(8, Math.round(o.A / 180 * (kind === 0 || swept ? 1.3 : .6)));
-  for (let q = 0; q < nRidge; q++) {
-    const s = spot(.14); if (!s) continue;
-    const len = Math.min(small * .22, 1 + R() * 2.8), wid = len * (.22 + R() * .2), h = .09 + R() * .2;
-    const at = (al, ac, hh) => [s[0] + WIND[0] * al - WIND[1] * ac, y + hh, s[1] + WIND[1] * al + WIND[0] * ac];
-    const head = at(-len * .55, 0, .012), tail = at(len * 1.2, (R() - .5) * wid, .012), lf = at(0, wid, .012), rt = at(0, -wid, .012), top = at(-len * .1, 0, h);
-    skin(g, [head, lf, tail, rt, top], [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]], snow, L.snow);
-  }
-
-  // the small plant: vents with melted rings, pipe clusters, turbine vents, skylights, a pipe run, a stair head
+  // The small plant: vents, pipe clusters, skylights, roof hatches, pipe runs, stair head — all with contact shadows!
   const ry = Math.atan2(-o.uz, o.ux);
-  // a tail of snow in the shelter of something standing at x,z
   const tail = (x, z, half, h) => {
     const at = (al, ac, hh) => [x + WIND[0] * al - WIND[1] * ac, y + hh, z + WIND[1] * al + WIND[0] * ac];
-    const L0 = at(half * .7, half, .015), R0 = at(half * .7, -half, .015), top = at(half * .9, 0, h), end = at(half * 2.6 + h * 2.5, 0, .015);
+    const L0 = at(half * .7, half, .02), R0 = at(half * .7, -half, .02), top = at(half * .9, 0, h), end = at(half * 2.5 + h * 2.4, 0, .02);
     if (!inside(end[0], end[2])) return;
-    skin(g, [L0, end, R0, top], [[0, 1, 3], [1, 2, 3]], DRIFT, L.snow);
+    skin(g, [L0, end, R0, top], [[0, 1, 3], [1, 2, 3]], DRIFT, L.snow + .3);
   };
-  const nSmall = Math.min(near ? 9 : 4, Math.floor(o.A / 150));
+  const nSmall = Math.min(near ? 10 : 5, Math.max(1, Math.floor(o.A / 140)));
   for (let q = 0; q < nSmall; q++) {
     const s = spot(.1); if (!s) continue;
     const [x, z] = s, pick = R();
-    if (pick < .34) { const rad = .14 + R() * .2, h = .35 + R() * .55; patch(x, z, rad * 2.6, 1.15); g.cyl(x, z, rad, rad, y, y + h, GALV, L.plain, 4); g.cyl(x, z, rad * 1.7, .04, y + h, y + h + .26, R() < .5 ? GALV : IRON, L.plain, 5); }
-    else if (pick < .52) { patch(x, z, .7, 1.2); for (let k = 0; k < 2; k++) g.cyl(x + (k - .5) * .42 * o.ux, z + (k - .5) * .42 * o.uz, .07, .07, y, y + .35 + R() * .5, IRON, L.plain, 3); }
-    else if (pick < .66) { const w = .9 + R() * 1.2; g.box(x, z, w + .22, w * .8 + .22, y, y + .26, ry, GALV, L.plain); g.box(x, z, w, w * .8, y + .26, y + .4, ry, GLASS, L.plain); tail(x, z, w * .5, .2); }
-    else if (pick < .84) { const w = .7 + R() * 1.1, h = .45 + R() * .7; patch(x, z, w * .8, 1.3); g.box(x, z, w, w * (.6 + R() * .5), y, y + h, ry + (R() < .3 ? 1.5708 : 0), R() < .5 ? GALV : METAL_D, L.metal, SNOW, L.snow); g.box(x, z, w * .5, .06, y + h * .25, y + h * .75, ry, LOUVER, L.plain); tail(x, z, w * .55, h * .5); }
-    else { const len = 2.5 + R() * 5, x1 = x + o.ux * len, z1 = z + o.uz * len; if (!inside(x1, z1)) continue; g.box((x + x1) / 2, (z + z1) / 2, len, .16, y + .26, y + .42, ry, R() < .5 ? PIPE : GALV, L.plain); for (let k = 0; k <= len; k += 1.6) g.box(x + o.ux * k, z + o.uz * k, .16, .5, y, y + .26, ry, IRON, L.plain); }
+    if (pick < .30) { const rad = .18 + R() * .22, h = .4 + R() * .6; shadowPad(g, x, z, rad * 2.2, rad * 2.2, y, ry, .45); g.cyl(x, z, rad, rad, y, y + h, GALV, L.plain, 5); g.cyl(x, z, rad * 1.65, .04, y + h, y + h + .28, R() < .5 ? GALV : IRON, L.plain, 5); }
+    else if (pick < .48) { shadowPad(g, x, z, .9, .5, y, ry, .4); for (let k = 0; k < 2; k++) g.cyl(x + (k - .5) * .42 * o.ux, z + (k - .5) * .42 * o.uz, .08, .08, y, y + .38 + R() * .52, IRON, L.plain, 4); }
+    else if (pick < .66) { const w = 1.1 + R() * 1.3; shadowPad(g, x, z, w + .24, w * .8 + .24, y, ry, .55); g.box(x, z, w + .24, w * .8 + .24, y, y + .28, ry, GALV, L.plain); g.box(x, z, w, w * .8, y + .28, y + .44, ry, GLASS, L.plain); tail(x, z, w * .52, .22); }
+    else if (pick < .85) { const w = .85 + R() * 1.2, d = w * (.65 + R() * .45), h = .5 + R() * .75, r0 = ry + (R() < .3 ? 1.5708 : 0); shadowPad(g, x, z, w, d, y, r0, .55); g.box(x, z, w, d, y, y + h, r0, R() < .5 ? GALV : METAL_D, L.metal, SNOW, L.snow); g.box(x, z, w * .5, .06, y + h * .25, y + h * .75, r0, LOUVER, L.plain); tail(x, z, w * .55, h * .48); }
+    else { const len = 2.8 + R() * 5.2, x1 = x + o.ux * len, z1 = z + o.uz * len; if (!inside(x1, z1)) continue; shadowPad(g, (x + x1) / 2, (z + z1) / 2, len, .4, y, ry, .38); g.box((x + x1) / 2, (z + z1) / 2, len, .18, y + .26, y + .44, ry, R() < .5 ? PIPE : GALV, L.plain); for (let k = 0; k <= len; k += 1.6) g.box(x + o.ux * k, z + o.uz * k, .16, .5, y, y + .26, ry, IRON, L.plain); }
   }
-  if (small > 9 && o.A > 180 && R() < .7) {
+  if (small > 8 && o.A > 160 && R() < .78) {
     const s = spot(.24); if (!s) return;
-    const [x, z] = s, w = 2.6 + R() * 1.4, d = 2.4 + R(), h = 2.2 + R() * .5, wall = R() < .5 ? CONC_IN : METAL_D;
+    const [x, z] = s, w = 2.6 + R() * 1.5, d = 2.4 + R(), h = 2.2 + R() * .55, wall = R() < .5 ? CONC_IN : METAL_D;
+    shadowPad(g, x, z, w, d, y, ry, 1.05);
     g.box(x, z, w, d, y, y + h, ry, wall, wall === METAL_D ? L.metal : L.slab, SNOW, L.snow);
     g.box(x, z, w + .24, d + .24, y + h, y + h + .14, ry, IRON, L.plain, SNOW, L.snow);
     g.box(x + o.ux * (w / 2 + .03), z + o.uz * (w / 2 + .03), .08, .95, y, y + 2.02, ry, IRON, L.plain);
