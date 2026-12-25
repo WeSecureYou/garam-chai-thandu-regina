@@ -125,6 +125,9 @@ function loadAvatar(id) {
 
 // Laptops put everybody's pictures on the graphics chip while the title screen is up: the first sight of
 // a new face used to stop the game for up to 80 ms. One picture per frame, so the title stays smooth too.
+import { motionPose } from './moves.js';
+import { carPose } from './carentry.js';
+
 export async function warmPeople(r) {
   if (LEAN || LITE) return; const seen = new Set(), rest = () => new Promise(ok => requestAnimationFrame(() => setTimeout(ok, 8)));
   for (const { id } of (await loadManifest()).avatars) {
@@ -455,7 +458,7 @@ function charEuler(x, y, z, order = 'YXZ') {
   return _qD.setFromEuler(_e.set(x, y, z, order));
 }
 
-function applyCharEuler(bone, root, x, y, z, order = 'YXZ') {
+export function applyCharEuler(bone, root, x, y, z, order = 'YXZ') {
   if (!bone || !bone.parent) return;
   applyCharRot(bone, root, _qE.setFromEuler(_e.set(x, y, z, order)));
 }
@@ -645,7 +648,7 @@ export class RealisticAvatar {
     this.headY = _vA.y + 0.08 * this.scale;
   }
 
-  update(dt, { speed = 0, state = "idle", talking = false, look, prop, prog = 0, rag, cabin } = {}, parentGroup) {
+  update(dt, { speed = 0, state = "idle", talking = false, look, prop, prog = 0, rag, cabin, motion, car } = {}, parentGroup) {
     dt = min(dt, 0.1);
     this.t += dt;
     this.accDt += dt;
@@ -676,7 +679,9 @@ export class RealisticAvatar {
     // Which clips this moment asks for
     const isSeated = SEATED.has(state), T = this.want; for (const k in T) delete T[k];
     const moving = speed > .12, sd = (this.t * .13 + this.fidT) | 0;
-    if (isSeated) T.sit = 1;
+    if (state === 'car') { if (car.sit > .001) T.sit = car.sit; if (car.sit < .999) { this.gaits(speed, stepDt); for (const k in T) if (k !== 'sit') T[k] *= 1 - car.sit; } }
+    else if (state === 'jump') this.gaits(speed, 0); // the stride is held in the air
+    else if (isSeated) T.sit = 1;
     else if (state === 'talk') T[sd % 3 === 1 ? 'talk2' : 'talk'] = 1;
     else if (state === 'cheer') T[['cheer', 'cheer2', 'clap', 'cheer'][(sd + this.meta.id.length) % 4]] = 1;
     else if (CLIP[state] && !moving) T[CLIP[state]] = 1;
@@ -688,7 +693,7 @@ export class RealisticAvatar {
         if (this.fid) { for (const k in T) T[k] *= .05; T[this.fid] = 1; }
       }
     } else T[this.stand] = 1; // the hand-made poses start from standing
-    this.blend(isSeated && (this.stateT < .1 || !this.posed) ? 1 : 1 - exp(-stepDt * (isSeated ? 30 : moving ? 9 : 6))); // whoever is put in a seat sits at once
+    this.blend(state === 'car' || isSeated && (this.stateT < .1 || !this.posed) ? 1 : 1 - exp(-stepDt * (isSeated ? 30 : moving ? 9 : 6))); // whoever is put in a seat sits at once
     if (isSeated && this.actions.sit) { const still = state !== 'sit'; this.actions.sit.timeScale = still ? 0 : 1; if (still) this.actions.sit.time = 0; } // hands stay on the wheel, no chatting gestures while driving
     // The mixer leaves a bone alone while its clip holds still, so last frame's hand-made turns are taken off first;
     // otherwise they pile up and arms and heads slowly wind round.
@@ -704,7 +709,7 @@ export class RealisticAvatar {
       this.turn += (clamp(d / max(stepDt, .004), -5, 5) - this.turn) * kk; this.push += (clamp((speed - this.v0) / max(stepDt, .004), -9, 9) - this.push) * kk * .7; this.v0 = speed;
       root.rotation.z = -clamp(this.turn * speed * .018, -.2, .2); root.rotation.x = clamp(this.push * .014, -.1, .12); const tw = clamp(this.turn * .06, -.24, .24);
       if (abs(tw) > .004) { applyCharEuler(this.bones.get('Bip01_Spine1'), root, 0, tw * .5, 0); applyCharEuler(this.bones.get('Bip01_Neck'), root, 0, tw, 0); }
-    } else this.lastYaw = null;
+    } else if (state !== 'jump') this.lastYaw = null;
 
     // Seated origin convention: group origin IS hip position (Bip01 at local y = 0)
     const bip = this.bones.get('Bip01');
@@ -712,6 +717,8 @@ export class RealisticAvatar {
     if (isSeated && bip) {
       root.position.y = -bip.position.y * root.scale.y - (state === 'drive' ? .03 : 0);
     }
+
+    if (state === 'car' && bip) root.position.y = -bip.position.y * root.scale.y * car.sit;
 
     // Procedural overlays for non-clip states (applied on top of mixer pose)
     const B = this.bones;
@@ -794,13 +801,6 @@ export class RealisticAvatar {
       applyCharEuler(B.get('Bip01_R_UpperArm'), root, -0.2 * fall, 0, -0.40 * fall);
       applyCharEuler(B.get('Bip01_L_Thigh'), root, -0.22 * fall, 0, 0.10 * fall);
       applyCharEuler(B.get('Bip01_R_Thigh'), root, -0.14 * fall, 0, -0.12 * fall);
-    } else if (state === 'jump') {
-      applyCharEuler(B.get('Bip01_L_UpperArm'), root, -1.2, 0, 0.25);
-      applyCharEuler(B.get('Bip01_R_UpperArm'), root, -1.2, 0, -0.25);
-      applyCharEuler(B.get('Bip01_L_Thigh'), root, -0.45, 0, 0);
-      applyCharEuler(B.get('Bip01_L_Calf'),  root, 0.65, 0, 0);
-      applyCharEuler(B.get('Bip01_R_Thigh'), root, -0.30, 0, 0);
-      applyCharEuler(B.get('Bip01_R_Calf'),  root, 0.50, 0, 0);
     } else if (state === 'garba') {
       const beat = t * 2.1;
       const u = beat - Math.floor(beat);
@@ -817,6 +817,8 @@ export class RealisticAvatar {
     }
 
     if (this.lodLevel < 2 && parentGroup) this.relax(stepDt, parentGroup, state === 'idle' && speed < .12 && !this.fid);
+    if (motion && parentGroup && this.lodLevel < 2) motionPose(this, stepDt, motion);
+    if (car) carPose(this, car);
     if ((state === 'eat' || state === 'drinkchai') && this.reach && this.lodLevel < 2) this.feed(this.reach);
     // Toggle chai cup prop
     this.holdFood(state === 'eat' || state === 'drinkchai' ? prop : null, prog);
