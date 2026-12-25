@@ -138,7 +138,7 @@ const SNOW = 'vec3(.78,.81,.87)';
 const TWIGS = `float twigCover(float a, vec2 uv, float res, float far) {
   float lod = max(0., log2(max(length(dFdx(uv)), length(dFdy(uv))) * res));
   vec3 p = fract(vec3(floor(uv * res / exp2(floor(lod))).xyx) * .1031); p += dot(p, p.yzx + 33.33);
-  float cut = mix(.30, .09 + .60 * fract((p.x + p.y) * p.z), clamp(lod - .9, 0., 1.) * far);
+  float cut = mix(mix(.50, .30, far), .09 + .60 * fract((p.x + p.y) * p.z), clamp(lod - .9, 0., 1.) * far);
   return step(cut, a * (1. + lod * .07));
 }
 `;
