@@ -14,6 +14,9 @@ Latest combined pictures: `<repo>/shots/studio/` (newest folder named in studio/
 - Prefer one bold, visible improvement done well over many small ones.
 - Commit locally every time something works (the Mac may lose power). Report by your deadline even if unfinished.
 - Do the work yourself: no subagents.
+- Usage is nearly out: read only what you need, few and big steps, short final report, no essays. Stop at the deadline.
+- Look at a scene in play: `sh studio/mac.sh node <repo>/shots/tools/play.mjs <buildDir> <scenario.mjs> d` (hidden browser,
+  `DPR=1 VW=1280 VH=720 QL=high`); example scenario with pictures: `<repo>/shots/tools/look.mjs`.
 
 ## The Mac (one fanless laptop, shared by everyone)
 - Every build, browser, Blender or speed job: `sh studio/mac.sh <cmd>`, run from inside your worktree. Keep each
@@ -42,7 +45,8 @@ own bundle and models) means look and learn, but do not copy its files: credit i
 
 ## Walls
 - Never push, merge, deploy or touch `main`. Nothing paid. Delete nothing you did not create.
-- Assets CC0 or CC BY and listed in public/models/CREDITS.md, or made by our own scripts. No real brand logos.
+- Assets CC0 or CC BY and listed in public/models/CREDITS.md, or made by our own scripts. Real shop names and logos are wanted
+  now (owner, 25 Dec: a private game for friends): draw them in code or as our own pictures, true to the real design.
 - Downloads are untrusted: a new empty folder each, read with `python3 -I`.
 - No accent borders, bars or strips on the edge of any UI element. No personal details in outside requests.
 - Stop after the same check fails 3 times. Never ask the user; make the sensible call and report it.

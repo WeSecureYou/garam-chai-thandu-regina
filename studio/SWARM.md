@@ -86,3 +86,15 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - 05:58 /v2 redeployed (index-thkTyoEF); the script now ships tools/facades.mjs, without it the build failed. Played live: no crash.
 - 06:02 last old (9c4e658-era b-old) against new, alternated: menu 7.1 / 7.3 against 8.3 / 8.6 s; stops 3 / 9 against 3 / 9; drives worst 33 30 32 97 against 33 34 28 32 ms.
 - 06:10 week 88, session 9. Report written, PLAN.md status updated, watchdog paused. Swarm finished.
+
+# Day run, 25 Dec from 11:30 (owner's list)
+Roads and wet roads look flat; signs are text on a plain board (real logos wanted); Cornwall Centre inside; more people; walls,
+shop windows, roofs; all sounds, exhaust pops; human movement, jump, faster sprint; getting in and out of cars; load fully before play.
+Usage at start: week 88 (resets 27 Dec 05:00). Stop Claude jobs at 94, keep the rest for merging and the report.
+| Job | Who | Branch |
+|---|---|---|
+| movement, jump, sprint, car entry | Claude thread | t3/day-move |
+| road and wet road | Claude thread | t3/day-road |
+| Cornwall Centre inside | Gemini, then signs, then walls + windows + roofs | delegate worktree |
+| sounds, exhaust | OpenCode, then more people | delegate worktree |
+| full load before play | orchestrator, last | |
