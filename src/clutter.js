@@ -280,7 +280,10 @@ export class Clutter {
   carAt(x, z, r) { const i = Math.floor(x / 8), j = Math.floor(z / 8); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const c of this.cars.get((i + a) + ',' + (j + b)) || []) if (Math.hypot(c.x - x, c.z - z) < r) return c; return null; }
   // is this point inside a parked car's outline (with a margin for the camera's near plane)
   inCar(x, z, pad) { const i = Math.floor(x / 8), j = Math.floor(z / 8); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const c of this.cars.get((i + a) + ',' + (j + b)) || []) { const dx = x - c.x, dz = z - c.z, s = Math.sin(c.ry), k = Math.cos(c.ry); if (Math.abs(dx * s + dz * k) < (c.id === 'pickup' ? 2.6 : 2.25) + pad && Math.abs(dx * k - dz * s) < .95 + pad) return c; } return null; }
+  // the pavement at the middle of the map is kept open: no parked car within 14 m of it, so nothing walls in whoever stands there
+  openSpot() { if (!this.open) { const q = this.G.roads.near(0, 0, e => e.c <= 3, 4), dx = q.e.p[2] - q.e.p[0], dz = q.e.p[3] - q.e.p[1], l = Math.hypot(dx, dz) || 1, o = q.e.w / 2 + 1.4; this.open = { x: q.x + dz / l * o, z: q.z - dx / l * o }; } return this.open; }
   putCar(items, x, z, ry) {
+    const O = this.openSpot(); if (Math.hypot(x - O.x, z - O.z) < 14) return;
     const h = hash(x, z, 61), id = h < .45 ? 'sedan' : h < .78 ? 'suv' : 'pickup', col = PAINT[Math.floor(hash(z, x, 29) * PAINT.length)], P = this.G.props, sn = Math.sin(ry), cs = Math.cos(ry);
     const c = { x, y: 0, z, ry, s: 1, col, id, posts: [] }; for (const o of [-1.35, 0, 1.35]) { const q = P?.post?.(x + sn * o, z + cs * o, .92); if (q) c.posts.push(q); }
     (items['car_' + id] ||= []).push(c); if (hash(x, z, 67) < .8) (items['snow_' + id] ||= []).push(c.top = { x, y: 0, z, ry, s: 1 });
