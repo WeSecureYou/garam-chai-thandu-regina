@@ -718,7 +718,7 @@ export class Showroom {
         G.fx.emit(car.x + sn * (car.spec.length * .48), .45, car.z + cs * (car.spec.length * .48), (Math.random() - .5) * 3.5, 1.4 + Math.random() * 2, (Math.random() - .5) * 3.5, .14, .8, .5, 1, 0);
       }
       L.eat(14, 12);
-      G.sfx('mission_pass');
+      G.moment('keys', car);
       G.hud.big(X('નવી ગાડીની ચાવી!', 'Keys in hand!'), `${G.hud.t(v, ' · ')} · 🌺🥥🍬`);
       G.hud.say(G.hud.lang() === 'en' ? 'Rajubhai' : 'રાજુભાઈ', X('અભિનંદન! ગાડીને હાર પહેરાવ્યો, શ્રીફળ વધેર્યું ને આ લો મીઠાઈનું બોક્સ!', 'Congratulations! Garland on the hood, coconut cracked, and a sweet box for you!'), 6);
       G.persist();

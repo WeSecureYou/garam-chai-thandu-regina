@@ -214,7 +214,7 @@ export class Tube {
     } catch (e) { console.warn('carplay', e?.message); }
   }
   list() { return [...TUBE, ...this.G.life.s.tube]; }
-  level() { const S = this.G.set; return Math.round(100 * (S.radio ?? .8) * S.vol * (this.low ? .15 : 1)); }
+  level() { if (this.G.audio.priority) return 0; const S = this.G.set; return Math.round(100 * (S.radio ?? .8) * S.vol * (this.low ? .15 : 1)); }
   hold(on) { if (on !== !!this.low) { this.low = on; this.vol(); } }
   // iPhones ignore the volume of a web player, but silence works there too
   vol() { const p = this.p, v = this.level(); if (p && p !== this.yt) { try { if (p.setVolume && p.getVolume() !== 100) p.setVolume(100); if (p.isMuted?.()) p.unMute(); } catch { /* not ready */ } return; } if (!p?.setVolume) return; // the sound engine sets the loudness of the other two
