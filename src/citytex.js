@@ -5,6 +5,7 @@ import { SZ, SNOW_GLSL } from './season.js';
 import * as THREE from 'three';
 import { LITE } from './power.js';
 import { SCAN_GLSL, scanUniforms } from './scans.js';
+import { pack } from './facadepack.js';
 
 const S = 512, C = S / 4;
 export const L = { siding: 0, brick: 1, shop: 2, apt: 3, glass: 4, metal: 5, stone: 6, snow: 7, shingle: 8, plain: 9, stucco: 10, bluglass: 11, curtain: 12, ribbon: 13, lime: 14, arch: 15,
@@ -321,17 +322,16 @@ const LAYERS = [
   }),
 ];
 
-export function facadeArrays(aniso) {
-  const n = LAYERS.length, OS = LITE ? 256 : aniso > 2 ? 1024 : 512, A = new Uint8Array(OS * OS * 4 * n), M = new Uint8Array(OS * OS * 4 * n);
+// ready: the same pictures unpacked from a file (facadeload.js); without them, or at another size, they are painted here
+export function facadeArrays(aniso, ready) {
+  const n = LAYERS.length, OS = LITE ? 256 : aniso > 2 ? 1024 : 512, has = ready?.S === OS && ready.n === n, A = has ? ready.A : new Uint8Array(OS * OS * 4 * n), M = has ? ready.M : new Uint8Array(OS * OS * 4 * n);
+  if (has) ready.A = ready.M = null;
   // Rasterize linework, glass masks and relief at the target resolution, one layer at a time.
   s = 7;
   const grab = c => c.getImageData(0, 0, OS, OS).data;
-  LAYERS.forEach((paint, k) => {
+  if (!has) LAYERS.forEach((paint, k) => {
     const [c, h, m] = paint(OS);
-    const cd = grab(c), hd = grab(h), md = grab(m), o = k * OS * OS * 4; for (const q of [c, h, m]) q.canvas.width = q.canvas.height = 1;
-    for (let y = 0; y < OS; y++) for (let x = 0; x < OS; x++) { const d = ((OS - 1 - y) * OS + x) * 4 + o, i = (y * OS + x) * 4; A[d] = cd[i]; A[d + 1] = cd[i + 1]; A[d + 2] = cd[i + 2]; A[d + 3] = md[i + 2];
-      const l = hd[(y * OS + (x + OS - 1) % OS) * 4], r = hd[(y * OS + (x + 1) % OS) * 4], u = hd[(((y + OS - 1) % OS) * OS + x) * 4], b = hd[(((y + 1) % OS) * OS + x) * 4];
-      M[d] = md[i]; M[d + 1] = md[i + 1]; M[d + 2] = Math.max(0, Math.min(255, 128 + (l - r) * .6)); M[d + 3] = Math.max(1, Math.min(255, 128 + (b - u) * .6)); }
+    pack(k, grab(c), grab(h), grab(m), OS, A, M); for (const q of [c, h, m]) q.canvas.width = q.canvas.height = 1;
   });
   const mk = (d, srgb) => { const t = new THREE.DataArrayTexture(d, OS, OS, n); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t; };
   return { color: mk(A, true), aux: mk(M, false) };
@@ -376,8 +376,8 @@ function adAtlas(aniso) {
   return t;
 }
 
-export function facadeMaterial(aniso, U) {
-  const { color, aux } = facadeArrays(aniso);
+export function facadeMaterial(aniso, U, ready) {
+  const { color, aux } = facadeArrays(aniso, ready);
   const ads = adAtlas(aniso);
   U.sunDir ||= { value: new THREE.Vector3(0, .3, -1) };
   U.uCloud ||= { value: .25 };
