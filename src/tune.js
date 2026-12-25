@@ -266,6 +266,7 @@ export class Tune {
       pops: [.45, 1.0, 2.2, 3.6][t.exh],
       sat: [0, .06, .14, .24][t.exh],
       stage: t.exh,
+      burble: c.kit?.burble,
       turbo: Math.max([0, .75, 1.35][t.tur], heavy ? .75 : bus ? .35 : 0),
       airbrake: heavy || bus ? 1 : 0,
       firm: c.id === 'police' ? 1 : 0,

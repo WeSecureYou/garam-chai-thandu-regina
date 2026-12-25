@@ -57,7 +57,7 @@ const SIGNED = {
     try { await sql`update users set name = ${n}, pass = ${p}, rec = ${sha(code)}, seen = now() where id = ${u.id}`; } catch (e) { if (e?.code === '23505') no('taken', 409); throw e; } return { code, ...await all({ ...u, name: n }) };
   },
   async logout(b, u) { await sql`delete from sessions where id = ${u.sid}`; return {}; },
-  async prefs(b, u) { await sql`update users set prefs = ${obj(b.prefs, 3e4)}::jsonb, seen = now() where id = ${u.id}`; return {}; },
+  async prefs(b, u) { await sql`update users set prefs = coalesce(prefs, '{}'::jsonb) || ${obj(b.prefs, 15e4)}::jsonb, seen = now() where id = ${u.id}`; return {}; },
   async load(b, u) { const [v] = await sql`select id, name, sum, data, rev, srv from saves where id = ${isId(b.id)} and uid = ${u.id}`; return v ? { save: v } : no('gone', 404); },
   // rev is the version this device started from; a newer one means the same game was played somewhere else since
   async save(b, u) {
