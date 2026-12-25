@@ -110,7 +110,7 @@ function buildAssets() {
       cy(.035, .035, 2.46, 0, 1.23, 0, galv, 6),
       cy(.046, .046, .04, 0, 2.46, 0, dark, 6),
       // Narrow mounting bracket stem between lower and upper blade (no face occlusion)
-      cy(.018, .018, .05, 0, 2.675, 0, dark, 6),
+      cy(.018, .018, .12, 0, 2.71, 0, dark, 6),
     ]),
     barricade: merge([
       bx(1.8, .22, .05, 0, .85, 0, '#c76424'),
@@ -982,7 +982,7 @@ export class Clutter {
               const px = nx0 - r * .72, pz = nz0 - r * .72;
               push('streetSign', px, pz, 0);
               blades.forEach((b, bi) => {
-                const by = blades.length === 1 ? 2.57 : bi === 0 ? 2.78 : 2.57;
+                const by = blades.length === 1 ? 2.57 : bi === 0 ? 2.85 : 2.57;
                 (items.streetBlade ||= []).push({ x: px, y: by, z: pz, ry: b.ry, len: b.len, label: b.label });
               });
             }
