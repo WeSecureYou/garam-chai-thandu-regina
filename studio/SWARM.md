@@ -74,3 +74,4 @@ night (lit windows, lamp pools, steam); aerial draw calls; car interior; blizzar
 - 04:42 Gemini loading: menu 9.5 -> 5.4 s, but pressing Play at once then costs 25-32 stops and 4.3 s lost (worst 1.6 s) against 11-16 stops and 0.5 s before. NOT merged, sent back once: keep the real savings, no stutter after Play (test: shots/tools/fresh.mjs).
 - 04:42 tick: week 87, session 87, on AC. Gemini on loading, round 2.
 - 04:47 Gemini loading round 2: menu only 0.2 s sooner and slightly more stutter after Play, by its own report. NOT merged, stopped (branch t3/faster-game-load kept). Real costs left: painting the wall pictures 1.1 s (could be made ahead and shipped as a file), rooms 0.9 s, cars 2 s.
+- 04:49 Gemini: street level of the big buildings, brick size, round cart wheel (45 min, until 05:35). For Claude after 05:10: the 11-16 small stops right after Play; the hard black rectangle under the parked truck in ride; trees along downtown kerbs.
