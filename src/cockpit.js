@@ -332,6 +332,7 @@ const SIT = { rickshaw: [-.1, -.1, .13], scooter: [.05, -.22, .27], bike: [.05, 
 const _size = new THREE.Vector3(), _eye = { x: 0, z: 0 };
 const _v = new THREE.Vector3(), _t = new THREE.Vector3(), _c = new THREE.Color();
 
+const _vp = new THREE.Vector4();
 export class Cockpit {
   constructor(G) {
     this.G = G; this._on = false; this._car = null; this._int = null; this._shell = null;
@@ -434,8 +435,8 @@ export class Cockpit {
   // A cabin taken from a real car file, set around the driver's eye. Same fields as the built one, so the rest of the class does not care.
   _real(car, K, d, [name, kind, grey, up = 0], t) {
     const G = this.G, eye = [d.x, d.y + .74 + up, d.z + .12], group = new THREE.Group(), own = [], st0 = { night: G.sky?.U?.night?.value || 0, rain: G.sky?.w?.rain || 0, snow: SZ.sno.value }; group.name = 'cockpit:' + car.id;
-    const useRT = !LEAN && G.set?.q !== 'low'; let mir; this._staticMirror = null;
-    if (useRT) { this._mirRT(); this._rt.texture.repeat.set(1, -1); this._rt.texture.offset.set(0, 1); mir = new THREE.MeshBasicMaterial({ map: this._rt.texture, toneMapped: false, side: THREE.DoubleSide }); }
+    const useRT = !LEAN; let mir; this._staticMirror = null;
+    if (useRT) { this._mirRT(); this._rt.texture.repeat.set(1, -1); this._rt.texture.offset.set(0, 1); mir = this._mirMat({ side: THREE.DoubleSide }); }
     else { const tex = this._mirrorStaticTex(st0); tex.flipY = false; mir = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: THREE.DoubleSide }); this._staticMirror = { tex, canvas: tex.image }; own.push(tex); }
     const screenMats = [], tx = {}, W0 = LEAN ? 420 : 768, scr = (k, w, h) => { const c = makeCanvas(W0, Math.max(64, Math.round(W0 * h / w))), x = tx[k] = canvasTex(c); x.flipY = false; const m = new THREE.MeshBasicMaterial({ map: x, side: THREE.DoubleSide }); Object.defineProperty(m, 'emissiveIntensity', { set: v => m.color.setScalar(v), get: () => m.color.r }); screenMats.push(m); own.push(x, m); return m; };
     const pm = car.v.real?.root.children.find(o => o.userData.k === 'paint')?.material, paint = new THREE.MeshStandardMaterial({ color: pm?.color || '#5a6068', metalness: .35, roughness: .34, envMapIntensity: 1.1, side: THREE.DoubleSide }); own.push(mir, paint);
@@ -826,7 +827,7 @@ export class Cockpit {
   }
   _mirrorStaticTex(st0) { const c = makeCanvas(LEAN ? 128 : 256, LEAN ? 48 : 96); paintMirrorStatic(c.getContext('2d'), c.width, c.height, st0); return canvasTex(c); }
   _build(car) {
-    if (this._rt && (LEAN || this.G.set?.q === 'low')) { this._rt.dispose(); this._rt = null; }
+    if (this._rt && LEAN) { this._rt.dispose(); this._rt = null; }
     if (car.id === 'f1') return this._f1(car);
     const real = cabinOf(car), K0 = real && CABS[car.v.real?.name];
     if (K0) { // the real one; for the moment it takes to load, just the open road
@@ -874,11 +875,11 @@ export class Cockpit {
     const screenMat = tex => { const m = new THREE.MeshStandardMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .5, roughness: .35, metalness: 0 }); screenMats.push(m); return m; };
     const plane = (w, h, mat, x, y, z, ry = Math.PI, rx = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0, 'YXZ'); group.add(m); return m; };
     const night0 = G.sky?.U?.night?.value || 0;
-    const useRT = !LEAN && G.set?.q !== 'low' && closed;
+    const useRT = !LEAN && closed;
     let mirrorMat;
     if (useRT) {
       this._mirRT();
-      mirrorMat = new THREE.MeshBasicMaterial({ map: this._rt.texture, toneMapped: false }); mirrorMat.userData.rt = 1;
+      mirrorMat = this._mirMat(); mirrorMat.userData.rt = 1;
     } else {
       const st0 = { night: night0, rain: G.sky?.w?.rain || 0, snow: SZ.sno.value };
       const tex = this._mirrorStaticTex(st0); mirrorMat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
@@ -1067,10 +1068,10 @@ export class Cockpit {
     const cuff = new THREE.MeshStandardMaterial({ color: '#f28a16', roughness: .62, metalness: .06 });
     const dark = new THREE.MeshStandardMaterial({ color: '#0c0e12', roughness: .6, metalness: .15 });
     own.push(carb, grip, metal, glove, cuff, dark);
-    const useRT = !LEAN && G.set?.q !== 'low'; let mir; this._staticMirror = null;
+    const useRT = !LEAN; let mir; this._staticMirror = null;
     if (useRT) {
       this._mirRT(); this._rt.texture.repeat.set(1, -1); this._rt.texture.offset.set(0, 1);
-      mir = new THREE.MeshBasicMaterial({ map: this._rt.texture, toneMapped: false, side: THREE.DoubleSide });
+      mir = this._mirMat({ side: THREE.DoubleSide });
     } else {
       const tex = this._mirrorStaticTex({ night: G.sky?.U?.night?.value || 0, rain: G.sky?.w?.rain || 0, snow: SZ.sno.value });
       tex.flipY = false; mir = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: THREE.DoubleSide });
@@ -1231,8 +1232,15 @@ export class Cockpit {
   _mirRT() {
     const m = this.G.occ?.capture, n = m?.samples || 0; if (this._rt && (this._rt.samples !== n || !!m !== !!this._rt.like)) { this._rt.dispose(); this._rt = null; }
     if (this._rt) return this._rt;
-    this._rt = new THREE.WebGLRenderTarget(480, 160, m ? { type: THREE.HalfFloatType, samples: n, stencilBuffer: true, resolveStencilBuffer: false } : { samples: 0 });
-    this._rt.like = !!m; if (!m) this._rt.texture.colorSpace = THREE.SRGBColorSpace; return this._rt;
+    if (m) this._rt = new THREE.WebGLRenderTarget(480, 160, { type: THREE.HalfFloatType, samples: n, stencilBuffer: true, resolveStencilBuffer: false });
+    else { const texture = new THREE.FramebufferTexture(480, 160); this._rt = { texture, samples: 0, dispose: () => texture.dispose() }; } // Low draws straight to the screen, so its mirror is copied off the screen
+    this._rt.like = !!m; return this._rt;
+  }
+  // A picture copied off the screen is already in screen colours.
+  _mirMat(o) {
+    const m = new THREE.MeshBasicMaterial({ map: this._rt.texture, toneMapped: false, ...o });
+    if (!this._rt.like) { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = pow(diffuseColor.rgb, vec3(2.2));'); }; m.customProgramCacheKey = () => 'mir-screen'; }
+    return m;
   }
   _rearView(car) {
     const G = this.G, it = this._int; if (!it || !this._rt || !G.r) return;
@@ -1245,8 +1253,8 @@ export class Cockpit {
       this._rear.lookAt(car.x - fx * (back + 10), e.y - .7, car.z - fz * (back + 10));
       it.group.visible = false; const pv = G.me?.group.visible; if (G.me?.group) G.me.group.visible = false;
       const sm = G.r.shadowMap.autoUpdate, su = G.r.shadowMap.needsUpdate, mu = G.scene.matrixWorldAutoUpdate; G.r.shadowMap.autoUpdate = G.r.shadowMap.needsUpdate = false; G.scene.matrixWorldAutoUpdate = false; this._rear.updateMatrixWorld();
-      G.r.setRenderTarget(this._rt); G.r.render(G.scene, this._rear); G.r.setRenderTarget(null); G.r.shadowMap.autoUpdate = sm; G.r.shadowMap.needsUpdate = su; G.scene.matrixWorldAutoUpdate = mu;
-      it.group.visible = true; if (G.me?.group) G.me.group.visible = pv;
+      if (this._rt.like) { G.r.setRenderTarget(this._rt); G.r.render(G.scene, this._rear); G.r.setRenderTarget(null); } else { const r = G.r, k = r.getPixelRatio(), v = r.getViewport(_vp); r.setViewport(0, 0, 480 / k, 160 / k); r.setScissor(0, 0, 480 / k, 160 / k); r.setScissorTest(true); r.render(G.scene, this._rear); r.copyFramebufferToTexture(this._rt.texture); r.setScissorTest(false); r.setViewport(v); } G.r.shadowMap.autoUpdate = sm; G.r.shadowMap.needsUpdate = su; G.scene.matrixWorldAutoUpdate = mu;
+      it.group.visible = true; if (lawn) lawn.visible = lv; if (G.me?.group) G.me.group.visible = pv;
     } catch { /* mirror falls back to whatever texture it already has */ }
   }
   camera(dt) {
