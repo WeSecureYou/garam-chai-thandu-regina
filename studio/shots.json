@@ -4,6 +4,9 @@
   "viewport": [1280, 720],
   "seed": 711,
   "shots": [
+    { "id": "roadlow", "at": { "x": -62.9, "z": -258.6, "yaw": 1.567, "cp": 0.04 }, "cam": { "from": [-63, 0.85, -258.6], "to": [-54, 0.1, -258.6] }, "hour": 14, "weather": "clear" },
+    { "id": "roadrain", "at": { "x": -62.9, "z": -258.6, "yaw": 1.567, "cp": 0.13 }, "hour": 14, "weather": "rain", "season": "summer" },
+    { "id": "roadnight", "road": [-700, 300, 0], "drive": "sedan", "hour": 23, "weather": "rain", "season": "summer" },
     { "id": "down",    "road": [0, 0, 0.12],       "hour": 14.0, "weather": "clear" },
     { "id": "house",   "road": [-1500, 900, 0.35], "hour": 15.2, "weather": "clear" },
     { "id": "shops",   "road": [-700, 300, 0.5],   "hour": 13.0, "weather": "clear" },
