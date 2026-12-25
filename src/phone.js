@@ -339,8 +339,8 @@ export class Phone {
             <canvas class="lt-map-cv"></canvas>
             <span class="lt-pill">${this.b(X('લોકો', 'Friends'))}</span>
           </button>
-          <button class="lt lt-wx" data-a="app:mapp" aria-label="Weather">
-            <span class="lt-wx-top">${weatherGlyph(G.sky.kind)}<b>${tempStr}</b></span>
+          <button class="lt lt-wx${isNight ? ' night' : ''}" data-a="app:mapp" aria-label="Weather">
+            <span class="lt-wx-top">${weatherGlyph(G.sky.kind, isNight)}<b>${tempStr}</b></span>
             <span class="lt-sub">${wxText}</span>
           </button>
           <button class="lt lt-cash${hasBank && L.bank ? ' has-bank' : ''}" data-a="app:bank" style="${hasBank && L.bank ? `--bc:${L.bank.c}` : ''}" aria-label="Bank">
@@ -828,7 +828,7 @@ export class Phone {
       <div class="bk-accts">${ids.map(id => {
         const B = L.bankBy(id), a = L.acct(id), main = id === s.bank;
         return `<button class="bk-acct" data-a="arg:${id}">
-          <i class="bk-dot" style="background:${B.c}">${esc(B.short.slice(0, 2))}</i>
+          <i class="bk-dot" style="background:${B.c}">${esc(B.short.slice(0, 3))}</i>
           <span class="tx"><b>${esc(B.name)}${main ? ` <em>${this.b(X('મુખ્ય', 'Main'))}</em>` : ''}</b><small>${this.b(X('ચેકિંગ', 'Chq'))} ${money(r2(a.chq))} · ${this.b(X('બચત', 'Sav'))} ${money(r2(a.sav))}</small></span>
           <span class="bk-acct-bal">${money(r2(a.chq + a.sav))}</span>
         </button>`;

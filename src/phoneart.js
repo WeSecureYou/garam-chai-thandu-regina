@@ -146,12 +146,14 @@ export function captureWallpaper(G) {
     cam.position.set(p.x - fwdX * 1.8 + sideX * 0.6, (p.y || 0) + 1.9, p.z - fwdZ * 1.8 + sideZ * 0.6);
     cam.lookAt(p.x + fwdX * 6, (p.y || 0) + 1.65, p.z + fwdZ * 6);
   } else if (G.player?.car) {
-    cam.position.set(p.x - fwdX * 5.6 + sideX * 2.1, (p.y || 0) + 2.35, p.z - fwdZ * 5.6 + sideZ * 2.1);
-    cam.lookAt(p.x + fwdX * 18, (p.y || 0) + 2.1, p.z + fwdZ * 18);
+    cam.position.set(p.x - fwdX * 6.4 + sideX * 2.4, (p.y || 0) + 2.8, p.z - fwdZ * 6.4 + sideZ * 2.4);
+    cam.lookAt(p.x + fwdX * 20, (p.y || 0) + 2.8, p.z + fwdZ * 20);
   } else {
-    // Portrait street vista: slight diagonal so buildings, lights, sky and street all frame the clock cleanly
-    cam.position.set(p.x - fwdX * 3.8 + sideX * 1.6, (p.y || 0) + 2.55, p.z - fwdZ * 3.8 + sideZ * 1.6);
-    cam.lookAt(p.x + fwdX * 24 - sideX * 2.2, (p.y || 0) + 4.4, p.z + fwdZ * 24 - sideZ * 2.2);
+    // Sweeping elevated portrait street vista aimed down the avenue (avoids flat building backs)
+    const ang = yaw + 0.42;
+    const vx = Math.sin(ang), vz = Math.cos(ang);
+    cam.position.set(p.x - vx * 5.2, (p.y || 0) + 4.1, p.z - vz * 5.2);
+    cam.lookAt(p.x + vx * 28, (p.y || 0) + 5.6, p.z + vz * 28);
   }
   cam.updateMatrixWorld(true);
 
@@ -271,17 +273,17 @@ async function renderOneVehicle(G, id, col) {
     shMesh.position.set(center.x, box.min.y + 0.02, center.z);
     scene.add(shMesh);
 
-    // Classic hero 3/4 front angle
+    // Classic hero 3/4 front angle — generous framing so tall wheels, rickshaws, and spoilers never clip
     const cam = new THREE.PerspectiveCamera(28, W / H, 0.1, 100);
-    const maxDim = Math.max(size.z * 0.88, size.x * 1.15, size.y * 1.45);
-    const dist = (maxDim / 2) / Math.tan(THREE.MathUtils.degToRad(14)) * 1.24;
-    const az = 0.64, el = 0.24;
+    const maxDim = Math.max(size.z * 0.96, size.x * 1.24, size.y * 1.68);
+    const dist = (maxDim / 2) / Math.tan(THREE.MathUtils.degToRad(14)) * 1.38;
+    const az = 0.62, el = 0.22;
     cam.position.set(
       center.x + Math.sin(az) * Math.cos(el) * dist,
-      center.y + Math.sin(el) * dist + size.y * 0.05,
+      center.y + Math.sin(el) * dist + size.y * 0.04,
       center.z + Math.cos(az) * Math.cos(el) * dist
     );
-    cam.lookAt(center.x, center.y - size.y * 0.04, center.z);
+    cam.lookAt(center.x, center.y - size.y * 0.06, center.z);
     cam.updateMatrixWorld(true);
 
     const r = G.r;
@@ -693,6 +695,7 @@ export const UI_IC = {
   chip: '<svg viewBox="0 0 42 30" class="card-chip" aria-hidden="true"><rect x="1" y="1" width="40" height="28" rx="6" fill="url(#cg)" stroke="rgba(255,255,255,.35)" stroke-width="1"/><path d="M13 1v28M29 1v28M1 11h12M29 11h12M1 19h12M29 19h12M13 15h16" stroke="rgba(80,55,0,.45)" stroke-width="1.2" fill="none"/><defs><linearGradient id="cg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f7e3a1"/><stop offset=".5" stop-color="#d4af37"/><stop offset="1" stop-color="#a88118"/></linearGradient></defs></svg>',
   nfc: '<svg viewBox="0 0 20 20" class="card-nfc" aria-hidden="true"><path d="M6 14.5a7 7 0 0 0 0-9M9.5 16.5a10 10 0 0 0 0-13M13 18a13 13 0 0 0 0-16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   sun: '<svg viewBox="0 0 24 24" class="wx-ic" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="#ffd257"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7" stroke="#ffd257" stroke-width="2" stroke-linecap="round"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" class="wx-ic" aria-hidden="true"><path d="M15.8 3.6a8.2 8.2 0 1 0 4.6 14.3A7 7 0 0 1 15.8 3.6z" fill="#ffd966"/><circle cx="18.2" cy="6.4" r="1.2" fill="#fff2bf"/><circle cx="20.2" cy="10.2" r=".9" fill="#fff2bf"/></svg>',
   snow: '<svg viewBox="0 0 24 24" class="wx-ic" aria-hidden="true"><path d="M6.5 15.5a4 4 0 0 1-.4-7.9A5.5 5.5 0 0 1 16.7 6a4 4 0 0 1 1 7.9" fill="#e6f3fa"/><circle cx="8" cy="19" r="1.5" fill="#b7e1f7"/><circle cx="13" cy="20.5" r="1.5" fill="#b7e1f7"/><circle cx="17" cy="18.5" r="1.5" fill="#b7e1f7"/></svg>',
   rain: '<svg viewBox="0 0 24 24" class="wx-ic" aria-hidden="true"><path d="M6.5 14.5a4 4 0 0 1-.4-7.9A5.5 5.5 0 0 1 16.7 5a4 4 0 0 1 1 7.9" fill="#d9e8f5"/><path d="M8.5 17.5l-1.4 3.5M13 17.5l-1.4 3.5M17.5 17.5l-1.4 3.5" stroke="#62b6ff" stroke-width="2" stroke-linecap="round"/></svg>',
   cloud: '<svg viewBox="0 0 24 24" class="wx-ic" aria-hidden="true"><path d="M7 18h10.5a4 4 0 0 0 .5-7.9A5.8 5.8 0 0 0 7 8.4 3.8 3.8 0 0 0 7 18z" fill="#e4eaf0"/></svg>',
@@ -706,4 +709,10 @@ export const UI_IC = {
   wallet: '<svg viewBox="0 0 16 16" class="ui-ic" aria-hidden="true"><rect x="1.8" y="3.2" width="12.4" height="9.6" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9.5 8h4.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
 };
 
-export const weatherGlyph = kind => UI_IC[kind === 'snow' || kind === 'blizzard' || kind === 'flurries' || kind === 'icefog' ? 'snow' : kind === 'rain' || kind === 'drizzle' ? 'rain' : kind === 'cloudy' ? 'cloud' : kind === 'windy' ? 'wind' : 'sun'];
+export const weatherGlyph = (kind, isNight = false) => UI_IC[
+  kind === 'snow' || kind === 'blizzard' || kind === 'flurries' || kind === 'icefog' ? 'snow'
+  : kind === 'rain' || kind === 'drizzle' ? 'rain'
+  : kind === 'cloudy' ? 'cloud'
+  : kind === 'windy' ? 'wind'
+  : isNight ? 'moon' : 'sun'
+];

@@ -140,6 +140,7 @@
   color: #fff;
   padding: 0;
 }
+#phone .bar::before, #phone .bar:before { content: none !important; display: none !important; }
 #phone .bar i {
   width: 112px; height: 4.5px;
   border-radius: 99px;
@@ -152,12 +153,14 @@
 #phone .shut { display: none; }
 
 /* Status/bar colour per app */
-#phone .ph:is(.in-home, .in-bank, .in-msgs, .in-garage, .in-call, .in-compute, .in-radio, .in-crew, .in-bills, .in-dials, .in-homes, .in-news, .in-learn) .stat { color: #fff; }
-#phone .ph:is(.in-home, .in-bank, .in-msgs, .in-garage, .in-call, .in-compute, .in-radio, .in-crew, .in-bills, .in-dials) .stat b { text-shadow: 0 1px 6px rgba(0,0,0,.42); }
-#phone .ph:not(.in-home, .in-bank, .in-msgs, .in-garage, .in-call, .in-compute, .in-radio, .in-crew, .in-bills, .in-dials, .in-homes, .in-news, .in-learn) .stat { color: #16181c; }
-#phone .ph:not(.in-home, .in-bank, .in-msgs, .in-garage, .in-call, .in-compute, .in-radio, .in-crew, .in-bills, .in-dials) .stat b { text-shadow: none; }
-#phone .ph.in-ride .stat { color: #16181c; }
-#phone .ph.in-ride .stat b { text-shadow: 0 1px 8px rgba(255,255,255,.95); }
+#phone .ph:is(.in-home, .in-bank, .in-msgs, .in-garage, .in-ride, .in-call, .in-compute, .in-radio, .in-crew, .in-bills, .in-dials, .in-homes, .in-news, .in-learn) .stat { color: #fff; }
+#phone .ph:is(.in-home, .in-bank, .in-msgs, .in-garage, .in-ride, .in-call, .in-compute, .in-radio, .in-crew, .in-bills, .in-dials) .stat b { text-shadow: 0 1px 6px rgba(0,0,0,.55); }
+#phone .ph:not(.in-home, .in-bank, .in-msgs, .in-garage, .in-ride, .in-call, .in-compute, .in-radio, .in-crew, .in-bills, .in-dials, .in-homes, .in-news, .in-learn) .stat { color: #16181c; }
+#phone .ph:not(.in-home, .in-bank, .in-msgs, .in-garage, .in-ride, .in-call, .in-compute, .in-radio, .in-crew, .in-bills, .in-dials) .stat b { text-shadow: none; }
+#phone .ph.in-ride .stat {
+  color: #fff;
+  background: linear-gradient(180deg, rgba(10, 12, 15, .78) 0%, rgba(10, 12, 15, .28) 72%, rgba(10, 12, 15, 0) 100%);
+}
 #phone .ph.in-find .stat { color: #16181c; }
 #phone .ph:is(.in-home, .in-garage, .in-call, .in-compute, .in-radio, .in-crew, .in-bills, .in-dials) .bar { color: #fff; }
 #phone .ph:not(.in-home, .in-garage, .in-call, .in-compute, .in-radio, .in-crew, .in-bills, .in-dials) .bar { color: #16181c; }
@@ -198,7 +201,7 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 44px 14px 18px;
+  padding: 44px 14px 108px;
   scrollbar-width: none;
   touch-action: pan-y;
 }
@@ -329,21 +332,26 @@
   position: relative;
   z-index: 2;
   align-self: flex-start;
-  margin: 9px;
-  padding: 4px 10px;
+  margin: 7px;
+  padding: 3px 8px;
   border-radius: 99px;
-  background: rgba(18, 22, 24, .88);
+  background: rgba(14, 18, 20, .92);
   color: #fff;
-  font: 700 11.5px/1.1 var(--f);
-  box-shadow: 0 2px 8px rgba(0,0,0,.28);
+  font: 700 10.5px/1.15 var(--f);
+  box-shadow: 0 2px 8px rgba(0,0,0,.34);
 }
 
-/* Weather tile: warm crisp amber-cream daytime or cozy teal-amber dusk */
+/* Weather tile: warm amber daytime, warm espresso-gold lantern at night */
 .lt-wx {
   background: linear-gradient(145deg, #f5b935 0%, #e07a24 100%);
   color: #1f1200;
   min-height: 74px;
   box-shadow: 0 8px 20px rgba(180, 95, 16, .28);
+}
+.lt-wx.night {
+  background: linear-gradient(145deg, #2d2621 0%, #171412 100%);
+  color: #fff3db;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .38);
 }
 .lt-wx-top {
   display: flex;
@@ -517,18 +525,20 @@
   background: #fedf01;
 }
 
-/* Sculpted floating dock (NO backdrop-filter!) */
+/* Sculpted floating dock (positioned cleanly over scrollable wallpaper bottom, NO backdrop-filter!) */
 #phone .dock {
-  position: relative;
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 30px;
   z-index: 3;
-  flex: none;
-  margin: 0 14px 30px;
+  margin: 0;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   padding: 9px 10px;
   border-radius: 99px;
-  background: rgba(24, 21, 19, .86);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, .42), 0 0 0 1px rgba(255, 245, 232, .14);
+  background: rgba(24, 21, 19, .92);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .44), 0 0 0 1px rgba(255, 245, 232, .16);
 }
 #phone .dock .ap i.med { width: 52px; height: 52px; }
 #phone .dock .ap span { display: none !important; }
@@ -693,7 +703,7 @@
   --bg: #ffffff;
   background: #fff;
   color: #16181c;
-  padding: 0 0 42px;
+  padding: 0 0 58px;
 }
 .wa-head {
   position: sticky;
@@ -977,9 +987,10 @@
   color: #fff;
   display: grid;
   place-items: center;
-  font: 800 14px/1 var(--f);
+  font: 800 11.5px/1 var(--f);
   font-style: normal;
   flex: none;
+  letter-spacing: -.03em;
 }
 .bk-acct .tx { flex: 1; min-width: 0; }
 .bk-acct b { display: block; font: 700 15.5px/1.2 var(--f); }
@@ -1083,11 +1094,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  background: rgba(14, 15, 17, .92);
+  background: rgba(14, 15, 17, .96);
   color: #fff;
   border-radius: 99px;
   padding: 9px 16px;
-  box-shadow: 0 8px 20px rgba(0,0,0,.28);
+  box-shadow: 0 8px 20px rgba(0,0,0,.32);
 }
 .ub-top-pill.dest { left: 56px; }
 .ub-top-pill b { font: 800 15.5px/1.1 var(--f); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1401,10 +1412,11 @@
 }
 .gr-badge.ok { background: #fff; color: #0a5c44; }
 .gr-stage {
-  height: 128px;
+  height: 144px;
   display: grid;
   place-items: center;
-  margin: 4px -6px 2px;
+  padding: 4px 0;
+  margin: 2px -2px 2px;
 }
 .gr-stage img {
   width: 100%;
@@ -1494,48 +1506,51 @@
   #phone .foot { inset: auto 5px 5px; }
 }
 
-@media (pointer: coarse) {
-  body.touch #phone { width: 100%; height: 100%; --rad: 0px; }
-  body.touch #phone .ph { border-radius: 0; padding: 0; box-shadow: none; background: #141416; }
-  body.touch #phone .scr { inset: var(--st) 0 0; border-radius: 0; }
-  body.touch #phone .stat { left: 0; right: 0; top: var(--st); border-radius: 0; padding: 4px 20px 0 22px; }
-  body.touch #phone .shut {
-    display: grid; place-items: center;
-    top: calc(var(--st) + 4px); left: 50%; margin-left: -26px;
-    width: 52px; height: 34px;
-    border-radius: 99px;
-    background: rgba(16, 16, 18, .82);
-    color: #fff; z-index: 8;
-  }
-  body.touch #phone .cam-dot { display: none; }
-  body.touch #phone .dock { margin-bottom: calc(36px + var(--sb) * .7); }
-  body.touch #phone .a-msgs.sub .wa-bk { margin-top: calc(38px + var(--st)); }
+body.touch #phone { width: 100%; height: 100%; --rad: 0px; }
+body.touch .over:has(#phone) { padding: 0 !important; place-items: stretch !important; }
+body.touch #phone .ph { border-radius: 0; padding: 0; box-shadow: none; background: #141416; }
+body.touch #phone .scr { inset: var(--st, 0px) 0 0; border-radius: 0; }
+body.touch #phone .stat { left: 0; right: 0; top: var(--st, 0px); border-radius: 0; padding: 4px 20px 0 22px; }
+body.touch #phone .shut {
+  display: grid; place-items: center;
+  top: calc(var(--st, 0px) + 4px); left: 50%; margin-left: -26px;
+  width: 52px; height: 34px;
+  border-radius: 99px;
+  background: rgba(16, 16, 18, .82);
+  color: #fff; z-index: 8;
 }
+body.touch #phone .cam-dot { display: none; }
+body.touch #phone .dock { bottom: calc(28px + var(--sb, 0px) * .7); }
+body.touch #phone .a-msgs.sub .wa-bk { margin-top: calc(38px + var(--st, 0px)); }
 
-@media (pointer: coarse) and (orientation: portrait) {
-  body.touch #phone .pg { padding: 46px 14px 20px; }
+@media (orientation: portrait) {
+  body.touch #phone .pg { padding: 46px 14px 112px; }
   body.touch #phone .ap i.med { width: min(60px, 15.5vw) !important; height: min(60px, 15.5vw) !important; border-radius: 50% !important; }
   body.touch #phone .ap { font-size: 12px; }
 }
 
-@media (pointer: coarse) and (orientation: landscape) {
+@media (orientation: landscape) {
   body.touch #phone .homescr { flex-direction: row; }
-  body.touch #phone .pg { padding: 42px 16px 40px calc(18px + var(--sl)); }
+  body.touch #phone .pg { padding: 42px 92px 34px calc(18px + var(--sl, 0px)); }
   body.touch #phone .bento { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   body.touch #phone .lt-map { grid-row: span 1; min-height: 92px; }
   body.touch #phone .lt-car { grid-column: span 2; }
-  body.touch #phone .grid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 12px 8px; }
+  body.touch #phone .grid { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 12px 8px; }
   body.touch #phone .dock {
+    position: absolute;
+    left: auto;
+    right: calc(12px + var(--sr, 0px));
+    top: 52px;
+    bottom: 24px;
     grid-template-columns: 1fr;
     align-content: center;
-    margin: 46px calc(12px + var(--sr)) 34px 4px;
     padding: 10px 8px;
     gap: 10px;
     border-radius: 99px;
   }
   body.touch #phone .dock .ap i.med { width: 44px !important; height: 44px !important; }
   body.touch #phone .a-msgs.sub .wa .top { padding-left: 52px; }
-  body.touch #phone .wa-head { padding-left: max(18px, calc(var(--sl) + 18px)); }
+  body.touch #phone .wa-head { padding-left: max(18px, calc(var(--sl, 0px) + 18px)); }
 }
 
 /* ---------- Reduced motion */
