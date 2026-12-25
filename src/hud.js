@@ -1,8 +1,8 @@
 import { fit } from './lines.js';
 import { WEATHER } from './sky.js';
 import { SEASONS, YEAR } from './season.js';
-import { UI, MISSIONS, TIPS } from './story.js';
-import { VEHICLES } from './vehicles.js';
+import { UI, MISSIONS } from './story.js';
+import { home, icon } from './menu.js';
 import { TIMES, periodAt } from './daylight.js';
 import { TOUCH_HTML } from './touch.js';
 import { openBigMap } from './bigmap.js';
@@ -78,10 +78,16 @@ export class Hud {
   card({ title, sub, body = '', close, cls = '', lock }) { const s = this.raw(`<div class="card ${cls}" role="dialog"><header><h3>${typeof title === 'string' ? esc(title) : this.t(title, '')}</h3>${lock ? '' : '<button class="x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'}</header>${sub ? `<div class="sub">${sub}</div>` : ''}${body}</div>`, close || (() => this.G.play())); s.locked = lock; const x = s.querySelector('.x'); if (x) x.onclick = () => this.close(); s.onclick = e => { if (e.target === s && !lock) this.close(); }; return s; }
   raw(html, onClose) { const s = this.open(html, onClose); s.className = 'over'; document.activeElement?.blur(); return s; }
   escape(code) { const s = this.sheet; if (!s) return; if (s._esc?.(code)) return; if (this.bk?.isConnected) this.bk.click(); else if (s.locked) return; else if (s.className === 'over') this.close(); }
-  open(html, onClose) { this.sheet?.remove(); this.sheet = $(`<div class="sheet">${html}</div>`); document.body.append(this.sheet); this.onClose = onClose; this.bk = null; this.G.unlock(); this.sheet.querySelector('button:not([disabled])')?.focus({ preventScroll: true }); return this.sheet; }
-  ownBtn() { return `<button data-a="dials">${this.m({ gu: 'કંટ્રોલ', en: 'Control' })}</button>`; }
-  title(first) { const G = this.G, u = UI, L = G.life, has = G.save.done.length || G.save.cash !== 60 || L.s.d > 0, slot = G.cloud.slot.srv?.name || G.cloud.slot.name; const s = this.open(`<div class="home"><div class="logo"><b>ગરમ ચા,</b><b class="ic">ઠંડું રેજાઈના</b></div><p class="tag">${this.t(u.subtitle)}</p><nav class="menu"><button class="go" data-a="go">${this.m(first && !has ? u.start : u.resume)}${has && slot ? `<em>${esc(slot)}</em>` : ''}</button><button class="mpb" data-a="mp">${this.m({ gu: 'મિત્રો સાથે રમો', en: 'Play with friends' })}</button><button data-a="saves">${this.m({ gu: 'સેવ કરેલી અને નવી ગેમ', en: 'Load or new game' })}</button><button data-a="acct">${G.cloud.named ? esc(G.cloud.me.name) : this.m({ gu: 'એકાઉન્ટ', en: 'Account' })}</button><button data-a="who">${this.m({ gu: 'પાત્ર પસંદ કરો', en: 'Choose character' })}</button><button data-a="phone">${this.m({ gu: 'ફોન', en: 'Phone' })}</button><button data-a="missions">${this.m(u.missions)}</button><button data-a="map">${this.m(u.map)}</button><button data-a="set">${this.m(u.settings)}</button><button data-a="keys">${this.m(u.controls)}</button>${G.own ? this.ownBtn() : ''}</nav></div>${has ? `<div class="stand"><span>${this.t(L.date, ' · ')}</span><b>$${Math.round(L.worth).toLocaleString('en-CA')}</b><span>${this.t(L.home.type, ' · ')}</span></div>` : ''}<div class="credit">${this.t(TIPS[Math.floor(Math.random() * TIPS.length)])}<br>Map © OpenStreetMap contributors · <a href="models/CREDITS.md" target="_blank" rel="noopener" style="color:inherit;pointer-events:auto">3D models: credits</a></div>`); s.classList.add('main'); if (first) s.classList.add('first'); this.bk = first ? null : s.querySelector('.go');
-    s.onclick = e => { const b = e.target.closest('button'), a = b?.dataset.a; if (!a) return; G.audio.unlock(); if (a === 'go') { if (!has && !G.playing && G.set.char === undefined) { G.set.char = 0; return G.lobby.open('solo'); } this.close(); G.play(); } else if (a === 'saves') G.cloud.list(); else if (a === 'acct') G.cloud.account(); else if (a === 'mp') G.lobby.open(); else if (a === 'who') G.lobby.open('solo'); else if (a === 'phone') { this.close(); G.play(); if (G.playing) G.phone.open(); } else if (a === 'dials') { this.close(); G.play(); if (!G.playing) return; G.phone.touch ? G.phone.open('dials') : G.dials.open(); } else if (a === 'missions') this.missions(() => this.title(first)); else if (a === 'map') this.full(() => this.title(first)); else if (a === 'set') this.settings(() => this.title(first)); else if (a === 'keys') this.keys(() => this.title(first)); }; }
+  open(html, onClose) { this.sheet?.remove(); this.sheet = $(`<div class="sheet">${html}</div>`); document.body.append(this.sheet); this.onClose = onClose; this.bk = null;
+    this.sheet.addEventListener('keydown', e => {
+      if (e.key !== 'Tab' || e.defaultPrevented) return;
+      e.stopPropagation();
+      const nodes = [...e.currentTarget.querySelectorAll('button:enabled,input:enabled,a[href],select:enabled,summary,[tabindex="0"]')].filter(q => q.getClientRects().length);
+      if (!nodes.length) return;
+      const i = nodes.indexOf(document.activeElement);
+      if (i < 0 || (e.shiftKey ? i === 0 : i === nodes.length - 1)) { e.preventDefault(); nodes[e.shiftKey ? nodes.length - 1 : 0].focus(); }
+    }); this.G.unlock(); this.sheet.querySelector('button:not([disabled])')?.focus({ preventScroll: true }); return this.sheet; }
+  title(first) { home(this, first); }
   m(o) { const l = this.lang(); return l === 'en' ? esc(o.en) : esc(o.gu) + (l === 'both' ? `<small>${esc(o.en)}</small>` : ''); }
   back(s, fn) { const b = $(`<button class="back">${esc(this.lang() === 'en' ? UI.back.en : UI.back.gu)}</button>`); b.onclick = () => { this.close(); fn(); }; s.append(b); this.bk = b; }
   missions(back) { const G = this.G, nx = G.missions.next(); const s = this.open(`<h2>${this.lang() === 'en' ? UI.missions.en : UI.missions.gu}</h2><div class="rows">${MISSIONS.map((m, i) => { const d = G.save.done.includes(m.id), on = d || m === nx; return `<button class="row" data-i="${i}" ${on ? '' : 'disabled'}><span>${on ? this.t(m, '') : esc(this.lang() === 'en' ? UI.locked.en : UI.locked.gu)}</span><span class="p">${d ? '✓ ' : ''}$${m.reward}</span></button>`; }).join('')}</div>`); s.onclick = e => { const b = e.target.closest('.row'); if (!b) return; G.audio.unlock(); this.close(); G.play(); G.missions.goTo(MISSIONS[b.dataset.i]); }; this.back(s, back); }
