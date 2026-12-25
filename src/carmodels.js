@@ -36,7 +36,7 @@ export const CABS = {
 const LAMPS = { f90: [.64, .7, 2.29, .32, .62, .88, -2.37, .28], m3c: [.62, .64, 2.22, .32, .55, .87, -2.3, .3], m4c: [.62, .67, 2.2, .3, .58, .89, -2.29, .3], x5m: [.66, .78, 2.36, .32, .62, 1.04, -2.37, .34], gt634: [.68, .68, 2.38, .32, .56, .88, -2.48, .34],
   m2c: [.651, .655, 2.04, .3, .616, .829, -2.065, .28], c7: [.683, .688, 2, .3, .606, .662, -2.2, .28], urus: [.718, .903, 2.34, .32, .643, 1.08, -2.4, .34], gtr: [.707, .737, 1.99, .3, .607, .913, -2.25, .26], r8: [.651, .569, 2.01, .3, .614, .745, -2.1, .28], ghost: [.731, .711, 2.58, .32, .71, .857, -2.65, .26] };
 const loader = leanLoad(new GLTFLoader()).setMeshoptDecoder(MeshoptDecoder), got = new Map(), v3 = new THREE.Vector3();
-const file = f => loader.loadAsync(DIR + f + '?v=13'); // raise when a model file changes
+const file = f => loader.loadAsync(DIR + f + '?v=14'); // raise when a model file changes
 
 // ---- shared materials
 const Paint = RICH ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial, paints = new Map();
@@ -75,7 +75,7 @@ function inside(name, body, mid) {
   put(new THREE.BoxGeometry(W * 2, .1, front - back), 0, seat - .22, (front + back) / 2, 0, '#1a1b1d'); // floor
   if (belt - .1 > seat) put(box(W * 1.94, belt - seat + .1, .36, .08), 0, (belt + seat) / 2 - .08, front + .02, -.12, '#24262a'); // dash
   put(box(.22, .2, .9), 0, seat - .06, ez + .2, 0, '#202226'); // console
-  const chair = (x, z, w, head) => { put(box(w, .16, .5, .06), x, seat - .02, z + .26, -.1, '#34373c'); put(box(w * .94, .62, .15, .06), x, seat + .3, z - .04, -.2, '#3a3d43'); if (head) put(box(w * .52, .19, .1, .05), x, seat + .7, z - .15, -.12, '#34373c'); };
+  const chair = (x, z, w, head) => { put(box(w, .16, .5, .06), x, seat - .02, z + .26, -.1, '#34373c'); put(box(w * .94, .62, .15, .06), x, seat + .3, z - .04, -.2, '#3a3d43'); if (head) put(box(w * .52, .19, .1, .05), x, Math.min(seat + .7, C.top[0] - .13), z - .15, -.12, '#34373c'); };
   for (const x of [-ex, ex]) chair(x, ez - .32, .5, 1);
   { const g = new THREE.TorusGeometry(.185, .016, mid ? 4 : 8, mid ? 12 : 26); g.rotateX(-.42); put(g, ex, ey - .3, ez + .42, 0, '#141517'); put(box(.12, .1, .05), ex, ey - .3, ez + .43, -.42, '#1c1e21'); }
   if (!van && !TWO.has(name) && ez - .32 - back > .75) { const z = Math.max(back + .32, ez - 1.18); put(box(W * 1.72, .16, .46, .06), 0, seat, z + .22, -.1, '#303338'); put(box(W * 1.66, .56, .14, .06), 0, seat + .3, z - .06, -.24, '#363a40'); if (/^(suv|g63|hatch|rs6|pickup|x5m)$/.test(name)) for (const x of [-ex, ex]) put(box(.26, .16, .1, .04), x, seat + .64, z - .16, -.1, '#303338'); if (z - .2 > back + .1) put(new THREE.BoxGeometry(W * 1.8, .05, z - .2 - back), 0, belt - .1, (z - .2 + back) / 2, 0, '#1b1d20'); }
