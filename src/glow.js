@@ -40,15 +40,15 @@ C.lights_fragment_maps = `
 ` + C.lights_fragment_maps;
 for (const k of ['lambert', 'phong', 'toon', 'standard', 'physical']) if (THREE.ShaderLib[k]) Object.assign(THREE.ShaderLib[k].uniforms, GLOW);
 
-const LAMP = [1, .84, .66], SHOP = [[1, .80, .56], [1, .88, .72], [.86, .94, 1]];
+const LAMP = [1, .67, .34], SHOP = [[1, .74, .46], [1, .83, .62], [.86, .94, 1]];
 export class Glow {
   constructor(G) { this.G = G; this.acc = new Float32Array(NX * NX * NY * 7); this.cx = this.cz = 1e9; this.job = null; this.extra = []; this.shops = G.M.signs.map(s => { const a = s[2] / 1000; return [s[0] / 10, s[1] / 10, a, s[3] / 10]; }); }
   // every light in reach: x, y, z, colour, strength, reach, the way it faces (nx, nz) or 0,0 for all round, and 1 if it only shines down
   gather(x, z) {
     const G = this.G, R = SIZE / 2 + 14, L = [], near = (a, b) => Math.abs(a - x) < R && Math.abs(b - z) < R;
-    for (const [a, b] of G.props.streetLights) if (near(a, b)) L.push([a, 6, b, LAMP, 30, 19, 0, 0, 1]);
+    for (const [a, b] of G.props.streetLights) if (near(a, b)) L.push([a, 6, b, LAMP, 74, 20, 0, 0, 1]);
     for (const q of G.neon.lamps) if (q.k && near(q.x, q.z)) L.push([q.gx ?? q.x, q.sy ?? q.y, q.gz ?? q.z, q.c, q.k, q.k > 40 ? 24 : 15, 0, 0, 0]);
-    for (const s of this.shops) if (near(s[0], s[1])) { const nx = Math.sin(s[2]), nz = Math.cos(s[2]), c = SHOP[Math.abs(Math.round(s[0] * 7 + s[1])) % 3]; L.push([s[0] + nx * .8, 1.9, s[1] + nz * .8, c, 6.5, 9, nx, nz, 0]); }
+    for (const s of this.shops) if (near(s[0], s[1])) { const nx = Math.sin(s[2]), nz = Math.cos(s[2]), c = SHOP[Math.abs(Math.round(s[0] * 7 + s[1])) % 3]; L.push([s[0] + nx * .8, 1.9, s[1] + nz * .8, c, 11, 10, nx, nz, 0]); }
     for (const q of G.neon.boards.lights) if (near(q[0], q[2])) L.push(q);
     for (const q of G.kit?.lights || this.extra) if (near(q[0], q[2])) L.push(q);
     return L;
