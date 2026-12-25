@@ -106,10 +106,20 @@ const SIGNED = {
   // the next one takes over when that browser goes quiet or someone reports it gone. The one running it also keeps the shared world up to date.
   async host(b, u) {
     const k = isId(b.id), me = isId(b.peer), dead = b.dead ? isId(b.dead) : '', w = b.world ? obj(b.world, 2e4) : null;
-    const [r] = await sql`update servers s set host = ${me}, host_at = now(), seen = now(), world = coalesce(${w}::jsonb, s.world) where s.id = ${k} and (s.host is null or s.host = ${me} or s.host = ${dead} or s.host_at < now() - interval '75 seconds') and exists (select 1 from members m where m.srv = s.id and m.uid = ${u.id}) returning s.host`; if (r) return { host: r.host };
+    const [r] = await sql`update servers s set host = ${me}, host_at = now(), seen = now(), world = coalesce(${w}::jsonb || jsonb_build_object('rule', s.world -> 'rule'), s.world) where s.id = ${k} and (s.host is null or s.host = ${me} or s.host = ${dead} or s.host_at < now() - interval '75 seconds') and exists (select 1 from members m where m.srv = s.id and m.uid = ${u.id}) returning s.host`; if (r) return { host: r.host };
     const [q] = await sql`select s.host from servers s join members m on m.srv = s.id and m.uid = ${u.id} where s.id = ${k}`; return q ? { host: q.host } : no('nosrv', 404);
   },
-  async unhost(b, u) { const w = b.world ? obj(b.world, 2e4) : null; await sql`update servers s set host = null, host_at = null, world = coalesce(${w}::jsonb, s.world) where s.id = ${isId(b.id)} and s.host = ${isId(b.peer)} and exists (select 1 from members m where m.srv = s.id and m.uid = ${u.id})`; return {}; },
+  // Every few seconds from everyone who is playing: who is here right now, and the weather, season and hour somebody last chose.
+  // Friends also tell each other directly, which is faster; this is what still works when that link does not.
+  async now(b, u) {
+    const k = isId(b.srv); if (b.bye) { await sql`update members set seen = now() - interval '1 minute' where srv = ${k} and uid = ${u.id}`; return {}; }
+    const t = Date.now(), o = b.wx || {}, W = {}; if (/^\w{1,16}$/.test(o.w || '')) W.w = { v: o.w, n: t }; if (/^\w{1,16}$/.test(o.s || '')) W.s = { v: o.s, n: t }; if (Number.isFinite(o.h) && o.h >= 0 && o.h < 24) W.h = { v: o.h, n: t };
+    const [m] = await sql`update members set seen = now() where srv = ${k} and uid = ${u.id} returning 1 as y`; if (!m) no('member', 403);
+    if (Object.keys(W).length) await sql`update servers set world = jsonb_set(coalesce(world, '{}'), '{rule}', case when jsonb_typeof(world -> 'rule') = 'object' then world -> 'rule' else '{}'::jsonb end || ${JSON.stringify(W)}::jsonb) where id = ${k}`;
+    const [[s], who, [g]] = await Promise.all([sql`select world -> 'rule' as rule from servers where id = ${k}`, sql`select nick, uid, (extract(epoch from seen) * 1000)::float8 as t, seen > now() - interval '16 seconds' as on from members where srv = ${k} and nick is not null order by seen desc limit 40`, sql`select count(*)::int as n from gives g join saves v on v.id = g.save where v.srv = ${k} and v.uid = ${u.id}`]);
+    return { t, rule: s?.rule || {}, box: g?.n || 0, who: who.map(q => ({ nick: q.nick, n: num(q.uid), t: q.t, on: q.on ? 1 : 0 })) };
+  },
+  async unhost(b, u) { const w = b.world ? obj(b.world, 2e4) : null; await sql`update servers s set host = null, host_at = null, world = coalesce(${w}::jsonb || jsonb_build_object('rule', s.world -> 'rule'), s.world) where s.id = ${isId(b.id)} and s.host = ${isId(b.peer)} and exists (select 1 from members m where m.srv = s.id and m.uid = ${u.id})`; return {}; },
   // the owner can change the password; everyone who is already a member stays one
   async lock(b, u) { const p = b.pass ? await lock(secret(b.pass)) : null; await sql`update servers set pass = ${p} where id = ${isId(b.id)} and owner = ${u.id}`; return {}; },
   async leave(b, u) { const k = isId(b.id); await sql`delete from servers where id = ${k} and owner = ${u.id}`; await sql`delete from saves where srv = ${k} and uid = ${u.id}`; await sql`delete from members where srv = ${k} and uid = ${u.id}`; return {}; },

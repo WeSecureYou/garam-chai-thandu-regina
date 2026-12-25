@@ -25,7 +25,7 @@ export class Cloud {
   constructor(G) {
     this.G = G; this.trouble = new Trouble(G); this.tok = LS.get('gctr-acct', null); this.me = LS.get('gctr-me', null); this.dev = LS.get('gctr-dev', null); if (!this.dev) LS.set('gctr-dev', this.dev = newId());
     this.saves = []; this.servers = []; this.slot = LS.get('gctr-slot', null) || { id: newId(), name: '', rev: 0 }; this.prefs = LS.get('gctr-prefs', {}); this.t = 0; this.sent = ''; this.off = 0; this.known = 0; this.last = LS.get('gctr-solo', null);
-    const bye = () => { if (!G.demo && G.playing) { this.stash(); this.push(true); } }; document.addEventListener('visibilitychange', () => document.hidden && bye()); addEventListener('pagehide', () => { bye(); G.multi?.unhost(true); });
+    const bye = () => { if (!G.demo && G.playing) { this.stash(); this.push(true); } }; document.addEventListener('visibilitychange', () => document.hidden && bye()); addEventListener('pagehide', () => { bye(); G.multi?.unhost(true); if (G.multi?.srv && this.tok) this.call('now', { srv: G.multi.srv.id, bye: 1 }, true); }); setInterval(() => this.now(), 3000);
   }
   get named() { return !!this.me?.name; }
   // ----- talking to the server
@@ -84,6 +84,11 @@ export class Cloud {
       if (g.bad) { this.trouble.take(g); continue; } if (g.heal) { this.trouble.healed(); P.hp = P.warm = s.hunger = s.energy = s.mood = 100; W.push(en ? 'full health' : 'પૂરી તબિયત'); } if (g.clear) { G.police.clear(); W.push(en ? 'police called off' : 'પોલીસ હટી ગઈ'); } if (g.bills) { s.bills = []; s.cut = {}; W.push(en ? 'bills paid' : 'બિલ ભરાઈ ગયાં'); } if (g.fix && (P.car || s.ail?.car)) { this.trouble.fixed(); if (P.car) { P.car.dmg = 0; P.car.dead = 0; P.car.v.setDamage(0); } W.push(en ? 'car repaired' : 'ગાડી રિપેર'); }
       if (g.free) this.trouble.freed(); if (g.free && s.jail) { G.lifeui.free(X('તું આઝાદ છે!', 'You are free!')); W.push(en ? 'out of jail' : 'જેલમાંથી આઝાદી'); } if (Array.isArray(g.tp) && num(g.age) < 120 && !s.jail && !G.dying) { G.multi.getOff(); G.dials.tp(G.edge.clamp({ x: num(g.tp[0]), z: num(g.tp[1]) })); }
     } s.got = s.got.slice(-300); this.stash(); G.hud.money(); this.t = 1e3; if (W.length) G.hud.note(X(`તને મળ્યું: ${W.join(', ')}`, `You received: ${W.join(', ')}`), 'ok');
+  }
+  // who is on this server right now, and what somebody chose for its weather, season or hour (wx: what this player just chose)
+  async now(wx) {
+    const G = this.G, M = G.multi, S = M?.srv; if (!S || !this.tok || G.demo && !wx || this.nowB && !wx) return; this.nowB = 1; const r = await this.call('now', { srv: S.id, wx }); this.nowB = 0; if (r.error || M.srv !== S || !Array.isArray(r.who)) return;
+    const sig = L => (L || []).map(q => `${q.n}${q.nick}${q.on ? 1 : 0}`).sort().join(), was = sig(this.who); this.who = r.who; M.rule(r.rule, num(r.t), !!wx); if (r.box) this.box(); if (sig(r.who) !== was) M.refresh();
   }
   // is anything waiting? asked when another player says so, and when play starts
   async box() { const S = this.slot; if (!this.tok || !S.rev || this.boxT && performance.now() - this.boxT < 900) return; this.boxT = performance.now(); const r = await this.call('box', { id: S.id, got: (this.G.life.s.got || []).slice(-300) }); if (!r.error && this.slot.id === S.id) this.take_(r); }
