@@ -102,7 +102,7 @@ export class CarEntry {
 
   // person: the createCharacter object; its group is already a child of car.v.group, and stays one meanwhile
   start(car, person, out, from, fromYaw) {
-    const old = this.list.find(a => a.person === person); this.stop(person);
+    const old = this.list.find(a => a.person === person), was = { x: person.group.position.x, z: person.group.position.z, yaw: person.group.rotation.y }; this.stop(person);
     const spec = car.spec || car.v.spec, S = shape(spec, car.id || car.v.spec.id, car.v.real?.name || car.id || car.v.spec.id), g = person.group, d = spec.driver, group = car.v.group;
     const a = { car, person, group, g, S, d, out, p: out ? 1 : 0, walk: 0, walkT: 0, t: 0, quick: false, door: 0, cut: null, gen: null, pivot: null, pose: { sit: 0, duck: 0, wheel: 0, look: 0, speed: 0, hw: [0, 0], fw: [0, 0], hand: [new THREE.Vector3(), new THREE.Vector3()], foot: [new THREE.Vector3(), new THREE.Vector3()] } };
     a.stand = { x: S.side * (S.hw + (S.door ? .46 : .36)), z: S.two ? d.z : S.z0 - .02, yaw: S.two ? 0 : -S.side * .75 };
@@ -113,7 +113,7 @@ export class CarEntry {
     } else {
       a.walkT = .45;
       if (old && !old.out) { // changed their mind half way: back out from where they are
-        a.p = old.walk < 1 ? 0 : old.p; if (old.walk < 1) a.stand = { x: g.position.x, z: g.position.z, yaw: g.rotation.y };
+        a.p = old.walk < 1 ? 0 : old.p; if (old.walk < 1) a.stand = was;
       }
     }
     if (S.door) a.gen = cutAll(group, g, S);
