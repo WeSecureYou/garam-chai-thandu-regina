@@ -22,7 +22,7 @@ const loader = leanLoad(new GLTFLoader()).setMeshoptDecoder(MeshoptDecoder), got
 export function cabin(name) {
   let e = got.get(name); if (e) return e;
   e = { t: null, bad: 0 }; got.set(name, e);
-  e.p = loader.loadAsync(`models/cabins/${name}${LEAN ? '_m' : ''}.glb?v=6`).then(({ scene }) => { scene.updateMatrixWorld(true); leanModel(scene); return e.t = scene; }, () => { e.bad = 1; got.delete(name); return null; });
+  e.p = loader.loadAsync(`models/cabins/${name}${LEAN ? '_m' : ''}.glb?v=7`).then(({ scene }) => { scene.updateMatrixWorld(true); leanModel(scene); return e.t = scene; }, () => { e.bad = 1; got.delete(name); return null; });
   return e;
 }
 
