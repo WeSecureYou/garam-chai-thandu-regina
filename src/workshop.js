@@ -150,7 +150,7 @@ export class Workshop {
     const s = Math.sin(c.yaw), q = Math.cos(c.yaw), lx = C.f * side * half * .8, lz = f, y0 = this.set.grp.position.y, ty = y0 + (c.spec.height || 1.5) * .43 * (1 - C.f) + .36 * C.f, a = c.yaw + C.a, tx = c.x + q * lx + s * lz, tz = c.z - s * lx + q * lz;
     cam.position.set(tx + Math.sin(a) * Math.cos(C.p) * R, Math.max(y0 + .16, ty + Math.sin(C.p) * R), tz + Math.cos(a) * Math.cos(C.p) * R); cam.up.set(0, 1, 0); cam.lookAt(tx, ty, tz); cam.fov = fov; cam.aspect = W / H;
     cam.setViewOffset(W, H, W / 2 - (box.left + box.width / 2), H / 2 - (box.top + box.height / 2), W, H); cam.updateMatrixWorld();
-    G.r.info.reset(); G.shDirty = true; matrices(G.scene, G.city.group); G.scene.matrixWorldAutoUpdate = false; G.r.shadowMap.needsUpdate = true; G.U.sunDir.value.copy(V.copy(G.sky.sun.position).sub(G.sky.sun.target.position).normalize());
+    G.r.info.reset(); G.shDirty = true; G.sky.cascade.rest(); matrices(G.scene, G.city.group); G.scene.matrixWorldAutoUpdate = false; G.r.shadowMap.needsUpdate = G.sky.sun.shadow.needsUpdate = true; G.U.sunDir.value.copy(V.copy(G.sky.sun.position).sub(G.sky.sun.target.position).normalize());
     if (G.comp) {
       const o = G.occ, u = G.grade.uniforms; G.cinematic.enabled = G.blur.enabled = false; G.bloom.enabled = this.dim; G.bloom.strength = .09; G.bloom.threshold = 1; o.direct = !this.dim; o.needsSwap = !o.direct; o.night = 0; o.setSun(G.sky.sunDir, 0, null, 0); u.uDof.value = 0; u.uN.value = 0; u.uT.value = 0; u.uNear.value = cam.near; u.uFar.value = cam.far; u.uPx.value.set(1 / Math.max(1, G.r.inner * cam.aspect), 1 / Math.max(1, G.r.inner));
       G.r.toneMappingExposure = 1; G.comp.render(dt);

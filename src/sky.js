@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { daylight, smooth as ss } from './daylight.js';
 import { createAtmosphere } from './atmosphere.js';
+import { Cascade } from './cascade.js';
 
 const mix = THREE.MathUtils.lerp;
 const sat = x => Math.max(0, Math.min(1, x));
@@ -178,6 +179,7 @@ export class Sky {
     this.sun.shadow.normalBias = .038;
     this.sun.shadow.radius = 1.55;
     scene.add(this.sun, this.sun.target);
+    this.cascade = new Cascade(scene); this.cascade.size(q.sunNear, q.sunNearMap);
 
     this.hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, .5);
     scene.add(this.hemi);
@@ -451,6 +453,7 @@ export class Sky {
   }
 
   update(dt, focus, cam, freeze = false) {
+    this.cam = cam;
     if (!freeze) this.time = (this.time + dt / 60) % 24;
     const led = this.led && performance.now() - this.led < 15000; // a friend's game decides the weather for the room
     this.next -= dt;
@@ -567,6 +570,7 @@ export class Sky {
     const fz = Math.round(focus.z / px) * px;
     this.sun.target.position.set(fx, 0, fz);
     this.sun.position.set(fx + dir.x * 240, dir.y * 240, fz + dir.z * 240);
+    this.cascade.follow(focus, this.cam, dir, lunar);
 
     // Cool skylight on the shaded side; deeper contrast under cars/awnings on cloudy & storm days.
     this.hemi.color.set('#6886bc').lerp(C('#bcd0ea'), day).lerp(C('#849ed2'), twilight)

@@ -11,6 +11,11 @@
     { "id": "prairie", "at": { "x": -2450, "z": -1400, "yaw": -2.2, "cp": 0.04 }, "hour": 14.2, "weather": "clear" },
     { "id": "golden",  "road": [300, -1200, 0.15], "hour": 16.5, "weather": "clear" },
     { "id": "night",   "road": [0, 0, 0.12],       "hour": 20.5, "weather": "clear" },
-    { "id": "snow",    "road": [0, 0, 0.2],        "hour": 12.5, "weather": "snow" }
+    { "id": "snow",    "road": [0, 0, 0.2],        "hour": 12.5, "weather": "snow" },
+    { "id": "doorstep",  "road": [-700, 300, 0],   "face": { "dist": 2.4, "eye": 1.6 }, "hour": 13.0, "weather": "clear" },
+    { "id": "shopfront", "road": [150, 40, 0],     "face": { "dist": 7, "eye": 1.7 },   "hour": 13.0, "weather": "clear" },
+    { "id": "aerial",    "at": { "x": 150, "z": -100, "yaw": 0, "cp": 0 }, "cam": { "from": [-90, 170, 160], "to": [160, 20, -130] }, "hour": 14.0, "weather": "clear" },
+    { "id": "bluehour",  "road": [0, 0, 0.12],     "hour": 17.4, "weather": "clear" },
+    { "id": "drive",     "road": [-700, 300, 0],   "drive": "sedan", "hour": 14.0, "weather": "clear" }
   ]
 }

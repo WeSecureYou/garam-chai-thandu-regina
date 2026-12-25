@@ -2,9 +2,9 @@
 import { LEAN, CAP } from './lean.js';
 
 const DESK = {
-  low: { px: 1.5, shadow: 1024, range: 42, flakes: 1600, view: 480, traffic: 13, parked: 5, peds: 9, near: 85, props: .55, bloom: false, dancers: 6, samples: 0, ssr: 0, rays: 0, ssrSteps: 0, raySteps: 0 },
-  med: { px: 1.3, shadow: 2048, range: 64, flakes: 3600, view: 750, traffic: 25, parked: 8, peds: 21, near: 95, props: .85, bloom: true, dancers: 10, samples: 2, ssr: .72, rays: .78, ssrSteps: 16, raySteps: 10 },
-  high: { px: 1.5, shadow: 2560, range: 88, flakes: 7500, view: 1050, traffic: 34, parked: 10, peds: 34, near: 110, props: 1, bloom: true, dancers: 16, samples: 2, ssr: 1, rays: 1, ssrSteps: 22, raySteps: 14 } };
+  low: { px: 1.5, shadow: 1024, range: 42, sunNear: 0, sunNearMap: 0, flakes: 1600, view: 480, traffic: 13, parked: 5, peds: 9, near: 85, props: .55, bloom: false, dancers: 6, samples: 0, ssr: 0, rays: 0, ssrSteps: 0, raySteps: 0 },
+  med: { px: 1.3, shadow: 2048, range: 64, sunNear: 16, sunNearMap: 2048, flakes: 3600, view: 750, traffic: 25, parked: 8, peds: 21, near: 95, props: .85, bloom: true, dancers: 10, samples: 2, ssr: .72, rays: .78, ssrSteps: 16, raySteps: 10 },
+  high: { px: 1.5, shadow: 2560, range: 88, sunNear: 18, sunNearMap: 2048, flakes: 7500, view: 1050, traffic: 34, parked: 10, peds: 34, near: 110, props: 1, bloom: true, dancers: 16, samples: 2, ssr: 1, rays: 1, ssrSteps: 22, raySteps: 14 } };
 // A phone browser closes a page that takes too much memory, so phones never get the film effects or the big textures.
 // Their Mid and High are sharper, with a longer view and busier streets.
 const HAND = { low: { ...DESK.low, px: 1.5 }, med: { ...DESK.low, px: 1.75, shadow: 1536, range: 48, view: 540, traffic: 15, peds: 11, props: .7 }, high: { ...DESK.low, px: 2, shadow: 2048, range: 54, view: 600, flakes: 2400, traffic: 17, parked: 6, peds: 13, props: .8, dancers: 8 } };

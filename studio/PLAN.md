@@ -129,6 +129,13 @@ zoom from the sky to the street. A robot player drives around hunting for clippi
 
 Spread the block's kit across the map, stream it by distance, then one performance pass and a real-phone test.
 
+## Status, 25 Dec 2026
+
+- Step 0: measured except on a real phone. Frame rate swings about 10 fps between runs on the Air.
+- Phase 1: item 1 (tight shadow layer) done. Items 2-5 (contact shadows, sky light, temporal AA, grade) open.
+- Open check failures, neither from the shadow layer: `night` dark pixels 1.1-1.3% (limit 1%),
+  `aerial` draw calls 930-1000 (limit 900).
+
 ## Gates
 
 1. **After phases 1–3 on the block.** Owner compares our block with the reference and decides: continue,

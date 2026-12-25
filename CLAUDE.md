@@ -44,6 +44,7 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 ## Lessons
 - Old helper scripts go stale: always look at the first capture; a menu screen once passed every check.
 - Small loose meshes (snow clods) read as floating pyramids. Break up a surface in its own vertices.
-- UVs tied to a jittered edge shear into zig-zags. Key them to the vertex index or world position.
 - Before blaming an asset for a colour, check the post stack: lens fringe turned bare twigs purple.
-- Slopes need their own texture mapping; wall projection on a snowbank smears into stripes.
+- A new quality setting can collide with an old key (`near`): read the running values back.
+- Judge a lighting change from one frozen scene shot both ways (`AB=1`), after loading has stopped.
+- Run builds, captures and speed tests through `sh studio/mac.sh`: one at a time, all threads.
