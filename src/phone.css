@@ -175,24 +175,6 @@
   background: #231e1a;
   color: #fff;
 }
-#phone .wall {
-  position: absolute;
-  inset: 0;
-  background-color: #2f2822;
-  background-size: cover;
-  background-position: center;
-  z-index: 0;
-}
-#phone .wall-scrim {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: linear-gradient(180deg, rgba(16, 14, 12, .46) 0%, rgba(18, 16, 14, .18) 28%, rgba(18, 14, 12, .52) 56%, rgba(16, 13, 12, .84) 100%);
-  pointer-events: none;
-}
-#phone .wall-scrim.night {
-  background: linear-gradient(180deg, rgba(8, 10, 14, .52) 0%, rgba(10, 10, 14, .16) 28%, rgba(10, 10, 12, .56) 56%, rgba(8, 9, 12, .88) 100%);
-}
 #phone .pg {
   position: relative;
   z-index: 2;
@@ -1363,78 +1345,46 @@
 .dd-gig strong { font: 800 32px/1 var(--f); font-stretch: 76%; font-variant-numeric: tabular-nums; flex: none; }
 
 /* ==========================================================================
-   5. GARAGE / SGI: every vehicle rendered from real 3D models on colour grounds
+   5. GARAGE / SGI: frosted glass over the street you stand in. No gradients.
    ========================================================================== */
-#phone .a-garage {
-  --tint: var(--ph-sgi);
-  --br: var(--ph-sgi);
-  --brt: #fff;
-  --bg: var(--ph-sgi-bg);
-  background: var(--ph-sgi-bg);
-  color: #f4f7f8;
-  padding: 48px 14px 48px;
-}
-#phone .a-garage .brandbar {
-  margin: -48px -14px 12px;
-  padding: 50px 16px 12px;
-  top: -48px;
-}
-.gr-head h3 { font: 800 30px/1.06 var(--f); font-stretch: 82%; color: #fff; }
-.gr-head p { font-size: 13.5px; color: #b5c3c9; padding: 0; margin: 4px 0 14px; }
-.gr-list { display: grid; gap: 12px; }
-.gr-sub { color: #b5c3c9; padding: 10px 2px 2px; font: 700 13.5px/1.2 var(--f); }
-.gr-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  text-align: left;
-  border-radius: 22px;
-  padding: 14px 14px 12px;
-  color: #fff;
-  overflow: hidden;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, .34), 0 0 0 1px rgba(255, 255, 255, .14);
-  transition: transform var(--ph-dur-tap) var(--ph-ease), opacity var(--ph-dur-tap) var(--ph-ease);
-}
-.gr-card:active:not([disabled]) { transform: scale(.97); }
-.gr-card.lock { opacity: .68; }
-.gr-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; position: relative; z-index: 2; }
-.gr-top b { font: 800 19px/1.15 var(--f); font-stretch: 86%; text-shadow: 0 1px 6px rgba(0,0,0,.35); }
-.gr-badge {
-  flex: none;
-  font: 800 15px/1 var(--f);
-  font-stretch: 78%;
-  font-variant-numeric: tabular-nums;
-  padding: 6px 11px;
-  border-radius: 99px;
-  background: rgba(12, 16, 18, .66);
-  color: #fff;
-  white-space: nowrap;
-}
-.gr-badge.ok { background: #fff; color: #0a5c44; }
-.gr-stage {
-  height: 144px;
-  display: grid;
-  place-items: center;
-  padding: 4px 0;
-  margin: 2px -2px 2px;
-}
-.gr-stage img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  opacity: 0;
-  transition: opacity 260ms var(--ph-ease);
-  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, .42));
-}
-.gr-stage img.ready { opacity: 1; }
-.gr-specs {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font: 600 12.5px/1 var(--f);
-  opacity: .9;
-  font-variant-numeric: tabular-nums;
-}
+#phone .a-garage { background: none; color: #fff; padding-top: 52px; --tint: #fff; }
+.sg-top h3 { color: #fff; }
+.sg-chip { display: inline-flex; align-items: center; gap: 5px; padding: 8px 13px; border-radius: 99px; font: 700 13px/1 var(--f); background: var(--gl); box-shadow: var(--gl-rim); }
+.sg-chip .ui-ic { color: #7dffb8; }
+.sg-chip.due { background: #ffd23e; color: #1c1400; box-shadow: none; }
+.sg-rail { display: flex; gap: 12px; margin: 0 -16px; padding: 0 16px 4px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x pan-y; }
+.sg-rail::-webkit-scrollbar { display: none; }
+.sg-car { flex: 0 0 100%; scroll-snap-align: center; border-radius: 30px; padding: 10px 16px 16px; background: var(--gl); box-shadow: var(--gl-rim); }
+.sg-car .sg-pic { position: relative; height: 176px; display: grid; place-items: center; will-change: transform; }
+.sg-car .sg-pic img { width: 100%; height: 176px; object-fit: contain; position: relative; z-index: 1; opacity: 0; transition: opacity 260ms; }
+.sg-car .sg-pic i { position: absolute; left: 14%; right: 14%; bottom: 8px; height: 26px; border-radius: 50%; background: rgba(4, 8, 14, .6); filter: blur(12px); }
+.sg-car h2 { font: 800 34px/1 var(--f); font-stretch: 78%; letter-spacing: -.02em; margin: 2px 0 14px; }
+.sg-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sg-plate { background: #fbfcfb; color: #0b6b3c; border-radius: 9px; padding: 5px 12px 6px; text-align: center; box-shadow: 0 6px 16px rgba(4, 8, 14, .3); }
+.sg-plate small { display: block; font: 700 9px/1.2 var(--f); letter-spacing: .04em; }
+.sg-plate b { font: 800 21px/1 var(--f); font-stretch: 76%; letter-spacing: .05em; white-space: nowrap; }
+.sg-stat b { display: block; font: 800 25px/1 var(--f); font-stretch: 78%; font-variant-numeric: tabular-nums; }
+.sg-stat small { font: 500 12.5px/1.2 var(--f); opacity: .82; }
+.sg-acts { display: flex; gap: 8px; margin-top: 16px; }
+.sg-acts button { flex: 1; min-height: 50px; border-radius: 99px; font: 800 16px/1 var(--f); transition: transform var(--ph-dur-tap) var(--ph-ease); }
+.sg-acts button:active, .sg-buy:active:not([disabled]), .sg-pick button:active { transform: scale(.95); }
+.sg-go { background: #fff; color: #10151c; }
+.sg-due { background: #ffd23e; color: #1c1400; }
+.sg-pick { display: flex; justify-content: center; gap: 8px; margin: 12px 0 2px; }
+.sg-pick button { width: 66px; height: 46px; border-radius: 16px; display: grid; place-items: center; background: rgba(255, 255, 255, .07); opacity: .62; transition: opacity 200ms, transform 200ms var(--ph-ease), background 200ms; }
+.sg-pick button.on { opacity: 1; background: rgba(255, 255, 255, .26); box-shadow: var(--gl-rim); transform: translateY(-2px); }
+.sg-pick img { width: 54px; height: 34px; object-fit: contain; opacity: 0; }
+#phone .app h4.sg-h { font: 800 20px/1.1 var(--f); font-stretch: 86%; color: #fff; padding: 22px 2px 12px; }
+.sg-sale { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sg-buy { display: block; text-align: left; color: #fff; border-radius: 24px; padding: 8px 13px 13px; background: var(--gl); box-shadow: var(--gl-rim); transition: transform var(--ph-dur-tap) var(--ph-ease); min-width: 0; }
+.sg-buy .sg-pic { display: block; height: 84px; }
+.sg-buy .sg-pic img { width: 100%; height: 84px; object-fit: contain; opacity: 0; transition: opacity 260ms; }
+#phone .a-garage img.ready { opacity: 1; }
+.sg-buy > b { display: block; font: 700 14.5px/1.2 var(--f); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg-line { display: flex; justify-content: space-between; align-items: baseline; margin-top: 5px; }
+.sg-line strong { font: 800 18px/1 var(--f); font-stretch: 80%; font-variant-numeric: tabular-nums; }
+.sg-line small { font-size: 11.5px; opacity: .8; }
+.sg-buy[disabled] { opacity: .55; }
 
 /* ---------- Find My, calls, settings, misc preserved cleanly */
 #phone .a-find { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
@@ -1600,7 +1550,7 @@ body.touch #phone { --sbn: calc(var(--sb, 0px) * .7); }
 #phone .nav .nb { display: none; width: var(--navh); padding: 0; }
 #phone .nav .nb svg { width: 11px; height: 19px; margin-right: 3px; }
 #phone .ph.deep .nav .nb { display: flex; }
-#phone .ph:is(.in-garage, .in-compute, .in-radio, .in-crew, .in-bills, .in-dials, .in-ai) .nav button {
+#phone .ph:is(.in-compute, .in-radio, .in-crew, .in-bills, .in-dials, .in-ai) .nav button {
   color: #fff;
   background: rgba(46, 49, 55, .92);
   box-shadow: 0 8px 22px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .14);
@@ -1627,11 +1577,52 @@ body.touch #phone { --sbn: calc(var(--sb, 0px) * .7); }
 #phone .lt-wx.cold { background: linear-gradient(150deg, #4a9ad2 0%, #1f5ca4 100%); color: #fff; box-shadow: 0 8px 20px rgba(18, 52, 92, .32); }
 #phone .lt-wx.cold.night { background: linear-gradient(150deg, #35518c 0%, #16233f 100%); }
 
+/* ---------- Glass: a blurred copy of your street sits once behind everything, so frosted panels cost nothing */
+#phone { --gl: rgba(255, 255, 255, .15); --gl-rim: inset 0 0 0 1px rgba(255, 255, 255, .24), inset 0 0 26px rgba(255, 255, 255, .07), 0 14px 34px rgba(6, 10, 18, .22); }
+#phone .walls { position: absolute; inset: 9px; border-radius: var(--rad); overflow: hidden; background: #2b3542; }
+#phone .walls img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#phone .walls .soft { inset: -36px; width: calc(100% + 72px); height: calc(100% + 72px); filter: blur(24px) saturate(1.9) brightness(.86); -webkit-mask-image: linear-gradient(transparent 9%, #000 24%); mask-image: linear-gradient(transparent 9%, #000 24%); }
+#phone .in-garage .walls .soft { -webkit-mask-image: none; mask-image: none; }
+#phone .in-home .walls .soft { display: none; }
+#phone .in-home .walls i { background: rgba(10, 14, 24, .16); }
+#phone .homescr :is(.lt, .dock) { -webkit-backdrop-filter: blur(16px) saturate(1.5) brightness(.8); backdrop-filter: blur(16px) saturate(1.5) brightness(.8); }
+#phone .homescr .ap span { text-shadow: 0 1px 5px rgba(0, 0, 0, .7), 0 0 2px rgba(0, 0, 0, .5); }
+#phone .walls i { position: absolute; inset: 0; background: rgba(12, 18, 30, .34); }
+#phone .homescr { background: none; }
+.wl { display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px 14px; padding: 4px 16px 6px; scrollbar-width: none; touch-action: pan-x pan-y; }
+.wl > * { flex: none; width: 92px; height: 188px; border-radius: 20px; overflow: hidden; position: relative; transition: transform 200ms var(--ph-ease); }
+.wl > *:active { transform: scale(.95); }
+.wl img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wl .on { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px #1b65d6; }
+.wl-add { display: grid; place-content: center; justify-items: center; gap: 8px; background: #e4e8ee; color: #1b3a63; font: 700 13px/1.2 var(--f); cursor: pointer; }
+.wl-add svg { width: 30px; height: 30px; }
+.wl-add input { position: absolute; opacity: 0; pointer-events: none; }
+@media (max-width: 560px) { #phone .walls { inset: 5px; } }
+body.touch #phone .walls { inset: 0; border-radius: 0; }
+
+#phone :is(.lt-wx, .lt-wx.cold, .lt-wx.night, .lt-wx.cold.night, .lt-cash, .lt-cash.has-bank, .lt-car, .lt-mus, .lt-job) { background: var(--gl); box-shadow: var(--gl-rim); color: #fff; }
+#phone .lt { border-radius: 24px; padding: 13px 14px; }
+#phone .lt-map { padding: 0; box-shadow: 0 14px 34px rgba(6, 10, 18, .22); }
+#phone .lt-car { padding: 8px 8px 8px 16px; }
+#phone .lt-wx .wx-ic { color: #ffd84a; }
+#phone .lt-wx.cold .wx-ic { color: #c5ecff; }
+#phone :is(.lt-mus, .lt-job) .lt-k { color: #fff; }
+#phone .lt-mus .lt-k .ui-ic { color: #ff4d63; }
+#phone .lt-job .lt-k .ui-ic { color: #ffd23e; }
+#phone .lt-plate { background: rgba(255, 255, 255, .2); }
+#phone .lt-plate.due { background: #ffd23e; }
+#phone .dock-blur { background: none; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+#phone .dock { background: rgba(255, 255, 255, .2); box-shadow: var(--gl-rim); }
+#phone .bk-hero, #phone .ub-hero-ride, #phone .wa-head, #phone .wa .top { background-image: none; }
+#phone .bk-hero { background-color: var(--bc, #0051a5); }
+#phone .ub-hero-ride { background-color: #171b20; }
+#phone .ub-veh-thumb { background: #eceef1; }
+#phone :is(.wa-head, .wa .top) { background-color: var(--ph-wa-green); }
+#phone .ph.in-garage .nav :is(.bar, .nb) { background: rgba(255, 255, 255, .92); color: #16181c; box-shadow: 0 10px 28px rgba(4, 8, 14, .4); }
+
 /* Cars are the picture, so let them fill it */
-.lt-car { overflow: hidden; }
+
 .lt-car-img { width: 172px; height: 88px; }
-#phone .gr-stage { height: 150px; margin: -8px 0 6px; }
-#phone .gr-stage img { width: auto; max-width: 100%; height: 150px; }
 #phone .app .cta + .cell { margin-top: 12px; }
 .ub-tier img { width: 66px; height: 38px; }
 
@@ -1646,8 +1637,7 @@ body.touch #phone { --sbn: calc(var(--sb, 0px) * .7); }
   #phone, #phone .scr, #phone .scr.open-app, #phone .scr.back-home,
   #phone .ap, #phone .ap i.med, #phone .lt, #phone .gr-card, #phone .dd-card,
   #phone .bk-acct, #phone .bk-pick, #phone .bk-qacts button, #phone .ub-tier,
-  #phone .lt-car-img img, #phone .gr-stage img, #phone .ub-hero-car, #phone .ub-tier img {
-    animation: none !important;
+  #phone .lt-car-img img,     animation: none !important;
     transition: none !important;
   }
 }

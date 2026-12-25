@@ -98,3 +98,22 @@ All photos are CC BY (attribution below), fetched via Wikimedia Commons / Openve
 - `public/food/donair.jpg` — "Chicken Shawarma" by `@joefoodie`, CC BY 2.0, https://www.flickr.com/photos/98178986@N00/4471177015 (via Openverse)
 - `public/food/pizza.jpg` — "Neapolitan pizza at Trappica (48701940197)" by Bex Walton, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Neapolitan_pizza_at_Trappica_(48701940197).jpg
 - `public/food/pho.jpg` — "Bowl of Meatball pho" by SerraKnightz, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Bowl_of_Meatball_pho.jpg (cropped to bowl)
+
+## Phone wallpapers (public/walls)
+From Wikimedia Commons, cropped to phone shape.
+
+- `public/walls/lake.webp` (cropped): "Lake Moraine Banff (244844671)" by Tony Hisgett from Birmingham, UK, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Lake_Moraine_Banff_(244844671).jpg
+- `public/walls/glacier.webp` (cropped): "Gokyo Ri summit, Gokyo Lake, Nepal, Himalayas" by Vyacheslav Argenberg, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Gokyo_Ri_summit,_Gokyo_Lake,_Nepal,_Himalayas.jpg
+- `public/walls/beach.webp` (cropped): "Havelock Island, Sandy lagoon, Andaman Islands" by Vyacheslav Argenberg, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Havelock_Island,_Sandy_lagoon,_Andaman_Islands.jpg
+- `public/walls/mist.webp` (cropped): "Beskid Mały Mountains (PL)" by Pudelek, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Beskid_Ma%C5%82y_Mountains_(PL).jpg
+- `public/walls/forest.webp` (cropped): "Bois Raquet, in the High Fens – Eifel Nature Park (DSCF6655)" by Trougnouf (Benoit Brummer), CC BY 4.0, https://commons.wikimedia.org/wiki/File:Bois_Raquet,_in_the_High_Fens_%E2%80%93_Eifel_Nature_Park_(DSCF6655).jpg
+- `public/walls/moon.webp` (cropped): "150502 Strelitzer Straße bei Nacht" by Ansgar Koreng, CC BY 3.0 de, https://commons.wikimedia.org/wiki/File:150502_Strelitzer_Stra%C3%9Fe_bei_Nacht.jpg
+- `public/walls/tower.webp` (cropped): "Blue lighting (31986024715)" by Harald Johnsen, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Blue_lighting_(31986024715).jpg
+- `public/walls/tokyo.webp` (cropped): "DSC05201-05350 (49858824583)" by Zengame from Tokyo, Japan, CC BY 2.0, https://commons.wikimedia.org/wiki/File:DSC05201-05350_(49858824583).jpg
+- `public/walls/revuelto.webp` (cropped): "Lamborghini Revuelto (2024) (53621749676)" by Charles from Port Chester, New York, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Lamborghini_Revuelto_(2024)_(53621749676).jpg
+- `public/walls/laferrari.webp` (cropped): "Ferrari LaFerrari (15715754380)" by Axion23, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Ferrari_LaFerrari_(15715754380).jpg
+- `public/walls/sf90.webp` (cropped): "2023 Ferrari SF90 Stradale" by Calreyn88, CC0, https://commons.wikimedia.org/wiki/File:2023_Ferrari_SF90_Stradale.jpg
+- `public/walls/mclaren.webp` (cropped): "2018 McLaren 720S 8" by Calreyn88, CC BY 4.0, https://commons.wikimedia.org/wiki/File:2018_McLaren_720S_8.jpg
+- `public/walls/chiron.webp` (cropped): "Bugatti Chiron (1) - Vienna Autoshow 2018" by Dispvas2018, CC0, https://commons.wikimedia.org/wiki/File:Bugatti_Chiron_(1)_-_Vienna_Autoshow_2018.jpg
+- `public/walls/iron.webp` (cropped): "19.02.2023 - Enquanto Isso da Sala de Justiça (Domingo de Carnaval) (52698989114)" by Prefeitura de Olinda, CC BY 2.0, https://commons.wikimedia.org/wiki/File:19.02.2023_-_Enquanto_Isso_da_Sala_de_Justi%C3%A7a_(Domingo_de_Carnaval)_(52698989114).jpg
+- `public/walls/spider.webp` (cropped): "19.02.2023 - Enquanto Isso da Sala de Justiça (Domingo de Carnaval) (52698987139)" by Prefeitura de Olinda, CC BY 2.0, https://commons.wikimedia.org/wiki/File:19.02.2023_-_Enquanto_Isso_da_Sala_de_Justi%C3%A7a_(Domingo_de_Carnaval)_(52698987139).jpg
