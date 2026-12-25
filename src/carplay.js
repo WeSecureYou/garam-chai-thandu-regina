@@ -227,7 +227,7 @@ export function createCarPlayPanel(G) {
       const has = p.items.some(q => same(q, t));
       return `<button class="cp-sh-row${has ? ' on' : ''}" data-cp="shtog:${i}">${plCoverHtml(p, 'cp-sh-cov')}<span class="tx"><b>${esc(p.name)}</b><em>${plMeta(p)}</em></span><span class="cp-sh-tick">${has ? IC.check : IC.plus}</span></button>`;
     }).join('');
-    return `<div class="cp-sheet-wrap" data-cp="shclose"><div class="cp-sheet" role="dialog" aria-label="${L('પ્લેલિસ્ટમાં ઉમેરો', 'Add to playlist')}" onclick="event.stopPropagation()">
+    return `<div class="cp-sheet-wrap" data-cp="shclose"><div class="cp-sheet" role="dialog" aria-label="${L('પ્લેલિસ્ટમાં ઉમેરો', 'Add to playlist')}" data-hold>
       <div class="cp-sh-head"><div class="pic">${picOf(t) ? `<img src="${escQ(picOf(t))}" alt="" onerror="this.remove()">` : `<span>${IC.note}</span>`}</div><div class="tx"><b>${esc(titleOf(t))}</b><em>${esc(t.by || (t.file ? L('મારું ગીત', 'My song') : 'YouTube'))}</em></div><button class="cp-sq" data-cp="shclose" aria-label="Close">✕</button></div>
       <div class="cp-sh-body">
         <div class="cp-chips"><button data-cp="shnext">${L('પછી વગાડો', 'Play next')}</button><button data-cp="shqueue">${L('કતારમાં ઉમેરો', 'Add to queue')}</button></div>
@@ -422,7 +422,7 @@ export function createCarPlayPanel(G) {
   }
   el.addEventListener('click', e => {
     if (e.target === el) return close();
-    const b = e.target.closest('[data-cp]'); if (!b || b.disabled) return;
+    const b = e.target.closest('[data-cp],[data-hold]'); if (!b?.dataset.cp || b.disabled) return;
     const [k, ...a] = b.dataset.cp.split(':'); act(k, a);
   });
   el.addEventListener('input', e => {

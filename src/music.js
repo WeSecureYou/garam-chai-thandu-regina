@@ -284,7 +284,7 @@ function sheetHtml(phone) {
     const has = p.items.some(q => same(q, t));
     return `<button class="mus-sh-row${has ? ' on' : ''}" data-a="mus:shtog:${i}">${plCoverHtml(p, 'mus-sh-cov')}<span class="mus-tx"><b>${esc(p.name)}</b><em>${plMeta(phone, p)}</em></span><span class="mus-sh-tick">${has ? IC.check : IC.plus}</span></button>`;
   }).join('');
-  return `<div class="mus-sheet-wrap" data-a="mus:shclose"><div class="mus-sheet" role="dialog" aria-label="${escQ(b('પ્લેલિસ્ટમાં ઉમેરો', 'Add to playlist'))}" onclick="event.stopPropagation()">
+  return `<div class="mus-sheet-wrap" data-a="mus:shclose"><div class="mus-sheet" role="dialog" aria-label="${escQ(b('પ્લેલિસ્ટમાં ઉમેરો', 'Add to playlist'))}" data-hold>
     <div class="mus-sh-head">${picHtml(t)}<div class="mus-tx"><b>${title}</b><em>${sub}</em></div><button class="mus-sq" data-a="mus:shclose" aria-label="Close">✕</button></div>
     <div class="mus-sh-body">
       <div class="mus-sh-quick"><button data-a="mus:shnext">${b('પછી વગાડો', 'Play next')}</button><button data-a="mus:shqueue">${b('કતારમાં ઉમેરો', 'Add to queue')}</button></div>
