@@ -43,3 +43,16 @@ In a file you do not own, change only the smallest hook and list it in your repo
 
 ## Multiplayer must keep working
 Real friends play tonight. Do not touch multi.js, api/cloud.js or what calls.js decides about who is shown.
+
+## The phone is different (25 Dec, the owner's verdict)
+Two versions were thrown out: the iOS copy ("AI slop") and an all-graphite one ("so bland, just black icons is bad").
+The menus stay cold and sharp. **The phone is the warm, colourful, living object in the player's hand.** For the phone only,
+these replace the rules above:
+- Colour is welcome. Every app icon and app has its own real, full colour. Many colours on the home screen are right;
+  one grey tile for everything is wrong. `--flare` is not the only accent here: an app's main action uses its own colour.
+- Pictures before boxes. Use what the game can really draw: faces, cars, food, the street, the map. Letters in a square,
+  empty black panels and plain text lists are the failure to avoid.
+- Light apps are allowed where the brand is light. Not every app has the same background or the same layout.
+- Depth, large type, big pictures, overlap, movement between screens. It must look alive in a still picture.
+Still banned: accent borders, bars or strips on edges, rings cut by an edge, generic purple/blue wallpaper gradients, emoji
+icons, fake data, clipped Gujarati, an iPhone copy.
