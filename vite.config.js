@@ -13,4 +13,4 @@ const patient = { name: 'patient-shaders', enforce: 'pre', transform(code, id) {
 } };
 export default defineConfig({ base: './', plugins: [patient], define: { __PEOPLE__: mark('public/people'), __SCAN__: mark('public/scan') }, build: { target: 'es2022', chunkSizeWarningLimit: 3000 },
   // the background builder takes only the few functions it uses out of the shared files
-  worker: { format: 'es', rolldownOptions: { treeshake: { moduleSideEffects: id => /blockwork|workenv/.test(id) } } } });
+  worker: { format: 'es', rolldownOptions: { treeshake: { moduleSideEffects: id => /blockwork|workenv|facadework/.test(id) } } } });
