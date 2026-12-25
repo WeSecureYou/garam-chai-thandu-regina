@@ -5,7 +5,6 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LEAN } from './lean.js';
 import { lining, glass as BASE_GLASS, CABS } from './carmodels.js';
 import { X } from './lifeui.js';
-import './parts.css';
 
 // ---- Catalog (prices scaled by vehicle multiplier in tune.js)
 const O = (id, gu, en, c, extra) => ({ id, gu, en, c, ...extra });
@@ -1011,54 +1010,40 @@ function buildPlates(M, text) {
 }
 
 // ---- Rim design face + tyre lettering + brake caliper builder (replaces rim mesh -> ~0 net extra draws!)
+// The stock wheel with the front of its rim cut away: the tyre and the brake behind it stay.
+function withoutFace(g, r, w, side) {
+  const P = g.attributes.position, I = g.index; if (!P?.count) return null; const n = I ? I.count : P.count, keep = [], R = r * .8, x0 = w * .06;
+  for (let i = 0; i < n; i += 3) { const v = [0, 1, 2].map(j => I ? I.getX(i + j) : i + j); if (v.every(q => Math.hypot(P.getY(q), P.getZ(q)) < R && P.getX(q) * side > x0)) continue; keep.push(...v); }
+  if (keep.length === n) return null; const o = new THREE.BufferGeometry(), used = new Map(); for (const v of keep) if (!used.has(v)) used.set(v, used.size);
+  for (const [k, a] of Object.entries(g.attributes)) { const b = new Float32Array(used.size * a.itemSize); for (const [v, i] of used) for (let c = 0; c < a.itemSize; c++) b[i * a.itemSize + c] = a.getComponent(v, c); o.setAttribute(k, new THREE.BufferAttribute(b, a.itemSize)); }
+  o.setIndex(keep.map(v => used.get(v))); return o;
+}
+// Built like a real wheel: a turned lip, a barrel going in, spokes that taper, bend inward to the hub and carry a bevel.
 function buildRimFace(design, r, w, side) {
-  const parts = [], rRim = r * .67, xOut = side * (w * .49);
-  const lip = new THREE.TorusGeometry(rRim, r * .045, 6, LEAN ? 16 : 26);
-  lip.rotateY(Math.PI / 2); lip.translate(xOut - side * .018, 0, 0);
-  parts.push(lip);
-  const hub = new THREE.CylinderGeometry(r * .14, r * .15, .04, 12);
-  hub.rotateZ(Math.PI / 2); hub.translate(xOut - side * .028, 0, 0);
-  parts.push(hub);
-  const addSpoke = (ang, len, wid, thk, offs = 0, xShift = -.025) => {
-    const b = new THREE.BoxGeometry(thk, len, wid);
-    b.translate(xOut + side * xShift, len / 2 + offs, 0);
-    b.rotateX(ang);
-    parts.push(b);
+  const parts = [], R = r * .755, X0 = w * .5, seg = LEAN ? 28 : 48;
+  const lathe = (pts, n = seg) => { const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), n); g.rotateZ(-Math.PI / 2); parts.push(g.toNonIndexed()); g.dispose(); }; // profile: [radius, distance outwards]
+  const deep = design === 5 ? w * .2 : design === 4 ? .012 : r * .13, foot = X0 - (design === 5 ? w * .13 : .012);
+  lathe([[R * .93, X0 - w * .8], [R * .93, X0 - .03], [R * .955, X0 - .012], [R * .985, X0 - .002], [R * 1.02, X0 - .004], [R * 1.035, X0 - .016]]);
+  // a spoke from the hub to the rim: a0/a1 the angle at either end, w0/w1 the widths
+  const spoke = (a0, a1, w0, w1, r0 = r * .1, r1 = R * .965, thick = r * .075) => {
+    const n = LEAN ? 4 : 7, ring = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, rr = r0 + (r1 - r0) * t, a = a0 + (a1 - a0) * t * t * (3 - 2 * t), hw = (w0 + (w1 - w0) * t) / 2, x = foot - deep * (1 - t) ** 2.2, c = Math.cos(a), q = Math.sin(a), at = (d, o) => [x - d, rr * c - o * q, rr * q + o * c];
+      ring.push([at(thick, -hw * 1.25), at(hw * .3, -hw), at(0, -hw * .62), at(0, hw * .62), at(hw * .3, hw), at(thick, hw * 1.25)]);
+    }
+    const pos = [], tri = (A, B, C) => pos.push(...A, ...B, ...C); for (let i = 0; i < n; i++) for (let j = 0; j < 5; j++) { const A = ring[i][j], B = ring[i][j + 1], C = ring[i + 1][j], D = ring[i + 1][j + 1]; tri(A, B, C); tri(B, D, C); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals(); parts.push(g);
   };
-  if (design === 1) { // 5-spoke concave
-    for (let i = 0; i < 5; i++) addSpoke(i / 5 * Math.PI * 2, rRim * .88, r * .10, .026, r * .08, -.026);
-  } else if (design === 2) { // 10-spoke motorsport
-    for (let i = 0; i < 10; i++) addSpoke(i / 10 * Math.PI * 2, rRim * .88, r * .055, .022, r * .08, -.024);
-  } else if (design === 3) { // Split Y-spoke GT3
-    for (let i = 0; i < 5; i++) {
-      const a = i / 5 * Math.PI * 2;
-      for (const d of [-.14, .14]) {
-        const b = new THREE.BoxGeometry(.02, rRim * .66, r * .046);
-        b.translate(0, rRim * .33, 0);
-        b.rotateX(d * 1.45);
-        b.translate(xOut - side * .024, r * .16, 0);
-        b.rotateX(a);
-        parts.push(b);
-      }
-      addSpoke(a, r * .22, r * .06, .022, r * .06, -.028);
-    }
-  } else if (design === 4) { // Sculpted turbofan aero disc
-    const disc = new THREE.CylinderGeometry(rRim * .95, rRim * .95, .02, LEAN ? 16 : 28);
-    disc.rotateZ(Math.PI / 2); disc.translate(xOut - side * .018, 0, 0);
-    parts.push(disc);
-    for (let i = 0; i < 16; i++) addSpoke(i / 16 * Math.PI * 2, rRim * .55, r * .026, .028, rRim * .32, -.010);
-  } else if (design === 5) { // Deep-dish stepped split-5
-    const barrel = new THREE.CylinderGeometry(rRim, rRim * .96, w * .34, LEAN ? 16 : 24, 1, true);
-    barrel.rotateZ(Math.PI / 2); barrel.translate(xOut - side * (w * .17), 0, 0);
-    parts.push(barrel);
-    for (let i = 0; i < 5; i++) {
-      const a = i / 5 * Math.PI * 2;
-      for (const d of [-.07, .07]) addSpoke(a + d, rRim * .86, r * .044, .024, r * .08, -.058);
-    }
-  }
-  const merged = mergeGeometries(parts.map(g => g.index ? g.toNonIndexed() : g));
-  for (const g of parts) g.dispose();
-  merged.computeVertexNormals();
+  const T = Math.PI * 2;
+  if (design === 1) for (let i = 0; i < 5; i++) spoke(i / 5 * T, i / 5 * T, r * .15, r * .2);
+  else if (design === 2) for (let i = 0; i < 10; i++) spoke(i / 10 * T, i / 10 * T, r * .075, r * .06);
+  else if (design === 3) for (let i = 0; i < 7; i++) { const a = i / 7 * T; spoke(a, a, r * .085, r * .075, r * .1, R * .52); for (const d of [-.2, .2]) spoke(a, a + d, r * .06, r * .055, R * .46); }
+  else if (design === 4) { lathe([[r * .12, foot - .012], [R * .42, foot - .004], [R * .72, foot + .002], [R * .9, foot - .006], [R * .95, foot - .02]]); for (let i = 0; i < 20; i++) spoke(i / 20 * T, i / 20 * T + .1, r * .02, r * .034, R * .5, R * .93, .02); }
+  else if (design === 5) for (let i = 0; i < 5; i++) for (const d of [-.1, .1]) spoke(i / 5 * T + d * .8, i / 5 * T + d * 1.25, r * .07, r * .075, r * .08, R * .93);
+  const hx = foot - deep; lathe([[r * .165, hx - r * .06], [r * .165, hx - .004], [r * .15, hx + .006], [r * .085, hx + .008]], 24); lathe([[r * .075, hx + .002], [r * .072, hx + .016], [r * .05, hx + .02], [.0001, hx + .021]], 20);
+  for (let i = 0; i < 5; i++) { const a = (i + .5) / 5 * T, g = new THREE.CylinderGeometry(r * .02, r * .022, .016, 6); g.rotateZ(-Math.PI / 2); g.translate(hx + .012, Math.cos(a) * r * .118, Math.sin(a) * r * .118); parts.push(g.toNonIndexed()); g.dispose(); }
+  const merged = mergeGeometries(parts); for (const g of parts) g.dispose();
+  if (side < 0) merged.rotateY(Math.PI);
   return merged;
 }
 
@@ -1121,7 +1106,7 @@ export function disposeParts(v) {
 export function partsKey(t) {
   if (!t) return '';
   return [
-    t.col || '', t.fin || 0, t.strp || 0, t.col2 || '',
+    t.sus || 0, t.col || '', t.fin || 0, t.strp || 0, t.col2 || '',
     t.wing || 0, t.rwing || 0, t.front || 0, t.skirt || 0, t.diff || 0, t.tip || 0,
     t.cbon ? 1 : 0, t.croof ? 1 : 0, t.cboot ? 1 : 0, t.cmir ? 1 : 0,
     t.rim || 0, t.rcol || '', t.cal || '', t.tlet ? 1 : 0,
@@ -1201,7 +1186,7 @@ export function applyParts(v, carId, look, dmg = 0) {
   real.setHeadCol(t.hl ? (HEAD_COLS[t.hl]?.hex || null) : null);
 
   // 4. Ride height & wheel spacers (keep tyres firmly planted on y = 0!)
-  const drop = RIDE_STEPS[t.ride || 0]?.drop || 0;
+  const drop = (RIDE_STEPS[t.ride || 0]?.drop || 0) + (SUS_LOW[t.sus] || 0); // the body comes down, the wheels stay on the road
   const spc = SPACERS[t.spc || 0]?.out || 0;
   for (const w of real.wheels) {
     w.g.position.set(w.h.c.x + Math.sign(w.h.c.x) * spc, w.h.c.y + drop, w.h.c.z);
@@ -1267,7 +1252,7 @@ export function applyParts(v, carId, look, dmg = 0) {
       color: t.rcol || '#c6ccd2',
       roughness: rimColInfo[4] ?? .24,
       metalness: rimColInfo[5] ?? .85,
-      envMapIntensity: 1.4,
+      envMapIntensity: 1.4, side: THREE.DoubleSide,
     });
     mats.push(customRimMat);
   }
@@ -1289,6 +1274,10 @@ export function applyParts(v, carId, look, dmg = 0) {
           ch.visible = false; rimHidden.push(ch);
         }
       }
+      for (const ch of [...w.s.children]) {
+        if (!ch.isMesh || !ch.visible || ch.userData.parts) continue; const g = withoutFace(ch.geometry, w.h.r, w.h.w, Math.sign(w.h.c.x)); if (!g) continue;
+        const m = new THREE.Mesh(g, ch.material); m.castShadow = ch.castShadow; m.receiveShadow = ch.receiveShadow; m.userData.parts = 1; m.userData.k = ch.userData.k; ch.visible = false; rimHidden.push(ch); w.s.add(m); geos.push(g); rimAdded.push(m);
+      }
       const rg = buildRimFace(t.rim, w.h.r, w.h.w, Math.sign(w.h.c.x));
       const rm = new THREE.Mesh(rg, customRimMat);
       rm.receiveShadow = true; rm.userData.parts = 1;
@@ -1296,7 +1285,7 @@ export function applyParts(v, carId, look, dmg = 0) {
     }
     if (t.tlet) {
       const s = Math.sign(w.h.c.x);
-      const tq = new THREE.RingGeometry(w.h.r * .68, w.h.r * .97, LEAN ? 16 : 24);
+      const tq = new THREE.RingGeometry(w.h.r * .72, w.h.r * .985, LEAN ? 16 : 24);
       tq.rotateY(s > 0 ? Math.PI / 2 : -Math.PI / 2);
       tq.translate(s * (w.h.w * .505), 0, 0);
       const tm = new THREE.MeshBasicMaterial({ map: getTyreLetterTex(), transparent: true, alphaTest: .25, depthWrite: false });
@@ -1308,103 +1297,6 @@ export function applyParts(v, carId, look, dmg = 0) {
 
   real.root.add(group);
   v._parts = { group, geos, mats, texs, panelMeshes, rimAdded, rimHidden, rimOrig, tyreAdded };
-}
-
-// ---- Live preview orbit camera controller (runs while the Tuning / Body Shop app is open)
-const CAM_PRESETS = {
-  q3: { a: .72, p: .22, d: 1.48, y: .56 },   // 3/4 hero centered above minimap
-  rear: { a: Math.PI + .24, p: .19, d: 1.38, y: .56 },
-  front: { a: .22, p: .17, d: 1.36, y: .52 },
-  side: { a: Math.PI / 2, p: .14, d: 1.46, y: .52 },
-  top: { a: .55, p: .88, d: 1.54, y: .68 },
-  wheel: { a: 1.18, p: .08, d: .90, y: .36 },
-};
-
-export class PreviewCam {
-  constructor(G, onStop) {
-    this.G = G; this.onStop = onStop; this.on = false; this.raf = 0; this.car = null;
-    this.yaw = .68; this.pitch = .22; this.dist = 1.38; this.ty = .72;
-    this.tYaw = .68; this.tPitch = .22; this.tDist = 1.38; this.tY = .72;
-    this.spin = true; this.preset = 'q3'; this.last = 0; this.lastDraw = 0; this.drag = null;
-  }
-  angle(name) {
-    const P = CAM_PRESETS[name]; if (!P) return;
-    this.preset = name; this.spin = name === 'q3';
-    this.tYaw = P.a; this.tPitch = P.p; this.tDist = P.d; this.tY = P.y;
-  }
-  start(car, ph) {
-    this.car = car; this.ph = ph;
-    if (this.on) return;
-    if (!car || !this.G || innerWidth < 680) return;
-    this.on = true; this.origCam = this.G.camera;
-    this.yaw = this.tYaw = .68; this.pitch = this.tPitch = .22; this.dist = this.tDist = 1.38; this.ty = this.tY = .72;
-    this.spin = true; this.last = performance.now(); this.lastDraw = 0;
-    const onDown = e => {
-      if (e.target.closest('#phone')) return;
-      this.spin = false;
-      this.drag = { x: e.clientX, y: e.clientY, y0: this.tYaw, p0: this.tPitch };
-    };
-    const onMove = e => {
-      if (!this.drag) return;
-      this.tYaw = this.drag.y0 - (e.clientX - this.drag.x) * .008;
-      this.tPitch = THREE.MathUtils.clamp(this.drag.p0 + (e.clientY - this.drag.y) * .005, .04, 1.15);
-    };
-    const onUp = () => { this.drag = null; };
-    this._ev = { onDown, onMove, onUp };
-    addEventListener('pointerdown', onDown, true);
-    addEventListener('pointermove', onMove, true);
-    addEventListener('pointerup', onUp, true);
-    const loop = now => {
-      if (!this.on) return;
-      if (!this.ph?.el?.isConnected || this.ph.app !== 'tune' || !this.car || this.car.gone) { this.stop(); return; }
-      const dt = Math.min(.08, (now - this.last) / 1000); this.last = now;
-      if (this.spin && !this.drag) this.tYaw += dt * .32;
-      const k = 1 - Math.exp(-dt * 8);
-      this.yaw += (this.tYaw - this.yaw) * k;
-      this.pitch += (this.tPitch - this.pitch) * k;
-      this.dist += (this.tDist - this.dist) * k;
-      this.ty += (this.tY - this.ty) * k;
-      // Cap preview render rate on fanless Mac / phones (~28fps desktop, ~15fps LEAN)
-      if (now - this.lastDraw >= (LEAN ? 66 : 36)) {
-        this.lastDraw = now;
-        this.applyCam();
-        if (this.G.comp) this.G.comp.render(dt);
-        else this.G.r.render(this.G.scene, this.G.cam);
-      }
-      this.raf = requestAnimationFrame(loop);
-    };
-    this.raf = requestAnimationFrame(loop);
-  }
-  applyCam() {
-    const c = this.car, G = this.G, cam = G.cam; if (!c || !cam) return;
-    const len = c.spec?.length || 4.8, R = len * .82 * this.dist;
-    const a = c.yaw + this.yaw;
-    const tx = c.x, ty = (c.y || 0) + this.ty, tz = c.z;
-    // Shift look target slightly toward the right side of the camera so the car sits in the open viewport left of the phone!
-    const px = tx + Math.sin(a) * Math.cos(this.pitch) * R;
-    const py = ty + Math.sin(this.pitch) * R;
-    const pz = tz + Math.cos(a) * Math.cos(this.pitch) * R;
-    cam.position.set(px, Math.max(.22, py), pz);
-    const rx = Math.cos(a), rz = -Math.sin(a);
-    const shift = innerWidth > 760 ? Math.min(2.6, len * .42) : 0;
-    cam.lookAt(tx + rx * shift, ty, tz + rz * shift);
-    cam.fov = 44; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-  }
-  stop() {
-    if (!this.on) return;
-    this.on = false;
-    cancelAnimationFrame(this.raf);
-    if (this._ev) {
-      removeEventListener('pointerdown', this._ev.onDown, true);
-      removeEventListener('pointermove', this._ev.onMove, true);
-      removeEventListener('pointerup', this._ev.onUp, true);
-      this._ev = null;
-    }
-    this.drag = null; this.car = null;
-    if (this.G && Object.hasOwn(this.G, 'camera')) delete this.G.camera;
-    this.G?.cam && (this.G.cam.fov = 62, this.G.cam.updateProjectionMatrix());
-    this.onStop?.();
-  }
 }
 
 // ---- Inline SVG icons for rim designs
@@ -1449,6 +1341,7 @@ export function unpackLook(raw) {
   } catch { return null; }
 }
 
+export const SUS_LOW = [0, .035, .055];
 export const lookLow = t => RIDE_STEPS[t?.ride || 0]?.drop || 0;
 export const bodyPrice = (k, v) => {
   if (BODY_CATS[k]) return BODY_CATS[k].l[v]?.c || 0;
@@ -1466,7 +1359,3 @@ export const bodyPrice = (k, v) => {
   if (k === 'plate') return v ? 150 : 0;
   return 0;
 };
-export const PREVIEW_ANGLES = [
-  ['q3', '3/4', '3/4'], ['rear', 'પાછળ', 'Rear'], ['front', 'આગળ', 'Front'],
-  ['side', 'બાજુ', 'Side'], ['top', 'ઉપર', 'Roof'], ['wheel', 'વ્હીલ', 'Wheels'],
-];

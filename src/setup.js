@@ -4,6 +4,7 @@ import { VEHICLES } from './vehicles.js';
 import { Car, clamp } from './actors.js';
 import { SZ } from './season.js';
 import { X } from './lifeui.js';
+import { money } from './life.js';
 import './setup.css';
 
 const GEARS = { f1: 8, m5: 8, m3c: 7, m4c: 8, x5m: 8, gt63: 9, g63: 9, rs6: 8, p911: 8, huracan: 7, m3: 6 };
@@ -20,7 +21,6 @@ const FINAL = 3.15, TALL = .65;
 // ---------- the settings. need: [part, stage]; a locked setting always reads its default
 const F = (g, k, gu, en, unit, min, max, step, def, need) => ({ g, k, gu, en, unit, min, max, step, def, need });
 export const GROUPS = [['eng', X('એન્જિન', 'Engine')], ['gear', X('ગિયરબોક્સ', 'Gearbox')], ['chas', X('ચેસિસ', 'Chassis')], ['tyre', X('ટાયર અને બ્રેક', 'Tyres and brakes')], ['aero', X('એરો', 'Aero')]];
-const NEED = { eng: X('એન્જિન ટ્યુન', 'an engine tune'), tur: X('ટર્બો', 'a turbo'), exh: X('એક્ઝોસ્ટ', 'an exhaust'), brk: X('બ્રેક', 'bigger brakes'), sus: X('સસ્પેન્શન', 'suspension'), wing: X('વિંગ કે રેસ સસ્પેન્શન', 'a wing or race suspension'), split: X('સ્પ્લિટર કે રેસ સસ્પેન્શન', 'a splitter or race suspension') };
 export const open_ = (t, f) => { if (!f.need) return true; const [p, n] = f.need; if (p === 'wing') return t.sus >= 2 || t.wing > 0 || t.rwing > 0; if (p === 'split') return t.sus >= 2 || t.front > 0; return t[p] >= n; };
 export function fields(id, t) {
   const s = VEHICLES[id], R = REDLINE[id] || 6500, kf = Math.max(5, Math.round(s.mass * .045)), kr = Math.max(5, Math.round(s.mass * .05)), bar = t.tur > 1 ? 1.3 : 1, n = stockGears(id).length;
@@ -180,41 +180,47 @@ const PRESETS = [
   ['drag', X('ડ્રેગ', 'Drag'), (D, R) => ({ kr: D.kr * .7, hr: D.hr - 10, pr: 26, pf: 40, lp: 100, lc: Math.round(R * .52 / 250) * 250, st: .06, fin: FINAL * 1.06, wt: 2, ign: 2, sp: 70 })],
 ];
 const CARD = [['a', X('૦–૧૦૦', '0–100'), 's', 2, -1], ['b', X('૦–૨૦૦', '0–200'), 's', 1, -1], ['top', X('ટોપ સ્પીડ', 'Top speed'), 'km/h', 0, 1], ['br', X('બ્રેક ૧૦૦–૦', 'Braking 100–0'), 'm', 1, -1], ['g40', X('પકડ ૪૦ પર', 'Grip at 40'), 'g', 2, 1], ['g150', X('પકડ ૧૫૦ પર', 'Grip at 150'), 'g', 2, 1]];
-export function openBench(G, id) {
-  const tn = G.tune; if (!VEHICLES[id]) return;
-  const en = G.hud.lang() === 'en', b = o => en ? o.en : o.gu, T = (gu, e) => en ? e : gu;
-  let tab = 'eng', snow = false, hover = null, pred = null, raf = 0, stock = {};
-  const s = G.hud.raw(`<div class="tbench" role="dialog"></div>`, () => { cancelAnimationFrame(raf); G.play(); }), box = s.firstElementChild;
-  const rec = () => tn.of(id);
-  const write = (patch, save = true) => { const t = rec(); Object.assign(t, patch); tn.s[id] = t; const c = tn.car(id); if (c) tn.fit(c); if (save) G.persist(); };
-  const set = (su, save) => write({ su: Object.keys(su).length ? su : undefined }, save);
+const PARTIAL = { wing: ['wing', 1], split: ['front', 1] };
+// The setup page lives inside the workshop. io: rec() the car as it stands now, write(patch), choose([[key, value], ...]) puts parts in the order, price(key, value).
+export function bench(box, G, id, io) {
+  const tn = G.tune, en = G.hud.lang() === 'en', b = o => en ? o.en : o.gu, T = (gu, e) => en ? e : gu;
+  let tab = 'eng', snow = false, hover = null, pred = null, raf = 0, wait = 0, stock = {}, short = null;
+  box.className = 'tbench'; const rec = io.rec, set = su => io.write({ su: Object.keys(su).length ? su : undefined });
+  // what a locked setting still needs: the cheapest part that opens it
+  const lack = L => { const t = rec(), m = {}; for (const f of L) if (!open_(t, f)) { const [k, n] = PARTIAL[f.need[0]] || f.need; m[k] = Math.max(m[k] || 0, n); } return Object.entries(m); };
+  const partName = io.name;
+  const addBtn = (list, a, txt) => { const p = list.reduce((n, [k, v]) => n + io.price(k, v), 0); return `<button class="tb-add" data-a="${a}">${txt}${p ? ` · ${money(p)}` : ''}</button>`; };
   const draw = () => {
-    const t = rec(), L = fields(id, t), v = values(id, t), top = box.scrollTop, mine = L.filter(f => f.g === tab), slots = t.slots || [];
-    box.innerHTML = `<header><h3>${T('ટ્યુનિંગ બેન્ચ', 'Tuning bench')} · ${b(VEHICLES[id])}</h3><button class="tb-x" data-a="x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
-    <div class="tb-row">${PRESETS.map(p => `<button data-a="pre:${p[0]}">${b(p[1])}</button>`).join('')}<button data-a="reset">${T('રીસેટ', 'Reset')}</button></div>
-    <div class="tb-row">${[0, 1, 2].map(i => `<span class="tb-slot"><button data-a="save:${i}">${T('સાચવો', 'Save')} ${i + 1}</button><button data-a="load:${i}" ${slots[i] ? '' : 'disabled'}>${T('લોડ', 'Load')} ${i + 1}</button></span>`).join('')}</div>
-    <div class="tb-cols"><section class="tb-read"><div class="tb-row tb-road"><button data-a="snow:0" class="${snow ? '' : 'on'}">${T('સૂકો રસ્તો', 'Dry road')}</button><button data-a="snow:1" class="${snow ? 'on' : ''}">${T('બરફ', 'Snow')}</button></div><div class="tb-cards"></div>
-    <div class="tb-bal"><span>${T('અંડરસ્ટીયર', 'Understeer')}</span><i><u></u></i><span>${T('ઓવરસ્ટીયર', 'Oversteer')}</span></div></section>
-    <section><nav class="tb-row">${GROUPS.map(([k, n]) => `<button data-a="tab:${k}" class="${k === tab ? 'on' : ''}">${b(n)}</button>`).join('')}</nav>
+    const t = rec(), L = fields(id, t), v = values(id, t), mine = L.filter(f => f.g === tab), slots = t.slots || [], shut = mine.filter(f => !open_(t, f)), ok = mine.filter(f => open_(t, f)), y = box.parentElement?.scrollTop || 0;
+    const groups = {}; for (const f of shut) { const [k, n] = PARTIAL[f.need[0]] || f.need; (groups[k + ':' + n] ||= []).push(f); }
+    box.innerHTML = `<div class="tb-cards"></div><div class="tb-bal"><span>${T('અંડરસ્ટીયર', 'Understeer')}</span><i><u></u></i><span>${T('ઓવરસ્ટીયર', 'Oversteer')}</span></div>
+    <div class="tb-row tb-road"><button data-a="snow:0" class="${snow ? '' : 'on'}">${T('સૂકો રસ્તો', 'Dry road')}</button><button data-a="snow:1" class="${snow ? 'on' : ''}">${T('બરફ', 'Snow')}</button></div>
+    <h4>${T('તૈયાર સેટિંગ', 'Ready-made setups')}</h4><div class="tb-row">${PRESETS.map(p => `<button data-a="pre:${p[0]}">${b(p[1])}</button>`).join('')}<button data-a="reset">${T('રીસેટ', 'Reset')}</button></div>
+    ${short ? `<div class="tb-short"><p>${T(`${b(short.p[1])}: આખું સેટિંગ ચલાવવા આ પાર્ટ્સ જોઈએ:`, `${b(short.p[1])}: the full setup also needs`)} ${short.need.map(([k, n]) => partName(k, n)).join(', ')}</p>${addBtn(short.need, 'full', T('ઉમેરો અને લગાવો', 'Add and use it'))}</div>` : ''}
+    <h4>${T('મારાં સેટિંગ', 'My setups')}</h4><div class="tb-row">${[0, 1, 2].map(i => `<span class="tb-slot"><button data-a="save:${i}">${T('સાચવો', 'Save')} ${i + 1}</button>${slots[i] ? `<button data-a="load:${i}">${T('લોડ', 'Load')} ${i + 1}</button>` : ''}</span>`).join('')}</div>
+    <h4>${T('બારીક સેટિંગ', 'Fine setup')}</h4><nav class="tb-row">${GROUPS.map(([k, n]) => `<button data-a="tab:${k}" class="${k === tab ? 'on' : ''}">${b(n)}</button>`).join('')}</nav>
     ${tab === 'eng' ? `<canvas class="tb-cv" data-c="p"></canvas><canvas class="tb-cv" data-c="t"></canvas>` : ''}${tab === 'gear' ? `<canvas class="tb-cv tb-gear" data-c="g"></canvas>` : ''}
-    ${tab === 'tyre' ? `<div class="tb-row">${[0, 1, 2, 3].filter(i => i <= Math.max(t.tyr, t.max?.tyr || 0)).map(i => `<button data-a="tyr:${i}" class="${t.tyr === i ? 'on' : ''}">${b([X('સ્ટ્રીટ', 'Street'), X('શિયાળુ', 'Winter'), X('સ્પોર્ટ', 'Sport'), X('સેમી-સ્લિક', 'Semi-slick')][i])}</button>`).join('')}</div>${Math.max(t.tyr, t.max?.tyr || 0) < 3 ? `<p class="tb-note">${T('બીજાં ટાયર ગેરેજમાંથી ખરીદો.', 'Buy other compounds at a garage.')}</p>` : ''}` : ''}
-    ${mine.map(f => { const ok = open_(t, f); return `<label class="tb-set${ok ? '' : ' off'}"><span>${en ? f.en : f.gu}</span><b>${fmt(f, v[f.k])}</b><input type="range" data-k="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${v[f.k]}" ${ok ? '' : 'disabled'}>${ok ? '' : `<em>${T('લૉક: જોઈએ ', 'Locked: needs ')}${b(NEED[f.need[0]])}${f.need[1] > 1 ? ` (${T('સ્ટેજ', 'stage')} ${f.need[1]})` : ''}</em>`}</label>`; }).join('')}
-    ${tab === 'aero' ? `<p class="tb-note">${T('ડાઉનફોર્સ ઝડપે પકડ આપે છે, પણ ટોપ સ્પીડ ઘટાડે છે.', 'Downforce adds grip at speed and costs top speed.')}</p>` : ''}</section></div>`;
+    ${tab === 'tyre' ? `<div class="tb-row">${[0, 1, 2, 3].map(i => { const p = io.price('tyr', i); return `<button data-a="tyr:${i}" class="${t.tyr === i ? 'on' : ''}">${b([X('સ્ટ્રીટ', 'Street'), X('શિયાળુ', 'Winter'), X('સ્પોર્ટ', 'Sport'), X('સેમી-સ્લિક', 'Semi-slick')][i])}${p && t.tyr !== i ? ` · ${money(p)}` : ''}</button>`; }).join('')}</div>` : ''}
+    ${ok.map(f => `<label class="tb-set"><span>${en ? f.en : f.gu}</span><b>${fmt(f, v[f.k])}</b><input type="range" data-k="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${v[f.k]}"></label>`).join('')}
+    ${Object.entries(groups).map(([g, l]) => { const [k, n] = g.split(':'); return `<div class="tb-short"><p>${l.map(f => en ? f.en.replace(/ \(.*/, '') : f.gu.replace(/ \(.*/, '')).join(', ')}</p>${addBtn([[k, +n]], `part:${k}:${n}`, T(`${partName(k, n)} ઉમેરો`, `Add ${partName(k, n)}`))}</div>`; }).join('')}
+    ${tab === 'aero' ? `<p class="tb-note">${T('ડાઉનફોર્સ ઝડપે પકડ આપે છે, પણ ટોપ સ્પીડ ઘટાડે છે.', 'Downforce adds grip at speed and costs top speed.')}</p>` : ''}`;
     for (const el of box.querySelectorAll('input[data-k]')) el.value = v[el.dataset.k];
-    box.scrollTop = top; later();
+    if (pred) cards(); if (box.parentElement) box.parentElement.scrollTop = y; later(0);
   };
   const fmt = (f, x) => `${+(+x).toFixed(f.step < .1 ? 2 : f.step < 1 ? 1 : 0)}${f.unit ? ' ' + f.unit : ''}`;
-  const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(update); };
+  // the sums behind the figures take a moment: they wait until the slider rests, the graphs follow at once
+  const later = (ms = 140) => { cancelAnimationFrame(raf); raf = requestAnimationFrame(charts); clearTimeout(wait); wait = setTimeout(update, ms); };
   const update = () => {
-    const t = rec(), key = snow + '|' + [t.eng, t.tur, t.exh, t.brk, t.tyr, t.sus];
-    stock[key] ||= predict(G, id, { ...t, su: undefined }, snow); const ref = stock[key]; pred = predict(G, id, t, snow);
-    const cards = box.querySelector('.tb-cards'); if (!cards) return;
-    cards.innerHTML = CARD.map(([k, n, u, d, dir]) => { const x = pred[k], diff = x && ref[k] ? x - ref[k] : 0, same = Math.abs(diff) < .5 * 10 ** -d; return `<div><small>${b(n)}</small><b>${x ? x.toFixed(d) : '—'} <i>${u}</i></b><span class="${same ? '' : diff * dir > 0 ? 'tb-good' : 'tb-bad'}">${same ? T('ફેરફાર નથી', 'no change') : (diff > 0 ? '+' : '') + diff.toFixed(d)}</span></div>`; }).join('');
+    if (!box.isConnected) return; const t = rec(), key = snow + '|' + [t.eng, t.tur, t.exh, t.brk, t.tyr, t.sus];
+    stock[key] ||= predict(G, id, { ...t, su: undefined }, snow); pred = predict(G, id, t, snow); pred.ref = stock[key]; cards();
+  };
+  const cards = () => {
+    const el = box.querySelector('.tb-cards'), ref = pred.ref; if (!el) return;
+    el.innerHTML = CARD.map(([k, n, u, d, dir]) => { const x = pred[k], diff = x && ref[k] ? x - ref[k] : 0, same = Math.abs(diff) < .5 * 10 ** -d; return `<div><small>${b(n)}</small><b>${x ? x.toFixed(d) : '—'} <i>${u}</i></b><span class="${same ? '' : diff * dir > 0 ? 'tb-good' : 'tb-bad'}">${same ? T('ફેરફાર નથી', 'no change') : (diff > 0 ? '+' : '') + diff.toFixed(d)}</span></div>`; }).join('');
     box.querySelector('.tb-bal u').style.left = `${(50 + pred.bal * 70).toFixed(1)}%`;
-    charts();
   };
   const charts = () => {
-    const t = rec(), v = values(id, t), su = derive(id, t), R = REDLINE[id] || 6500;
+    if (!box.isConnected) return; const t = rec(), v = values(id, t), su = derive(id, t), R = REDLINE[id] || 6500;
     const paint = (cv, fn) => { const w = cv.clientWidth, h = cv.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (!w) return; cv.width = w * d; cv.height = h * d; const x = cv.getContext('2d'); x.scale(d, d); x.font = '600 11px system-ui, sans-serif'; fn(x, w, h); };
     const axes = (x, w, h, xs, ys, mx, my, title, unit) => { x.strokeStyle = 'rgba(255,255,255,.12)'; x.fillStyle = '#aab3bd'; x.lineWidth = 1; x.textAlign = 'right'; for (let y = 0; y <= my; y += ys) { x.beginPath(); x.moveTo(38, Y(y)); x.lineTo(w - 8, Y(y)); x.stroke(); x.fillText(y, 34, Y(y) + 4); } x.textAlign = 'center'; for (let q = xs; q <= mx; q += xs) x.fillText(q, 38 + (w - 46) * q / mx, h - 5); x.textAlign = 'left'; x.fillStyle = '#fff'; x.fillText(title, 40, 12); x.textAlign = 'right'; x.fillStyle = '#aab3bd'; x.fillText(unit, w - 8, h - 17); function Y(y) { return h - 18 - (h - 36) * y / my; } };
     const nice = m => { const p = 10 ** Math.floor(Math.log10(m / 4)); return [1, 2, 2.5, 5, 10].map(k => k * p).find(k => m / k <= 4); };
@@ -242,20 +248,26 @@ export function openBench(G, id) {
   };
   box.addEventListener('input', e => {
     const k = e.target.dataset.k; if (!k) return; const t = rec(), f = fields(id, t).find(f => f.k === k), su = { ...t.su }, x = +e.target.value;
-    if (Math.abs(x - f.def) < f.step / 2) delete su[k]; else su[k] = x; set(su, false); e.target.previousElementSibling.textContent = fmt(f, x); later();
+    if (Math.abs(x - f.def) < f.step / 2) delete su[k]; else su[k] = x; set(su); e.target.previousElementSibling.textContent = fmt(f, x); later();
   });
-  box.addEventListener('change', e => { if (e.target.dataset.k) G.persist(); });
-  const point = e => { const c = e.target.dataset.c; if (c) { hover = { c, x: e.offsetX }; charts(); } else if (hover) { hover = null; charts(); } };
+  const point = e => { const c = e.target.dataset?.c; if (c) { hover = { c, x: e.offsetX }; charts(); } else if (hover) { hover = null; charts(); } };
   box.addEventListener('pointermove', point); box.addEventListener('pointerdown', point);
+  const preset = p => {
+    const t = rec(), L = fields(id, t), D = {}; for (const f of L) D[f.k] = f.def; const want = p[2](D, REDLINE[id] || 6500), su = {};
+    for (const f of L) if (want[f.k] !== undefined && open_(t, f)) { const x = +(Math.round(clamp(want[f.k], f.min, f.max) / f.step) * f.step).toFixed(2); if (Math.abs(x - f.def) >= f.step / 2) su[f.k] = x; }
+    set(su); const need = lack(L.filter(f => want[f.k] !== undefined && Math.abs(want[f.k] - f.def) >= f.step / 2)); if (p[0] === 'winter' && t.tyr !== 1) need.push(['tyr', 1]); short = need.length ? { p, need } : null;
+  };
   box.addEventListener('click', e => {
-    const el = e.target.closest('[data-a]'); if (!el) return; const [a, i] = el.dataset.a.split(':'), t = rec();
-    if (a === 'x') return G.hud.close();
-    if (a === 'tab') tab = i; else if (a === 'snow') snow = i === '1'; else if (a === 'reset') set({});
-    else if (a === 'pre') { const D = {}; for (const f of fields(id, t)) D[f.k] = f.def; const p = PRESETS.find(p => p[0] === i)[2](D, REDLINE[id] || 6500), su = {}; for (const f of fields(id, t)) if (p[f.k] !== undefined && open_(t, f)) { const x = +(Math.round(clamp(p[f.k], f.min, f.max) / f.step) * f.step).toFixed(2); if (Math.abs(x - f.def) >= f.step / 2) su[f.k] = x; } set(su); if (i === 'winter' && (t.max?.tyr || t.tyr) >= 1 && t.tyr !== 1) tn.buy(id, 'tyr', 1); }
-    else if (a === 'save') { const slots = [0, 1, 2].map(n => t.slots?.[n] || null); slots[i] = { ...t.su }; write({ slots }); G.sfx('mission_pass'); }
-    else if (a === 'load') { const p = t.slots?.[i]; if (p) set({ ...p }); }
-    else if (a === 'tyr') tn.buy(id, 'tyr', +i);
+    const el = e.target.closest('[data-a]'); if (!el) return; const [a, i, n] = el.dataset.a.split(':'), t = rec();
+    if (a === 'tab') tab = i; else if (a === 'snow') snow = i === '1'; else if (a === 'reset') { short = null; set({}); }
+    else if (a === 'pre') preset(PRESETS.find(p => p[0] === i));
+    else if (a === 'full') { const p = short.p; io.choose(short.need); preset(p); }
+    else if (a === 'part') io.choose([[i, +n]]);
+    else if (a === 'save') { const slots = [0, 1, 2].map(n => t.slots?.[n] || null); slots[i] = { ...t.su }; io.write({ slots }); G.sfx('mission_pass'); }
+    else if (a === 'load') { const p = t.slots?.[i]; if (p) set({ ...p }); short = null; }
+    else if (a === 'tyr') io.choose([['tyr', +i]]);
     draw();
   });
   draw();
+  return { draw, stop: () => { cancelAnimationFrame(raf); clearTimeout(wait); } };
 }
