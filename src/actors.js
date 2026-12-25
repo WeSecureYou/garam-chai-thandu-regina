@@ -1,3 +1,4 @@
+import { SZ } from './season.js';
 // Cars, traffic, pedestrians and police.
 import { LEAN } from './lean.js'; import { LITE } from './power.js';
 import * as THREE from 'three';
@@ -331,8 +332,10 @@ export class Traffic {
     // vehicle against vehicle (keep AI cars from ever sitting inside each other)
     const L = this.cars; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.mode === 'net' && b.mode === 'net' || Math.abs(a.x - b.x) > 12 || Math.abs(a.z - b.z) > 12) continue; if (Math.hypot(a.x - b.x, a.z - b.z) > a.rad + b.rad) continue; if (a.mode === 'ai' && b.mode === 'ai') { this.separateAI(a, b); continue; } this.pair(a, b); }
     this._df = ((this._df || 0) + 1) & 3;
-    for (const c of L) { c.sync(dt); c.v.group.visible = c.dist < 420; if (c.dist < 260) c.lights(night); if (c.driver && c.dist < 90) { const av = c.driver._avatar, lv = c.dist < 14 ? 0 : c.dist < 32 ? 1 : 2; if (av && av.lodLevel !== lv) av.applyLod(lv); if (c.dist < 14 || (c.dist < 32 ? (this._df & 1) === 0 : this._df === 0)) { c.driver.update((c.driver._acc || 0) + dt, { speed: Math.abs(c.sp ?? c.speed), state: c.spec.twoWheeler || c.id === 'chakdo' ? 'ride' : 'drive', talking: c.driver.talk > 0 }); c.driver._acc = 0; if (av) av.root.userData.skipBones = 0; } else { c.driver._acc = (c.driver._acc || 0) + dt; if (av) av.root.userData.skipBones = 1; } } }
+    for (const c of L) { c.sync(dt); c.v.group.visible = c.dist < 420; if (c.dist < 45 && (c.mode === 'ai' || c.mode === 'player') && SZ.sno.value > .4) this.vapour(c, dt); if (c.dist < 260) c.lights(night); if (c.driver && c.dist < 90) { const av = c.driver._avatar, lv = c.dist < 14 ? 0 : c.dist < 32 ? 1 : 2; if (av && av.lodLevel !== lv) av.applyLod(lv); if (c.dist < 14 || (c.dist < 32 ? (this._df & 1) === 0 : this._df === 0)) { c.driver.update((c.driver._acc || 0) + dt, { speed: Math.abs(c.sp ?? c.speed), state: c.spec.twoWheeler || c.id === 'chakdo' ? 'ride' : 'drive', talking: c.driver.talk > 0 }); c.driver._acc = 0; if (av) av.root.userData.skipBones = 0; } else { c.driver._acc = (c.driver._acc || 0) + dt; if (av) av.root.userData.skipBones = 1; } } }
   }
+  // warm exhaust turning to fog behind a running engine: thick while it waits, torn thin once it moves
+  vapour(c, dt) { if (c.spec.twoWheeler || this.G.inside || (c.puff = (c.puff || 0) - dt) > 0) return; const v = Math.hypot(c.vx || 0, c.vz || 0); if (v > 14) return; c.puff = v < 2 ? .11 : .07; const s = Math.sin(c.yaw), k = Math.cos(c.yaw), b = c.spec.length / 2 + .08, side = c.spec.width * .28, r = Math.random() - .5; this.G.fx.emit(c.x - s * b - k * side, .34, c.z - k * b + s * side, -s * .7 + r * .25, .18 + Math.random() * .2, -k * .7 + r * .25, .13, v < 2 ? 1.5 : .9, v < 2 ? .16 : .09, 5, -.12); }
   // a shunted car rolling at a closed barrier: whoever is in it stands on the brake
   rolling(c) { const RL = this.G.rail, v = Math.hypot(c.vx, c.vz); return !!(RL?.shut.length && v > .3 && !RL.blocked(c.x, c.z, -3, RL.crossings) && RL.edge(d => ({ x: c.x + c.vx / v * d, z: c.z + c.vz / v * d }), c.rad + v * v / 6 + 2) !== null); }
   separateAI(a, b) {

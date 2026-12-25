@@ -2,6 +2,8 @@
 // (made by tools/skins.mjs from the real cars). About 4000 triangles close and 1200 far, one draw each.
 import * as THREE from 'three';
 import { LEAN } from './lean.js';
+import { SZ } from './season.js';
+import { skinSalt } from './vehicles-look.js';
 const DIR = 'models/cars/skins/', shapes = new Map(), pics = new Map(), loader = new THREE.TextureLoader(); let data = null;
 const read = () => data ||= fetch(DIR + 'skins.json?4').then(r => { if (!r.ok) throw r.status; return r.json(); });
 function shape(K, C, step) {
@@ -20,13 +22,14 @@ const look = name => { let p = pics.get(name); if (!p) pics.set(name, p = Promis
 // the picture's alpha says how much of a spot is car paint; the second picture holds which way it faces and how shiny it is
 function coat(m, n, h) {
   m.onBeforeCompile = s => {
-    s.uniforms.uFace = { value: n }; s.uniforms.uSplit = { value: h };
-    s.vertexShader = 'varying vec3 vTurn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvTurn = vec3(1., 0., position.x < 0. ? -1. : 1.);\n#ifdef USE_INSTANCING\nvTurn.xy = instanceMatrix[0].xz;\n#endif');
+    s.uniforms.uSalt = SZ.sno; s.uniforms.uFace = { value: n }; s.uniforms.uSplit = { value: h };
+    s.vertexShader = 'varying vec3 vTurn;\nvarying vec3 vCar;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCar = position; vTurn = vec3(1., 0., position.x < 0. ? -1. : 1.);\n#ifdef USE_INSTANCING\nvTurn.xy = instanceMatrix[0].xz;\n#endif');
     s.fragmentShader = 'uniform sampler2D uFace;uniform float uSplit;uniform mat3 normalMatrix;varying vec3 vTurn;\n' + s.fragmentShader
       .replace('#include <map_fragment>', 'vec4 cs = texture2D(map, vMapUv), cf = texture2D(uFace, vMapUv);')
       .replace('#include <color_fragment>', 'vec3 tint = diffuseColor.rgb;\n#if defined(USE_COLOR) || defined(USE_COLOR_ALPHA) || defined(USE_INSTANCING_COLOR)\ntint *= vColor.rgb;\n#endif\ndiffuseColor.rgb = cs.rgb * mix(vec3(1.), tint, clamp(cs.a * 2. - 1., 0., 1.));')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(cf.a * 2. - 1., .05, 1.);')
       .replace('#include <normal_fragment_maps>', 'vec3 fo = cf.xyz * 2. - 1.; bool tyre = vMapUv.y > uSplit && vMapUv.x > .2; if (vMapUv.y > uSplit) fo.x *= vTurn.z; fo = vec3(vTurn.x * fo.x - vTurn.y * fo.z, fo.y, vTurn.y * fo.x + vTurn.x * fo.z); if (!tyre) normal = normalize(normalMatrix * fo);');
+    s.fragmentShader = skinSalt(s.fragmentShader);
   }; m.customProgramCacheKey = () => 'car-skin'; return m;
 }
 export async function skinShape(name, step = 1) { const k = name + step; let g = shapes.get(k); if (!g) { const K = await read(); if (!K.cars[name]) return null; g = shapes.get(k); if (!g) shapes.set(k, g = shape(K, K.cars[name], step)); } return g; }
