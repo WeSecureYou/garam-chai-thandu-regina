@@ -407,23 +407,28 @@ vec2 pudRip(vec2 p,float t){
           vec3 asp=vec3(.05); vec2 aN=vec2(0.); float aggH=.5; float baseR=.86;
           float kerbH=0., faceEnd=.14; vec2 kerbDir=vec2(0.);
           if(l==3.){
-            // Wascana Lake ice: smooth glassy surface, stress cracks, deep teal-blue tint, NO asphalt normals
-            float iceDepth=clamp(n1.g*.65+n2.b*.35,0.,1.);
-            vec3 ice=mix(vec3(.19,.34,.45),vec3(.52,.69,.79),iceDepth);
-            float c1=1.-smoothstep(0.,.024,abs(texture2D(tN,vW*.031).b-.5));
-            float c2=(1.-smoothstep(0.,.018,abs(n2.b-.5)))*.65;
-            float crack=clamp(c1*.72+c2*.42,0.,1.);
-            asp=mix(ice,vec3(.88,.92,.96),crack*.78);
-            cover=smoothstep(.40,.64,big+.04*(n3.r-.5))*.88;
-            vec2 iceN=driftN*.22+(n3.rg-.5)*.025;
-            if(hi>.25 && gFar<.88) iceN+=sN(vW/5.5+.3,1)*.08*(1.-smoothstep(.68,.88,gFar));
-            aN=iceN; baseR=mix(.055,.16,crack*.6+n3.g*.4);
-            gIce=1.;
             float open=1.-smoothstep(.35,.62,uSno+(big-.5)*.3);
+            if(open<1.){
+              // Wascana Lake ice: smooth glassy surface, stress cracks, deep teal-blue tint, NO asphalt normals
+              float iceDepth=clamp(n1.g*.65+n2.b*.35,0.,1.);
+              vec3 ice=mix(vec3(.19,.34,.45),vec3(.52,.69,.79),iceDepth);
+              float c1=1.-smoothstep(0.,.024,abs(texture2D(tN,vW*.031).b-.5));
+              float c2=(1.-smoothstep(0.,.018,abs(n2.b-.5)))*.65;
+              float crack=clamp(c1*.72+c2*.42,0.,1.);
+              asp=mix(ice,vec3(.88,.92,.96),crack*.78);
+              cover=smoothstep(.40,.64,big+.04*(n3.r-.5))*.88;
+              vec2 iceN=driftN*.22+(n3.rg-.5)*.025;
+              if(hi>.25 && gFar<.88) iceN+=sN(vW/5.5+.3,1)*.08*(1.-smoothstep(.68,.88,gFar));
+              aN=iceN; baseR=mix(.055,.16,crack*.6+n3.g*.4);
+              gIce=1.;
+            }
             if(open>.001){
               vec3 water=mix(vec3(.018,.046,.050),vec3(.052,.082,.060),clamp(n1.g*.8+n2.r*.3,0.,1.));
               asp=mix(asp,water,open); cover*=1.-open; gIce*=1.-open; gPud=open;
-              vec2 wv=(texture2D(tN,vW*.045+uTime*vec2(.006,.004)).rg-.5)*.16+(texture2D(tN,ROT1*vW*.13-uTime*vec2(.011,.007)).gb-.5)*.13+(texture2D(tN,vW*.41+uTime*vec2(-.021,.026)).br-.5)*.07;
+              // Longer crests across the wind, broken up by shorter crossing waves.
+              vec2 wv=(texture2D(tN,vW*vec2(.035,.086)+uTime*vec2(.006,.01)).rg-.5)*vec2(.11,.21);
+              wv+=(texture2D(tN,ROT1*vW*.17-uTime*vec2(.011,.007)).gb-.5)*.14;
+              wv+=(texture2D(tN,vW*vec2(.24,.67)+uTime*vec2(-.021,.055)).br-.5)*vec2(.06,.12);
               aN=mix(aN,wv*(1.-gFar*.7),open); baseR=mix(baseR,.07,open);
             }
           }
@@ -1217,7 +1222,7 @@ vec2 pudRip(vec2 p,float t){
         {
           // Low skips SSR. Reflect the current horizon in the rippled surface, independent of diffuse light.
           #ifdef USE_FOG
-          if(hi<.25 && gPud+gWet>.01){
+          if(carriage && hi<.25 && gPud+gWet>.01){
             float grazing=1.-clamp(dot(geometryNormal,geometryViewDir),0.,1.);
             float fres=.038+.43*grazing*grazing*grazing;
             reflectedLight.indirectSpecular+=fogColor*fres*max(gPud,.21*gWet*(1.-gR));
