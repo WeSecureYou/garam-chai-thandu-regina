@@ -728,7 +728,8 @@ vec2 pudRip(vec2 p,float t){
               asp*=curbAO*max(.28,1.14+age+grain+tr*.27);
               asp=mix(asp,vec3(.061,.044,.030)*(.35+grit.r*1.45),dirt*.8);
               aN*=1.+detail*1.35;
-              baseR=mix(baseR,.58,tr*.55);
+              // Exposed aggregate stays matte between the polished wheel paths.
+              baseR=mix(baseR,.53+.11*grain,tr*.72);
               // Tar-filled cracks (longitudinal and transverse)
               float crack=0.;
               if(gDCam<55.){
@@ -881,15 +882,16 @@ vec2 pudRip(vec2 p,float t){
               }
               // A continuous film reflects at grazing angles. Only the grooves and gutter fill deeply.
               if(gWl>.001 || pudEnable>.001){
-                float bowl=(n1.g-.5)*.26+(n2.r-.5)*.54+(n3.b-.5)*.30+(grit.b-.5)*.11;
+                // Broad depressions with broken edges where individual stones breach the film.
+                float bowl=(n1.g-.5)*.22+(n2.r-.5)*.62+(n3.b-.5)*.27-(grit.b-.5)*.16;
                 float basin=jt?.55:max(tr,dirt);
                 float depth=bowl+basin*.21-.243+uSoak*.055;
-                float fw=.028+pixelFootprint*.36;
+                float fw=.016+pixelFootprint*.42;
                 gPud=pudEnable*smoothstep(-fw,fw,depth)*smoothstep(.08,.60,basin);
                 float rim=pudEnable*smoothstep(-.12,0.,depth)*(1.-gPud);
                 gWet=clamp(max(gWl,uRain*1.42)*(.93+bowl*.45+tr*.11+grain*.09),0.,1.);
                 asp*=1.-gWet*mix(.80,.43,paint);
-                asp*=1.-rim*.38-gPud*.45;
+                asp*=1.-rim*.26-gPud*.39;
                 baseR=mix(baseR,.255-.126*tr+.075*grain,gWet);
                 baseR=mix(baseR,.065,gPud);
                 aN*=mix(1.,.23,gWet)*(1.-gPud*.96);
@@ -1023,10 +1025,13 @@ vec2 pudRip(vec2 p,float t){
             road*=.86+.28*ruts.r;
             c=mix(c,road,sm*keep);
             vec2 sn=grit.ba-.5;
-            float glaze=track*smoothstep(.39,.68,streak)*(1.-slush);
-            gR=mix(gR,mix(mix(baseR,.29,glaze),.80,max(salt,slush)),sm*keep);
+            float glaze=track*smoothstep(.44,.71,streak)*(1.-slush);
+            gR=mix(gR,mix(mix(baseR,.155,glaze),.80,max(salt,slush)),sm*keep);
             gN=mix(gN,aN*(1.-glaze*.82)+sn*.72*slush*near,sm*keep);
-            gSnow=mix(gSnow,slush*fresh,sm*keep); gPud*=1.-sm; gWet*=1.-sm*(1.-track*(1.-salt)*.35); gPaint*=1.-slush*sm;
+            gSnow=mix(gSnow,slush*fresh,sm*keep);
+            // Reuse the street reflection mask for wheel ice, without the lake's second IBL lookup.
+            gPud=mix(gPud,.54*glaze*hi,sm*keep);
+            gWet*=1.-sm*(1.-track*.35); gPaint*=1.-slush*sm;
           }
           if(verge>0.&&uSno<.999){
             // a cut lawn edge, uneven by a few blades, with bare soil along the slab
