@@ -719,7 +719,8 @@ vec2 pudRip(vec2 p,float t){
               asp*=curbAO*max(.28,1.14+age+grain+tr*.27);
               asp=mix(asp,vec3(.061,.044,.030)*(.35+grit.r*1.45),dirt*.8);
               aN*=1.+detail*1.35;
-              baseR=mix(baseR,.58,tr*.55);
+              // Exposed aggregate stays matte between the polished wheel paths.
+              baseR=mix(baseR,.53+.11*grain,tr*.72);
               // Tar-filled cracks (longitudinal and transverse)
               float crack=0.;
               if(gDCam<55.){
@@ -872,15 +873,16 @@ vec2 pudRip(vec2 p,float t){
               }
               // A continuous film reflects at grazing angles. Only the grooves and gutter fill deeply.
               if(gWl>.001 || pudEnable>.001){
-                float bowl=(n1.g-.5)*.26+(n2.r-.5)*.54+(n3.b-.5)*.30+(grit.b-.5)*.11;
+                // Broad depressions with broken edges where individual stones breach the film.
+                float bowl=(n1.g-.5)*.22+(n2.r-.5)*.62+(n3.b-.5)*.27-(grit.b-.5)*.16;
                 float basin=jt?.55:max(tr,dirt);
-                float depth=bowl+basin*.21-.243+uSoak*.055;
-                float fw=.028+pixelFootprint*.36;
+                float depth=bowl+basin*.18-.208+uSoak*.055;
+                float fw=.016+pixelFootprint*.42;
                 gPud=pudEnable*smoothstep(-fw,fw,depth)*smoothstep(.08,.60,basin);
                 float rim=pudEnable*smoothstep(-.12,0.,depth)*(1.-gPud);
                 gWet=clamp(max(gWl,uRain*1.42)*(.93+bowl*.45+tr*.11+grain*.09),0.,1.);
                 asp*=1.-gWet*mix(.80,.43,paint);
-                asp*=1.-rim*.38-gPud*.45;
+                asp*=1.-rim*.26-gPud*.39;
                 baseR=mix(baseR,.255-.126*tr+.075*grain,gWet);
                 baseR=mix(baseR,.065,gPud);
                 aN*=mix(1.,.23,gWet)*(1.-gPud*.96);
@@ -995,11 +997,13 @@ vec2 pudRip(vec2 p,float t){
             float near=1.-smoothstep(18.,45.,gDCam);
             vec2 streakUv=l==9.?vW*.09:vec2(u*.21+n2.r*.05,s*.0075);
             vec4 ruts=texture2D(tN,streakUv);
-            float streak=ruts.a*.55+texture2D(tN,streakUv*vec2(5.8,3.7)+.37).b*.45;
+            // The fine longitudinal grain breaks the glaze into short stretches.
+            vec4 fineRut=texture2D(tN,streakUv*vec2(5.8,3.7)+.37);
+            float streak=ruts.a*.55+fineRut.b*.45;
             float track=l==9.?.48:smoothstep(.04,.90,rutBias+(ruts.g-.5)*.24);
             float shoulder=smoothstep(.86,1.50,abs(lx));
             float gut=l==9.?0.:1.-smoothstep(.34,1.06,k+(ruts.b-.5)*.32);
-            float salt=(1.-track)*clamp(.32+(streak-.5)*.84+shoulder*.19,.10,.78);
+            float salt=(1.-track)*clamp(.34+(streak-.5)*1.16+shoulder*.19,.07,.81);
             salt*=1.-max(gPaint*.74,max(gMetal,seal*.84));
             // Warm the exposed stone slightly under the blue winter sky.
             vec3 road=asp*vec3(1.20,1.025,.84)*mix(1.,.72,track);
@@ -1014,10 +1018,17 @@ vec2 pudRip(vec2 p,float t){
             road*=.86+.28*ruts.r;
             c=mix(c,road,sm*keep);
             vec2 sn=grit.ba-.5;
-            float glaze=track*smoothstep(.39,.68,streak)*(1.-slush);
-            gR=mix(gR,mix(mix(baseR,.29,glaze),.80,max(salt,slush)),sm*keep);
-            gN=mix(gN,aN*(1.-glaze*.82)+sn*.72*slush*near,sm*keep);
-            gSnow=mix(gSnow,slush*fresh,sm*keep); gPud*=1.-sm; gWet*=1.-sm*(1.-track*(1.-salt)*.35); gPaint*=1.-slush*sm;
+            if(hi>.75) sn+=tU*(fineRut.g-.5)*.34;
+            // Opposing slopes along the edges of each depressed tyre path.
+            float slope=sign(lx)*sign(.78-abs(lx))*track*(1.-track);
+            if(l!=9.) sn+=tU*(slope*hi);
+            float glaze=track*smoothstep(.48,.68,streak)*(1.-slush);
+            gR=mix(gR,mix(mix(baseR,.225,glaze),.80,max(salt,slush)),sm*keep);
+            gN=mix(gN,aN*(1.-glaze*.82)+sn*.72*max(slush,salt)*near,sm*keep);
+            gSnow=mix(gSnow,slush*fresh,sm*keep);
+            // Reuse the street reflection mask for wheel ice, without the lake's second IBL lookup.
+            gPud=mix(gPud,.27*glaze*hi,sm*keep);
+            gWet*=1.-sm*(1.-track*.35); gPaint*=1.-slush*sm;
           }
           if(verge>0.&&uSno<.999){
             // a cut lawn edge, uneven by a few blades, with bare soil along the slab
@@ -1589,10 +1600,15 @@ export function* shape(k, d, nr, allZones, detail) {
 }
 
 export class City {
+  get view() { return this._view; }
+  set view(distance) {
+    this._view = distance;
+    this.groundU.qual.value = distance > 900 ? 1 : distance > 600 ? .5 : 0;
+  }
   constructor(M, U, opt) {
     this.M = M; this.U = U; this.group = new THREE.Group();
     this.zones = opt.zones || [];
-    this.groundU = { qual: { value: (opt.view || 900) > 900 ? 1 : (opt.view || 900) > 600 ? .5 : 0 } };
+    this.groundU = { qual: { value: 0 } };
     this.detail = (opt.view || 900) > 850 ? 2 : (opt.view || 900) > 600 ? 1 : 0;
     this.ground = new Ground(M, U, opt, this.groundU); this.group.add(this.ground.group); this.walls = opt.walls; this.mat = facadeMaterial(opt.aniso, U, opt.pics); this.mat.shadowSide = THREE.FrontSide;
     this.tiles = new Map(); this.queue = []; const T = new Map(), pend = new Map(), self = this; const tk = (x, z) => Math.floor(x / TILE) + ',' + Math.floor(z / TILE); const at = k => { let t = T.get(k); if (!t) T.set(k, t = { b: [], e: [], s: [] }); return t; }; this.T = { has: k => T.has(k) || pend.has(k) || !!M.outer.b[k] || !!M.outer.s[k], get: k => { self.grow(k); return T.get(k); } }; this.at = at; this.pend = pend; const far = new GB();
@@ -1669,7 +1685,7 @@ export class City {
       }
     });
     const t = leanTex(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, roughness: .42, metalness: .16 }); m.emissiveIntensity = .08 + this.U.night.value * .95; this.signMat.push(m); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); const M = new THREE.Mesh(g, m); M.userData.sign = m; return M; }
-  update(x, z, budget = 1, vx = 0, vz = 0) { this.lod.update(x, z); if (this.bankNew || !(Math.hypot(x - this.bx, z - this.bz) < 4)) { this.bankNew = false; this.bx = x; this.bz = z; for (const m of this.banks) bankDetail(m, x, z); } const whole = budget > 1; this.gN = (this.gN || 0) + 1; if (this.gN % 5 === 1 || budget > 1) this.ground.update(x, z, this.view > 1300 ? 3600 : this.view * 1.4 + 500); const cx = Math.floor(x / TILE), cz = Math.floor(z / TILE), R = Math.ceil(this.view / TILE); if (this.lx !== cx || this.lz !== cz || this.lv !== this.view) { this.lx = cx; this.lz = cz; this.lv = this.view; this.groundU.qual.value = this.view > 900 ? 1 : this.view > 600 ? .5 : 0; this.queue = []; for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { const k = (cx + i) + ',' + (cz + j), d = Math.hypot(i, j); if (d < 2.3) this.grow(k); if (d <= R + .3 && !this.tiles.has(k) && k !== this.job?.k && !this.sent?.has(k) && !this.back?.some(m => m.k === k) && this.T.has(k)) this.queue.push([d, k]); } this.queue.sort((a, b) => a[0] - b[0]);
+  update(x, z, budget = 1, vx = 0, vz = 0) { this.lod.update(x, z); if (this.bankNew || !(Math.hypot(x - this.bx, z - this.bz) < 4)) { this.bankNew = false; this.bx = x; this.bz = z; for (const m of this.banks) bankDetail(m, x, z); } const whole = budget > 1; this.gN = (this.gN || 0) + 1; if (this.gN % 5 === 1 || budget > 1) this.ground.update(x, z, this.view > 1300 ? 3600 : this.view * 1.4 + 500); const cx = Math.floor(x / TILE), cz = Math.floor(z / TILE), R = Math.ceil(this.view / TILE); if (this.lx !== cx || this.lz !== cz || this.lv !== this.view) { this.lx = cx; this.lz = cz; this.lv = this.view; this.queue = []; for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { const k = (cx + i) + ',' + (cz + j), d = Math.hypot(i, j); if (d < 2.3) this.grow(k); if (d <= R + .3 && !this.tiles.has(k) && k !== this.job?.k && !this.sent?.has(k) && !this.back?.some(m => m.k === k) && this.T.has(k)) this.queue.push([d, k]); } this.queue.sort((a, b) => a[0] - b[0]);
       for (const [k, t] of this.tiles) { const [i, j] = k.split(',').map(Number); if (Math.hypot(i - cx, j - cz) > R + 1.6) { this.group.remove(t); t.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.userData.lod) this.lod.drop(o); if (o.userData.kit) kitDrop(o); if (o.userData.bank) this.banks.delete(o); if (o.userData.sign) { o.material.map.dispose(); o.material.dispose(); this.signMat.splice(this.signMat.indexOf(o.material), 1); } }); this.tiles.delete(k); this.tileMeta.delete(k); } } }
     // nearest tiles first, leaning towards where you are heading; anything close by is never left waiting
     if (this.queue.length > 1 && (this.qn = (this.qn || 0) + 1) % 8 === 0) { const px = (x + vx * 2.5) / TILE - .5, pz = (z + vz * 2.5) / TILE - .5; for (const q of this.queue) { const [i, j] = q[1].split(',').map(Number); q[0] = Math.hypot(i - px, j - pz); } this.queue.sort((a, b) => a[0] - b[0]); if (this.queue[0][0] < 1.6) budget++; }
