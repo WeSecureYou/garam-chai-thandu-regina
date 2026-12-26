@@ -1,6 +1,7 @@
 // First-person view: on foot at head height, and a real built cabin in every driven vehicle.
 // Exported maths (needle/wheel) stay pure so they can be unit-tested in Node without a DOM.
 import * as THREE from 'three';
+import { carView } from './carreflection.js';
 import { GLASS } from './lights.js';
 import { weak } from './power.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -170,17 +171,6 @@ function glassSheet(frost) {
   }
   return canvasTex(c);
 }
-function paintMirrorStatic(g, W, H, st) {
-  const sky = g.createLinearGradient(0, 0, 0, H);
-  if (st.night > .5) { sky.addColorStop(0, '#0a1224'); sky.addColorStop(1, '#2a3040'); } else if (st.rain > .05) { sky.addColorStop(0, '#5d6b7a'); sky.addColorStop(1, '#9aa7b4'); } else { sky.addColorStop(0, '#7fb0dd'); sky.addColorStop(.55, '#d9e8f2'); sky.addColorStop(1, '#aebbc4'); }
-  g.fillStyle = sky; g.fillRect(0, 0, W, H);
-  g.fillStyle = st.snow > .4 ? '#c9d4e2' : '#7d8a76'; g.fillRect(0, H * .58, W, H * .42);
-  g.fillStyle = '#3c4148'; g.beginPath(); g.moveTo(W * .38, H); g.lineTo(W * .47, H * .58); g.lineTo(W * .53, H * .58); g.lineTo(W * .62, H); g.closePath(); g.fill();
-  g.fillStyle = 'rgba(240,245,250,.8)'; g.fillRect(W * .485, H * .6, W * .03, H * .05);
-  if (st.night > .3) { g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(W * .3, H * .68, 3, 0, 7); g.arc(W * .7, H * .68, 3, 0, 7); g.fill(); }
-  const v = g.createRadialGradient(W / 2, H / 2, H * .4, W / 2, H / 2, W * .62); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.28)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
-}
-
 // ---- instrument painters (called at 15 Hz) ----
 function dial(g, cx, cy, r, t01, label, sub, nums, needleCol = '#e8563c') {
   g.fillStyle = '#0a0c0f'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
@@ -332,11 +322,10 @@ const SIT = { rickshaw: [-.1, -.1, .13], scooter: [.05, -.22, .27], bike: [.05, 
 const _size = new THREE.Vector3(), _eye = { x: 0, z: 0 };
 const _v = new THREE.Vector3(), _t = new THREE.Vector3(), _c = new THREE.Color();
 
-const _vp = new THREE.Vector4();
 export class Cockpit {
   constructor(G) {
     this.G = G; this._on = false; this._car = null; this._int = null; this._shell = null;
-    this._ph = 0; this._wp = 0; this._scrT = 0; this._mirT = 1; this._fr = 0; this._pv = 0; this._ax = 0; this._lat = 0;
+    this._ph = 0; this._wp = 0; this._scrT = 0; this._fr = 0; this._pv = 0; this._ax = 0; this._lat = 0;
     this._fare = 25; this._dist = 0; this._rt = null; this._rear = null; this._atlas = null; this._eyeW = new THREE.Vector3(); this.fx = new CabinFX(G); this._fxv = null;
   }
   active() { const G = this.G; return !!G && (G.camMode || 0) === 2 && !G.demo && !G.plane?.on; }
@@ -371,7 +360,7 @@ export class Cockpit {
     else if (w.n === 2) { car.v.fresh = 0; if (this._car) this._clearCar(); this._w = w; try { this._build(car); } catch (err) { console.warn('cockpit build failed', err?.message); this._clearCar(); this._w = w; w.n = 99; return; } if (!this._int) { w.n = 99; return; } this._back(car); this._park(); w.n = 3; }
     else if (w.n === 3) {
       w.n = 4; const g = this._int.group, r = G.r, was = r.getRenderTarget(), next = () => { if (this._w === w && w.n === 4) w.n = 5; };
-      try { if (G.comp) r.setRenderTarget(this._one ||= new THREE.WebGLRenderTarget(1, 1)); r.compileAsync(g, G.cam, G.scene).then(next, next); } catch { next(); } finally { r.setRenderTarget(was); } setTimeout(next, 12000);
+      try { if (G.comp) r.setRenderTarget(G.occ.capture); r.compileAsync(g, G.cam, G.scene).then(next, next); } catch { next(); } finally { r.setRenderTarget(was); } setTimeout(next, 12000);
     } else if (w.n === 5) {
       const it = this._int; if (!it || !this._parked) { w.n = 9; return; }
       if (!w.list) { w.list = []; it.group.traverse(o => { if (o.isMesh && o.layers.mask) { w.list.push([o, o.layers.mask, o.frustumCulled]); o.layers.mask = 0; } }); w.i = 0; it.group.visible = true; }
@@ -437,15 +426,13 @@ export class Cockpit {
   }
   // A cabin taken from a real car file, set around the driver's eye. Same fields as the built one, so the rest of the class does not care.
   _real(car, K, d, [name, kind, grey, up = 0], t) {
-    const G = this.G, eye = [d.x, d.y + .74 + up, d.z + .12], group = new THREE.Group(), own = [], st0 = { night: G.sky?.U?.night?.value || 0, rain: G.sky?.w?.rain || 0, snow: SZ.sno.value }; group.name = 'cockpit:' + car.id;
-    const useRT = !LEAN; let mir; this._staticMirror = null;
-    if (useRT) { this._mirRT(); this._rt.texture.repeat.set(1, -1); this._rt.texture.offset.set(0, 1); mir = this._mirMat({ side: THREE.DoubleSide }); }
-    else { const tex = this._mirrorStaticTex(st0); tex.flipY = false; mir = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: THREE.DoubleSide }); this._staticMirror = { tex, canvas: tex.image }; own.push(tex); }
+    const G = this.G, eye = [d.x, d.y + .74 + up, d.z + .12], group = new THREE.Group(), own = []; group.name = 'cockpit:' + car.id;
+    const mir = this.mirrorMaterial();
     const screenMats = [], tx = {}, W0 = LEAN ? 420 : 768, scr = (k, w, h) => { const c = makeCanvas(W0, Math.max(64, Math.round(W0 * h / w))), x = tx[k] = canvasTex(c); x.flipY = false; const m = new THREE.MeshBasicMaterial({ map: x, side: THREE.DoubleSide }); Object.defineProperty(m, 'emissiveIntensity', { set: v => m.color.setScalar(v), get: () => m.color.r }); screenMats.push(m); own.push(x, m); return m; };
-    const pm = car.v.real?.root.children.find(o => o.userData.k === 'paint')?.material, paint = new THREE.MeshStandardMaterial({ color: pm?.color || '#5a6068', metalness: .35, roughness: .34, envMapIntensity: 1.1, side: THREE.DoubleSide }); own.push(mir, paint);
+    const pm = car.v.real?.root.children.find(o => o.userData.k === 'paint')?.material, paint = new THREE.MeshStandardMaterial({ color: pm?.color || '#5a6068', metalness: .35, roughness: .34, envMapIntensity: 1.1, side: THREE.DoubleSide }); own.push(paint);
     const F = fitCabin(t, name, grey, { scr, mir, paint }); F.group.position.set(...eye); group.add(F.group);
     const mesh = (g, m, x, y, z, rx = 0, ry = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, 0, 'YXZ'); group.add(o); return o; }, dark = new THREE.MeshStandardMaterial({ color: '#0c0d0f', roughness: .8 });
-    if (!F.mirror) { mesh(new RoundedBoxGeometry(.25, .068, .02, 3, .01), dark, eye[0] - .36, eye[1] + .1, eye[2] + .56, -.08, .3); const q = mesh(new THREE.PlaneGeometry(.236, .054), mir, eye[0] - .357, eye[1] + .1, eye[2] + .548, 0, Math.PI + .3); const uv = q.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 1 - uv.getX(i), 1 - uv.getY(i)); }
+    if (!F.mirror) { mesh(new RoundedBoxGeometry(.25, .068, .02, 3, .01), dark, eye[0] - .36, eye[1] + .1, eye[2] + .56, -.08, .3); mesh(new THREE.PlaneGeometry(.236, .054), mir, eye[0] - .357, eye[1] + .1, eye[2] + .548, 0, Math.PI + .3); }
     let laptopTex = null; if (car.id === 'police') { const lc = makeCanvas(320, 200); laptopTex = canvasTex(lc); const lm = new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveMap: laptopTex, emissiveIntensity: .8, roughness: .3 }); own.push(laptopTex, lm); mesh(new THREE.PlaneGeometry(.27, .17), lm, eye[0] - .36, eye[1] - .4, eye[2] + .43, -.3, Math.PI - .45); mesh(new RoundedBoxGeometry(.29, .19, .014, 2, .006), dark, eye[0] - .357, eye[1] - .4, eye[2] + .44, -.3, Math.PI - .45); mesh(new RoundedBoxGeometry(.29, .016, .2, 2, .006), dark, eye[0] - .4, eye[1] - .49, eye[2] + .32, 0, Math.PI - .45); }
     // the car's own bonnet starts where the dashboard ends, with the black scuttle panel between them
     while (this._size(t)); const zc = this._cowlZ(K, d, [name, kind, grey, up], t), nose = car.v.real && this._bonnet(car, zc); if (nose) group.add(...nose); mesh(new THREE.BoxGeometry(K.hw * 1.86, .02, .5), dark, 0, Math.min(K.cowl[0], eye[1] + t.userData.top) - .05, zc - .1);
@@ -462,9 +449,10 @@ export class Cockpit {
     // roof light: a small lens above the mirror that glows, plus the third lamp of the cabin shaders
     const domeMat = new THREE.MeshStandardMaterial({ color: '#3a3c40', emissive: '#ffe6bf', emissiveIntensity: 0, roughness: .4 }), domeP = new THREE.Vector3(eye[0] - side * .18, eye[1] + .03, eye[2] + .2); own.push(domeMat);
     mesh(new THREE.PlaneGeometry(.11, .04), domeMat, eye[0] - side * .34, eye[1] + t.userData.roof - .008, eye[2] + .2, Math.PI / 2);
+    this._aimMirrors(group, mir, new THREE.Vector3(eye[0], eye[1] + (seat?.up || 0), eye[2] + .07));
     car.v.group.add(group); this._hide(car); this._intKind = 'cab';
     this._int = { group, wipers, glassRain, glassFrost, screenMats, clusterTex: tx.cluster, centreTex: tx.map, laptopTex, style: { kind: 'real' }, kind: 'cab', id: car.id, real: kind, up, seat, wheel: F.wheel, lit: F.lit, amb: F.amb, amb2: F.amb2, ambLights, own, domeMat, domeP, starMesh, starMat, aGlow: .7, n: 0 };
-    this._car = car; this._dist = 0; this._scrT = 0; this._mirT = 0; this._fxv = null; this.applyCarCfg(car); if (laptopTex) paintLaptop(laptopTex.image.getContext('2d'), 320, 200, this._state(car)); this._drawScreens(car); this._drawScreens(car);
+    this._car = car; this._dist = 0; this._scrT = 0; this._fxv = null; this.applyCarCfg(car); if (laptopTex) paintLaptop(laptopTex.image.getContext('2d'), 320, 200, this._state(car)); this._drawScreens(car); this._drawScreens(car);
   }
   // Procedural textures for the rear cabin: pebble leather grain + bump, stitched panel, speaker grille, woven headliner, ribbed carpet.
   _rearTex() {
@@ -828,9 +816,7 @@ export class Cockpit {
     }
     return new THREE.Color('#5a6068');
   }
-  _mirrorStaticTex(st0) { const c = makeCanvas(LEAN ? 128 : 256, LEAN ? 48 : 96); paintMirrorStatic(c.getContext('2d'), c.width, c.height, st0); return canvasTex(c); }
   _build(car) {
-    if (this._rt && LEAN) { this._rt.dispose(); this._rt = null; }
     if (car.id === 'f1') return this._f1(car);
     const real = cabinOf(car), K0 = real && CABS[car.v.real?.name];
     if (K0) { // the real one; for the moment it takes to load, just the open road
@@ -863,7 +849,7 @@ export class Cockpit {
     const sph = (r, mat, x, y, z) => put(new THREE.SphereGeometry(r, 12, 9), mat, x, y, z);
     const finish = () => { for (const [mat, list] of buckets) { if (!list.length) continue; const merged = mergeGeometries(list, false); for (const gg of list) gg.dispose(); const m = new THREE.Mesh(merged, mat); m.receiveShadow = true; group.add(m); } buckets.clear(); };
 
-    const open2 = style.kind === 'bike', rick = style.kind === 'rick', closed = !open2 && !rick;
+    const open2 = style.kind === 'bike', rick = style.kind === 'rick';
     const dashDist = K ? clamp(K.cowl[1] - d.z - .3, .62, .84) : style.kind === 'truck' || style.kind === 'bus' || style.kind === 'tempo' ? .62 : style.kind === 'lux' ? .58 : .62;
     const dashTopY = K ? Math.min(K.cowl[0], d.y + .54) : d.y + (style.kind === 'truck' || style.kind === 'bus' ? .52 : style.kind === 'lux' ? .38 : .42);
     const floorY = clamp(d.y - .5, .16, d.y - .3);
@@ -877,17 +863,7 @@ export class Cockpit {
     const scr = LEAN ? 256 : 512;
     const screenMat = tex => { const m = new THREE.MeshStandardMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .5, roughness: .35, metalness: 0 }); screenMats.push(m); return m; };
     const plane = (w, h, mat, x, y, z, ry = Math.PI, rx = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0, 'YXZ'); group.add(m); return m; };
-    const night0 = G.sky?.U?.night?.value || 0;
-    const useRT = !LEAN && closed;
-    let mirrorMat;
-    if (useRT) {
-      this._mirRT();
-      mirrorMat = this._mirMat(); mirrorMat.userData.rt = 1;
-    } else {
-      const st0 = { night: night0, rain: G.sky?.w?.rain || 0, snow: SZ.sno.value };
-      const tex = this._mirrorStaticTex(st0); mirrorMat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
-      this._staticMirror = { tex, canvas: tex.image };
-    }
+    const mirrorMat = this.mirrorMaterial();
 
     if (open2 || rick) {
       // open machines: floor, seat, cowl/leg shield, bars that turn with the fork, one round pod
@@ -1037,10 +1013,11 @@ export class Cockpit {
       this._intKind = 'cab';
     }
     finish();
+    this._aimMirrors(group, mirrorMat, new THREE.Vector3(d.x, d.y + .74, d.z + .19));
     car.v.group.add(group);
     this._shell = rick ? this._shellMeshes(car).filter(m => m.material?.transparent && m.renderOrder === 2) : this._shellMeshes(car); for (const m of this._shell) { m.userData._cv = m.visible; m.visible = false; }
     this._int = { group, spin, barSpin, wipers, glassRain, glassFrost, screenMats, clusterTex, centreTex, wideTexs, laptopTex, style, kind: this._intKind, id };
-    this._car = car; this._fare = 25; this._dist = 0; this._scrT = 0; this._mirT = 0;
+    this._car = car; this._fare = 25; this._dist = 0; this._scrT = 0;
     if (laptopTex) paintLaptop(laptopTex.image.getContext('2d'), laptopTex.image.width, laptopTex.image.height, this._state(car));
   }
   _state(car) {
@@ -1071,23 +1048,13 @@ export class Cockpit {
     const cuff = new THREE.MeshStandardMaterial({ color: '#f28a16', roughness: .62, metalness: .06 });
     const dark = new THREE.MeshStandardMaterial({ color: '#0c0e12', roughness: .6, metalness: .15 });
     own.push(carb, grip, metal, glove, cuff, dark);
-    const useRT = !LEAN; let mir; this._staticMirror = null;
-    if (useRT) {
-      this._mirRT(); this._rt.texture.repeat.set(1, -1); this._rt.texture.offset.set(0, 1);
-      mir = this._mirMat({ side: THREE.DoubleSide });
-    } else {
-      const tex = this._mirrorStaticTex({ night: G.sky?.U?.night?.value || 0, rain: G.sky?.w?.rain || 0, snow: SZ.sno.value });
-      tex.flipY = false; mir = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: THREE.DoubleSide });
-      this._staticMirror = { tex, canvas: tex.image }; own.push(tex);
-    }
-    own.push(mir);
+    const mir = this.mirrorMaterial();
     // Small live side mirrors perched on the car's mirror pods (left & right), facing the driver
     const mirHousing = new RoundedBoxGeometry(.134, .07, .016, 2, .008);
     for (const sx of [-1, 1]) {
       const mx = sx * .485, my = .842, mz = .9, ry = sx * .44; // on the driver's side of the car's own mirror pods
       const box = new THREE.Mesh(mirHousing, carb); box.position.set(mx, my, mz); box.rotation.set(-.04, ry, 0); group.add(box);
       const gl = new THREE.Mesh(new THREE.PlaneGeometry(.12, .056), mir);
-      const uv = gl.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 1 - uv.getX(i), 1 - uv.getY(i));
       gl.position.set(mx - Math.sin(ry) * .0095, my, mz - Math.cos(ry) * .0095); gl.rotation.set(-.04, Math.PI + ry, 0, 'YXZ'); group.add(gl);
     }
     // Steering column shaft reaching forward into the tub bulkhead
@@ -1173,9 +1140,11 @@ export class Cockpit {
     visor.frustumCulled = false; visor.renderOrder = 10; visor.visible = false;
     G.cam.add(visor); this._visor = visor;
     this._shell = cut.hide; for (const m of cut.hide) { m.userData._cv = m.visible; m.visible = false; }
+    const driver = this._drv(car);
+    this._aimMirrors(group, mir, new THREE.Vector3(driver.x, driver.y + .74, driver.z + .12));
     car.v.group.add(group); this._intKind = 'f1';
     this._int = { group, spin, halo, pillar, shiftLeds, visorMat: vm, clusterTex, screenMats: [], style: { kind: 'f1' }, kind: 'f1', id: 'f1', own, f1: 1, seat: { up: 0, top: .14 } };
-    this._car = car; this._dist = 0; this._scrT = 0; this._mirT = 0; this._drawScreens(car);
+    this._car = car; this._dist = 0; this._scrT = 0; this._drawScreens(car);
   }
   // copies of the real bodywork without the halo triangles, so the rest of the car stays in view
   _noHalo(car) {
@@ -1206,7 +1175,6 @@ export class Cockpit {
     if (fx) { st.rpm = fx.rpm; st.kmh = fx.kmh; st.dm = fx.cfg.dm; st.dmName = driveModeNames(car.id, it.real)[st.dm]; }
     if (it.f1) {
       const a = it.clusterTex?.image; if (a) { paintF1Wheel(a.getContext('2d'), a.width, a.height, st); it.clusterTex.needsUpdate = true; }
-      if (this._staticMirror && !this._rt) { const c = this._staticMirror.canvas; this._mirT -= 1; if (this._mirT <= 0) { this._mirT = 90; paintMirrorStatic(c.getContext('2d'), c.width, c.height, st); this._staticMirror.tex.needsUpdate = true; } }
       return;
     }
     if (it.real) { // small phones draw one of the two screens at a time
@@ -1228,37 +1196,80 @@ export class Cockpit {
     if (it.rearRoof) it.rearRoof.emissiveIntensity = 1 - st.night * .75;
     if (it.glassRain) { const u = it.glassRain.uniforms; const fall = this.G.sky?.w?.fall || 0; u.uF.value = clamp(fall * 1.05); u.uA.value = Math.max(clamp(st.rain * 1.1), fall > .1 ? .12 + fall * .16 : 0); u.uN.value = st.night; }
     if (it.glassFrost) { it.heat = Math.min(1, (it.heat || 0) + 1 / 900); it.glassFrost.opacity = clamp(st.snow * clamp((3 - st.temp) / 10, 0, 1) * (.6 - .42 * it.heat)); it.glassFrost.color.setScalar(1 - .72 * (st.night ?? this.G.sky?.U?.night?.value ?? 0)); } // the heater slowly clears it
-    if (this._staticMirror && !this._rt) { const c = this._staticMirror.canvas; this._mirT -= 1; if (this._mirT <= 0) { this._mirT = 90; paintMirrorStatic(c.getContext('2d'), c.width, c.height, st); this._staticMirror.tex.needsUpdate = true; } }
   }
   // The mirror picture must have the very same format as the main picture (colour type, samples, depth and stencil). With any other
   // format the graphics card builds every shader of the city a second time, and the game stood still for three seconds.
-  _mirRT() {
-    const m = this.G.occ?.capture, n = m?.samples || 0; if (this._rt && (this._rt.samples !== n || !!m !== !!this._rt.like)) { this._rt.dispose(); this._rt = null; }
-    if (this._rt) return this._rt;
-    if (m) this._rt = new THREE.WebGLRenderTarget(480, 160, { type: THREE.HalfFloatType, samples: n, stencilBuffer: true, resolveStencilBuffer: false });
-    else { const texture = new THREE.FramebufferTexture(480, 160); this._rt = { texture, samples: 0, dispose: () => texture.dispose() }; } // Low draws straight to the screen, so its mirror is copied off the screen
-    this._rt.like = !!m; return this._rt;
+  // One rear camera for all three pieces of glass. Project rays in car space:
+  // +X is the driver's left and the right of the rear camera. This also handles
+  // imported mirrors with reversed UVs or a negative scale on one side.
+  _aimMirrors(group, mat, eye) {
+    const p = new THREE.Vector3(), center = new THREE.Vector3(), ray = new THREE.Vector3();
+    const normal = new THREE.Vector3(), out = new THREE.Vector3();
+    group.updateMatrixWorld(true);
+    this._fr = 0;
+    group.traverse(o => {
+      if (o.material !== mat) return;
+      if (o.userData.keep) {
+        o.geometry = o.geometry.clone();
+        o.userData.keep = false;
+      }
+      const geo = o.geometry, pos = geo.attributes.position;
+      const uv = new THREE.BufferAttribute(new Float32Array(pos.count * 2), 2);
+      geo.computeBoundingBox();
+      geo.boundingBox.getCenter(center).applyMatrix4(o.matrixWorld);
+      const side = Math.abs(center.x) > .3 ? Math.sign(center.x) : 0;
+      out.set(.285 * side, side ? -.047 : -.012, -1).normalize();
+      // Aim the bisector at the seated driver. Convex side mirrors cover
+      // the next lane even when the passenger mirror is farther away.
+      normal.subVectors(eye, center).normalize().add(out).normalize();
+      const spread = side ? Math.min(4, 2.85 * center.distanceTo(eye)) : 1.6;
+      for (let i = 0; i < pos.count; i++) {
+        p.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+        ray.subVectors(p, eye).normalize().reflect(normal);
+        ray.sub(out).multiplyScalar(spread).add(out);
+        const depth = Math.max(.4, -ray.z);
+        uv.setXY(i, .5 + ray.x / (1.44 * depth), .5 + (ray.y / depth + .06) / .54);
+      }
+      geo.setAttribute('uv', uv);
+    });
   }
-  // A picture copied off the screen is already in screen colours.
-  _mirMat(o) {
-    const m = new THREE.MeshBasicMaterial({ map: this._rt.texture, toneMapped: false, ...o });
-    if (!this._rt.like) { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = pow(diffuseColor.rgb, vec3(2.2));'); }; m.customProgramCacheKey = () => 'mir-screen'; }
+  mirrorMaterial() {
+    const G = this.G, main = G.occ?.capture, n = main?.samples || 0;
+    if (this._rt && this._rt.samples === n && !!main === this._rt.like) return this._mirror;
+    this._rt?.dispose();
+    if (main) {
+      this._rt = main.clone();
+      this._rt.setSize(LEAN ? 512 : 1024, LEAN ? 192 : 384);
+      G.r.initRenderTarget(this._rt);
+    } else {
+      // Low renders straight to the screen. Copy a small scissored view in
+      // the same framebuffer so the driver never switches pipeline formats.
+      const texture = new THREE.FramebufferTexture(256, 96);
+      texture.minFilter = texture.magFilter = THREE.LinearFilter;
+      this._rt = { texture, samples: 0, dispose: () => texture.dispose() };
+    }
+    this._rt.like = !!main;
+    const m = this._mirror ||= new THREE.MeshBasicMaterial({ color: 0xe2ebee, toneMapped: false, side: THREE.DoubleSide });
+    m.map = this._rt.texture;
+    m.needsUpdate = true;
+    m.onBeforeCompile = THREE.Material.prototype.onBeforeCompile;
+    m.customProgramCacheKey = THREE.Material.prototype.customProgramCacheKey;
+    m.userData.rt = 1;
+    if (!main) {
+      m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = sRGBTransferEOTF(diffuseColor).rgb;'); };
+      m.customProgramCacheKey = () => 'mir-screen';
+    }
     return m;
   }
   _rearView(car) {
-    const G = this.G, it = this._int; if (!it || !this._rt || !G.r) return;
-    try {
-      this._rear ||= new THREE.PerspectiveCamera(62, 3, .1, 130);
-      const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
-      // look out from the back window, so the car's own roof and pillars never fill the glass
-      const e = this._eyeW, back = it.f1 ? 2.7 : (car.spec?.l || car.len || 4.6) * .3;
-      this._rear.position.set(car.x - fx * back, e.y + .1, car.z - fz * back);
-      this._rear.lookAt(car.x - fx * (back + 10), e.y - .7, car.z - fz * (back + 10));
-      it.group.visible = false; const lawn = G.meadow?.group || G.meadow?.mesh, lv = lawn?.visible; if (lawn) lawn.visible = false; const pv = G.me?.group.visible; if (G.me?.group) G.me.group.visible = false;
-      const sm = G.r.shadowMap.autoUpdate, su = G.r.shadowMap.needsUpdate, mu = G.scene.matrixWorldAutoUpdate; G.r.shadowMap.autoUpdate = G.r.shadowMap.needsUpdate = false; G.scene.matrixWorldAutoUpdate = false; this._rear.updateMatrixWorld();
-      if (this._rt.like) { G.r.setRenderTarget(this._rt); G.r.render(G.scene, this._rear); G.r.setRenderTarget(null); } else { const r = G.r, k = r.getPixelRatio(), v = r.getViewport(_vp); r.setViewport(0, 0, 480 / k, 160 / k); r.setScissor(0, 0, 480 / k, 160 / k); r.setScissorTest(true); r.render(G.scene, this._rear); r.copyFramebufferToTexture(this._rt.texture); r.setScissorTest(false); r.setViewport(v); } G.r.shadowMap.autoUpdate = sm; G.r.shadowMap.needsUpdate = su; G.scene.matrixWorldAutoUpdate = mu;
-      it.group.visible = true; if (lawn) lawn.visible = lv; if (G.me?.group) G.me.group.visible = pv;
-    } catch { /* mirror falls back to whatever texture it already has */ }
+    const G = this.G;
+    this.mirrorMaterial(); // Quality may have changed while seated.
+    const rt = this._rt;
+    const cam = this._rear ||= new THREE.PerspectiveCamera(2 * Math.atan(.27) * 180 / Math.PI, 8 / 3, .16, 110);
+    const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
+    cam.position.set(car.x, this._eyeW.y, car.z);
+    cam.lookAt(car.x - fx, cam.position.y - .06, car.z - fz);
+    carView(G, car, cam, rt.like ? rt : null, rt.like ? null : rt.texture);
   }
   camera(dt) {
     const G = this.G;
@@ -1407,7 +1418,7 @@ export class Cockpit {
         w.pv.rotation.z = lerp(w.sx * -1.42, w.sx * .22, sweep);
       }
       if ((this._scrT -= dt) <= 0) { this._scrT = 1 / 15; this._drawScreens(car); }
-      if (this._rt && ++this._fr % (G.set?.q === 'low' || (G.ft || 0) > 19 ? 4 : 3) === 0) this._rearView(car); // the mirrors give way first when time is short
+      if (this._rt && this._fr++ % (G.set.q === 'low' ? 6 : G.ft > 19 ? 4 : 3) === 0) this._rearView(car); // the mirrors give way first when time is short
     }
     return true;
   }

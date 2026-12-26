@@ -10,19 +10,28 @@ let atlas, frame = 0, faces = 0, lastCar, lastHour;
 
 // A secondary camera must never redraw the shadow maps or disturb the main
 // camera's visibility state, even if the device loses its context mid-render.
-export function carView(G, car, cam, target) {
+const viewport = new THREE.Vector4(), scissor = new THREE.Vector4();
+export function carView(G, car, cam, target, copy) {
   const r = G.r, scene = G.scene, sm = r.shadowMap, old = r.getRenderTarget();
   const auto = sm.autoUpdate, dirty = sm.needsUpdate, update = scene.matrixWorldAutoUpdate;
   const body = car.v.group, driver = G.me.group, grass = G.meadow?.group || G.meadow?.mesh;
   const bv = body.visible, dv = driver.visible, gv = grass?.visible;
+  const clip = r.getScissorTest();
+  if (copy) { r.getViewport(viewport); r.getScissor(scissor); }
   try {
     body.visible = driver.visible = false;
     if (grass) grass.visible = false;
     sm.autoUpdate = sm.needsUpdate = scene.matrixWorldAutoUpdate = false;
     cam.updateMatrixWorld();
     r.setRenderTarget(target);
+    if (copy) {
+      const k = r.getPixelRatio(), w = copy.image.width / k, h = copy.image.height / k;
+      r.setViewport(0, 0, w, h); r.setScissor(0, 0, w, h); r.setScissorTest(true);
+    }
     r.render(scene, cam);
+    if (copy) r.copyFramebufferToTexture(copy);
   } finally {
+    if (copy) { r.setViewport(viewport); r.setScissor(scissor); r.setScissorTest(clip); }
     r.setRenderTarget(old);
     sm.autoUpdate = auto; sm.needsUpdate = dirty; scene.matrixWorldAutoUpdate = update;
     body.visible = bv; driver.visible = dv;
