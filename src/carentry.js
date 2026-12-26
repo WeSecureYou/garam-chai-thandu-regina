@@ -9,7 +9,7 @@ const lerp = (a, b, t) => a + (b - a) * t, turn = (a, b, t) => a + atan2(sin(b -
 const OPEN = new Set(['rickshaw', 'chakdo', 'bike', 'scooter', 'f1']), TWO = new Set(['bike', 'scooter']), NODOOR = new Set(['bus', 'citybus']);
 
 // ---- the door: triangles inside the box go to the door, the rest stay on the body, both on one set of vertices
-const cuts = new WeakMap(); // geometry -> {box key, body, door}
+const cuts = new WeakMap(); // geometry -> Map(box and place in the car -> {body, door})
 
 function* clip(geo, mat, matrix, box, two) {
   const attrs = Object.entries(geo.attributes), pos = geo.attributes.position, idx = geo.index, n = idx ? idx.count : pos.count, p = new THREE.Vector3();
@@ -67,12 +67,13 @@ function meshes(group, skip) {
 }
 
 function* cutAll(group, skip, S) {
-  const key = `${S.side} ${S.y0} ${S.z0}`, found = [], box = new THREE.Box3();
+  const found = [], box = new THREE.Box3();
   for (const [m, mx] of meshes(group, skip)) {
     const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); box.copy(g.boundingBox).applyMatrix4(mx);
     if ((S.side > 0 ? box.max.x : -box.min.x) < S.x || box.max.y < S.y0 || box.min.y > S.y1 || box.max.z < S.z0 || box.min.z > S.z1) continue;
-    let c = cuts.get(g);
-    if (!c || c.key !== key) { const r = yield* clip(g, m.material, mx, S, m.material.side === THREE.FrontSide); cuts.set(g, c = { key, ...r }); }
+    // one shape can be used twice in a car (left and right), so its place is part of the key
+    const key = `${S.side} ${S.y0} ${S.z0} ${mx.elements.map(v => v.toFixed(3))}`; let M = cuts.get(g); if (!M) cuts.set(g, M = new Map());
+    let c = M.get(key); if (!c) M.set(key, c = (yield* clip(g, m.material, mx, S, m.material.side === THREE.FrontSide)) || {});
     if (c.door) found.push({ m, mx, whole: g, body: c.body, door: c.door });
   }
   return found;
@@ -104,7 +105,7 @@ export class CarEntry {
   start(car, person, out, from, fromYaw) {
     const old = this.list.find(a => a.person === person), was = { x: person.group.position.x, z: person.group.position.z, yaw: person.group.rotation.y }; this.stop(person);
     const spec = car.spec || car.v.spec, S = shape(spec, car.id || car.v.spec.id, car.v.real?.name || car.id || car.v.spec.id), g = person.group, d = spec.driver, group = car.v.group;
-    const a = { car, person, group, g, S, d, out, p: out ? 1 : 0, walk: 0, walkT: 0, t: 0, quick: false, door: 0, cut: null, gen: null, pivot: null, pose: { sit: 0, duck: 0, wheel: 0, look: 0, speed: 0, hw: [0, 0], fw: [0, 0], hand: [new THREE.Vector3(), new THREE.Vector3()], foot: [new THREE.Vector3(), new THREE.Vector3()] } };
+    const a = { car, person, group, g, S, d, out, p: out ? 1 : 0, walk: 0, walkT: 0, t: 0, age: 0, hold: 0, quick: false, cut: null, gen: null, pivot: null, need: 0, tries: 0, pose: { sit: 0, duck: 0, wheel: 0, look: 0, speed: 0, hw: [0, 0], fw: [0, 0], hand: [new THREE.Vector3(), new THREE.Vector3()], foot: [new THREE.Vector3(), new THREE.Vector3()] } };
     a.stand = { x: S.side * (S.hw + (S.door ? .46 : .36)), z: S.two ? d.z : S.z0 - .02, yaw: S.two ? 0 : -S.side * .75 };
     if (!out) {
       group.updateWorldMatrix(true, false); const l = group.worldToLocal(new THREE.Vector3(from.x, group.position.y, from.z));
@@ -116,7 +117,7 @@ export class CarEntry {
         a.p = old.walk < 1 ? 0 : old.p; if (old.walk < 1) a.stand = was;
       }
     }
-    if (S.door) a.gen = cutAll(group, g, S);
+    if (S.door) a.need = 2; // the next frame: by then the first-person cabin has given the car its own body back
     this.list.push(a); this.place(a, 0);
     return a;
   }
@@ -125,12 +126,20 @@ export class CarEntry {
   end(a) { this.restore(a); if (a.out) this.stepOut(a); else if (a.g.parent === a.group) { a.g.position.set(a.d.x, a.d.y, a.d.z); a.g.rotation.set(0, 0, 0); } }
 
   restore(a) {
-    if (a.pivot) { for (const c of a.cut) if (c.m.geometry === c.body) c.m.geometry = c.whole; a.pivot.removeFromParent(); a.pivot = null; }
+    if (a.pivot) { for (const c of a.cut) { if (c.m.geometry === c.body) c.m.geometry = c.whole; c.m.userData.whole = null; } a.pivot.removeFromParent(); a.pivot = null; }
     a.gen = null; a.cut = null;
   }
   stepOut(a) {
     const G = this.G, to = a.person === G.me ? (!G.player.car && G.player) : a.to; if (!to) return;
     G.scene.add(a.g); a.g.position.set(to.x, to.y || 0, to.z); a.g.rotation.set(0, to.yaw, 0);
+  }
+  // the car may change its shape meanwhile (a sharper model loads, a dent): then the cut no longer fits
+  fits(a) { return a.cut.every(c => { if (c.m.geometry !== (a.pivot ? c.body : c.whole)) return false; let o = c.m; while (o && o !== a.group) o = o.parent; return !!o; }); }
+  cutting(a) {
+    if (a.cut && !this.fits(a)) { this.restore(a); a.need = a.tries++ < 3 ? 1 : 0; }
+    // one cut at a time in one car: a second one would take the hole of the first for the car's real shape
+    if (a.need && !this.list.some(b => b !== a && b.group === a.group && (b.pivot || b.gen || b === a.after)) && !--a.need) a.gen = cutAll(a.group, a.g, a.S);
+    if (a.gen) { const r = this.work(a.gen, 3); if (r.done) { a.gen = null; a.cut = r.value.length ? r.value : null; this.ready = null; if (a.cut && !this.fits(a)) { a.cut = null; a.need = a.tries++ < 3 ? 1 : 0; } } }
   }
   // somebody is pulled out: they climb out first and leave the door open, then the player gets in
   pull(car, ped, mine) {
@@ -139,11 +148,11 @@ export class CarEntry {
   }
 
   swing(a) {
-    a.pivot = new THREE.Group(); a.pivot.position.set(a.S.side * a.S.hw * .93, 0, a.S.z1); a.group.add(a.pivot);
+    a.pivot = new THREE.Group(); a.pivot.name = 'door'; a.pivot.position.set(a.S.side * a.S.hw * .93, 0, a.S.z1); a.group.add(a.pivot);
     for (const c of a.cut) {
       const m = new THREE.Mesh(c.door, c.m.material); m.castShadow = c.m.castShadow; m.receiveShadow = c.m.receiveShadow; m.renderOrder = c.m.renderOrder; m.customDepthMaterial = c.m.customDepthMaterial;
       m.matrixAutoUpdate = false; m.matrix.copy(c.mx).premultiply(Q4.makeTranslation(-a.pivot.position.x, 0, -a.pivot.position.z));
-      a.pivot.add(m); c.m.geometry = c.body;
+      m.userData.real = 1; a.pivot.add(m); c.m.userData.whole = c.whole; c.m.geometry = c.body;
     }
   }
 
@@ -167,10 +176,10 @@ export class CarEntry {
       if (a.g.parent !== a.group) { this.restore(a); this.list.splice(i, 1); continue; }
       if (me && (G.inside || P.rag || G.dying || (a.out ? P.car || hypot(P.x - a.px, P.z - a.pz) > .6 : P.car !== a.car))) { this.end(a); this.list.splice(i, 1); continue; }
       if (me && !a.quick) { const k = G.keys, [x, y] = G.axes(0); if (k.ShiftLeft || k.ShiftRight || G.pad?.dash || (a.t > .25 && (abs(x) > .3 || abs(y) > .3))) a.quick = true; }
-      if (a.gen) { const r = this.work(a.gen, 3); if (r.done) { a.gen = null; a.cut = r.value.length ? r.value : null; this.ready = null; } }
+      this.cutting(a); if ((a.age += dt) > 8) a.done = true; // whatever happens, nobody is stuck in a doorway
       this.advance(a, dt * (a.quick || a.after?.quick || (me && a.car.speed > 3) ? 3 : 1));
       if (a.done) {
-        const next = this.list.find(b => b.after === a); if (next) { next.after = null; if (a.pivot) { next.pivot = a.pivot; next.cut = a.cut; next.gen = null; next.p = .38; next.walk = 1; a.pivot = null; a.cut = null; } }
+        const next = this.list.find(b => b.after === a); if (next) { next.after = null; if (a.pivot) { next.pivot = a.pivot; next.cut = a.cut; next.gen = null; next.need = 0; next.p = .38; next.walk = 1; a.pivot = null; a.cut = null; } }
         this.end(a); this.list.splice(i, 1); continue;
       }
       this.place(a, dt);
@@ -178,7 +187,11 @@ export class CarEntry {
   }
 
   advance(a, dt) {
-    a.t += dt;
+    a.t += dt; if (a.done) return;
+    // the door does not move before it is cut out
+    if (a.S.door && !a.cut && (a.need || a.gen) && a.hold < .5 && (a.out ? a.p > .97 : a.p >= .1 && !a.after)) { a.hold += dt; return; }
+    // a driver who is thrown out is on their own feet at once, where the car is now: it may still be rolling
+    if (a.to && a.p <= 0) { const w = a.group.localToWorld(W[4].set(a.stand.x, 0, a.stand.z)); a.to.x = w.x; a.to.z = w.z; a.to.yaw = a.group.rotation.y + a.stand.yaw; a.done = true; return; }
     if (!a.out) { if (a.walk < 1) a.walk = min(1, a.walk + dt / a.walkT); else if (!(a.after && this.list.includes(a.after))) a.p = min(1, a.p + dt / 1.12); a.done = a.p >= 1; }
     else { if (a.p > 0) a.p = max(0, a.p - dt / .98); else a.walk = min(1, a.walk + dt / a.walkT); a.done = a.walk >= 1; }
   }
@@ -204,7 +217,7 @@ export class CarEntry {
       const G = this.G, P = a.person === G.me ? G.player : a.to;
       if (P) {
         const w = a.group.worldToLocal(W[4].set(P.x, a.group.position.y, P.z)), u = sm(0, 1, a.walk), end = P.yaw - a.group.rotation.y;
-        a.walkT = max(a.walkT, hypot(w.x - s0.x, w.z - s0.z) / 1.5); x = lerp(s0.x, w.x, u); z = lerp(s0.z, w.z, u); yaw = turn(s0.yaw, end, u); speed = hypot(w.x - s0.x, w.z - s0.z) / a.walkT;
+        if (!a.timed) { a.timed = 1; a.walkT = clamp(hypot(w.x - s0.x, w.z - s0.z) / 1.5, a.walkT, 1.4); } x = lerp(s0.x, w.x, u); z = lerp(s0.z, w.z, u); yaw = turn(s0.yaw, end, u); speed = hypot(w.x - s0.x, w.z - s0.z) / a.walkT;
       }
     }
     g.position.set(x, y, z); g.rotation.set(0, yaw, 0); g.updateWorldMatrix(true, false);
