@@ -132,3 +132,7 @@ Usage at start: week 88 (resets 27 Dec 05:00). Stop Claude jobs at 94, keep the 
 - Longest frames still move between runs: buying a car 18 to 87 ms, race grid 23 to 78 ms on Low. One shader is still built at the grid on High.
 - GPT (Codex) fails with "Bad Request" within a second at times: start it with a fresh context, or use Gemini.
 - Open: braking feel, some phone apps not full width in landscape, street name over the speed on phones, f1 paint picture missing, crowd branch not merged.
+
+### 26 Dec, ground review for /v2
+- Kept asphalt grain, broken puddle edges, salt and wheel ice. Reverted lighting and vegetation experiments.
+- High and Low stayed at 60 FPS. Worst frames High 31 to 34 ms, Low 36 to 33 ms. Heist prep, race and four phone layouts passed.
