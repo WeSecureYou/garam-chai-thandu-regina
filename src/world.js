@@ -164,14 +164,54 @@ function townMap(M) {
   TOWN = { d, w, h, C, x0, z0 }; const t = new THREE.DataTexture(d, w, h, THREE.RedFormat); t.unpackAlignment = 1; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
   return { t, box: new THREE.Vector4(x0, z0, 1 / (w * C), 1 / (h * C)) };
 }
+function lakeDepthMap(M) {
+  const polys = (M.areas || []).filter(a => a.k === 'w' && a.p.length > 20);
+  if (!polys.length) return { t: new THREE.DataTexture(new Uint8Array([255]), 1, 1, THREE.RedFormat), box: new THREE.Vector4(0, 0, 0, 0) };
+  const SPAN = 15.0, boxes = polys.map(a => boxOf(a));
+  let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+  for (const b of boxes) { x0 = Math.min(x0, b[0]); z0 = Math.min(z0, b[1]); x1 = Math.max(x1, b[2]); z1 = Math.max(z1, b[3]); }
+  x0 -= 20; z0 -= 20; x1 += 20; z1 += 20;
+  const W = 512, H = 512, dxG = (x1 - x0) / W, dzG = (z1 - z0) / H, d = new Uint8Array(W * H);
+  for (let j = 0; j < H; j++) {
+    const z = z0 + (j + 0.5) * dzG;
+    for (let i = 0; i < W; i++) {
+      const x = x0 + (i + 0.5) * dxG;
+      let minD = SPAN, hit = false;
+      for (let k = 0; k < polys.length; k++) {
+        const b = boxes[k];
+        if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) continue;
+        const p = polys[k].p;
+        if (!pip(x, z, p)) continue;
+        hit = true;
+        const n = p.length;
+        for (let e = 0; e < n; e += 2) {
+          const e2 = (e + 2) % n, ax = p[e], az = p[e + 1], ex = p[e2] - ax, ez = p[e2 + 1] - az;
+          const l2 = ex * ex + ez * ez || 1;
+          let t = ((x - ax) * ex + (z - az) * ez) / l2;
+          if (t < 0) t = 0; else if (t > 1) t = 1;
+          const dd = Math.hypot(x - (ax + ex * t), z - (az + ez * t));
+          if (dd < minD) minD = dd;
+        }
+        break;
+      }
+      if (hit) d[j * W + i] = Math.min(255, Math.round((minD / SPAN) * 255));
+    }
+  }
+  const t = new THREE.DataTexture(d, W, H, THREE.RedFormat);
+  t.unpackAlignment = 1; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return { t, box: new THREE.Vector4(x0, z0, 1 / (x1 - x0), 1 / (z1 - z0)) };
+}
 function groundMats(U, opt, gU, M) {
   const town = townMap(M);
+  const lake = lakeDepthMap(M);
   const noise = noiseTex(); noise.anisotropy = 2; // low frequency masks, not the scanned stone normals
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
   const inject = base => sh => {
     scanUniforms(sh);
     Object.assign(sh.uniforms, {
       tN: { value: noise },
+      tLakeD: { value: lake.t }, uLakeBox: { value: lake.box },
+      uWake: U.wake || { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
       uSnow: U.snow, uSno: SZ.sno, uGA: SZ.gA, uGB: SZ.gB, uLit: SZ.lit,
       uWet: U.wet, uPool: U.pool, tTown: { value: town.t }, uTown: { value: town.box },
       uTime: U.time || { value: 0 },
@@ -192,6 +232,7 @@ varying vec2 vW;
 uniform sampler2D tN;
 #define SOAK(x) mix(x,1.,uSoak)
 float uSoak,gWl,gTw,gTP,gTF,gTR; uniform float uPool; uniform sampler2D tTown; uniform vec4 uTown;
+uniform sampler2D tLakeD; uniform vec4 uLakeBox; uniform vec4 uWake[4];
 uniform float uSnow,uWet,uTime,uNight,uQual,uSno,uLit;
 uniform vec3 uGA,uGB;
 ${SNOW_GLSL}
@@ -201,7 +242,7 @@ ${LAMP_GLSL}
 ${SCAN_GLSL}
 float hl0(float l,bool hd){ return hd?l*.97:-l*.98; }
 bool carriage;
-float gR,gSnow,gWet,gPud,gIce,gPaint,gMetal,gFar,gDCam;
+float gR,gSnow,gWet,gPud,gIce,gLake,gLakeD,gPaint,gMetal,gFar,gDCam;
 vec2 gN;
 vec3 gWN,gUpV;
 const mat2 ROT1 = mat2(0.80, 0.60, -0.60, 0.80);
@@ -308,7 +349,7 @@ vec2 pudRip(vec2 p,float t,float pool){
         gWl=max(wetInput,uPool*smoothstep(.525,.60,n1.g*.62+n1.b*.24+n2.r*.14));
         float tw=(l<-.5||l==5.)?smoothstep(.44,.56,texture2D(tTown,(vW-uTown.xy)*uTown.zw).r+(n2.g-.5)*.08)*(1.-smoothstep(0.,.35,uSno)):0.;
         vec2 warp=(n1.rg-.5)*.62;
-        gSnow=1.; gWet=0.; gPud=0.; gIce=0.; gPaint=0.; gMetal=0.;
+        gSnow=1.; gWet=0.; gPud=0.; gIce=0.; gLake=0.; gLakeD=0.; gPaint=0.; gMetal=0.;
         // Macro prairie snow drift gradient (alias-free 0.35m finite difference, only 2 extra taps on snowy areas)
         vec2 driftN=vec2(0.);
         carriage=l==7.||l==8.||l==9.;
@@ -423,13 +464,52 @@ vec2 pudRip(vec2 p,float t,float pool){
               gIce=1.;
             }
             if(open>.001){
-              vec3 water=mix(vec3(.018,.046,.050),vec3(.052,.082,.060),clamp(n1.g*.8+n2.r*.3,0.,1.));
-              asp=mix(asp,water,open); cover*=1.-open; gIce*=1.-open; gPud=open;
-              // Longer crests across the wind, broken up by shorter crossing waves.
-              vec2 wv=(texture2D(tN,vW*vec2(.035,.086)+uTime*vec2(.006,.01)).rg-.5)*vec2(.11,.21);
-              wv+=(texture2D(tN,ROT1*vW*.17-uTime*vec2(.011,.007)).gb-.5)*.14;
-              wv+=(texture2D(tN,vW*vec2(.24,.67)+uTime*vec2(-.021,.055)).br-.5)*vec2(.06,.12);
-              aN=mix(aN,wv*(1.-gFar*.7),open); baseR=mix(baseR,.07,open);
+              float lakeD=hi>.25?texture2D(tLakeD,(vW-uLakeBox.xy)*uLakeBox.zw).r:clamp(.25+n1.g*.6,0.,1.);
+              float t=uTime;
+              float ripFade=1.-smoothstep(18.,110.,gDCam);
+              float waveFade=1.-smoothstep(35.,220.,gDCam)*.58;
+              // Directional wave trains driven by wind
+              vec2 wv=vec2(0.);
+              wv+=vec2(.82,.57)*cos(dot(vW,vec2(.34,.24))-t*1.65)*.065;
+              wv+=vec2(.52,-.85)*cos(dot(vW,vec2(.22,-.36))-t*1.35)*.052;
+              wv+=vec2(.93,-.37)*cos(dot(vW,vec2(.68,-.27))-t*2.15)*.042;
+              if(hi>.25){
+                wv+=vec2(.31,.95)*cos(dot(vW,vec2(.28,.86))-t*2.45)*.036;
+                wv+=vec2(-.64,.77)*cos(dot(vW,vec2(-.72,.86))-t*2.85)*.028*ripFade;
+                wv+=vec2(.88,.48)*cos(dot(vW,vec2(1.42,.78))-t*3.35)*.022*ripFade;
+              }
+              wv*=waveFade;
+              // Scrolling small-ripple normal layers at different speeds
+              wv+=(texture2D(tN,vW*vec2(.095,.14)+t*vec2(.028,.019)).rg-.5)*vec2(.13,.16)*ripFade;
+              if(hi>.25) wv+=(texture2D(tN,ROT1*vW*.29-t*vec2(.036,.024)).gb-.5)*vec2(.10,.12)*ripFade;
+              // Wake ripples around cars / player in the water
+              for(int wi=0;wi<4;wi++){
+                vec4 wk=uWake[wi];
+                if(wk.z>.01){
+                  vec2 dw=vW-wk.xy; float r=length(dw);
+                  if(r>.05 && r<11.){
+                    float wAtt=wk.z*exp(-r*.34)*smoothstep(.05,.4,r);
+                    wv+=(dw/r)*cos(r*3.8-t*wk.w)*.26*wAtt;
+                  }
+                }
+              }
+              // Depth colour: sandy green edge -> turquoise shallows -> deep blue-green
+              vec3 shallow=vec3(.13,.19,.12);
+              vec3 midW=vec3(.036,.105,.102);
+              vec3 deepW=vec3(.014,.044,.068);
+              vec3 water=mix(shallow,midW,smoothstep(.02,.32,lakeD));
+              water=mix(water,deepW,smoothstep(.28,.88,lakeD));
+              water=mix(water,water*vec3(1.12,1.16,1.08),clamp(n2.r*.5+.5*n1.g-.25,0.,.4));
+              // Soft wet edge & thin rolling shore foam lines
+              float edgeWet=1.-smoothstep(0.,.10,lakeD);
+              water=mix(water,vec3(.09,.10,.075),edgeWet*.55);
+              float fBreak=smoothstep(.28,.78,n1.g*.6+n2.r*.4);
+              float fm1=smoothstep(.72,.97,sin(lakeD*26.-t*2.1+n1.r*3.2))*(1.-smoothstep(.03,.32,lakeD));
+              float fm2=smoothstep(.78,.98,sin(lakeD*40.-t*2.7+n2.g*4.5))*(1.-smoothstep(.01,.16,lakeD));
+              float foam=clamp((fm1*.52+fm2*.45)*fBreak+edgeWet*.30*smoothstep(.3,.85,n2.r),0.,.85);
+              water=mix(water,vec3(.78,.84,.86),foam);
+              asp=mix(asp,water,open); cover*=1.-open; gIce*=1.-open; gPud=open; gLake=open; gLakeD=lakeD;
+              aN=mix(aN,wv*(1.-gFar*.55),open); baseR=mix(baseR,mix(.04,.42,foam),open);
             }
           }
           else if(l==4.){
@@ -1229,6 +1309,37 @@ vec2 pudRip(vec2 p,float t,float pool){
             reflectedLight.indirectSpecular+=fogColor*fres*max(gPud,.21*gWet*(1.-gR));
           }
           #endif
+          if(gLake>.01){
+            float ndvL=clamp(dot(geometryNormal,geometryViewDir),0.,1.);
+            float omL=1.-ndvL; float om2L=omL*omL;
+            float fresL=.03+.97*(om2L*om2L);
+            float shoreVis=smoothstep(.0,.22,gLakeD);
+            float reflAmt=clamp(fresL*(.45+.55*shoreVis),0.,1.)*gLake;
+            vec3 skyRef=vec3(.32,.44,.58);
+            #ifdef USE_ENVMAP
+            skyRef=getIBLRadiance(geometryViewDir,geometryNormal,.045);
+            #else
+            #ifdef USE_FOG
+            skyRef=fogColor*1.08;
+            #endif
+            #endif
+            reflectedLight.directDiffuse*=1.-reflAmt*.78;
+            reflectedLight.indirectDiffuse*=1.-reflAmt*.82;
+            reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,skyRef,reflAmt);
+              // Sun glitter: many small circular sparkles instead of square cells or one big white blob
+              if(uSun.y>.02 && uNight<.7){
+                vec3 vdL=normalize(cameraPosition-vec3(vW.x,0.,vW.y));
+                vec3 hvL=normalize(vdL+normalize(uSun));
+                vec2 gUv=vW*3.6+vec2(uTime*.35,-uTime*.22);
+                vec2 gCell=floor(gUv), gF=fract(gUv)-.5;
+                float gr1=h21g(gCell), gr2=h21g(gCell+17.3);
+                float gDot=1.-smoothstep(.04,.34,length(gF-(vec2(gr1,gr2)-.5)*.38));
+                vec3 spN=normalize(vec3((gr1-.5)*.26+gN.x*.75,1.,(gr2-.5)*.26+gN.y*.75));
+                float glit=pow(max(dot(spN,hvL),0.),240.)*gDot*(.4+.6*gr1)*(1.-smoothstep(45.,180.,gDCam));
+                vec3 sunTint=mix(vec3(1.15,.68,.38),vec3(1.08,1.05,.98),smoothstep(.04,.28,uSun.y));
+                reflectedLight.directSpecular+=sunTint*glit*3.8*gLake*(1.-uNight);
+              }
+          }
           // Thin dielectric water-film / ice clearcoat IBL reflection (without washing out dark wet asphalt)
           float flatAmt=max(gPud,gIce*.85);
           float film=clamp(max(gPud*.42,gWet*.14)+gIce*.88,0.,1.)*(1.-gSnow*.94);
@@ -1272,7 +1383,7 @@ vec2 pudRip(vec2 p,float t,float pool){
           }
         }`);
   };
-  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v11';
+  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v12';
   const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v11';
   const base = new THREE.Mesh(new THREE.PlaneGeometry(36000, 36000).rotateX(-Math.PI / 2), bm); base.position.y = -.03; base.receiveShadow = true; base.renderOrder = 4.9;
   // The land is painted after everything that stands on it, so no work goes into ground hidden behind buildings, cars and
