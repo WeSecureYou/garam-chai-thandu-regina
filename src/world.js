@@ -361,7 +361,7 @@ vec2 pudRip(vec2 p,float t){
         snowR=clamp(snowR+(n3.g-.5)*.08,.50,.96);
         // Whatever the season left on the ground: grass, straw or fallen leaves
         float sm=snowAt(clamp(big*.85+(n3.g-.5)*.35+.06,0.,1.),uSno), verge=0.;
-        vec3 gc=vec3(.1); vec2 gcN=vec2(0.);
+        vec3 gc=vec3(.1); vec2 gcN=vec2(0.); float soilR=.96;
         gTw=0.; gTP=0.; gTF=0.; gTR=.8;
         if(uSno<.999&&(l<1.5||l==5.)){
           vec2 gU=vW/2.6+warp*.3;
@@ -373,11 +373,13 @@ vec2 pudRip(vec2 p,float t){
           float tone=clamp(n1.g*.55+n2.b*.55+(n3.r-.5)*.42-.05,0.,1.);
           if(l==1.) tone=mix(tone,step(.5,fract(vW.x/9.)),.42);
           gc=mix(uGA,uGB,tone)*(.78+.44*n1.b)*mix(clamp(gd,vec3(.32),vec3(1.75)),vec3(1.),gFar*.55);
+          soilR=clamp(.98-.11*gd.g,.72,.96);
           if(uLit>.01){
             vec3 ld=scD(vW/1.7+warp*.2,11);
             float lm=uLit*smoothstep(.44,.66,n2.g*.62+n3.b*.38+(n1.r-.5)*.5)*(l==1.?.35:1.);
             gc=mix(gc,vec3(.225,.118,.036)*clamp(ld,vec3(.12),vec3(3.2)),lm*mix(.92,.5,gFar));
             gcN=mix(gcN,sN(vW/1.7+warp*.2,11),lm*.8);
+            soilR=mix(soilR,clamp(.84-.12*ld.g,.56,.86),lm);
           }
           gcN*=1.-gFar*.82;
           if(tw>.001){ // shop streets are paved from the kerb to the wall: clay pavers on some blocks, big slabs on others
@@ -1043,7 +1045,7 @@ vec2 pudRip(vec2 p,float t){
             float ve=verge+(n3.g-.5)*.03+(gcN.x+gcN.y)*.035, vw=.05+pixelFootprint*.5, vs=smoothstep(.5-vw,.5+vw,ve), vg=vs*(1.-sm);
             if(gTw>.5){ ve=verge>.5?1.:0.; vs=ve; vg=ve*(1.-sm); }
             c*=1.-mix(.42,.0,gTw)*(1.-smoothstep(0.,.10+vw,abs(ve-.5)))*(1.-sm);
-            c=mix(c,gc,vg); gN=mix(gN,gcN,vg); gR=mix(gR,mix(.95,gTR,gTw),vg); gWet=mix(gWet,gTF,vg); gPud=mix(gPud,gTP,vg);
+            c=mix(c,gc,vg); gN=mix(gN,gcN,vg); gR=mix(gR,mix(soilR,gTR,gTw),vg); gWet=mix(gWet,gTF,vg); gPud=mix(gPud,gTP,vg);
           }
           if((l==7.||l==8.)&&kerbH>.01){ float kSn=sm*smoothstep(.50,.62,n2.r*.55+n3.g*.45); // 15cm raised concrete kerb: lit top edge, view-angle vertical face, contact shadow, 3m joints, chips & scuffs
             float k=w*.5-abs(u), kf=pixelFootprint*.55+.008;
@@ -1149,7 +1151,7 @@ vec2 pudRip(vec2 p,float t){
           gN=mix(gN,wn,sm);
           gSnow=mix(gSnow,1.-bare*town,sm); gPud*=1.-sm; gWet*=1.-sm; gPaint*=1.-sm*.8;
         }
-        if(l<1.5&&uSno<.999){ c=mix(gc,c,sm); gR=mix(mix(.96,gTR,gTw),gR,sm); gN=mix(gcN*.9,gN,sm); gSnow=sm; gPud=gTP*(1.-sm); gWet=gTF*(1.-sm); }
+        if(l<1.5&&uSno<.999){ c=mix(gc,c,sm); gR=mix(mix(soilR,gTR,gTw),gR,sm); gN=mix(gcN*.9,gN,sm); gSnow=sm; gPud=gTP*(1.-sm); gWet=gTF*(1.-sm); }
         // Low has no screen reflection pass. Approximate a bright overcast horizon on smooth water.
         if(carriage && hi<.25){
           float horizon=gDCam/(gDCam+abs(cameraPosition.y)*3.+.01);

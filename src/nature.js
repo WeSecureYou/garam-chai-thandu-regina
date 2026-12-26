@@ -189,6 +189,8 @@ function treeMaterial(bark) {
           barkH = mix(barkH, .8, snow);
         }
         diffuseColor.rgb *= vTree.z;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        ${LOW ? '' : 'if(vTree.x>.5) roughnessFactor=clamp(.87-.46*diffuseColor.g,.56,.87);'}`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90 = 0.; material.specularColorBlended *= .18;')
       .replace('#include <normal_fragment_begin>', `vec3 normal = normalize(vNormal);
         ${LOW ? '' : `if (vTree.x < .5) { // furrows you can see the sun catch
