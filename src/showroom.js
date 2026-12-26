@@ -140,17 +140,15 @@ function buildOutdoorFront(sh) {
   signMesh.position.set(0, 5.2, 2.85); g.add(signMesh);
   addBox(11.4, 1.75, .28, '#101824', 0, 4.32, 2.7, { m: .5, r: .3 });
 
-  // Two outdoor display pads & parked display cars
+  // Two outdoor display pads; display cars are added one per frame in update()
   const cars = [];
-  for (const [cx, id, col, yaw] of [[-4.1, 'huracan', '#e5580e', .32], [4.1, 'p911', '#0a72c9', -.32]]) {
+  const pending = [[-4.1, 'huracan', '#e5580e', .32], [4.1, 'p911', '#0a72c9', -.32]];
+  for (const [cx] of pending) {
     const padGeo = track(new THREE.CylinderGeometry(2.5, 2.6, .08, 28));
     const padMat = track(new THREE.MeshStandardMaterial({ color: '#1b2636', roughness: .35, metalness: .3 }));
     const pad = new THREE.Mesh(padGeo, padMat); pad.position.set(cx, .16, 4.5); pad.receiveShadow = true; g.add(pad);
-    const v = createVehicle(id, { color: col, seed: 7 });
-    v.group.position.set(cx, .2, 4.5); v.group.rotation.y = yaw; v.setLights({ head: 1 });
-    g.add(v.group); cars.push(v);
   }
-  return { g, cars, junk };
+  return { g, cars, junk, pending };
 }
 
 // Temporary marigold garland placed across the hood of a newly bought car
@@ -409,6 +407,12 @@ export class Showroom {
       const d = Math.hypot(this.x - F.x, this.z - F.z);
       if (d < 230 && !this.front && !G.inside) { this.front = buildOutdoorFront(this); G.scene.add(this.front.g); }
       else if ((d > 270 || G.inside) && this.front) this.freeFront();
+    }
+    if (this.front?.pending?.length) {
+      const [cx, id, col, yaw] = this.front.pending.shift();
+      const v = createVehicle(id, { color: col, seed: 7 });
+      v.group.position.set(cx, .2, 4.5); v.group.rotation.y = yaw; v.setLights({ head: 1 });
+      this.front.g.add(v.group); this.front.cars.push(v);
     }
     this.tickGarland(dt);
     if (this.test) this.tickTest(dt);
