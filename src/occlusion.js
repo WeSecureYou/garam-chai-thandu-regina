@@ -85,14 +85,15 @@ export class Occlusion extends RenderPass {
         float o = 0.;
         for(int i = 0; i < TAPS; i++){
           float t = (float(i) + .5) / float(TAPS);
-          float R = mix(.09, 1.6, t * t);
+          // Spend more of the same spiral inside a kerb width. Keep the outer reach for vehicles.
+          float R = mix(.065, 1.6, t * t);
           float an = an0 + float(i) * 2.399963;
           vec2 q = v + vec2(cos(an), sin(an)) * R / (pj * p.z * 2.);
           vec3 w = P(q) - p;
           float l2 = dot(w, w);
           float fall = 1. - smoothstep(R * R * .85, R * R * 3.4, l2);
           float nd = max(0., dot(w, N) - .018 - .0012 * p.z);
-          o += nd / (l2 + .04) * fall * (.5 + R * .5);
+          o += nd / (l2 + .029) * fall * (.54 + R * .43);
         }
         float ao = pow(clamp(1. - o * 2.8 / float(TAPS), 0., 1.), 1.2);
         ao = mix(ao, 1., smoothstep(95., 165., p.z));
