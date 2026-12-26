@@ -54,7 +54,8 @@ export function warmStreet(G) {
 
 export function carReflections(G) {
   const car = G.player.car, main = G.occ?.capture;
-  if (!main || G.set.q !== 'high' || !car?.v.real || G.fp || G.inside) {
+  // A fixed exterior camera can take over before the cockpit flag is cleared.
+  if (!main || G.set.q !== 'high' || !car?.v.real || (G.camMode === 2 && G.fp) || G.inside) {
     weight.value = 0; lastCar = null;
     return;
   }
