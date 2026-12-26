@@ -153,7 +153,7 @@ export class Car {
   }
   sync(dt) {
     if (dt && (this.bp || this.bpv || this.bl || this.blv)) { this.bpv += (-this.bp * 95 - this.bpv * 9) * dt; this.bp += this.bpv * dt; this.blv += (-this.bl * 80 - this.blv * 8) * dt; this.bl += this.blv * dt; if (Math.abs(this.bp) + Math.abs(this.bpv) < 1e-4) this.bp = this.bpv = 0; if (Math.abs(this.bl) + Math.abs(this.blv) < 1e-4) this.bl = this.blv = 0; }
-    const g = this.v.group, py = this.y - (this.kit?.low || 0), rx = this.pitch + clamp(this.bp, -.12, .12), rz = this.lean + clamp(this.bl, -.14, .14);
+    const g = this.v.group, py = this.y + (this.hopHeight || 0) - (this.kit?.low || 0), rx = this.pitch + clamp(this.bp, -.12, .12), rz = this.lean + clamp(this.bl, -.14, .14);
     const sy = this._sy;
     if (sy && sy.x === this.x && sy.y === py && sy.z === this.z && sy.rx === rx && sy.ry === this.yaw && sy.rz === rz && sy.st === this.steer) return;
     if (!sy) this._sy = { x: this.x, y: py, z: this.z, rx, ry: this.yaw, rz, st: this.steer };

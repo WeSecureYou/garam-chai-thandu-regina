@@ -16,7 +16,9 @@ export class Nights {
   constructor(G) { this.G = G; this.show = null; this.race = null; this.tT = 35; this.rT = 25; this.qT = 14; this.hype = 0; }
   get downtown() { const F = this.G.focus; return Math.hypot(F.x - 60, F.z + 130) < 1500; }
   get dark() { return this.G.U.night.value > .45; }
-  get free() { const G = this.G; return !G.demo && !G.inside && !G.missions.cur && !G.police.stars && !G.race.on && !G.plane.on && !G.rail.riding && !G.life.s.jail && !G.dying; }
+  // In solo play, don't spawn a second crowd and fleet over a heist or
+  // camera cut. Existing events and multiplayer keep their own clocks.
+  get free() { const G = this.G; return (G.multi.on || (!G.director?.shot && !(G.life.s.heist?.prep>=2 && G.track?.arrived))) && !G.demo && !G.inside && !G.missions.cur && !G.police.stars && !G.race.on && !G.plane.on && !G.rail.riding && !G.life.s.jail && !G.dying; }
   car(id, x, z, yaw, glow) { const G = this.G, c = new Car(id, x, z, yaw, 'race', G, { color: pick(PAINTS)[0], seed: Math.floor(rnd(1e6)) }); c.keep = true; c.raged = 1; c.brain = () => {}; c.kit = { power: 1.1, top: 1.03, grip: 1.1, brake: 1.1 }; if (glow) underglow(c.v, c.spec, glow); G.traffic.add(c); c.dist = 99; c.sync(0); return c; }
   pool() { return FAST.filter(k => VEHICLES[k]); }
   free_(c) { if (!c || c.gone || c === this.G.player.car) { if (c) c.keep = false; return; } c.brain = null; c.keep = false; c.raged = 0; c.kit = null; c.burn = c.slip = c.ds = 0; c.mode = 'loose'; c.t = 2; c.path = 1; }
