@@ -180,7 +180,6 @@ export class Sky {
     this.setShadowSize(q.range);
     this.sun.shadow.bias = -.00012;
     this.sun.shadow.normalBias = .038;
-    this.sun.shadow.radius = this.tier === 2 ? 1.82 : this.tier === 1 ? 1.68 : 1.55;
     scene.add(this.sun, this.sun.target);
     this.cascade = new Cascade(scene); this.cascade.size(q.sunNear, q.sunNearMap);
 
@@ -422,6 +421,7 @@ export class Sky {
   }
 
   setShadowSize(r) {
+    this.sun.shadow.radius = r > 70 ? 1.82 : r > 48 ? 1.68 : 1.55;
     const s = this.sun.shadow.camera;
     s.left = s.bottom = -r;
     s.right = s.top = r;

@@ -1610,10 +1610,15 @@ export function* shape(k, d, nr, allZones, detail) {
 }
 
 export class City {
+  get view() { return this._view; }
+  set view(distance) {
+    this._view = distance;
+    this.groundU.qual.value = distance > 900 ? 1 : distance > 600 ? .5 : 0;
+  }
   constructor(M, U, opt) {
     this.M = M; this.U = U; this.group = new THREE.Group();
     this.zones = opt.zones || [];
-    this.groundU = { qual: { value: (opt.view || 900) > 900 ? 1 : (opt.view || 900) > 600 ? .5 : 0 } };
+    this.groundU = { qual: { value: 0 } };
     this.detail = (opt.view || 900) > 850 ? 2 : (opt.view || 900) > 600 ? 1 : 0;
     this.ground = new Ground(M, U, opt, this.groundU); this.group.add(this.ground.group); this.walls = opt.walls; this.mat = facadeMaterial(opt.aniso, U, opt.pics); this.mat.shadowSide = THREE.FrontSide;
     this.tiles = new Map(); this.queue = []; const T = new Map(), pend = new Map(), self = this; const tk = (x, z) => Math.floor(x / TILE) + ',' + Math.floor(z / TILE); const at = k => { let t = T.get(k); if (!t) T.set(k, t = { b: [], e: [], s: [] }); return t; }; this.T = { has: k => T.has(k) || pend.has(k) || !!M.outer.b[k] || !!M.outer.s[k], get: k => { self.grow(k); return T.get(k); } }; this.at = at; this.pend = pend; const far = new GB();

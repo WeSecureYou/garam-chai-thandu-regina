@@ -12,6 +12,7 @@
     { "id": "shops",   "road": [-700, 300, 0.5],   "hour": 13.0, "weather": "clear" },
     { "id": "park",    "road": [40, 100, 0.1],     "hour": 14.5, "weather": "clear" },
     { "id": "prairie", "at": { "x": -2450, "z": -1400, "yaw": -2.2, "cp": 0.04 }, "hour": 14.2, "weather": "clear" },
+    { "id": "prairiesummer", "at": { "x": -2450, "z": -1400, "yaw": -2.2, "cp": 0.04 }, "hour": 14.2, "weather": "sunny", "season": "summer" },
     { "id": "golden",  "road": [300, -1200, 0.15], "hour": 16.5, "weather": "clear" },
     { "id": "night",   "road": [0, 0, 0.12],       "hour": 20.5, "weather": "clear" },
     { "id": "snow",    "road": [0, 0, 0.2],        "hour": 12.5, "weather": "snow" },
