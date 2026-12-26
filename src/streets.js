@@ -209,7 +209,9 @@ export class Props {
     this.st -= dt; if (this.st < 0) { this.st = .25; this.lampUpdate(); }
     if (this.job) { if (Math.hypot(x - this.job.x, z - this.job.z) > 140) this.job = null; else { const end = performance.now() + 1.6; while (this.job && performance.now() < end) if (this.job.it.next().done) this.job = null; return this.contacts.update(this.G); } }
     const moved = Math.hypot(x - this.lx, z - this.lz); if (moved < PROP_REFRESH) return this.contacts.update(this.G);
-    this.lx = x; this.lz = z; const it = this.relist(x, z); if (moved < 140) { this.job = { it, x, z }; return this.contacts.update(this.G); } while (!it.next().done); // after a jump across town it is all done at once
+    this.lx = x; this.lz = z; const it = this.relist(x, z); this.job = { it, x, z };
+    const end = performance.now() + 1.6; while (this.job && performance.now() < end) if (this.job.it.next().done) this.job = null;
+    return this.contacts.update(this.G);
   }
   *relist(x, z) {
     const lights = [], nearby = []; let pn = 0;
@@ -280,7 +282,25 @@ export class Pieces {
   constructor(G) { this.G = G; this.list = []; const pl = G.places, put = (id, p, r0, r1, onIce) => { const R = SETPIECES[id].radius; for (let r = r0; r <= r1; r += 6) for (let a = 0; a < 6.28; a += .3) { const x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (onIce) { let ok = true; for (let i = 0; i < 8; i++) if (!G.onIce(x + Math.sin(i * .785) * R, z + Math.cos(i * .785) * R)) ok = false; if (!ok) continue; } else if (!G.clear(x, z, R, .6)) continue; const q = G.roads.near(x, z, e => e.main, 3); this.add(id, x, z, q ? Math.atan2(q.x - x, q.z - z) : 0); if (onIce) { const p = this.list.at(-1); p.ice = 1; for (const s of p.cols) s[6] = s[4]; } return; } console.warn('no room for', id); };
     put('garbaground', { x: 1, z: 1 }, 0, 160); const c = pl.cathedral, e = G.roads.near(c.rx, c.rz, e => e.main && !e.one && e.len > 60); if (e) { const q = sampleEdge(e.e, e.e.len / 2, {}); this.add('tornagate', q.x, q.z, Math.atan2(q.dx, q.dz)); } put('skatingrink', { x: pl.wascanalake.rx + 60, z: pl.wascanalake.rz + 90 }, 0, 420, true); put('icefishing', { x: pl.legislature.rx + 120, z: pl.legislature.rz - 120 }, 0, 520, true); put('market', { x: pl.warehouse.rx, z: pl.warehouse.rz }, 20, 400); put('haveli', { x: pl.museum.rx, z: pl.museum.rz }, 20, 400); put('grainelevator', { x: pl.warehouse.rx + 260, z: pl.warehouse.rz + 100 }, 0, 600); put('truckstop', { x: pl.dhaba.rx, z: pl.dhaba.rz }, 30, 500); }
   add(id, x, z, yaw) { const c = Math.cos(yaw), s = Math.sin(yaw), sp = SETPIECES[id]; const cols = []; for (const [a, b, d, e, h] of sp.colliders || []) cols.push(this.G.walls.add(x + a * c + b * s, z - a * s + b * c, x + d * c + e * s, z - d * s + e * c, h)); this.list.push({ id, sp, x, z, yaw, cols }); if (id !== 'tornagate') this.G.zones.push([x, z, sp.radius]); }
-  update(dt, t, night) { const G = this.G, F = G.focus; for (const p of this.list) { let d = p.d = Math.hypot(p.x - F.x, p.z - F.z); if (p.ice) { const off = SZ.sno.value < .5; if (off !== p.off) { p.off = off; for (const s of p.cols) s[4] = off ? -1 : s[6]; } if (off) p.d = d = 1e6; } if (d < 380 && !p.o) { p.o = createSetpiece(p.id, 7); p.o.group.position.set(p.x, 0, p.z); p.o.group.rotation.y = p.yaw; G.scene.add(p.o.group); } else if (d > 480 && p.o) { G.scene.remove(p.o.group); p.o.dispose(); p.o = null; } if (p.o && d < 260) p.o.update(t, night); if (p.id === 'garbaground') { if (d < 95 && !p.dan && p.o) { p.dan = (p.sp.danceSpots || []).slice(0, G.q.dancers).map((q, i) => { const ch = G.takeChar(i % 4 ? null : i ? 'hetal' : null, 900 + i * 17); G.scene.add(ch.group); return { ch, a: Math.atan2(q.x, q.z), r: Math.hypot(q.x, q.z) }; }); } else if (d > 130 && p.dan) { for (const q of p.dan) { G.scene.remove(q.ch.group); G.giveChar(q.ch); } p.dan = null; } if (p.dan) for (const q of p.dan) { q.a += dt * .11; const x = p.x + Math.sin(q.a + p.yaw) * q.r, z = p.z + Math.cos(q.a + p.yaw) * q.r; q.ch.group.position.set(x, 0, z); q.ch.group.rotation.y = q.a + p.yaw + Math.PI * .5 + Math.sin(t * 1.4) * .8; q.ch.update(dt, { speed: 0, state: 'garba' }); } } } }
+  update(dt, t, night) {
+    const G = this.G, F = G.focus; let builtPiece = false, builtDan = false;
+    for (const p of this.list) {
+      let d = p.d = Math.hypot(p.x - F.x, p.z - F.z);
+      if (p.ice) { const off = SZ.sno.value < .5; if (off !== p.off) { p.off = off; for (const s of p.cols) s[4] = off ? -1 : s[6]; } if (off) p.d = d = 1e6; }
+      if (d < 380 && !p.o && !builtPiece) { builtPiece = true; p.o = createSetpiece(p.id, 7); p.o.group.position.set(p.x, 0, p.z); p.o.group.rotation.y = p.yaw; G.scene.add(p.o.group); }
+      else if (d > 480 && p.o) { G.scene.remove(p.o.group); p.o.dispose(); p.o = null; }
+      if (p.o && d < 260) p.o.update(t, night);
+      if (p.id === 'garbaground') {
+        const spots = (p.sp.danceSpots || []).slice(0, G.q.dancers);
+        if (d < 95 && p.o && (!p.dan || p.dan.length < spots.length) && !builtDan) {
+          builtDan = true; p.dan ||= [];
+          const i = p.dan.length, q = spots[i], ch = G.takeChar(i % 4 ? null : i ? 'hetal' : null, 900 + i * 17);
+          G.scene.add(ch.group); p.dan.push({ ch, a: Math.atan2(q.x, q.z), r: Math.hypot(q.x, q.z) });
+        } else if (d > 130 && p.dan) { for (const q of p.dan) { G.scene.remove(q.ch.group); G.giveChar(q.ch); } p.dan = null; }
+        if (p.dan) for (const q of p.dan) { q.a += dt * .11; const x = p.x + Math.sin(q.a + p.yaw) * q.r, z = p.z + Math.cos(q.a + p.yaw) * q.r; q.ch.group.position.set(x, 0, z); q.ch.group.rotation.y = q.a + p.yaw + Math.PI * .5 + Math.sin(t * 1.4) * .8; q.ch.update(dt, { speed: 0, state: 'garba' }); }
+      }
+    }
+  }
 }
 // puffs and sparks. k: 0 snow and vapour, 1 spark, 2 dry dust, 3 engine smoke, 4 water spray, 5 white smoke from burning tyres
 export class Fx {
