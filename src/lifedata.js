@@ -2237,3 +2237,5 @@ export const WORK_EVENTS = [
   { id: 'potluck', text: L2('શુક્રવારે પોટલક છે.', 'There is a potluck on Friday.'), a: [C('થેપલાં લઈ જાઓ ($6)', 'Bring theplas ($6)', { rel: 12, mood: 6, cash: -6 }), C('ખાલી હાથે જાઓ', 'Turn up empty-handed', { rel: -3 })] },
   { id: 'overtime', text: L2('બોસ: "એક કલાક વધારે રોકાઈશ?"', 'Boss: "Can you stay one more hour?"'), a: [C('હા, રોકાઈશ (+$22)', 'Yes, I will stay (+$22)', { rel: 8, energy: -8, cash: 22 }), C('આજે ઘેર જવું છે', 'I need to get home', { rel: -2, mood: 3 })] },
 ];
+// the two preparations before the vault
+export const PREP = [{ gu: 'ભાગવાની ગાડી', en: 'Getaway van', steps: [{ type: 'drive', place: 'warehouse', vehicle: 'tempo', gu: 'ટેમ્પો વેરહાઉસ પહોંચાડો', en: 'Bring the van to the Warehouse District' }] }, { gu: 'ઓજાર ભેગાં કરો', en: 'Collect the kit', steps: [{ type: 'collect', near: 'warehouse', count: 4, gu: 'ચાર બોક્સ શોધો', en: 'Find the four boxes' }] }];
