@@ -276,8 +276,8 @@ vec2 pudRip(vec2 p,float t){
   if(gDCam>=38. || max(uPool,uRain)<.001) return vec2(0.);
   vec2 q=vec2(sin(p.x*2.1+p.y*.9+t*1.3),cos(p.y*2.4-p.x*.7+t*1.1))*.004;
   if(uRain>.02 && gDCam<34.){
-    vec2 g=ring(p*2.7,t*1.65);
-    q+=g*.13*min(1.,uRain*1.6)*(1.-smoothstep(12.,34.,gDCam));
+    vec2 g=ring(p*1.95,t*1.85);
+    q+=g*.19*min(1.,uRain*1.6)*(1.-smoothstep(12.,34.,gDCam));
   }
   return q;
 }`)
@@ -873,19 +873,20 @@ vec2 pudRip(vec2 p,float t){
               }
               // A continuous film reflects at grazing angles. Only the grooves and gutter fill deeply.
               if(gWl>.001 || pudEnable>.001){
-                // Broad depressions with broken edges where individual stones breach the film.
-                float bowl=(n1.g-.5)*.22+(n2.r-.5)*.62+(n3.b-.5)*.27-(grit.b-.5)*.16;
-                float basin=jt?.55:max(tr,dirt);
-                float depth=bowl+basin*.18-.208+uSoak*.055;
-                float fw=.016+pixelFootprint*.42;
-                gPud=pudEnable*smoothstep(-fw,fw,depth)*smoothstep(.08,.60,basin);
-                float rim=pudEnable*smoothstep(-.12,0.,depth)*(1.-gPud);
-                gWet=clamp(max(gWl,uRain*1.42)*(.93+bowl*.45+tr*.11+grain*.09),0.,1.);
-                asp*=1.-gWet*mix(.80,.43,paint);
-                asp*=1.-rim*.26-gPud*.39;
-                baseR=mix(baseR,.255-.126*tr+.075*grain,gWet);
-                baseR=mix(baseR,.065,gPud);
-                aN*=mix(1.,.23,gWet)*(1.-gPud*.96);
+                // A rut lowers the local road bed. Deeper hollows spread beyond the tyre path.
+                float bowl=(n1.g-.5)*.32+(n2.r-.5)*.68+(n3.b-.5)*.19;
+                float basin=jt?.48:max(tr*.74,dirt);
+                float depth=bowl+basin*.14-.151+uSoak*.055-(grit.b-.5)*.12;
+                float fw=.009+pixelFootprint*.36;
+                gPud=pudEnable*smoothstep(-fw,fw,depth);
+                float rim=pudEnable*smoothstep(-.075,0.,depth)*(1.-gPud);
+                // Exposed aggregate dries first. Leave a saturated, dark band outside the smooth surface.
+                gWet=clamp(max(gWl,uRain*1.42)*(.83+bowl*.84+basin*.17-grain*.26)+rim*.32,0.,1.);
+                asp*=1.-gWet*mix(.78,.43,paint);
+                asp*=1.-rim*.45-gPud*.30;
+                baseR=mix(baseR,.32-.12*tr+.13*grain,gWet);
+                baseR=mix(baseR,.055,gPud);
+                aN*=mix(1.,.32,gWet)*(1.-gPud*.96);
                 if(gPud>.02 && gDCam<38.) aN+=pudRip(vW,uTime)*gPud*detail;
               }
             }
@@ -1142,16 +1143,11 @@ vec2 pudRip(vec2 p,float t){
           gSnow=mix(gSnow,1.-bare*town,sm); gPud*=1.-sm; gWet*=1.-sm; gPaint*=1.-sm*.8;
         }
         if(l<1.5&&uSno<.999){ c=mix(gc,c,sm); gR=mix(mix(.96,gTR,gTw),gR,sm); gN=mix(gcN*.9,gN,sm); gSnow=sm; gPud=gTP*(1.-sm); gWet=gTF*(1.-sm); }
-        // Low has no screen reflection pass. Approximate a bright overcast horizon on smooth water.
-        if(carriage && hi<.25){
-          float horizon=gDCam/(gDCam+abs(cameraPosition.y)*3.+.01);
-          c+=vec3(.073,.078,.081)*horizon*(1.-uNight)*(gPud+.34*gWet*(1.-gR));
-        }
         diffuseColor.rgb=c;`)
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
         float wetAlpha=gWet*mix(mix(.12,.28,uNight),mix(.32,.68,uNight),smoothstep(.1,.5,uWet));
         // Keep the wet reflection continuous across pool shores, including in daylight.
-        if(carriage) wetAlpha=gWet*mix(.32,.72,uNight);
+        if(carriage) wetAlpha=gWet*mix(.34,.72,uNight)*(1.18-gR);
         gl_FragColor.a = 1. - clamp(max(wetAlpha, gPud) * (1. - gPaint * .3) + gIce * .90, 0., 1.);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gMetal;')
@@ -1219,6 +1215,14 @@ vec2 pudRip(vec2 p,float t){
         }`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         {
+          // Low skips SSR. Reflect the current horizon in the rippled surface, independent of diffuse light.
+          #ifdef USE_FOG
+          if(hi<.25 && gPud+gWet>.01){
+            float grazing=1.-clamp(dot(geometryNormal,geometryViewDir),0.,1.);
+            float fres=.038+.43*grazing*grazing*grazing;
+            reflectedLight.indirectSpecular+=fogColor*fres*max(gPud,.21*gWet*(1.-gR));
+          }
+          #endif
           // Thin dielectric water-film / ice clearcoat IBL reflection (without washing out dark wet asphalt)
           float flatAmt=max(gPud,gIce*.85);
           float film=clamp(max(gPud*.42,gWet*.14)+gIce*.88,0.,1.)*(1.-gSnow*.94);
