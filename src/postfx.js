@@ -137,9 +137,9 @@ export class CinematicPass extends Pass {
         varying vec2 v; uniform sampler2D tC, tFX; uniform vec2 px; uniform float uTime;
         void main(){
           vec4 c = texture2D(tFX, v); float m = 1. - textureLod(tC, v, 0.).a; if(m < .03){ gl_FragColor = vec4(0., 0., 0., c.a); return; }
-          float ph = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.00583715, .06711056)))) - .5, len = mix(.115, .012, smoothstep(.42, .85, m));
+          float ph = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.00583715, .06711056)))) - .5, len = mix(.115, .007, smoothstep(.42, .85, m));
           vec3 s = c.rgb; float w = 1.;
-          for(int i = 0; i < 12; i++){ float t = (float(i) - 5.5 + ph) / 6., k = exp(-t * t * 2.2); vec2 u = v + vec2(px.x * ph * 1.5, t * len); if(u.y < 0. || u.y > 1.) continue; k *= step(.03, 1. - textureLod(tC, u, 0.).a); s += texture2D(tFX, u).rgb * k; w += k; }
+          for(int i = 0; i < 8; i++){ float t = (float(i) - 3.5 + ph) / 4., k = exp(-t * t * 2.2); vec2 u = v + vec2(px.x * ph * 1.5, t * len); if(u.y < 0. || u.y > 1.) continue; k *= step(.03, 1. - textureLod(tC, u, 0.).a); s += texture2D(tFX, u).rgb * k; w += k; }
           gl_FragColor = vec4(s / w, c.a);
         }`,
       depthTest: false, depthWrite: false, toneMapped: false,
