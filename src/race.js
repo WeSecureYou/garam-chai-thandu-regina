@@ -47,28 +47,33 @@ export class Race {
     const ai = mates ? this.aiCount(mates.length + 1, opts?.ai ?? 0) : 0, seed = clamp(Math.floor(num(opts?.seed, 1 + Math.floor(Math.random() * 999999))), 1, 1e6), lead = mates ? (opts?.lead || G.multi.me) : null;
     this.on = { C, L, win: this.win(C), t: 0, hold: 1, cd: 4.6, all: [], aiCars: [], cp: 0, mates, stuck: 0, done: 0, aiCount: ai, aiSeed: seed, lead, isLead: !mates || lead === G.multi.me, aiT: 0 }; G.waypoint = null; for (const id of mates || []) { const o = G.multi.others.get(id); if (o) { o.fin = 0; o.d.q = 0; } } G.lifeui.fade(() => this.on && this.setup(c, slot)); return true;
   }
+  placeAt(L, c, n) { const q = this.at(L, 26 - Math.floor(n / 2) * 8, n % 2 ? 1.9 : -1.9); c.x = q.x; c.z = q.z; c.yaw = q.yaw; c.vx = c.vz = c.yr = c.steer = 0; c.dead = 0; c.sync(0); }
   setup(c, slot) {
-    const G = this.G, P = G.player, R = this.on, { L, mates, C } = R; if (P.car !== c) { if (P.car) G.exit(true); G.getIn(c); } this.clearRoad(L); { const q = this.at(L, 20); for (let i = 0; i < 24 && G.city.update(q.x, q.z, 2) > 20; i++); }
-    const place = (c, n) => { const q = this.at(L, 26 - Math.floor(n / 2) * 8, n % 2 ? 1.9 : -1.9); c.x = q.x; c.z = q.z; c.yaw = q.yaw; c.vx = c.vz = c.yr = c.steer = 0; c.dead = 0; c.sync(0); }; const me = { c, me: 1, n: X(G.myName(), G.myName()), i: 0, d: 0 }; R.all.push(me); place(c, mates ? slot : 3); R.me = me; this.crowd(R); G.cy = c.yaw; G.camBack = 0;
+    const G = this.G, P = G.player, R = this.on, { L, mates, C } = R; if (P.car !== c) { if (P.car) G.exit(true); G.getIn(c); } this.clearRoad(L);
+    const me = { c, me: 1, n: X(G.myName(), G.myName()), i: 0, d: 0 }; R.all.push(me); this.placeAt(L, c, mates ? slot : 3); R.me = me; R.rivalQueue = []; this.crowd(R); G.cy = c.yaw; G.camBack = 0;
     const paint = ['#c8102e', '#0b3fa8', '#f28a1a', '#0e7a5a', '#e9e9e6', '#1b1d22', '#e0c020'];
-    if (!mates) { const v = VEHICLES[c.id], top = v.topSpeed * (c.kit?.top || 1), pool = Object.keys(VEHICLES).filter(k => { const q = VEHICLES[k]; return !q.twoWheeler && !q.track && !['police', 'plow', 'citybus', 'bus', 'truck'].includes(k) && q.topSpeed > top * .72 && q.topSpeed < top * 1.3; }), nm = [...NAMES].sort(() => Math.random() - .5); for (let i = 0; i < Math.min(7, C.own || C.free ? this.n : 4); i++) { const k = c.id === 'f1' ? 'f1' : pool.length ? pick(pool) : c.id, r = new Car(k, 0, 0, 0, 'race', G, k === 'f1' ? { color: paint[i], seed: i } : undefined); r.keep = true; r.raged = 1; r.kit = { power: clamp(top / VEHICLES[k].topSpeed, .8, 1.35), top: clamp(top / VEHICLES[k].topSpeed, .85, 1.3), grip: 1.06, brake: 1.15 }; if (r.spec.open) r.addDriver(null, 40 + i); r.v.group.visible = true; G.traffic.add(r); place(r, i < 3 ? i : i + 1); const e = { c: r, n: nm[i], i: 0, d: 0, k: .9 + i * .045 + Math.random() * .04, lane: (i % 2 ? 1 : -1) * (1 + Math.random() * 1.6) }; r.brain = dt => this.rival(e, dt); R.all.push(e); } }
+    if (!mates) { const v = VEHICLES[c.id], top = v.topSpeed * (c.kit?.top || 1), pool = Object.keys(VEHICLES).filter(k => { const q = VEHICLES[k]; return !q.twoWheeler && !q.track && !['police', 'plow', 'citybus', 'bus', 'truck'].includes(k) && q.topSpeed > top * .72 && q.topSpeed < top * 1.3; }), nm = [...NAMES].sort(() => Math.random() - .5); for (let i = 0; i < Math.min(7, C.own || C.free ? this.n : 4); i++) { const k = c.id === 'f1' ? 'f1' : pool.length ? pick(pool) : c.id; R.rivalQueue.push({ k, mode: 'race', opt: k === 'f1' ? { color: paint[i], seed: i } : undefined, kit: { power: clamp(top / VEHICLES[k].topSpeed, .8, 1.35), top: clamp(top / VEHICLES[k].topSpeed, .85, 1.3), grip: 1.06, brake: 1.15 }, drv: 40 + i, slot: i < 3 ? i : i + 1, n: nm[i], kk: .9 + i * .045 + Math.random() * .04, lane: (i % 2 ? 1 : -1) * (1 + Math.random() * 1.6), ai: 0 }); } }
     else if (R.aiCount > 0) {
       const rng = sr(R.aiSeed), isF1 = !!C.free, pool = Object.keys(VEHICLES).filter(k => { const q = VEHICLES[k]; return !q.twoWheeler && !q.track && !['police', 'plow', 'citybus', 'bus', 'truck'].includes(k) && q.topSpeed > 32 && q.topSpeed < 58; }), nm = [...NAMES].map(x => [rng(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]), top = 46;
       for (let i = 0; i < R.aiCount; i++) {
         const k = isF1 ? 'f1' : pool.length ? pool[Math.floor(rng() * pool.length)] : 'm5';
         const col = isF1 ? paint[i % paint.length] : COLORS[Math.floor(rng() * COLORS.length)];
-        const r = new Car(k, 0, 0, 0, R.isLead ? 'race' : 'net', G, { color: col, seed: isF1 ? i : R.aiSeed + i });
-        r.keep = true; r.raged = 1;
-        if (R.isLead) r.kit = { power: clamp(top / VEHICLES[k].topSpeed, .8, 1.35), top: clamp(top / VEHICLES[k].topSpeed, .85, 1.3), grip: 1.06, brake: 1.15 };
-        if (r.spec.open) r.addDriver(null, 40 + i);
-        r.v.group.visible = true; G.traffic.add(r);
-        place(r, mates.length + 1 + i);
-        const e = { c: r, n: nm[i % nm.length], i: 0, d: 0, ai: 1, aiIdx: i, net: R.isLead ? 0 : 1, buf: [], k: .9 + i * .045 + rng() * .04, lane: (i % 2 ? 1 : -1) * (1 + rng() * 1.6), fin: 0 };
-        if (R.isLead) r.brain = dt => this.rival(e, dt);
-        R.all.push(e); R.aiCars.push(e);
+        R.rivalQueue.push({ k, mode: R.isLead ? 'race' : 'net', opt: { color: col, seed: isF1 ? i : R.aiSeed + i }, kit: R.isLead ? { power: clamp(top / VEHICLES[k].topSpeed, .8, 1.35), top: clamp(top / VEHICLES[k].topSpeed, .85, 1.3), grip: 1.06, brake: 1.15 } : null, drv: 40 + i, slot: mates.length + 1 + i, n: nm[i % nm.length], kk: .9 + i * .045 + rng() * .04, lane: (i % 2 ? 1 : -1) * (1 + rng() * 1.6), ai: 1, aiIdx: i });
       }
     }
+    this.spawnRival(R);
     G.hud.objective(C, X('તૈયાર!', 'Get ready!'), ''); G.audioMood('chase');
+  }
+  spawnRival(R) {
+    const q = R.rivalQueue?.shift(); if (!q) return; const G = this.G;
+    const r = new Car(q.k, 0, 0, 0, q.mode, G, q.opt); r.keep = true; r.raged = 1;
+    if (q.kit) r.kit = q.kit; if (r.spec.open) r.addDriver(null, q.drv);
+    r.v.group.visible = true; G.traffic.add(r); this.placeAt(R.L, r, q.slot);
+    const e = q.ai
+      ? { c: r, n: q.n, i: 0, d: 0, ai: 1, aiIdx: q.aiIdx, net: R.isLead ? 0 : 1, buf: [], k: q.kk, lane: q.lane, fin: 0 }
+      : { c: r, n: q.n, i: 0, d: 0, k: q.kk, lane: q.lane };
+    if (!q.ai || R.isLead) r.brain = dt => this.rival(e, dt);
+    R.all.push(e); if (q.ai) R.aiCars.push(e);
   }
   // the marshals keep ordinary traffic off the course
   clearRoad(L) { const G = this.G, T = G.traffic, near = c => { for (let i = 0; i < L.o.length; i += 3) if (Math.abs(L.o[i][0] - c.x) < 12 && Math.abs(L.o[i][1] - c.z) < 12) return true; return false; }; for (let i = T.cars.length - 1; i >= 0; i--) { const c = T.cars[i]; if (c === G.player.car || c === G.homeCar || c.keep || !['ai', 'loose', 'parked'].includes(c.mode) || !near(c)) continue; T.cars.splice(i, 1); c.remove(); } }
@@ -76,9 +81,9 @@ export class Race {
     const R = this.on, c = r.c; if (!R || R.hold) { c.drive(dt, 0, 0, true); return; } const L = R.L; this.follow(L, r); if (r.fin) { c.drive(dt, c.speed > 1 ? -.6 : 0, 0, false); return; }
     const v = Math.max(0, c.speed), gap = R.me.d - r.d, want = L.v[Math.min(L.v.length - 1, r.i + Math.round(v * .12))] * r.k * clamp(1 + gap / 900, .86, 1.16) * (1 - this.G.sky.w.cover * .12) * (1 - this.G.sky.w.rain * .1); pilot(this.G, L, r, dt, want); if (L.len - r.d < 8) this.finish(r);
   }
-  // people who came to watch, on both sides of the start
-  crowd(R) { const G = this.G, L = R.L, n = LEAN ? 6 : 14, w = L.free ? 0 : (G.roads.near(L.o[4][0], L.o[4][1], null)?.e.w || 9) / 2 + 1.5; R.folk = []; if (L.free) return; for (let i = 0; i < n; i++) { const q = this.at(L, 8 + Math.floor(i / 2) * 3.1 + Math.random(), (i % 2 ? 1 : -1) * (w + Math.random() * 1.4)), ch = G.takeChar(null, Math.floor(Math.random() * 1e6), l => (l.age || 30) < 45); ch.group.position.set(q.x, 0, q.z); ch.group.rotation.y = q.yaw + (i % 2 ? 1 : -1) * Math.PI / 2; G.scene.add(ch.group); R.folk.push({ ch, st: pick(['cheer', 'film', 'clap', 'dance']), t: 2 + Math.random() * 5 }); } }
-  fans(R, dt) { const G = this.G; for (const p of R.folk || []) { const g = p.ch.group, d = Math.hypot(g.position.x - G.cam.position.x, g.position.z - G.cam.position.z); g.visible = d < 140; if (!g.visible) continue; if ((p.t -= dt) < 0) { p.t = 4 + Math.random() * 5; p.st = pick(['cheer', 'cheer', 'film', 'clap', 'dance', 'laugh']); } setLod(g, d < 13 ? 0 : d < 34 ? 1 : 2, [.028, .06]); p.ch.update(dt, { speed: 0, state: p.st, talking: false }); } }
+  // people who came to watch, on both sides of the start (added one per frame in fans())
+  crowd(R) { const G = this.G, L = R.L, n = LEAN ? 6 : 14, w = L.free ? 0 : (G.roads.near(L.o[4][0], L.o[4][1], null)?.e.w || 9) / 2 + 1.5; R.folk = []; R.folkQueue = []; if (L.free) return; for (let i = 0; i < n; i++) { const q = this.at(L, 8 + Math.floor(i / 2) * 3.1 + Math.random(), (i % 2 ? 1 : -1) * (w + Math.random() * 1.4)); R.folkQueue.push({ x: q.x, z: q.z, ry: q.yaw + (i % 2 ? 1 : -1) * Math.PI / 2, seed: Math.floor(Math.random() * 1e6), st: pick(['cheer', 'film', 'clap', 'dance']), t: 2 + Math.random() * 5 }); } }
+  fans(R, dt) { const G = this.G; if (R.folkQueue?.length) { const p = R.folkQueue.shift(), ch = G.takeChar(null, p.seed, l => (l.age || 30) < 45); ch.group.position.set(p.x, 0, p.z); ch.group.rotation.y = p.ry; G.scene.add(ch.group); R.folk.push({ ch, st: p.st, t: p.t }); } for (const p of R.folk || []) { const g = p.ch.group, d = Math.hypot(g.position.x - G.cam.position.x, g.position.z - G.cam.position.z); g.visible = d < 140; if (!g.visible) continue; if ((p.t -= dt) < 0) { p.t = 4 + Math.random() * 5; p.st = pick(['cheer', 'cheer', 'film', 'clap', 'dance', 'laugh']); } setLod(g, d < 13 ? 0 : d < 34 ? 1 : 2, [.028, .06]); p.ch.update(dt, { speed: 0, state: p.st, talking: false }); } }
   finish(r) { const R = this.on; if (r.fin) return; r.fin = R.t; r.pos = R.all.filter(q => q.fin).length; }
   // ----- running
   gate(n) {
@@ -115,7 +120,7 @@ export class Race {
   rank() { const R = this.on, A = [...R.all]; if (R.mates) for (const id of R.mates) { const o = this.G.multi.others.get(id); if (o) A.push({ d: o.d.q || 0, fin: o.fin, n: X(o.d.n, o.d.n), net: 1 }); } return A.sort((a, b) => (a.fin || 1e6) - (b.fin || 1e6) || b.d - a.d); }
   update(dt) {
     const G = this.G, R = this.on; if (!R?.me) return; const L = R.L, me = R.me, c = me.c, P = G.player; if (G.dying || G.life.s.jail || P.car !== c && !R.hold || c.gone) return this.end(X('રેસ છોડી દીધી', 'You left the race'));
-    this.fans(R, dt); if (R.hold) { const n = Math.ceil(R.cd - .6); R.cd -= dt; const k = Math.ceil(R.cd - .6); if (k !== n && k >= 0) { G.moment(k || 'go'); G.hud.big(k ? X(['', 'એક', 'બે', 'ત્રણ'][k] || '', String(k)) : X('દોડાવ!', 'Go!'), '', false, .9); } if (R.cd <= .6) R.hold = 0; } else R.t += dt;
+    this.spawnRival(R); this.fans(R, dt); if (R.hold) { const n = Math.ceil(R.cd - .6); R.cd -= dt; const k = Math.ceil(R.cd - .6); if (k !== n && k >= 0) { G.moment(k || 'go'); G.hud.big(k ? X(['', 'એક', 'બે', 'ત્રણ'][k] || '', String(k)) : X('દોડાવ!', 'Go!'), '', false, .9); } if (R.cd <= .6) R.hold = 0; } else R.t += dt;
     if (R.mates && R.aiCars.length) {
       if (R.isLead) {
         if ((R.aiT -= dt) <= 0) {
