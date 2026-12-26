@@ -565,8 +565,6 @@ export class Clutter {
 
     // Dead prairie grass tufts & winter shrubs using procedural nature textures
     const nat = getNatureExtra();
-    this.growth = nat?.grassMat.userData.tier || { value: 0 };
-    this.growth.value = this.tier;
     this.meshes.grass = nat
       ? mk(crossedQuads(1.18, .78), nat.grassMat, 2600, false)
       : mk(crossedQuads(1.0, .68), new THREE.MeshStandardMaterial({ color: '#9c865e', roughness: .95, side: THREE.DoubleSide }), 1200, false);
@@ -1122,24 +1120,11 @@ export class Clutter {
         const s = .82 + h * 1.15;
         if (paved(X, Z)) continue;
         const wild = isOuter && !G.walls.push({ x: X, z: Z }, 15); // tall wild grass belongs outside town
-        // Short irregular tufts on open lots, using the same batch as tall prairie grass.
-        if (!wild && h < .09 * this.growth.value) {
-          push('grass', X, Z, h * 91, .20 + hash(X, Z, 52) * .24);
-          if (this.growth.value === 2 && h < .08) push('grass', X + .18, Z - .12, h * 34, .19 + h);
-        }
         if (wild) push('grass', X, Z, h * 40, s);
         if (wild && this.tier >= 1 && h < .42) push('grass', X + .85, Z - .55, h * 19, s * .78);
         if (wild && this.tier >= 2 && h < .24) push('grass', X - .7, Z + .95, h * 31, s * .68);
         if (h < .14) push('shrub', X + 1.5, Z - .9, h * 29, .78 + hash(Z, X) * .85);
-        else if (h > .14 && h < .19 && isOuter) {
-          const turn = hash(X, Z, 53) * 6.283;
-          // Keep the large stone on the tested patch of ground. Bury smaller chips at its foot.
-          push('rock', X, Z, turn, .75 + hash(X, Z) * 1.2);
-          if (this.growth.value && h < .16) {
-            push('rock', X + .67, Z - .39, turn + 1.7, .21 + hash(Z, X) * .27, -.035);
-            if (this.growth.value === 2) push('rock', X + .88, Z - .26, turn - .8, .14 + hash(X, Z) * .12, -.025);
-          }
-        }
+        else if (h > .14 && h < .19 && isOuter) push('rock', X - 1.2, Z + 1.1, h * 17, .75 + hash(X, Z) * 1.2);
       }
     }
     yield; // Outer prairie post-and-wire fence lines
@@ -1310,8 +1295,6 @@ export class Clutter {
   }
 
   update(x, z, dt) {
-    const view = this.G.q.view;
-    this.growth.value = view > 800 ? 2 : view > 550 ? 1 : 0;
     const night = this.G.sky.U.night.value;
     const day = this.G.sky.day;
     this.wireTime += dt;

@@ -189,8 +189,6 @@ function treeMaterial(bark) {
           barkH = mix(barkH, .8, snow);
         }
         diffuseColor.rgb *= vTree.z;`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        ${LOW ? '' : 'if(vTree.x>.5) roughnessFactor=clamp(.87-.46*diffuseColor.g,.56,.87);'}`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90 = 0.; material.specularColorBlended *= .18;')
       .replace('#include <normal_fragment_begin>', `vec3 normal = normalize(vNormal);
         ${LOW ? '' : `if (vTree.x < .5) { // furrows you can see the sun catch
@@ -357,30 +355,7 @@ export async function loadNature() {
   };
   const grassM = [tuft(false), tuft(true)];
   const grassMat = new THREE.MeshStandardMaterial({ map: grassM[0], alphaTest: .36, side: THREE.DoubleSide, roughness: .95, metalness: 0 });
-  grassMat.userData.tier = { value: 0 };
-  grassMat.onBeforeCompile = s => {
-    s.uniforms.uGrassTier = grassMat.userData.tier;
-    s.uniforms.uGrassTime = SZ.time;
-    s.vertexShader = 'uniform float uGrassTier,uGrassTime; varying vec3 vTuft;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vTuft=vec3(1.);
-      #ifdef USE_INSTANCING
-      if(uGrassTier>.5){
-        vec2 root=instanceMatrix[3].xz;
-        float seed=fract(dot(root,vec2(.73,.37))+normal.x*.39);
-        transformed.y*=.77+.46*seed;
-        // Project a travelling gust onto each turned tuft. Keep the roots fixed.
-        float phase=uGrassTime*1.3+dot(root,vec2(.31,.15));
-        float gust=.055*sin(phase);
-        if(uGrassTier>1.5) gust+=.021*sin(phase*2.7+seed*3.);
-        vec2 wind=vec2(.94,.34);
-        transformed.xz+=vec2(dot(instanceMatrix[0].xz,wind),dot(instanceMatrix[2].xz,wind))*gust*uv.y;
-        vTuft=mix(vec3(.76,.83,.72),vec3(1.19,1.04,.87),seed);
-      }
-      #endif`);
-    s.fragmentShader = 'varying vec3 vTuft;\n' + s.fragmentShader
-      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb*=vTuft;')
-      .replace('#include <normal_fragment_begin>', 'vec3 normal=viewMatrix[1].xyz; vec3 nonPerturbedNormal=normal;');
-  };
+  grassMat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vec3(0.,1.,0.)); vec3 nonPerturbedNormal=normal;'); };
   grassMat.customProgramCacheKey = () => 'pgrass';
 
   // Dormant winter shrub card
