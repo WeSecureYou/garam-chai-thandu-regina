@@ -1,116 +1,45 @@
-// Open-water sinking, swimming, underwater tint, Drowned flow, and winter ice check.
-// usage: sh studio/mac.sh node <play.mjs> <dist> studio/water-test.mjs
+// The lake in summer: a car sinks, "Drowned", back on land; get out and swim ashore; walk in; winter is still ice.
+// usage: sh studio/mac.sh node <play.mjs> <dist> studio/water-test.mjs   (pictures go to studio/water/)
 export default async ({ page, E, wait, shot }) => {
+  let bad = 0; const say = (ok, name, v) => { if (!ok) bad++; console.log(ok ? 'ok ' : 'BAD', name, JSON.stringify(v)); };
   await E(() => {
-    G.dial.god = true;
-    G.missions.cur = null;
-    G.sky.time = 13.5;
-    G.set.season = 'summer';
-    G.seasons(true);
-    // Find a large lake polygon (Wascana Lake) and a point deep inside it + a shore point
-    let best = null, bestLen = 0;
-    for (const a of G.ices || []) {
-      if (a.p.length > bestLen) { bestLen = a.p.length; best = a; }
-    }
-    const p = best.p;
-    let cx = 0, cz = 0, n = p.length / 2;
-    for (let i = 0; i < p.length; i += 2) { cx += p[i]; cz += p[i + 1]; }
-    cx /= n; cz /= n;
-    // Use a point near shore edge and head inward
-    const sx = p[0], sz = p[1];
-    const dx = cx - sx, dz = cz - sz, dl = Math.hypot(dx, dz) || 1;
-    const ux = dx / dl, uz = dz / dl;
-    window.WLAKE = {
-      shoreX: sx - ux * 10,
-      shoreZ: sz - uz * 10,
-      inX: sx + ux * 22,
-      inZ: sz + uz * 22,
-      ux, uz,
-      yaw: Math.atan2(ux, uz),
-    };
-    window.placeRS6 = (x, z, yaw, speed = 0) => {
-      if (G.player.car) G.exit(true);
-      const c = G.deliverCar('rs6');
-      c.keep = true; c.dead = 0; c.y = 0; c.pitch = 0; c.lean = 0;
-      c.x = x; c.z = z; c.yaw = yaw;
-      c.vx = Math.sin(yaw) * speed;
-      c.vz = Math.cos(yaw) * speed;
-      G.player.x = x; G.player.z = z; G.player.yaw = yaw; G.player.y = 0;
-      G.getIn(c);
-      G.water.reset();
-      return window.WCAR = c;
-    };
+    G.dial.god = true; G.missions.cur = null; G.sky.time = 13.5; G.set.season = 'summer'; G.seasons(true);
+    // a real shore: grass or road 14 m outside, deep water 25 m inside, no wall in the run-up
+    let best = null;
+    for (const a of G.ices) { const p = a.p, n = p.length; if (n < 16) continue;
+      for (let i = 0; i < n; i += 2) { const j = (i + 2) % n, dx = p[j] - p[i], dz = p[j + 1] - p[i + 1], l = Math.hypot(dx, dz); if (l < 4) continue;
+        for (const s of [1, -1]) { const ux = -dz / l * s, uz = dx / l * s, x = (p[i] + p[j]) / 2, z = (p[i + 1] + p[j + 1]) / 2;
+          if (G.water.depth(x + ux * 25, z + uz * 25) < 4.9 || G.water.depth(x + ux * 50, z + uz * 50) < 4.9) continue;
+          let dry = 1; for (let d = 2; d < 30; d += 4) if (G.surface(x - ux * d, z - uz * d).k === 'water') dry = 0; if (!dry) continue;
+          const f = Math.hypot(x, z); if (!best || f < best.f) best = { f, x, z, ux, uz, yaw: Math.atan2(ux, uz) }; } } }
+    window.L = best;
+    window.put = (d, v) => { if (G.player.car) G.exit(true); const c = G.deliverCar('rs6'), P = G.player; c.keep = true; c.x = L.x + L.ux * d; c.z = L.z + L.uz * d; c.yaw = L.yaw; c.vx = L.ux * v; c.vz = L.uz * v; P.x = c.x; P.z = c.z; P.yaw = L.yaw; P.y = 0; G.getIn(c); window.C = c; };
+    window.st = () => { const P = G.player; return { d: +G.water.depth(P.x, P.z).toFixed(1), car: G.water.cars.get(C)?.st, cy: +C.y.toFixed(2), pit: +C.pitch.toFixed(2), in: !!P.car, y: +P.y.toFixed(2), swim: G.water.swimming, air: +G.water.breath.toFixed(1), cam: +G.cam.position.y.toFixed(2), under: G.water.under, dying: !!G.dying, big: document.body.innerText.includes('Drowned') || document.body.innerText.includes('DROWNED') }; };
   });
-
-  await wait(2500);
-  // 1. Before: RS6 on shore facing lake
-  await E(() => {
-    const w = WLAKE;
-    placeRS6(w.shoreX, w.shoreZ, w.yaw, 0);
-  });
-  await wait(600);
-  const sBefore = await E(() => ({ sf: G.surface(WLAKE.inX, WLAKE.inZ).k, d: +G.water.depth(WLAKE.inX, WLAKE.inZ).toFixed(2) }));
-  console.log('summer water check:', JSON.stringify(sBefore));
-  await shot('water/01-before');
-
-  // 2. Splash: drive RS6 straight into deep water
-  await E(() => {
-    const w = WLAKE;
-    placeRS6(w.inX, w.inZ, w.yaw, 14);
-  });
-  await wait(250);
-  await shot('water/02-splash');
-
-  // 3. Floating nose-heavy
-  await wait(900);
-  const sFloat = await E(() => ({ y: +WCAR.y.toFixed(2), pitch: +WCAR.pitch.toFixed(2), dead: WCAR.dead, st: G.water.cars.get(WCAR)?.st }));
-  console.log('floating:', JSON.stringify(sFloat));
-  await shot('water/03-floating');
-
-  // 4. Half sunk
-  await wait(3200);
-  const sHalf = await E(() => ({ y: +WCAR.y.toFixed(2), pitch: +WCAR.pitch.toFixed(2), st: G.water.cars.get(WCAR)?.st }));
-  console.log('half sunk:', JSON.stringify(sHalf));
-  await shot('water/04-half-sunk');
-
-  // 5. Under water camera
-  await wait(2200);
-  const sUnder = await E(() => ({ camY: +G.cam.position.y.toFixed(2), under: G.water.under, op: document.getElementById('underwater')?.style.opacity }));
-  console.log('under water:', JSON.stringify(sUnder));
-  await shot('water/05-under-water');
-
-  // 6. Drowned flow
-  await wait(2800);
-  const sDrown = await E(() => ({ dying: G.dying, text: document.getElementById('big')?.textContent?.trim() || '' }));
-  console.log('drowned:', JSON.stringify(sDrown));
-  await shot('water/06-drowned');
-
-  // Wait for respawn on land
-  await wait(3200);
-  const sAwake = await E(() => ({ dying: G.dying, inWater: G.water.inWater, y: +G.player.y.toFixed(2), hp: G.player.hp }));
-  console.log('woke up:', JSON.stringify(sAwake));
-
-  // 7. Get out while floating and swim back to shore
-  await E(() => {
-    const w = WLAKE;
-    placeRS6(w.inX, w.inZ, w.yaw, 8);
-  });
-  await wait(600);
-  await E(() => G.exit(true));
-  await wait(500);
-  const sSwim = await E(() => ({ inCar: !!G.player.car, inWater: G.water.inWater, swimming: G.water.swimming, y: +G.player.y.toFixed(2), breath: +G.water.breath.toFixed(1) }));
-  console.log('swim after exit:', JSON.stringify(sSwim));
-
-  // 8. Winter check: frozen ice, depth 0
-  await E(() => {
-    G.set.season = 'winter';
-    G.seasons(true);
-    G.water.reset();
-  });
-  await wait(400);
-  const sWinter = await E(() => ({ sf: G.surface(WLAKE.inX, WLAKE.inZ).k, d: +G.water.depth(WLAKE.inX, WLAKE.inZ).toFixed(2) }));
-  console.log('winter check:', JSON.stringify(sWinter));
-
-  const ok = sBefore.sf === 'water' && sBefore.d > 1 && sFloat.st === 'float' && sWinter.sf === 'ice' && sWinter.d === 0;
-  console.log(ok ? 'WATER TEST OK' : 'WATER TEST CHECK MANUALLY');
+  say(await E(() => !!L), 'shore found', await E(() => L));
+  const until = async (f, ms) => { for (let t = 0; t < ms; t += 150) { if (await E(f)) return true; await wait(150); } return false; };
+  await E(() => { G.player.x = L.x - L.ux * 25; G.player.z = L.z - L.uz * 25; }); await wait(5000);
+  await E(() => put(-14, 19)); await wait(350); await shot('water/01-before');
+  say(await until(() => G.water.cars.has(C), 8000), 'car reaches deep water', await E(() => st())); await wait(260); await shot('water/02-splash');
+  await wait(1200); say(await E(() => G.water.cars.get(C)?.st === 'float'), 'floats', await E(() => st())); await shot('water/03-float');
+  await wait(3400); say(await E(() => C.y < -.6), 'sinks', await E(() => st())); await shot('water/04-sinking');
+  await wait(2000); say(await E(() => G.water.under), 'camera under water', await E(() => st())); await shot('water/05-under');
+  say(await until(() => st().big, 7000), 'Drowned shown', await E(() => st())); await wait(600); await shot('water/06-drowned');
+  say(await until(() => !G.dying && !G.player.car && G.water.depth(G.player.x, G.player.z) === 0, 15000), 'wakes on land', await E(() => st()));
+  await wait(1500); const a = await E(() => [G.player.x, G.player.z]); await page.keyboard.down('w'); await wait(1500); await page.keyboard.up('w');
+  say(await E(a => Math.hypot(G.player.x - a[0], G.player.z - a[1]) > 1 && document.getElementById('underwater').style.opacity === '0', a), 'can walk after', await E(() => st()));
+  // out while it floats, swim back
+  await E(() => { if (G.inside) G.leaveNow(true); G.player.x = L.x - L.ux * 25; G.player.z = L.z - L.uz * 25; }); await wait(4000); await E(() => put(-6, 11));
+  await until(() => G.water.cars.has(C), 8000); await wait(600); await page.keyboard.press('f');
+  say(await until(() => !G.player.car && G.water.swimming, 5000), 'out and swimming', await E(() => st())); await wait(500); await shot('water/07-swim');
+  await E(() => { window.SW = setInterval(() => { G.player.vx = -L.ux * 3; G.player.vz = -L.uz * 3; }, 16); });
+  say(await until(() => G.water.depth(G.player.x, G.player.z) === 0, 16000), 'back on shore', await E(() => st())); await E(() => { clearInterval(SW); });
+  await wait(500); say(await E(() => G.player.y === 0 && !G.water.inWater && !G.dying), 'stands on land', await E(() => st()));
+  // on foot, then too long in the water
+  await E(() => { G.player.x = L.x + L.ux * 2.5; G.player.z = L.z + L.uz * 2.5; }); await wait(600); say(await E(() => G.water.inWater && !G.water.swimming), 'wades', await E(() => st())); await shot('water/08-wade');
+  await E(() => { G.player.x = L.x + L.ux * 24; G.player.z = L.z + L.uz * 24; G.water.breath = 2; }); say(await until(() => G.dying, 6000), 'out of breath', await E(() => st())); await wait(1200); await shot('water/09-foot-drown');
+  say(await until(() => !G.dying && G.water.depth(G.player.x, G.player.z) === 0, 15000), 'wakes on land again', await E(() => st()));
+  await E(() => { if (G.inside) G.leaveNow(true); G.seasons = () => {}; G.iceC = null; G.sky.setSeason('winter', true); }); await wait(600);
+  say(await E(() => G.water.depth(L.x + L.ux * 25, L.z + L.uz * 25) === 0 && G.surface(L.x + L.ux * 25, L.z + L.uz * 25).k === 'ice'), 'winter is ice', await E(() => G.surface(L.x + L.ux * 25, L.z + L.uz * 25)));
+  console.log(bad ? bad + ' BAD' : 'WATER OK');
 };

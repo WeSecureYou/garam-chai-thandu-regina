@@ -5,18 +5,37 @@ import { pip, boxOf } from './world.js';
 
 const MAX_DEPTH = 5.0;      // metres at deep water
 const SHORE_SPAN = 15.0;    // metres from shore to reach MAX_DEPTH
-const FLOAT_TIME = 2.0;     // seconds car floats nose-heavy before sinking
-const SINK_TIME = 6.0;      // seconds car takes to sink completely
+const FLOAT_TIME = 2.6;     // seconds car floats nose-heavy before sinking
+const SINK_TIME = 7.0;      // seconds car takes to sink completely
 const MAX_BREATH = 20.0;    // seconds of breath in deep water / head under
 const WADE_DEPTH = 1.2;     // chest depth where wading turns into swimming
 const CAR_FLOAT_D = 0.55;   // water depth where a car stops touching bottom and starts floating
 
 const RING_POOL = 8;
-const DROP_POOL = 96;
+const DROP_POOL = 220;
 const BUBBLE_POOL = 64;
 
-const DROWNED_TITLE = { gu: 'ડૂબી ગયા', en: 'Drowned' };
-const DROWNED_SUB = { gu: 'પાણીમાંથી બહાર નીકળ્યા. ફરી શરૂ કરો.', en: 'Pulled out of the water. Dry off and go again.' };
+const DROWNED_TITLE = { gu: 'ડૂબી ગયા', en: 'Drowned', wet: 1 };
+const DROWNED_SUB = { gu: 'કોઈએ તમને તળાવમાંથી બહાર કાઢ્યા.', en: 'Someone pulled you out of the lake.' };
+
+// a ragged ring of foam, thin outside and broken up, drawn once
+function foamRing() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  for (let i = 0; i < 1500; i++) {
+    const a = i * 2.39996, n = Math.sin(a * 3 + 1) * .5 + Math.sin(a * 7 + 2) * .3, u = (i * .61803) % 1, q = 92 + n * 7 + (u - .5) * (u > .5 ? 34 : 60), s = 1 + ((i * .7548) % 1) * 3.4;
+    g.fillStyle = `rgba(255,255,255,${(.08 + .32 * (1 - Math.abs(u - .5) * 2)).toFixed(3)})`;
+    g.beginPath(); g.arc(128 + Math.cos(a) * q, 128 + Math.sin(a) * q, s, 0, 7); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// one round bubble: a bright rim and a small glint
+function bubbleDot() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 4, 32, 32, 30);
+  q.addColorStop(0, 'rgba(255,255,255,.12)'); q.addColorStop(.7, 'rgba(255,255,255,.25)'); q.addColorStop(.9, 'rgba(255,255,255,.95)'); q.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = q; g.fillRect(0, 0, 64, 64); g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(24, 23, 4, 0, 7); g.fill();
+  return new THREE.CanvasTexture(c);
+}
 
 export class Water {
   constructor(G) {
@@ -44,14 +63,14 @@ export class Water {
     this.group.frustumCulled = false;
 
     // Pooled ring waves (expanding flat rings on the water surface)
-    const rGeo = new THREE.RingGeometry(0.65, 1.0, 28);
+    const rGeo = new THREE.PlaneGeometry(2, 2);
     rGeo.rotateX(-Math.PI / 2);
     const rMat = new THREE.MeshBasicMaterial({
       color: 0xdff4ff,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.8,
       depthWrite: false,
-      side: THREE.DoubleSide,
+      map: foamRing(),
     });
     this.ringMesh = new THREE.InstancedMesh(rGeo, rMat, RING_POOL);
     this.ringMesh.frustumCulled = false;
@@ -63,11 +82,11 @@ export class Water {
     this.group.add(this.ringMesh);
 
     // Pooled splash drops / foam crown
-    const dGeo = new THREE.IcosahedronGeometry(0.14, 0);
+    const dGeo = new THREE.IcosahedronGeometry(0.032, 1);
     const dMat = new THREE.MeshBasicMaterial({
-      color: 0xeef9ff,
+      color: 0xffffff,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.7,
       depthWrite: false,
     });
     this.dropMesh = new THREE.InstancedMesh(dGeo, dMat, DROP_POOL);
@@ -89,7 +108,8 @@ export class Water {
     bGeo.setAttribute('position', new THREE.BufferAttribute(this._bubPos, 3));
     const bMat = new THREE.PointsMaterial({
       color: 0xcff5ff,
-      size: 0.16,
+      size: 0.1,
+      map: bubbleDot(),
       transparent: true,
       opacity: 0.72,
       depthWrite: false,
@@ -105,16 +125,17 @@ export class Water {
     this.el = document.createElement('div');
     this.el.id = 'underwater';
     this.el.style.cssText =
-      'position:fixed;inset:0;pointer-events:none;z-index:8;opacity:0;' +
+      'position:fixed;inset:0;pointer-events:none;opacity:0;' +
       'transition:opacity 0.18s linear;' +
-      'background:radial-gradient(ellipse at 50% 18%, rgba(42,138,148,0.42) 0%, rgba(10,58,72,0.72) 55%, rgba(4,24,34,0.92) 100%);';
+      'background:radial-gradient(ellipse at 50% 0%, rgba(74,168,164,0.62) 0%, rgba(14,78,90,0.86) 48%, rgba(3,24,34,0.98) 100%);';
     this.breathEl = document.createElement('div');
     this.breathEl.id = 'water-breath';
     this.breathEl.style.cssText =
-      'position:fixed;left:50%;bottom:84px;transform:translateX(-50%);pointer-events:none;z-index:9;' +
+      'position:fixed;left:50%;top:36%;transform:translateX(-50%);pointer-events:none;z-index:9;' +
       'display:none;color:#e6f9ff;font:600 13px/1.2 "Hind Vadodara",system-ui,sans-serif;' +
       'text-shadow:0 1px 4px rgba(0,0,0,0.75);letter-spacing:0.03em;';
-    document.body.append(this.el, this.breathEl);
+    // right above the picture and under every text of the game
+    G.r.domElement.after(this.el); document.body.append(this.breathEl);
   }
 
   _hideInstance(mesh, i) {
@@ -164,7 +185,7 @@ export class Water {
     r.s1 = isCar ? (3.2 + p * 2.4) : (1.4 + p * 1.1);
 
     // Crown of drops
-    const count = Math.min(28, Math.round((isCar ? 16 : 6) * p));
+    const count = Math.min(90, Math.round((isCar ? 44 : 10) * p));
     for (let i = 0; i < count; i++) {
       const d = this._drops[this._dropIdx++ % DROP_POOL];
       const ang = (i / count) * Math.PI * 2 + Math.random() * 0.35;
@@ -174,12 +195,17 @@ export class Water {
       d.y = 0.12;
       d.z = z + Math.sin(ang) * (isCar ? 0.8 : 0.25);
       d.vx = Math.cos(ang) * spd;
-      d.vy = (isCar ? 3.2 : 1.6) * p * (0.7 + Math.random() * 0.6);
+      d.vy = (isCar ? 3.6 : 1.6) * p * (0.7 + Math.random() * 0.6);
       d.vz = Math.sin(ang) * spd;
       d.age = 0;
-      d.life = 0.45 + Math.random() * 0.35;
+      d.life = 0.9 + Math.random() * 0.7;
       d.s = (isCar ? 1.25 : 0.65) * (0.7 + Math.random() * 0.6);
     }
+
+    // a sheet of spray thrown up and out, from the game's own soft particles
+    const fx = this.G.fx, m = Math.round((isCar ? 60 : 8) * p);
+    for (let i = 0; i < m; i++) { const a = Math.random() * 6.283, o = isCar ? .5 + Math.random() * .8 : .2, v = (isCar ? 2.6 : .8) * p * (.4 + Math.random());
+      fx.emit(x + Math.cos(a) * o, .15, z + Math.sin(a) * o, Math.cos(a) * v, (isCar ? 3.4 : 1.7) * p * (.35 + Math.random() * .75), Math.sin(a) * v, isCar ? .3 + Math.random() ** 2 * .9 : .14 + Math.random() * .14, isCar ? 1 : .6, .7, 4, 6.5); }
 
     // Sound (existing 'splash' sound, louder for a car)
     if (!this.G.demo) {
@@ -205,7 +231,7 @@ export class Water {
     const G = this.G;
     if (G.dying) return;
     this.sinking = true;
-    G.whiteout(DROWNED_TITLE, DROWNED_SUB, 'hospital', 0, () => this.reset());
+    G.hosp.whiteout(DROWNED_TITLE, DROWNED_SUB);
   }
 
   reset() {
@@ -221,17 +247,14 @@ export class Water {
     this.breathEl.style.display = 'none';
     const P = this.G.player;
     if (P) { P.y = 0; }
-    // Clear any player-car water entry cleanly if removed
-    for (const [c, st] of this.cars) {
-      if (c.gone || c === this.G.player?.car) {
-        c.y = 0; c.pitch = 0;
-        this.cars.delete(c);
-      }
-    }
+    this.camY = 0;
+    // a car that is in the lake stays lost: the player steps out of it first
+    for (const c of [...this.cars.keys()]) this._removeCar(c);
   }
 
   _removeCar(c) {
     const G = this.G;
+    this.cars.delete(c);
     if (G.homeCar === c) G.homeCar = null;
     if (G.player.car === c) {
       G.exit(true);
@@ -260,7 +283,7 @@ export class Water {
         this.splash(noseX, noseZ, Math.max(0.7, spd / 8), true);
         if (d > CAR_FLOAT_D) {
           this.cars.set(pc, { st: 'float', t: 0, bubbleT: 0, splashT: 0.35, bobPh: Math.random() * 6.28 });
-          pc.dead = 1;
+          pc.dead = 1; pc.wet = 1;
           G.eng?.stop?.();
         }
       } else if (d > 0.12 && d <= CAR_FLOAT_D && !this.cars.has(pc)) {
@@ -278,14 +301,14 @@ export class Water {
       const d = this.depth(c.x, c.z);
       // If somehow driven back onto shallow land while still floating
       if (s.st === 'float' && d <= 0.1) {
-        c.y = 0; c.pitch = 0;
+        c.y = 0; c.pitch = 0; c.wet = 0;
         this.cars.delete(c);
         continue;
       }
 
       s.t += dt;
       // Heavy water drag
-      const drag = Math.exp(-dt * (s.st === 'float' ? 1.55 : 2.6));
+      const drag = Math.exp(-dt * (s.st === 'float' ? .55 : 1.6));
       c.vx *= drag; c.vz *= drag;
       c.x += c.vx * dt; c.z += c.vz * dt;
       c.dead = 1;
@@ -298,6 +321,12 @@ export class Water {
       s.splashT -= dt;
       const noseX = c.x + Math.sin(c.yaw) * (c.spec.length * 0.35);
       const noseZ = c.z + Math.cos(c.yaw) * (c.spec.length * 0.35);
+
+      const v = Math.hypot(c.vx, c.vz);
+      if (v > 2.5 && !c.gone) for (const sd of [-1, 1]) for (let n = Math.min(4, Math.ceil(v * dt * 14)); n--;) {
+        const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), o = c.spec.width * .5, f = c.spec.length * (.46 - Math.random() * .3), q = v * (.22 + Math.random() * .2);
+        G.fx.emit(c.x + sn * f + cs * o * sd, .1, c.z + cs * f - sn * o * sd, c.vx * .5 + cs * sd * q, v * (.18 + Math.random() * .22), c.vz * .5 - sn * sd * q, .26 + Math.random() ** 2 * .7, .8, .7, 4, 6.5);
+      }
 
       if (s.st === 'float') {
         const bob = Math.sin(this.t * 2.5 + s.bobPh) * 0.08;
@@ -322,8 +351,9 @@ export class Water {
           s.bubbleT = 0.14;
           this.bubble(noseX, c.y + 0.55, noseZ, 3);
         }
+        if (p >= .72 && G.player.car === c) this.drown();
         if (p >= 1) {
-          if (G.player.car === c) this.drown();
+          if (G.player.car === c) { c.sync(dt); continue; }   // gone when the screen is dark, see reset()
           this._removeCar(c);
           continue;
         }
@@ -382,12 +412,15 @@ export class Water {
       this.breath = Math.min(MAX_BREATH, this.breath + dt * 6);
     }
 
+    const sunk = pc && this.cars.has(pc) ? Math.max(pc.y - 1.6, Math.min(0, pc.y + .7) * 2.4) : this.sinking && this.swimming ? this.sinkY - 1.1 : 0;
+    this.camY = (this.camY || 0) + (sunk - (this.camY || 0)) * (1 - Math.exp(-dt * 3));
+
     // 4. Underwater camera tint & breath indicator
     const camY = G.cam?.position?.y ?? 2;
     const inLakeCam = this.depthNow > 0.08 && camY < 0.02;
     this.under = inLakeCam;
     if (inLakeCam) {
-      const k = Math.min(1, Math.max(0.32, (0.02 - camY) / 3.2));
+      const k = Math.min(1, Math.max(0.8, 0.8 + (0.02 - camY) / 12));
       this.el.style.opacity = k.toFixed(2);
       if (Math.random() < dt * 10) {
         this.bubble(G.cam.position.x + (Math.random() - 0.5) * 4, camY - 1.2, G.cam.position.z + (Math.random() - 0.5) * 4, 1);
