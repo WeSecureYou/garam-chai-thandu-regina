@@ -630,7 +630,7 @@ export class Sky {
     this.hu.uNight.value = this.lean ? 0 : this.U.night.value;
 
     this.envT -= dt;
-    if (this.envT <= 0 || force || Math.abs(this.time - this.envHour) > .12) {
+    if ((!this.holdReflections && this.envT <= 0) || force || Math.abs(this.time - this.envHour) > .12) {
       this.envT = mix(2.2, 1.0, Math.max(gold, twilight));
       this.envHour = this.time;
       const o = this.env;

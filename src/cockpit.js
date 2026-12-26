@@ -360,6 +360,9 @@ export class Cockpit {
     if (w?.car !== car) { this._endWarm(); w = this._w = { car, t: 0, n: this._car === car && this._int && !car.v.fresh ? 9 : 0 }; }
     if (w.n > 5) { if (w.n < 99 && (this._car !== car || car.v.fresh)) this._w = null; return; }
     w.t += dt; if (w.t < .35 && !this._rush || G.paused) return; if (car.id === 'f1') { w.n = 99; return; }
+    // An exterior shot can wait for speculative cabin construction and
+    // compilation. Finish uploads in progress and honour first-person input.
+    if (!this._rush && G.director?.shot && w.n < 4) return;
     // a real car still on its way has no cabin yet; built ones (rickshaw, truck, bike) need no file and start at the cabin step
     const real = cabinOf(car), K = real && CABS[car.v.real?.name]; if (real && !K && w.t < 6) return;
     const e = K && cabin(real[0]); if (e && !e.t && !e.bad) return; if ((!e || e.bad) && w.n < 2) w.n = 2;

@@ -54,6 +54,7 @@ export class Director {
     this.pending = null;
     if (!this.shot) return;
     if (this.shot.id==='vault') this.unlock(this.shot.room,2);
+    this.G.sky.holdReflections = false;
     this.shot = null; this.el.hidden = true;
     document.body.classList.remove('filming','rolling','on-grid');
   }
@@ -64,10 +65,10 @@ export class Director {
   }
   play(id, detail) {
     const G = this.G, shot = shots[id];
-    if (!shot) return;
+    if (!shot || G.dying && id!=='busted' && id!=='wasted') return;
     this.stop();
     if (id==='vault') this.unlock(G.inside,2);
-    if (this.motion.matches || G.set.cinema === 'off' || G.demo || G.dying && !['busted','wasted'].includes(id)) return;
+    if (this.motion.matches || G.set.cinema === 'off' || G.demo) return;
     // The dealership and grid relocate the player under a fade. Allow the
     // destination to render before cutting to it. Input cancels the cut too.
     if (id==='keys' || id==='grid' || id==='getaway') {
@@ -82,6 +83,9 @@ export class Director {
     this.title.textContent = (lang==='en' ? en : gu) || '';
     this.sub.textContent = lang==='both' && en ? en : '';
     this.amount.textContent = id==='lose' ? '#'+detail : id==='start' || id==='passed' ? detail?.[lang==='en'?'en':'gu'] || '' : '';
+    // Keep the current environment map through this cut. A scheduled
+    // reflection refresh would allocate another cube target during playback.
+    G.sky.holdReflections = true;
     this.el.hidden = false;
     if (gu) document.body.classList.add(this.shot.rolling ? 'rolling' : 'filming');
     if (id==='grid') document.body.classList.add('on-grid');
@@ -129,12 +133,13 @@ export class Director {
     const G = this.G, car = G.player.car;
     if (this.hop && this.hop.car!==car) { this.hop.car.hopHeight=0; this.hop=null; }
     const air = car && car.y+(car.hopHeight||0)>1;
-    if (air && !this.air && !G.paused) this.play('jump');
+    if (air && !this.air && !G.paused && !this.shot && !this.pending) this.play('jump');
     this.air = air;
     const pending=this.pending;
     if (pending && performance.now()>=pending.at) {
       this.pending=null;
-      if (pending.room===G.inside && !G.paused && !G.demo && G.set.cinema!=='off')
+      if (pending.room===G.inside && !G.paused && !G.demo && G.set.cinema!=='off' &&
+          (pending.id!=='grid' || G.race.on?.hold) && (pending.id!=='keys' || !pending.detail.gone))
         this.begin(pending.id,pending.detail);
     }
     if (!this.shot) return dt;
