@@ -1006,7 +1006,8 @@ vec2 pudRip(vec2 p,float t){
             float near=1.-smoothstep(18.,45.,gDCam);
             vec2 streakUv=l==9.?vW*.09:vec2(u*.21+n2.r*.05,s*.0075);
             vec4 ruts=texture2D(tN,streakUv);
-            float streak=ruts.a*.55+texture2D(tN,streakUv*vec2(5.8,3.7)+.37).b*.45;
+            // Spend the second streak lookup on scanned salted aggregate close to the camera.
+            float streak=ruts.a*.64+ruts.b*.36;
             float track=l==9.?.48:smoothstep(.04,.90,rutBias+(ruts.g-.5)*.24);
             float shoulder=smoothstep(.86,1.50,abs(lx));
             float gut=l==9.?0.:1.-smoothstep(.34,1.06,k+(ruts.b-.5)*.32);
@@ -1025,9 +1026,13 @@ vec2 pudRip(vec2 p,float t){
             road*=.86+.28*ruts.r;
             c=mix(c,road,sm*keep);
             vec2 sn=grit.ba-.5;
+            if(hi>.75 && gDCam<45.) sn=ROT1T*sN(ROT1*vW*1.65,3);
+            // Opposing slopes along the edges of each depressed tyre path.
+            float slope=sign(lx)*sign(.78-abs(lx))*track*(1.-track);
+            if(l!=9.) sn+=tU*(slope*hi);
             float glaze=track*smoothstep(.44,.71,streak)*(1.-slush);
             gR=mix(gR,mix(mix(baseR,.155,glaze),.80,max(salt,slush)),sm*keep);
-            gN=mix(gN,aN*(1.-glaze*.82)+sn*.72*slush*near,sm*keep);
+            gN=mix(gN,aN*(1.-glaze*.82)+sn*.72*max(slush,salt)*near,sm*keep);
             gSnow=mix(gSnow,slush*fresh,sm*keep);
             // Reuse the street reflection mask for wheel ice, without the lake's second IBL lookup.
             gPud=mix(gPud,.54*glaze*hi,sm*keep);
