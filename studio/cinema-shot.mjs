@@ -109,7 +109,41 @@ async function capture(q,width,height) {
       report[id]=await page.evaluate(id=>stats[id],id);
       save(); console.log(q,id,report[id]);
     };
-    await page.waitForTimeout(1600);
+    // Exercise the real director in isolation so a failed invariant cannot
+    // change a save or put the test browser in an actual multiplayer room.
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.waitForFunction(()=>G.director.motion.matches);
+    await page.evaluate(()=>{
+      G.director.play('wanted');
+      if(G.director.shot) throw Error('reduced motion');
+    });
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.waitForFunction(()=>!G.director.motion.matches);
+    await page.evaluate(()=>{
+      const D=G.director, C=G.cam;
+      const assert=(ok,name)=>{if(!ok) throw Error(name);};
+      try {
+        for(const key of ['wheel','pointerdown','keydown']) {
+          D.play('wanted');
+          window.dispatchEvent(new Event(key));
+          assert(!D.shot && D.el.hidden,key);
+        }
+        D.play('grid'); window.dispatchEvent(new Event('wheel'));
+        assert(!D.pending,'queued cut');
+        D.G=Object.assign(Object.create(G),{multi:{on:true}});
+        D.play('win'); D.shot.start-=500;
+        assert(D.step(.016)===.016,'multiplayer time');
+        const pos=C.position.clone(),rot=C.quaternion.clone(),fov=C.fov;
+        D.apply(); D.restore();
+        assert(pos.equals(C.position)&&rot.equals(C.quaternion)&&fov===C.fov,'camera restore');
+        D.G=Object.assign(Object.create(G),{player:{car:{vx:21,vz:0,y:0}}});
+        D.play('finish'); D.shot.start-=500;
+        assert(D.step(.016)===.016,'driving time');
+        D.apply();
+        assert(pos.equals(C.position)&&rot.equals(C.quaternion),'steering view');
+      } finally { D.restore(); D.stop(); D.G=G; }
+    });
+    await page.waitForTimeout(6500);
     await snap('start',()=>G.missions.start({id:'cinema',gu:'શહેરની સફર',en:'City run',intro:[],outro:[],giver:'jigo',placeAt:'station',reward:500,steps:[{type:'goto',place:'warehouse'}]}));
     await snap('passed',()=>G.missions.pass());
     await snap('wanted',()=>G.police.set(1));
