@@ -90,7 +90,34 @@ export class Inside {
   }
   bank(o) { o = { ...o, bank: BANKS.find(b => b.sign === o.name) }; this.bankRoom(o); const { w, d } = this, A = this.G.lifeui; this.spot(0, -d / 2 + 3.3, 2, 'E', { gu: 'ટેલર પાસે જાવ', en: 'Speak to a teller' }, () => A.teller(o)); this.box(.8, 1.7, .5, this.mat(o.bank?.c || '#39434d', .4), w / 2 - .5, 0, -.8, 0, .04); this.screen(.44, .34, label([['ATM', 120]], '#0c2038', '#9fe0ff', 256, 200), w / 2 - .77, 1.25, -.8, -Math.PI / 2); this.hard(w / 2 - .5, -.8, .6, .8); this.spot(w / 2 - 1.3, -.8, 1, 'E', { gu: 'એટીએમ', en: 'Use the ATM' }, () => this.G.phone.open('bank')); }
   vault(o) {
-    this.bankRoom(o, true); const { w, d } = this; const x = w / 2 - .12, z = -1.8; this.put(new THREE.CylinderGeometry(1.15, 1.15, .24, 40), this.mat('#aab1b8', .22, .9), x - .08, 1.35, z, 0, 0, Math.PI / 2); this.put(new THREE.TorusGeometry(1.16, .11, 12, 40), this.mat('#7e868e', .3, .9), x - .16, 1.35, z, Math.PI / 2); for (let i = 0; i < 5; i++) this.put(new THREE.CylinderGeometry(.03, .03, .9, 8), this.mat('#e2c062', .25, .95), x - .28, 1.35, z, 0, i * .628, 0); this.put(new THREE.TorusGeometry(.42, .035, 10, 30), this.mat('#e2c062', .25, .95), x - .3, 1.35, z, Math.PI / 2); this.spot(w / 2 - 1.2, z, 1.4, 'E', { gu: 'તિજોરી', en: 'The vault door' }, () => this.G.crimes.vault(this)); this.spot(0, -d / 2 + 3.3, 2, 'E', { gu: 'પૂછપરછ', en: 'Ask at the desk' }, () => this.G.hud.note({ gu: 'અહીં ફક્ત સોનું, ઘરેણાં અને ખાખરાની ગુપ્ત રેસિપી રખાય છે.', en: 'We only store gold, jewellery and secret khakhra recipes.' }));
+    this.bankRoom(o, true); const { w, d } = this; const x = w / 2 - .12, z = -1.8;
+    // The frame and safe deposit boxes stay in the room batch. Only the
+    // slab and handwheel need separate transforms, both built on entry.
+    const steel = this.mat('#7e868e', .3, .9);
+    this.put(new THREE.TorusGeometry(1.16, .11, 12, 40), steel, x - .16, 1.35, z, Math.PI / 2);
+    this.put(new THREE.CylinderGeometry(1.1, 1.1, .04, 40), this.mat('#10151d'), x + .04, 1.35, z, 0, 0, Math.PI / 2);
+    for (let row = -2; row <= 2; row++) for (let col = -2; col <= 2; col++) {
+      if (row*row + col*col > 5) continue;
+      this.box(.04, .32, .35, this.mat('#48525f', .45, .55), x, 1.19 + .35*row, z + .38*col);
+      this.box(.05, .045, .11, steel, x - .04, 1.33 + .35*row, z + .38*col);
+    }
+    const part = (parent, geo, color) => {
+      const m = new THREE.MeshStandardMaterial({color, roughness:.28, metalness:.85});
+      const mesh = new THREE.Mesh(geo, m);
+      mesh.castShadow = mesh.receiveShadow = true;
+      parent.add(mesh);
+      this.junk.push(geo, m);
+      return mesh;
+    };
+    const slab = new THREE.CylinderGeometry(1.07, 1.07, .21, 48).rotateZ(Math.PI/2).translate(0, 0, 1.09);
+    this.door = part(this.g, slab, '#aab1b8');
+    this.door.position.set(x - .19, 1.35, z - 1.09);
+    const wheel = [new THREE.TorusGeometry(.42, .035, 10, 40).rotateY(Math.PI/2),
+      new THREE.CylinderGeometry(.1, .1, .18, 16).rotateZ(Math.PI/2).translate(.055,0,0)];
+    for (let i = 0; i < 4; i++) wheel.push(new THREE.CylinderGeometry(.023,.023,.84,8).rotateX(i*Math.PI/4));
+    this.wheel = part(this.door, mergeGeometries(wheel), '#e2c062');
+    this.wheel.position.set(-.24, 0, 1.09);
+    this.spot(w / 2 - 1.2, z, 1.4, 'E', { gu: 'તિજોરી', en: 'The vault door' }, () => this.G.crimes.vault(this)); this.spot(0, -d / 2 + 3.3, 2, 'E', { gu: 'પૂછપરછ', en: 'Ask at the desk' }, () => this.G.hud.note({ gu: 'અહીં ફક્ત સોનું, ઘરેણાં અને ખાખરાની ગુપ્ત રેસિપી રખાય છે.', en: 'We only store gold, jewellery and secret khakhra recipes.' }));
   }
   office(o) {
     const w = 11, d = 8.6; this.room(w, d, { wall: '#eceff2', accent: '#27506b', floor: 'carpet', h: 3.2, wins: [['n', -2.6, 2.6, 1.6], ['n', 2.6, 2.6, 1.6], ['w', .5, 2, 1.5]] }); this.panels(3, 2, 17); for (const [i, x] of [-3.4, 3.4].entries()) for (const z of [-1.6, 1]) { this.table(x, z, 1.7, .8, '#e3dccf'); this.screen(.62, .38, label([['રિપોર્ટ', 60]], '#16324a', '#bfe3ff', 256, 160), x, 1.08, z - .1, 0); this.chair(x, z + .7, Math.PI, '#39424c'); if (z < 0) this.person(x, z + .68, Math.PI, { seed: o.seed % 500 + 31 + i * 8, st: 'sit', y: .5 }); } this.table(0, -d / 2 + 2, 2, .9, '#6d4a31'); this.screen(.7, .42, label([[o.name, 50]], '#27506b', '#fff', 256, 160), .55, 1.1, -d / 2 + 1.95, Math.PI); const p = this.keeper = this.person(0, -d / 2 + 1.15, 0, { seed: o.seed % 900 + 3 }); this.chair(0, -d / 2 + 2.95, Math.PI, '#d99a2b'); this.pic(3.4, .6, label([[o.name, 78]], '#27506b', '#fff', 1024, 180), 0, 2.5, -d / 2 + .04); this.spot(0, -d / 2 + 3.2, 1.6, 'E', { gu: 'મેનેજરને મળો', en: 'See the manager' }, () => this.G.lifeui.counter(o, p)); this.plant(w / 2 - .5, d / 2 - .5); this.plant(-w / 2 + .5, d / 2 - .5);

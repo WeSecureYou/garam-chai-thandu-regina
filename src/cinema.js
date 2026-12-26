@@ -8,7 +8,7 @@ const orbit = rail([-4,1.9,5],[1,.95,6],[5,.7,3],[6,1,-1],[4,1.6,-5]);
 const track = rail([4,.5,3],[4,.7,-1],[3,1.2,-5],[1,2,-6]);
 const shots = {
   arrival:[2.65,'ખજાનો વૉલ્ટ','Khajano Vault',rail([-6,.75,-4],[-3,.6,-7],[2,1,-7],[5,1.7,-4])],
-  vault:[1.8,'તિજોરી ખૂલી','Vault open',rail([-4,1.55,1.6],[-3,1.4,.65],[-2.3,1.3,.1])],
+  vault:[2.1,'તિજોરી ખૂલી','Vault open',rail([-2.3,1.15,2.4],[-2.6,1.45,2.1],[-2.9,1.8,1.7])],
   alarm:[1.25,'એલાર્મ વાગ્યું','Alarm tripped'],
   getaway:[1.85,'ભાગો!','Getaway',track],
   escaped:[3.2,'ખજાનો આપણો!','The haul is ours!',orbit,.47],
@@ -44,12 +44,21 @@ export class Director {
   }
   stop() {
     if (!this.shot) return;
+    if (this.shot.id==='vault') this.unlock(this.shot.room,2);
     this.shot = null; this.el.hidden = true;
     document.body.classList.remove('filming');
   }
+  unlock(room,t) {
+    if (!room?.wheel) return;
+    room.wheel.rotation.x = -Math.PI*1.5*smooth(t,0,.7);
+    room.door.rotation.y = -1.37*smooth(t,.64,1.86);
+  }
   play(id, detail) {
     const G = this.G, shot = shots[id];
-    if (!shot || this.motion.matches || G.set.cinema === 'off' || G.demo || G.dying && !['busted','wasted'].includes(id)) return;
+    if (!shot) return;
+    this.stop();
+    if (id==='vault') this.unlock(G.inside,2);
+    if (this.motion.matches || G.set.cinema === 'off' || G.demo || G.dying && !['busted','wasted'].includes(id)) return;
     const [duration,gu,en] = shot, lang = G.hud.lang();
     this.shot = {id, detail, duration, start:performance.now(), room:G.inside};
     this.title.textContent = (lang==='en' ? en : gu) || '';
@@ -58,19 +67,17 @@ export class Director {
     this.el.hidden = false;
     document.body.classList.toggle('filming',!!gu && id!=='grid');
     this.pulse.style.background = id==='alarm' ? 'var(--bad)' : 'var(--t0)';
-    if (id==='vault' && G.inside?.kind==='vault') {
-      for (let i=0;i<18;i++) G.fx.emit(OX+5.94,1.35+Math.sin(i)*.95,OZ-1.8+Math.cos(i)*.95,-.5-i%4*.3,.4,(i%5-2)*.32,.18,.9,.36,2,.65);
-    }
     this.paint(0);
   }
   paint(t) {
     const {duration,id,detail} = this.shot;
+    if (id==='vault') this.unlock(this.shot.room,t);
     const a = smooth(Math.min(t,duration-t),0,.18);
     this.top.style.transform = 'translateY('+((a-1)*100)+'%)';
     this.bottom.style.transform = 'translateY('+((1-a)*100)+'%)';
     this.card.style.opacity = a;
     this.card.style.transform = 'translateY('+((1-a)*16)+'px)';
-    this.pulse.style.opacity = id==='alarm' ? .32*Math.exp(-3*t)*(1+Math.sin(17*t)) : id==='vault' ? .63*Math.exp(-6*t) : 0;
+    this.pulse.style.opacity = id==='alarm' ? .32*Math.exp(-3*t)*(1+Math.sin(17*t)) : id==='vault' ? .24*Math.exp(-10*t) : 0;
     if (id==='escaped') {
       const value = Math.round(detail*smooth(t,0,1.85));
       if (value!==this.value) this.amount.textContent = '+$'+value.toLocaleString('en-CA');
@@ -124,7 +131,7 @@ export class Director {
       const height = (p.y||0)+(p.hopHeight||0);
       const q = this.target.set(p.x,height+(p.spec ? .82 : 1.14),p.z);
       let yaw = p.yaw;
-      if (id==='vault') { q.set(OX+6.12,1.35,OZ-1.8); yaw=0; }
+      if (id==='vault') { q.set(OX+6.1-.48*u,1.35,OZ-1.8); yaw=0; }
       if (id==='arrival' && detail) {
         yaw = Math.atan2(detail.x-p.x,detail.z-p.z);
         q.x += (detail.x-p.x)*.14; q.z += (detail.z-p.z)*.14;
