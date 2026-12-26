@@ -803,7 +803,99 @@ export class Clutter {
       oz: (i % 3 - 1) * 25,
     }));
     this.group.add(this.birds);
+    this.buildGroundBirds();
     this.buildSkyLife();
+  }
+
+  // Instanced crows (downtown/parks), gulls & ducks (lake shore in summer) — 1 draw call total.
+  buildGroundBirds() {
+    const G = this.G;
+    const N = this.tier === 2 ? 54 : this.tier === 1 ? 34 : 18;
+    // Bird silhouette: body + head + tail + angled wings (flap when airborne)
+    const p = [
+      // Body (low diamond prism top)
+      0, .14, .18, -.08, .08, -.02, .08, .08, -.02,
+      -.08, .08, -.02, 0, .06, -.24, .08, .08, -.02,
+      // Head / beak
+      0, .22, .16, -.05, .14, .12, .05, .14, .12,
+      0, .18, .28, -.03, .16, .16, .03, .16, .16,
+      // Left wing
+      -.04, .12, .06, -.44, .18, -.04, -.04, .10, -.12,
+      // Right wing
+      .04, .12, .06, .04, .10, -.12, .44, .18, -.04,
+      // Tail
+      0, .08, -.16, -.09, .06, -.36, .09, .06, -.36,
+    ];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    g.computeVertexNormals();
+    this.gbUni = { uT: { value: 0 } };
+    const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+    const gbState = new Float32Array(N); // 0 = standing, 1 = flying
+    g.setAttribute('aFly', new THREE.InstancedBufferAttribute(gbState, 1));
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uT = this.gbUni.uT;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uT;\nattribute float aFly;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat ph = float(gl_InstanceID)*2.3;\nif(aFly > 0.5 && abs(transformed.x) > 0.1) transformed.y += abs(transformed.x)*sin(uT*11.0+ph)*0.55;');
+    };
+    m.customProgramCacheKey = () => 'ground-birds-1';
+    this.groundBirds = new THREE.InstancedMesh(g, m, N);
+    this.groundBirds.frustumCulled = false;
+    this.gbFly = gbState;
+    this.gbData = [];
+    this._birdCallT = 2.5 + Math.random() * 4;
+
+    const crowCol = new THREE.Color('#1d1f24');
+    const gullCol = new THREE.Color('#dce2e8');
+    const duckCol = new THREE.Color('#4a5c3c');
+    const parks = ['victoriapark', 'legislature', 'wascanalake'].map(k => G.places?.[k]).filter(Boolean);
+    const lake = G.places?.wascanalake || parks[0] || { x: 0, z: 0 };
+    const dtCenter = { x: 0, z: 0 };
+
+    // Collect a few real lake shore points once if available
+    const shorePts = [];
+    if (G.ices?.length) {
+      for (const a of G.ices) {
+        const pt = a.p, len = pt.length;
+        for (let i = 0; i < len; i += Math.max(2, Math.floor(len / 12) * 2)) {
+          shorePts.push([pt[i], pt[i + 1]]);
+          if (shorePts.length >= 24) break;
+        }
+        if (shorePts.length >= 24) break;
+      }
+    }
+
+    for (let i = 0; i < N; i++) {
+      // ~45% crows (downtown + parks), ~35% gulls (lake shore), ~20% ducks (lake water/edge)
+      const r = i / N;
+      const kind = r < 0.45 ? 'crow' : r < 0.80 ? 'gull' : 'duck';
+      let hx = 0, hz = 0;
+      if (kind === 'crow') {
+        const base = (i % 3 === 0 || !parks.length) ? dtCenter : parks[i % parks.length];
+        hx = base.x + (hash(i, 11) - 0.5) * 90;
+        hz = base.z + (hash(i, 23) - 0.5) * 90;
+      } else if (shorePts.length) {
+        const sp = shorePts[i % shorePts.length];
+        hx = sp[0] + (hash(i, 31) - 0.5) * 14;
+        hz = sp[1] + (hash(i, 47) - 0.5) * 14;
+      } else {
+        hx = lake.x + (hash(i, 31) - 0.5) * 60;
+        hz = lake.z + (hash(i, 47) - 0.5) * 60;
+      }
+      this.groundBirds.setColorAt(i, kind === 'crow' ? crowCol : kind === 'gull' ? gullCol : duckCol);
+      this.gbData.push({
+        kind, x: hx, y: 0, z: hz, hx, hz,
+        yaw: hash(i, 5) * 6.283,
+        vx: 0, vy: 0, vz: 0,
+        st: 0, // 0=idle/stand, 1=flying
+        t: hash(i, 17) * 3,
+        mode: i % 3, // 0=stand, 1=peck, 2=turn/hop
+        s: kind === 'gull' ? 1.15 : kind === 'duck' ? 0.95 : 0.88,
+      });
+    }
+    this.groundBirds.instanceColor.needsUpdate = true;
+    this.group.add(this.groundBirds);
   }
 
   *genTile(k) { let step = 0;
@@ -1345,6 +1437,72 @@ export class Clutter {
         this.birds.setMatrixAt(i, M4);
       }
       this.birds.instanceMatrix.needsUpdate = true;
+    }
+    // Ground / park / lake birds update + random 3D bird calls
+    if (this.groundBirds && this.gbData) {
+      this.gbUni.uT.value = this.wireTime;
+      const winter = SZ.sno.value > 0.5;
+      const pc = this.G.player?.car;
+      const tx = pc ? pc.x : x, tz = pc ? pc.z : z;
+      const flyAttr = this.groundBirds.geometry.attributes.aFly;
+      let flyDirty = false;
+      for (let i = 0; i < this.gbData.length; i++) {
+        const b = this.gbData[i];
+        if (winter && b.kind !== 'crow') {
+          M4.compose(V.set(0, -999, 0), Q.identity(), S.setScalar(0.001));
+          this.groundBirds.setMatrixAt(i, M4);
+          continue;
+        }
+        const d2 = (b.x - tx) * (b.x - tx) + (b.z - tz) * (b.z - tz);
+        if (b.st === 0 && d2 < 49) { // player/car within 7 m: flush up together
+          b.st = 1; b.t = 0;
+          const out = Math.atan2(b.x - tx, b.z - tz) + (hash(i, Math.floor(this.wireTime)) - 0.5) * 1.1;
+          const spd = b.kind === 'gull' ? 9 : 7.5;
+          b.vx = Math.sin(out) * spd; b.vz = Math.cos(out) * spd; b.vy = 3.8 + (i % 4) * 0.6;
+          b.yaw = out;
+          this.gbFly[i] = 1; flyDirty = true;
+          if (i % 5 === 0) this.G.audio?.birdCall?.(b.kind === 'duck' ? 'goose' : b.kind, b.x, b.z);
+        }
+        let pitch = 0;
+        if (b.st === 1) {
+          b.t += dt;
+          b.x += b.vx * dt; b.z += b.vz * dt; b.y += b.vy * dt;
+          b.vy -= (b.t > 1.8 ? 1.8 : 0.6) * dt;
+          if (b.y <= 0 && b.t > 1.6) {
+            b.y = 0; b.st = 0; b.vx = b.vy = b.vz = 0; b.t = 0;
+            this.gbFly[i] = 0; flyDirty = true;
+          }
+          pitch = Math.max(-0.4, Math.min(0.4, -b.vy * 0.08));
+        } else {
+          b.t += dt;
+          if (b.t > 2.4 + (i % 5) * 0.7) {
+            b.t = 0; b.mode = (b.mode + 1) % 3;
+            if (b.mode === 2) b.yaw += (hash(i, Math.floor(this.wireTime * 0.5)) - 0.5) * 1.4;
+          }
+          if (b.mode === 1) pitch = Math.sin(this.wireTime * 5 + i) * 0.28 + 0.18; // pecking
+          else if (b.mode === 2) b.y = Math.abs(Math.sin(this.wireTime * 4 + i)) * 0.07; // hopping
+          if (b.mode !== 2) b.y = 0;
+        }
+        E.set(pitch, b.yaw, 0);
+        Q.setFromEuler(E);
+        M4.compose(V.set(b.x, b.y, b.z), Q, S.setScalar(b.s));
+        this.groundBirds.setMatrixAt(i, M4);
+      }
+      this.groundBirds.instanceMatrix.needsUpdate = true;
+      if (flyDirty) flyAttr.needsUpdate = true;
+
+      // Occasional 3D bird calls (never annoying or constantly repeating)
+      this._birdCallT -= dt;
+      if (this._birdCallT <= 0 && this.G.audio?.birdCall) {
+        const day = this.G.sky?.day ?? 0.5;
+        const morning = !winter && day > 0.3 && (this.G.sky?.time ?? 12) < 11;
+        this._birdCallT = (winter ? 11 : morning ? 4.5 : 7.5) + Math.random() * 8;
+        const b = this.gbData[Math.floor(Math.random() * this.gbData.length)];
+        if (b && !(winter && b.kind !== 'crow')) {
+          const kind = morning && Math.random() < 0.45 ? 'song' : b.kind === 'duck' ? 'goose' : b.kind;
+          this.G.audio.birdCall(kind, b.x, b.z);
+        }
+      }
     }
     this.skyLife(dt, x, z);
     this.dress.update(x, z);

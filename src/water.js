@@ -97,6 +97,10 @@ export class Water {
     this._ringIdx = 0;
     this._dropIdx = 0;
     this._bubIdx = 0;
+    this._shore = { d: 999, x: 0, z: 0, inWater: false };
+    this._shoreT = 0;
+    this._swimSfxT = 0;
+    this._wasUnder = false;
 
     this.group = new THREE.Group();
     this.group.name = 'water-fx';
@@ -215,6 +219,36 @@ export class Water {
     return 0;
   }
 
+  // Nearest edge point of any open-water polygon in G.ices. Reuses `out` (zero allocations).
+  nearestShore(x, z, out = this._shore) {
+    out.d = 999; out.x = x; out.z = z; out.inWater = false;
+    const G = this.G;
+    if (G.inside || SZ.sno.value > 0.85 || !G.ices?.length) return out;
+    let minD2 = 999 * 999;
+    for (const a of G.ices) {
+      const b = boxOf(a);
+      const cx = x < b[0] ? b[0] : x > b[2] ? b[2] : x;
+      const cz = z < b[1] ? b[1] : z > b[3] ? b[3] : z;
+      const bx = x - cx, bz = z - cz;
+      if (bx * bx + bz * bz > minD2) continue;
+      const p = a.p, n = p.length;
+      if (pip(x, z, p)) out.inWater = true;
+      for (let i = 0; i < n; i += 2) {
+        const j = (i + 2) % n;
+        const x0 = p[i], z0 = p[i + 1];
+        const dx = p[j] - x0, dz = p[j + 1] - z0;
+        const len2 = dx * dx + dz * dz || 1;
+        let t = ((x - x0) * dx + (z - z0) * dz) / len2;
+        if (t < 0) t = 0; else if (t > 1) t = 1;
+        const px = x0 + dx * t, pz = z0 + dz * t;
+        const ex = x - px, ez = z - pz, d2 = ex * ex + ez * ez;
+        if (d2 < minD2) { minD2 = d2; out.x = px; out.z = pz; }
+      }
+    }
+    out.d = Math.sqrt(minD2);
+    return out;
+  }
+
   splash(x, z, power = 1, isCar = false) {
     const p = Math.max(0.4, Math.min(2.4, power));
     // Ring wave
@@ -247,10 +281,9 @@ export class Water {
     for (let i = 0; i < m; i++) { const a = Math.random() * 6.283, o = isCar ? .5 + Math.random() * .8 : .2, v = (isCar ? 2.6 : .8) * p * (.4 + Math.random());
       fx.emit(x + Math.cos(a) * o, .15, z + Math.sin(a) * o, Math.cos(a) * v, (isCar ? 3.4 : 1.7) * p * (.35 + Math.random() * .75), Math.sin(a) * v, isCar ? .3 + Math.random() ** 2 * .9 : .14 + Math.random() * .14, isCar ? 1 : .6, .7, 4, 6.5); }
 
-    // Sound (existing 'splash' sound, louder for a car)
+    // Sound: distinct car splash (deep thump + spray) vs person splash
     if (!this.G.demo) {
-      this.G.sfx('splash', { x, z, vx: 0, vz: 0 });
-      if (isCar && p > 0.7) this.G.sfx('splash', { x: x + 0.5, z, vx: 0, vz: 0 });
+      this.G.sfx(isCar ? 'splash_car' : 'splash', { x, z, vx: 0, vz: 0 });
     }
   }
 
@@ -468,6 +501,26 @@ export class Water {
       }
     } else {
       this.el.style.opacity = '0';
+    }
+
+    // 4b. Lake ambience sound (nearest shore computed at most 4 Hz; underwater flip is immediate)
+    this._shoreT -= dt;
+    const underFlip = inLakeCam !== this._wasUnder;
+    this._wasUnder = inLakeCam;
+    if ((this._shoreT <= 0 || underFlip) && G.audio?.setWater) {
+      this._shoreT = 0.25;
+      const fx = G.focus?.x ?? P?.x ?? 0, fz = G.focus?.z ?? P?.z ?? 0;
+      const sh = this.nearestShore(fx, fz, this._shore);
+      G.audio.setWater({ d: sh.inWater ? 0 : sh.d, x: sh.x, z: sh.z, under: inLakeCam, swimming: this.swimming, winter: SZ.sno.value > 0.85 });
+    }
+    if (this.swimming && !this.sinking && !inLakeCam && !G.demo) {
+      this._swimSfxT -= dt;
+      if (this._swimSfxT <= 0) {
+        this._swimSfxT = 0.85;
+        G.sfx('swim_stroke', { x: P.x, z: P.z, vx: 0, vz: 0 });
+      }
+    } else {
+      this._swimSfxT = 0.2;
     }
 
     if ((this.swimming || (pc && this.cars.has(pc) && this.breath < MAX_BREATH - 0.5)) && !G.dying) {

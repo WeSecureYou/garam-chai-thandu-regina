@@ -10,7 +10,7 @@ const HORN_KIND = { rickshaw: 'rickshaw', car: 'car', hatch: 'car', sedan: 'car'
 export const HORN_IDS = Object.keys(HORN_KIND);
 export const ENGINE_IDS = ['rickshaw', 'scooter', 'bike', 'car', 'truck', 'bus'];
 export const SFX_NAMES = ['nos',
-  'step_snow', 'step_soft', 'thunder', 'step_floor', 'door', 'crash', 'punch', 'coin', 'chai_pour', 'slurp', 'munch', 'sizzle', 'skid', 'splash',
+  'step_snow', 'step_soft', 'thunder', 'step_floor', 'door', 'crash', 'punch', 'coin', 'chai_pour', 'slurp', 'munch', 'sizzle', 'skid', 'splash', 'splash_car', 'swim_stroke',
   'siren_start', 'siren_stop', 'phone', 'mission_pass', 'mission_fail', 'bell',
   'step_concrete', 'step_grass', 'step_tile', 'step_wood', 'door_heavy', 'door_truck', 'door_bus', 'door_rick', 'thump', 'tick',
 ];
@@ -865,13 +865,38 @@ function scheduleSfx(kit, out, t, name, intensity, motion) {
       break;
     }
     case 'splash': {
-      const ns = reg(v, noiseSrc(kit)), bp = reg(v, bq(ctx, 'bandpass', 1700, 0.7)), g = reg(v, gn(ctx, 0));
-      bp.frequency.setValueAtTime(1700, t);
-      bp.frequency.exponentialRampToValueAtTime(450, t + 0.5);
-      perc(g.gain, t, 0.5, 0.006, 0.55);
-      ns.connect(bp); bp.connect(g); g.connect(out); src(v, ns, t, t + 0.62, kit.rand() * 1.5);
-      noise('highpass', 3000, 0.7, 0.2, 0.003, 0.12);
-      tone('sine', 320, 170, 0.1, 0.006, 0.12, 0.12);
+      // Person splash: soft thump, mid splash burst, light spray
+      tone('sine', 165, 58, 0.24, 0.005, 0.16, 0.12);
+      const ns = reg(v, noiseSrc(kit)), bp = reg(v, bq(ctx, 'bandpass', 1500, 0.7)), g = reg(v, gn(ctx, 0));
+      bp.frequency.setValueAtTime(1600, t);
+      bp.frequency.exponentialRampToValueAtTime(420, t + 0.45);
+      perc(g.gain, t, 0.42, 0.006, 0.48);
+      ns.connect(bp); bp.connect(g); g.connect(out); src(v, ns, t, t + 0.56, kit.rand() * 1.5);
+      noise('highpass', 2800, 0.7, 0.18, 0.004, 0.14);
+      break;
+    }
+    case 'splash_car': {
+      // Car splash: deep water thump, heavy mid splash, then falling spray
+      tone('sine', 110, 32, 0.62, 0.006, 0.28, 0.22);
+      const ns = reg(v, noiseSrc(kit)), bp = reg(v, bq(ctx, 'bandpass', 900, 0.6)), g = reg(v, gn(ctx, 0));
+      bp.frequency.setValueAtTime(1100, t);
+      bp.frequency.exponentialRampToValueAtTime(240, t + 0.68);
+      perc(g.gain, t, 0.68, 0.008, 0.72);
+      ns.connect(bp); bp.connect(g); g.connect(out); src(v, ns, t, t + 0.8, kit.rand() * 1.5);
+      // falling spray shortly after impact
+      const ns2 = reg(v, noiseSrc(kit)), hp = reg(v, bq(ctx, 'highpass', 2400, 0.65)), g2 = reg(v, gn(ctx, 0));
+      perc(g2.gain, t + 0.16, 0.26, 0.04, 0.65);
+      ns2.connect(hp); hp.connect(g2); g2.connect(out); src(v, ns2, t + 0.16, t + 0.9, kit.rand() * 1.5);
+      break;
+    }
+    case 'swim_stroke': {
+      // Quiet water stroke while swimming
+      const ns = reg(v, noiseSrc(kit)), bp = reg(v, bq(ctx, 'bandpass', 720, 0.9)), g = reg(v, gn(ctx, 0));
+      bp.frequency.setValueAtTime(520, t);
+      bp.frequency.exponentialRampToValueAtTime(1250, t + 0.14);
+      bp.frequency.exponentialRampToValueAtTime(420, t + 0.36);
+      perc(g.gain, t, 0.14, 0.05, 0.32);
+      ns.connect(bp); bp.connect(g); g.connect(out); src(v, ns, t, t + 0.42, kit.rand() * 1.5);
       break;
     }
     case 'phone': {
@@ -1503,10 +1528,114 @@ export class GameAudio {
   setCabin(k) { this._cabinAmb = clamp(num(k, 0), 0, 1); this._applyCabin(0.12); }
   _applyCabin(tau = 0.12) {
     if (!this.ready) return;
+    if (this._under) {
+      this._cabin = -1;
+      try { this.master.cab.frequency.setTargetAtTime(380, this.ctx.currentTime, 0.05); } catch (_) {}
+      return;
+    }
     const car = performance.now() < (this._cabinUntil || 0) ? (this._carCabin || 0) : 0;
     const k = Math.max(this._cabinAmb || 0, car);
     if (k === this._cabin) return; this._cabin = k;
     try { this.master.cab.frequency.setTargetAtTime(20000 * Math.pow(1400 / 20000, k), this.ctx.currentTime, tau); } catch (_) {}
+  }
+
+  // Update lake shore ambience (lapping waves + light wind over water), stereo pan, and underwater muffle/rumble.
+  setWater(s = {}) {
+    this._waterState = s;
+    if (!this.ready || !this._waterNodes) return;
+    const w = this._waterNodes, ctx = this.ctx, now = ctx.currentTime;
+    const under = !!s.under;
+    const wasUnder = !!this._under;
+    this._under = under;
+    if (under !== wasUnder) {
+      this._cabin = -999; // force immediate frequency update
+      this._applyCabin(under ? 0.05 : 0.04);
+    }
+    const d = typeof s.d === 'number' && isFinite(s.d) ? s.d : 999;
+    const winter = !!s.winter;
+    // Smooth falloff: silent beyond 45 m, clear near shore (e.g. 5 m)
+    const prox = winter || under ? 0 : Math.pow(clamp(1 - d / 45, 0, 1), 1.6);
+    const lapTarget = prox * 0.24;
+    const windTarget = prox * 0.08;
+    const underTarget = under ? 0.34 : 0;
+    w.lapGain = lapTarget;
+    w.windGain = windTarget;
+    w.underGain = underTarget;
+    w.prox = prox;
+    let panVal = 0;
+    if (prox > 0.001 && s.x != null && s.z != null) {
+      const sp = this._spatial(s.x, s.z);
+      panVal = sp.pan;
+    }
+    w.pan.pan.setTargetAtTime(panVal, now, 0.12);
+    w.gLap.gain.setTargetAtTime(lapTarget, now, 0.18);
+    w.dLap.gain.setTargetAtTime(lapTarget * 0.45, now, 0.18);
+    w.gWind.gain.setTargetAtTime(windTarget, now, 0.2);
+    w.gUnder.gain.setTargetAtTime(underTarget, now, under ? 0.06 : 0.05);
+    if (under && now >= (this._bubPopT || 0)) {
+      this._bubPopT = now + 0.18 + Math.random() * 0.35;
+      const o = osc(ctx, 'sine', 240 + Math.random() * 260), g = gn(ctx, 0);
+      o.frequency.exponentialRampToValueAtTime(620 + Math.random() * 380, now + 0.07);
+      perc(g.gain, now, 0.06, 0.005, 0.075);
+      o.connect(g); g.connect(this.master.bed);
+      const v = V(); v.nodes.push(o, g); src(v, o, now, now + 0.1);
+      this._armVoice(v);
+    }
+  }
+
+  // 3D synthesised bird calls: 'crow', 'gull', 'goose', 'song'
+  birdCall(kind, x, z) {
+    if (!this.ready || this._inCar || this._under) return;
+    const sp = this._spatial(x, z);
+    if (sp.gain < 0.02) return;
+    const ctx = this.ctx, t = ctx.currentTime + 0.01;
+    const v = V(), pan = reg(v, ctx.createStereoPanner()), bus = reg(v, gn(ctx, sp.gain * 0.7));
+    pan.pan.value = sp.pan;
+    bus.connect(pan); pan.connect(this.master.ext);
+    const rand = Math.random;
+    if (kind === 'crow') {
+      const n = rand() < 0.45 ? 2 : 1;
+      for (let i = 0; i < n; i++) {
+        const at = t + i * 0.36;
+        const o = reg(v, osc(ctx, 'sawtooth', 680 + rand() * 80));
+        o.frequency.setValueAtTime(720 + rand() * 60, at);
+        o.frequency.exponentialRampToValueAtTime(510 + rand() * 40, at + 0.26);
+        const bp = reg(v, bq(ctx, 'bandpass', 1200, 1.8)), g = reg(v, gn(ctx, 0));
+        perc(g.gain, at, 0.08, 0.018, 0.25);
+        o.connect(bp); bp.connect(g); g.connect(bus); src(v, o, at, at + 0.29);
+      }
+    } else if (kind === 'gull') {
+      const f0 = 1550 + rand() * 250;
+      const o = reg(v, osc(ctx, 'triangle', f0));
+      o.frequency.setValueAtTime(f0 * 0.88, t);
+      o.frequency.exponentialRampToValueAtTime(f0 * 1.18, t + 0.14);
+      o.frequency.exponentialRampToValueAtTime(f0 * 0.76, t + 0.48);
+      const bp = reg(v, bq(ctx, 'bandpass', f0 * 1.1, 1.4)), g = reg(v, gn(ctx, 0));
+      perc(g.gain, t, 0.075, 0.04, 0.46);
+      o.connect(bp); bp.connect(g); g.connect(bus); src(v, o, t, t + 0.52);
+    } else if (kind === 'goose') {
+      for (let i = 0; i < 2; i++) {
+        const at = t + i * 0.22;
+        const f = 310 + rand() * 35;
+        const o = reg(v, osc(ctx, 'sawtooth', f));
+        o.frequency.setValueAtTime(f * 0.9, at);
+        o.frequency.exponentialRampToValueAtTime(f * 1.2, at + 0.09);
+        o.frequency.exponentialRampToValueAtTime(f * 0.85, at + 0.17);
+        const bp = reg(v, bq(ctx, 'bandpass', 780, 2.2)), g = reg(v, gn(ctx, 0));
+        perc(g.gain, at, 0.07, 0.012, 0.16);
+        o.connect(bp); bp.connect(g); g.connect(bus); src(v, o, at, at + 0.2);
+      }
+    } else {
+      const f = 2600 + rand() * 1900, n = 2 + Math.floor(rand() * 3);
+      for (let i = 0; i < n; i++) {
+        const at = t + i * (0.09 + rand() * 0.05), o = reg(v, osc(ctx, 'sine', f)), g = reg(v, gn(ctx, 0));
+        o.frequency.setValueAtTime(f * (0.85 + rand() * 0.2), at);
+        o.frequency.exponentialRampToValueAtTime(f * (1.05 + rand() * 0.3), at + 0.06);
+        perc(g.gain, at, 0.025, 0.01, 0.06);
+        o.connect(g); g.connect(bus); src(v, o, at, at + 0.09);
+      }
+    }
+    this._armVoice(v);
   }
 
   // the player's own car: smooth surface-aware real skid loops, deep natural air rush & tyre roar, brakes, indicator.
@@ -1800,6 +1929,22 @@ export class GameAudio {
     const crowd = bq(ctx, 'bandpass', 480, 1.4), gC = gn(ctx, 0), murmur = osc(ctx, 'sine', 3.1), dC = gn(ctx, 0); send(trSrc, crowd, gC); murmur.connect(dC); dC.connect(gC.gain);
     windSrc.start(t0); lfo.start(t0); trSrc.start(t0); snSrc.start(t0, 0.4); murmur.start(t0);
     this._ambNodes = { windSrc, trSrc, snSrc, lfo, gW, gT, gS, bp, lp, hp, dAmp, dFreq, gR, gC, dC };
+    // Persistent lake shore & underwater nodes (routed to master.input so underwater muffle doesn't silence the rumble)
+    const wPan = ctx.createStereoPanner();
+    wPan.connect(inp);
+    const lapSrc = ctx.createBufferSource(); lapSrc.buffer = this._brown; lapSrc.loop = true;
+    const lapLp = bq(ctx, 'lowpass', 520, 0.7), gLap = gn(ctx, 0);
+    const lapLfo = osc(ctx, 'sine', 0.22), dLap = gn(ctx, 0);
+    lapLfo.connect(dLap); dLap.connect(gLap.gain);
+    lapSrc.connect(lapLp); lapLp.connect(gLap); gLap.connect(wPan);
+    const wwSrc = ctx.createBufferSource(); wwSrc.buffer = this._noise; wwSrc.loop = true;
+    const wwBp = bq(ctx, 'bandpass', 650, 0.9), gWind = gn(ctx, 0);
+    wwSrc.connect(wwBp); wwBp.connect(gWind); gWind.connect(wPan);
+    const unSrc = ctx.createBufferSource(); unSrc.buffer = this._brown; unSrc.loop = true;
+    const unLp = bq(ctx, 'lowpass', 140, 0.8), gUnder = gn(ctx, 0);
+    unSrc.connect(unLp); unLp.connect(gUnder); gUnder.connect(this.master.bed);
+    lapSrc.start(t0, 0.2); lapLfo.start(t0); wwSrc.start(t0, 0.7); unSrc.start(t0, 1.1);
+    this._waterNodes = { pan: wPan, lapSrc, lapLfo, wwSrc, unSrc, gLap, dLap, gWind, gUnder, lapGain: 0, windGain: 0, underGain: 0, prox: 0 };
     this._applyAmbience(0.02);
   }
 
