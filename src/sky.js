@@ -180,7 +180,7 @@ export class Sky {
     this.setShadowSize(q.range);
     this.sun.shadow.bias = -.00012;
     this.sun.shadow.normalBias = .038;
-    this.sun.shadow.radius = 1.55;
+    this.sun.shadow.radius = this.tier === 2 ? 1.82 : this.tier === 1 ? 1.68 : 1.55;
     scene.add(this.sun, this.sun.target);
     this.cascade = new Cascade(scene); this.cascade.size(q.sunNear, q.sunNearMap);
 
@@ -572,9 +572,10 @@ export class Sky {
     // low prairie sun: the light that reaches a wall or a snow bank late in the day is gold, and the shade stays blue
     const low = MOOD.gold.value = gold * (1 - overcast) * ss(.03, .13, y) * (1 - ss(.24, .36, y)); // gone by the time the sun touches the horizon: blue hour is blue
     const lunar = y < -.024;
-    // (a touch higher than the true golden-hour sun, so some of it clears the roofs and reaches the snow)
-    const dirY = lunar ? this.moonDir.y : mix(Math.max(.032, y0 + .06 * low), Math.max(.58, y0), overcast * (1 - w.storm * .6));
-    const dir = lunar ? V.copy(this.moonDir) : V.set(x0, dirY, z0).normalize();
+    // Keep the dome, road highlights and both shadow cameras aligned. Avoid a horizontal
+    // shadow projection in the last two degrees of twilight.
+    const dir = V.copy(lunar ? this.moonDir : this.sunDir);
+    if (dir.y < .032) { dir.y = .032; dir.normalize(); }
     if (lunar) this.sun.color.set('#9ec0ff');
     else this.sun.color.set('#ff7a34').lerp(C('#ffbe7c'), ss(.01, .24, y))
       .lerp(C('#ffe2be'), ss(.20, .50, y)).lerp(C('#fff5e8'), ss(.48, .85, y))
