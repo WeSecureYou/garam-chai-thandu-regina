@@ -1,26 +1,204 @@
 // Getting into and out of vehicles. The game moves the player in or out at once, as before; this is what is seen
-// meanwhile. The driver's door is cut out of the car's own shape (a few ms a frame), swung, then put back.
+// meanwhile. The driver's door is cut out of the car's own shape (a few ms a frame), given a solid inner panel,
+// window frame, rubber seals and a painted door jamb, swung on its front hinge, then put back.
 import * as THREE from 'three';
 import { applyCharEuler } from './avatars.js';
 
-const { min, max, abs, sin, cos, atan2, hypot, PI, sign } = Math;
+const { min, max, abs, sin, cos, atan2, hypot, PI, sign, pow, round } = Math;
 const clamp = (v, a, b) => max(a, min(b, v)), sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t, turn = (a, b, t) => a + atan2(sin(b - a), cos(b - a)) * t;
 const OPEN = new Set(['rickshaw', 'chakdo', 'bike', 'scooter', 'f1']), TWO = new Set(['bike', 'scooter']), NODOOR = new Set(['bus', 'citybus']);
+const INTERIOR_RE = /seat|dash|floor|carpet|interior|cabin|console|headliner|wheel|steer|pedal/i;
+const MAX_OPEN = 62 * PI / 180; // ~62 degrees
+const REBOUND = 2.5 * PI / 180; // ~2.5 degrees
 
-// ---- the door: triangles inside the box go to the door, the rest stay on the body, both on one set of vertices
-const cuts = new WeakMap(); // geometry -> Map(box and place in the car -> {body, door})
+// each car's front door: [rear shut line, front shut line] in metres from the driver's hips, read off a side view
+const DOORS = { sedan: [-.02, 1.15], hatch: [-.12, .78], p911: [-.41, .62], suv: [-.1, 1], pickup: [-.13, .9], tempo: [-.5, .35] };
 
-function* clip(geo, mat, matrix, box, two) {
+// ---- small caches so a model is only cut and dressed once
+const cuts = new WeakMap(); // geometry -> Map(key -> {body, door})
+const extrasCache = new WeakMap(); // paint geometry -> Map(key -> {innerGeo, chromeGeo, jambGeo, hingeX})
+
+// ---- classify a car mesh: 'paint' | 'glass' | 'chrome' | 'trim' | 'skip'
+function classify(m) {
+  const k = m.userData?.k;
+  if (k === 'paint') return 'paint';
+  if (k === 'glass') return 'glass';
+  if (k === 'chrome' || k === 'tips') return 'chrome';
+  if (k === 'trim') return 'trim';
+  if (k === 'head' || k === 'tail') return 'skip';
+  const name = `${m.name || ''} ${m.material?.name || ''}`;
+  if (INTERIOR_RE.test(name)) return 'skip';
+  if (m.material?.transparent) return 'glass';
+  if (m.material?.metalness > .7 && m.material?.roughness < .35) return 'chrome';
+  return 'paint';
+}
+
+// ---- outer surface depth grid over the door opening (in side-positive car space)
+function* sampleOuterSurface(entries, S) {
+  const NY = 24, NZ = 24;
+  const dy = (S.y1 - S.y0) / NY, dz = (S.z1 - S.z0) / NZ;
+  const paintX = new Float32Array(NY * NZ).fill(-99);
+  const glassX = new Float32Array(NY * NZ).fill(-99);
+  const surfX = new Float32Array(NY * NZ).fill(-99);
+  const minX = S.hw * .52, p = new THREE.Vector3(), p2 = new THREE.Vector3(), p3 = new THREE.Vector3();
+  let maxX = S.hw * .88;
+
+  const stamp = (kind, x, y, z) => {
+    if (x < minX || y < S.y0 || y > S.y1 || z < S.z0 || z > S.z1) return;
+    const iy = clamp(((y - S.y0) / dy) | 0, 0, NY - 1);
+    const iz = clamp(((z - S.z0) / dz) | 0, 0, NZ - 1);
+    const idx = iy * NZ + iz;
+    if (kind === 'paint' && x > paintX[idx]) paintX[idx] = x;
+    if (kind === 'glass' && x > glassX[idx]) glassX[idx] = x;
+    if (x > surfX[idx]) surfX[idx] = x;
+    if (kind === 'paint' && x > maxX) maxX = x;
+  };
+
+  for (const [m, mx, kind] of entries) {
+    if (kind !== 'paint' && kind !== 'glass') continue;
+    const pos = m.geometry.attributes.position, idx = m.geometry.index;
+    const cnt = idx ? idx.count : pos.count;
+    // Sample triangle vertices + edge midpoints + centroid so large flat door panels have no holes
+    for (let f = 0; f < cnt; f += 3) {
+      if (f % 15000 === 14997) yield;
+      const i0 = idx ? idx.getX(f) : f, i1 = idx ? idx.getX(f + 1) : f + 1, i2 = idx ? idx.getX(f + 2) : f + 2;
+      p.fromBufferAttribute(pos, i0).applyMatrix4(mx);
+      p2.fromBufferAttribute(pos, i1).applyMatrix4(mx);
+      p3.fromBufferAttribute(pos, i2).applyMatrix4(mx);
+      const ax = p.x * S.side, ay = p.y, az = p.z;
+      const bx = p2.x * S.side, by = p2.y, bz = p2.z;
+      const cx = p3.x * S.side, cy = p3.y, cz = p3.z;
+      // quick reject if wholly outside door box
+      if (max(ax, bx, cx) < minX || max(ay, by, cy) < S.y0 || min(ay, by, cy) > S.y1 || max(az, bz, cz) < S.z0 || min(az, bz, cz) > S.z1) continue;
+      stamp(kind, ax, ay, az);
+      stamp(kind, bx, by, bz);
+      stamp(kind, cx, cy, cz);
+      stamp(kind, (ax + bx) * .5, (ay + by) * .5, (az + bz) * .5);
+      stamp(kind, (bx + cx) * .5, (by + cy) * .5, (bz + cz) * .5);
+      stamp(kind, (cx + ax) * .5, (cy + ay) * .5, (cz + az) * .5);
+      stamp(kind, (ax + bx + cx) / 3, (ay + by + cy) / 3, (az + bz + cz) / 3);
+    }
+  }
+
+  // fill sparse gaps in surfX from neighboring cells (3 passes)
+  const fillGrid = g => {
+    const tmp = new Float32Array(NY * NZ);
+    for (let pass = 0; pass < 3; pass++) {
+      tmp.set(g);
+      for (let iy = 0; iy < NY; iy++) {
+        for (let iz = 0; iz < NZ; iz++) {
+          const i = iy * NZ + iz;
+          if (tmp[i] > -90) continue;
+          let sum = 0, cnt = 0;
+          for (let oy = -1; oy <= 1; oy++) {
+            for (let oz = -1; oz <= 1; oz++) {
+              const jy = iy + oy, jz = iz + oz;
+              if (jy < 0 || jy >= NY || jz < 0 || jz >= NZ) continue;
+              const v = tmp[jy * NZ + jz];
+              if (v > -90) { sum += v; cnt++; }
+            }
+          }
+          if (cnt) g[i] = sum / cnt;
+        }
+      }
+    }
+  };
+  fillGrid(surfX);
+
+  // Smooth surfX lightly so depth tests don't jump across cell boundaries
+  const smoothGrid = (g, passes = 1) => {
+    const tmp = new Float32Array(NY * NZ);
+    for (let pass = 0; pass < passes; pass++) {
+      tmp.set(g);
+      for (let iy = 0; iy < NY; iy++) {
+        for (let iz = 0; iz < NZ; iz++) {
+          const i = iy * NZ + iz;
+          if (tmp[i] < -90) continue;
+          let sum = tmp[i] * 2, w = 2;
+          for (const [oy, oz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+            const jy = iy + oy, jz = iz + oz;
+            if (jy < 0 || jy >= NY || jz < 0 || jz >= NZ) continue;
+            const v = tmp[jy * NZ + jz];
+            if (v > -90) { sum += v; w++; }
+          }
+          g[i] = sum / w;
+        }
+      }
+    }
+  };
+  smoothGrid(surfX, 2);
+
+  // bilinear outer surface query
+  const surfAt = (y, z) => {
+    const fy = clamp((y - S.y0) / dy - .5, 0, NY - 1);
+    const fz = clamp((z - S.z0) / dz - .5, 0, NZ - 1);
+    const y0 = fy | 0, z0 = fz | 0, y1 = min(NY - 1, y0 + 1), z1 = min(NZ - 1, z0 + 1);
+    const ty = fy - y0, tz = fz - z0;
+    const vals = [surfX[y0 * NZ + z0], surfX[y0 * NZ + z1], surfX[y1 * NZ + z0], surfX[y1 * NZ + z1]];
+    let num = 0, den = 0;
+    const w = [(1 - ty) * (1 - tz), (1 - ty) * tz, ty * (1 - tz), ty * tz];
+    for (let i = 0; i < 4; i++) if (vals[i] > -90) { num += vals[i] * w[i]; den += w[i]; }
+    return den > 0 ? num / den : null;
+  };
+
+  // find outer skin X right at the front hinge edge (mid-door height)
+  let hingeX = maxX * .94, hSum = 0, hCnt = 0;
+  for (let iy = (NY * .18) | 0; iy < (NY * .62) | 0; iy++) {
+    const v = paintX[iy * NZ + NZ - 1];
+    const v2 = paintX[iy * NZ + NZ - 2];
+    const best = v > -90 ? v : v2;
+    if (best > -90) { hSum += best; hCnt++; }
+  }
+  if (hCnt) hingeX = hSum / hCnt;
+
+  return { NY, NZ, dy, dz, paintX, glassX, surfX, surfAt, maxX, hingeX };
+}
+
+// ---- the door: triangles inside the box AND near the outer surface go to the door, the rest stay on the body
+function* clip(geo, kind, matrix, box, two, surf) {
   const attrs = Object.entries(geo.attributes), pos = geo.attributes.position, idx = geo.index, n = idx ? idx.count : pos.count, p = new THREE.Vector3();
   const N = pos.count, P = new Float32Array(N * 3), out = [], door = [], extra = []; // extra: new corners as [i, j, t]
-  for (let i = 0; i < N; i++) { p.fromBufferAttribute(pos, i).applyMatrix4(matrix); P[i * 3] = p.x * box.side; P[i * 3 + 1] = p.y; P[i * 3 + 2] = p.z; if (i % 30000 === 29999) yield; }
+  for (let i = 0; i < N; i++) {
+    p.fromBufferAttribute(pos, i).applyMatrix4(matrix);
+    P[i * 3] = p.x * box.side; P[i * 3 + 1] = p.y; P[i * 3 + 2] = p.z;
+    if (i % 30000 === 29999) yield;
+  }
   const at = (v, k) => { if (v < N) return P[v * 3 + k]; const [i, j, t] = extra[v - N]; return lerp(at(i, k), at(j, k), t); };
   const planes = [[0, box.x, 1], [1, box.y0, 1], [1, box.y1, -1], [2, box.z0, 1], [2, box.z1, -1]];
   const fan = (to, poly) => { for (let i = 1; i < poly.length - 1; i++) to.push(poly[0], poly[i], poly[i + 1]); };
+
+  // depth threshold per material role (metres behind outermost body/glass surface)
+  const maxDepth = kind === 'glass' ? .075 : kind === 'chrome' ? .072 : kind === 'paint' ? .062 : .045;
+  const checkTri = (a, b, c) => {
+    const ax = at(a, 0), ay = at(a, 1), az = at(a, 2);
+    const bx = at(b, 0), by = at(b, 1), bz = at(b, 2);
+    const cx = at(c, 0), cy = at(c, 1), cz = at(c, 2);
+    const mx = (ax + bx + cx) / 3, my = (ay + by + cy) / 3, mz = (az + bz + cz) / 3;
+    const sx = surf.surfAt(my, mz);
+    if (sx === null) return false;
+    const depth = sx - mx;
+    if (depth > maxDepth) return false;
+    // normal in side-positive coords
+    const ux = bx - ax, uy = by - ay, uz = bz - az;
+    const vx = cx - ax, vy = cy - ay, vz = cz - az;
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const len = hypot(nx, ny, nz) || 1;
+    const anx = abs(nx) / len, nyy = abs(ny) / len;
+    // exclude windshield/rear window slivers whose normal faces mostly along Z
+    if (kind === 'glass' && anx < .28) return false;
+    // exclude flat horizontal sill / floor / roof-liner faces
+    if ((kind === 'paint' || kind === 'trim') && nyy > .72 && my < box.y0 + .12) return false;
+    if (kind === 'chrome' && nyy > .75 && my < box.y0 + .10) return false;
+    if (kind === 'paint' && anx < .20) return false;
+    return true;
+  };
+
   for (let f = 0; f < n; f += 3) {
     if (f % 9000 === 8997) yield;
     const t = [0, 1, 2].map(k => idx ? idx.getX(f + k) : f + k);
+
+    // quick reject: if wholly outside any box plane, leave untouched on car
     let poly = t, rest = [];
     for (const [k, c, s] of planes) {
       const d = poly.map(v => (at(v, k) - c) * s);
@@ -34,9 +212,27 @@ function* clip(geo, mat, matrix, box, two) {
       }
       rest.push(outt); poly = inn;
     }
-    if (!poly) { out.push(t[0], t[1], t[2]); continue; } // wholly outside: the triangle stays as it was
-    for (const r of rest) fan(out, r);
-    fan(door, poly);
+    if (!poly) { out.push(t[0], t[1], t[2]); continue; }
+
+    // verify depth of the candidate door polygon; if it's interior (seat/dash/sill/floor), keep the whole original triangle on the car!
+    let px = 0, py = 0, pz = 0;
+    for (let i = 0; i < poly.length; i++) { px += at(poly[i], 0); py += at(poly[i], 1); pz += at(poly[i], 2); }
+    const m = poly.length;
+    const sx = surf.surfAt(py / m, pz / m);
+    if (sx === null || sx - px / m > maxDepth) { out.push(t[0], t[1], t[2]); continue; }
+
+    const cand = [];
+    fan(cand, poly);
+    let keptAny = false;
+    for (let i = 0; i < cand.length; i += 3) {
+      if (checkTri(cand[i], cand[i + 1], cand[i + 2])) { door.push(cand[i], cand[i + 1], cand[i + 2]); keptAny = true; }
+      else out.push(cand[i], cand[i + 1], cand[i + 2]);
+    }
+    if (keptAny) { for (const r of rest) fan(out, r); }
+    else { // undo nothing: just push whole original triangle instead of keeping split pieces
+      out.length -= cand.length;
+      out.push(t[0], t[1], t[2]);
+    }
   }
   if (!door.length) return null;
   yield;
@@ -52,31 +248,607 @@ function* clip(geo, mat, matrix, box, two) {
   return { body: make(out), door: make(door) };
 }
 
-// each car's front door: [rear shut line, front shut line] in metres from the driver's hips, read off a side view
-const DOORS = { sedan: [-.02, 1.15], hatch: [-.12, .78], p911: [-.41, .62], suv: [-.1, 1], pickup: [-.13, .9], tempo: [-.5, .35] };
+// ---- procedural geometry builder with per-vertex colour and automatic face normals
+class Builder {
+  constructor() { this.pos = []; this.nrm = []; this.col = []; }
+  tri(a, b, c, ca, cb = ca, cc = ca) {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    this.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+    this.nrm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+    this.col.push(ca[0], ca[1], ca[2], cb[0], cb[1], cb[2], cc[0], cc[1], cc[2]);
+  }
+  quad(a, b, c, d, ca, cb = ca, cc = ca, cd = ca) {
+    this.tri(a, b, c, ca, cb, cc);
+    this.tri(a, c, d, ca, cc, cd);
+  }
+  strip(A, B, colA, colB) {
+    const n = min(A.length, B.length);
+    for (let i = 0; i < n - 1; i++) {
+      const ca = Array.isArray(colA[0]) ? colA[i] : colA;
+      const ca2 = Array.isArray(colA[0]) ? colA[i + 1] : colA;
+      const cb = Array.isArray(colB[0]) ? colB[i] : colB;
+      const cb2 = Array.isArray(colB[0]) ? colB[i + 1] : colB;
+      this.quad(A[i], A[i + 1], B[i + 1], B[i], ca, ca2, cb2, cb);
+    }
+  }
+  toGeo() {
+    if (!this.pos.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nrm, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+
+const _col = new THREE.Color();
+const rgb = hex => { _col.setHex(hex); return [_col.r, _col.g, _col.b]; };
+const tint = (c, f, grain = 0) => [clamp(c[0] * f + grain, 0, 1), clamp(c[1] * f + grain, 0, 1), clamp(c[2] * f + grain, 0, 1)];
+const noise = (y, z) => (sin(y * 83.1 + z * 67.3) * .5 + sin(y * 197.7 - z * 141.9) * .5) * .014;
+
+// ---- build inner door panel, window frame with rubber seal, and painted body door jamb
+function buildDoorExtras(cut, S, surf, paintColor) {
+  const sd = S.side, z0 = S.z0, z1 = S.z1, NZ = 14, NY = 10;
+  const dz = (z1 - z0) / (NZ - 1);
+
+  // Measure the actual cut door paint & glass outline per Z column
+  const botY = new Float32Array(NZ).fill(99);
+  const beltY = new Float32Array(NZ).fill(-99);
+  const topY = new Float32Array(NZ).fill(-99);
+  const paintColX = new Float32Array(NZ * NY).fill(-99);
+  const glassColX = new Float32Array(NZ).fill(-99);
+  const p = new THREE.Vector3();
+
+  for (const c of cut) {
+    const kind = classify(c.m);
+    if (kind !== 'paint' && kind !== 'glass') continue;
+    const pos = c.door.attributes.position, idx = c.door.index;
+    const cnt = idx ? idx.count : pos.count;
+    for (let i = 0; i < cnt; i++) {
+      const v = idx ? idx.getX(i) : i;
+      p.fromBufferAttribute(pos, v).applyMatrix4(c.mx);
+      const x = p.x * sd, y = p.y, z = p.z;
+      if (z < z0 - .02 || z > z1 + .02) continue;
+      const iz = clamp(round((z - z0) / dz), 0, NZ - 1);
+      if (kind === 'paint') {
+        if (y < botY[iz]) botY[iz] = y;
+        if (y > beltY[iz]) beltY[iz] = y;
+      } else {
+        if (y > topY[iz]) topY[iz] = y;
+        if (x > glassColX[iz]) glassColX[iz] = x;
+      }
+    }
+  }
+
+  // Fallback & outlier clamping so botY/beltY/topY never zigzag on sparse columns
+  const validBot = [], validBelt = [], validTop = [];
+  for (let i = 0; i < NZ; i++) {
+    if (botY[i] < 90) validBot.push(botY[i]);
+    if (beltY[i] > -90) validBelt.push(beltY[i]);
+    if (topY[i] > -90) validTop.push(topY[i]);
+  }
+  validBot.sort((a, b) => a - b);
+  validBelt.sort((a, b) => a - b);
+  validTop.sort((a, b) => a - b);
+  const fBot = validBot.length ? validBot[(validBot.length * .25) | 0] : S.y0;
+  const fTop = validTop.length ? validTop[(validTop.length * .75) | 0] : S.y1;
+  const rawBelt = validBelt.length ? validBelt[(validBelt.length * .6) | 0] : lerp(fBot, fTop, .62);
+  const maxBelt = min(rawBelt, lerp(fBot, fTop, .66));
+  const minBelt = max(fBot + .32, maxBelt - .12);
+  for (let i = 0; i < NZ; i++) {
+    // Keep bottom sill straight and level (never spike up into mid-door!)
+    botY[i] = botY[i] > 90 ? fBot : clamp(botY[i], fBot - .04, fBot + .04);
+    beltY[i] = beltY[i] < -90 ? maxBelt : clamp(beltY[i], minBelt, maxBelt + .05);
+    topY[i] = topY[i] < -90 ? fTop : clamp(topY[i], beltY[i], fTop + .04);
+    botY[i] = clamp(botY[i], S.y0, S.y1 - .28);
+    beltY[i] = clamp(beltY[i], botY[i] + .28, S.y1 - .06);
+    topY[i] = clamp(topY[i], beltY[i], S.y1);
+  }
+
+  // Smooth the profiles cleanly so every edge is straight/curved with zero zigzags
+  const smooth = arr => {
+    const out = new Float32Array(arr.length);
+    for (let i = 0; i < arr.length; i++) {
+      const a = arr[max(0, i - 1)], b = arr[i], c = arr[min(arr.length - 1, i + 1)];
+      out[i] = a * .25 + b * .50 + c * .25;
+    }
+    return out;
+  };
+  const bY = smooth(smooth(smooth(botY))), wY = smooth(smooth(smooth(beltY))), tY = smooth(smooth(topY));
+
+  // Sample exact outer X surface per (iz, iy) along the door body and smooth aggressively
+  for (let iz = 0; iz < NZ; iz++) {
+    for (let iy = 0; iy < NY; iy++) {
+      const z = z0 + iz * dz;
+      const y = lerp(bY[iz], wY[iz], iy / (NY - 1));
+      const sx = surf.surfAt(y, z);
+      paintColX[iz * NY + iy] = sx !== null && sx > S.hw * .62 ? sx : surf.maxX * .93;
+    }
+  }
+  // Smooth paintColX (3 passes) and clamp any outlier dip below neighboring median
+  const pTmp = new Float32Array(NZ * NY);
+  for (let pass = 0; pass < 3; pass++) {
+    pTmp.set(paintColX);
+    for (let iz = 0; iz < NZ; iz++) {
+      for (let iy = 0; iy < NY; iy++) {
+        let sum = 0, cnt = 0;
+        for (let oz = -1; oz <= 1; oz++) {
+          for (let oy = -1; oy <= 1; oy++) {
+            const jz = iz + oz, jy = iy + oy;
+            if (jz < 0 || jz >= NZ || jy < 0 || jy >= NY) continue;
+            const w = (oz === 0 && oy === 0) ? 2 : 1;
+            sum += pTmp[jz * NY + jy] * w; cnt += w;
+          }
+        }
+        paintColX[iz * NY + iy] = sum / cnt;
+      }
+    }
+  }
+
+  // Smooth window-top X per Z column (monotonically clamped so it never jumps wildly)
+  const winTopX = new Float32Array(NZ);
+  for (let iz = 0; iz < NZ; iz++) {
+    const beltX = paintColX[iz * NY + NY - 1];
+    const g = glassColX[iz];
+    const s = surf.surfAt(tY[iz], z0 + iz * dz);
+    let tx = g > S.hw * .55 ? g : (s !== null && s > S.hw * .55 ? s : beltX - .14);
+    winTopX[iz] = clamp(tx, beltX - .30, beltX + .02);
+  }
+  const wtSmooth = smooth(smooth(winTopX));
+  const winXAt = (iz, y) => {
+    const t = clamp((y - wY[iz]) / max(.04, tY[iz] - wY[iz]), 0, 1);
+    return lerp(paintColX[iz * NY + NY - 1], wtSmooth[iz], t);
+  };
+
+  // Find hinge X right on the outer skin at the front edge
+  let hingeX = 0;
+  for (let iy = 2; iy < NY - 2; iy++) hingeX += paintColX[(NZ - 1) * NY + iy];
+  hingeX /= (NY - 4);
+  if (!(hingeX > S.hw * .55)) hingeX = surf.hingeX;
+
+  // Helpers converting car-space (side-positive x, y, z) to pivot-local space
+  const toPivot = (x, y, z) => [sd * (x - hingeX), y, z - z1];
+  const toCar = (x, y, z) => [sd * x, y, z];
+
+  // Palette (linear RGB)
+  const cUpper = rgb(0x1b1e24);     // dark soft-touch upper bolster
+  const cMid = rgb(0x2e333e);       // textured mid door card
+  const cLower = rgb(0x1a1d23);     // lower door trim
+  const cArmrest = rgb(0x14171d);   // padded armrest
+  const cPocket = rgb(0x0d0f13);    // recessed map pocket shadow
+  const cRubber = rgb(0x0c0d10);    // weatherstrip / rubber seal
+  const cFrame = rgb(0x15171b);     // satin black window frame
+  const cSpeaker = rgb(0x464d5a);   // speaker bezel ring
+  const cSpeakerIn = rgb(0x0f1115); // speaker grille dark core
+  const cChrome = rgb(0xc8cfd8);    // brushed metal trim & pull handle
+  const cPaint = paintColor ? [paintColor.r, paintColor.g, paintColor.b] : rgb(0x2b323c);
+  const cLatch = rgb(0x3a404a);     // metallic latch plate on rear edge
+
+  const doorB = new Builder();
+  const chromeB = new Builder();
+  const jambB = new Builder();
+
+  // Base door thickness (metres behind outer skin)
+  const THICK = .080;
+
+  // ---- 1. Inner door card surface (follows curve of outer skin, 8.0 cm behind it, smooth normals)
+  const innerGrid = [];
+  const innerCol = [];
+  const outerRim = []; // tucked 4 mm inside the painted outer skin
+  for (let iz = 0; iz < NZ; iz++) {
+    const u = iz / (NZ - 1); // 0 = rear latch edge (z0), 1 = front hinge edge (z1)
+    const z = z0 + iz * dz;
+    const rowIn = [], rowCol = [], rowOut = [];
+    for (let iy = 0; iy < NY; iy++) {
+      const v = iy / (NY - 1); // 0 = bottom edge, 1 = beltline (top of panel)
+      const y = lerp(bY[iz], wY[iz], v);
+      const sx = paintColX[iz * NY + iy];
+
+      // Subtle contoured depth for armrest, upper bolster, and recessed map pocket
+      let d = THICK;
+      let col = cMid;
+      const edgeU = min(u, 1 - u);
+      const edgeV = min(v, 1 - v);
+      const ao = sm(0, .15, min(edgeU, edgeV)) * .22 + .78;
+
+      if (v > .76) {
+        d += .008 * sin(PI * (v - .76) / .24);
+        col = cUpper;
+      } else if (v > .42 && v < .62 && u > .14 && u < .82) {
+        const au = sm(.14, .28, u) * (1 - sm(.68, .82, u));
+        const av = sm(.42, .50, v) * (1 - sm(.54, .62, v));
+        d += .040 * au * av;
+        col = au * av > .22 ? cArmrest : cMid;
+      } else if (v > .08 && v < .30 && u > .10 && u < .78) {
+        const pu = sm(.10, .18, u) * (1 - sm(.70, .78, u));
+        const pv = sm(.08, .16, v) * (1 - sm(.22, .30, v));
+        d -= .016 * pu * pv;
+        col = pu * pv > .22 ? cPocket : cLower;
+      } else if (v <= .34) {
+        col = cLower;
+      }
+
+      if (iy === NY - 1) d = .052;
+      if (iy === 0) d = .064;
+      if (iz === 0 || iz === NZ - 1) d = min(d, .064);
+
+      const g = noise(y, z);
+      rowIn.push(toPivot(sx - d, y, z));
+      rowCol.push(tint(col, ao, g));
+      rowOut.push(toPivot(sx - .004, y, z));
+    }
+    innerGrid.push(rowIn);
+    innerCol.push(rowCol);
+    outerRim.push(rowOut);
+  }
+
+  // Emit smooth-shaded inner panel quads (averaged vertex normals so it looks molded, not faceted)
+  const smoothPos = [], smoothNrm = [], smoothCol = [], smoothIdx = [];
+  const accN = new Float32Array(NZ * NY * 3);
+  for (let iz = 0; iz < NZ; iz++) {
+    for (let iy = 0; iy < NY; iy++) {
+      const p = innerGrid[iz][iy], c = innerCol[iz][iy];
+      smoothPos.push(p[0], p[1], p[2]);
+      smoothCol.push(c[0], c[1], c[2]);
+    }
+  }
+  const addQuadIdx = (i0, i1, i2, i3) => {
+    smoothIdx.push(i0, i1, i2, i0, i2, i3);
+    const tris = [[i0, i1, i2], [i0, i2, i3]];
+    for (const [a, b, c] of tris) {
+      const ax = smoothPos[a * 3], ay = smoothPos[a * 3 + 1], az = smoothPos[a * 3 + 2];
+      const ux = smoothPos[b * 3] - ax, uy = smoothPos[b * 3 + 1] - ay, uz = smoothPos[b * 3 + 2] - az;
+      const vx = smoothPos[c * 3] - ax, vy = smoothPos[c * 3 + 1] - ay, vz = smoothPos[c * 3 + 2] - az;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      for (const v of [a, b, c]) { accN[v * 3] += nx; accN[v * 3 + 1] += ny; accN[v * 3 + 2] += nz; }
+    }
+  };
+  for (let iz = 0; iz < NZ - 1; iz++) {
+    for (let iy = 0; iy < NY - 1; iy++) {
+      const i00 = iz * NY + iy, i10 = (iz + 1) * NY + iy, i11 = (iz + 1) * NY + iy + 1, i01 = iz * NY + iy + 1;
+      if (sd > 0) addQuadIdx(i00, i01, i11, i10);
+      else addQuadIdx(i00, i10, i11, i01);
+    }
+  }
+  for (let i = 0; i < NZ * NY; i++) {
+    const nx = accN[i * 3], ny = accN[i * 3 + 1], nz = accN[i * 3 + 2];
+    const l = hypot(nx, ny, nz) || 1;
+    smoothNrm.push(nx / l, ny / l, nz / l);
+  }
+  for (let i = 0; i < smoothIdx.length; i += 3) {
+    const a = smoothIdx[i], b = smoothIdx[i + 1], c = smoothIdx[i + 2];
+    doorB.pos.push(
+      smoothPos[a * 3], smoothPos[a * 3 + 1], smoothPos[a * 3 + 2],
+      smoothPos[b * 3], smoothPos[b * 3 + 1], smoothPos[b * 3 + 2],
+      smoothPos[c * 3], smoothPos[c * 3 + 1], smoothPos[c * 3 + 2]
+    );
+    doorB.nrm.push(
+      smoothNrm[a * 3], smoothNrm[a * 3 + 1], smoothNrm[a * 3 + 2],
+      smoothNrm[b * 3], smoothNrm[b * 3 + 1], smoothNrm[b * 3 + 2],
+      smoothNrm[c * 3], smoothNrm[c * 3 + 1], smoothNrm[c * 3 + 2]
+    );
+    doorB.col.push(
+      smoothCol[a * 3], smoothCol[a * 3 + 1], smoothCol[a * 3 + 2],
+      smoothCol[b * 3], smoothCol[b * 3 + 1], smoothCol[b * 3 + 2],
+      smoothCol[c * 3], smoothCol[c * 3 + 1], smoothCol[c * 3 + 2]
+    );
+  }
+
+  // ---- 2. Closed perimeter edge joining outer skin to inner panel
+  const edgePaintDark = tint(cPaint, .72);
+  const edgePaintIn = tint(cPaint, .42);
+  // Bottom edge (rubber sill strip)
+  const bOut = outerRim.map(r => r[0]), bIn = innerGrid.map(r => r[0]);
+  if (sd > 0) doorB.strip(bOut, bIn, cRubber, cLower); else doorB.strip(bIn, bOut, cLower, cRubber);
+  // Top beltline edge (black rubber scraper seal)
+  const tOut = outerRim.map(r => r[NY - 1]), tIn = innerGrid.map(r => r[NY - 1]);
+  if (sd > 0) doorB.strip(tIn, tOut, cRubber, cRubber); else doorB.strip(tOut, tIn, cRubber, cRubber);
+  // Rear latch edge (painted body color darkening inward)
+  const rOut = outerRim[0], rIn = innerGrid[0];
+  if (sd > 0) doorB.strip(rIn, rOut, edgePaintIn, edgePaintDark); else doorB.strip(rOut, rIn, edgePaintDark, edgePaintIn);
+  // Front hinge edge (painted body color darkening inward)
+  const fOut = outerRim[NZ - 1], fIn = innerGrid[NZ - 1];
+  if (sd > 0) doorB.strip(fOut, fIn, edgePaintDark, edgePaintIn); else doorB.strip(fIn, fOut, edgePaintIn, edgePaintDark);
+
+  // Small metallic door latch striker block on rear edge (mid-height)
+  const ly0 = lerp(bY[0], wY[0], .42), ly1 = lerp(bY[0], wY[0], .52);
+  const lxOut = paintColX[4] - .015, lxIn = paintColX[4] - .052;
+  const lz = z0 - .002;
+  const lA = toPivot(lxOut, ly0, lz), lB = toPivot(lxIn, ly0, lz), lC = toPivot(lxIn, ly1, lz), lD = toPivot(lxOut, ly1, lz);
+  if (sd > 0) chromeB.quad(lB, lA, lD, lC, cLatch, cLatch, cLatch, cLatch);
+  else chromeB.quad(lA, lB, lC, lD, cLatch, cLatch, cLatch, cLatch);
+
+  // ---- 3. Thin metal trim line + interior door pull handle (using car's chrome material)
+  for (let iz = 1; iz < NZ - 2; iz++) {
+    const zA = z0 + iz * dz, zB = z0 + (iz + 1) * dz;
+    const yA = lerp(bY[iz], wY[iz], .75), yB = lerp(bY[iz + 1], wY[iz + 1], .75);
+    const sxA = paintColX[iz * NY + 7], sxB = paintColX[(iz + 1) * NY + 7];
+    const dOff = THICK + .009;
+    const h = .012;
+    const p1 = toPivot(sxA - dOff, yA - h * .5, zA), p2 = toPivot(sxB - dOff, yB - h * .5, zB);
+    const p3 = toPivot(sxB - dOff, yB + h * .5, zB), p4 = toPivot(sxA - dOff, yA + h * .5, zA);
+    if (sd > 0) chromeB.quad(p1, p4, p3, p2, cChrome); else chromeB.quad(p1, p2, p3, p4, cChrome);
+  }
+  // Interior pull handle near front-upper area
+  {
+    const ih0 = round((NZ - 1) * .68), ih1 = min(NZ - 2, ih0 + 2);
+    const yA = lerp(bY[ih0], wY[ih0], .68), yB = yA + .022;
+    const sx = paintColX[ih0 * NY + 6] - (THICK + .018);
+    const zA = z0 + ih0 * dz, zB = z0 + ih1 * dz;
+    const q1 = toPivot(sx, yA, zA), q2 = toPivot(sx, yA, zB), q3 = toPivot(sx, yB, zB), q4 = toPivot(sx, yB, zA);
+    if (sd > 0) chromeB.quad(q1, q4, q3, q2, cChrome); else chromeB.quad(q1, q2, q3, q4, cChrome);
+  }
+
+  // ---- 4. Speaker circle grille on lower-front door card
+  {
+    const sz = lerp(z0, z1, .76), iz = clamp(round((sz - z0) / dz), 1, NZ - 2);
+    const sy = lerp(bY[iz], wY[iz], .23);
+    const sx = paintColX[iz * NY + 2] - (THICK + .004);
+    const R_OUT = .072, R_IN = .058, SEG = 14;
+    const center = toPivot(sx - .002, sy, sz);
+    for (let s = 0; s < SEG; s++) {
+      const a0 = s / SEG * PI * 2, a1 = (s + 1) / SEG * PI * 2;
+      const o0 = toPivot(sx - .004, sy + sin(a0) * R_OUT, sz + cos(a0) * R_OUT);
+      const o1 = toPivot(sx - .004, sy + sin(a1) * R_OUT, sz + cos(a1) * R_OUT);
+      const i0 = toPivot(sx + .004, sy + sin(a0) * R_IN, sz + cos(a0) * R_IN);
+      const i1 = toPivot(sx + .004, sy + sin(a1) * R_IN, sz + cos(a1) * R_IN);
+      if (sd > 0) {
+        doorB.quad(o0, o1, i1, i0, cSpeaker, cSpeaker, cSpeakerIn, cSpeakerIn);
+        doorB.tri(center, i0, i1, cSpeakerIn);
+      } else {
+        doorB.quad(o0, i0, i1, o1, cSpeaker, cSpeakerIn, cSpeakerIn, cSpeaker);
+        doorB.tri(center, i1, i0, cSpeakerIn);
+      }
+    }
+  }
+
+  // ---- 5. Window frame around the glass with black rubber seal
+  const winHeight = tY[NZ >> 1] - wY[NZ >> 1];
+  if (winHeight > .08) {
+    const winX = (iz, y) => winXAt(iz, y);
+    const emitBar = (pA, pB, dirY, dirZ, w, th) => {
+      const outA = toPivot(pA[0] - .003, pA[1], pA[2]);
+      const outB = toPivot(pB[0] - .003, pB[1], pB[2]);
+      const inA = toPivot(pA[0] - th, pA[1], pA[2]);
+      const inB = toPivot(pB[0] - th, pB[1], pB[2]);
+      const outA2 = toPivot(pA[0] - .003, pA[1] + dirY * w, pA[2] + dirZ * w);
+      const outB2 = toPivot(pB[0] - .003, pB[1] + dirY * w, pB[2] + dirZ * w);
+      const inA2 = toPivot(pA[0] - th, pA[1] + dirY * w, pA[2] + dirZ * w);
+      const inB2 = toPivot(pB[0] - th, pB[1] + dirY * w, pB[2] + dirZ * w);
+      // outer trim face, inner face, inner rubber seal channel
+      if (sd > 0) {
+        doorB.quad(inA, outA, outB, inB, cRubber, cFrame, cFrame, cRubber);
+        doorB.quad(inA2, inA, inB, inB2, cFrame, cRubber, cRubber, cFrame);
+        doorB.quad(outA2, inA2, inB2, outB2, cFrame, cFrame, cFrame, cFrame);
+      } else {
+        doorB.quad(inA, inB, outB, outA, cRubber, cRubber, cFrame, cFrame);
+        doorB.quad(inA2, inB2, inB, inA, cFrame, cFrame, cRubber, cRubber);
+        doorB.quad(outA2, outB2, inB2, inA2, cFrame, cFrame, cFrame, cFrame);
+      }
+    };
+    const FW = .034, FT = .032;
+    // Top arch
+    for (let iz = 0; iz < NZ - 1; iz++) {
+      const zA = z0 + iz * dz, zB = z0 + (iz + 1) * dz;
+      const xA = winX(iz, tY[iz]), xB = winX(iz + 1, tY[iz + 1]);
+      emitBar([xA, tY[iz], zA], [xB, tY[iz + 1], zB], -1, 0, FW, FT);
+    }
+    // Rear window frame pillar (B-pillar edge)
+    const rSteps = 5;
+    for (let i = 0; i < rSteps; i++) {
+      const yA = lerp(wY[0], tY[0], i / rSteps), yB = lerp(wY[0], tY[0], (i + 1) / rSteps);
+      emitBar([winX(0, yA), yA, z0], [winX(0, yB), yB, z0], 0, 1, FW * 1.15, FT);
+    }
+    // Front window frame corner (A-pillar edge)
+    for (let i = 0; i < rSteps; i++) {
+      const yA = lerp(wY[NZ - 1], tY[NZ - 1], i / rSteps), yB = lerp(wY[NZ - 1], tY[NZ - 1], (i + 1) / rSteps);
+      emitBar([winX(NZ - 1, yA), yA, z1], [winX(NZ - 1, yB), yB, z1], 0, -1, FW, FT);
+    }
+  }
+
+  // ---- 6. Painted door jamb inside the body opening + black rubber seal
+  const jOuter = tint(cPaint, .86);
+  const jInner = tint(cPaint, .30);
+  const J_DEPTH = .105;
+
+  // Sill jamb (bottom)
+  {
+    const sO = [], sI = [], seal = [];
+    for (let iz = 0; iz < NZ; iz++) {
+      const z = z0 + iz * dz, y = bY[iz] - .002, sx = paintColX[iz * NY];
+      sO.push(toCar(sx - .004, y, z));
+      sI.push(toCar(sx - J_DEPTH, y + .004, z));
+      seal.push(toCar(sx - J_DEPTH + .006, y + .018, z));
+    }
+    if (sd > 0) {
+      jambB.strip(sI, sO, jInner, jOuter);
+      jambB.strip(seal, sI, cRubber, cRubber);
+    } else {
+      jambB.strip(sO, sI, jOuter, jInner);
+      jambB.strip(sI, seal, cRubber, cRubber);
+    }
+  }
+
+  // Rear pillar (B-pillar) jamb at z0 (uses smooth paintColX / winXAt so there are no zigzags)
+  {
+    const pO = [], pI = [], seal = [];
+    const steps = 10;
+    const edgeX = y => y <= wY[0]
+      ? paintColX[clamp(round((y - bY[0]) / max(.04, wY[0] - bY[0]) * (NY - 1)), 0, NY - 1)]
+      : winXAt(0, y);
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps, y = lerp(bY[0], tY[0], t);
+      const sx = edgeX(y);
+      pO.push(toCar(sx - .004, y, z0 - .002));
+      pI.push(toCar(sx - J_DEPTH, y, z0 - .002));
+      seal.push(toCar(sx - J_DEPTH + .008, y, z0 + .014));
+    }
+    if (sd > 0) {
+      jambB.strip(pO, pI, jOuter, jInner);
+      jambB.strip(pI, seal, cRubber, cRubber);
+    } else {
+      jambB.strip(pI, pO, jInner, jOuter);
+      jambB.strip(seal, pI, cRubber, cRubber);
+    }
+  }
+
+  // Front pillar (A-pillar / hinge) jamb at z1
+  {
+    const pO = [], pI = [], seal = [];
+    const steps = 10;
+    const edgeX = y => y <= wY[NZ - 1]
+      ? paintColX[(NZ - 1) * NY + clamp(round((y - bY[NZ - 1]) / max(.04, wY[NZ - 1] - bY[NZ - 1]) * (NY - 1)), 0, NY - 1)]
+      : winXAt(NZ - 1, y);
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps, y = lerp(bY[NZ - 1], tY[NZ - 1], t);
+      const sx = edgeX(y);
+      pO.push(toCar(sx - .004, y, z1 + .002));
+      pI.push(toCar(sx - J_DEPTH * .92, y, z1 + .002));
+      seal.push(toCar(sx - J_DEPTH * .92 + .008, y, z1 - .014));
+    }
+    if (sd > 0) {
+      jambB.strip(pI, pO, jInner, jOuter);
+      jambB.strip(seal, pI, cRubber, cRubber);
+    } else {
+      jambB.strip(pO, pI, jOuter, jInner);
+      jambB.strip(pI, seal, cRubber, cRubber);
+    }
+  }
+
+  // Top roof-rail jamb along tY(z)
+  if (winHeight > .08) {
+    const rO = [], rI = [], seal = [];
+    for (let iz = 0; iz < NZ; iz++) {
+      const z = z0 + iz * dz, y = tY[iz] + .002;
+      const sx = wtSmooth[iz];
+      rO.push(toCar(sx - .004, y, z));
+      rI.push(toCar(sx - J_DEPTH * .85, y, z));
+      seal.push(toCar(sx - J_DEPTH * .85 + .008, y - .015, z));
+    }
+    if (sd > 0) {
+      jambB.strip(rO, rI, jOuter, jInner);
+      jambB.strip(rI, seal, cRubber, cRubber);
+    } else {
+      jambB.strip(rI, rO, jInner, jOuter);
+      jambB.strip(seal, rI, cRubber, cRubber);
+    }
+  }
+
+  return {
+    innerGeo: doorB.toGeo(),
+    chromeGeo: chromeB.toGeo(),
+    jambGeo: jambB.toGeo(),
+    hingeX,
+  };
+}
 
 function shape(spec, id, model) {
   const d = spec.driver, side = sign(d.x) || 1, hw = spec.width / 2, tall = spec.height > 2.4;
-  return { side, hw, x: hw * .66, y0: tall ? max(.55, d.y - .65) : max(.3, d.y - .2), y1: tall ? d.y + 1.2 : min(spec.height - .1, d.y + .93), z0: d.z + (DOORS[model]?.[0] ?? -.14), z1: d.z + (DOORS[model]?.[1] ?? .9), open: OPEN.has(id), two: TWO.has(id), door: !OPEN.has(id) && !NODOOR.has(id) };
+  const truck = model === 'pickup' || model === 'suv' || spec.height > 1.72;
+  const y0 = tall ? max(.55, d.y - .55) : truck ? max(.46, d.y - .18) : max(.34, d.y - .13);
+  return {
+    side, hw,
+    x: hw * .62,
+    y0,
+    y1: tall ? d.y + 1.2 : min(spec.height - .08, d.y + .93),
+    z0: d.z + (DOORS[model]?.[0] ?? -.14),
+    z1: d.z + (DOORS[model]?.[1] ?? .9),
+    open: OPEN.has(id),
+    two: TWO.has(id),
+    door: !OPEN.has(id) && !NODOOR.has(id),
+  };
 }
 
 function meshes(group, skip) {
   const L = [], inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
-  const walk = o => { if (o === skip || !o.visible) return; if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && !Array.isArray(o.material) && o.renderOrder < 3) L.push([o, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)]); for (const c of o.children) walk(c); };
+  const walk = o => {
+    if (o === skip || !o.visible) return;
+    if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && !Array.isArray(o.material) && o.renderOrder < 3) {
+      L.push([o, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)]);
+    }
+    for (const c of o.children) walk(c);
+  };
   group.updateWorldMatrix(true, true); walk(group); return L;
 }
 
 function* cutAll(group, skip, S) {
-  const found = [], box = new THREE.Box3();
-  for (const [m, mx] of meshes(group, skip)) {
-    const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); box.copy(g.boundingBox).applyMatrix4(mx);
+  const list = meshes(group, skip);
+  const candidates = [], box = new THREE.Box3();
+  const mats = { trim: null, chrome: null, paint: null };
+  let maxPaintVerts = 0;
+
+  for (const [m, mx] of list) {
+    const kind = classify(m);
+    if (kind === 'trim' && !mats.trim) mats.trim = m.material;
+    if (kind === 'chrome' && !mats.chrome) mats.chrome = m.material;
+    // Pick the real body paint material from the largest tagged 'paint' mesh (not brake calipers or small badges)
+    if (kind === 'paint') {
+      const vCnt = m.geometry?.attributes?.position?.count || 0;
+      if (m.userData?.k === 'paint' && vCnt > maxPaintVerts) { maxPaintVerts = vCnt; mats.paint = m.material; }
+      else if (!mats.paint && vCnt > 500) mats.paint = m.material;
+    }
+    if (kind === 'skip') continue;
+    const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox();
+    box.copy(g.boundingBox).applyMatrix4(mx);
     if ((S.side > 0 ? box.max.x : -box.min.x) < S.x || box.max.y < S.y0 || box.min.y > S.y1 || box.max.z < S.z0 || box.min.z > S.z1) continue;
+    candidates.push([m, mx, kind]);
+  }
+  if (!candidates.length) return { cut: [], mats, extras: null };
+
+  // Sample outer body/glass surface before clipping so interior triangles are never sliced onto the door
+  const surf = yield* sampleOuterSurface(candidates, S);
+
+  const found = [];
+  for (const [m, mx, kind] of candidates) {
+    const g = m.geometry;
     // one shape can be used twice in a car (left and right), so its place is part of the key
-    const key = `${S.side} ${S.y0} ${S.z0} ${mx.elements.map(v => v.toFixed(3))}`; let M = cuts.get(g); if (!M) cuts.set(g, M = new Map());
-    let c = M.get(key); if (!c) M.set(key, c = (yield* clip(g, m.material, mx, S, m.material.side === THREE.FrontSide)) || {});
+    const key = `v3 ${S.side} ${S.y0.toFixed(3)} ${S.z0.toFixed(3)} ${kind} ${mx.elements.map(v => v.toFixed(3))}`;
+    let M = cuts.get(g); if (!M) cuts.set(g, M = new Map());
+    let c = M.get(key);
+    if (!c) M.set(key, c = (yield* clip(g, kind, mx, S, m.material.side === THREE.FrontSide, surf)) || {});
     if (c.door) found.push({ m, mx, whole: g, body: c.body, door: c.door });
   }
-  return found;
+  if (!found.length) return { cut: [], mats, extras: null };
+
+  yield;
+  // Build (or reuse cached) inner door card, window frame, rubber seals, and painted body jamb
+  const paintEntry = found.find(f => classify(f.m) === 'paint') || found[0];
+  const paintColor = mats.paint?.color || null;
+  const hexKey = paintColor ? paintColor.getHexString() : 'def';
+  const eKey = `${hexKey}|${S.side}|${S.y0.toFixed(2)}|${S.z0.toFixed(2)}|${S.z1.toFixed(2)}`;
+  let EM = extrasCache.get(paintEntry.whole); if (!EM) extrasCache.set(paintEntry.whole, EM = new Map());
+  let extras = EM.get(eKey);
+  if (!extras) { extras = buildDoorExtras(found, S, surf, paintColor); EM.set(eKey, extras); }
+
+  return { cut: found, mats, extras };
+}
+
+// ---- door swing angle (radians): quick start, soft stop with ~2.5 deg rebound, fast snap shut at the end
+function doorSwingAngle(a, p) {
+  if (!a.S.door) return 0;
+  if (a.keep) {
+    const open = sm(0, .1, p);
+    const closeV = clamp((p - .80) / .18, 0, 1);
+    const shut = 1 - pow(closeV, 2.2);
+    return (p < .5 ? open : 1) * shut * MAX_OPEN;
+  }
+  if (p < .12) return 0;
+  if (p <= .38) {
+    const u = clamp((p - .12) / .26, 0, 1);
+    const ease = 1 - pow(1 - u, 3); // quick start, soft stop
+    const bounce = u > .52 ? sin((u - .52) / .48 * PI) * REBOUND : 0;
+    return ease * MAX_OPEN + bounce;
+  }
+  if (p < .80) return MAX_OPEN;
+  if (p <= .98) {
+    const v = clamp((p - .80) / .18, 0, 1);
+    return (1 - pow(v, 2.3)) * MAX_OPEN; // short fast last part into the latch
+  }
+  return 0;
 }
 
 // ---- the person
@@ -105,7 +877,7 @@ export class CarEntry {
   start(car, person, out, from, fromYaw) {
     const old = this.list.find(a => a.person === person), was = { x: person.group.position.x, z: person.group.position.z, yaw: person.group.rotation.y }; this.stop(person);
     const spec = car.spec || car.v.spec, S = shape(spec, car.id || car.v.spec.id, car.v.real?.name || car.id || car.v.spec.id), g = person.group, d = spec.driver, group = car.v.group;
-    const a = { car, person, group, g, S, d, out, p: out ? 1 : 0, walk: 0, walkT: 0, t: 0, age: 0, hold: 0, quick: false, cut: null, gen: null, pivot: null, need: 0, tries: 0, pose: { sit: 0, duck: 0, wheel: 0, look: 0, speed: 0, hw: [0, 0], fw: [0, 0], hand: [new THREE.Vector3(), new THREE.Vector3()], foot: [new THREE.Vector3(), new THREE.Vector3()] } };
+    const a = { car, person, group, g, S, d, out, p: out ? 1 : 0, walk: 0, walkT: 0, t: 0, age: 0, hold: 0, quick: false, cut: null, mats: null, extras: null, gen: null, pivot: null, jamb: null, need: 0, tries: 0, pose: { sit: 0, duck: 0, wheel: 0, look: 0, speed: 0, hw: [0, 0], fw: [0, 0], hand: [new THREE.Vector3(), new THREE.Vector3()], foot: [new THREE.Vector3(), new THREE.Vector3()] } };
     a.stand = { x: S.side * (S.hw + (S.door ? .46 : .36)), z: S.two ? d.z : S.z0 - .02, yaw: S.two ? 0 : -S.side * .75 };
     if (!out) {
       group.updateWorldMatrix(true, false); const l = group.worldToLocal(new THREE.Vector3(from.x, group.position.y, from.z));
@@ -126,8 +898,12 @@ export class CarEntry {
   end(a) { this.restore(a); if (a.out) this.stepOut(a); else if (a.g.parent === a.group) { a.g.position.set(a.d.x, a.d.y, a.d.z); a.g.rotation.set(0, 0, 0); } }
 
   restore(a) {
-    if (a.pivot) { for (const c of a.cut) { if (c.m.geometry === c.body) c.m.geometry = c.whole; c.m.userData.whole = null; } a.pivot.removeFromParent(); a.pivot = null; }
-    a.gen = null; a.cut = null;
+    if (a.pivot) {
+      for (const c of a.cut) { if (c.m.geometry === c.body) c.m.geometry = c.whole; c.m.userData.whole = null; }
+      a.pivot.removeFromParent(); a.pivot = null;
+    }
+    if (a.jamb) { a.jamb.removeFromParent(); a.jamb = null; }
+    a.gen = null; a.cut = null; a.extras = null; a.mats = null;
   }
   stepOut(a) {
     const G = this.G, to = a.person === G.me ? (!G.player.car && G.player) : a.to; if (!to) return;
@@ -139,7 +915,18 @@ export class CarEntry {
     if (a.cut && !this.fits(a)) { this.restore(a); a.need = a.tries++ < 3 ? 1 : 0; }
     // one cut at a time in one car: a second one would take the hole of the first for the car's real shape
     if (a.need && !this.list.some(b => b !== a && b.group === a.group && (b.pivot || b.gen || b === a.after)) && !--a.need) a.gen = cutAll(a.group, a.g, a.S);
-    if (a.gen) { const r = this.work(a.gen, 3); if (r.done) { a.gen = null; a.cut = r.value.length ? r.value : null; this.ready = null; if (a.cut && !this.fits(a)) { a.cut = null; a.need = a.tries++ < 3 ? 1 : 0; } } }
+    if (a.gen) {
+      const r = this.work(a.gen, 3);
+      if (r.done) {
+        a.gen = null;
+        const res = r.value;
+        a.cut = res?.cut?.length ? res.cut : null;
+        a.mats = res?.mats || null;
+        a.extras = res?.extras || null;
+        this.ready = null;
+        if (a.cut && !this.fits(a)) { a.cut = null; a.extras = null; a.mats = null; a.need = a.tries++ < 3 ? 1 : 0; }
+      }
+    }
   }
   // somebody is pulled out: they climb out first and leave the door open, then the player gets in
   pull(car, ped, mine) {
@@ -148,11 +935,33 @@ export class CarEntry {
   }
 
   swing(a) {
-    a.pivot = new THREE.Group(); a.pivot.name = 'door'; a.pivot.position.set(a.S.side * a.S.hw * .93, 0, a.S.z1); a.group.add(a.pivot);
+    const hingeX = a.extras?.hingeX ?? (a.S.hw * .93);
+    a.pivot = new THREE.Group(); a.pivot.name = 'door'; a.pivot.position.set(a.S.side * hingeX, 0, a.S.z1); a.group.add(a.pivot);
     for (const c of a.cut) {
       const m = new THREE.Mesh(c.door, c.m.material); m.castShadow = c.m.castShadow; m.receiveShadow = c.m.receiveShadow; m.renderOrder = c.m.renderOrder; m.customDepthMaterial = c.m.customDepthMaterial;
       m.matrixAutoUpdate = false; m.matrix.copy(c.mx).premultiply(Q4.makeTranslation(-a.pivot.position.x, 0, -a.pivot.position.z));
       m.userData.real = 1; a.pivot.add(m); c.m.userData.whole = c.whole; c.m.geometry = c.body;
+    }
+    // Add solid inner door card, window frame, rubber seals (reusing car's existing materials -> zero new shaders)
+    const ex = a.extras;
+    if (ex) {
+      const trimMat = a.mats?.trim || FALLBACK_TRIM;
+      const chromeMat = a.mats?.chrome || trimMat;
+      if (ex.innerGeo) {
+        const im = new THREE.Mesh(ex.innerGeo, trimMat);
+        im.castShadow = true; im.receiveShadow = true; im.userData.real = 1;
+        a.pivot.add(im);
+      }
+      if (ex.chromeGeo) {
+        const cm = new THREE.Mesh(ex.chromeGeo, chromeMat);
+        cm.castShadow = false; cm.receiveShadow = true; cm.userData.real = 1;
+        a.pivot.add(cm);
+      }
+      if (ex.jambGeo) {
+        const jm = new THREE.Mesh(ex.jambGeo, trimMat);
+        jm.name = 'door-jamb'; jm.castShadow = false; jm.receiveShadow = true; jm.userData.real = 1;
+        a.jamb = jm; a.group.add(jm);
+      }
     }
   }
 
@@ -179,7 +988,15 @@ export class CarEntry {
       this.cutting(a); if ((a.age += dt) > 8) a.done = true; // whatever happens, nobody is stuck in a doorway
       this.advance(a, dt * (a.quick || a.after?.quick || (me && a.car.speed > 3) ? 3 : 1));
       if (a.done) {
-        const next = this.list.find(b => b.after === a); if (next) { next.after = null; if (a.pivot) { next.pivot = a.pivot; next.cut = a.cut; next.gen = null; next.need = 0; next.p = .38; next.walk = 1; a.pivot = null; a.cut = null; } }
+        const next = this.list.find(b => b.after === a);
+        if (next) {
+          next.after = null;
+          if (a.pivot) {
+            next.pivot = a.pivot; next.jamb = a.jamb; next.cut = a.cut; next.mats = a.mats; next.extras = a.extras;
+            next.gen = null; next.need = 0; next.p = .38; next.walk = 1;
+            a.pivot = null; a.jamb = null; a.cut = null; a.mats = null; a.extras = null;
+          }
+        }
         this.end(a); this.list.splice(i, 1); continue;
       }
       this.place(a, dt);
@@ -199,10 +1016,11 @@ export class CarEntry {
   place(a, dt) {
     const { S, d, g, pose: c, stand: s0 } = a, p = a.p, sd = S.side;
     if (a.cut && !a.pivot && p > (a.keep ? 0 : .1) && p < .95) this.swing(a);
-    const door = !S.door ? 0 : a.keep ? min(1, sm(0, .1, p) * 1.0 + (p < .5 ? 1 : 0)) * (1 - sm(.8, .98, p)) : sm(.12, .38, p) * (1 - sm(.8, .98, p));
-    if (a.pivot) a.pivot.rotation.y = -sd * door * 1.12;
-    if (door > .05 && !a.opened) { a.opened = 1; this.G.sfx('door', a.car); }
-    if (!a.keep && door < .03 && a.opened === 1 && (a.out ? p < .2 : p > .9)) { a.opened = 2; this.G.sfx('door', a.car); }
+    const doorAng = doorSwingAngle(a, p);
+    const doorNorm = doorAng / MAX_OPEN;
+    if (a.pivot) a.pivot.rotation.y = -sd * doorAng;
+    if (doorNorm > .05 && !a.opened) { a.opened = 1; this.G.sfx('door', a.car); }
+    if (!a.keep && doorNorm < .03 && a.opened === 1 && (a.out ? p < .2 : p > .9)) { a.opened = 2; this.G.sfx('door', a.car); }
 
     // where the hips are: beside the door, in the gap by the sill, then on the seat
     const in1 = sm(.36, .62, p), sit = sm(.52, .84, p), x1 = sd * max(abs(d.x) + .34, S.hw - (S.two ? .25 : .06));
@@ -223,19 +1041,19 @@ export class CarEntry {
     g.position.set(x, y, z); g.rotation.set(0, yaw, 0); g.updateWorldMatrix(true, false);
     c.sit = sit; c.two = S.two || S.open; c.speed = speed; c.duck = sin(PI * sm(.34, .86, p)) * (S.open ? .35 : 1); c.wheel = sm(.86, 1, p); c.look = a.out ? sin(PI * 2 * sm(0, .5, 1 - p)) * (p > .5 ? .9 : 0) : 0;
 
-    // hands: to the handle and with the door as it moves
+    // hands: to the handle and with the door as it moves (uses exact same doorAng & hingeX as pivot)
     const near = sd > 0 ? 1 : 0, far = 1 - near, hx = sd * (S.hw + .04), hy = min(d.y + .42, 1.5), hz = S.z0 + .14;
     c.hw[0] = c.hw[1] = c.fw[0] = c.fw[1] = 0;
     if (S.door) {
       const reach = sm(.0, .12, p) * (1 - sm(.36, .46, p)), shut = sm(.72, .82, p) * (1 - sm(.92, .99, p)), h = c.hand[near];
-      const ang = -sd * door * 1.12, px = sd * S.hw * .93, rx = hx - px - (shut > 0 ? sd * .14 : 0), rz = hz - S.z1;
+      const ang = -sd * doorAng, px = sd * (a.extras?.hingeX ?? (S.hw * .93)), rx = hx - px - (shut > 0 ? sd * .14 : 0), rz = hz - S.z1;
       h.set(px + rx * cos(ang) + rz * sin(ang), hy, S.z1 - rx * sin(ang) + rz * cos(ang));
       a.group.localToWorld(h); c.hw[near] = max(reach, shut);
     } else if (!S.two) { const h = c.hand[near].set(sd * (S.hw - .05), d.y + .7, d.z + .3); a.group.localToWorld(h); c.hw[near] = sm(.2, .36, p) * (1 - sm(.62, .78, p)); }
     else { for (const [i, k] of [[0, 1], [1, -1]]) { const bars = a.group.userData.bars; const h = c.hand[i].set(bars ? bars[0] * k : .3 * k, bars ? bars[1] : 1.05, bars ? bars[2] : d.z + .55); a.group.localToWorld(h); c.hw[i] = sm(.1, .3, p) * (1 - sm(.92, 1, p)); } }
     // the leg that goes in first; on two wheels, the far leg swings over the saddle
     const u = sm(.36, .66, p), lift = sin(PI * u);
-    if (S.two) { const f = c.foot[near === 1 ? 0 : 1]; const i = near === 1 ? 0 : 1, over = sd > 0 ? 1 : 0; const t = c.foot[over].set(lerp(x, -sd * .26, u), lerp(.1, .35, u) + lift * .95, d.z - .45 * lift + .25 * u); a.group.localToWorld(t); c.fw[over] = sm(.3, .4, p) * (1 - sm(.7, .85, p)); }
+    if (S.two) { const over = sd > 0 ? 1 : 0; const t = c.foot[over].set(lerp(x, -sd * .26, u), lerp(.1, .35, u) + lift * .95, d.z - .45 * lift + .25 * u); a.group.localToWorld(t); c.fw[over] = sm(.3, .4, p) * (1 - sm(.7, .85, p)); }
     else {
       const t = c.foot[near].set(lerp(sd * (S.hw + .2), d.x + sd * .06, u), lerp(.09, max(.3, d.y - .22), u) + lift * .24, lerp(d.z, d.z + .34, u));
       a.group.localToWorld(t); c.fw[near] = sm(.36, .46, p) * (1 - sm(.74, .86, p));
@@ -247,4 +1065,6 @@ export class CarEntry {
     a.person.update(dt || .016, { speed, state: 'car', car: c }, a.g);
   }
 }
+
 const Q4 = new THREE.Matrix4();
+const FALLBACK_TRIM = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .08, roughness: .6, side: THREE.DoubleSide });
