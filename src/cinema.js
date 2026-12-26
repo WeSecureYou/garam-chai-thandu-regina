@@ -72,7 +72,8 @@ export class Director {
     // The dealership and grid relocate the player under a fade. Allow the
     // destination to render before cutting to it. Input cancels the cut too.
     if (id==='keys' || id==='grid' || id==='getaway') {
-      this.pending = {id,detail,room:G.inside,at:performance.now()+180};
+      const delay = id==='grid' ? 320 : 180;
+      this.pending = {id,detail,room:G.inside,at:performance.now()+delay};
       return;
     }
     this.begin(id,detail);
@@ -136,7 +137,10 @@ export class Director {
     if (air && !this.air && !G.paused && !this.shot && !this.pending) this.play('jump');
     this.air = air;
     const pending=this.pending;
-    if (pending && performance.now()>=pending.at) {
+    // The showroom polls proximity every 400 ms. Keep the real facade
+    // in frame from the first cut, with a deadline if delivery moved away.
+    const loading = pending?.id==='keys' && !G.showroom.front && performance.now()<pending.at+400;
+    if (pending && !loading && performance.now()>=pending.at) {
       this.pending=null;
       if (pending.room===G.inside && !G.paused && !G.demo && G.set.cinema!=='off' &&
           (pending.id!=='grid' || G.race.on?.hold) && (pending.id!=='keys' || !pending.detail.gone))
