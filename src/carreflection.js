@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { LEAN } from './lean.js';
 
-const size = 192, street = { value: null }, weight = { value: 0 };
+const size = LEAN ? 112 : 192, street = { value: null }, weight = { value: 0 };
 const camera = new THREE.PerspectiveCamera(90, 1, .3, 68);
 const axes = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 let atlas, frame = 0, faces = 0, lastCar, lastHour;
@@ -30,32 +30,39 @@ export function carView(G, car, cam, target) {
   }
 }
 
-export function carReflections(G) {
-  const car = G.player.car, main = G.occ?.capture;
-  if (LEAN || !main || G.set.q !== 'high' || !car?.v.real || G.fp || G.inside) {
-    weight.value = 0; lastCar = null;
-    return;
-  }
+export function warmStreet(G) {
+  const main = G.occ?.capture;
+  if (!main || G.set.q !== 'high') return;
   if (!atlas || atlas.samples !== main.samples) {
     atlas?.dispose();
     atlas = main.clone();
     atlas.setSize(size * 4, size);
     atlas.scissorTest = true;
+    G.r.initRenderTarget(atlas);
     lastCar = null;
   }
+}
+
+export function carReflections(G) {
+  const car = G.player.car, main = G.occ?.capture;
+  if (!main || G.set.q !== 'high' || !car?.v.real || G.fp || G.inside) {
+    weight.value = 0; lastCar = null;
+    return;
+  }
+  warmStreet(G);
   if (lastCar !== car || Math.abs(G.sky.time - lastHour) > .5) {
     frame = faces = weight.value = 0;
     lastCar = car; lastHour = G.sky.time;
   }
   // One face per update, infrequent when parked. Never sample a partly
   // populated atlas or bind it as both a texture and the current framebuffer.
-  if (frame++ % (faces < 4 ? 3 : Math.abs(car.speed) > 2 ? 7 : 26)) return;
+  if (frame++ % (faces < 4 ? 3 : Math.abs(car.speed) > 2 ? (LEAN ? 10 : 6) : 26)) return;
   const i = faces % 4, [x, z] = axes[i];
   camera.position.set(car.x, car.y + 1.06, car.z);
   camera.lookAt(car.x + x, camera.position.y, car.z + z);
   atlas.viewport.set(i * size, 0, size, size);
   atlas.scissor.copy(atlas.viewport);
-  street.value = null;
+  street.value = null; weight.value = 0;
   carView(G, car, camera, atlas);
   street.value = atlas.texture;
   if (++faces >= 4) weight.value = 1;
@@ -81,10 +88,10 @@ uniform float uStreetWeight;
     float fadeCar = (1. - smoothstep(.68, .98, abs(uvCar.y))) * (1. - smoothstep(10.,22.,length(vViewPosition)));
     uvCar = clamp(.5 + .5*uvCar, .003, .997);
     uvCar.x = (uvCar.x + face) * .25;
-    vec3 localCar = min(texture2D(uStreet, uvCar).rgb, vec3(5.));
+    vec3 localCar = min(texture2D(uStreet, uvCar).rgb, vec3(8.));
     radiance = mix(radiance, localCar, fadeCar * (1. - smoothstep(.05, .5, material.roughness)));
     #ifdef USE_CLEARCOAT
-      clearcoatRadiance = mix(clearcoatRadiance, localCar, .92 * fadeCar);
+      clearcoatRadiance = mix(clearcoatRadiance, localCar, fadeCar * (1. - smoothstep(.15, .6, material.clearcoatRoughness)));
     #endif
   }
 #endif`);
