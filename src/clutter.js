@@ -1130,7 +1130,15 @@ export class Clutter {
         if (wild && this.tier >= 1 && h < .42) push('grass', X + .85, Z - .55, h * 19, s * .78);
         if (wild && this.tier >= 2 && h < .24) push('grass', X - .7, Z + .95, h * 31, s * .68);
         if (h < .14) push('shrub', X + 1.5, Z - .9, h * 29, .78 + hash(Z, X) * .85);
-        else if (h > .14 && h < .19 && isOuter) push('rock', X - 1.2, Z + 1.1, h * 17, .75 + hash(X, Z) * 1.2);
+        else if (h > .14 && h < .19 && isOuter) {
+          const turn = hash(X, Z, 53) * 6.283;
+          // Keep the large stone on the tested patch of ground. Bury smaller chips at its foot.
+          push('rock', X, Z, turn, .75 + hash(X, Z) * 1.2);
+          if (this.tier && h < .16) {
+            push('rock', X + .67, Z - .39, turn + 1.7, .21 + hash(Z, X) * .27, -.035);
+            if (this.tier === 2) push('rock', X + .88, Z - .26, turn - .8, .14 + hash(X, Z) * .12, -.025);
+          }
+        }
       }
     }
     yield; // Outer prairie post-and-wire fence lines
