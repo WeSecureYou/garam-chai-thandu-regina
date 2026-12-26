@@ -124,3 +124,11 @@ Usage at start: week 88 (resets 27 Dec 05:00). Stop Claude jobs at 94, keep the 
 - Crowd round 2 (t3/day-crowd2, 21ee7e5) NOT merged: report says 34 people in front at Victoria Park, its own picture shows none; one of two speed runs slower (55 against 60 fps).
 - Baka on /v2 answers locally: the v2 project has no GROQ_API_KEY.
 - A killed job left the test lock for 40 minutes: mac.sh now frees it. Never edit mac.sh while a job waits in it.
+
+### 26 Dec, 00:35
+- Live is aab53cc: the whole of v2 up to the glass phone, with the dock fix (test: studio/phone-touch.mjs, notched phones both ways).
+- On /v2 only, waiting for the owner's yes: heist, race and chase music (src/score.js, soundtrack.js), camera shots (src/cinema.js), and builds spread over frames for car buying, race start and race win.
+- Race start across town: 1.8 to 3.0 s freeze before, 0.1 to 0.2 s now. The old whole-city build in race.js setup is on live too.
+- Longest frames still move between runs: buying a car 18 to 87 ms, race grid 23 to 78 ms on Low. One shader is still built at the grid on High.
+- GPT (Codex) fails with "Bad Request" within a second at times: start it with a fresh context, or use Gemini.
+- Open: braking feel, some phone apps not full width in landscape, street name over the speed on phones, f1 paint picture missing, crowd branch not merged.
