@@ -81,7 +81,7 @@ export class Gauges {
     const gear = !box ? '' : car.speed < -.5 ? 'R' : box.name;
     const dm = car.dm ?? s.tune?.[car.id]?.dm ?? 0, kind = G.cockpit?._int?.real;
     if (swapped || this.kind !== kind || this.dm !== dm || this.lang !== h.lang()) {
-      this.mode = p.car ? driveModeNames(car.id,kind)[dm] : '';
+      this.mode = p.car && driveModeNames(car.id,kind)[dm] || '';
       this.kind = kind; this.dm = dm; this.lang = h.lang();
       this.redraw = true;
     }
