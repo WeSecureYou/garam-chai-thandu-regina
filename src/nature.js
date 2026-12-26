@@ -358,13 +358,20 @@ export async function loadNature() {
   grassMat.userData.tier = { value: 0 };
   grassMat.onBeforeCompile = s => {
     s.uniforms.uGrassTier = grassMat.userData.tier;
-    s.vertexShader = 'uniform float uGrassTier; varying vec3 vTuft;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.uniforms.uGrassTime = SZ.time;
+    s.vertexShader = 'uniform float uGrassTier,uGrassTime; varying vec3 vTuft;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vTuft=vec3(1.);
       #ifdef USE_INSTANCING
       if(uGrassTier>.5){
         vec2 root=instanceMatrix[3].xz;
         float seed=fract(dot(root,vec2(.73,.37))+normal.x*.39);
         transformed.y*=.77+.46*seed;
+        // Project a travelling gust onto each turned tuft. Keep the roots fixed.
+        float phase=uGrassTime*1.3+dot(root,vec2(.31,.15));
+        float gust=.055*sin(phase);
+        if(uGrassTier>1.5) gust+=.021*sin(phase*2.7+seed*3.);
+        vec2 wind=vec2(.94,.34);
+        transformed.xz+=vec2(dot(instanceMatrix[0].xz,wind),dot(instanceMatrix[2].xz,wind))*gust*uv.y;
         vTuft=mix(vec3(.76,.83,.72),vec3(1.19,1.04,.87),seed);
       }
       #endif`);
