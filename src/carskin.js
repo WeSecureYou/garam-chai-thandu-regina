@@ -10,7 +10,7 @@ function shape(K, C, step) {
   const rows = K.cap * 2 + K.mid, A = K.ar, P = [], U = [], I = [], blank = [.5, K.h + (1 - K.h) / 2], list = []; for (let i = 0; i <= rows; i++) if (i % step === 0 || i === rows) list.push(i);
   const cols = A / step + 1; for (const i of list) for (let j = 0; j < cols; j++) { const k = (i * A + (j * step) % A) * 3; P.push(C.p[k] / 1000, C.p[k + 1] / 1000, C.p[k + 2] / 1000); U.push(i / rows, j * step / A * K.h); }
   for (let r = 0; r < list.length - 1; r++) for (let j = 0; j < cols - 1; j++) { const a = r * cols + j, b = a + 1, c = a + cols, d = c + 1; I.push(a, b, c, b, d, c); }
-  const N = step > 1 ? 10 : 18; for (const [x, y, z, r, w] of C.w) { // tyre and the wheel picture on its outer side
+  const N = step > 1 ? 16 : 28; for (const [x, y, z, r, w] of C.w) { // tyre and the wheel picture on its outer side
     const s = Math.sign(x), o = x + s * w / 2, n = x - s * w / 2, b = P.length / 3; for (let i = 0; i < N; i++) { const a = i / N * 6.2832, c = Math.cos(a), e = Math.sin(a); P.push(o, y + e * r, z + c * r, n, y + e * r, z + c * r, o, y + e * r, z + c * r); U.push(...blank, ...blank, K.kw * (c / 2.08 + .5), K.h + (1 - K.h) * (e / 2.08 + .5)); }
     for (let i = 0; i < N; i++) { const a = b + i * 3, c = b + (i + 1) % N * 3; s < 0 ? I.push(a, a + 1, c, c, a + 1, c + 1) : I.push(a, c, a + 1, c, c + 1, a + 1); if (i > 0 && i < N - 1) s < 0 ? I.push(b + 1, c + 1, a + 1) : I.push(b + 1, a + 1, c + 1); if (i > 0 && i < N - 1) s < 0 ? I.push(b + 2, a + 2, c + 2) : I.push(b + 2, c + 2, a + 2); }
   }
