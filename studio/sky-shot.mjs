@@ -1,5 +1,5 @@
 // Sky screenshot harness: run with
-//   TAG=before sh studio/mac.sh node ~/.t3/garam-tools/speed/play.mjs <abs dist> <abs studio/sky-shot.mjs>
+//   TAG=after sh studio/mac.sh node ~/.t3/garam-tools/speed/play.mjs <abs dist> <abs studio/sky-shot.mjs>
 // Env: TAG=before|after  QL=high|low
 export default async ({ page, E, wait, shot }) => {
   const T = process.env.TAG || 'shot';
@@ -31,9 +31,12 @@ export default async ({ page, E, wait, shot }) => {
   const LAKE = { x: -164.45, z: 1168.2, ux: -0.0653, uz: 0.9979 };
   const atL = (d, s, h) => [LAKE.x + LAKE.ux * d + LAKE.uz * s, h, LAKE.z + LAKE.uz * d - LAKE.ux * s];
   const views = {
+    // Default lake view looking across at the Legislature
     lake:   { p: atL(-5, 0, 1.7), t: atL(45, 0, 11.5), fov: 58 },
+    // North-east view so summer noon doesn't stare straight into the sun
+    ne:     { p: atL(-5, 0, 1.7), t: [LAKE.x + 35, 13.5, LAKE.z - 35], fov: 58 },
     street: { p: [0, 1.7, 0],     t: [0, 10.5, 50],    fov: 58 },
-    up40:   { p: atL(-5, 0, 1.7), t: [LAKE.x + LAKE.ux * 40, 35.3, LAKE.z + LAKE.uz * 40], fov: 62 },
+    up40:   { p: atL(-5, 0, 1.7), t: [LAKE.x + 30, 35.3, LAKE.z - 30], fov: 62 },
   };
 
   const setState = async (season, weather, hour, holdMs = 1400) => {
@@ -54,7 +57,7 @@ export default async ({ page, E, wait, shot }) => {
 
   if (QL === 'low') {
     await setState('summer', 'sunny', 13.0, 1400);
-    await setView(views.lake); await shot(out('summer_noon_lake'));
+    await setView(views.ne);   await shot(out('summer_noon_lake'));
     await setView(views.up40); await shot(out('summer_noon_up40'));
 
     await setState('summer', 'sunny', 20.4, 1600);
@@ -64,9 +67,12 @@ export default async ({ page, E, wait, shot }) => {
 
   // High quality: full set
   await setState('summer', 'sunny', 13.0, 1400);
-  await setView(views.lake);   await shot(out('summer_noon_lake'));
+  await setView(views.ne);     await shot(out('summer_noon_lake'));
   await setView(views.street); await shot(out('summer_noon_street'));
   await setView(views.up40);   await shot(out('summer_noon_up40'));
+
+  await setState('summer', 'sunny', 17.0, 1400);
+  await setView(views.ne);     await shot(out('summer_1700_lake'));
 
   await setState('winter', 'clear', 12.5, 1400);
   await setView(views.lake);   await shot(out('winter_noon_lake'));
