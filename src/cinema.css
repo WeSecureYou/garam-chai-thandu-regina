@@ -4,12 +4,19 @@
 .film>i:first-child {top:0}
 .film>i:nth-child(2) {bottom:0}
 .film>div {position:absolute;inset:0;opacity:0}
-.film>section {position:absolute;left:max(7%,env(safe-area-inset-left));right:7%;bottom:28%;text-shadow:0 2px 8px var(--g0),0 1px 24px var(--smoke-2);overflow-wrap:break-word;min-width:0}
+.film>section {position:absolute;left:max(6%,env(safe-area-inset-left));bottom:15%;width:43%;text-shadow:0 2px 5px var(--g0),0 2px 18px var(--smoke-2);overflow-wrap:break-word}
 .film strong,.film span,.film b {display:block;line-height:1.22}
-.film strong {font-size:clamp(34px,min(8vw,11vh),108px)}
-.film b {font-size:clamp(21px,4vmin,44px)}
-.filming #toast {visibility:hidden}
-@media (max-height:500px) {
-  .film>section {left:24%;bottom:31%}
-}
+.film strong {font-size:clamp(26px,min(5.1vw,8.5vh),88px)}
+.film span {font-size:clamp(15px,2.6vmin,28px)}
+.film b {font-size:clamp(18px,3.6vmin,42px)}
+.filming .film {background:radial-gradient(ellipse at 8% 86%,rgba(5,10,17,.57),transparent 48%)}
+.filming #ui>:is(#mini,#bars,#top,#obj,#prompt,#street,#nav,#trip,#radio,#speed,#sub),
+.filming:not(.on-grid) #toast,.rolling #toast,.filming #notes {visibility:hidden}
+.filming #touch {opacity:.18}
+.rolling .film>section {bottom:42%;width:34%}
+.rolling .film strong {font-size:clamp(21px,5vmin,48px)}
 @media (prefers-reduced-motion:reduce) {.film {display:none}}
+@media (max-height:500px) {
+  .rolling #nav {visibility:hidden}
+  .rolling .film>section {left:31%;width:38%;top:6%;bottom:auto;text-align:center}
+}
