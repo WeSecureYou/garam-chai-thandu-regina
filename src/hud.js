@@ -113,7 +113,7 @@ export class Hud {
     const dr = () => {
       const en = this.lang() === 'en', n = o => en ? o.en : o.gu, yn = [['on', n({ gu: 'ચાલુ', en: 'On' })], ['off', n({ gu: 'બંધ', en: 'Off' })]], tab = this.setTab ||= 'pic';
       const T = {
-        pic: [{ gu: 'દેખાવ', en: 'Picture' }, () => seg('q', u.quality, [['low', n(u.qualityLow)], ['med', n(u.qualityMedium)], ['high', n(u.qualityHigh)]], S.q) + seg('hz', { gu: 'સ્મૂધનેસ', en: 'Frame rate' }, [['120', '120'], ['60', '60']], S.hz || '120') + vol('mblur', 'ઝડપનો બ્લર', 'Motion blur', coarse ? .35 : .6) + seg('lang', u.subtitles, [['both', 'ગુજ + En'], ['gu', 'ગુજરાતી'], ['en', 'English']], S.lang)],
+        pic: [{ gu: 'દેખાવ', en: 'Picture' }, () => seg('q', u.quality, [['low', n(u.qualityLow)], ['med', n(u.qualityMedium)], ['high', n(u.qualityHigh)]], S.q) + seg('hz', { gu: 'સ્મૂધનેસ', en: 'Frame rate' }, [['120', '120'], ['60', '60']], S.hz || '120') + vol('mblur', 'ઝડપનો બ્લર', 'Motion blur', coarse ? .35 : .6) + seg('cinema', { gu: 'સિનેમેટિક કેમેરા', en: 'Cinematic camera' }, yn, S.cinema || 'on') + seg('lang', u.subtitles, [['both', 'ગુજ + En'], ['gu', 'ગુજરાતી'], ['en', 'English']], S.lang)],
         snd: [{ gu: 'અવાજ', en: 'Sound' }, () => vol('vol', 'કુલ અવાજ', 'Everything', .75) + vol('fx', 'ગાડીઓ, હોર્ન અને રસ્તો', 'Cars, horns and streets', .8) + vol('radio', 'રેડિયો અને YouTube', 'Radio and YouTube', .8) + vol('music', 'પાછળનું સંગીત', 'Background score', .7) + vol('vox', 'પાત્રોના અવાજ', 'Character voices', 1)],
         car: [{ gu: 'ગાડી', en: 'In the car' }, () => vol('seat', 'સીટની ઊંચાઈ', 'Seat height', .5) + seg('glance', { gu: 'વળાંકમાં નજર', en: 'Look into turns' }, yn, S.glance || 'on') + seg('surr', { gu: '3D સરાઉન્ડ', en: '3D surround' }, yn, S.surr || 'on') + vol('bass', 'બાસ', 'Bass', .6)],
         vox: [{ gu: 'બોલી', en: 'Voices' }, () => vol('vspd', 'બોલવાની ઝડપ', 'Speaking speed', .8, .6, 1.3) + vol('vpit', 'અવાજ ઊંચો કે જાડો', 'Voice pitch', 1, .8, 1.25) + seg('vtone', { gu: 'અવાજનો રંગ', en: 'Voice tone' }, TONES.map(([k, gu, e]) => [k, n({ gu, en: e })]), S.vtone || 'natural')],
@@ -124,7 +124,7 @@ export class Hud {
       s.onchange = e => { if (/^v(spd|pit|ox)$/.test(e.target.dataset.v)) G.sample(); };
       s.onclick = e => {
         const t = e.target.closest('[data-t]'); if (t) { this.setTab = t.dataset.t; return dr(); } const b = e.target.closest('.seg button'); if (!b) return; const k = b.dataset.k, v = b.dataset.v;
-        if (k === 'q' && S.q !== v) { S.q = v; S.auto = false; G.setQuality(v); } if (k === 'lang') { S.lang = v; this.cache = {}; this.money(); } if (k === 'vtone') { S.vtone = v; G.sample(); } if (k === 'surr' || k === 'glance' || k === 'hz') S[k] = v; if (k === 'time') G.setTime(TIMES[v].hour);
+        if (k === 'q' && S.q !== v) { S.q = v; S.auto = false; G.setQuality(v); } if (k === 'lang') { S.lang = v; this.cache = {}; this.money(); } if (k === 'vtone') { S.vtone = v; G.sample(); } if (k === 'surr' || k === 'glance' || k === 'hz' || k === 'cinema') S[k] = v; if (k === 'time') G.setTime(TIMES[v].hour);
         if (k === 'wx') { G.sky.set(v, true); G.multi.wish({ w: v }); } if (k === 'season') { S.season = v; G.multi.wish({ s: v }); G.seasons(); } G.persist(); dr();
       };
       this.back(s, back);

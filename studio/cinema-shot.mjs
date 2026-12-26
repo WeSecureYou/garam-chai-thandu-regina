@@ -39,4 +39,95 @@ try {
     }
     writeFileSync(out+'/levels.json',JSON.stringify(levels,null,2)); await page.close();
   }
+  if (!process.argv.includes("--audio")) { await capture("high",1280,720); await capture("low",844,390); }
 } finally { await browser?.close(); await server.close(); }
+
+async function capture(q,width,height) {
+  const page=await browser.newPage({viewport:{width,height},isMobile:q==='low',hasTouch:q==='low'});
+  const errors=[], report={};
+  page.on('pageerror',e=>{ errors.push(e.stack); console.error(e.message); });
+  page.on('console',m=>{ if (/^audio |Score instruments/.test(m.text())) errors.push(m.text()); });
+  await page.addInitScript(()=>{
+    let seed=711; Math.random=()=> (seed=seed*16807%2147483647)/2147483647;
+    Object.defineProperty(window,'speechSynthesis',{value:undefined});
+  });
+  const save=()=>writeFileSync(out+'/'+q+'.json',JSON.stringify({report,errors},null,2));
+  try {
+    await page.goto(server.resolvedUrls.local[0]+'?q='+q);
+    await page.waitForSelector('.sheet.main',{timeout:180000});
+    await page.click('.menu .go');
+    await page.click('[data-a="play"]',{timeout:4000}).catch(()=>{});
+    await page.waitForFunction(()=>G.playing && !G.demo && !G.paused,null,{timeout:60000});
+    await page.waitForTimeout(2500);
+    await page.evaluate(()=>{
+      G.set.lang='both'; G.set.auto=false; G.dial.god=true; G.dial.stop=true;
+      G.sky.time=14; G.sky.set('clear',true); G.save.cash=500000;
+      G.hud.toast.hidden=true;
+      window.stats={};
+      const D=G.director, frame=G.frame;
+      let dt=0,last=0;
+      for(const key of ['play','apply','step','restore']) {
+        const fn=D[key];
+        D[key]=function(...args) {
+          const t=performance.now(),v=fn.apply(this,args);
+          dt+=performance.now()-t; return v;
+        };
+      }
+      G.frame=function(...args) {
+        const t=performance.now(),before=D.shot;
+        frame.apply(this,args);
+        const s=D.shot||before;
+        if (s) {
+          const m=stats[s.id] ||= {frame:0,raf:0,director:0,frames:0};
+          m.frame=Math.max(m.frame,performance.now()-t);
+          m.director=Math.max(m.director,dt);
+          if(last) m.raf=Math.max(m.raf,t-last);
+          m.frames++;
+        }
+        last=t; dt=0;
+      };
+    });
+    const snap=async(id,trigger)=>{
+      if(trigger) await page.evaluate(trigger);
+      await page.waitForFunction(id=>G.director.shot?.id===id,id,{timeout:8500});
+      for (const n of [1,2]) {
+        await page.waitForTimeout(220);
+        await page.screenshot({path:out+'/'+q+'-'+id+n+'.jpg',type:'jpeg',quality:84});
+      }
+      await page.waitForFunction(id=>G.director.shot?.id!==id,id,{timeout:5500});
+      report[id]=await page.evaluate(id=>stats[id],id);
+      save(); console.log(q,id,report[id]);
+    };
+    await snap('start',()=>G.missions.start({id:'cinema',gu:'શહેરની સફર',en:'City run',intro:[],outro:[],giver:'jigo',placeAt:'station',reward:500,steps:[{type:'goto',place:'warehouse'}]}));
+    await snap('passed',()=>G.missions.pass());
+    await snap('wanted',()=>G.police.set(1));
+    await page.evaluate(()=>{G.police.clear(); const p=G.shops.find('Khajano Vault Co.'); G.player.x=p.x; G.player.z=p.z; G.city.update(p.x,p.z,4);});
+    await page.waitForTimeout(1600);
+    await snap('arrival',()=>G.crimes.joinPlan('loud'));
+    await page.evaluate(()=>G.enterNow('vault',G.shops.find('Khajano Vault Co.')));
+    await page.waitForTimeout(800);
+    await snap('alarm',()=>G.police.set(3));
+    await snap('vault',()=>{G.crimes.free=G.time+1; void G.crimes.vault(G.inside);});
+    await snap('getaway',()=>{G.inside.lift(0); G.leaveNow(); G.getIn(G.deliverCar('m5'));});
+    await snap('escaped',()=>G.police.clear());
+    await snap('jump',()=>{
+      const c=G.player.car;
+      G.dial.jump=6; c.vx=20*Math.sin(c.yaw); c.vz=20*Math.cos(c.yaw);
+      G.director.bank(c,'road',.01); G.director.bank(c,'snow',.01);
+    });
+    await snap('keys',()=>{ G.exit(true); G.dial.jump=1; G.showroom.completePurchase('m5','#e0e0e0',{net:50000}); });
+    await snap('grid',()=>G.race.start('loop'));
+    await snap('go');
+    await snap('finish',()=>{const r=G.race.on;r.me.i=r.L.o.length-3; r.me.d=r.L.len-5;});
+    await snap('win',()=>{const r=G.race.on; G.race.finish(r.me); G.race.won();});
+    await page.evaluate(()=>G.race.start('loop'));
+    await page.waitForFunction(()=>G.race.on?.me && !G.race.on.hold);
+    await snap('lose',()=>{const r=G.race.on;G.race.finish(r.all.find(o=>o!==r.me));r.t+=.5;G.race.finish(r.me);G.race.won();});
+    await snap('wasted',()=>{void G.whiteout({gu:'ખેલ ખતમ',en:'Wasted'},{gu:'',en:''},'station',0);});
+    await page.waitForTimeout(950);
+    await snap('busted',()=>G.busted(true));
+  } catch(e) {
+    console.error(await page.evaluate(()=>({shot:window.G?.director?.shot?.id,state:window.G?.audio?.musicStateName,body:document.body.innerText.slice(0,260)})).catch(()=>null));
+    throw e;
+  } finally { save(); await page.close(); }
+}

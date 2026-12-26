@@ -1,0 +1,15 @@
+/* Hallmark · game component · existing studio tokens and live city */
+.film {position:fixed;inset:0;pointer-events:none;z-index:4;color:var(--t0);font-family:var(--f)}
+.film>i {position:absolute;left:0;right:0;height:6.5%;background:var(--g0)}
+.film>i:first-child {top:0}
+.film>i:nth-child(2) {bottom:0}
+.film>div {position:absolute;inset:0;opacity:0}
+.film>section {position:absolute;left:max(7%,env(safe-area-inset-left));right:7%;bottom:28%;text-shadow:0 2px 8px var(--g0),0 1px 24px var(--smoke-2);overflow-wrap:break-word;min-width:0}
+.film strong,.film span,.film b {display:block;line-height:1.22}
+.film strong {font-size:clamp(34px,min(8vw,11vh),108px)}
+.film b {font-size:clamp(21px,4vmin,44px)}
+.filming #toast {visibility:hidden}
+@media (max-height:500px) {
+  .film>section {left:24%;bottom:31%}
+}
+@media (prefers-reduced-motion:reduce) {.film {display:none}}

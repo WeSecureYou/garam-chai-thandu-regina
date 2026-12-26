@@ -1,0 +1,152 @@
+import { CatmullRomCurve3, Vector3, Quaternion, MathUtils } from 'three';
+import { OX, OZ } from './inside.js';
+import './cinema.css';
+
+// Camera rails in subject space, metres right, up and forward. Built at boot.
+const rail = (...points) => new CatmullRomCurve3(points.map(p => new Vector3(...p)));
+const orbit = rail([-4,1.9,5],[1,.95,6],[5,.7,3],[6,1,-1],[4,1.6,-5]);
+const track = rail([4,.5,3],[4,.7,-1],[3,1.2,-5],[1,2,-6]);
+const shots = {
+  arrival:[2.65,'ખજાનો વૉલ્ટ','Khajano Vault',rail([-6,.75,-4],[-3,.6,-7],[2,1,-7],[5,1.7,-4])],
+  vault:[1.8,'તિજોરી ખૂલી','Vault open',rail([-4,1.55,1.6],[-3,1.4,.65],[-2.3,1.3,.1])],
+  alarm:[1.25,'એલાર્મ વાગ્યું','Alarm tripped'],
+  getaway:[1.85,'ભાગો!','Getaway',track],
+  escaped:[3.2,'ખજાનો આપણો!','The haul is ours!',orbit,.47],
+  grid:[1.25,'રેસ માટે તૈયાર','On the grid',rail([2,6,-15],[0,5,-8],[-2,3,-4],[-3,1.2,4])],
+  go:[1.2], finish:[1.5,null,null,null,.62],
+  win:[2.8,'પહેલો નંબર!','Victory',orbit,.58],
+  lose:[2.6,'અંતિમ ક્રમ','Finished',orbit,.65],
+  wanted:[1.3,'પોલીસ પાછળ છે','Wanted'],
+  busted:[1.85,'પકડાઈ ગયો','Busted',rail([3,1,3],[2,2,3],[.4,5,2]),.54],
+  wasted:[1.85,'ખેલ ખતમ','Wasted',rail([-2,1,2],[-1,3,2],[1,6,1]),.45],
+  jump:[1.65,null,null,rail([2,1,-6],[4,.6,-4],[4,1,-4],[2,1.7,-6]),.56],
+  keys:[3.5,'નવી ગાડી','Keys in hand',orbit],
+  start:[2.4,'મિશન શરૂ','Mission started'], passed:[2.6,'મિશન પૂરું','Mission passed']
+};
+const smooth = MathUtils.smoothstep;
+const heading = new Vector3(0,1,0);
+export class Director {
+  constructor(G) {
+    this.G = G;
+    this.motion = matchMedia('(prefers-reduced-motion: reduce)');
+    this.pos = new Vector3(); this.rot = new Quaternion();
+    this.offset = new Vector3(); this.target = new Vector3();
+    const el = this.el = document.createElement('div');
+    el.className = 'film'; el.hidden = true; el.setAttribute('aria-hidden','true');
+    el.innerHTML = '<i></i><i></i><div></div><section><strong class="u-xl"></strong><span class="u-md"></span><b class="u-lg u-num"></b></section>';
+    document.body.append(el);
+    [this.top,this.bottom,this.pulse,this.card] = el.children;
+    [this.title,this.sub,this.amount] = this.card.children;
+    const skip = () => this.stop();
+    addEventListener('keydown',skip,true);
+    addEventListener('pointerdown',skip,true);
+    this.motion.addEventListener('change',skip);
+  }
+  stop() {
+    if (!this.shot) return;
+    this.shot = null; this.el.hidden = true;
+    document.body.classList.remove('filming');
+  }
+  play(id, detail) {
+    const G = this.G, shot = shots[id];
+    if (!shot || this.motion.matches || G.set.cinema === 'off' || G.demo || G.dying && !['busted','wasted'].includes(id)) return;
+    const [duration,gu,en] = shot, lang = G.hud.lang();
+    this.shot = {id, detail, duration, start:performance.now(), room:G.inside};
+    this.title.textContent = (lang==='en' ? en : gu) || '';
+    this.sub.textContent = lang==='both' && en ? en : '';
+    this.amount.textContent = id==='lose' ? '#'+detail : id==='start' || id==='passed' ? detail?.[lang==='en'?'en':'gu'] || '' : '';
+    this.el.hidden = false;
+    document.body.classList.toggle('filming',!!gu && id!=='grid');
+    this.pulse.style.background = id==='alarm' ? 'var(--bad)' : 'var(--t0)';
+    if (id==='vault' && G.inside?.kind==='vault') {
+      for (let i=0;i<18;i++) G.fx.emit(OX+5.94,1.35+Math.sin(i)*.95,OZ-1.8+Math.cos(i)*.95,-.5-i%4*.3,.4,(i%5-2)*.32,.18,.9,.36,2,.65);
+    }
+    this.paint(0);
+  }
+  paint(t) {
+    const {duration,id,detail} = this.shot;
+    const a = smooth(Math.min(t,duration-t),0,.18);
+    this.top.style.transform = 'translateY('+((a-1)*100)+'%)';
+    this.bottom.style.transform = 'translateY('+((1-a)*100)+'%)';
+    this.card.style.opacity = a;
+    this.card.style.transform = 'translateY('+((1-a)*16)+'px)';
+    this.pulse.style.opacity = id==='alarm' ? .32*Math.exp(-3*t)*(1+Math.sin(17*t)) : id==='vault' ? .63*Math.exp(-6*t) : 0;
+    if (id==='escaped') {
+      const value = Math.round(detail*smooth(t,0,1.85));
+      if (value!==this.value) this.amount.textContent = '+$'+value.toLocaleString('en-CA');
+      this.value = value;
+    } else this.value = null;
+  }
+  // The road model is planar. In jump-height cheat mode, animate the body
+  // over snowbanks locally without changing collision, traction or network poses.
+  bank(car, surface, dt) {
+    const G = this.G;
+    if (surface==='snow' && this.road===car && car.speed>19 && G.dial.jump>1 &&
+        !this.hop && !G.fp && !G.race.on && !G.missions.cur && !G.life.s.heist) {
+      this.hop = { car, t:0, v:Math.min(7,3*Math.sqrt(G.dial.jump)) };
+    }
+    this.road = surface==='road' ? car : null;
+    if (!this.hop) return;
+    const h = this.hop;
+    h.t += dt;
+    car.hopHeight = Math.max(0,h.t*(h.v-4.905*h.t));
+    if (!car.hopHeight) this.hop = null;
+  }
+  // Run before simulation. Real time drives the shot and only shrinks the existing bounded dt.
+  step(dt) {
+    const G = this.G, car = G.player.car;
+    if (this.hop && this.hop.car!==car) { this.hop.car.hopHeight=0; this.hop=null; }
+    const air = car && car.y+(car.hopHeight||0)>1;
+    if (air && !this.air && !G.paused) this.play('jump');
+    this.air = air;
+    if (!this.shot) return dt;
+    const {id,start,duration,room} = this.shot, t = (performance.now()-start)/1000;
+    if (t>=duration || G.set.cinema==='off' || G.demo || room!==G.inside || G.paused && !G.crimes.busy) {
+      this.stop(); return dt;
+    }
+    this.paint(t);
+    const blend = smooth(Math.min(t,duration-t),0,.23);
+    return G.multi.on || G.race.on?.mates ? dt : dt*(1- blend*(1-(shots[id][4] || 1)));
+  }
+  // Modify the live camera for this render only. No feedback into follow springs or controls.
+  apply() {
+    if (!this.shot) return;
+    const G = this.G, C = G.cam, {id,duration,detail} = this.shot;
+    const car = G.player.car || G.player.ride;
+    if (G.fp || G.plane.on || G.rail?.riding || car && Math.abs(car.speed)>12 && id!=='jump') return;
+    const t = (performance.now()-this.shot.start)/1000, u = smooth(t,0,duration);
+    const a = smooth(Math.min(t,duration-t),0,.21);
+    this.pos.copy(C.position); this.rot.copy(C.quaternion); this.fov = C.fov;
+    let zoom = -6, shake = .0016;
+    const path = shots[id][3];
+    if (path && !(G.inside && id!=='vault')) {
+      const p = id==='keys' ? detail : car || G.player;
+      const height = (p.y||0)+(p.hopHeight||0);
+      const q = this.target.set(p.x,height+(p.spec ? .82 : 1.14),p.z);
+      let yaw = p.yaw;
+      if (id==='vault') { q.set(OX+6.12,1.35,OZ-1.8); yaw=0; }
+      if (id==='arrival' && detail) {
+        yaw = Math.atan2(detail.x-p.x,detail.z-p.z);
+        q.x += (detail.x-p.x)*.14; q.z += (detail.z-p.z)*.14;
+      }
+      const off = path.getPoint(u,this.offset).applyAxisAngle(heading,yaw);
+      const r = Math.hypot(off.x,off.z);
+      if (!G.inside && r>.1) {
+        const d = G.walls.ray(q.x,q.z,off.x/r,off.z/r,r+.4);
+        if (d<r+.35) { const k = Math.max(.12,(d-.35)/r); off.x*=k; off.z*=k; off.y+=2*(1-k); }
+      }
+      off.x+=q.x; off.z+=q.z; off.y+=height;
+      C.position.lerp(off,a); C.lookAt(q); C.quaternion.slerp(this.rot,1-a);
+      zoom = id==='grid' ? 8 : -9*u;
+    } else if (id==='wanted') C.rotateY(.55*Math.sin(t*6)*Math.exp(-2*t)*a);
+    else if (id==='alarm' || id==='go') { zoom = (id==='alarm' ? -25 : 18)*Math.exp(-2*t); shake=.018*Math.exp(-2*t); }
+    C.rotateZ(shake*Math.sin(35*t)*a);
+    C.fov = MathUtils.clamp(C.fov+zoom*a,32,95); C.updateProjectionMatrix(); C.updateMatrixWorld();
+  }
+  restore() {
+    if (this.fov===undefined) return;
+    const C = this.G.cam;
+    C.position.copy(this.pos); C.quaternion.copy(this.rot); C.fov=this.fov;
+    C.updateProjectionMatrix(); C.updateMatrixWorld(); this.fov=undefined;
+  }
+}
