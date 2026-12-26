@@ -255,7 +255,8 @@ export function createAtmosphere(sun, moon, horizon, lean = false) {
       // Overcast / storm -> full continuous deck.
       float cov = clamp(cloudCoverage, 0.0, 1.0);
       float thr = mix(0.56, 0.24, cov);
-      thr = mix(thr, 0.16, uOvercast * 0.85 + uStorm * 0.35);
+      float full = clamp(max(uOvercast, uStorm) * 1.15, 0.0, 1.0);
+      thr = mix(thr, -0.30, full); // a closed deck: no holes
       thr = mix(thr, 0.78, uCrisp * (1.0 - uOvercast));
 
       // Stable screen-space dither (softened to avoid edge stipple) offsets ray start.
@@ -290,6 +291,8 @@ export function createAtmosphere(sun, moon, horizon, lean = false) {
         float dStep = smoothstep(0.0, 0.12, shape - thr - profile - 0.30 * (det - 0.46));
 
         if (dStep > 0.004) {
+          // a closed deck has long soft rolls of light and dark instead of edges
+          float roll = mix(1.0, 0.66 + 0.40 * smoothstep(0.25, 0.75, texture2D(uCloudNoise, p * vec2(0.71, 1.13) + drift * 1.2).r) + 0.34 * smoothstep(0.3, 0.7, det) * 0.6, full);
           // 1-2 light samples toward the sun per step.
           float s1 = texture2D(uCloudNoise, (p + sunDir2 * 0.11) * 0.44 + drift).r;
           #ifndef LEAN_SKY
@@ -343,7 +346,7 @@ export function createAtmosphere(sun, moon, horizon, lean = false) {
 
           float aStep = dStep * mix(0.44, 0.58, uOvercast + uStorm) * (float(10) * INV_STEPS);
           aStep = clamp(aStep, 0.0, 0.92);
-          colAccum += trans * aStep * stepCol;
+          stepCol *= roll; colAccum += trans * aStep * stepCol;
           trans *= (1.0 - aStep);
         }
       }
