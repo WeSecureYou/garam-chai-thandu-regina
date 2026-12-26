@@ -279,7 +279,10 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
   S.setGlassMat = m => { S.glassMat = m || null; const use = m || glass; for (const q of made) if (q.m.userData.k === 'glass') q.m.material = use; };
   S.setHeadCol = hex => { S.headCol = hex || null; const c = hex || '#fff3da'; mats.head.emissive.set(c); if (lamps?.det?.uniforms?.uHeadC) lamps.det.uniforms.uHeadC.value.set(c); if (lamps?.glare?.uniforms?.uHeadC) lamps.glare.uniforms.uHeadC.value.set(hex || (name === 'f90' ? '#ffea9e' : '#fff0d1')); };
   S.show = async level => {
-    want = level; const lv = level > 1 ? Math.min(level, 3) : LEAN ? 1 : level; if (lv === S.level) return; S.level = lv;
+    // A sealed skin would fill in the F1's exposed suspension and wheels.
+    // Its compact model already has the right silhouette at distance.
+    want = level;
+    const lv = name === 'f1' && level > 1 ? 1 : level > 1 ? Math.min(level, 3) : LEAN ? 1 : level; if (lv === S.level) return; S.level = lv;
     if (lv > 1) { let g, c; try { [g, c] = await Promise.all([skinShape(name, lv - 1), skinCoat(name, S.paintMat?.color?.getHex?.() ?? carCol)]); } catch { /* no net */ } if (gone || S.level !== lv || !g) return; clear(); const m = new THREE.Mesh(g, c); m.userData.real = 1; root.add(m); S.on = true; S.onDress?.(S); onReady(); return; }
     const e = take(name, lv === 1); if (!e.t) await e.p; if (gone || S.level !== lv) return; if (!e.t) { S.level = -1; return; } dress(e.t, e);
   };
