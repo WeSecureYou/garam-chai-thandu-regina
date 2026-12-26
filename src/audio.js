@@ -1,3 +1,4 @@
+import { movements, channel, loadInstruments, sting } from './score.js';
 import { LEAN } from './lean.js';
 import { Exhaust, SOUNDS } from './exhaust.js';
 import { SZ } from './season.js';
@@ -1165,6 +1166,7 @@ function scheduleWin(kit, dest, t, step, emit) {
 }
 
 const SCORE_SPECS = {
+  ...movements,
   calm: { stepDur: CALM_STEP, level: 0.62, schedule: scheduleCalm },
   chase: { stepDur: CHASE_STEP, level: 0.64, schedule: scheduleChase },
   win: { stepDur: WIN_STEP, level: 0.68, schedule: scheduleWin },
@@ -1208,7 +1210,7 @@ export class GameAudio {
     this.radio = {
       next() { return self._radioNext(); },
       off() { self._radioOff(); },
-      play(i) { self._radioIndex = self._wantRadio = i; if (self.ready) { self._pauseScore(); self._radioPlay(i); } },
+      play(i) { self._radioIndex = self._wantRadio = i; if (self.ready) { self._radioPlay(i); self._syncMix(); } },
       get index() { return self._radioLoop || self._wantRadio >= 0 ? self._radioIndex : -1; },
       get name() { return self._radioIndex >= 0 ? STATIONS[self._radioIndex].name : ''; },
       get nameGu() { return self._radioIndex >= 0 ? STATIONS[self._radioIndex].nameGu : ''; },
@@ -1250,7 +1252,8 @@ export class GameAudio {
           const warm = () => loadSteps(ctx); if (globalThis.requestIdleCallback) globalThis.requestIdleCallback(warm, { timeout: 2500 }); else setTimeout(warm, 900);
           this._radioBus = gn(ctx, 0); this._radioTone = bq(ctx, 'lowpass', 16000, 0.7);
           this._radioVol = gn(ctx, this.radioLevel ?? 0.8); this._scoreVol = gn(ctx, this.scoreLevel ?? 0.7); this._radioBus.connect(this._radioTone); this._radioTone.connect(this._radioVol); this.sur = new Surround(ctx, this.master.bed, matchMedia('(pointer: coarse)').matches); this._radioVol.connect(this.sur.dryG); this.sur.bass(this.bassLevel ?? .6); this._radioVol.connect(this.sur.music); this.master.fx.disconnect(); this.master.fx.connect(this.sur.dryF); this.master.fx.connect(this.sur.fx);
-          this.master.fx.gain.value = this.fxLevel ?? 1; this._scoreBus = gn(ctx, 0); this._scoreBus.connect(this._scoreVol); this._scoreVol.connect(this.master.bed);
+          this.master.fx.gain.value = this.fxLevel ?? 1; this._stingBus = channel(ctx, this._scoreVol);
+          loadInstruments(this._kit).catch(e => console.warn('Score instruments', e)); this._scoreVol.connect(this.master.bed);
           this._unlocked = true;
         } catch (err) {
           try { ctx.close(); } catch (_) {}
@@ -1259,7 +1262,7 @@ export class GameAudio {
         }
         for (const h of this._engines) { if (h instanceof Exhaust) { h.start(); continue; } this._startEngine(h); this._applyEngine(h); }
         if (this._wantRadio >= 0) this._radioPlay(this._wantRadio);
-        else if (this._wantScore && this._musicState) this._startScore();
+        this._syncMix();
       }
       const ctx = this.ctx;
       if (this._rest?.size) { try { await ctx.suspend(); } catch (_) {} }
@@ -1293,7 +1296,7 @@ export class GameAudio {
   // While music plays, from the radio or YouTube, the cars and the street step well back.
   mix() { if (this.ready && this.sur) this.sur.fxVol.gain.setTargetAtTime((this.fxLevel ?? 1) * (this._ducked || this._radioLoop ? .4 : 1), this.ctx.currentTime, .25); if (this.ready) this.master.fx.gain.setTargetAtTime((this.fxLevel ?? 1) * (this._ducked || this._radioLoop ? .4 : 1), this.ctx.currentTime, .25); }
   // Squared, so half way down the slider sounds like half as loud and the bottom is silence.
-  setLevels(radio, score, fx = this.fxLevel ?? 1) { this.radioLevel = radio; this.scoreLevel = score; this.fxLevel = fx; if (!this.ready) return; const t = this.ctx.currentTime; this.mix(); this._radioVol.gain.setTargetAtTime(radio, t, 0.03); this._scoreVol.gain.setTargetAtTime(this._ducked ? 0 : score, t, 0.03); }
+  setLevels(radio, score, fx = this.fxLevel ?? 1) { this.radioLevel = radio; this.scoreLevel = score; this.fxLevel = fx; if (!this.ready) return; const t = this.ctx.currentTime; this.mix(); this._radioVol.gain.setTargetAtTime(this.priority ? 0 : radio, t, .09); this._scoreVol.gain.setTargetAtTime(this._ducked && !this.priority ? 0 : score, t, 0.03); }
   // ----- speech: recorded clips on their own bus
   static key(text) { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); }
   async loadVoices(url = '/voice/') { this._vurl = url; try { const r = await fetch(url + 'index.json?4'); if (r.ok) this._clips = await r.json(); } catch { /* subtitles still work */ } }
@@ -1840,6 +1843,10 @@ export class GameAudio {
       const horizon = now + 0.3;
       let guard = 0;
       while (loop.nextTime < horizon && guard++ < 64) {
+        if (loop.kind === 'score' && loop.step % (loop.spec.bars || 8) === 0 && loop.spec !== SCORE_SPECS[this._musicState]) {
+          this._startScore(loop.nextTime, Math.floor(loop.step / (loop.spec.bars || 8)));
+          return;
+        }
         const t = loop.nextTime + (loop.spec.swing && loop.step % 2 === 1 ? loop.spec.swing : 0);
         try {
           loop.spec.schedule(this._kit, loop.bus, t, loop.step, (w) => { if (w) loop.bag.push(w); });
@@ -1864,8 +1871,7 @@ export class GameAudio {
     this._radioIndex = next;
     this._wantRadio = next;
     if (this.ready) {
-      this._pauseScore();
-      this._radioPlay(next);
+      this._radioPlay(next); this._syncMix();
     }
     return this.radio.name;
   }
@@ -1887,7 +1893,7 @@ export class GameAudio {
       } catch (_) {}
       setTimeout(() => { for (const w of bag) disposeVoice(w); bag.length = 0; }, 160);
     }
-    if (this._wantScore && this._musicState) this._startScore();
+    if (this._wantScore) this._syncMix();
   }
 
   _radioPlay(index) {
@@ -1928,49 +1934,46 @@ export class GameAudio {
 
   /* -------------------------------------------------------------- adaptive score */
 
-  musicState(state) {
-    if (state !== 'calm' && state !== 'chase' && state !== 'win') return;
+  cue(id) { if (this.ready) sting(this._kit, this._stingBus, id); }
+
+  musicState(state, priority = false) {
+    if (!Object.hasOwn(SCORE_SPECS, state)) return;
     this._musicState = state;
+    this.priority = priority;
     this._wantScore = true;
-    if (this.ready && this._radioIndex < 0 && !this._radioLoop) this._startScore();
+    if (this.ready) this._syncMix();
   }
 
-  _startScore() {
-    if (!this.ready || !this._musicState) return;
-    const spec = SCORE_SPECS[this._musicState];
-    if (!spec) return;
-    if (this._scoreLoop && this._scoreLoop.spec === spec) return;
-    const ctx = this.ctx, prev = this._scoreLoop;
-    if (prev) {
-      if (prev.timer) clearInterval(prev.timer);
-      prev.timer = null;
-      this._scoreLoop = null;
-      const bag = prev.bag;
-      setTimeout(() => { for (const w of bag) disposeVoice(w); bag.length = 0; }, 160);
-    }
-    const tnow = ctx.currentTime;
-    const loop = { kind: 'score', spec, bus: this._scoreBus, bag: [], step: 0, nextTime: tnow + 0.13, timer: null };
+  _syncMix() {
+    this.setLevels(this.radioLevel ?? .8, this.scoreLevel ?? .7);
+    if (this._radioIndex >= 0 && !this.priority) this._pauseScore();
+    else if (this._wantScore && !this._scoreLoop) this._startScore();
+  }
+
+  _startScore(at = this.ctx.currentTime + .1, bar = 0) {
+    const ctx = this.ctx, spec = SCORE_SPECS[this._musicState];
+    this._pauseScore(at);
+    const fade = gn(ctx, 0);
+    fade.connect(this._scoreVol);
+    fade.gain.setValueAtTime(0, at);
+    fade.gain.linearRampToValueAtTime(spec.level, at + .23);
+    const loop = { kind:'score', spec, fade, bus:channel(ctx, fade), bag:[],
+      step:bar*(spec.bars || 8), nextTime:at, timer:null };
     this._scoreLoop = loop;
-    try {
-      this._scoreBus.gain.cancelScheduledValues(tnow);
-      this._scoreBus.gain.setValueAtTime(0.0001, tnow);
-      this._scoreBus.gain.exponentialRampToValueAtTime(spec.level, tnow + 0.14);
-    } catch (_) {}
     this._startLoop(loop);
   }
 
-  _pauseScore() {
+  _pauseScore(at = this.ctx.currentTime) {
     const prev = this._scoreLoop;
     if (!prev) return;
-    if (prev.timer) clearInterval(prev.timer);
-    prev.timer = null;
+    clearInterval(prev.timer);
     this._scoreLoop = null;
-    const bag = prev.bag, now = this.ctx.currentTime;
-    try {
-      this._scoreBus.gain.cancelScheduledValues(now);
-      this._scoreBus.gain.setTargetAtTime(0.0001, now, 0.04);
-    } catch (_) {}
-    setTimeout(() => { for (const w of bag) disposeVoice(w); bag.length = 0; }, 190);
+    prev.fade.gain.cancelAndHoldAtTime?.(at);
+    prev.fade.gain.setTargetAtTime(0, at, .105);
+    setTimeout(() => {
+      prev.fade.disconnect();
+      for (const w of prev.bag) disposeVoice(w);
+    }, 1050);
   }
 
   /* -------------------------------------------------------------------- speech */
@@ -2137,8 +2140,9 @@ export async function renderOffline(kind, id, opts = {}) {
       }
     } else if (kind === 'score') {
       const st = SCORE_SPECS[id] || SCORE_SPECS.calm;
-      const bus = gn(ctx, st.level);
-      bus.connect(master.input);
+      if (movements[id]) await loadInstruments(kit);
+      const gain = gn(ctx, st.level), bus = channel(ctx, gain);
+      gain.connect(master.input);
       let t = t0, step = 0;
       while (t < stopAt) {
         try { st.schedule(kit, bus, t, step, () => {}); } catch (_) {}
