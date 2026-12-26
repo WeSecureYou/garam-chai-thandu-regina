@@ -355,7 +355,23 @@ export async function loadNature() {
   };
   const grassM = [tuft(false), tuft(true)];
   const grassMat = new THREE.MeshStandardMaterial({ map: grassM[0], alphaTest: .36, side: THREE.DoubleSide, roughness: .95, metalness: 0 });
-  grassMat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vec3(0.,1.,0.)); vec3 nonPerturbedNormal=normal;'); };
+  grassMat.userData.tier = { value: 0 };
+  grassMat.onBeforeCompile = s => {
+    s.uniforms.uGrassTier = grassMat.userData.tier;
+    s.vertexShader = 'uniform float uGrassTier; varying vec3 vTuft;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vTuft=vec3(1.);
+      #ifdef USE_INSTANCING
+      if(uGrassTier>.5){
+        vec2 root=instanceMatrix[3].xz;
+        float seed=fract(dot(root,vec2(.73,.37))+normal.x*.39);
+        transformed.y*=.77+.46*seed;
+        vTuft=mix(vec3(.76,.83,.72),vec3(1.19,1.04,.87),seed);
+      }
+      #endif`);
+    s.fragmentShader = 'varying vec3 vTuft;\n' + s.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb*=vTuft;')
+      .replace('#include <normal_fragment_begin>', 'vec3 normal=viewMatrix[1].xyz; vec3 nonPerturbedNormal=normal;');
+  };
   grassMat.customProgramCacheKey = () => 'pgrass';
 
   // Dormant winter shrub card
