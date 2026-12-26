@@ -970,6 +970,10 @@ export class Clutter {
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setAttribute('aWing', new THREE.Float32BufferAttribute(wing, 1));
     g.computeVertexNormals();
+    // round bodies: corners that meet share one normal, except over sharp edges such as wing rims and beaks
+    const N = g.attributes.normal, near = new Map(), src = N.array.slice();
+    for (let i = 0; i < N.count; i++) { const k = `${Math.round(pos[i * 3] * 2e3)},${Math.round(pos[i * 3 + 1] * 2e3)},${Math.round(pos[i * 3 + 2] * 2e3)}`; (near.get(k) || near.set(k, []).get(k)).push(i); }
+    for (const l of near.values()) for (const i of l) { let x = 0, y = 0, z = 0; for (const j of l) { const d = src[i * 3] * src[j * 3] + src[i * 3 + 1] * src[j * 3 + 1] + src[i * 3 + 2] * src[j * 3 + 2]; if (d > .15) { x += src[j * 3]; y += src[j * 3 + 1]; z += src[j * 3 + 2]; } } const m = Math.hypot(x, y, z) || 1; N.setXYZ(i, x / m, y / m, z / m); }
     return g;
   }
 
@@ -1006,13 +1010,13 @@ export class Clutter {
 
     const standMat = mkMat(false);
     const flyMat = mkMat(true);
-    const cap = this.tier === 2 ? 20 : this.tier === 1 ? 14 : 10;
+    const cap = this.tier === 2 ? 24 : this.tier === 1 ? 15 : 12; // every group can be crows: a count above the buffer draws nothing at all
     this.gbMeshes = {};
     this.gbCounts = { crow: 0, gull: 0, duck: 0 };
     for (const kind of ['crow', 'gull', 'duck']) {
       const sMesh = new THREE.InstancedMesh(this._makeBirdGeo(kind, false), standMat, cap);
       const fMesh = new THREE.InstancedMesh(this._makeBirdGeo(kind, true), flyMat, cap);
-      sMesh.frustumCulled = fMesh.frustumCulled = false;
+      sMesh.frustumCulled = fMesh.frustumCulled = false; sMesh.castShadow = fMesh.castShadow = this.tier > 0; sMesh.receiveShadow = true;
       this.group.add(sMesh, fMesh);
       this.gbMeshes[kind] = { stand: sMesh, fly: fMesh, cap };
     }
@@ -1738,8 +1742,8 @@ export class Clutter {
       }
       for (const kind of ['crow', 'gull', 'duck']) {
         const pair = this.gbMeshes[kind];
-        pair.stand.count = sIdx[kind]; pair.stand.instanceMatrix.needsUpdate = true;
-        pair.fly.count = fIdx[kind]; pair.fly.instanceMatrix.needsUpdate = true;
+        pair.stand.count = Math.min(pair.cap, sIdx[kind]); pair.stand.instanceMatrix.needsUpdate = true;
+        pair.fly.count = Math.min(pair.cap, fIdx[kind]); pair.fly.instanceMatrix.needsUpdate = true;
       }
 
       // Occasional 3D bird calls (never annoying or constantly repeating)
