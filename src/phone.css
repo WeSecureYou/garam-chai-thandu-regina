@@ -1370,8 +1370,21 @@
 .sg-acts button:active, .sg-buy:active:not([disabled]), .sg-pick button:active { transform: scale(.95); }
 .sg-go { background: #fff; color: #10151c; }
 .sg-due { background: #ffd23e; color: #1c1400; }
-.sg-pick { display: flex; justify-content: center; gap: 8px; margin: 12px 0 2px; }
-.sg-pick button { width: 66px; height: 46px; border-radius: 16px; display: grid; place-items: center; background: rgba(255, 255, 255, .07); opacity: .62; transition: opacity 200ms, transform 200ms var(--ph-ease), background 200ms; }
+.sg-pick { display: flex; justify-content: safe center; gap: 8px; margin: 8px -16px 0; padding: 4px 16px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x pan-y; }
+.sg-pick::-webkit-scrollbar { display: none; }
+#phone .a-garage [hidden] { display: none; }
+.sg-find { display: flex; align-items: center; gap: 10px; min-height: 46px; margin: 0 0 12px; padding: 0 16px; border-radius: 99px; background: var(--gl); box-shadow: var(--gl-rim); }
+.sg-find:focus-within { background: rgba(255, 255, 255, .26); }
+.sg-find svg { width: 19px; height: 19px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+#phone .sg-find input { flex: 1; min-width: 0; width: auto; height: 46px; margin: 0; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; color: #fff; font: 600 16px/1 var(--f); text-align: left; }
+#phone .sg-find input::placeholder { color: rgba(255, 255, 255, .78); }
+.sg-none { margin: 26px 0; text-align: center; font: 600 15px/1.4 var(--f); }
+.sg-wrap { position: relative; }
+.sg-mv { display: none; position: absolute; top: 78px; width: 42px; height: 42px; border-radius: 50%; place-items: center; background: rgba(12, 18, 26, .62); color: #fff; z-index: 2; }
+.sg-mv svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.sg-mv.l { left: 8px; } .sg-mv.r { right: 8px; }
+@media (hover: hover) and (pointer: fine) { .sg-wrap:not(.one) .sg-mv { display: grid; } .sg-rail, .sg-pick { cursor: grab; } .sg-rail:active, .sg-pick:active { cursor: grabbing; } }
+.sg-pick button { flex: none; width: 66px; height: 46px; border-radius: 16px; display: grid; place-items: center; background: rgba(255, 255, 255, .07); opacity: .62; transition: opacity 200ms, transform 200ms var(--ph-ease), background 200ms; }
 .sg-pick button.on { opacity: 1; background: rgba(255, 255, 255, .26); box-shadow: var(--gl-rim); transform: translateY(-2px); }
 .sg-pick img { width: 54px; height: 34px; object-fit: contain; opacity: 0; }
 #phone .app h4.sg-h { font: 800 20px/1.1 var(--f); font-stretch: 86%; color: #fff; padding: 22px 2px 12px; }

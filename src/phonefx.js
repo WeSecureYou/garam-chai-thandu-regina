@@ -29,14 +29,24 @@ export function railLight(el) {
     const mid = R.scrollLeft + R.clientWidth / 2;
     let at = 0, best = 1e9;
     W.forEach((c, i) => {
+      if (c.hidden) return;
       const d = (c.offsetLeft - R.offsetLeft + c.offsetWidth / 2 - mid) / R.clientWidth, a = Math.abs(d);
       if (a < best) { best = a; at = i; }
       if (a < 1.3 && !calm()) c.querySelector('.sg-pic').style.transform = `translateX(${(d * 46).toFixed(1)}%) scale(${(1 - Math.min(.35, a * .35)).toFixed(3)}) rotate(${(d * -5).toFixed(2)}deg)`;
     });
-    if (at !== was) { was = at; P && [...P.children].forEach((b, i) => b.classList.toggle('on', i === at)); }
+    if (at !== was) { was = at; if (P) { [...P.children].forEach((b, i) => b.classList.toggle('on', i === at)); const b = P.children[at]; P.scrollLeft = b.offsetLeft - P.offsetLeft - (P.clientWidth - b.offsetWidth) / 2; } }
   };
   R.addEventListener('scroll', () => { q ||= requestAnimationFrame(go); }, { passive: true });
   go();
+}
+
+// A mouse can pull a strip sideways too; a pull is not a tap.
+export function dragStrip(R) {
+  let x = 0, from = 0, on = 0;
+  const move = e => { const d = e.clientX - x; if (!on && Math.abs(d) < 5) return; if (!on) { on = 1; R.style.scrollSnapType = 'none'; } R.scrollLeft = from - d; };
+  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); R.style.scrollSnapType = ''; if (on) { const no = e => { e.stopPropagation(); e.preventDefault(); }; addEventListener('click', no, { capture: true, once: true }); setTimeout(() => removeEventListener('click', no, true), 60); } on = 0; };
+  R.addEventListener('dragstart', e => e.preventDefault());
+  R.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button) return; x = e.clientX; from = R.scrollLeft; addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up); });
 }
 
 // Soft glassy taps, made on the spot. One short voice each.

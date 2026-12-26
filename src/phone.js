@@ -35,7 +35,7 @@ import {
   UI_IC,
   weatherGlyph,
 } from './phoneart.js';
-import { enter, ping, railLight } from './phonefx.js';
+import { enter, ping, railLight, dragStrip } from './phonefx.js';
 
 const I = {
   dials: 'M5 4v7M5 15v5M12 4v3M12 11v9M19 4v9M19 17v3M5 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM19 13a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
@@ -167,6 +167,8 @@ export class Phone {
       }
       const wl = e.target.closest('[data-wall]');
       if (wl) { G.set.wall = wl.dataset.wall; G.persist(); ping(G, 'open'); paintWall(G, this.el); this.el.querySelectorAll('[data-wall]').forEach(q => q.classList.toggle('on', q === wl)); return; }
+      const mv = e.target.closest('[data-sgm]');
+      if (mv) { const R = this.el.querySelector('.sg-rail'); ping(G, 'tap'); return R.scrollBy({ left: +mv.dataset.sgm * (R.clientWidth - 20), behavior: 'smooth' }); }
       const sg = e.target.closest('[data-sg]');
       if (sg) { const R = this.el.querySelector('.sg-rail'), c = R.children[+sg.dataset.sg]; ping(G, 'tap'); return R.scrollTo({ left: c.offsetLeft - R.offsetLeft - 14, behavior: 'smooth' }); }
       const b = e.target.closest('[data-a],[data-hold]');
@@ -193,6 +195,7 @@ export class Phone {
       G.set.wall = 'mine'; G.persist(); if (this.el?.isConnected) { paintWall(G, this.el); this.keep = 1; this.render(); }
     });
     s.addEventListener('input', e => {
+      if (e.target.id === 'sgq') { this.sgq = e.target.value.slice(0, 40); return this.sgFind(); }
       if (e.target.dataset.r) return G.dials.slide(e.target);
       const k = e.target.dataset.v;
       if (k) {
@@ -210,8 +213,8 @@ export class Phone {
     this._animCls = 'first';
     this.render();
     ping(G, 'rise');
-    s.addEventListener('focusin', e => { if (e.target.closest('.wa .mine')) G.typing = true; });
-    s.addEventListener('focusout', e => { if (e.target.closest('.wa .mine')) G.typing = false; });
+    s.addEventListener('focusin', e => { if (e.target.closest('.wa .mine,.sg-find')) G.typing = true; });
+    s.addEventListener('focusout', e => { if (e.target.closest('.wa .mine,.sg-find')) G.typing = false; });
     s.addEventListener('keydown', e => { if (e.target.closest('.wa .mine')) { e.stopPropagation(); if (e.key === 'Escape') e.target.blur(); } });
     s.addEventListener('input', e => { const m = e.target.closest('.wa .mine'); if (m) { this.draft = e.target.value; if (/^p\d/.test(m.dataset.f)) G.calls.writing(m.dataset.f); } });
     s.addEventListener('submit', e => { const m = e.target.closest('.wa .mine'); if (!m) return; e.preventDefault(); const t = this.draft?.replace(/\s+/g, ' ').trim().slice(0, 200); if (!t) return; this.draft = ''; if (/^p\d/.test(m.dataset.f)) return void G.calls.text(m.dataset.f, t); G.typing = false; this.write(G.friends.by(m.dataset.f), X(t, t), -1); });
@@ -445,7 +448,8 @@ export class Phone {
     if (this.app === 'ride') this.drawRideMaps(el);
     if (this.app === 'msgs') this.hydrateFaces(el);
     if (this.app === 'msgs' && this.arg) el.scrollTop = 1e6;
-    if (this.app === 'garage') railLight(el);
+    if (this.app === 'garage') { railLight(el); if (this.sgq) this.sgFind(); }
+    el.querySelectorAll('.sg-rail,.sg-pick,.wl').forEach(dragStrip);
     if (this.app === 'garage' || this.app === 'ride') queueVehicleThumbs(G, el);
     this.edges();
   }
@@ -1032,11 +1036,11 @@ export class Phone {
     const now = featuredCar(G, s), bill = s.bills.find(q => q.k === 'sgi');
     const mine = [...all.filter(([k]) => s.cars.includes(k)), ['rickshaw', VEHICLES.rickshaw]].sort((x, y) => (y[0] === now.id) - (x[0] === now.id));
     const pic = k => `<img data-veh="${esc(k)}" alt="">`;
-    const kmh = v => Math.round(v.topSpeed * 3.6);
+    const kmh = v => Math.round(v.topSpeed * 3.6), find = v => `${v.en} ${v.gu}`.toLowerCase(), many = mine.length > 1;
     const plate = k => { let h = 7; for (const c of k + (s.name || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return k === now.id && now.live?.plate || `${[h, h >> 5, h >> 10].map(q => 'ABCDEFGHJKLMNPRSTVWXYZ'[(q >>> 0) % 22]).join('')} ${100 + h % 900}`; };
     const car = ([k, v], i) => {
       const free = k === 'rickshaw', due = bill && !free;
-      return `<article class="sg-car" id="sg${i}">
+      return `<article class="sg-car" id="sg${i}" data-n="${esc(find(v))}">
         <div class="sg-pic">${pic(k)}<i></i></div>
         <h2>${b(v)}</h2>
         <div class="sg-row">
@@ -1052,10 +1056,17 @@ export class Phone {
     };
     const sale = all.filter(([k]) => !s.cars.includes(k)).sort((x, y) => this.price(x[1]) - this.price(y[1]));
     return `<header class="sg-top"><h3>${b(X('ગાડીઓ', 'Garage'))}</h3><span class="sg-chip${bill ? ' due' : ''}">${bill ? b(X('SGI બાકી', 'SGI due')) : `${UI_IC.check}${b(X('SGI ચાલુ', 'SGI active'))}`}</span></header>
-      <div class="sg-rail">${mine.map(car).join('')}</div>
-      ${mine.length > 1 ? `<div class="sg-pick">${mine.map(([k, v], i) => `<button data-sg="${i}" aria-label="${esc(v.en)}">${pic(k)}</button>`).join('')}</div>` : ''}
+      <label class="sg-find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20.5 20.500"/></svg><input id="sgq" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="${b(X('ગાડી શોધો', 'Search cars'))}" value="${esc(this.sgq || '')}"></label>
+      <div class="sg-wrap"><div class="sg-rail">${mine.map(car).join('')}</div>${many ? `<button class="sg-mv l" data-sgm="-1" aria-label="${b(X('પાછલી ગાડી', 'Previous car'))}"><svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.500"/></svg></button><button class="sg-mv r" data-sgm="1" aria-label="${b(X('આગલી ગાડી', 'Next car'))}"><svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.500"/></svg></button>` : ''}</div>
+      ${many ? `<div class="sg-pick">${mine.map(([k, v], i) => `<button data-sg="${i}" data-n="${esc(find(v))}" aria-label="${esc(v.en)}">${pic(k)}</button>`).join('')}</div>` : ''}
       <h4 class="sg-h">${b(X('નવી ગાડી લેવી છે?', 'Want another one?'))}</h4>
-      <div class="sg-sale">${sale.map(([k, v]) => { const c = this.price(v), can = this.L.can(c); return `<button class="sg-buy" data-a="buycar:${k}" ${can ? '' : 'disabled'}><span class="sg-pic">${pic(k)}</span><b>${b(v)}</b><span class="sg-line"><strong>${money(c)}</strong><small>${kmh(v)} km/h</small></span></button>`; }).join('')}</div>`;
+      <div class="sg-sale">${sale.map(([k, v]) => { const c = this.price(v), can = this.L.can(c); return `<button class="sg-buy" data-n="${esc(find(v))}" data-a="buycar:${k}" ${can ? '' : 'disabled'}><span class="sg-pic">${pic(k)}</span><b>${b(v)}</b><span class="sg-line"><strong>${money(c)}</strong><small>${kmh(v)} km/h</small></span></button>`; }).join('')}</div><p class="sg-none" hidden>${b(X('આ નામની ગાડી નથી.', 'No car by that name.'))}</p>`;
+  }
+  // hides what does not match; the page itself stays, so the keyboard does too
+  sgFind() {
+    const el = this.el?.querySelector('.scr'), R = el?.querySelector('.sg-rail'); if (!R) return; const w = (this.sgq || '').toLowerCase().split(/\s+/).filter(Boolean), n = [0, 0];
+    for (const q of el.querySelectorAll('[data-n]')) { q.hidden = !w.every(t => q.dataset.n.includes(t)); if (!q.hidden) n[q.matches('.sg-buy') ? 1 : 0]++; }
+    el.querySelector('.sg-wrap').hidden = !n[0]; el.querySelector('.sg-wrap').classList.toggle('one', n[0] < 2); el.querySelector('.sg-h').hidden = !n[1]; el.querySelector('.sg-none').hidden = !!(n[0] + n[1]); R.dispatchEvent(new Event('scroll'));
   }
   price(v) { return v.price || Math.round((v.topSpeed * v.topSpeed * 3.4 + v.mass * .5) / 50) * 50; }
 
