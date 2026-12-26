@@ -49,8 +49,10 @@ void main(){
   // cool in the shade, a touch warm where light falls: snow reads white, not blue
   c*=mix(mix(vec3(.985,1.0,1.02),vec3(.97,.99,1.035),uN),mix(vec3(1.022,1.002,.966),vec3(1.012,1.0,.985),uN),smoothstep(.1,.62,l));
   // golden hour: gold where the sun falls, blue between, and a little more colour in both
-  c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,1.+.16*uG);
-  c*=mix(vec3(1.),mix(vec3(.972,.992,1.04),vec3(1.075,1.005,.90),smoothstep(.2,.68,l)),uG);
+  // Ease the golden grade out of bright snow and clouds before the display clamp.
+  float gold=uG*(1.-smoothstep(.70,.97,l));
+  c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,1.+.14*gold);
+  c*=mix(vec3(1.),mix(vec3(.972,.992,1.04),vec3(1.075,1.005,.90),smoothstep(.2,.68,l)),gold);
   // blue hour: the open shade goes blue, what the lamps and windows light stays warm
   c*=mix(vec3(1.),mix(vec3(.86,.95,1.14),vec3(1.02,1.0,.98),smoothstep(.3,.75,l)),uB);
   c=clamp(c,0.,1.);
