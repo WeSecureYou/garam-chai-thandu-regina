@@ -1,7 +1,8 @@
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { mkdirSync, writeFileSync } from 'node:fs';
-const out = 'shots/studio/cinema';
+const timing = process.argv.includes('--timing');
+const out = 'shots/studio/cinema' + (timing ? '-timing' : '');
 mkdirSync(out,{recursive:true});
 const server = await createServer({server:{host:'127.0.0.1',port:5194},logLevel:'error'});
 let browser;
@@ -9,7 +10,7 @@ try {
   await server.listen();
   const url = server.resolvedUrls.local[0];
   browser = await chromium.launch({headless:true,args:['--mute-audio','--ignore-gpu-blocklist','--use-angle=metal']});
-  if (!process.argv.includes('--shots')) {
+  if (!timing && !process.argv.includes('--shots')) {
     const page = await browser.newPage();
     await page.goto(url+'src/audio.js');
     const states = await page.evaluate(async()=>['calm','chase','win',...Object.keys((await import('/src/score.js')).movements)]);
@@ -66,6 +67,12 @@ async function capture(q,width,height) {
       window.stats={};
       const D=G.director, frame=G.frame;
       let dt=0,last=0;
+      const gl=G.r.getContext();
+      const builds={createProgram:0,createFramebuffer:0};
+      for(const k of Object.keys(builds)) {
+        const fn=gl[k].bind(gl);
+        gl[k]=(...args)=>{ builds[k]++; return fn(...args); };
+      }
       for(const key of ['play','apply','step','restore']) {
         const fn=D[key];
         D[key]=function(...args) {
@@ -78,26 +85,31 @@ async function capture(q,width,height) {
         frame.apply(this,args);
         const s=D.shot||before;
         if (s) {
-          const m=stats[s.id] ||= {frame:0,raf:0,director:0,frames:0};
+          const m=stats[s.id] ||= {frame:0,raf:0,director:0,frames:0,programs:0,targets:0};
+          m.programs+=builds.createProgram; m.targets+=builds.createFramebuffer;
           m.frame=Math.max(m.frame,performance.now()-t);
           m.director=Math.max(m.director,dt);
           if(last) m.raf=Math.max(m.raf,t-last);
           m.frames++;
         }
-        last=t; dt=0;
+        last=t; dt=builds.createProgram=builds.createFramebuffer=0;
       };
     });
     const snap=async(id,trigger)=>{
       if(trigger) await page.evaluate(trigger);
       await page.waitForFunction(id=>G.director.shot?.id===id,id,{timeout:8500});
-      for (const n of [1,2]) {
-        await page.waitForTimeout(220);
+      if (!timing) for (const n of [1,2]) {
+        await page.waitForFunction(n=>{
+          const s=G.director.shot;
+          return !s || performance.now()-s.start >= s.duration*(n===1?245:725);
+        },n);
         await page.screenshot({path:out+'/'+q+'-'+id+n+'.jpg',type:'jpeg',quality:84});
       }
       await page.waitForFunction(id=>G.director.shot?.id!==id,id,{timeout:5500});
       report[id]=await page.evaluate(id=>stats[id],id);
       save(); console.log(q,id,report[id]);
     };
+    await page.waitForTimeout(1600);
     await snap('start',()=>G.missions.start({id:'cinema',gu:'શહેરની સફર',en:'City run',intro:[],outro:[],giver:'jigo',placeAt:'station',reward:500,steps:[{type:'goto',place:'warehouse'}]}));
     await snap('passed',()=>G.missions.pass());
     await snap('wanted',()=>G.police.set(1));
@@ -106,7 +118,7 @@ async function capture(q,width,height) {
     await snap('arrival',()=>G.crimes.joinPlan('loud'));
     await page.evaluate(()=>G.enterNow('vault',G.shops.find('Khajano Vault Co.')));
     await page.waitForTimeout(800);
-    await snap('alarm',()=>G.police.set(3));
+    await snap('alarm',()=>{G.player.x=9005; G.player.z=8998.2; G.player.yaw=Math.PI/2; G.police.set(3);});
     await snap('vault',()=>{G.crimes.free=G.time+1; void G.crimes.vault(G.inside);});
     await snap('getaway',()=>{G.inside.lift(0); G.leaveNow(); G.getIn(G.deliverCar('m5'));});
     await snap('escaped',()=>G.police.clear());
@@ -118,13 +130,15 @@ async function capture(q,width,height) {
     await snap('keys',()=>{ G.exit(true); G.dial.jump=1; G.showroom.completePurchase('m5','#e0e0e0',{net:50000}); });
     await snap('grid',()=>G.race.start('loop'));
     await snap('go');
-    await snap('finish',()=>{const r=G.race.on;r.me.i=r.L.o.length-3; r.me.d=r.L.len-5;});
+    await snap('finish',()=>{const r=G.race.on;
+      const c=r.me.c; c.vx=22*Math.sin(c.yaw); c.vz=22*Math.cos(c.yaw);
+      r.me.i=r.L.o.length-3; r.me.d=r.L.len-5;});
     await snap('win',()=>{const r=G.race.on; G.race.finish(r.me); G.race.won();});
     await page.evaluate(()=>G.race.start('loop'));
-    await page.waitForFunction(()=>G.race.on?.me && !G.race.on.hold);
+    await page.waitForFunction(()=>G.race.on?.t>.5);
     await snap('lose',()=>{const r=G.race.on;G.race.finish(r.all.find(o=>o!==r.me));r.t+=.5;G.race.finish(r.me);G.race.won();});
     await snap('wasted',()=>{void G.whiteout({gu:'ખેલ ખતમ',en:'Wasted'},{gu:'',en:''},'station',0);});
-    await page.waitForTimeout(950);
+    await page.waitForFunction(()=>!G.dying);
     await snap('busted',()=>G.busted(true));
   } catch(e) {
     console.error(await page.evaluate(()=>({shot:window.G?.director?.shot?.id,state:window.G?.audio?.musicStateName,body:document.body.innerText.slice(0,260)})).catch(()=>null));
