@@ -272,14 +272,14 @@ vec2 ring(vec2 p,float t){
   vec2 o=(vec2(h21g(c+n*1.7),h21g(c+n*2.3+9.))-.5)*.56, d=f-o; float l=length(d)+1e-4, w=(l-a*.40)*34.;
   return d/l*sin(w)*exp(-w*w*.09)*(1.-a)*(1.-a);
 }
-vec2 pudRip(vec2 p,float t){
-  if(gDCam>=38. || max(uPool,uRain)<.001) return vec2(0.);
+vec2 pudRip(vec2 p,float t,float pool){
+  if(pool<.002 || gDCam>=38. || max(uPool,uRain)<.001) return vec2(0.);
   vec2 q=vec2(sin(p.x*2.1+p.y*.9+t*1.3),cos(p.y*2.4-p.x*.7+t*1.1))*.004;
   if(uRain>.02 && gDCam<34.){
     vec2 g=ring(p*1.95,t*1.85);
     q+=g*.19*min(1.,uRain*1.6)*(1.-smoothstep(12.,34.,gDCam));
   }
-  return q;
+  return q*pool;
 }`)
       .replace('#include <map_fragment>', `
         vec4 n1=texture2D(tN,vW*.011);
@@ -383,7 +383,7 @@ vec2 pudRip(vec2 p,float t){
             float w2=gWl*SOAK(smoothstep(.38,.66,n2.r*.7+n1.b*.3));
             pv*=mix(1.,.44,max(w2*.65,p2*.88))*(1.-pRim*.38);
             gc=mix(gc,pv,tw);
-            gcN=mix(gcN,pN*(1.-gFar*.8)*mix(1.,.35,w2)*mix(1.,.06,p2)+pudRip(vW,uTime)*p2*(1.-gFar),tw);
+            gcN=mix(gcN,pN*(1.-gFar*.8)*mix(1.,.35,w2)*mix(1.,.06,p2)+pudRip(vW,uTime,p2),tw);
             gTw=tw; gTR=mix(mix(.80,.30,w2),.04,p2); gTP=p2*tw; gTF=w2*tw;
           }
         }
@@ -546,7 +546,7 @@ vec2 pudRip(vec2 p,float t){
             asp*=mix(1.,.48,max(w2*.58,p2*.88))*(1.-pRim*.38);
             baseR=mix(baseR,mix(.42,.15,wetAgg),w2);
             baseR=mix(baseR,.04,p2);
-            aN=aN*mix(1.,.38,w2)*mix(1.,.06,p2)+pudRip(vW,uTime)*p2*(1.-gFar);
+            aN=aN*mix(1.,.38,w2)*mix(1.,.06,p2)+pudRip(vW,uTime,p2);
           }
           else if(l==10.){
             // Pedestrian brick plaza (red_brick_03 scan 5, aligned to ribbon (s,u) tangent frame)
@@ -668,7 +668,7 @@ vec2 pudRip(vec2 p,float t){
               baseR=mix(baseR,mix(.40,.14,wetAgg),w2);
               baseR=mix(baseR,.58,pLine*(1.-w2*.6));
               baseR=mix(baseR,.035,p2);
-              aN=aN*mix(1.,.42,w2)*mix(1.,.06,p2)+pudRip(vW,uTime)*p2*(1.-gFar);
+              aN=aN*mix(1.,.42,w2)*mix(1.,.06,p2)+pudRip(vW,uTime,p2);
             }
             else if(l==6.){
               // Service lane / alley: wheel ruts, cracks + heavier packed snow
@@ -688,7 +688,7 @@ vec2 pudRip(vec2 p,float t){
               asp*=mix(1.,.32,max(gWet*.75,gPud))*(1.-pRim*.42);
               baseR=mix(baseR,mix(.40,.13,(1.-smoothstep(.16,.76,aggH))*gWet),gWet);
               baseR=mix(baseR,.035,gPud);
-              aN=aN*mix(1.,.38,gWet)*mix(1.,.05,gPud)+pudRip(vW,uTime)*max(gPud,gWet*.25)*(1.-gFar);
+              aN=aN*mix(1.,.38,gWet)*mix(1.,.05,gPud)+pudRip(vW,uTime,max(gPud,gWet*.25));
             }
             else {
               // Minor (7), major (8), intersection joint (9)
@@ -892,7 +892,7 @@ vec2 pudRip(vec2 p,float t){
                 baseR=mix(baseR,.32-.12*tr+.13*grain,gWet);
                 baseR=mix(baseR,.055,gPud);
                 aN*=mix(1.,.32,gWet)*(1.-gPud*.96);
-                if(gPud>.02 && gDCam<38.) aN+=pudRip(vW,uTime)*gPud*detail;
+                aN+=pudRip(vW,uTime,gPud)*detail;
               }
             }
           }
@@ -1043,7 +1043,8 @@ vec2 pudRip(vec2 p,float t){
             c*=1.-mix(.42,.0,gTw)*(1.-smoothstep(0.,.10+vw,abs(ve-.5)))*(1.-sm);
             c=mix(c,gc,vg); gN=mix(gN,gcN,vg); gR=mix(gR,mix(.95,gTR,gTw),vg); gWet=mix(gWet,gTF,vg); gPud=mix(gPud,gTP,vg);
           }
-          if((l==7.||l==8.)&&kerbH>.01){ float kSn=sm*smoothstep(.50,.62,n2.r*.55+n3.g*.45); // 15cm raised concrete kerb: lit top edge, view-angle vertical face, contact shadow, 3m joints, chips & scuffs
+          // Gutter grit ends 46 cm from the face. Beyond that the contact shadow is below 0.003%.
+          if((l==7.||l==8.)&&kerbH>.01 && w*.5-abs(u)<faceEnd+.46){ float kSn=sm*smoothstep(.50,.62,n2.r*.55+n3.g*.45); // 15cm raised concrete kerb: lit top edge, view-angle vertical face, contact shadow, 3m joints, chips & scuffs
             float k=w*.5-abs(u), kf=pixelFootprint*.55+.008;
             float chip=smoothstep(.60,.78,n3.r*.6+n2.b*.4);
             float topW=.14-chip*.014*(1.-gFar*.8)+(n3.g-.5)*.006;
