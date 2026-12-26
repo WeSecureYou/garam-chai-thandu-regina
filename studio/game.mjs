@@ -19,7 +19,12 @@ export async function ready(page) {
 }
 export async function place(page, shot) {
   // undo what the last shot changed: its car, its fixed camera, the hidden player
-  await page.evaluate(() => { if (G.player.car) G.exit(true); G.camMode = 0; delete G.camera; G.me.group.visible = true; });
+  await page.evaluate(() => { if (G.player.car) {
+      const c = G.player.car;
+      G.exit(true);
+      const i = G.traffic.cars.indexOf(c);
+      if (i >= 0) { G.traffic.cars.splice(i, 1); c.remove(); }
+    } G.camMode = 0; delete G.camera; G.me.group.visible = true; });
   await page.evaluate(({ road, at, hour, weather, season = 'winter' }) => {
     if (G.sky.season !== season) { G.set.season = season; G.seasons(true); }
     G.sky.time = hour; G.sky.set(weather, true); G.sky.envT = 0; G.sky.apply(0, G.player, true);
@@ -60,10 +65,20 @@ export async function place(page, shot) {
     G.camera = () => { G.cam.position.set(...from); G.cam.lookAt(...to); G.cam.fov = 55; G.cam.updateProjectionMatrix(); };
   }, shot);
   // at the wheel of a parked car, seen from the driver's seat
-  if (shot.drive) await page.evaluate(({ road, drive }) => {
+  if (shot.drive) await page.evaluate(({ road, drive, exterior, color }) => {
     const q = G.roads.near(road[0], road[1], e => e.c <= 3, 4), dx = q.e.p[2] - q.e.p[0], dz = q.e.p[3] - q.e.p[1], l = Math.hypot(dx, dz) || 1;
-    const c = G.deliverCar(drive); c.x = q.x - dz / l * q.e.w / 4; c.z = q.z + dx / l * q.e.w / 4; c.yaw = Math.atan2(dx, dz); c.vx = c.vz = c.speed = 0;
+    const Car = G.homeCar?.constructor || G.traffic.cars[0]?.constructor;
+    const c = color && Car ? G.traffic.add(new Car(drive, q.x, q.z, 0, 'parked', G, { color, seed: 11 })) : G.deliverCar(drive);
+    c.x = q.x - dz / l * q.e.w / 4; c.z = q.z + dx / l * q.e.w / 4; c.yaw = Math.atan2(dx, dz); c.vx = c.vz = 0;
     G.getIn(c); G.camMode = 2; G.cy = c.yaw; G.cp = .17;
+    if (exterior) {
+      G.camMode = 0;
+      G.camera = () => {
+        const [side, height, ahead] = exterior, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw);
+        G.cam.position.set(c.x + cs * side + sn * ahead, height, c.z - sn * side + cs * ahead);
+        G.cam.lookAt(c.x, .79, c.z); G.cam.fov = 34; G.cam.updateProjectionMatrix();
+      };
+    }
   }, shot);
   await page.waitForTimeout(1500);
   await page.evaluate(() => { for (let i = 0; i < 40; i++) G.city.update(G.player.x, G.player.z, 2); G.props.update(G.player.x, G.player.z, .016); });

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LEAN } from './lean.js';
+import { paintLook, glassLook } from './vehicles-look.js';
 import { lining, glass as BASE_GLASS, CABS } from './carmodels.js';
 import { X } from './lifeui.js';
 import { PIPES } from './pipes.js';
@@ -256,6 +257,7 @@ export function getTintedGlass(level = 0) {
     s.fragmentShader = 'varying float vBack;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.a = mix(${Math.min(.99, T.op + .08).toFixed(3)}, diffuseColor.a, smoothstep(-.75, -.45, vBack));`);
   };
   m.customProgramCacheKey = () => 'car-glass-tint-' + level;
+  glassLook(m);
   _glassCache.set(level, m);
   return m;
 }
@@ -322,6 +324,7 @@ export function getCustomPaint(hex, fin = 0, strp = 0, col2 = '#111418', beltY =
     m.customProgramCacheKey = () => 'car-lined';
   }
   if (_paintCache.size > 64) { const k = _paintCache.keys().next().value; _paintCache.get(k)?.dispose(); _paintCache.delete(k); }
+  paintLook(m);
   _paintCache.set(key, m);
   return m;
 }
