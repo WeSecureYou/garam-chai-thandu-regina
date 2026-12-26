@@ -63,11 +63,20 @@ export class RoadGrid {
   near(x, z, f, R = 1) { let bd = 1e9, b = null; const cx = Math.floor(x / this.C), cz = Math.floor(z / this.C); for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) for (const [e, k] of this.g.get((cx + i) + ',' + (cz + j)) || []) { if (f && !f(e)) continue; const x0 = e.p[k * 2 - 2], z0 = e.p[k * 2 - 1], dx = e.p[k * 2] - x0, dz = e.p[k * 2 + 1] - z0, l = dx * dx + dz * dz || 1; let t = ((x - x0) * dx + (z - z0) * dz) / l; t = t < 0 ? 0 : t > 1 ? 1 : t; const d = Math.hypot(x - x0 - dx * t, z - z0 - dz * t); if (d < bd) { bd = d; b = { e, d, s: e.cum[k - 1] + Math.sqrt(l) * t, x: x0 + dx * t, z: z0 + dz * t }; } } return b; }
 }
 // Ploughed snow: the scanned wind crust for relief, road grit speckled into the dirty side
-function bankMaterial() {
+function bankMaterial(quality) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86 });
   m.onBeforeCompile = sh => {
     scanUniforms(sh);
-    sh.vertexShader = 'varying vec3 vBw,vBn;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBw=(modelMatrix*vec4(position,1.)).xyz; vBn=normal;');
+    sh.uniforms.uBankQuality = quality;
+    sh.vertexShader = 'uniform float uBankQuality; varying vec3 vBw,vBn;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      // Break the smooth plough crest without moving its buried foot or splitting shared vertices.
+      if(uBankQuality>.25){
+        vec2 p=position.xz;
+        float ridge=sin(dot(p,vec2(1.73,2.11)));
+        if(uBankQuality>.75) ridge+=.48*sin(dot(p,vec2(5.13,-3.41)));
+        transformed.y+=.052*ridge*smoothstep(.03,.36,position.y);
+      }
+      vBw=(modelMatrix*vec4(transformed,1.)).xyz; vBn=normal;`);
     sh.fragmentShader = 'varying vec3 vBw,vBn;\n' + SCAN_GLSL + `
       float bh(vec3 a){a=fract(a*.1031);a+=dot(a,a.zyx+31.32);return fract((a.x+a.y)*a.z);}
       float bv(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(bh(i),bh(i+vec3(1,0,0)),f.x),mix(bh(i+vec3(0,1,0)),bh(i+vec3(1,1,0)),f.x),f.y),mix(mix(bh(i+vec3(0,0,1)),bh(i+vec3(1,0,1)),f.x),mix(bh(i+vec3(0,1,1)),bh(i+1.),f.x),f.y),f.z);}\n` + sh.fragmentShader
@@ -1620,7 +1629,7 @@ export class City {
     this.tileMeta.set(k, meta);
     return G;
   }
-  bank(geo, G) { const m = new THREE.Mesh(geo, this.bankMat ||= bankMaterial()); m.receiveShadow = true; m.scale.y = this.bankY(); m.visible = m.scale.y > .02; m.userData.bank = 1; this.banks.add(m); G.add(m); this.bankNew = true; }
+  bank(geo, G) { const m = new THREE.Mesh(geo, this.bankMat ||= bankMaterial(this.groundU.qual)); m.receiveShadow = true; m.scale.y = this.bankY(); m.visible = m.scale.y > .02; m.userData.bank = 1; this.banks.add(m); G.add(m); this.bankNew = true; }
   // ----- the background builder. Squares come back ready made; until it is up, or if it fails, they are built here in steps
   hire() {
     if (this.hired) return; this.hired = 1; this.sent = new Map(); this.back = [];
