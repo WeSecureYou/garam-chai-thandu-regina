@@ -59,11 +59,14 @@ THREE.ShaderChunk.fog_fragment = /* glsl */`
     float fogSunCos = dot( fogRay, directionalLights[ 0 ].direction );
     float fogSunLum = dot( directionalLights[ 0 ].color, vec3( 0.3, 0.59, 0.11 ) );
     float fogDaySun = smoothstep( 0.52, 1.45, fogSunLum );
-    float fogFwd = pow( max( 0.0, fogSunCos ), 3.0 );
+    // Broad skylight with a tighter forward peak down sun-facing streets.
+    float mu = max( 0.0, fogSunCos );
+    float fogFwd = mu * mu * mu;
+    fogFwd *= .58 + .82 * fogFwd * fogFwd;
     float fogBack = max( 0.0, -fogSunCos );
     vec3 fogWarm = mix( vec3( 1.12, 0.96, 0.78 ), directionalLights[ 0 ].color / max( fogSunLum, 0.01 ), 0.5 );
     fogCol = mix( fogCol, fogCol * vec3( 0.88, 0.94, 1.08 ), fogBack * 0.36 * fogDaySun );
-    fogCol = mix( fogCol, mix( fogCol, fogWarm * dot( fogCol, vec3( 0.3, 0.59, 0.11 ) ) * 1.12, 0.45 ), fogFwd * 0.55 * fogDaySun );
+    fogCol = mix( fogCol, mix( fogCol, fogWarm * dot( fogCol, vec3( 0.3, 0.59, 0.11 ) ) * 1.20, 0.45 ), fogFwd * 0.55 * fogDaySun );
   #endif
   gl_FragColor.rgb = mix( gl_FragColor.rgb, fogCol, fogFactor );
 #endif
