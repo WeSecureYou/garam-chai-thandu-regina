@@ -1713,7 +1713,7 @@ export class Clutter {
             if (b.mode === 0 || b.mode === 3) b.yaw += (Math.random() - 0.5) * 1.4;
           }
           if (b.kind === 'duck') {
-            b.y = (this.G.water?.lake?.sample(b.x, b.z).y ?? 0) - 0.02; // sit IN the water, riding the waves
+            b.y = (this.G.water?.lake?.sample(b.x, b.z).y ?? 0) + 0.045; // sit IN the water, riding the waves
           } else if (b.mode === 1) { // walk with head bob
             b.x += Math.sin(b.yaw) * 0.28 * dt; b.z += Math.cos(b.yaw) * 0.28 * dt;
             pitch = Math.sin(this.wireTime * 8 + i) * 0.09;

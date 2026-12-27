@@ -168,7 +168,7 @@ uniform float uT, uR, uRain, uRefl, uFar, uUnder, uClear; uniform sampler2D tN; 
 varying vec3 vW3; varying vec2 vP;
 ${COMMON}
 vec2 ringN(vec2 p,float t){ vec2 c=floor(p), f=fract(p)-.5; float h=fract(sin(dot(c,vec2(127.1,311.7)))*43758.5453), k=t+h*7., n=floor(k), a=k-n; vec2 o=(vec2(fract(h*13.7+n*.37),fract(h*29.3+n*.71))-.5)*.56, d=f-o; float l=length(d)+1e-4, w=(l-a*.4)*34.; return d/l*sin(w)*exp(-w*w*.09)*(1.-a)*(1.-a); }
-float wFoam, wBody, wDepth, wRough; vec3 wN;
+float wFoam, wBody, wDepth, wRough, wFace; vec3 wN;
 void surface(){
   vec2 p=vP;
   for(int i=0;i<8;i++){ if(uRoadW[i]<=0.) break; vec2 a=uRoad[i].xy, b=uRoad[i].zw-a, q=vW3.xz-a; if(length(q-b*clamp(dot(q,b)/max(dot(b,b),1e-4),0.,1.))<uRoadW[i]) discard; }
@@ -195,21 +195,24 @@ void surface(){
   vec2 d0=texture2D(tN,q*.37-flow*t0*1.1).rg+texture2D(tN,q*.37-flow*t1*1.1+.5).rg-1.;
   vec2 d1=(texture2D(tN,(q-flow*t0*3.)*.93+vec2(.31,.77)).gr-.5)*k0+(texture2D(tN,(q-flow*t1*3.)*.93+vec2(.11,.23)).gr-.5)*k1;
   vec2 d2=texture2D(tN,vec2(q.y,-q.x)*.071+uT*vec2(.019,.012)).rg-.5;
-  float chop=(.35+.95*smoothstep(.35,.85,gust))*(.55+uAmp*.6)*mix(.25,1.,smoothstep(0.,3.,fl.x))*(.45+.55*fl.y);
+  float chop=(.7+1.0*smoothstep(.35,.85,gust))*(.6+uAmp*.6)*mix(.5,1.,smoothstep(0.,3.,fl.x))*(.6+.4*fl.y);
   vec2 d3=texture2D(tN,q*2.6+uT*vec2(.07,-.05)).gr-.5;
-  n.xz-=(d0*.17+d1*.20*near+d2*.11+d3*.13*near*near)*chop;
+  n.xz-=(d0*.22+d1*.24*near+d2*.13+d3*.15*near*near)*chop;
   // wakes and splashes
   vec3 rp=ripple(p);
   if(uRip.w>.5){ float e=1./uRip.z/256.; vec2 g=vec2(ripple(p+vec2(e,0.)).x-ripple(p-vec2(e,0.)).x, ripple(p+vec2(0.,e)).x-ripple(p-vec2(0.,e)).x)/(2.*e); n.xz-=g*1.25; }
   if(uRain>.02 && dist<40.) n.xz+=(ringN(p*1.9,uT*1.8)+ringN(p*2.7+19.,uT*2.1))*.35*min(1.,uRain*1.5)*(1.-smoothstep(14.,40.,dist));
+  // rough water never mirrors the horizon itself: the faces we see lean our way and show the bluer sky above it
+  vec3 Ve=normalize(cameraPosition-vW3); wFace=dot(n.xz,Ve.xz/max(length(Ve.xz),1e-4))*(1.-smoothstep(60.,260.,dist)); n.xz+=Ve.xz/max(length(Ve.xz),1e-4)*.17*(1.-smoothstep(.04,.34,Ve.y))*step(0.,Ve.y);
   wN=normalize(n);
   wRough=.035+lost*.9+(1.-near)*.10+smoothstep(.55,.9,gust)*.06*uAmp+foot*.02;
   // foam: lines that roll in to the bank, the edge itself, breaking crests in a wind, and what wakes leave
-  float lace=texture2D(tN,q*.55+fl.zw*uT*.1).b*.6+texture2D(tN,q*1.7-uT*vec2(.02,.015)).b*.4;
-  float roll=fract(s*.42+uT*.19+big.a*1.3);
-  float shore=smoothstep(.68,.93,roll)*(1.-smoothstep(.95,1.,roll))*(1.-smoothstep(.6,4.2,s))+(1.-smoothstep(.06,.8,s))*1.1;
+  vec2 warp=mid.rg-.5;
+  float lace=texture2D(tN,q*.83+warp*.35+fl.zw*uT*.1).b*.55+texture2D(tN,q*2.3+warp*.9-uT*vec2(.02,.015)).b*.45;
+  float roll=fract(s*.42+uT*.19+big.a*1.3), torn=smoothstep(.42,.72,texture2D(tN,p*.19+uT*vec2(.013,-.009)).a);
+  float shore=smoothstep(.74,.94,roll)*(1.-smoothstep(.95,1.,roll))*(1.-smoothstep(.5,3.2,s))*torn*.8+(1.-smoothstep(.02,.34,s+(lace-.5)*.3))*(.45+.55*torn);
   float cap=smoothstep(.052,.085,crest)*smoothstep(.6,.95,uAmp)*smoothstep(.4,.7,mid.a);
-  wFoam=clamp(shore*smoothstep(.34,.74,lace+mid.a*.3)+cap*smoothstep(.45,.75,lace)+rp.z*smoothstep(.3,.75,lace+rp.z*.35),0.,1.);
+  wFoam=clamp(shore*smoothstep(.40,.92,lace+mid.a*.25)*.85+cap*smoothstep(.45,.75,lace)+rp.z*smoothstep(.3,.75,lace+rp.z*.35),0.,1.);
   #ifdef LAKE_FAR
   wFoam*=0.;
   #endif
@@ -226,7 +229,7 @@ function surfMaterial(U, far) {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = far ? 'varying vec3 vW3; varying vec2 vP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW3=position; vP=position.xz;')
-      : NEAR_V + sh.vertexShader.replace('#include <begin_vertex>', NEAR_BEGIN);
+      : NEAR_V + '\n' + sh.vertexShader.replace('#include <begin_vertex>', NEAR_BEGIN);
     sh.fragmentShader = SURF_F + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         surface();
@@ -235,7 +238,7 @@ function surfMaterial(U, far) {
         #ifdef LAKE_FAR
         deep=vec3(.006,.020,.023);
         #endif
-        diffuseColor.rgb=mix(mix(deep,vec3(.13,.115,.07),shallow*shallow*(1.-uClear)),vec3(.62,.66,.66),wFoam);`)
+        diffuseColor.rgb=mix(mix(deep,vec3(.13,.115,.07),shallow*shallow*(1.-uClear)),vec3(.46,.50,.50),wFoam);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(clamp(wRough,.03,.45),.75,wFoam);')
       .replace('#include <normal_fragment_begin>', 'float faceDirection=gl_FrontFacing?1.:-1.; vec3 normal=normalize((viewMatrix*vec4(wN*faceDirection,0.)).xyz); vec3 nonPerturbedNormal=normal;')
       .replace('#include <normal_fragment_maps>', '')
@@ -255,7 +258,8 @@ function surfMaterial(U, far) {
         edge=1.;
         #endif
         // the sky at a grazing angle is what makes water read as water: the material's own mirror term, lifted
-        vec3 spec=reflectedLight.indirectSpecular*uRefl+min(reflectedLight.directSpecular*.55,vec3(2.2));
+        // wave faces turned to the eye show the deep, faces turned away the bright low sky: what draws the waves
+        vec3 spec=reflectedLight.indirectSpecular*uRefl*clamp(1.-wFace*1.9,.55,1.4)+min(reflectedLight.directSpecular*.55,vec3(2.2));
         vec3 diff=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)*(1.-F*(1.-wFoam));
         float al=(F+(1.-F)*body)*edge;
         gl_FragColor=vec4(diff*body+spec*edge, al);
