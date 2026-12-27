@@ -1,0 +1,14 @@
+{
+  "_": "Target figures per car class. ride: front/rear ride frequency in Hz (OptimumG tech tip 'Springs & Dampers' part one: passenger cars 0.5-1.5, sports and sedan racers 1.5-2.0, high downforce 3.0-5.0+, rear usually 10-20% higher). roll: roll gradient in deg per g (typical values: large passenger 7.0, small passenger 5.0, sports 4.2, high performance 3.0, racing 1.5 or less). dive: brake pitch in deg per g (no single published table: engineering estimate). z: damping ratio (comfort cars 0.2-0.4, race cars 0.6-0.7).",
+  "sports":   { "car": "huracan",  "ride": [1.9, 2.15], "roll": 2.6, "dive": 1.2, "rl": 0.024, "z": 0.45, "geo": [2.62, 0.81, 0.43, 1.93] },
+  "gt":       { "car": "m5",       "ride": [1.6, 1.85], "roll": 3.0, "dive": 1.4, "rl": 0.034, "z": 0.40, "geo": [2.98, 0.80, 0.54, 1.90] },
+  "sedan":    { "car": "sedan",    "ride": [1.2, 1.40], "roll": 5.0, "dive": 2.0, "rl": 0.058, "z": 0.30, "geo": [2.83, 0.76, 0.60, 1.86] },
+  "suv":      { "car": "suv",      "ride": [1.35, 1.55], "roll": 6.5, "dive": 2.4, "rl": 0.09, "z": 0.32, "geo": [3.00, 0.76, 0.55, 1.98] },
+  "truck":    { "car": "pickup",   "ride": [1.4, 1.70], "roll": 6.0, "dive": 2.2, "rl": 0.09, "z": 0.30, "geo": [3.70, 0.76, 0.58, 2.03] },
+  "van":      { "car": "tempo",    "ride": [1.5, 1.80], "roll": 6.5, "dive": 2.5, "rl": 0.095, "z": 0.30, "geo": [2.20, 0.67, 0.55, 1.62] },
+  "rickshaw": { "car": "rickshaw", "ride": [2.0, 2.20], "roll": 7.0, "dive": 2.8, "rl": 0.095, "z": 0.28, "geo": [2.02, 0.65, 0.44, 1.42] },
+  "bus":      { "car": "citybus",  "ride": [1.2, 1.40], "roll": 7.0, "dive": 1.4, "rl": 0.135, "z": 0.30, "geo": [6.00, 1.05, 0.45, 2.60] },
+  "lorry":    { "car": "truck",    "ride": [1.8, 2.10], "roll": 6.5, "dive": 1.6, "rl": 0.14, "z": 0.28, "geo": [4.15, 1.04, 0.45, 2.60] },
+  "f1":       { "car": "f1",       "ride": [4.0, 4.60], "roll": 0.5, "dive": 0.3, "rl": 0.008, "z": 0.65, "geo": [3.50, 0.80, 0.45, 1.94] },
+  "bike":     { "car": "scooter",  "ride": [1.5, 1.70], "roll": 3.0, "dive": 2.5, "rl": 0.05, "z": 0.35, "geo": [1.30, 0.20, 0.50, 0.72] }
+}
