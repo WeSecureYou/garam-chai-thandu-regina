@@ -496,7 +496,7 @@ export class Peds {
       }
       return p; }
   }
-  make(path, x, z, yaw, want) { const G = this.G, seed = Math.floor(rnd(1e6)), c = G.takeChar(null, seed, want), old = (c.look?.age || 30) > 58; const p = { c, path, d: .5, x, z, yaw, sp: old ? rnd(1.05, .75) : rnd(1.55, 1.1), off: rnd(.35, -.35), st: 'walk', t: 0, y: 0, vy: 0, vx: 0, vz: 0, seed, idle: rnd(60, 12), phone: Math.random() < .14, eye: new THREE.Vector3() }; G.scene.add(c.group); this.list.push(p); return p; }
+  make(path, x, z, yaw, want) { const G = this.G, seed = Math.floor(rnd(1e6)), c = G.takeChar(null, seed, want), old = (c.look?.age || 30) > 58; const k = c.walk, p = { c, path, d: .5, x, z, yaw, sp: k ? k.sp * rnd(1.08, .92) : old ? rnd(1.05, .75) : rnd(1.55, 1.1), off: rnd(.35, -.35), st: 'walk', t: 0, y: 0, vy: 0, vx: 0, vz: 0, seed, idle: rnd(60, 12), phone: k ? k.arms === 'phone' : Math.random() < .14, eye: new THREE.Vector3() }; G.scene.add(c.group); this.list.push(p); return p; }
   // warm breath hangs in front of a face for a moment on a cold day; it borrows the shared puffs, so it costs nothing extra
   breathe(o, c, x, y, z, yaw, vx, vz, dt) {
     if (SZ.sno.value < .5 || x > 8000 && z > 8000 || (o.br = (o.br ?? rnd(3)) - dt) > 0) return; o.br = rnd(3.8, 2.8);
@@ -528,7 +528,7 @@ export class Peds {
           if (p.st === 'talk' && p.t > 0 && !run) { p.yaw += angd(p.yaw, Math.atan2(P.x - p.x, P.z - p.z)) * Math.min(1, dt * 5); st = 'talk'; p.vx = p.vz = 0; p.cross = false; } else {
             if (p.st === 'talk') { p.st = 'walk'; } const flee = p.st === 'flee' && p.t > 0; if (p.st === 'flee' && !flee) p.st = 'walk'; if (p.st === 'wait' && ((p.wait -= dt) < 0 || p.out)) p.st = 'walk';
             if (p.st === 'garba') { st = 'garba'; p.vx = p.vz = 0; } else if (p.st === 'wait' && !run) { p.vx = p.vz = 0; } else {
-              let tx = p.x, tz = p.z, pace = flee ? 4.2 : p.phone ? p.sp * .8 : p.sp; let L = p.lead; if (L && (L.gone || L.st !== 'walk' || L.path !== p.path)) { L = p.lead = null; p.path = null; }
+              let tx = p.x, tz = p.z, pace = flee ? 4.2 : p.phone && !p.c.walk ? p.sp * .8 : p.sp; let L = p.lead; if (L && (L.gone || L.st !== 'walk' || L.path !== p.path)) { L = p.lead = null; p.path = null; }
               if (p.out) { tx = p.kx; tz = p.kz; pace = Math.max(pace, 2); p.cross = false; }
               else {
                 if (!p.path) { p.path = this.footPath(p.x, p.z, Math.random() < .5 ? 1 : -1); p.d = .5; p.xc = null; p.hold = 0; if (!p.path) { if (p.dist > 50) this.remove(i); continue; } }
