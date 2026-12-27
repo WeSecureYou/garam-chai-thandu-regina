@@ -2,6 +2,7 @@
 // All geometry writes directly into world.js's GB buffer builder (zero extra draw calls per building!)
 // and registers deterministic steam/smoke plume + festive string-light anchors for clutter.js.
 import { L } from './citytex.js';
+import { winOf, grid } from './glazing.js';
 import { keyOf } from './landmarks.js';
 
 export const lin = h => {
@@ -74,65 +75,29 @@ export function addOfficeFrame(g, a, le, nx, nz, { H, sh, fh, r }) {
   const band = r < .34 ? STONE : r < .7 ? ALU : BRONZE, y0 = sh || 0, n = Math.max(1, Math.round((H - y0) / fh)), step = (H - y0) / n, skip = n > 16 ? 2 : 1;
   const run = (lo, hi, d, col, top = col, tl = L.plain) => { const m = at(le / 2, d / 2 - .03); g.box(m[0], m[1], le + d, d + .06, lo, hi, ry, col, L.plain, top, tl); };
   for (let i = skip; i < n; i += skip) run(y0 + i * step - .24, y0 + i * step + .14, .14, band);
-  const bays = Math.max(1, Math.round(le / 6.4));
-  for (let i = 0; i <= bays; i++) { const end = i === 0 || i === bays, q = at(Math.min(le - .2, Math.max(.2, le * i / bays)), end ? .10 : .12); g.box(q[0], q[1], end ? .55 : .16, end ? .24 : .26, y0, H - .5, ry, end ? STONE : band, L.plain); }
+  const nu = Math.max(1, Math.round(le / 3.2)), bays = Math.max(1, Math.round(nu / 2)); // on the lines between two window bays
+  for (let i = 0; i <= bays; i++) { const end = i === 0 || i === bays, q = at(Math.min(le - .2, Math.max(.2, le * Math.min(nu, i * 2) / nu)), end ? .10 : .12); g.box(q[0], q[1], end ? .55 : .16, end ? .24 : .26, y0, H - .5, ry, end ? STONE : band, L.plain); }
   if (sh) run(sh + .26, sh + .72, .22, STONE, SNOW, L.snow); else { run(0, 1.05, .22, STONE.map(v => v * .55)); run(1.05, 1.22, .30, STONE, SNOW, L.snow); }
   run(H - .78, H - .46, .26, STONE); run(H - .46, H - .04, .48, STONE, SNOW, L.snow);
 }
 
-// Add projecting window sills, lintels & jamb reveals along a building facade edge
-export function addWindowRelief(g, a, le, nx, nz, { y0, y1, cw, fh, k, col, r }) {
-  if (le < 4.5 || y1 - y0 < 2.2) return;
-  const ry = Math.atan2(nx, nz);
-  const tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le;
-  const at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d];
-  const floors = Math.max(1, Math.round((y1 - y0) / fh));
-  const fStep = (y1 - y0) / floors;
-  const bays = Math.max(1, Math.round(le / cw));
-  const bStep = le / bays;
-  const sillC = k === 6 ? STONE : (r < .5 ? TRIM : STONE);
-  const lintelC = k === 6 ? STONE : col.map(v => v * .70);
-  // Keep triangle budget tight on mid/tall buildings with crisp string courses & vertical pier fins
-  if (floors > 6 || floors * bays > 32) {
-    const step = k === 4 ? fStep * 2 : fStep;
-    const mid = at(le / 2, .13);
-    for (let y = y0 + step; y < y1 - .45; y += step) {
-      g.box(mid[0], mid[1], le + .16, .26, y - .10, y + .09, ry, k === 4 ? DARK : sillC, L.plain, SNOW, L.snow);
-    }
-    // Subtle vertical pilaster fins every 2-3 bays on tall blocks to catch raking sun
-    const pStep = bays >= 6 ? Math.max(2, Math.round(bays / 3)) : 2;
-    for (let bi = pStep; bi < bays; bi += pStep) {
-      const pf = at(bStep * bi, .10);
-      g.box(pf[0], pf[1], .24, .20, y0, y1, ry, k === 4 ? DARK : col.map(v => v * .80), L.plain);
-    }
-    return;
-  }
-  const ww = Math.min(bStep * .58, k === 4 ? 2.1 : 1.75);
-  for (let fl = 0; fl < floors; fl++) {
-    const fy = y0 + fl * fStep;
-    const sillY = fy + fStep * .22;
-    const headY = fy + fStep * .78;
-    // Continuous thin string/belt course on masonry blocks
-    if (fl > 0 && ((k === 2 && (fl === 1 || fl === floors - 1)) || (k === 6 && fl % 2 === 0) || (k === 3 && fl % 2 === 0))) {
-      const mid = at(le / 2, .12);
-      g.box(mid[0], mid[1], le + .20, .24, fy - .11, fy + .09, ry, sillC, L.plain, SNOW, L.snow);
-    }
-    for (let bi = 0; bi < bays; bi++) {
-      const sc = bStep * (bi + .5);
-      const pS = at(sc, .13);
-      // Projecting snow-capped sill (15-16 cm reveal depth)
-      g.box(pS[0], pS[1], ww + .22, .26, sillY - .10, sillY + .03, ry, sillC, L.plain, SNOW, L.snow);
-      // Projecting lintel hood + left/right jamb reveals on brick, stone & apt buildings
-      if (k === 2 || k === 6 || k === 3) {
-        const pL = at(sc, .11);
-        g.box(pL[0], pL[1], ww + .28, .22, headY, headY + .18, ry, lintelC, L.plain, SNOW, L.snow);
-        if (floors <= 3 && bi < 5) {
-          for (const side of [-1, 1]) {
-            const pJ = at(sc + side * (ww * .5 + .05), .075);
-            g.box(pJ[0], pJ[1], .10, .15, sillY + .02, headY, ry, col.map(v => v * .76), L.plain);
-          }
-        }
-      }
+// Stone sills and heads standing out from the wall, exactly where the shader draws the windows. w: the wall as GB.wall cut it
+export function addWindowRelief(g, a, le, nx, nz, { w, skip, top, k, col, r }) {
+  if (le < 3 || top - skip < 2.2) return;
+  const { l, style, start, y0, y1, cw, fh } = w, [nu, nv] = grid(le, y1 - y0, cw, fh), cu = le / nu, cv = (y1 - y0) / nv;
+  const ry = Math.atan2(nx, nz), tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le, at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d];
+  const sillC = k === 6 ? STONE : (r < .5 ? TRIM : STONE), headC = k === 6 ? STONE : r < .5 ? STONE.map(v => v * .8) : col.map(v => v * .70), many = nu * nv > 70;
+  for (let f = 0; f < nv; f++) {
+    const fy = y0 + f * cv; if (fy < skip - .6 * cv) continue;
+    // a course of stone at some of the floors
+    if (fy > skip + .5 && (many || (k === 2 && (f === 1 || f === nv - 1)) || (k !== 2 && f % 2 === 0))) { const m = at(le / 2, .06); g.box(m[0], m[1], le + .12, .18, fy - .10, fy + .08, ry, sillC, L.plain, SNOW, L.snow); }
+    for (let c = 0; c < nu; c++) {
+      const W = winOf(l, style, start + c, [cu, cv]); if (!W) return; const lo = fy + W.y0, hi = fy + W.y1; if (lo < skip || hi > top || W.y0 < .3) continue;
+      const s = le - (c + .5) * cu, p = at(s, .06);
+      g.box(p[0], p[1], W.hw * 2 + .24, .20, lo - .11, lo, ry, sillC, L.plain, SNOW, L.snow);
+      if (l !== L.arch && l !== L.apt && !(many && c % 2)) { const q = at(s, .035); g.box(q[0], q[1], W.hw * 2 + .22, .13, hi, hi + .20, ry, headC, L.plain, SNOW, L.snow); }
+      if (l === L.arch && !many) { // a round hood of five stones
+        const cy = hi - W.hw, R = W.hw + .10; for (let q = 0; q < 6; q++) { const t = Math.PI * (q + .5) / 6, u = at(s + Math.cos(t) * R, .04), vy = cy + Math.sin(t) * R; g.box(u[0], u[1], .20 + .12 * Math.sin(t), .15, vy - .13, vy + .13, ry, sillC, L.plain); } }
     }
   }
 }

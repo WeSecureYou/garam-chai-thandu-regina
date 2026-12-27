@@ -11,6 +11,7 @@ import { Lod, cellFor } from './blocklod.js';
 import { Feed } from './feed.js';
 import helperUrl from './blockwork.js?worker&url';
 import { SCAN_GLSL, scanUniforms } from './scans.js';
+import { styled, winOf, grid } from './glazing.js';
 import { addIcicleRow, addWindowRelief, addFireEscape, addDownpipe, addRoofClutter, addHouseDetails, addEntranceRecess, addStreetBase, addWallDetails, addSkylinePlant, roofDeck, dressWall, capColour, addOfficeFrame, inKit } from './facade.js';
 import { facadeKit, kitDrop, kitUpdate } from './facadekit.js';
 export const TILE = 250;
@@ -1471,16 +1472,16 @@ const TOWER = ['#ffffff', '#f1e2c8', '#d9c3a6', '#c9cdd2', '#b9a797', '#e8ded0']
 function block(g, b, r, r2, name, meta) {
   const p = b.p, n = p.length / 2, k = b.k; const mc = /McCallum Hill Centre - Tower/.test(name), ley = k === 2 ? (r2 > .72 ? L.arch : L.brick) : k === 3 ? (r < .5 ? L.apt : r < .62 ? L.ribbon : L.brick) : k === 4 ? (mc || r < .2 ? L.bluglass : r < .45 ? L.curtain : r < .62 ? L.glass : r < .85 ? L.ribbon : L.apt) : k === 5 ? L.metal : L.stone;
   let col = k === 2 ? BC[Math.floor(r * BC.length)] : k === 3 ? (ley === L.apt ? HC[Math.floor(r2 * HC.length)] : BC[Math.floor(r2 * BC.length)]) : k === 5 ? lin(['#c8d0d4', '#9fb3c4', '#d8cdb8', '#a8b8a6'][Math.floor(r * 4)]) : k === 6 ? STONE : mc ? lin('#9fc4d4') : ley === L.ribbon || ley === L.glass || ley === L.curtain ? TOWER[Math.floor(r2 * TOWER.length)] : WHITE;
-  const fh = k === 4 ? 3.5 : k === 6 ? 4.2 : k === 5 ? 4 : 3.4, cw = k === 4 ? 3.2 : k === 6 ? 3.8 : k === 5 ? 6 : 3.6, sh = k === 2 || (k === 4 && b.h > 14) ? Math.min(3.6, b.h - .7) : 0, ov = Math.floor(r2 * 13), H = b.h, par = Math.min(.6, H * .08);
+  const fh = k === 4 ? 3.5 : k === 6 ? 4.2 : k === 5 ? 4 : 3.4, cw = k === 4 ? 3.2 : k === 6 ? 3.8 : k === 5 ? 6 : 3.6, sh = k === 2 || (k === 4 && b.h > 14) ? Math.min(3.6, b.h - .7) : 0, ov = Math.floor(r2 * 61), H = b.h, style = Math.floor(hash(b.x, b.z, 57) * 8), par = Math.min(.6, H * .08);
   // tall neighbours are never one stone: each takes its own depth of tone
   if (H > 18) { const t = [1, .74, 1.06, .86, .64][Math.floor(hash(b.x, b.z, 91) * 5)]; col = col.map(v => v * t); }
   let fireDone = false, adDone = false;
   for (let i = 0; i < (inKit(b) ? 0 : n); i++) { const j = (i + 1) % n, a = [p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1]]; const le = Math.hypot(a[2] - a[0], a[3] - a[1]), front = i === b.f || k === 4;
-    const nx = le > 0.01 ? (a[3] - a[1]) / le : 0, nz = le > 0.01 ? -(a[2] - a[0]) / le : 0;
-    if (sh && front && le > 3) { g.wall(...a, 0, sh, WHITE, L.shop, 3.6, 3.6, i, ov, 1); if (H - sh > 2.4) g.wall(...a, sh, H, col, ley, cw, fh, i * 3, ov); else g.wall(...a, sh, H, col, L.plain, cw, fh); g.box((a[0] + a[2]) / 2 + nx * .14, (a[1] + a[3]) / 2 + nz * .14, le, .34, sh, sh + .26, Math.atan2(nx, nz), DARK, L.plain, SNOW, L.snow); }
+    const start = Math.floor(hash(b.x + i * 3.7, b.z, 19) * 150), ou = styled(style, start), nx = le > 0.01 ? (a[3] - a[1]) / le : 0, nz = le > 0.01 ? -(a[2] - a[0]) / le : 0;
+    if (sh && front && le > 3) { g.wall(...a, 0, sh, WHITE, L.shop, 3.6, 3.6, i, ov, 1); if (H - sh > 2.4) g.wall(...a, sh, H, col, ley, cw, fh, ou, ov); else g.wall(...a, sh, H, col, L.plain, cw, fh); g.box((a[0] + a[2]) / 2 + nx * .14, (a[1] + a[3]) / 2 + nz * .14, le, .34, sh, sh + .26, Math.atan2(nx, nz), DARK, L.plain, SNOW, L.snow); }
     else if (k === 2 && H < 6 && front && le > 5) { g.wall(...a, 0, H, col, L.brick, cw, 40, 0, 0, .05); g.wall(a[0] + (a[2] - a[0]) * .06 + nx * .06, a[1] + (a[3] - a[1]) * .06 + nz * .06, a[2] - (a[2] - a[0]) * .06 + nx * .06, a[3] - (a[3] - a[1]) * .06 + nz * .06, 0, Math.min(3.1, H - .9), WHITE, L.shop, 3.4, 3.3, i, ov, 1); }
     else if (k === 2 && H < 6) { g.wall(...a, 0, H, col, r2 < .5 ? L.plain : L.metal, cw, fh); if (meta && le > 6) { const ry = Math.atan2(nx, nz), tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le, at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d], bn = Math.min(6, Math.max(1, Math.floor(le / 8))); for (let q = 0; q <= bn; q++) { const p2 = at(.35 + (le - .7) * q / bn, .09); g.box(p2[0], p2[1], .34, .2, 0, H - .1, ry, col.map(v => v * .76), L.plain); } const pm = at(le * .5, .05); g.box(pm[0], pm[1], le, .12, 0, Math.min(.55, H * .18), ry, lin('#4c5258'), L.plain); if (le > 8 && H > 3.2) { const ds = le * (.25 + r2 * .45), pd = at(ds, .06); g.box(pd[0], pd[1], 1.25, .12, 0, 2.28, ry, DARK, L.plain); g.box(pd[0], pd[1], .96, .15, .02, 2.15, ry, lin('#3d4349'), L.plain); const pc = at(ds, .46); g.box(pc[0], pc[1], 1.65, .92, 2.38, 2.52, ry, DARK, L.plain, SNOW, L.snow); const pe = at(ds + 1.35, .12); g.box(pe[0], pe[1], .54, .22, 1.15, 1.85, ry, lin('#8c949c'), L.plain, SNOW, L.snow); const pv = at(le * .78, .08); g.box(pv[0], pv[1], 1.3, .16, H - 1.9, H - 1.2, ry, lin('#363c42'), L.metal, SNOW, L.snow); } } }
-    else g.wall(...a, 0, H, col, ley, cw, fh, i * 3, ov);
+    else g.wall(...a, 0, H, col, ley, cw, fh, ou, ov);
     if (!LEAN && !LITE && (k === 5 || (k === 2 && H < 6)) && le > 1) {
       // where this wall's own doors already are, so the snow bank leaves them clear
       const nd = k === 5 ? Math.min(5, Math.floor(le / 12)) : 0, doors = Array.from({ length: nd }, (_, q) => [le * (q + .5) / nd, 2.3]);
@@ -1489,14 +1490,14 @@ function block(g, b, r, r2, name, meta) {
     }
     if (le > 1) { g.box((a[0] + a[2]) / 2, (a[1] + a[3]) / 2, le + .26, .42, H - .04, H + .22, Math.atan2(nx, nz), k === 6 ? STONE : LEAN || LITE ? DARK : capColour(r2), L.plain, LEAN || LITE ? SNOW : capColour(r2), LEAN || LITE ? L.snow : L.plain);
       if (le > 5) {
-        trims(g, a, le, nx, nz, { k, H, sh, front: i === b.f, col, r, r2, ley, i });
+        trims(g, a, le, nx, nz, { k, H, sh, front: i === b.f, col, r, r2, ley, i, start });
         if (meta && !LEAN && !LITE && (k === 6 || (i === b.f && (k === 3 || (k === 4 && !sh))))) {
           addStreetBase(g, a, le, nx, nz, { k, H, sh: k === 6 ? Math.min(3.8, H * .34) : sh, col, r, r2, i, front: i === b.f });
         }
         if ((k === 3 || k === 4 || k === 6) && i === b.f && (meta || H > 26)) addEntranceRecess(g, a, le, nx, nz, { k, H, front: true, col, sh, r });
         if ((meta || H > 26) && k === 4 && !mc) addOfficeFrame(g, a, le, nx, nz, { H, sh: sh && front ? sh : 0, fh, r });
         else if (meta && !LEAN && !LITE && k !== 5 && !(k === 2 && H < 6) && ley !== L.bluglass && ley !== L.curtain && (front || ((k === 2 || k === 3) && r > .45) || k === 6)) {
-          addWindowRelief(g, a, le, nx, nz, { y0: sh && front ? sh + .25 : (k === 6 || k === 3 ? Math.min(3.9, H * .34) : 0), y1: H - .6, cw, fh, k, col, r });
+          addWindowRelief(g, a, le, nx, nz, { w: { l: ley, style, start, y0: sh && front ? sh : 0, y1: H, cw, fh }, skip: sh && front ? sh + .25 : (k === 6 || (k === 3 && i === b.f) ? Math.min(3.9, H * .34) : 0), top: H - .3, k, col, r });
         }
         if (meta && i === b.f && H < 14 && r > .45) {
           addIcicleRow(g, a[0] + nx * .18, a[1] + nz * .18, a[2] + nx * .18, a[3] + nz * .18, H - .12, nx, nz, b.x + i * 7.3, .45, 2.2);
@@ -1531,10 +1532,10 @@ function block(g, b, r, r2, name, meta) {
 }
 // what makes a wall read as a building: cornices, piers, awnings, canopies, balconies
 const AWN = ['#a3262c', '#1f5c46', '#1d3f6e', '#c98414', '#3a3d42', '#6b2447'].map(lin), RAIL = lin('#3a4046');
-function trims(g, a, le, nx, nz, { k, H, sh, front, col, r, r2, ley, i }) {
+function trims(g, a, le, nx, nz, { k, H, sh, front, col, r, r2, ley, i, start }) {
   const ry = Math.atan2(nx, nz), tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le, at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d], mid = at(le / 2, .14), dim = col.map(v => v * .8);
   if ((k === 2 || k === 6 || (k === 3 && ley === L.brick)) && H > 5) { const c = k === 6 ? STONE : r2 < .5 ? TRIM : dim; g.box(mid[0], mid[1], le + .34, .60, H - .55, H - .18, ry, c, L.plain, SNOW, L.snow); g.box(mid[0], mid[1], le + .12, .32, H - .95, H - .55, ry, dim); if (front && le < 45) for (let s = .5; s < le; s += 1.5) { const q = at(s, .32); g.box(q[0], q[1], .22, .32, H - .85, H - .55, ry, c); } }
-  if ((k === 2 || k === 3) && H > 6 && le > 9) { const n = Math.min(9, Math.round(le / 7)); for (let q = 0; q <= n; q++) { const w = at(.35 + (le - .7) * q / n, .11); g.box(w[0], w[1], .62, .26, sh && front ? sh + .25 : 0, H - .95, ry, dim, L.plain); } }
+  if ((k === 2 || k === 3) && H > 6 && le > 9) { const n = Math.min(9, Math.round(le / 7)); for (let q = 0; q <= n; q++) { const nu = grid(le, H, 3.6, 3.4)[0], w = at(Math.min(le - .3, Math.max(.3, Math.round(q * nu / n) * le / nu)), .09); g.box(w[0], w[1], .58, .22, sh && front ? sh + .25 : 0, H - .95, ry, dim, L.plain); } }
   if (k === 2 && front) { const c = AWN[Math.floor(r * 53) % AWN.length], n = Math.max(1, Math.round(le / 7.2)), y = Math.min(3, H - 1), w = le / n; for (let q = 0; q < n; q++) {
     if (hash(q, r * 99) < .25) continue;
     const s0 = w * q + .5, span = w - 1, m = Math.max(3, Math.round(span / .55)), y1 = y - .15, y0 = y - .85;
@@ -1554,7 +1555,7 @@ function trims(g, a, le, nx, nz, { k, H, sh, front, col, r, r2, ley, i }) {
     }
   } }
   // Apartment balconies: clean slab + slim handrail + corner posts + mid/picket bars (no solid floating cyan boxes)
-  if (k === 3 && H > 6 && H < 45 && le > 12 && ley === L.apt) { const n = Math.min(4, Math.floor(le / 9)), fl = Math.floor(H / 3.4); for (let q = 0; q < n; q++) for (let f = 1; f < fl; f++) { const s = le * (q + .5) / n, w = at(s, .72), y = f * H / fl, o = at(s, 1.40); g.box(w[0], w[1], 3.3, 1.42, y - .10, y + .06, ry, TRIM, L.plain, SNOW, L.snow); g.box(o[0], o[1], 3.3, .06, y + .98, y + 1.04, ry, RAIL, L.plain); g.box(o[0], o[1], 3.3, .04, y + .16, y + .20, ry, RAIL, L.plain); for (const sd of [-1, 0, 1]) { const ep = at(s + sd * 1.6, 1.40); g.box(ep[0], ep[1], .06, .06, y + .06, y + 1.02, ry, RAIL, L.plain); } } }
+  if (k === 3 && H > 6 && H < 45 && le > 12 && ley === L.apt) { const [nu, fl] = grid(le, H, 3.6, 3.4), skip = nu > 14 ? 4 : 2; for (let q = 0; q < nu; q++) if (((start + q) & 1) && (start + q) % skip < 2) for (let f = 1; f < fl; f++) { const s = le - (q + .5) * le / nu, w = at(s, .72), y = f * H / fl, o = at(s, 1.40); g.box(w[0], w[1], 3.3, 1.42, y - .10, y + .06, ry, TRIM, L.plain, SNOW, L.snow); g.box(o[0], o[1], 3.3, .06, y + .98, y + 1.04, ry, RAIL, L.plain); g.box(o[0], o[1], 3.3, .04, y + .16, y + .20, ry, RAIL, L.plain); for (const sd of [-1, 0, 1]) { const ep = at(s + sd * 1.6, 1.40); g.box(ep[0], ep[1], .06, .06, y + .06, y + 1.02, ry, RAIL, L.plain); } } }
   if (k === 5) { // Real paneled steel roll-up loading doors (no L.siding house window!) with hood, bollards & lamp
     const n = Math.min(5, Math.floor(le / 12)), dh = Math.min(3.8, H - .8);
     for (let q = 0; q < n; q++) {
