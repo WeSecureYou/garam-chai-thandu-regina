@@ -46,7 +46,7 @@ export default async ({ page, E, wait }) => {
       const was = [{ x: 0, z: 0, d: 0, down: true, up: 0 }, { x: 0, z: 0, d: 0, down: true, up: 0 }]; r0.f.forEach((q, i) => Object.assign(was[i], q.toe && { x: q.toe.x, z: q.toe.z }));
       let col = 0, steps = 0, started = null, stopped = null, lastShot = 0;
       const shot = (label, r, gap, hip) => {
-        const h = view.height * .8, w = h * CW / CH; X.drawImage(view, (view.width - w) / 2, (view.height - h) / 2, w, h, col * CW, row * CH, CW, CH);
+        const h = view.height * .92, w = h * CW / CH; X.drawImage(view, (view.width - w) / 2, (view.height - h) / 2, w, h, col * CW, row * CH, CW, CH);
         const lines = [`${name} · ${label}`, `feet apart ${(gap * 100).toFixed(0)} cm (max ${(max.gap * 100).toFixed(0)})`, `hip drop ${(max.hip * 100).toFixed(1)} cm · slide ${(max.slide * 100).toFixed(1)} cm`];
         X.fillStyle = 'rgba(12,16,22,.78)'; X.fillRect(col * CW + 6, row * CH + 6, CW - 12, 66); X.fillStyle = '#fff'; X.font = '600 17px system-ui'; lines.forEach((s, i) => X.fillText(s, col * CW + 14, row * CH + 27 + i * 20));
         out.push(`${lines.join(' | ')}`); max = { gap: 0, hip: 0, slide: 0 }; col++; lastShot = r.t;
