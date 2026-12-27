@@ -3,9 +3,8 @@
 import * as THREE from 'three';
 import { pip, boxOf } from './world.js';
 import { SZ } from './season.js';
+import { Lake, LEVEL } from './lake.js';
 
-const MAX_DEPTH = 5.0;      // metres at deep water
-const SHORE_SPAN = 15.0;    // metres from shore to reach MAX_DEPTH
 const FLOAT_TIME = 2.6;     // seconds car floats nose-heavy before sinking
 const SINK_TIME = 7.0;      // seconds car takes to sink completely
 const MAX_BREATH = 20.0;    // seconds of breath in deep water / head under
@@ -38,20 +37,17 @@ function bubbleDot() {
   return new THREE.CanvasTexture(c);
 }
 
-// The shore: a strip along every lake edge. Wet mud outside, a sandy shallow that fades into deep water, thin foam lines that roll in.
-function shoreStrip(lakes, U) {
-  const pos = [], at = [], idx = [], seen = new Set(), key = (a, b) => [a, b].sort().join('|');
-  for (const a of lakes) for (let i = 0, p = a.p, n = p.length; i < n; i += 2) { const j = (i + 2) % n, k = key(p[i].toFixed(1) + ',' + p[i + 1].toFixed(1), p[j].toFixed(1) + ',' + p[j + 1].toFixed(1)); if (seen.has(k)) seen.add('2' + k); seen.add(k); }
-  for (const a of lakes) {
-    const p = a.p, n = p.length / 2; let area = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n; area += p[i * 2] * p[j * 2 + 1] - p[j * 2] * p[i * 2 + 1]; }
-    const sg = area > 0 ? 1 : -1, nor = i => { const j = (i + 1) % n, x = p[j * 2] - p[i * 2], z = p[j * 2 + 1] - p[i * 2 + 1], l = Math.hypot(x, z) || 1; return [-z / l * sg, x / l * sg, l]; };
-    let s = 0; const first = pos.length / 3;
-    for (let q = 0; q <= n; q++) {
-      const i = q % n, A = nor((i + n - 1) % n), B = nor(i), mx = A[0] + B[0], mz = A[1] + B[1], ml = Math.hypot(mx, mz) || 1, m = 1 / Math.max(.6, ml / 2), x = mx / ml * m, z = mz / ml * m;
-      let w = 9; while (w > 1 && !pip(p[i * 2] + x * w * 1.6, p[i * 2 + 1] + z * w * 1.6, p)) w *= .6;
-      for (const d of [-1.3, 0, w]) { pos.push(p[i * 2] + x * d, .015, p[i * 2 + 1] + z * d); at.push(d < 0 ? -1 : d / w, w); }
-      if (q < n) { const j = (i + 1) % n, k = key(p[i * 2].toFixed(1) + ',' + p[i * 2 + 1].toFixed(1), p[j * 2].toFixed(1) + ',' + p[j * 2 + 1].toFixed(1)); const o = first + q * 3; if (!seen.has('2' + k)) for (const e of [0, 1]) idx.push(o + e, o + e + 1, o + e + 3, o + e + 1, o + e + 4, o + e + 3); s += B[2]; }
-    }
+// The bank: a band of wet sand and mud on the land side of every shore, darkest where the water last reached.
+// The water itself, the edge of it and its foam are drawn by lake.js.
+function shoreStrip(lake, U) {
+  const pos = [], at = [], idx = [];
+  for (const [x0, z0, x1, z1] of lake.shore.edges) {
+    const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz); if (l < .05) continue;
+    let nx = -dz / l, nz = dx / l; if (lake.shore.inside((x0 + x1) / 2 + nx * .3, (z0 + z1) / 2 + nz * .3)) { nx = -nx; nz = -nz; } // now points at the land
+    const o = pos.length / 3, ux = dx / l, uz = dz / l;
+    // a little long at both ends, so the bends close up
+    for (const [x, z, e] of [[x0, z0, -.7], [x1, z1, .7]]) for (const d of [-.5, .5, 2.1]) { pos.push(x + ux * e + nx * d, .015, z + uz * e + nz * d); at.push(d, e < 0 ? e : l + e); }
+    idx.push(o, o + 1, o + 3, o + 3, o + 1, o + 4, o + 1, o + 2, o + 4, o + 4, o + 2, o + 5);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('shore', new THREE.Float32BufferAttribute(at, 2)); g.setIndex(idx);
   const N = new Float32Array(pos.length); for (let i = 1; i < N.length; i += 3) N[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
@@ -63,18 +59,15 @@ function shoreStrip(lakes, U) {
       float sh1(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
       float sn1(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(sh1(i),sh1(i+vec2(1,0)),f.x),mix(sh1(i+vec2(0,1)),sh1(i+vec2(1,1)),f.x),f.y); }
       ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        float big=sn1(vP*.45), mid=sn1(vP*1.7), fin=sn1(vP*7.), far=length(vViewPosition);
-        float d=vS.x<0.?vS.x*1.3:vS.x*vS.y;                       // metres from the edge, minus is on land
-        float w=d+(big-.5)*1.3+(mid-.5)*.5+sin(uT*.7+big*6.)*.16; // the waterline wanders and laps
-        vec3 mud=mix(vec3(.085,.070,.048),vec3(.16,.135,.095),fin), sand=mix(vec3(.15,.150,.085),vec3(.055,.10,.080),smoothstep(0.,4.,w));
-        float onLand=1.-smoothstep(-.12,.10,w), al=mix((1.-smoothstep(.0,min(vS.y,7.5),w))*.88,1.,onLand)*smoothstep(-1.25,-.55,d+(fin-.5)*.5+(mid-.5)*.4);
-        float lace=smoothstep(.38,.72,sn1(vP*3.1+vec2(uT*.12,0.))*.6+fin*.4), roll=fract(w*.30+uT*.11+big*.6);
-        float foam=smoothstep(.86,.97,roll)*(1.-smoothstep(.985,1.,roll))*(1.-smoothstep(1.,6.,w))*lace*.75;
-        foam=max(foam,(1.-smoothstep(.05,.34,abs(w-.16)))*(.35+.65*lace)*.8)*(1.-smoothstep(60.,170.,far)*.7);
-        diffuseColor.rgb=mix(mix(sand,mud,onLand),vec3(.80,.85,.86),foam*(1.-onLand)); diffuseColor.a=max(al,foam*(1.-onLand))*uOpen;`).replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);');
+        float big=sn1(vP*.45), mid=sn1(vP*1.7), fin=sn1(vP*7.), peb=sn1(vP*19.);
+        float d=vS.x+(big-.5)*1.1+(mid-.5)*.45+sin(uT*1.1+big*7.)*.12;      // metres up the bank
+        float wet=1.-smoothstep(.15,.95,d);
+        vec3 dry=mix(vec3(.17,.14,.095),vec3(.29,.245,.165),fin)*(.85+.3*peb);
+        diffuseColor.rgb=mix(dry,vec3(.062,.052,.036)*(.8+.5*peb),wet);
+        diffuseColor.a=(1.-smoothstep(.55,1.9,d+(fin-.5)*.55))*smoothstep(-.55,-.2,vS.x)*uOpen;`).replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);');
   };
-  m.customProgramCacheKey = () => 'shore2';
-  const mesh = new THREE.Mesh(g, m); mesh.name = 'lake-shore'; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.matrixAutoUpdate = false; mesh.userData.open = open; return mesh;
+  m.customProgramCacheKey = () => 'shore3';
+  const mesh = new THREE.Mesh(g, m); mesh.name = 'lake-shore'; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.renderOrder = 2; g.computeBoundingSphere(); mesh.userData.open = open; return mesh;
 }
 
 export class Water {
@@ -163,7 +156,7 @@ export class Water {
     this.bubblePts.frustumCulled = false;
     this.group.add(this.bubblePts);
 
-    G.scene.add(this.group); if (G.ices?.length) { this.shore = shoreStrip(G.ices, G.U); G.scene.add(this.shore); }
+    G.scene.add(this.group); this.lake = new Lake(G); if (G.ices?.length) { this.shore = shoreStrip(this.lake, G.U); G.scene.add(this.shore); }
 
     // Underwater DOM tint overlay (no render target, no side/accent borders)
     this.el = document.createElement('div');
@@ -190,34 +183,8 @@ export class Water {
     mesh.instanceMatrix.needsUpdate = true;
   }
 
-  // Distance to nearest edge of the water polygon containing (x, z), in metres.
-  // Returns 0 if not in open water (or if frozen 'ice' in winter).
-  depth(x, z) {
-    const G = this.G;
-    if (G.inside) return 0;
-    const sf = G.surface(x, z);
-    if (!sf || sf.k !== 'water') return 0;
-    let minD = SHORE_SPAN;
-    for (const a of G.ices || []) {
-      const b = boxOf(a);
-      if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) continue;
-      if (!pip(x, z, a.p)) continue;
-      const p = a.p;
-      const n = p.length;
-      for (let i = 0; i < n; i += 2) {
-        const j = (i + 2) % n;
-        const x0 = p[i], z0 = p[i + 1];
-        const dx = p[j] - x0, dz = p[j + 1] - z0;
-        const len2 = dx * dx + dz * dz || 1;
-        let t = ((x - x0) * dx + (z - z0) * dz) / len2;
-        if (t < 0) t = 0; else if (t > 1) t = 1;
-        const d = Math.hypot(x - (x0 + dx * t), z - (z0 + dz * t));
-        if (d < minD) minD = d;
-      }
-      return Math.min(MAX_DEPTH, (minD / SHORE_SPAN) * MAX_DEPTH);
-    }
-    return 0;
-  }
+  // metres of water at (x, z); 0 on land, on a bridge, indoors and when the lake is ice
+  depth(x, z) { return this.G.inside ? 0 : this.lake.depth(x, z); }
 
   // Nearest edge point of any open-water polygon in G.ices. Reuses `out` (zero allocations).
   nearestShore(x, z, out = this._shore) {
@@ -251,9 +218,10 @@ export class Water {
 
   splash(x, z, power = 1, isCar = false) {
     const p = Math.max(0.4, Math.min(2.4, power));
-    // Ring wave
+    this.lake.push(x, z, isCar ? 1.4 : .45, -(isCar ? .09 : .04) * p);
+    // Ring wave (painted rings only where there is no ripple picture)
     const r = this._rings[this._ringIdx++ % RING_POOL];
-    r.active = true; r.x = x; r.z = z; r.age = 0;
+    r.active = !this.lake.rip; r.x = x; r.z = z; r.age = 0;
     r.life = 0.8 + p * 0.45;
     r.s0 = isCar ? 1.0 : 0.45;
     r.s1 = isCar ? (3.2 + p * 2.4) : (1.4 + p * 1.1);
@@ -341,6 +309,7 @@ export class Water {
   }
 
   update(dt) {
+    this.lake.update(Math.max(0, dt || 0));
     if (this.shore) { const o = Math.max(0, 1 - SZ.sno.value * 2); this.shore.userData.open.value = o; this.shore.visible = o > 0; }
     if (!(dt > 0)) return;
     const G = this.G;
@@ -364,6 +333,8 @@ export class Water {
         // Shallow edge: strong drag, still drivable back out
         const k = Math.exp(-dt * (1.1 + d * 2.2));
         pc.vx *= k; pc.vz *= k;
+        const v = Math.hypot(pc.vx, pc.vz);
+        if (v > 1) for (const sd of [-1, 1]) this.lake.push(pc.x + Math.cos(pc.yaw) * sd * pc.spec.width * .45, pc.z - Math.sin(pc.yaw) * sd * pc.spec.width * .45, .5, -.008 * Math.min(5, v));
       }
       this.depthNow = d;
       this.wasCarWater = d > 0.12;
@@ -401,6 +372,8 @@ export class Water {
         const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), o = c.spec.width * .5, f = c.spec.length * (.46 - Math.random() * .3), q = v * (.22 + Math.random() * .2);
         G.fx.emit(c.x + sn * f + cs * o * sd, .1, c.z + cs * f - sn * o * sd, c.vx * .5 + cs * sd * q, v * (.18 + Math.random() * .22), c.vz * .5 - sn * sd * q, .26 + Math.random() ** 2 * .7, .8, .7, 4, 6.5);
       }
+
+      if (c.y > -1.2) for (const e of [-.42, .42]) this.lake.push(c.x + Math.sin(c.yaw) * c.spec.length * e, c.z + Math.cos(c.yaw) * c.spec.length * e, .7, -.006 * (1 + Math.sin(this.t * 5 + e * 7)) - .004 * Math.min(4, v));
 
       if (s.st === 'float') {
         const bob = Math.sin(this.t * 2.5 + s.bobPh) * 0.08;
@@ -452,11 +425,14 @@ export class Water {
           const slow = Math.max(0.45, 1 - (d / WADE_DEPTH) * 0.52);
           P.vx *= slow; P.vz *= slow;
           P.y = -d * 0.78;
+          const v = Math.hypot(P.vx, P.vz);
+          if (v > .2) this.lake.push(P.x + P.vx * .08, P.z + P.vz * .08, .3, -.010 * Math.min(2, v));
         } else {
           // Deep water: swim slowly at surface with bob
           this.swimming = true;
           P.vx *= 0.68; P.vz *= 0.68;
           const bob = Math.sin(this.t * 2.8) * 0.08;
+          this.lake.push(P.x, P.z, .35, -.009 * (1 + Math.sin(this.t * 7)) - .002 * Math.hypot(P.vx, P.vz));
           if (!this.sinking) {
             P.y = -WADE_DEPTH * 0.88 + bob;
             this.breath = Math.max(0, this.breath - dt);
@@ -545,7 +521,7 @@ export class Water {
       }
       const p = r.age / r.life;
       const sc = r.s0 + (r.s1 - r.s0) * p;
-      this._dummy.position.set(r.x, 0.06, r.z);
+      this._dummy.position.set(r.x, LEVEL + .05, r.z);
       this._dummy.rotation.set(0, 0, 0);
       this._dummy.scale.set(sc, 1, sc);
       this._dummy.updateMatrix();
