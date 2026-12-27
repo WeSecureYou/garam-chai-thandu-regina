@@ -1,5 +1,6 @@
 // Unit radius, unit half-width. Replace the entire rotating assembly with one
-// opaque draw. The brake stays in hub coordinates while the spoke contrast fades.
+// draw. The brake stays in hub coordinates while the spoke contrast fades. As the
+// wheel speeds up it fades in over the real spokes, so nothing ever pops.
 import * as THREE from 'three';
 
 const profile = [[0, .99], [.18, .99], [.24, .94], [.61, .92], [.67, .98],
@@ -27,7 +28,8 @@ export function rimBands(h) {
 }
 export function spunWheel(radius, width, side, bands) {
   const motion = new THREE.Vector2();
-  const mat = new THREE.MeshStandardMaterial({ color: bands?.[1] ?? 0x93979c, metalness: .65, roughness: .36 });
+  // always in the see-through pass: switching that on later would build a new shader mid-drive
+  const mat = new THREE.MeshStandardMaterial({ color: bands?.[1] ?? 0x93979c, metalness: .65, roughness: .36, transparent: true });
   mat.onBeforeCompile = shader => {
     shader.uniforms.capTint = { value: bands?.[0] ?? mat.color };
     shader.uniforms.lipTint = { value: bands?.[2] ?? mat.color };
@@ -59,7 +61,7 @@ export function spunWheel(radius, width, side, bands) {
   };
   const m = new THREE.Mesh(shape, mat);
   m.userData.motion = motion;
-  m.scale.set(side * width / 2, radius, radius);
+  m.scale.set(side * width / 2 * 1.006, radius * 1.004, radius * 1.004); // a hair outside the real one while both show
   m.castShadow = m.receiveShadow = true;
   return m;
 }
@@ -67,11 +69,12 @@ export function spunWheel(radius, width, side, bands) {
 export function rollWheel(w, angle, speed) {
   w.s.rotation.x = angle;
   if (!w.disc) return;
-  const blur = THREE.MathUtils.smoothstep(Math.abs(speed), 6.8, 16.67);
+  const blur = THREE.MathUtils.smoothstep(Math.abs(speed), 5.5, 16.67), over = blur < .97;
   w.blur = blur;
-  w.s.visible = !blur;
-  w.disc.visible = !!blur;
-  if (w.disc.userData.brakes) for (const m of w.disc.userData.brakes) m.visible = !blur;
+  w.s.visible = over;
+  w.disc.visible = blur > .03;
+  w.disc.material.opacity = blur < .97 ? blur : 1;
+  if (w.disc.userData.brakes) for (const m of w.disc.userData.brakes) m.visible = over;
   if (blur) {
     const motion = w.disc.userData.motion;
     motion.x += Math.atan2(Math.sin(angle - (w.lastAngle ?? angle)), Math.cos(angle - (w.lastAngle ?? angle))) * (1 - .88 * Math.sqrt(blur));

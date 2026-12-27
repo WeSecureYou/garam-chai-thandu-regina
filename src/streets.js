@@ -317,7 +317,7 @@ if(vA.y*s<.006)discard;gl_FragColor=vec4(c,vA.y*s);
   emit(x, y, z, vx, vy, vz, s, l, al, k = 0, g = 0) { const d = this.d[this.i = (this.i + 1) % this.N], o = this.i * 3; this.p[o] = x; this.p[o + 1] = y; this.p[o + 2] = z; d.v[0] = vx; d.v[1] = vy; d.v[2] = vz; d.t = 0; d.l = l; d.s = s; d.al = al; d.k = k; d.g = g; this.a[this.i * 4 + 3] = Math.random(); this.dirty = true; }
   // tyres on a wet road: a low fog behind every wheel, and a sheet of water to the side now and then when one hits standing water
   spray(dt) {
-    const G = this.G, S = G.sky, wet = SZ.sno.value > .3 || G.inside ? 0 : Math.min(1, S.w.rain * 1.5 + Math.max(0, S.damp - .55)); if (wet < .12) return; const rr = (a, b) => a + Math.random() * (b - a), me = G.player.car, all = G.traffic.cars.includes(me) || !me ? G.traffic.cars : [...G.traffic.cars, me];
+    const G = this.G, S = G.sky, wet = SZ.sno.value > .3 || G.inside ? 0 : Math.min(1, S.w.rain * 1.5 + Math.max(0, S.damp - .55)); if (wet < .12) return; const rr = (a, b) => a + Math.random() * (b - a), me = G.player.car, all = G.multi.driven(G.traffic.cars.includes(me) || !me ? G.traffic.cars : [...G.traffic.cars, me]);
     for (const c of all) {
       const f = Math.hypot(c.vx || 0, c.vz || 0); if (f < 5 || c.mode === 'parked') continue; const d = Math.hypot(c.x - G.focus.x, c.z - G.focus.z); if (d > 60) continue;
       const sx = Math.sin(c.yaw), cz = Math.cos(c.yaw), L = (c.spec.length || 4.5) * .36, w = c.r * .78, k = Math.min(1, f / 24), n = dt * (10 + 44 * k) * wet * (d < 28 ? 1 : .5) * (LEAN ? .35 : 1);

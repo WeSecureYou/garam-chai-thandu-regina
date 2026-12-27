@@ -214,7 +214,8 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
   return api = { color: color ?? tpl.color,
     id, spec, group, shell, real,
     wheels: wheels.map(({ obj, radius: r, front }) => ({ obj, radius: r, front })),
-    setSteer(rad, pitch = 0, roll = 0, lift = 0) {
+    // up: how high each wheel stands on its own bit of ground (front left, front right, rear left, rear right)
+    setSteer(rad, pitch = 0, roll = 0, lift = 0, up = null) {
       real?.steer(rad);
       if (fork) fork.quaternion.setFromAxisAngle(axis, rad);
       else for (const w of wheels) if (w.front) w.obj.rotation.y = rad;
@@ -225,7 +226,8 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
       const hubs = real?.wheels.length ? real.wheels : wheels;
       for (const w of hubs) {
         const hub = w.g || w.obj, p = hub.position;
-        p.y = (((w.h?.c.y ?? w.radius) + lift + sp * p.z) / cp - sr * p.x) / cr;
+        const n = up ? (p.z < 0 ? 2 : 0) : 0, g = !up ? 0 : Math.abs(p.x) < .05 ? (up[n] + up[n + 1]) / 2 : up[n + (p.x < 0 ? 1 : 0)];
+        p.y = (((w.h?.c.y ?? w.radius) + lift + g + sp * p.z) / cp - sr * p.x) / cr;
         hub.rotation.set(-pitch, (w.h?.front ?? w.front) ? rad : 0, -roll, 'ZXY');
       }
     },
