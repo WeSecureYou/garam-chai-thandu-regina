@@ -769,7 +769,7 @@ export class Clutter {
   }
 
   buildBirds() {
-    const N = this.tier === 2 ? 58 : this.tier === 1 ? 44 : 16;
+    const N = 10; // the ravens; geese live in skylife.js
     // Simple sculpted raven/goose V-wing silhouette (2 angled triangles per wing + body)
     const p = [
       // Left wing
