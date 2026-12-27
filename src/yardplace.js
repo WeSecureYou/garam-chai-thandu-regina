@@ -27,6 +27,8 @@ export function* yards(G, { x0, z0, d, place, carAt }) {
     const front = D > 5 && D < 24 ? D - 3.15 : 0;
 
     // ---- along the walls
+    // the two carts, out by the drive or the corner
+    if (h(24) < .6) { const t = drive > -99 ? drive + (drive < door ? 2.15 : -2.15) : le - .9; if (put('trash', ...at(t, .5), out + (h(25) - .5) * .3, .32, { hit: .3 })) put('recycle', ...at(t + .78, .52 + h(26) * .2), out + (h(27) - .5) * .4, .32, { hit: .3 }); }
     if (h(1) < .42) put('shovel', ...at(door + 1.15, .03), out, .3, { free: true });
     if (h(2) < .14) put('bikeLean', ...at(door - 1.9, .32), along + (h(3) - .5) * .2, .7, { road: .5 });
     for (let w = 0; w < n; w++) {

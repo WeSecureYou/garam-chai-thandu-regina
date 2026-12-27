@@ -182,6 +182,20 @@ export function* prairie(G, { x0, z0, d, AR, place }) {
       else if (h < .315) { for (let k = 0; k < 3; k++) put('grainBin', ...at(k * 7.4, (k % 2) * 1.5), yaw + Math.PI + (hash(k, cx, 102) - .5) * .5, 3.2, { hit: 3, road: 14 }); }
     }
   }
+  // the big parks further out: a table, a seat, a snowman, a run of drift fence, well apart
+  if (mid >= 1100 && parks.length) for (let i = 0; i < 7; i++) {
+    yield;
+    for (let j = 0; j < 7; j++) {
+      const c = TILE / 7, cx = x0 + (i + .15 + hash(x0 + i, z0 + j, 103) * .7) * c, cz = z0 + (j + .15 + hash(z0 + j, x0 + i, 104) * .7) * c;
+      const h = hash(cx, cz, 105), h2 = hash(cz, cx, 106);
+      if (h > .24 || paved(cx, cz) || !parks.some(a => pip(cx, cz, a.p)) || houses.some(b => Math.hypot(b.x - cx, b.z - cz) < b.r + 16)) continue;
+      const yaw = h2 * 6.28, ux = Math.cos(yaw), uz = -Math.sin(yaw);
+      if (h < .07) { if (put('picnic', cx, cz, yaw, .85, { hit: .8, road: 3 }) && h2 < .5) put('dbin', cx + ux * 1.7, cz + uz * 1.7, yaw, .34, { hit: .3, road: 3 }); }
+      else if (h < .12) put('bench', cx, cz, yaw, .4, { len: .5, hit: .6, road: 3 });
+      else if (h < .16) put(h2 < .65 ? 'snowman' : 'sled', cx, cz, yaw, .5, { road: 3 });
+      else for (let k = -3; k <= 3; k++) put('snowFence', cx + ux * k * 2, cz + uz * k * 2, yaw, .9, { road: 4, hit: .5 });
+    }
+  }
   // along the railway: spare ties, rail lengths and a signal cabinet
   yield;
   for (const line of G.M.rails || []) {
