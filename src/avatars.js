@@ -627,11 +627,11 @@ export class RealisticAvatar {
   // feet of both land together and never slide
   gaits(v, dt) {
     if (v > .05 && dt > 0) { if (this.still) { const f = this.feet?.f; if (f) this.phase = f[0].al < f[1].al ? .5 : 0; } this.still = false; } else if (v <= .05) this.still = true;
-    const T = this.want, S = this.scale, own = this.action(this.gait) ? this.gait : 'walk', walk = this.style ? own : own === 'stroll' && v > 1.25 * S ? 'walk' : v > 1.75 * S && own !== 'brisk' ? 'brisk' : own, L = [walk, 'jog', 'run', 'sprint'], N = L.map((k) => (this.action(k)?.info.nativeSpeed || 1.4) * S);
+    const T = this.want, S = this.scale, own = this.action(this.gait) ? this.gait : 'walk', walk = this.style ? own : (own === 'stroll' || own === 'cool') && v > 1.2 * S && v < 1.75 * S ? 'walk' : v > 1.75 * S && own !== 'brisk' ? 'brisk' : own, L = [walk, 'jog', 'run', 'sprint'], N = L.map((k) => (this.action(k)?.info.nativeSpeed || 1.4) * S);
     let i = 0; while (i < 2 && v > N[i + 1]) i++; const u = smooth(i ? N[i] : max(N[0] * 1.12, 1.9 * S), i ? N[i + 1] : max(N[1] * .94, 2.4 * S), v), go = smooth(.05, .5, v);
     T[L[i]] = (T[L[i]] || 0) + go * (1 - u); if (u > 0) T[L[i + 1]] = (T[L[i + 1]] || 0) + go * u; T[this.stand] = (T[this.stand] || 0) + 1 - go;
     const st = (k) => { const a = this.action(k); return (a?.info.nativeSpeed || 1.4) * S * (a?.info.dur || 1); }, stride = st(L[i]) * (1 - u) + st(L[i + 1]) * u; // metres in one full cycle
-    this.phase = (this.phase + dt * clamp(v / (stride * max(go, .55)), .35, 2.4) * (this.backing ? -1 : 1) + 1) % 1;
+    this.phase = (this.phase + dt * clamp(v / (stride * max(go, .55) * (this.feet && this.short || 1)), .35, this.short < .97 ? 2.3 : 2) * (this.backing ? -1 : 1) + 1) % 1;
     for (const k in this.actions) if (GAITS.has(k) && this.actions[k]) { const a = this.actions[k], D = a.getClip().duration; a.timeScale = 0; a.time = ((this.phase + (a.info.left || 0)) % 1) * D * .9999; }
   }
   // mouth, brows and eyes: rest places plus the directions up, out and forward as each bone sees them
@@ -891,7 +891,7 @@ export class RealisticAvatar {
     if (parentGroup && this.lodLevel === 0 && PLANT.has(state) && state !== 'eat' && state !== 'drinkchai') this.easeHands();
 
     // feet held to the ground, for those near enough to see them
-    if (this.lodLevel === 0 && parentGroup && !car && PLANT.has(state) && !(motion?.air)) plant(this, stepDt, parentGroup); else this.feet = null;
+    if (this.lodLevel === 0 && parentGroup && !car && PLANT.has(state) && !(motion?.air)) plant(this, stepDt, parentGroup, motion?.crouch); else this.feet = null;
 
     if (this.locks && this.lodLevel === 0) { // trails behind, swings out of turns, settles with a small overshoot
       const p = this.locks.m.userData.sway, v = this.locks.v, h = min(stepDt, .033), fast = min(speed, 6);
