@@ -31,6 +31,18 @@ export default async ({ page, E, wait, shot }) => {
     await E(night => { put(20, -R.e.w * .22, 0, 22); const B = night ? window.B ||= G.deliverCar('sedan') : null; if (B) { B.keep = true; B.mode = 'race'; } hold(80, 22, B); }, night);
     await shot(tag + '-' + name); console.log(name, await E(() => say()));
   };
+  // ONLY=look: the wet sheet alone, at 50 and 90 km/h by day and by night, and once from the side
+  if (process.env.ONLY === 'look') {
+    const look = async (name, kmh, night, beside) => {
+      await E(([v, night, beside]) => { side(false); side(beside); put(20, -R.e.w * .22, 0, v); const B = night ? window.B ||= G.deliverCar('sedan') : null; if (B) { B.keep = true; B.mode = 'race'; } hold(80, v, B); }, [kmh / 3.6, night, beside]);
+      await shot(tag + '-' + name); console.log(name, await E(() => say()));
+    };
+    await E(() => { G.set.season = 'summer'; G.seasons(true); G.sky.force('rain'); G.sky.damp = 1; step(420, []); });
+    await look('day50', 50); await look('day90', 90); await look('side90', 90, 0, true);
+    await E(() => { side(false); G.sky.time = 23; put(30, -R.e.w * .22, 0, 0); step(120, []); });
+    await look('night50', 50, 1); await look('night90', 90, 1);
+    return;
+  }
   await spray('spray-snow');
   await E(() => { step(1, []); G.set.season = 'summer'; G.seasons(true); G.sky.force('rain'); G.sky.damp = 1; step(150, []); });
   await spray('spray-rain');

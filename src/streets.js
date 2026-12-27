@@ -314,9 +314,9 @@ float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 void main(){vec2 q=gl_PointCoord-.5;float d=length(q)*2.,s;vec3 c;
 if(vA.z>.5&&vA.z<1.5){s=smoothstep(1.,.1,d);c=vec3(3.,1.5,.4);}
-else if(vA.z>5.5){ // low, wide and ragged
-float w=n(q*vec2(4.,13.)+vA.w*37.)*.62+n(q*vec2(26.,44.)+vA.w*91.)*.38;s=min(1.,smoothstep(1.,.2,length(q*vec2(2.,4.6)))*smoothstep(.1,.9,w)*1.4);
-s*=smoothstep(0.,vG.y*.2+.04,vG.x-q.y*vG.y);c=(vA.z<6.95?vec3(.74,.80,.88):vec3(.90,.93,.99))*uL+vec3(.9,.07,.03)*vLit.x+vec3(.95,.85,.66)*vLit.y;}
+else if(vA.z>5.5){ // low, wide mist with a torn edge: two soft octaves, no fine grain (it showed as squares)
+float w=n(q*vec2(4.,11.)+vA.w*13.)*.65+n(q*vec2(9.,21.)+vA.w*29.)*.35;s=smoothstep(1.,.15,length(q*vec2(2.,4.6))+(w-.5)*.9)*(.3+.7*smoothstep(.2,.8,w))*smoothstep(.5,.36,abs(q.x));
+s*=smoothstep(0.,vG.y*.2+.04,vG.x-q.y*vG.y);c=(vA.z<6.95?vec3(.74,.80,.88):vec3(.90,.93,.99))*uL+vec3(1.2,.08,.03)*vLit.x+vec3(.62,.55,.43)*vLit.y;}
 else{float r=vA.w*6.283,cs=cos(r),sn=sin(r);vec2 p=mat2(cs,sn,-sn,cs)*q*4.+vA.w*37.;float w=n(p)*.62+n(p*2.3+7.)*.38;s=smoothstep(1.,0.,d+(w-.5)*.9)*smoothstep(1.,.75,d)*(.35+w);
 s*=smoothstep(0.,vG.y*.4+.04,vG.x-q.y*vG.y);c=(vA.z<.5?vec3(.74,.78,.84):vA.z<2.5?vec3(.42,.35,.26):vA.z<3.5?vec3(.5,.5,.52):vA.z<4.5?vec3(.66,.71,.77):vec3(.80,.80,.82))*(vA.z>4.5?max(uL,.42):uL)*(.8+.35*w);}
 if(vA.y*s<.006)discard;gl_FragColor=vec4(c,vA.y*s);
