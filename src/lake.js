@@ -193,10 +193,11 @@ void surface(){
   float t0=fract(uT*.33), t1=fract(uT*.33+.5), k0=1.-abs(t0*2.-1.), k1=1.-k0;
   vec2 q=p-uFlowOff;
   vec2 d0=texture2D(tN,q*.37-flow*t0*1.1).rg+texture2D(tN,q*.37-flow*t1*1.1+.5).rg-1.;
-  vec2 d1=(texture2D(tN,(q-flow*t0*3.)*.93+vec2(.31,.77)).gr-.5)*k0+(texture2D(tN,(q-flow*t1*3.)*.93+vec2(.11,.23)).gr-.5)*k1;
+  mat2 turn=mat2(.799,.602,-.602,.799);
+  vec2 d1=(texture2D(tN,turn*(q-flow*t0*3.)*.93+vec2(.31,.77)).gr-.5)*k0+(texture2D(tN,turn*(q-flow*t1*3.)*.93+vec2(.11,.23)).gr-.5)*k1;
   vec2 d2=texture2D(tN,vec2(q.y,-q.x)*.071+uT*vec2(.019,.012)).rg-.5;
   float chop=(.7+1.0*smoothstep(.35,.85,gust))*(.6+uAmp*.6)*mix(.5,1.,smoothstep(0.,3.,fl.x))*(.6+.4*fl.y);
-  vec2 d3=texture2D(tN,q*2.6+uT*vec2(.07,-.05)).gr-.5;
+  vec2 d3=texture2D(tN,turn*(turn*q)*2.6+uT*vec2(.07,-.05)).gr-.5;
   n.xz-=(d0*.22+d1*.24*near+d2*.13+d3*.15*near*near)*chop;
   // wakes and splashes
   vec3 rp=ripple(p);
@@ -234,9 +235,9 @@ function surfMaterial(U, far) {
       .replace('#include <color_fragment>', `#include <color_fragment>
         surface();
         float shallow=1.-smoothstep(.2,2.6,wDepth);
-        vec3 deep=mix(vec3(.006,.019,.021),vec3(.018,.040,.030),shallow);
+        vec3 deep=mix(vec3(.008,.045,.058),vec3(.030,.095,.072),shallow);
         #ifdef LAKE_FAR
-        deep=vec3(.006,.020,.023);
+        deep=vec3(.008,.046,.060);
         #endif
         diffuseColor.rgb=mix(mix(deep,vec3(.13,.115,.07),shallow*shallow*(1.-uClear)),vec3(.46,.50,.50),wFoam);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(clamp(wRough,.03,.45),.75,wFoam);')
@@ -259,7 +260,7 @@ function surfMaterial(U, far) {
         #endif
         // the sky at a grazing angle is what makes water read as water: the material's own mirror term, lifted
         // wave faces turned to the eye show the deep, faces turned away the bright low sky: what draws the waves
-        vec3 spec=reflectedLight.indirectSpecular*uRefl*clamp(1.-wFace*1.9,.55,1.4)+min(reflectedLight.directSpecular*.55,vec3(2.2));
+        vec3 spec=reflectedLight.indirectSpecular*uRefl*vec3(.56,.70,.82)*clamp(1.-wFace*2.2,.5,1.5)+min(reflectedLight.directSpecular*1.3,vec3(4.));
         vec3 diff=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)*(1.-F*(1.-wFoam));
         float al=(F+(1.-F)*body)*edge;
         gl_FragColor=vec4(diff*body+spec*edge, al);
