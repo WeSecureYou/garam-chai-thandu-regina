@@ -211,17 +211,20 @@ function jugs() {
   const L = [bx(1.0, .1, .56, 0, .05, 0, '#2d3033', PLASTIC)];
   for (let layer = 0; layer < 3; layer++) for (let i = 0; i < (layer === 2 ? 3 : 5); i++) {
     const x = (i - 2) * .19 + (layer === 2 ? .06 : 0), y = .1 + layer * .31;
-    for (const z of [-.13, .13]) L.push(bx(.17, .28, .23, x, y + .14, z, '#3d7fd0', [.2, .05, 0]), cy(.028, .028, .05, x + .04, y + .3, z + .05, '#f2d21c', PLASTIC, 8));
-    L.push(bx(.13, .12, .006, x, y + .15, .248, '#f4f1e8', PRINT), bx(.1, .025, .008, x, y + .17, .249, '#d9531e', PRINT));
+    if (layer && hash(i, layer, 3) < .22) continue;
+    const turn = (hash(i, layer, 9) - .5) * .5;
+    for (const z of [-.13, .13]) L.push(bx(.165, .28, .22, x, y + .14, z, ['#476f96', '#3f668c', '#52779c'][(i + layer) % 3], [.28, .02, 0]).translate(-x, 0, -z).rotateY(turn).translate(x, 0, z), cy(.028, .028, .05, x + .04, y + .3, z + .05, '#c9b23a', PLASTIC, 8));
+    L.push(bx(.11, .1, .006, x, y + .14, .25, '#d9d5ca', PRINT), bx(.08, .022, .008, x, y + .16, .251, '#a9562f', PRINT));
   }
   L.push(bx(1.02, .012, .02, 0, .72, .26, '#3a3f44', IRON), decal(.42, .21, 'work', -.2, 1.16, .02), bx(.02, .4, .02, -.2, .9, 0, '#3a3f44', IRON));
   return L;
 }
 function clothesRack() {
   const L = [...[-.75, .75].flatMap(x => [tube([[x, 0, .28], [x, .1, 0], [x, 1.55, 0]], .018, '#9aa1a7', STEEL, 8), tube([[x, 0, -.28], [x, .1, 0]], .018, '#9aa1a7', STEEL, 2)]), cy(.016, .016, 1.54, 0, 1.55, 0, '#9aa1a7', STEEL, 8, 0, 0, H)];
-  const col = ['#2b3a55', '#7a2b24', '#3d5a3a', '#c2862e', '#52525a', '#8c4a6a', '#1f5d63'];
+  const col = ['#2c3547', '#5c302b', '#414c3a', '#8a7350', '#4a4a50', '#2a2b2e', '#354b4f'];
   for (let i = 0; i < 9; i++) { const x = -.6 + i * .15 + (hash(i, 4) - .5) * .04, c = col[i % 7], len = .62 + hash(4, i) * .28, ry = (hash(i, 8) - .5) * .25;
-    L.push(tube([[x, 1.56, -.2], [x, 1.5, 0], [x, 1.56, .2]], .007, '#6d5236', WOOD, 4, 4), taper(bx(.075, len, .42, 0, 1.45 - len / 2, 0, c, [.95, 0, 0]), 1.45 - len, 1.45, 1.18).rotateY(ry).translate(x, 0, 0)); }
+    L.push(tube([[x, 1.56, -.2], [x, 1.5, 0], [x, 1.56, .2]], .007, '#6d5236', WOOD, 4, 4), taper(bx(.07, len, .36, 0, 1.45 - len / 2, 0, c, [.95, 0, 0]), 1.45 - len, 1.45, 1.18).rotateY(ry).translate(x, 0, 0),
+      ...[-1, 1].map(k => bx(.045, .56, .09, 0, 1.16, k * .235, c, [.95, 0, 0], k * -.16).rotateY(ry).translate(x, 0, 0))); }
   L.push(bx(.3, .2, .012, 0, 1.73, 0, '#f4d21c', PRINT), bx(.2, .03, .016, 0, 1.75, 0, '#1d1f22', PRINT), cy(.008, .008, .1, 0, 1.6, 0, '#9aa1a7', STEEL, 5));
   return L;
 }

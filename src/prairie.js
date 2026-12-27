@@ -1,7 +1,7 @@
 // The edge of town and the open prairie: snow fences, bales, grain bins, highway signs, ditch reeds,
 // barbed wire, farm gates and bits of railway. Models first, then where they stand.
 import * as THREE from 'three';
-import { hash, sampleEdge, paved, TILE } from './world.js';
+import { hash, sampleEdge, paved, pip, TILE } from './world.js';
 import { PAINT, STEEL, IRON, WOOD, PLASTIC, STONE, LEAF, PRINT, SNOW, bx, plank, cy, lathe, tube, ring, ball, rock, decal, snow, sprigs, scatter, paint } from './roadkit.js';
 import { isExpressway } from './actors.js';
 
@@ -58,7 +58,7 @@ function roadSign(kind) {
 }
 // cattails and dry reeds, a clump out of the ditch snow
 function reeds(seed) {
-  const L = [sprigs(70, 0, .0, 0, 1.0, '#b79a5e', seed, 1.0), sprigs(36, .5, .0, .2, .75, '#9c8048', seed + 3, 1.0), sprigs(30, -.45, 0, -.15, .65, '#c7ad72', seed + 7, 1.0)];
+  const L = [sprigs(90, 0, 0, 0, .8, '#a8915c', seed, .42, .022, .82), sprigs(50, .42, 0, .18, .6, '#8f7748', seed + 3, .5, .022, .7), sprigs(45, -.38, 0, -.14, .52, '#b9a372', seed + 7, .5, .022, .7)];
   for (let i = 0; i < 9; i++) {
     const x = (hash(seed, i) - .5) * 1.3, z = (hash(i, seed) - .5) * .8, h = .8 + hash(i, seed, 2) * .55, lx = (hash(i, 5) - .5) * .16;
     L.push(tube([[x, 0, z], [x + lx * .4, h * .6, z], [x + lx, h, z]], .007, '#a98f5c', WOOD, 4, 4), cy(.022, .022, .15, x + lx * .93, h - .09, z, '#5a3a22', [.95, 0, 0], 8));
@@ -119,12 +119,16 @@ export const PRAIRIE_KINDS = {
 };
 
 // ---- where they stand
-export function* prairie(G, { x0, z0, d, place }) {
+export function* prairie(G, { x0, z0, d, AR, place }) {
   const { put } = place, q = {};
   const mid = Math.hypot(x0 + TILE / 2, z0 + TILE / 2);
-  // open country: few buildings in the square and no pavement up to the walls
-  const open = (x, z) => !paved(x, z) && !(d?.b || []).some(b => Math.hypot(b.x - x, b.z - z) < b.r + 28);
-  const town = mid < 700;
+  // open country: well clear of every building, not paved and not a park
+  const houses = G.M.blds.filter(b => b.x > x0 - 140 && b.x < x0 + TILE + 140 && b.z > z0 - 140 && b.z < z0 + TILE + 140);
+  // squares next door may not be unpacked yet: one corner of each of their buildings is enough
+  for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const raw of G.M.outer?.b[(Math.round(x0 / TILE) + i) + ',' + (Math.round(z0 / TILE) + j)] || []) houses.push({ x: raw[4][0] / 10, z: raw[4][1] / 10, r: 10 });
+  const parks = AR.filter(a => a.k === 'p');
+  const open = (x, z, far = 70) => !paved(x, z) && !houses.some(b => Math.hypot(b.x - x, b.z - z) < b.r + far) && !parks.some(a => pip(x, z, a.p));
+  const town = mid < 1100;
   let step = 0;
   if (d && !town) for (const [e, s] of d.e) {
     if (++step % 8 === 0) yield;
@@ -159,6 +163,23 @@ export function* prairie(G, { x0, z0, d, place }) {
         const n = 2 + Math.floor(h * 3), o = 36 + h2 * 16;
         for (let k = 0; k < n; k++) put('grainBin', ...at(o + (k % 2) * 1.5, k * 7.4), faceRoad + (hash(k, i) - .5) * .5, 3.2, { hit: 3, road: 12 });
       }
+    }
+  }
+  // the fields themselves, one thing to a patch: bales where the baler dropped them, a run of fence, a bin yard
+  if (mid > 1800) for (let i = 0; i < 5; i++) {
+    yield;
+    for (let j = 0; j < 5; j++) {
+      const c = TILE / 5, cx = x0 + (i + .2 + hash(x0 + i, z0 + j, 90) * .6) * c, cz = z0 + (j + .2 + hash(z0 + j, x0 + i, 91) * .6) * c;
+      const h = hash(cx, cz, 92), h2 = hash(cz, cx, 93);
+      if (h > .34 || !open(cx, cz, 90)) continue;
+      // fields are worked in one direction over a wide area
+      const yaw = hash(Math.floor(cx / 400), Math.floor(cz / 400), 94) * Math.PI, ux = Math.cos(yaw), uz = -Math.sin(yaw);
+      const at = (t, o = 0) => [cx + ux * t - uz * o, cz + uz * t + ux * o];
+      if (h < .14) { for (let k = 0; k < 4 + Math.floor(h2 * 4); k++) put('bale', ...at(k * 7.5 - 18 + hash(k, cx, 95) * 3, (hash(cz, k, 96) - .5) * 4), yaw + (hash(k, cz, 97) - .5) * .5, .9, { hit: .8, road: 8 }); }
+      else if (h < .17) { for (let k = 0; k < 5; k++) put(h2 < .5 ? 'baleWrap' : 'bale', ...at((k % 3) * 1.8, Math.floor(k / 3) * 1.6), yaw + (hash(k, cx, 98) - .5) * .12, .8, { hit: .8, road: 8, free: k > 0 && k !== 3 }); }
+      else if (h < .24) { for (let k = -4; k <= 4; k++) if (hash(k, cx, 99) < .93) put('snowFence', ...at(k * 2), yaw, .9, { road: 6, hit: .5 }); }
+      else if (h < .30) { for (let k = 0; k < 4; k++) put(k % 2 ? 'reeds' : 'reeds2', ...at((hash(k, cx, 100) - .5) * 7, (hash(cz, k, 101) - .5) * 5), k * 2.1, .7, { road: 3 }); }
+      else if (h < .315) { for (let k = 0; k < 3; k++) put('grainBin', ...at(k * 7.4, (k % 2) * 1.5), yaw + Math.PI + (hash(k, cx, 102) - .5) * .5, 3.2, { hit: 3, road: 14 }); }
     }
   }
   // along the railway: spare ties, rail lengths and a signal cabinet

@@ -1354,7 +1354,7 @@ export class Clutter {
       }
     }
     yield; // Outer prairie post-and-wire fence lines
-    if (isOuter && (!d || d.b.length < 4)) {
+    if (isOuter && Math.hypot(x0, z0) > 1800 && (!d || d.b.length < 4)) {
       const fz = z0 + 60;
       for (let fx = x0; fx < x0 + TILE; fx += 3.85) {
         if (!inVenue(fx, fz) && !onTrack(fx, fz, 3) && !G.onIce(fx, fz) && !G.walls.inside(G.M, fx, fz)) {
@@ -1366,7 +1366,7 @@ export class Clutter {
 
     yield* roadside(G, { x0, z0, d, AR, place });
     yield* yards(G, { x0, z0, d, place, carAt: (x, z, r) => this.carAt(x, z, r) });
-    yield* prairie(G, { x0, z0, d, place });
+    yield* prairie(G, { x0, z0, d, AR, place });
 
     // filed under 'planter', which the street kit already keeps clear of
     if (dress.length || dress.posts.length) items.planter = dress;

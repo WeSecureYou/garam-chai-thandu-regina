@@ -82,6 +82,8 @@ export function* roadside(G, { x0, z0, d, AR, place }) {
         else if (i % 8 === 6 && h < .7) put(h < .35 ? 'planter' : 'planter2', ...at(3.2, h2), h * 6, .4, { hit: .3 });
         if (i % 6 === 1 && h2 < .65) { const o = 6 + h * 9; if (put('picnic', ...at(o, h3 * 3), h3 * 6.28, .85, { hit: .8 }) && h3 < .5) put('dbin', ...at(o + 1.5, h3 * 3 + 1), h * 6, .34, { hit: .3 }); }
         if (i % 11 === 7) put('posterPost', ...at(3.1, h2), h * 6, .26, { hit: .14 });
+        // what people leave in a park in winter
+        if (i % 5 === 3 && h3 < .5) put(h < .5 ? 'snowman' : 'sled', ...at(4.5 + h2 * 9, h * 4), faceRoad + (h - .5), .5);
         continue;
       }
       // a stretch of works on the odd block: cones along the kerb, a barrier at each end

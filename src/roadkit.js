@@ -135,11 +135,11 @@ export function snow(w, h, d, x, y, z, ry = 0, seed = 1) {
 }
 const soup = (P, col, surf) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return paint(g, col, surf); };
 // flat needles and leaves fanned from a point
-export function sprigs(n, x, y, z, len, col, seed, up = .5) {
+export function sprigs(n, x, y, z, len, col, seed, up = .5, wide = .16, low = -.25) {
   const P = [];
   for (let i = 0; i < n; i += LO ? 3 : 1) {
-    const a = hash(seed, i, 3) * Math.PI * 2, e = up * hash(i, seed, 4) * 1.6 - .25, l = len * (.55 + hash(seed * 7, i) * .6) * (LO ? 1.3 : 1);
-    const d = new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)), side = new THREE.Vector3(-d.z, 0, d.x).normalize().multiplyScalar(l * .16);
+    const a = hash(seed, i, 3) * Math.PI * 2, e = up * hash(i, seed, 4) * 1.6 + low, l = len * (.55 + hash(seed * 7, i) * .6) * (LO ? 1.3 : 1);
+    const d = new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)), side = new THREE.Vector3(-d.z, 0, d.x).normalize().multiplyScalar(l * wide);
     const m = d.clone().multiplyScalar(l * .55), t = d.clone().multiplyScalar(l);
     const v = [[0, 0, 0], [m.x + side.x, m.y, m.z + side.z], [t.x, t.y - l * .12, t.z], [m.x - side.x, m.y, m.z - side.z]].map(q => [q[0] + x, q[1] + y, q[2] + z]);
     for (const k of [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2]) P.push(...v[k]);
