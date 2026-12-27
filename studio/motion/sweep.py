@@ -13,7 +13,7 @@ wp.config.quiet = True
 wp.init()
 DT = 1.0 / 240.0
 G0 = 9.81
-FW, MU, TRAVEL = {"f1": 17.0, "lorry": 10.0, "bus": 10.0, "bike": 11.0}, {"f1": .12, "sports": .13, "gt": .14}, {"f1": .03, "sports": .075, "gt": .085, "sedan": .11, "suv": .13, "truck": .13, "van": .11, "rickshaw": .09, "bus": .11, "lorry": .12, "bike": .10}
+FW, MU, TRAVEL = {"f1": 22.0, "lorry": 10.0, "bus": 10.0, "bike": 11.0}, {"f1": .12, "sports": .13, "gt": .14}, {"f1": .03, "sports": .075, "gt": .085, "sedan": .11, "suv": .13, "truck": .13, "van": .11, "rickshaw": .09, "bus": .11, "lorry": .12, "bike": .10}
 
 
 @wp.struct
@@ -40,17 +40,20 @@ def step(c: Car, s: State, ax: float, ay: float, damp: float) -> State:
         cd = c.cr[i]
         if ds < 0.0:
             cd = c.cb[i]
-        f = -(c.k[i] * d[i] + cd * damp * ds)
-        if i == 0: f -= c.barf * (d[0] - d[1])
-        if i == 1: f -= c.barf * (d[1] - d[0])
-        if i == 2: f -= c.barr * (d[2] - d[3])
-        if i == 3: f -= c.barr * (d[3] - d[2])
+        fs = -c.k[i] * d[i]
+        if i == 0: fs -= c.barf * (d[0] - d[1])
+        if i == 1: fs -= c.barf * (d[1] - d[0])
+        if i == 2: fs -= c.barr * (d[2] - d[3])
+        if i == 3: fs -= c.barr * (d[3] - d[2])
         over = wp.abs(d[i]) - c.travel
         if over > 0.0:
-            f -= c.k[i] * 6.0 * over * wp.sign(d[i])
+            fs -= c.k[i] * 6.0 * over * wp.sign(d[i])
         ft = wp.max(-c.W[i], c.kt * (0.0 - s.u[i]) - c.ct * s.du[i])
-        du[i] = s.du[i] + (ft - f) / c.mu * DT
+        cv = cd * damp
+        # the damper is solved for the wheel's new speed, as in suspension.js
+        du[i] = (s.du[i] + (ft - fs + cv * (s.du[i] + ds)) / c.mu * DT) / (1.0 + cv / c.mu * DT)
         u[i] = s.u[i] + du[i] * DT
+        f = fs - cv * (s.v[0] - s.v[1] * z + s.v[2] * x - du[i])
         Fh += f; Mp -= f * z; Mr += f * x
     v = wp.vec3(s.v[0] + Fh * DT, s.v[1] + (Mp - ax * c.hp) / c.kp2 * DT, s.v[2] + (Mr + ay * c.hr) / c.kr2 * DT)
     r = State()
@@ -146,17 +149,17 @@ def main():
         zt = T["z"]
         want_over = math.exp(-math.pi * zt / math.sqrt(1 - zt * zt))
         want_settle = 3.0 / (zt * 2 * math.pi * ride)
-        grid = [(sc, z, hp) for sc in np.linspace(.96, 1.28, 9) for z in zt * np.linspace(.75, 1.5, 13) for hp in np.linspace(.02, .9, 24)]
+        grid = [(sc, z, hp) for sc in np.linspace(.96, 1.44, 13) for z in zt * np.linspace(.75, 1.5, 13) for hp in np.linspace(.02, 1.8, 46)]
         freq, dive, over, second, settle = run(brake_and_bounce, [build(name, T, sc, z, 0.0, .4, hp) for sc, z, hp in grid], 5)
         score = (4 * ((freq - ride) / ride) ** 2 + 3 * ((dive - T["dive"]) / T["dive"]) ** 2
                  + (over - want_over) ** 2 + .3 * ((settle - want_settle) / want_settle) ** 2 + 4 * np.maximum(second - .1, 0) ** 2)
-        j = int(np.argmin(score))
+        j = int(np.argmin(np.where(np.isfinite(score), score, np.inf)))
         sc, z, hp = grid[j]
-        grid2 = [(arb, hr) for arb in np.linspace(0, 2.0, 11) for hr in np.linspace(.0, .9, 46)]
+        grid2 = [(arb, hr) for arb in np.linspace(0, 2.0, 11) for hr in np.linspace(.0, 1.8, 91)]
         roll, = run(corner, [build(name, T, sc, z, arb, hr, hp) for arb, hr in grid2], 1)
         # many pairs give the same gradient: take the one with a believable bar (0.6) and roll arm (0.35 m)
         score2 = ((roll - T["roll"]) / T["roll"]) ** 2 * 100 + .02 * (np.array([g[0] for g in grid2]) - .6) ** 2 + .05 * (np.array([g[1] for g in grid2]) - .35) ** 2
-        j2 = int(np.argmin(score2))
+        j2 = int(np.argmin(np.where(np.isfinite(score2), score2, np.inf)))
         arb, hr = grid2[j2]
         total += len(grid) + len(grid2)
         data[name] = dict(ff=round(float(T["ride"][0] * sc), 3), fr=round(float(T["ride"][1] * sc), 3), z=round(float(z), 3), arb=round(float(arb), 3),

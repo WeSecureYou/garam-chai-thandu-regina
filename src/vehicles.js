@@ -215,7 +215,7 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
     id, spec, group, shell, real,
     wheels: wheels.map(({ obj, radius: r, front }) => ({ obj, radius: r, front })),
     // up: how high each wheel stands on its own bit of ground (front left, front right, rear left, rear right)
-    setSteer(rad, pitch = 0, roll = 0, lift = 0, up = null) {
+    setSteer(rad, pitch = 0, roll = 0, lift = 0, up = null, low = 0) {
       real?.steer(rad);
       if (fork) fork.quaternion.setFromAxisAngle(axis, rad);
       else for (const w of wheels) if (w.front) w.obj.rotation.y = rad;
@@ -227,7 +227,9 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
       for (const w of hubs) {
         const hub = w.g || w.obj, p = hub.position;
         const n = up ? (p.z < 0 ? 2 : 0) : 0, g = !up ? 0 : Math.abs(p.x) < .05 ? (up[n] + up[n + 1]) / 2 : up[n + (p.x < 0 ? 1 : 0)];
-        p.y = (((w.h?.c.y ?? w.radius) + lift + g + sp * p.z) / cp - sr * p.x) / cr;
+        // never further from where it was built to sit than its arch has room for
+        const at = (w.h?.c.y ?? w.radius) + low;
+        p.y = Math.max(at - .07, Math.min(at + .07, (((w.h?.c.y ?? w.radius) + lift + g + sp * p.z) / cp - sr * p.x) / cr));
         hub.rotation.set(-pitch, (w.h?.front ?? w.front) ? rad : 0, -roll, 'ZXY');
       }
     },

@@ -194,12 +194,14 @@ export class Car {
     if (dt && (this.bp || this.bpv || this.bl || this.blv)) { this.bpv += (-this.bp * 95 - this.bpv * 9) * dt; this.bp += this.bpv * dt; this.blv += (-this.bl * 80 - this.blv * 8) * dt; this.bl += this.blv * dt; if (Math.abs(this.bp) + Math.abs(this.bpv) < 1e-4) this.bp = this.bpv = 0; if (Math.abs(this.bl) + Math.abs(this.blv) < 1e-4) this.bl = this.blv = 0; }
     // the nose nods with the ABS
     const judder = dt && this.abs && this.brake ? Math.sin(this.G.time * 82) * .0032 : 0;
-    const g = this.v.group, py = this.y + (this.heave || 0) + (this.hopHeight || 0) - (this.kit?.low || 0), rx = this.pitch + judder + clamp(this.bp, -.12, .12), rz = this.lean + clamp(this.bl, -.14, .14);
+    // a car on four wheels never leans or dips more than 3.5 degrees; in the lake and on two wheels it may
+    const most = this.wet || this.spec.twoWheeler ? .6 : .061;
+    const g = this.v.group, py = this.y + (this.heave || 0) + (this.hopHeight || 0) - (this.kit?.low || 0), rx = clamp(this.pitch + judder + clamp(this.bp, -.12, .12), -most, most), rz = clamp(this.lean + clamp(this.bl, -.14, .14), -most, most);
     const sy = this._sy, up = this.live ? this.ride.up : null;
     if (sy && (!up || this.ride.s.asleep) && sy.x === this.x && sy.y === py && sy.z === this.z && sy.rx === rx && sy.ry === this.yaw && sy.rz === rz && sy.st === this.steer) return;
     if (!sy) this._sy = { x: this.x, y: py, z: this.z, rx, ry: this.yaw, rz, st: this.steer };
     else { sy.x = this.x; sy.y = py; sy.z = this.z; sy.rx = rx; sy.ry = this.yaw; sy.rz = rz; sy.st = this.steer; }
-    g.position.set(this.x, py, this.z); g.rotation.set(rx, this.yaw, rz, 'YXZ'); this.v.setSteer(this.steer, rx, rz, (this.kit?.low || 0) - (this.heave || 0), up);
+    g.position.set(this.x, py, this.z); g.rotation.set(rx, this.yaw, rz, 'YXZ'); this.v.setSteer(this.steer, rx, rz, (this.kit?.low || 0) - (this.heave || 0), up, this.kit?.low || 0);
   }
   lights(night) { const sig = this.ind || 0, k = (night > .25 ? 1 : 0) | (this.brake ? 2 : 0) | ((sig + 2) << 2) | (this.siren ? 16 : 0); if (k !== this.lk || this.siren || sig) { this.lk = k; this.v.setLights({ head: night > .25 ? 1 : 0, brake: this.brake ? 1 : 0, indicator: sig, beacon: this.siren ? 1 : 0 }); } }
   remove() { this.dropDriver(); this.G.scene.remove(this.v.group); !this.v.solo && !this.v.glow && (this.G.pool[this.id] ||= []).length < (LITE ? 0 : LEAN ? 1 : 5) ? this.G.pool[this.id].push(this.v) : this.v.dispose(); this.gone = true; }

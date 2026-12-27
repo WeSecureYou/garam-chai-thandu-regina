@@ -48,7 +48,7 @@ export class Tyres {
       if (v < 2) c.roof = Math.min(1, c.roof + dt * .02 * falling);
       if (v < 11 || c.roof <= 0 || s.track || s.open) return;
       const gust = Math.min(1, (v - 11) / 16), n = dt * 30 * gust * c.roof * (LEAN ? .25 : d < 30 ? 1 : .5); c.roof -= dt * .07 * gust;
-      for (let i = Math.floor(n + Math.random()); i > 0; i--) { const [x, z] = at(r(-.42, .42) * s.width, r(-.28, .1) * s.length); G.fx.emit(x, (c.y || 0) + s.height + r(-.08, .04), z, c.vx * .6 + r(-.7, .7), r(.1, .9), c.vz * .6 + r(-.7, .7), r(.16, .5), r(.45, 1), .14 + .2 * gust * c.roof, 0, .9); }
+      for (let i = Math.floor(n + Math.random()); i > 0; i--) { const [x, z] = at(r(-.42, .42) * s.width, r(-.28, .1) * s.length); G.fx.emit(x, (c.y || 0) + s.height + r(-.08, .04), z, c.vx * .6 + r(-.7, .7), r(.1, .9), c.vz * .6 + r(-.7, .7), r(.22, .65), r(.45, 1), .34 + .4 * gust * c.roof, 0, .9); }
     } else if (wet > .25 && v > 8 && !LEAN && d < 30) {
       const n = dt * Math.min(30, v) * wet * (c === G.player.car ? 1.4 : .6);
       for (let i = Math.floor(n + Math.random()); i > 0; i--) { const side = Math.random() < .5 ? 1 : -1, roof = Math.random() < .5, [x, z] = at(side * s.width * (roof ? r(.05, .4) : r(.44, .5)), roof ? -s.length * r(.14, .3) : -s.length * r(.3, .5)); G.fx.emit(x, (c.y || 0) + s.height * (roof ? r(.9, 1) : r(.5, .72)), z, c.vx * .72 + r(-.4, .4), r(-.2, .5), c.vz * .72 + r(-.4, .4), r(.035, .075), r(.25, .5), r(.35, .65), 4, 5); }

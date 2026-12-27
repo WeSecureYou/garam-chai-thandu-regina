@@ -13,7 +13,7 @@ export default async ({ page, E, wait, shot }) => {
     const [x, z] = spot(30, 0); G.player.x = x; G.player.z = z; G.traffic.spawnAI = () => null; for (const c of [...G.traffic.cars]) { c.remove(); } G.traffic.cars.length = 0; G.traffic.park = () => {};
   });
   await wait(3500);
-  await E(car => { const c = window.C = G.deliverCar(car); c.keep = true; const [x, z] = spot(30, -R.e.w * .22); c.x = x; c.z = z; c.yaw = R.yaw; G.player.x = x; G.player.z = z; G.getIn(c); }, car);
+  await E(car => { const rnd = Math.random; Math.random = () => .3; const c = window.C = G.deliverCar(car); Math.random = rnd; c.keep = true; const [x, z] = spot(30, -R.e.w * .22); c.x = x; c.z = z; c.yaw = R.yaw; G.player.x = x; G.player.z = z; G.getIn(c); }, car);
   await wait(4500);
   await E(() => {
     const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = () => 0; window.__raf = raf;
@@ -49,6 +49,12 @@ export default async ({ page, E, wait, shot }) => {
   await E(() => step(90, ['KeyW', 'Space', 'KeyA']));
   await take('donut', 45, ['KeyW', 'Space', 'KeyA']);
   await E(() => { step(1, []); G.set.season = 'summer'; G.seasons(true); G.sky.force('rain'); G.sky.damp = 1; put(30, -R.e.w * .22, 0, 8); step(200, []); put(30, -R.e.w * .22, 0, 8); });
+  await E(() => put(60, 0, 0, 0));
+  await E(() => step(100, ['KeyW', 'Space', 'KeyA']));
+  await take('donut-rain', 45, ['KeyW', 'Space', 'KeyA']);
+  await E(() => { step(1, []); G.sky.force('clear'); G.sky.damp = 0; put(60, 0, 0, 0); step(100, ['KeyW', 'Space', 'KeyA']); });
+  await take('donut-dry', 45, ['KeyW', 'Space', 'KeyA']);
+  await E(() => { step(1, []); G.sky.force('rain'); G.sky.damp = 1; put(30, -R.e.w * .22, 0, 8); step(60, []); put(30, -R.e.w * .22, 0, 8); });
   await take('wheels-slow', 6);
   await E(() => put(20, -R.e.w * .22, 0, 25));
   await take('rain', 70, ['KeyW']);

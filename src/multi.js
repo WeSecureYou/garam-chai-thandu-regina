@@ -146,7 +146,7 @@ export class Multi {
     const f = o.f, g = o.v.group, low = f.kit?.low || 0; let R = o.ride, b = null;
     if (dist < (LEAN ? 30 : 60) && dt > 0) { if (!R || R.id !== o.d.v) R = o.ride = new Ride(o.d.v, f.spec); R.feel(f.speed, o.yaw, dt); b = R.update(this.G, o.x, o.z, o.yaw, dt, R.ax, f.spec.twoWheeler ? 0 : R.ay); } else R?.forget();
     const heave = b ? b[0] : 0, pitch = b ? b[1] : 0, roll = b && !f.spec.twoWheeler ? b[2] : 0;
-    g.position.set(o.x, heave - low, o.z); g.rotation.set(pitch, o.yaw, roll, 'YXZ'); o.v.setSteer?.(o.sa, pitch, roll, low - heave, b ? R.up : null);
+    g.position.set(o.x, heave - low, o.z); g.rotation.set(pitch, o.yaw, roll, 'YXZ'); o.v.setSteer?.(o.sa, pitch, roll, low - heave, b ? R.up : null, low);
   }
   // stands in for a friend's car when ours touches it, and for the camera while riding in it
   fake(id, sp) { const w = sp.width / 2, n = Math.max(1, Math.ceil(sp.length / sp.width)); return { id, net: 1, spec: sp, mode: 'net', steer: 0, rpm: 0, th: 0, brake: false, ds: 0, raged: 1, dmg: 0, x: 0, z: 0, yaw: 0, vx: 0, vz: 0, yr: 0, r: w, rad: sp.length / 2 + .3, cs: Array.from({ length: n }, (_, i) => n === 1 ? 0 : -sp.length / 2 + w + (sp.length - 2 * w) * i / (n - 1)), hit() {}, get speed() { return this.vx * Math.sin(this.yaw) + this.vz * Math.cos(this.yaw); } }; }

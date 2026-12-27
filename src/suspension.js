@@ -38,12 +38,14 @@ export class Susp {
     let Fh = 0, Mp = 0, Mr = 0;
     for (let i = 0; i < 4; i++) {
       const s = i === 0 ? s0 : i === 1 ? s1 : i === 2 ? s2 : s3, ds = v[0] - v[1] * z[i] + v[2] * x[i] - v[3 + i];
-      let f = -(this.k[i] * s + (ds < 0 ? this.cb[i] : this.cr[i]) * ds);
-      f -= this.bar[i >> 1] * (i === 0 ? s0 - s1 : i === 1 ? s1 - s0 : i === 2 ? s2 - s3 : s3 - s2);
-      const over = Math.abs(s) - P.travel; if (over > 0) f -= this.k[i] * 6 * over * Math.sign(s);
+      let fs = -this.k[i] * s;
+      fs -= this.bar[i >> 1] * (i === 0 ? s0 - s1 : i === 1 ? s1 - s0 : i === 2 ? s2 - s3 : s3 - s2);
+      const over = Math.abs(s) - P.travel; if (over > 0) fs -= this.k[i] * 6 * over * Math.sign(s);
       // the tyre pushes but never pulls
-      const ft = Math.max(-this.W[i], this.kt * (g[i] - q[3 + i]) - this.ct * v[3 + i]);
-      v[3 + i] += (ft - f) / this.mu * H;
+      const ft = Math.max(-this.W[i], this.kt * (g[i] - q[3 + i]) - this.ct * v[3 + i]), c = ds < 0 ? this.cb[i] : this.cr[i];
+      // the damper is solved for the wheel's new speed: a stiff one on a light wheel stays stable
+      v[3 + i] = (v[3 + i] + (ft - fs + c * (v[3 + i] + ds)) / this.mu * H) / (1 + c / this.mu * H);
+      const f = fs - c * (v[0] - v[1] * z[i] + v[2] * x[i] - v[3 + i]);
       Fh += f; Mp -= f * z[i]; Mr += f * x[i];
     }
     const ah = Fh, ap = (Mp - ax * P.hp) / this.kp2, ar = (Mr + ay * P.hr) / this.kr2;

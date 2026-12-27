@@ -6,6 +6,10 @@ import { Near } from './wheelground.js';
 
 const OF = { m5: 'gt', m3c: 'gt', m4c: 'gt', rs6: 'gt', gt63: 'gt', x5m: 'gt', urus: 'gt', m3: 'sports', m2c: 'sports', p911: 'sports', huracan: 'sports', c7: 'sports', gtr: 'sports', r8: 'sports', sedan: 'sedan', hatch: 'sedan', ghost: 'sedan', suv: 'suv', police: 'suv', g63: 'suv', pickup: 'truck', tempo: 'van', chakdo: 'van', rickshaw: 'rickshaw', bus: 'bus', citybus: 'bus', truck: 'lorry', plow: 'lorry', f1: 'f1', scooter: 'bike', bike: 'bike' };
 export const classOf = id => OF[id] || 'sedan';
+// The game's bends are taken far harder than a real driver would, so the body's answer levels off:
+// real figures up to there, never enough to lift a body off its wheels (about 3 degrees, rad).
+const LEAN_MAX = .05, DIVE_MAX = .044;
+const knee = (a, max) => { const x = Math.abs(a), k = .7 * max; return x <= k ? a : Math.sign(a) * (k + (max - k) * Math.tanh((x - k) / (max - k))); };
 export const noseOf = (id, s) => s.dr === 1 ? .51 : id === 'p911' ? .41 : id === 'huracan' || id === 'r8' || id === 'f1' ? .43 : id === 'hatch' || id === 'rickshaw' ? .44 : id === 'bus' || id === 'citybus' || id === 'truck' || id === 'lorry' ? .45 : s.dr === 2 || id === 'suv' || id === 'police' || id === 'g63' || id === 'tempo' ? .55 : .59;
 
 export class Ride {
@@ -39,7 +43,9 @@ export class Ride {
     };
     this.x = x; this.z = z; this.yaw = yaw;
     if (jump) { const g = this.g ||= [0, 0, 0, 0]; for (let i = 0; i < 4; i++) g[i] = ground(i, 1); S.rest(g); }
-    const o = S.frame(dt, ax, ay, ground), travel = S.P.travel;
+    // the force at which this car's lean and dive would reach the limit
+    const P = S.P, g = this.grad ||= { roll: 0, dive: 0 }; if (g.P !== P) { g.P = P; g.roll = this.gradient(P, 'roll'); g.dive = this.gradient(P, 'dive'); }
+    const o = S.frame(dt, knee(ax, DIVE_MAX / g.dive), knee(ay, LEAN_MAX / g.roll), ground), travel = P.travel;
     // where each wheel is drawn: on its own height, but never further from the body than the spring can go
     for (let i = 0; i < 4; i++) {
       const body = o[0] - o[1] * S.z[i] + o[2] * S.x[i], d = o[3 + i] - body;
@@ -47,6 +53,12 @@ export class Ride {
     }
     // the car is drawn about its own middle, not about its centre of mass
     const b = this.body; b[0] = o[0] + o[1] * this.mid; b[1] = o[1]; b[2] = o[2]; return b;
+  }
+  // rad of roll or pitch for each m/s2, from a short settle of a copy of this car
+  gradient(P, which) {
+    const s = new Susp({ ...P, z: .7 }, this.geo), flat = [0, 0, 0, 0];
+    for (let i = 0; i < 480; i++) s.step(which === 'dive' ? -2 : 0, which === 'roll' ? 2 : 0, flat);
+    return Math.max(1e-4, Math.abs(s.q[which === 'dive' ? 1 : 2]) / 2);
   }
   // for a car that only reports where it is (a friend's): the forces, from how its speed and heading change
   feel(v, yaw, dt) {
