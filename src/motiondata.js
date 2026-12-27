@@ -9,6 +9,6 @@ export const CLASSES = {
   rickshaw: { ff: 2.16, fr: 2.376, z: 0.385, arb: 0, hr: 0.88, hp: 0.811, fw: 12, mu: 0.16, travel: 0.09 },
   bus: { ff: 1.152, fr: 1.344, z: 0.337, arb: 0, hr: 0.78, hp: 1.207, fw: 10, mu: 0.16, travel: 0.11 },
   lorry: { ff: 1.872, fr: 2.184, z: 0.385, arb: 0, hr: 1.62, hp: 1.523, fw: 10, mu: 0.16, travel: 0.12 },
-  f1: { ff: 4.16, fr: 4.784, z: 0.975, arb: 0.2, hr: 0.32, hp: 0.811, fw: 17, mu: 0.12, travel: 0.03 },
+  f1: { ff: 4.64, fr: 5.336, z: 0.975, arb: 1, hr: 0.6, hp: 1.088, fw: 22, mu: 0.12, travel: 0.03 },
   bike: { ff: 1.74, fr: 1.972, z: 0.394, arb: 0.8, hr: 0.04, hp: 0.218, fw: 11, mu: 0.16, travel: 0.1 },
 };
