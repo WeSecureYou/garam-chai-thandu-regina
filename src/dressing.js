@@ -8,6 +8,7 @@ import { onSeason } from './season.js';
 import { PAINT, STEEL, IRON, WOOD, PLASTIC, STONE, GLASS, LEAF, LAMP, bx, cy, lathe, tube, ring, snow, sprigs, bulb, paint, place, decal, join, build, dressMaterial, SNOW } from './roadkit.js';
 import { ROAD_KINDS } from './roadside.js';
 import { YARD_KINDS } from './yards.js';
+import { PRAIRIE_KINDS } from './prairie.js';
 export { dressMaterial };
 const V = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), S = new THREE.Vector3(), C = new THREE.Color(), E = new THREE.Euler();
 
@@ -264,7 +265,7 @@ const KINDS = {
 // geometry that other lists draw with the same material (the older hydrant, bench and bin spots)
 export const dressParts = id => join({ hydrant, bench, garbagebin: bin }[id]());
 
-const ALL = { ...KINDS, ...ROAD_KINDS, ...YARD_KINDS };
+const ALL = { ...KINDS, ...ROAD_KINDS, ...YARD_KINDS, ...PRAIRIE_KINDS };
 // what phones set out: the big shapes only, in their far form
 const LOW = new Set(['dbin', 'bench', 'planter', 'newsbox', 'mailbox', 'hydrant2', 'garland', 'wreath', 'blade0', 'blade1', 'blade2']);
 const SHADES = 420, SHADE_AT = 38;
@@ -394,6 +395,6 @@ export function dressSpot({ e, i, sd, q, nx, nz, wall, r0, r1, s }, put) {
   else if (k === 1) set(g < .5 ? 'aBoard' : 'aBoard2', .32, 0, turn);
   else if (k === 3) { on('shovel', .04, faceRoad, 0); if (g < .7) set('planter2', .36, 1.6); }
   else if (k === 4) set('bench', .6);
-  else if (g < .6 && o > 3.6) set('cafeShut', -1);
+  else if (g < .6 && o > 3.6) { set('cafeShut', -1); set(g < .3 ? 'patio' : 'patio2', -1); }
   else set('aBoard2', .32, 0, turn);
 }

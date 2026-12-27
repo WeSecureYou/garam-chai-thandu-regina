@@ -16,6 +16,7 @@ import { AIRFIELD } from './plane.js';
 import { Dressing, dressSpot } from './dressing.js';
 import { placer, roadside } from './roadplace.js';
 import { yards } from './yardplace.js';
+import { prairie } from './prairie.js';
 import { LEAN } from './lean.js';
 import { LITE } from './power.js';
 
@@ -128,13 +129,6 @@ function buildAssets() {
     rock: merge([
       (() => { const g = new THREE.DodecahedronGeometry(.62, 0); g.scale(1.25, .62, 1.0); g.translate(0, .24, 0); return normGeo(g, '#747270'); })(),
       (() => { const g = new THREE.DodecahedronGeometry(.48, 0); g.scale(1.22, .32, .92); g.translate(0, .50, 0); return normGeo(g, snow); })(),
-    ]),
-    prairieFence: merge([
-      cy(.07, .08, 1.35, -1.9, .675, 0, woodD, 5),
-      cy(.07, .08, 1.35, 1.9, .675, 0, woodD, 5),
-      bx(3.85, .035, .035, 0, 1.05, 0, '#5a5e63'),
-      bx(3.85, .035, .035, 0, .68, 0, '#5a5e63'),
-      bx(3.85, .035, .035, 0, .38, 0, '#5a5e63'),
     ]),
     // Distant prairie grain elevator (classic wooden Saskatchewan crib + annex)
     elevator: merge([
@@ -405,7 +399,7 @@ class SignAtlas {
 
 // things this file places that the roadside kit draws
 const two = (a, b) => (x, z) => hash(x, z, 77) < .5 ? a : b, one = a => () => a;
-const ASKIT = { fence: one('boards'), shed: two('shedA', 'shedB'), hoop: one('hoop2'), meter: one('meter'), elecBox: one('elecBox'), dumpster: two('dumpA', 'dumpB'), barricade: one('barricade'), wheelie: two('trash', 'recycle'), cart: one('cart') };
+const ASKIT = { prairieFence: one('barbed'), fence: one('boards'), shed: two('shedA', 'shedB'), hoop: one('hoop2'), meter: one('meter'), elecBox: one('elecBox'), dumpster: two('dumpA', 'dumpB'), barricade: one('barricade'), wheelie: two('trash', 'recycle'), cart: one('cart') };
 
 const _kc = new THREE.Color(), S1 = new THREE.Vector3();
 export class Clutter {
@@ -465,7 +459,6 @@ export class Clutter {
       lotPole: mk(A.lotPole, vmLot, 95, false, 'lotPole'),
       trailer: mk(A.trailer, vm, 28, this.tier >= 1, 'trailer'),
       rock: mk(A.rock, vm, 180, false, 'rock'),
-      prairieFence: mk(A.prairieFence, vm, 240, false, 'prairieFence'),
     };
 
     // Street-name blades: 1 shared atlas + 1 instanced mesh (1 extra draw call total, compiled at load)
@@ -1048,7 +1041,7 @@ export class Clutter {
     const push = (type, x, z, ry = 0, s = 1, y = 0, col = null) => {
       if (AIRFIELD(x, z)) return; // the airfield is kept clear
       const as = ASKIT[type];
-      if (as) { const id = as(x, z); if (this.dress.kinds[id]) { dress.push({ id, x, z, ry, sx: type === 'fence' ? 1.34 : 1 }); place.claim(x, z, type === 'shed' ? 1.7 : type === 'fence' ? 1.4 : .5); } return; }
+      if (as) { const id = as(x, z); if (this.dress.kinds[id]) { dress.push({ id, x, z, ry, sx: type === 'fence' ? 1.34 : type === 'prairieFence' ? .96 : 1 }); place.claim(x, z, type === 'shed' ? 1.7 : type === 'fence' ? 1.4 : .5); } return; }
       (items[type] ||= []).push({ x, y, z, ry, s, col });
     };
     const wirePos = [];
@@ -1373,6 +1366,7 @@ export class Clutter {
 
     yield* roadside(G, { x0, z0, d, AR, place });
     yield* yards(G, { x0, z0, d, place, carAt: (x, z, r) => this.carAt(x, z, r) });
+    yield* prairie(G, { x0, z0, d, place });
 
     // filed under 'planter', which the street kit already keeps clear of
     if (dress.length || dress.posts.length) items.planter = dress;
