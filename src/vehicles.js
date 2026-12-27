@@ -214,10 +214,20 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
   return api = { color: color ?? tpl.color,
     id, spec, group, shell, real,
     wheels: wheels.map(({ obj, radius: r, front }) => ({ obj, radius: r, front })),
-    setSteer(rad) {
+    setSteer(rad, pitch = 0, roll = 0, lift = 0) {
       real?.steer(rad);
       if (fork) fork.quaternion.setFromAxisAngle(axis, rad);
       else for (const w of wheels) if (w.front) w.obj.rotation.y = rad;
+      if (spec.twoWheeler) return;
+      // Undo body X/Z rotation at each hub. Preserve lateral spacers, steering,
+      // ride-height settings and the vertical motion of the whole car in a jump.
+      const cp = Math.cos(pitch), cr = Math.cos(roll), sp = Math.sin(pitch), sr = Math.sin(roll);
+      const hubs = real?.wheels.length ? real.wheels : wheels;
+      for (const w of hubs) {
+        const hub = w.g || w.obj, p = hub.position;
+        p.y = (((w.h?.c.y ?? w.radius) + lift + sp * p.z) / cp - sr * p.x) / cr;
+        hub.rotation.set(-pitch, (w.h?.front ?? w.front) ? rad : 0, -roll, 'ZXY');
+      }
     },
     spin(distance, dt = 1 / 60, rear = distance) {
       if (!(dt > 0)) return;
