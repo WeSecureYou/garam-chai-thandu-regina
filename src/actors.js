@@ -106,7 +106,14 @@ export class Car {
       if (this.road !== undefined && road !== this.road && v > 1) this.heaveV = (road ? -1 : 1) * Math.min(.67, v * .085);
       this.road = road;
     }
-    this.brake = brakeOn || hb; this.v.spin(f2 * dt, dt, hb ? 0 : f2 * dt);
+    // Surplus torque spins the driven axle until road speed catches up.
+    const demand = !hb && !s.twoWheeler && th > .5 && f0 >= 0 ? clamp(driveA / Math.max(.1, aT) - 1, 0, 2) : 0;
+    const excess = demand * (sport ? 4.6 : 2) * clamp(1 - v / 10, 0, 1);
+    this.wheelspin = (this.wheelspin || 0) + (excess - (this.wheelspin || 0)) * (1 - Math.exp(-dt * 12));
+    const rear = L?.rear ?? this.dk?.rear ?? 1, spin = hb || brakeOn ? 0 : this.wheelspin;
+    this.slip = Math.max(this.slip, spin * .55);
+    this.brake = brakeOn || hb;
+    this.v.spin((f2 + spin * (1 - rear)) * dt, dt, hb ? 0 : (f2 + spin * rear) * dt);
   }
   // Drifts, burnouts and donuts. Returns true while the tyres are the ones deciding where the car goes.
   // ds is the angle between the nose and the way the car really travels: a tug on the handbrake in a bend starts it, the
@@ -114,10 +121,19 @@ export class Car {
   skidding(dt, th, st, hb, { v, hold, aT, driveA, sport, wb, top }) {
     const V0 = Math.hypot(this.vx, this.vz), fwd = this.speed; this.burn = 0;
     if (hb && th > .55 && V0 < 7.5 && !this.ds) { // rear wheels spinning on the spot; with the wheel turned the tail swings round the nose
-      const k = this.spinUp = Math.min(1, (this.spinUp || 0) + dt * 1.8), w = st * 2.15 * k, r = wb * .5 + .9, sway = Math.sin(this.G.time * 5.3) * .05 * (1 - Math.abs(st)); this.yr += (w + sway - this.yr) * (1 - Math.exp(-dt * 4)); this.yaw += this.yr * dt;
-      const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), f = .35 * k + Math.abs(st) * 1.1 * k, l = -this.yr * r * .8, e = 1 - Math.exp(-dt * 6); this.vx += (sn * f + cs * l - this.vx) * e; this.vz += (cs * f - sn * l - this.vz) * e;
-      this.burn = k; this.slip = 5.5 * k; this.fwd = f; this.steer += (st * .5 - this.steer) * e; this.x += this.vx * dt; this.z += this.vz * dt; this.collide(dt);
-      this.load(3 * k, this.yr * f); this.brake = false; this.v.spin(f * dt, dt, 15 * k * dt); return true;
+      const k = this.spinUp = Math.min(1, (this.spinUp || 0) + dt * 1.8);
+      const pivot = wb * .46, rate = st * Math.min(2.45, Math.sqrt(hold * .82 / pivot)) * k;
+      this.yr += (rate - this.yr) * (1 - Math.exp(-dt * 5));
+      // Integrate around the planted front axle. The chord closes exactly
+      // after a revolution, even at low frame rates or as lock changes.
+      const old = this.yaw;
+      this.yaw += this.yr * dt;
+      const dx = pivot * (Math.sin(old) - Math.sin(this.yaw));
+      const dz = pivot * (Math.cos(old) - Math.cos(this.yaw));
+      this.x += dx; this.z += dz; this.vx = dx / dt; this.vz = dz / dt;
+      this.burn = k; this.slip = 6 * k; this.fwd = this.speed; this.collide(dt);
+      this.load(3 * k, this.yr * Math.abs(this.yr) * pivot * .45);
+      this.brake = false; this.v.spin(0, dt, 18 * k * dt); return true;
     }
     this.spinUp = 0; const s = this.spec, g = 9.81, heavy = wb > 3.9;
     // what kind of car it is: share of the engine at the rear wheels, how far it can be held sideways, how tall and nose-heavy it is
