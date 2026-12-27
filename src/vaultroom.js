@@ -115,9 +115,12 @@ function makeSteelRoughTex(size = 512) {
   }, false);
 }
 
-function makeBoxFaceTex(size = 256) {
+// sixteen fronts in one atlas, so that no two neighbours carry the same number
+function makeBoxFaceTex(size = 512) {
   const rnd = seeded(7712);
-  return makeCanvas(size, size, (g, w, h) => {
+  return makeCanvas(size, size, (g) => { for (let n = 0; n < 16; n++) {
+    const w = 256, h = 256;
+    g.setTransform(size / 1024, 0, 0, size / 1024, (n % 4) * size / 4, Math.floor(n / 4) * size / 4);
     // Dark recessed frame gap around each safe deposit box
     g.fillStyle = '#181d24';
     g.fillRect(0, 0, w, h);
@@ -164,12 +167,12 @@ function makeBoxFaceTex(size = 256) {
     g.font = 'bold 14px monospace';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText('042', w / 2, py + ph / 2 + 1);
+    g.fillText(String(101 + Math.floor(rnd() * 880)), w / 2, py + ph / 2 + 1);
     // Recessed hinge pins on left edge
     g.fillStyle = '#3a424c';
     g.fillRect(ix - 1, iy + 22, 5, 22);
     g.fillRect(ix - 1, iy + ih - 44, 5, 22);
-  }, true);
+  } }, true);
 }
 
 function makeGoldTex(size = 256) {
@@ -291,6 +294,20 @@ function makeGoldBarGeometry() {
   return geo;
 }
 
+// a round opening with a flat sill at floor level: walls, frame and door are all cut from this
+function dPath(p, r, half, bottom) {
+  const a = Math.acos(half / r);
+  p.moveTo(-half, bottom); p.lineTo(half, bottom);
+  p.absarc(0, DOOR_Y, r, -a, Math.PI + a, false);
+  p.lineTo(-half, bottom);
+  return p;
+}
+const DOOR_Y = 1.16;
+function dRing(r, half, bottom, depth, bevel = 0.02) {
+  const s = dPath(new THREE.Shape(), r, half, bottom);
+  return { shape: s, extrude: () => new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 2, curveSegments: 36 }) };
+}
+
 /**
  * Builds the bank vault door, frame, interior chamber, safe deposit boxes (1 InstancedMesh),
  * gold bar stack (1 InstancedMesh), stone floor with roughness map, skirting, and recessed ceiling lights.
@@ -299,7 +316,8 @@ export function buildVaultRoom(I) {
   const { w, d } = I;
   const doorX = w / 2 - 0.12; // 6.38
   const doorZ = -1.8;
-  const doorY = 1.29;
+  const bevelGap = 0.002; // the frame starts just proud of the wall plane
+  const doorY = DOOR_Y;
 
   // Replace the solid east wall plane in the lobby with 4 segments around the vault doorway
   for (let i = I.g.children.length - 1; i >= 0; i--) {
@@ -314,33 +332,30 @@ export function buildVaultRoom(I) {
       break;
     }
   }
-  const wallMat = new THREE.MeshStandardMaterial({ color: '#dde1e5', roughness: 0.9 });
-  I.junk.push(wallMat);
-  const holeHalf = 1.05, holeTop = 2.42;
-  const addLobbyWall = (pw, ph, py, pz) => {
-    const g = new THREE.PlaneGeometry(pw, ph);
-    const m = new THREE.Mesh(g, wallMat);
-    m.position.set(w / 2, py, pz);
-    m.rotation.y = -Math.PI / 2;
+  // lobby side and chamber side of the east wall, each with the doorway cut out of it
+  const wallMat = new THREE.MeshStandardMaterial({ color: '#eef0f1', roughness: 0.92 });
+  const backMat = new THREE.MeshStandardMaterial({ color: '#2b323b', roughness: 0.82, metalness: 0.15 });
+  I.junk.push(wallMat, backMat);
+  const addEndWall = (z0, z1, h, x, face, mat) => { // face -1 looks into the lobby, +1 into the chamber
+    const u = (z) => (z - doorZ) * -face;
+    const s = new THREE.Shape();
+    s.moveTo(u(z0), -0.02); s.lineTo(u(z1), -0.02); s.lineTo(u(z1), h); s.lineTo(u(z0), h);
+    s.holes.push(dPath(new THREE.Path(), 1.15, 0.66, 0.004));
+    const g = new THREE.ShapeGeometry(s, 36).rotateY(face * Math.PI / 2);
+    const m = new THREE.Mesh(g, mat);
+    m.position.set(x, 0, doorZ);
     m.receiveShadow = true;
     I.g.add(m);
     I.junk.push(g);
   };
-  // North segment: -d/2 (-5) to doorZ - holeHalf (-2.85)
-  const nLen = (doorZ - holeHalf) - (-d / 2);
-  addLobbyWall(nLen, I.h, I.h / 2, -d / 2 + nLen / 2);
-  // South segment: doorZ + holeHalf (-0.75) to d/2 (5)
-  const sLen = d / 2 - (doorZ + holeHalf);
-  addLobbyWall(sLen, I.h, I.h / 2, d / 2 - sLen / 2);
-  // Header above doorway
-  const topH = I.h - holeTop;
-  addLobbyWall(holeHalf * 2, topH, holeTop + topH / 2, doorZ);
+  addEndWall(-d / 2, d / 2, I.h, w / 2, -1, wallMat);
+  addEndWall(-4.4, 0.8, 3.5, w / 2 + 0.02, 1, backMat);
 
   // Textures (all <= 512px, created in code on canvas)
   const brushedTex = makeBrushedSteelTex(512);
   const radialTex = makeRadialSteelTex(512);
   const steelRough = makeSteelRoughTex(512);
-  const boxTex = makeBoxFaceTex(256);
+  const boxTex = makeBoxFaceTex(512);
   const goldTex = makeGoldTex(256);
   const stoneTex = makeStoneFloorTex(512, [4, 4]);
   const stoneRough = makeStoneRoughTex(512, [4, 4]);
@@ -372,61 +387,77 @@ export function buildVaultRoom(I) {
   });
   I.junk.push(steelMat, doorFaceMat, darkSteelMat, brassMat);
 
-  // Vault door frame ring (thick brushed steel torus + recessed throat + 16 perimeter bolt lugs)
+  // Vault door frame: a thick steel surround that stands on the floor and lines the opening, with a collar inside
+  const ring = (r, half, depth, bevel) => { const q = dRing(r, half, -0.1, depth, bevel); q.shape.holes.push(dPath(new THREE.Path(), 1.1, 0.6, 0.02)); return q.extrude(); };
   const frameGeos = [
-    new THREE.TorusGeometry(1.16, 0.13, 14, 44).rotateY(Math.PI / 2),
-    new THREE.CylinderGeometry(1.24, 1.24, 0.24, 44, 1, true).rotateZ(Math.PI / 2).translate(0.11, 0, 0),
+    ring(1.38, 1.0, 0.18, 0.035).rotateY(-Math.PI / 2).translate(w / 2 - bevelGap, 0, doorZ),
+    ring(1.24, 0.82, 0.06, 0.015).rotateY(Math.PI / 2).translate(w / 2 + 0.02, 0, doorZ),
   ];
   for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    const lug = new THREE.BoxGeometry(0.1, 0.07, 0.07);
-    lug.rotateX(a);
-    lug.translate(-0.08, Math.sin(a) * 1.15, Math.cos(a) * 1.15);
-    frameGeos.push(lug);
+    const a = (i / 16) * Math.PI * 2 + 0.19, y = doorY + Math.sin(a) * 1.25;
+    if (y < 0.2) continue;
+    frameGeos.push(new THREE.CylinderGeometry(0.04, 0.045, 0.05, 10).rotateZ(Math.PI / 2).translate(w / 2 - 0.235, y, doorZ + Math.cos(a) * 1.25).toNonIndexed());
   }
   const frameMesh = new THREE.Mesh(mergeGeometries(frameGeos), steelMat);
-  frameMesh.position.set(doorX - 0.12, doorY, doorZ);
   frameMesh.castShadow = frameMesh.receiveShadow = true;
   I.g.add(frameMesh);
   I.junk.push(frameMesh.geometry);
 
-  // Heavy hinge blocks on the north edge of the frame
+  // Door slab (hinged on the north edge, swings into the lobby)
+  const hingeOffset = 1.2;
+  const doorPivot = new THREE.Group();
+  doorPivot.position.set(doorX - 0.24, 0, doorZ - hingeOffset);
+  I.g.add(doorPivot);
+  I.door = doorPivot;
+
+  // Heavy hinge blocks, fixed to the frame
   const hingeGeos = [];
   for (const hy of [-0.52, 0.52]) {
-    hingeGeos.push(new THREE.BoxGeometry(0.24, 0.22, 0.22).translate(0, hy, 0));
-    hingeGeos.push(new THREE.CylinderGeometry(0.055, 0.055, 0.34, 14).translate(-0.08, hy, -0.02));
+    hingeGeos.push(new THREE.BoxGeometry(0.24, 0.22, 0.22).translate(0, hy, -0.04));
+    hingeGeos.push(new THREE.CylinderGeometry(0.065, 0.065, 0.34, 14).translate(-0.1, hy, 0.02));
   }
   const hingeMesh = new THREE.Mesh(mergeGeometries(hingeGeos), darkSteelMat);
-  hingeMesh.position.set(doorX - 0.18, doorY, doorZ - 1.13);
+  hingeMesh.position.set(doorX - 0.14, doorY, doorZ - hingeOffset - 0.04);
   hingeMesh.castShadow = hingeMesh.receiveShadow = true;
   I.g.add(hingeMesh);
   I.junk.push(hingeMesh.geometry);
 
-  // Door slab (pivots around north hinge so swinging outward clears player & walls)
-  const hingeOffset = 1.09;
-  const doorPivot = new THREE.Group();
-  doorPivot.position.set(doorX - 0.2, doorY, doorZ - hingeOffset);
-  I.g.add(doorPivot);
-  I.door = doorPivot;
-
-  const slabGeo = new THREE.CylinderGeometry(1.07, 1.07, 0.22, 48).rotateZ(Math.PI / 2).translate(0, 0, hingeOffset);
+  const slabGeo = dRing(1.17, 0.66, 0.012, 0.2, 0.035).extrude().rotateY(-Math.PI / 2).translate(0.1, 0, hingeOffset);
+  // extruded faces carry the outline in metres as their uv: fit the round brush marks to the face
+  const uv = slabGeo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 2.34 + 0.5, (uv.getY(i) - doorY) / 2.34 + 0.5);
   const slabMesh = new THREE.Mesh(slabGeo, doorFaceMat);
   slabMesh.castShadow = slabMesh.receiveShadow = true;
   doorPivot.add(slabMesh);
   I.junk.push(slabGeo);
 
-  // Recessed bevelled inner disc + 12 radial locking bolts on door edge
-  const boltGeos = [];
+  // Both faces: raised rings, rivets, the locking bolts on the edge and the bar mechanism on the inside
+  const trim = [], works = [];
+  trim.push(new THREE.TorusGeometry(0.86, 0.028, 8, 56).rotateY(Math.PI / 2).translate(-0.14, doorY, hingeOffset));
+  trim.push(new THREE.TorusGeometry(0.66, 0.018, 8, 48).rotateY(Math.PI / 2).translate(-0.14, doorY, hingeOffset));
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 20) * Math.PI * 2;
+    trim.push(new THREE.SphereGeometry(0.028, 8, 6).translate(-0.137, doorY + Math.sin(a) * 0.98, hingeOffset + Math.cos(a) * 0.98));
+  }
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
-    const b = new THREE.CylinderGeometry(0.032, 0.032, 0.16, 10).rotateX(Math.PI / 2 + a);
-    b.translate(0.01, Math.sin(a) * 1.05, hingeOffset + Math.cos(a) * 1.05);
-    boltGeos.push(b);
+    if (doorY + Math.sin(a) * 1.2 < 0.2) continue;
+    works.push(new THREE.CylinderGeometry(0.038, 0.038, 0.12, 10).rotateX(Math.PI / 2 - a).translate(0, doorY + Math.sin(a) * 1.17, hingeOffset + Math.cos(a) * 1.17));
   }
-  const boltMesh = new THREE.Mesh(mergeGeometries(boltGeos), darkSteelMat);
-  boltMesh.castShadow = true;
-  doorPivot.add(boltMesh);
-  I.junk.push(boltMesh.geometry);
+  trim.push(new THREE.TorusGeometry(0.9, 0.03, 8, 56).rotateY(Math.PI / 2).translate(0.14, doorY, hingeOffset));
+  works.push(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 32).rotateZ(Math.PI / 2).translate(0.155, doorY, hingeOffset));
+  trim.push(new THREE.CylinderGeometry(0.09, 0.11, 0.1, 18).rotateZ(Math.PI / 2).translate(0.2, doorY, hingeOffset));
+  for (let i = 0; i < 4; i++) {
+    const a = Math.PI / 4 + i * Math.PI / 2, at = (g, r) => g.rotateX(-a).translate(0.18, doorY + Math.sin(a) * r, hingeOffset + Math.cos(a) * r);
+    trim.push(at(new THREE.BoxGeometry(0.04, 0.07, 0.72), 0.62));
+    works.push(at(new THREE.BoxGeometry(0.09, 0.14, 0.12), 0.78));
+  }
+  for (const [list, mat] of [[trim, steelMat], [works, darkSteelMat]]) {
+    const m = new THREE.Mesh(mergeGeometries(list), mat);
+    m.castShadow = m.receiveShadow = true;
+    doorPivot.add(m);
+    I.junk.push(m.geometry);
+  }
 
   // Outer brass spoked handwheel
   const wheelGeos = [
@@ -441,7 +472,7 @@ export function buildVaultRoom(I) {
     wheelGeos.push(new THREE.CylinderGeometry(0.026, 0.026, 0.09, 10).rotateZ(Math.PI / 2).translate(-0.04, Math.sin(a) * 0.42, Math.cos(a) * 0.42));
   }
   const wheelMesh = new THREE.Mesh(mergeGeometries(wheelGeos), brassMat);
-  wheelMesh.position.set(-0.22, 0, hingeOffset);
+  wheelMesh.position.set(-0.23, doorY, hingeOffset);
   wheelMesh.castShadow = true;
   doorPivot.add(wheelMesh);
   I.wheel = wheelMesh;
@@ -571,6 +602,11 @@ export function buildVaultRoom(I) {
     roughness: 0.38,
     metalness: 0.78,
   });
+  const slots = new Float32Array(transforms.length * 2);
+  for (let i = 0; i < transforms.length; i++) slots.set([Math.floor(rnd() * 4) / 4, Math.floor(rnd() * 4) / 4], i * 2);
+  sdbGeo.setAttribute('aSlot', new THREE.InstancedBufferAttribute(slots, 2));
+  sdbMat.onBeforeCompile = (s) => { s.vertexShader = 'attribute vec2 aSlot;\n' + s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = vMapUv * .25 + aSlot;'); };
+  sdbMat.customProgramCacheKey = () => 'vaultbox';
   const sdbInst = new THREE.InstancedMesh(sdbGeo, sdbMat, transforms.length);
   for (let i = 0; i < transforms.length; i++) {
     sdbInst.setMatrixAt(i, transforms[i]);
