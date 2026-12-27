@@ -14,6 +14,7 @@ import { skinShape, skinCoat } from './carskin.js';
 import { snowLook, contactShadow } from './vehicles-look.js';
 import { AIRFIELD } from './plane.js';
 import { Dressing, dressSpot } from './dressing.js';
+import { placer, roadside } from './roadplace.js';
 import { LEAN } from './lean.js';
 import { LITE } from './power.js';
 
@@ -77,25 +78,6 @@ function buildAssets() {
       cy(.26, .26, .72, .36, 6.8, 0, '#7c8288', 8),
       bx(.32, .05, .14, .16, 7.05, 0, iron),
     ]),
-    meter: merge([
-      cy(.04, .045, 1.15, 0, .575, 0, galv, 6),
-      bx(.18, .32, .13, 0, 1.25, 0, '#5a6168'),
-      bx(.14, .12, .14, 0, 1.29, .01, '#2d3742'),
-      bx(.19, .04, .14, 0, 1.43, 0, snow),
-    ]),
-    elecBox: merge([
-      bx(1.15, .14, .95, 0, .07, 0, '#8d8c88'),
-      bx(.95, 1.15, .72, 0, .71, 0, '#6a746c'),
-      bx(.99, .06, .76, 0, 1.31, 0, snow),
-      bx(.08, .22, .04, .32, .85, .37, dark),
-    ]),
-    dumpster: merge([
-      bx(2.05, 1.25, 1.25, 0, .66, 0, '#364d3e'),
-      bx(2.12, .12, 1.32, 0, 1.32, 0, '#272b30', .08),
-      bx(2.06, .08, 1.22, 0, 1.41, 0, snow, .08),
-      bx(.12, .14, .12, -.85, .07, -.48, dark),
-      bx(.12, .14, .12, .85, .07, -.48, dark),
-    ]),
     stopSign: merge([
       cy(.035, .035, 2.55, 0, 1.275, 0, galv, 6),
       cy(.38, .38, .04, 0, 2.38, .04, '#e8e4dc', 8, Math.PI / 2),
@@ -112,16 +94,6 @@ function buildAssets() {
       // Narrow mounting bracket stem between lower and upper blade (no face occlusion)
       cy(.018, .018, .12, 0, 2.71, 0, dark, 6),
     ]),
-    barricade: merge([
-      bx(1.8, .22, .05, 0, .85, 0, '#c76424'),
-      bx(.32, .225, .055, -.52, .85, 0, '#e6e4de'),
-      bx(.32, .225, .055, .16, .85, 0, '#e6e4de'),
-      bx(1.8, .16, .04, 0, .46, 0, '#c9c6be'),
-      bx(.06, 1.05, .06, -.78, .50, .18, galv, .28),
-      bx(.06, 1.05, .06, -.78, .50, -.18, galv, -.28),
-      bx(.06, 1.05, .06, .78, .50, .18, galv, .28),
-      bx(.06, 1.05, .06, .78, .50, -.18, galv, -.28),
-    ]),
     flag: merge([
       cy(.014, .014, 1.65, 0, .825, 0, '#c4beb2', 5),
       bx(.28, .16, .016, .14, 1.56, 0, '#d4511e'),
@@ -129,13 +101,6 @@ function buildAssets() {
     manhole: merge([
       cy(.44, .46, .025, 0, .014, 0, '#2a2826', 12),
       cy(.37, .37, .028, 0, .015, 0, '#3a3633', 10),
-    ]),
-    wheelie: merge([
-      bx(.54, .92, .60, 0, .48, 0, '#31363c'),
-      bx(.58, .08, .64, 0, .96, 0, '#262b30'),
-      bx(.55, .06, .60, 0, 1.02, 0, snow),
-      cy(.09, .09, .06, -.28, .09, -.24, dark, 8, 0, Math.PI / 2),
-      cy(.09, .09, .06, .28, .09, -.24, dark, 8, 0, Math.PI / 2),
     ]),
     fence: merge([
       bx(3.2, 1.38, .08, 0, .72, 0, wood),
@@ -164,14 +129,6 @@ function buildAssets() {
       bx(.58, .14, .34, .65, 8.28, 0, '#30343a'),
       bx(.46, .04, .24, -.65, 8.20, 0, '#ffe3b2'),
       bx(.46, .04, .24, .65, 8.20, 0, '#ffe3b2'),
-    ]),
-    cart: merge([
-      bx(.56, .42, .82, 0, .66, 0, galv),
-      bx(.58, .05, .05, 0, .94, -.44, '#9c362e'),
-      bx(.04, .55, .04, -.24, .28, -.32, galv),
-      bx(.04, .55, .04, .24, .28, -.32, galv),
-      bx(.04, .55, .04, -.24, .28, .32, galv),
-      bx(.04, .55, .04, .24, .28, .32, galv),
     ]),
     trailer: merge([
       bx(2.55, 2.75, 11.8, 0, 2.48, 0, '#c8ccd0'),
@@ -459,6 +416,10 @@ class SignAtlas {
   }
 }
 
+// things this file places that the roadside kit draws
+const two = (a, b) => (x, z) => hash(x, z, 77) < .5 ? a : b, one = a => () => a;
+const ASKIT = { meter: one('meter'), elecBox: one('elecBox'), dumpster: two('dumpA', 'dumpB'), barricade: one('barricade'), wheelie: two('trash', 'recycle'), cart: one('cart') };
+
 const _kc = new THREE.Color(), S1 = new THREE.Vector3();
 export class Clutter {
   carAt(x, z, r) { const i = Math.floor(x / 8), j = Math.floor(z / 8); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const c of this.cars.get((i + a) + ',' + (j + b)) || []) if (Math.hypot(c.x - x, c.z - z) < r) return c; return null; }
@@ -500,7 +461,7 @@ export class Clutter {
     const vmLot = vMat(.62, .35);
 
     const cap = this.tier === 2 ? 1.0 : this.tier === 1 ? .62 : .16;
-    const lowSkip = this.tier === 0 ? new Set(['dumpster', 'wheelie', 'shed', 'hoop', 'cart', 'trailer', 'fence', 'hedge', 'barricade', 'elecBox', 'manhole', 'flag']) : null;
+    const lowSkip = this.tier === 0 ? new Set(['shed', 'hoop', 'trailer', 'fence', 'hedge', 'manhole', 'flag']) : null;
     const mk = (geo, mat, max, sh = false, key = '') => {
       const m = new THREE.InstancedMesh(geo, mat, lowSkip?.has(key) ? 0 : Math.max(4, Math.round(max * cap)));
       m.count = 0; m.frustumCulled = true; m.matrixAutoUpdate = false; m.castShadow = sh; m.receiveShadow = !sh;
@@ -510,20 +471,14 @@ export class Clutter {
 
     this.meshes = {
       utilPole: mk(A.utilPole, vm, 220, this.tier >= 1, 'utilPole'),
-      meter: mk(A.meter, vmMetal, 200, false, 'meter'),
-      elecBox: mk(A.elecBox, vm, 75, false, 'elecBox'),
-      dumpster: mk(A.dumpster, vm, 110, false, 'dumpster'),
       stopSign: mk(A.stopSign, vmMetal, 110, false, 'stopSign'),
       streetSign: mk(A.streetSign, vmMetal, 110, false, 'streetSign'),
-      barricade: mk(A.barricade, vm, 45, false, 'barricade'),
       flag: mk(A.flag, vm, 90, false, 'flag'),
       manhole: mk(A.manhole, wetIron, 220, false, 'manhole'),
-      wheelie: mk(A.wheelie, vm, 260, false, 'wheelie'),
       fence: mk(A.fence, vm, 480, false, 'fence'),
       shed: mk(A.shed, vm, 150, false, 'shed'),
       hoop: mk(A.hoop, vm, 60, false, 'hoop'),
       lotPole: mk(A.lotPole, vmLot, 95, false, 'lotPole'),
-      cart: mk(A.cart, vmMetal, 85, false, 'cart'),
       trailer: mk(A.trailer, vm, 28, this.tier >= 1, 'trailer'),
       rock: mk(A.rock, vm, 180, false, 'rock'),
       prairieFence: mk(A.prairieFence, vm, 240, false, 'prairieFence'),
@@ -1108,6 +1063,8 @@ export class Clutter {
     const items = {};
     const push = (type, x, z, ry = 0, s = 1, y = 0, col = null) => {
       if (AIRFIELD(x, z)) return; // the airfield is kept clear
+      const as = ASKIT[type];
+      if (as) { dress.push({ id: as(x, z), x, z, ry }); place.claim(x, z, .5); return; }
       (items[type] ||= []).push({ x, y, z, ry, s, col });
     };
     const wirePos = [];
@@ -1129,12 +1086,14 @@ export class Clutter {
     const fronts = G.M.blds.filter(b => b.k && b.x > x0 - 60 && b.x < x0 + TILE + 60 && b.z > z0 - 60 && b.z < z0 + TILE + 60);
     const dress = [];
     dress.posts = []; // taken out again when the tile is forgotten
+    const place = placer(G, dress, dress.posts);
     const post = (x, z, r) => { const q = G.props?.post?.(x, z, r); if (q) dress.posts.push(q); };
     const put = (id, x, z, ry, rad, sx) => {
-      if (!this.dress.scale || AIRFIELD(x, z)) return; // phones draw none of it, so nothing to walk into
+      if (!this.dress.kinds[id] || AIRFIELD(x, z)) return; // phones draw less of it, so there is less to walk into
       // rad 0: fixed to a wall or slung overhead, with nothing on the ground to walk into
       if (rad && !okClear(x, z, Math.abs(rad), this._e)) return;
       dress.push({ id, x, z, ry, sx });
+      if (rad) place.claim(x, z, Math.abs(rad));
       if (rad > 0) post(x, z, rad * .75);
       else if (rad < 0) for (const u of [-1.15, 1.15]) post(x + Math.cos(ry) * u, z - Math.sin(ry) * u, .5);
     };
@@ -1427,6 +1386,8 @@ export class Clutter {
         }
       }
     }
+
+    yield* roadside(G, { x0, z0, d, AR, place });
 
     // filed under 'planter', which the street kit already keeps clear of
     if (dress.length || dress.posts.length) items.planter = dress;
