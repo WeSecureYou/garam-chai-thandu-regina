@@ -44,11 +44,11 @@ export default async ({ page, E, wait }) => {
     await wait(900); await film(name, 4, 260);
   };
   await lane('summer-l', -1, 'summer', 'sunny');
-  await lane('winter-r', 1, 'winter', 'snow');
+  await lane('winter-l', -1, 'winter', 'snow');
   // a car's blow, at town speed, from the front and from behind
   await E(() => { for (const w of WALKERS) w.c.group.visible = false; G.set.season = 'summer'; G.seasons(1); G.sky.force('sunny'); G.sky.time = 13; });
   for (const [name, vx] of [['fall-face', 1], ['fall-back', -1]]) {
-    await E(vx => { const P = G.player; P.x = W.x; P.z = W.z; P.y = 0; P.vx = P.vz = 0; P.rag = null; P.yaw = W.yaw; G.cy = W.yaw; window.VIEW = { fov: 36, from: [W.x + W.nx * 4.6 + W.ux * vx, 1.25, W.z + W.nz * 4.6 + W.uz * vx], to: [W.x + W.ux * vx, .6, W.z + W.uz * vx] }; setTimeout(() => G.peds.hurt(P, W.ux * vx * 5, W.uz * vx * 5), 600); }, vx);
+    await E(vx => { const P = G.player; P.x = W.x; P.z = W.z; P.y = 0; P.vx = P.vz = 0; P.rag = null; P.st = 'idle'; P.yaw = W.yaw; G.cy = W.yaw; window.VIEW = { fov: 36, from: [W.x + W.nx * 4.6 + W.ux * vx, 1.25, W.z + W.nz * 4.6 + W.uz * vx], to: [W.x + W.ux * vx, .6, W.z + W.uz * vx] }; setTimeout(() => G.peds.hurt(P, W.ux * vx * 5, W.uz * vx * 5), 600); }, vx);
     await wait(650); await film(name, 30, 120, { x: 330, y: 130, width: 700, height: 520 });
     await wait(2500);
   }

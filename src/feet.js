@@ -38,7 +38,7 @@ export function plant(av, dt, group) {
     // how far along the direction of travel the clip holds this foot, and how fast it is passing back under the body
     const al = (W.toe.x - P0.x) * S.dx + (W.toe.z - P0.z) * S.dz, back = S.fresh ? 0 : (f.al - al) / dt; f.al = al;
     const h = W.toe.y - P0.y;
-    const hold = S.start > 0 && i !== S.swing || S.slow > 0 && S.v < 3.2 || S.v < .9;
+    const hold = S.start > 0 && i !== S.swing || S.slow > 0 && S.v < 3.2 || S.v < .45;
     const want = !moving || (S.start > .2 && i === S.swing ? false : hold ? h < (f.on ? .13 : .085) * k : f.on ? h < .12 * k && back > S.v * .1 : h < .085 * k && back > S.v * .45);
     if (f.on && (!want || f.far || hypot(f.x - W.toe.x, f.z - W.toe.z) > (moving ? .42 : .6))) { // let go: ease from here back to the clip
       f.ox = f.x - W.toe.x; f.oz = f.z - W.toe.z; f.oy = wrap(f.yaw - W.yaw); f.on = false; f.step = 0;

@@ -21,8 +21,8 @@ const BACK = [
   [.8, .3, .3, -.15, [-.35, .12], -.4, [-.25, .15], -.3, -.85, 1.15, -.7, 1.0],
   [1, 0, 0, 0, [0, 0], 0, [0, 0], 0, 0, 0, 0, 0],
 ];
-const LOW = [['Head', .11], ['Pelvis', .12], ['Spine2', .13], ['L_Calf', .065], ['R_Calf', .065], ['L_Foot', .085], ['R_Foot', .085], ['L_Toe0', .03], ['R_Toe0', .03], ['L_Hand', .035], ['R_Hand', .035], ['L_Forearm', .05], ['R_Forearm', .05]];
-const P = new THREE.Vector3(), G = new THREE.Vector3(), K = new Array(12);
+const LOW = [['Head', .11], ['Pelvis', .12], ['Spine2', .13], ['L_Calf', .065], ['R_Calf', .065], ['L_Foot', .085], ['R_Foot', .085], ['L_Toe0', .03], ['R_Toe0', .03]];
+const P = new THREE.Vector3(), G = new THREE.Vector3(), T = new THREE.Vector3(), E = new THREE.Vector3(), Q = new THREE.Quaternion();
 
 export function fallPose(av, rag, group) {
   const B = av.bones, root = av.root, u = rag.up, front = rag.a > 0, lying = sm(.2, 1.35, abs(rag.a));
@@ -60,4 +60,13 @@ export function fallPose(av, rag, group) {
   for (const [n, r] of LOW) { const b = B.get('Bip01_' + n); if (b) low = min(low, b.getWorldPosition(P).y - G.y - r * av.scale); }
   if (low < Infinity) root.position.y = -low * sm(0, .5, abs(pitch) + sm(0, .1, u));
   if (u > .9) root.position.y *= 1 - sm(.9, 1, u);
+  // hands go on the floor, never through it: flat or pushing up they stay planted, elbows out to the sides
+  root.updateWorldMatrix(true, true); group.getWorldQuaternion(Q);
+  const planted = lying * (u <= 0 ? 1 : 1 - sm(front ? .4 : .3, front ? .55 : .45, u));
+  for (const [s, sg] of [['L', 1], ['R', -1]]) {
+    const hand = B.get(`Bip01_${s}_Hand`); if (!hand) continue; hand.getWorldPosition(T);
+    const floor = G.y + .035 * av.scale, y = max(floor, T.y + (floor - T.y) * planted * sm(.9, 1.35, abs(pitch)));
+    if (abs(y - T.y) < .005) continue;
+    T.y = y; av.ik(s, T, E.set(sg, .5, 0).applyQuaternion(Q));
+  }
 }
