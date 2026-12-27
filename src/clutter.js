@@ -1086,7 +1086,7 @@ export class Clutter {
     const fronts = G.M.blds.filter(b => b.k && b.x > x0 - 60 && b.x < x0 + TILE + 60 && b.z > z0 - 60 && b.z < z0 + TILE + 60);
     const dress = [];
     dress.posts = []; // taken out again when the tile is forgotten
-    const place = placer(G, dress, dress.posts);
+    const place = placer(G, dress, dress.posts, (x, z, r) => this.inCar(x, z, r));
     const post = (x, z, r) => { const q = G.props?.post?.(x, z, r); if (q) dress.posts.push(q); };
     const put = (id, x, z, ry, rad, sx) => {
       if (!this.dress.kinds[id] || AIRFIELD(x, z)) return; // phones draw less of it, so there is less to walk into

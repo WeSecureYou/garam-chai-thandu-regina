@@ -139,8 +139,8 @@ function litterB() {
 const leaves = seed => [scatter(150, 2.6, .62, .042, ['#8a5a1f', '#b07d24', '#6a4520', '#a44e1d', '#7d6a2a'], seed), scatter(26, 1.6, .3, .048, ['#5a3a1c', '#93641f'], seed + 9, .03)];
 // winter's sand and gravel, swept against the kerb, with a few lumps of grey road snow
 function grit(seed) {
-  const L = [scatter(170, 2.8, .5, .019, ['#5d5247', '#7a6a58', '#46403a', '#8c7c66'], seed, .01)];
-  for (let i = 0; i < 6; i++) L.push(rock(.025 + hash(seed, i) * .045, (hash(i, seed) - .5) * 2.4, .018, (hash(seed, i, 2) - .5) * .4, ['#77736d', '#8d8a85', '#5f5b56'][i % 3], STONE, .65));
+  const L = [scatter(130, 2.8, .55, .034, ['#5d5247', '#7a6a58', '#46403a', '#8c7c66'], seed, .014)];
+  for (let i = 0; i < 6; i++) L.push(rock(.035 + hash(seed, i) * .06, (hash(i, seed) - .5) * 2.4, .025, (hash(seed, i, 2) - .5) * .4, ['#77736d', '#8d8a85', '#5f5b56'][i % 3], STONE, .65));
   return L;
 }
 
@@ -325,7 +325,18 @@ function bike(col, lean = 0) {
   return tilt(L, lean);
 }
 
+// a park picnic table, seats both sides
+function picnic() {
+  const L = [], c = i => ['#8a6441', '#7a573a', '#94704c'][i % 3];
+  for (let i = 0; i < 5; i++) L.push(plank(1.85, .045, .14, 0, .76, -.3 + i * .15, c(i), 0, 0, 0, i));
+  for (const z of [-.68, .68]) for (let i = 0; i < 2; i++) L.push(plank(1.85, .045, .13, 0, .45, z + (i - .5) * .145, c(i + 1), 0, 0, 0, i + 5));
+  for (const x of [-.68, .68]) L.push(bx(.07, .07, 1.62, x, .4, 0, '#2c2f33', IRON), bx(.07, .07, .72, x, .72, 0, '#2c2f33', IRON), ...[-1, 1].map(s => bx(.07, .86, .07, x, .37, s * .4, '#2c2f33', IRON, -s * .5)));
+  L.push(snow(1.8, .12, .66, 0, .785, 0, 0, 3), snow(1.6, .07, .24, .1, .47, .68, 0, 6), snow(2.3, .1, 1.7, 0, 0, 0, 0, 8));
+  return L;
+}
+
 export const ROAD_KINDS = {
+  picnic: [picnic, 150, 30, { low: true }],
   trash: [() => wheelie('#26292d', '#1b1d20', 'G'), 80, 40, { low: true }], recycle: [() => wheelie('#1d4f9c', '#17407f'), 80, 40, { low: true }],
   dumpA: [() => dumpster('#2f4f3b'), 130, 24, { low: true, near: 36 }], dumpB: [() => dumpster('#5a3a2c'), 130, 16, {}],
   paystation: [paystation, 80, 20], posterWall: [() => posterWall(1), 55, 16, { shade: 0 }], posterWall2: [() => posterWall(3), 55, 16, { shade: 0 }], posterPost: [posterPost, 75, 16],
