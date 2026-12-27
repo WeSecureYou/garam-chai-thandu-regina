@@ -91,9 +91,28 @@ export class Inside {
   }
   bank(o) { o = { ...o, bank: BANKS.find(b => b.sign === o.name) }; this.bankRoom(o); const { w, d } = this, A = this.G.lifeui; this.spot(0, -d / 2 + 3.3, 2, 'E', { gu: 'ટેલર પાસે જાવ', en: 'Speak to a teller' }, () => A.teller(o)); this.box(.8, 1.7, .5, this.mat(o.bank?.c || '#39434d', .4), w / 2 - .5, 0, -.8, 0, .04); this.screen(.44, .34, label([['ATM', 120]], '#0c2038', '#9fe0ff', 256, 200), w / 2 - .77, 1.25, -.8, -Math.PI / 2); this.hard(w / 2 - .5, -.8, .6, .8); this.spot(w / 2 - 1.3, -.8, 1, 'E', { gu: 'એટીએમ', en: 'Use the ATM' }, () => this.G.phone.open('bank')); }
   vault(o) {
-    this.bankRoom(o, true); const { w, d } = this; const z = -1.8;
+    this.bankRoom(o, true); const { w, d } = this; const x = w / 2 - .12, z = -1.8;
     buildVaultRoom(this);
-    this.spot(w / 2 - 1.2, z, 1.4, 'E', { gu: 'તિજોરી', en: 'The vault door' }, () => this.G.crimes.vault(this)); this.spot(0, -d / 2 + 3.3, 2, 'E', { gu: 'પૂછપરછ', en: 'Ask at the desk' }, () => this.G.hud.note({ gu: 'અહીં ફક્ત સોનું, ઘરેણાં અને ખાખરાની ગુપ્ત રેસિપી રખાય છે.', en: 'We only store gold, jewellery and secret khakhra recipes.' }));
+    // Replace the lobby boundary with the jambs and chamber perimeter.
+    const east = this.seg.find(q=>q[0]===OX+w/2 && q[2]===q[0] && Math.abs(q[1]-q[3])===d);
+    if (east) {
+      this.G.walls.remove(east); this.seg.splice(this.seg.indexOf(east),1);
+      for (const [a,b,c,e] of [[6.5,-5,6.5,-2.85],[6.5,-.75,6.5,5],[6.5,-4.4,11.7,-4.4],[11.7,-4.4,11.7,.8],[11.7,.8,6.5,.8]])
+        this.seg.push(this.G.walls.add(OX+a,OZ+b,OX+c,OZ+e,9));
+      this.hard(9.65,z,1.3,1.15);
+    }
+    // Keep the approach outside the slab's sweep until the wheel has unlocked.
+    const start = this.seg.length;
+    this.hard(x - 1.25, z, 2.5, 2.55);
+    const sweep = this.seg.slice(start);
+    this.clearSweep = () => {
+      for (const segment of sweep) this.G.walls.remove(segment);
+      this.seg.splice(start, sweep.length);
+      this.hard(x - 1.26, z - .89, 2.22, .56);
+      this.clearSweep = null;
+    };
+    this.spot(w / 2 - 2.65, z, 1.4, 'E', { gu: 'તિજોરી', en: 'The vault door' }, () => this.G.crimes.vault(this)); this.spot(0, -d / 2 + 3.3, 2, 'E', { gu: 'પૂછપરછ', en: 'Ask at the desk' }, () => this.G.hud.note({ gu: 'અહીં ફક્ત સોનું, ઘરેણાં અને ખાખરાની ગુપ્ત રેસિપી રખાય છે.', en: 'We only store gold, jewellery and secret khakhra recipes.' }));
+
   }
   office(o) {
     const w = 11, d = 8.6; this.room(w, d, { wall: '#eceff2', accent: '#27506b', floor: 'carpet', h: 3.2, wins: [['n', -2.6, 2.6, 1.6], ['n', 2.6, 2.6, 1.6], ['w', .5, 2, 1.5]] }); this.panels(3, 2, 17); for (const [i, x] of [-3.4, 3.4].entries()) for (const z of [-1.6, 1]) { this.table(x, z, 1.7, .8, '#e3dccf'); this.screen(.62, .38, label([['રિપોર્ટ', 60]], '#16324a', '#bfe3ff', 256, 160), x, 1.08, z - .1, 0); this.chair(x, z + .7, Math.PI, '#39424c'); if (z < 0) this.person(x, z + .68, Math.PI, { seed: o.seed % 500 + 31 + i * 8, st: 'sit', y: .5 }); } this.table(0, -d / 2 + 2, 2, .9, '#6d4a31'); this.screen(.7, .42, label([[o.name, 50]], '#27506b', '#fff', 256, 160), .55, 1.1, -d / 2 + 1.95, Math.PI); const p = this.keeper = this.person(0, -d / 2 + 1.15, 0, { seed: o.seed % 900 + 3 }); this.chair(0, -d / 2 + 2.95, Math.PI, '#d99a2b'); this.pic(3.4, .6, label([[o.name, 78]], '#27506b', '#fff', 1024, 180), 0, 2.5, -d / 2 + .04); this.spot(0, -d / 2 + 3.2, 1.6, 'E', { gu: 'મેનેજરને મળો', en: 'See the manager' }, () => this.G.lifeui.counter(o, p)); this.plant(w / 2 - .5, d / 2 - .5); this.plant(-w / 2 + .5, d / 2 - .5);
@@ -324,6 +343,7 @@ export class Inside {
   }
   // ----- running
   update(dt) {
+    if (this.clearSweep && this.door.rotation.y <= -1.369) this.clearSweep();
     const G = this.G, P = G.player, fY = this.floorY || 0; this.t += dt; let b = null, bd = 9; for (const s of this.st) { if (s.gone || (s.lv !== undefined && Math.abs(s.lv - fY) > 1.5)) continue; const d = Math.hypot(s.x - P.x, s.z - P.z); if (d < s.r && d < bd) { bd = d; b = s; } } if (b && !this.job && !G.talk && !G.crimes.busy) { G.hud.hint(b.k, b.label); G.act = b.act; } for (const n of this.npc) { const ny = n.lv || 0, d = Math.hypot(n.x - P.x, n.z - P.z); if (n.route) { if (!n.go && (n.wait -= dt) < 0) { n.ri = (n.ri + 1) % n.route.length; n.go = n.route[n.ri]; n.wait = 1 + Math.random() * 4; n.stuck = 0; } else if (n.go && (n.stuck += dt) > 14) n.go = null; } if (n.go) { const dx = n.go[0] - n.x, dz = n.go[1] - n.z, l = Math.hypot(dx, dz); if (l < .25) n.go = null; else { const v = Math.min(n.spd || 3.1, l * 3 + .6); n.x += dx / l * v * dt; n.z += dz / l * v * dt; G.walls.push(n, .28); n.yaw = Math.atan2(dx, dz); n.c.group.position.set(n.x, ny, n.z); n.c.group.rotation.y += angd(n.c.group.rotation.y, n.yaw) * Math.min(1, dt * 9); n.c.update(dt, { speed: v, state: v > 2.4 ? 'run' : 'walk', talking: n.talk > 0 }); n.talk = Math.max(0, n.talk - dt); if (n.cart) this.park(n); continue; } } if (n.st !== 'sit' && Math.abs(ny - fY) < 1.5) { const y = d < 3 ? Math.atan2(P.x - n.x, P.z - n.z) : n.yaw; n.c.group.rotation.y += angd(n.c.group.rotation.y, y) * Math.min(1, dt * 4); if (d < .55 && d > .01) { P.x += (P.x - n.x) / d * (.55 - d); P.z += (P.z - n.z) / d * (.55 - d); } } n.talk = Math.max(0, n.talk - dt); n.c.update(dt, { speed: 0, state: n.up ? 'wave' : G.talk?.person?.n === n && G.talk.who === 'npc' ? 'talk' : n.st === 'sit' ? 'sit' : n.talk ? 'talk' : 'idle', talking: n.talk > 0, look: d < 4 && Math.abs(ny - fY) < 1.5 ? G.headPos : undefined }); } if (this.blink) { this.bT = (this.bT || 0) - dt; if (this.bT < 0) { this.bT = .16; const m = pick(this.blink); m.emissiveIntensity = 1 + Math.random(); } }
     if (this.job) this.job(dt); this.anim?.(dt); if (this.ready) this.ready.t -= dt; if (this.kind === 'jail') return; if (G.police.stars) { this.heat += dt; if (this.kind === 'home') { G.police.hide += dt * 1.2; if (G.police.hide > 4 + G.police.stars * .8) { G.police.hide = 0; G.police.stars--; G.police.heat = G.police.stars; G.hud.stars(G.police.stars); } } else if (this.heat > 34) { G.busted(); this.heat = -99; } else if (this.heat > 20 && !this.warned) { this.warned = 1; G.hud.note({ gu: 'પોલીસ દરવાજે આવી ગઈ. ભાગ!', en: 'Police are at the door. Run!' }, 'bad'); } }
   }

@@ -299,7 +299,7 @@ export function buildVaultRoom(I) {
   const { w, d } = I;
   const doorX = w / 2 - 0.12; // 6.38
   const doorZ = -1.8;
-  const doorY = 1.35;
+  const doorY = 1.29;
 
   // Replace the solid east wall plane in the lobby with 4 segments around the vault doorway
   for (let i = I.g.children.length - 1; i >= 0; i--) {
@@ -630,7 +630,7 @@ export function buildVaultRoom(I) {
   }
   barInst.instanceMatrix.needsUpdate = true;
   barInst.castShadow = barInst.receiveShadow = true;
-  I.g.add(barInst);
+  I.goldBars = barInst; I.g.add(barInst);
   I.junk.push(barGeo, barMat, barInst);
 
   // Change at most 2 existing lights in the room (no new shadow lights)

@@ -887,7 +887,7 @@ function buildSkirts(M) {
     const rings = [];
     for (let i = 0; i <= N; i++) {
       const t = i / N, z = S.z0 + (S.z1 - S.z0) * t, x = S.x(t), y = S.y(t);
-      const r = [[x - .09, y + .006], [x - .006, y + .034], [x + .004, y + .032], [x + .03, y + .004], [x + .028, y - .008], [x - .09, y - .004]].map(([a, b]) => [s * a, b, z]);
+      const r = [[x - .09, y + .056], [x - .006, y + .034], [x + .004, y + .032], [x + .03, y + .004], [x + .028, y - .008], [x - .09, y - .004]].map(([a, b]) => [s * a, b, z]);
       rings.push(s > 0 ? r : r.reverse());
     }
     carbon.push(prepCarbon(loftRings(rings)));

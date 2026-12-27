@@ -27,7 +27,7 @@ export class NightLights {
       vertexShader: `attribute vec4 a, c; uniform float uRain, uFog; varying vec2 vP; varying vec3 vC; varying float vH;
         void main(){ vec4 v = viewMatrix * vec4(a.xyz, 1.); float z = -v.z, R = a.w * (1. + c.w * (.6 + 1.5 * uRain));
           // a far lamp keeps a small glow of its own, and the glow sits just in front of its lamp
-          R = max(R, z * .0045 * step(.05, c.w)); v.xyz *= 1. - min(.35 + a.w * .5, z * .3) / max(z, .1);
+          R = max(R, z * .0045 * step(.05, c.w)); v.xyz *= 1. - min(.075 + a.w * .12, z * .08) / max(z, .1);
           vP = position.xy; vH = c.w; vC = c.rgb * smoothstep(.5, 2.4, z) * mix(1., mix(.22, 1., smoothstep(5., 19., z)), step(.9, c.w)) * exp(-z * uFog * .7); v.xy += position.xy * R; gl_Position = projectionMatrix * v; }`,
       fragmentShader: `uniform float uRain, uUp; varying vec2 vP; varying vec3 vC; varying float vH;
         void main(){ float d = length(vP); if(d > 1.) discard; float e = 1. - d, core = exp(-d * d * 26.), haze = e * e * e * (.10 + .15 * uRain) * step(.05, vH);
