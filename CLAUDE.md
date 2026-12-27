@@ -52,3 +52,5 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - A stop the CDP profile calls idle may be a promise callback: a trace with `v8.cpu_profiler` names it.
 - The first seconds of Play swing with the Mac (one build: 1 to 11 stops): compare builds alternated, in one go.
 - Changed the wall painter in `src/citytex.js`? Run `node tools/facades.mjs`, or the build fails.
+- From the phone chase view the speedometer covers the rear wheels: judge spray and smoke from the side too.
+- A damper on a light wheel blows up when c/mu*H > 2 (F1 gave NaN): solve it implicitly, as `src/suspension.js` does.

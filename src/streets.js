@@ -310,18 +310,18 @@ float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h
 void main(){vec2 q=gl_PointCoord-.5;float d=length(q)*2.,s;vec3 c;
 if(vA.z>.5&&vA.z<1.5){s=smoothstep(1.,.1,d);c=vec3(3.,1.5,.4);}
 else{float r=vA.w*6.283,cs=cos(r),sn=sin(r);vec2 p=mat2(cs,sn,-sn,cs)*q*4.+vA.w*37.;float w=n(p)*.62+n(p*2.3+7.)*.38;s=smoothstep(1.,0.,d+(w-.5)*.9)*smoothstep(1.,.75,d)*(.35+w);
-s*=smoothstep(0.,vG.y*.4+.04,vG.x-q.y*vG.y);c=(vA.z<.5?vec3(.74,.78,.84):vA.z<2.5?vec3(.42,.35,.26):vA.z<3.5?vec3(.5,.5,.52):vA.z<4.5?vec3(.56,.61,.67):vec3(.80,.80,.82))*(vA.z>4.5?max(uL,.42):uL)*(.8+.35*w);}
+s*=smoothstep(0.,vG.y*.4+.04,vG.x-q.y*vG.y);c=(vA.z<.5?vec3(.74,.78,.84):vA.z<2.5?vec3(.42,.35,.26):vA.z<3.5?vec3(.5,.5,.52):vA.z<4.5?vec3(.66,.71,.77):vec3(.80,.80,.82))*(vA.z>4.5?max(uL,.42):uL)*(.8+.35*w);}
 if(vA.y*s<.006)discard;gl_FragColor=vec4(c,vA.y*s);
 #include <colorspace_fragment>
 }` })); m.frustumCulled = false; m.renderOrder = 19; G.scene.add(m); }
   emit(x, y, z, vx, vy, vz, s, l, al, k = 0, g = 0) { const d = this.d[this.i = (this.i + 1) % this.N], o = this.i * 3; this.p[o] = x; this.p[o + 1] = y; this.p[o + 2] = z; d.v[0] = vx; d.v[1] = vy; d.v[2] = vz; d.t = 0; d.l = l; d.s = s; d.al = al; d.k = k; d.g = g; this.a[this.i * 4 + 3] = Math.random(); this.dirty = true; }
   // tyres on a wet road: a low fog behind every wheel, and a sheet of water to the side now and then when one hits standing water
   spray(dt) {
-    const G = this.G, S = G.sky, wet = SZ.sno.value > .3 || G.inside ? 0 : Math.min(1, S.w.rain * 1.5 + Math.max(0, S.damp - .55)); if (wet < .12) return; const rr = (a, b) => a + Math.random() * (b - a), me = G.player.car, all = G.traffic.cars.includes(me) || !me ? G.traffic.cars : [...G.traffic.cars, me];
+    const G = this.G, S = G.sky, wet = SZ.sno.value > .3 || G.inside ? 0 : Math.min(1, S.w.rain * 1.5 + Math.max(0, S.damp - .55)); if (wet < .12) return; const rr = (a, b) => a + Math.random() * (b - a), me = G.player.car, all = G.multi.driven(G.traffic.cars.includes(me) || !me ? G.traffic.cars : [...G.traffic.cars, me]);
     for (const c of all) {
       const f = Math.hypot(c.vx || 0, c.vz || 0); if (f < 5 || c.mode === 'parked') continue; const d = Math.hypot(c.x - G.focus.x, c.z - G.focus.z); if (d > 60) continue;
       const sx = Math.sin(c.yaw), cz = Math.cos(c.yaw), L = (c.spec.length || 4.5) * .36, w = c.r * .78, k = Math.min(1, f / 24), n = dt * (10 + 44 * k) * wet * (d < 28 ? 1 : .5) * (LEAN ? .35 : 1);
-      for (let i = Math.floor(n + Math.random()); i > 0; i--) { const s = Math.random() < .5 ? 1 : -1, b = Math.random() < .72 ? -L - .15 : L - .2; this.emit(c.x + sx * b + cz * w * s, .12, c.z + cz * b - sx * w * s, c.vx * .5 + cz * s * rr(.2, 1.3) + rr(-.5, .5), rr(.5, 1.5) + k * 1.5, c.vz * .5 - sx * s * rr(.2, 1.3) + rr(-.5, .5), rr(.3, .55) + k * .75, rr(.45, .8) + k * .3, (.10 + .13 * k) * Math.min(1, wet + .2), 4, 1.6); }
+      for (let i = Math.floor(n + Math.random()); i > 0; i--) { const s = Math.random() < .5 ? 1 : -1, b = Math.random() < .72 ? -L - .15 : L - .2; this.emit(c.x + sx * b + cz * w * s, .12, c.z + cz * b - sx * w * s, c.vx * .7 + cz * s * rr(.2, 1.3) + rr(-.5, .5), rr(.5, 1.5) + k * 1.8, c.vz * .7 - sx * s * rr(.2, 1.3) + rr(-.5, .5), rr(.35, .6) + k * .8, rr(.45, .8) + k * .3, (.2 + .3 * k) * Math.min(1, wet + .2), 4, 1.6); }
       if ((c.pudT = (c.pudT ?? rr(.5, 2)) - dt * k) < 0) { c.pudT = rr(.7, 2.6) / (.4 + wet); const s = Math.random() < .5 ? 1 : -1; if (d < 45) for (let i = LEAN ? 6 : 20; i > 0; i--) { const u = Math.random(); this.emit(c.x + sx * (L + rr(-.5, .5)) + cz * w * s, .1, c.z + cz * (L + rr(-.5, .5)) - sx * w * s, c.vx * .55 + cz * s * (1.5 + u * 5) * (.4 + k), (1.2 + (1 - u) * 3.6) * (.45 + k * .8), c.vz * .55 - sx * s * (1.5 + u * 5) * (.4 + k), rr(.22, .6), rr(.45, .75), .30, 4, 8.5); } if (c === me) G.wetHit = Math.max(G.wetHit || 0, k * .55); }
       // a car that passes close throws it on our glass
       if (me && c !== me && d < 13 && f > 8) { const ax = c.x - me.x, az = c.z - me.z, ah = ax * Math.sin(me.yaw) + az * Math.cos(me.yaw); if (ah > -2 && Math.random() < dt * 1.6 * wet) G.wetHit = 1; }

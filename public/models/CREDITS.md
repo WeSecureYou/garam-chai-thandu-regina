@@ -121,3 +121,6 @@ From Wikimedia Commons, cropped to phone shape.
 ## People and how they move
 
 - Bodies and motion capture: Microsoft Rocketbox (https://github.com/microsoft/Microsoft-Rocketbox), MIT License (public/people/LICENSE.txt). The extra walks in public/people/walks.glb are converted by studio/motion/people/clips.mjs.
+
+## Tools used in development (nothing of them ships)
+- NVIDIA Warp (https://github.com/NVIDIA/warp), Apache-2.0: chooses the car suspension numbers in `src/motiondata.js` offline (`studio/motion/sweep.py`).
