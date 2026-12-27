@@ -100,7 +100,7 @@ export class DriveThru {
       const c = f.cars[i], stops = [q.board, q.pay, q.pick, q.L + 7];
       let lim = Math.min(stops[c.stop], ahead - 6); while (c.s > stops[c.stop] - .05 && c.stop < 3 && c.wait > (c.stop === 2 ? 5 : 2.5)) { c.stop++; c.wait = 0; lim = Math.min(stops[c.stop], ahead - 6); }
       if (inLane && c.s < at.s) lim = Math.min(lim, at.s - (P.car ? 6 : 3.5));
-      const v = Math.max(0, Math.min(2.4, (lim - c.s) * 1.4)); if (v > .02) { c.s += v * dt; this.place(f, c); c.v.spin(v * dt); } else if (c.s > stops[c.stop] - .2) c.wait += dt;
+      const v = Math.max(0, Math.min(2.4, (lim - c.s) * 1.4)); if (v > .02) { c.s += v * dt; this.place(f, c); c.v.spin(v * dt, dt); } else if (c.s > stops[c.stop] - .2) c.wait += dt;
       ahead = c.s;
       // the queue is solid
       for (const o of [-1.2, 1.2]) { const cx = q.x + q.hx * (c.s + o), cz = q.z + q.hz * (c.s + o), dx = me.x - cx, dz = me.z - cz, d = Math.hypot(dx, dz), R = P.car ? 2.1 : 1.25; if (d < R && d > .01) { me.x += dx / d * (R - d); me.z += dz / d * (R - d); if (P.car) { P.car.vx *= .6; P.car.vz *= .6; } } }

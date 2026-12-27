@@ -11,9 +11,16 @@ export const angd = (a, b) => { let d = (b - a) % 6.283185; if (d > Math.PI) d -
 export const COLORS = ['#e8e6e0', '#b8bcc0', '#7c1f28', '#22456b', '#2b2e33', '#c8a24a', '#50705c', '#d9682c', '#f3f1ea', '#8b8f95'];
 const FEW = [COLORS[0], COLORS[2], COLORS[3], COLORS[4]];
 let uid = 1;
+// Exact critically damped step for a constant load during one frame.
+function spring(c, key, rate, target, w, dt) {
+  const x = c[key] - target, v = c[rate] || 0, k = v + w * x, e = Math.exp(-w * dt);
+  c[key] = target + (x + k * dt) * e;
+  c[rate] = (v - w * k * dt) * e;
+  if (Math.abs(c[key]) + Math.abs(c[rate]) < 1e-6) c[key] = c[rate] = 0;
+}
 export class Car {
   constructor(id, x, z, yaw, mode, G, look) {
-    this.G = G; this.uid = uid++; this.id = id; this.spec = VEHICLES[id]; const pool = G.pool[id]; if (!look && pool?.length) this.v = pool.pop(); else { const col = look ? undefined : id === 'police' || id === 'citybus' || id === 'rickshaw' ? undefined : pick(LEAN ? FEW : COLORS); this.v = createVehicle(id, look || { color: col, seed: Math.floor(rnd(1e6)), quick: G.live }); this.v.col = COLORS.indexOf(look ? look.color : this.v.color ?? col); } this.v.setDamage(0);
+    this.G = G; this.uid = uid++; this.id = id; this.spec = VEHICLES[id]; const pool = G.pool[id]; if (!look && pool?.length) this.v = pool.pop(); else { const col = look ? undefined : id === 'police' || id === 'citybus' || id === 'rickshaw' ? undefined : pick(LEAN ? FEW : COLORS); this.v = createVehicle(id, look || { color: col, seed: Math.floor(rnd(1e6)), quick: G.live }); this.v.col = COLORS.indexOf(look ? look.color : this.v.color ?? col); } this.v.spin(0); this.v.setDamage(0);
     this.x = x; this.z = z; this.yaw = yaw; this.vx = this.vz = 0; this.yr = 0; this.steer = 0; this.mode = mode; this.dmg = 0; this.lean = 0; this.pitch = 0; this.y = 0; this.honkT = rnd(14, 3); this.blocked = 0; this.t = 0; this.crashT = 0; this.driver = null; const BR = { scooter: [.3, 1.02, .387], bike: [.335, 1.048, .314] }[this.id]; if (BR) this.v.group.userData.bars = [...BR, this.spec.driver.z]; this.acc = 0; this.ds = this.burn = this.slip = 0; this.lat = this.latV = this.latT = 0; this.bp = this.bpv = this.bl = this.blv = 0;
     const w = this.spec.width / 2, n = Math.max(1, Math.ceil(this.spec.length / this.spec.width)); this.r = w; this.cs = []; for (let i = 0; i < n; i++) this.cs.push(n === 1 ? 0 : -this.spec.length / 2 + w + (this.spec.length - 2 * w) * i / (n - 1)); this.rad = this.spec.length / 2 + .3;
     G.scene.add(this.v.group); this.sync(0);
@@ -89,12 +96,24 @@ export class Car {
     f2 = f2 < 0 ? -keep : keep; if (!f && Math.abs(f2) < .3) f2 = 0; l2 = l3;
     this.vx = s2 * f2 + c2 * l2; this.vz = c2 * f2 - s2 * l2; this.slip = Math.abs(l2); this.fwd = f2;
     this.x += this.vx * dt; this.z += this.vz * dt; this.collide(dt);
-    // body: two-wheelers lean into the corner, cars lean out (soft body roll scaled by rl); nose dips on the brakes, squats on launch
-    const aLat = clamp(this.yr * f2, -hold * aid, hold * aid), two = s.twoWheeler, lt = two ? -Math.atan2(aLat, g0) * rk : aLat / g0 * (s.rl ?? .05) * rk;
-    const lm = two ? .6 : .1, pK = two ? .45 : clamp(s.height / s.wheelbase * 1.35 / clamp(s.grip, .6, 1.1), .55, 1.5);
-    this.lean += (clamp(lt, -lm, lm) - this.lean) * (1 - Math.exp(-dt * (two ? 8.5 : 6.5)));
-    this.pitch += (clamp(-aReal * .0052 * pK, -.06, .062) - this.pitch) * (1 - Math.exp(-dt * 7));
-    this.brake = brakeOn || hb; this.v.spin(f2 * dt);
+    const lateral = clamp(this.yr * f2, -hold * aid, hold * aid);
+    if (s.twoWheeler) {
+      this.lean += (clamp(-Math.atan2(lateral, g0) * rk, -.6, .6) - this.lean) * (1 - Math.exp(-8.5 * dt));
+      this.pitch += (-aReal * .00234 - this.pitch) * (1 - Math.exp(-7 * dt));
+    } else {
+      this.load(aReal, lateral);
+      const road = sk === 'road';
+      if (this.road !== undefined && road !== this.road && v > 1) this.heaveV = (road ? -1 : 1) * Math.min(.67, v * .085);
+      this.road = road;
+    }
+    // Surplus torque spins the driven axle until road speed catches up.
+    const demand = !hb && !s.twoWheeler && th > .5 && f0 >= 0 ? clamp(driveA / Math.max(.1, aT) - 1, 0, 2) : 0;
+    const excess = demand * (sport ? 4.6 : 2) * clamp(1 - v / 10, 0, 1);
+    this.wheelspin = (this.wheelspin || 0) + (excess - (this.wheelspin || 0)) * (1 - Math.exp(-dt * 12));
+    const rear = L?.rear ?? this.dk?.rear ?? 1, spin = hb || brakeOn ? 0 : this.wheelspin;
+    this.slip = Math.max(this.slip, spin * .55);
+    this.brake = brakeOn || hb;
+    this.v.spin((f2 + spin * (1 - rear)) * dt, dt, hb ? 0 : (f2 + spin * rear) * dt);
   }
   // Drifts, burnouts and donuts. Returns true while the tyres are the ones deciding where the car goes.
   // ds is the angle between the nose and the way the car really travels: a tug on the handbrake in a bend starts it, the
@@ -102,10 +121,19 @@ export class Car {
   skidding(dt, th, st, hb, { v, hold, aT, driveA, sport, wb, top }) {
     const V0 = Math.hypot(this.vx, this.vz), fwd = this.speed; this.burn = 0;
     if (hb && th > .55 && V0 < 7.5 && !this.ds) { // rear wheels spinning on the spot; with the wheel turned the tail swings round the nose
-      const k = this.spinUp = Math.min(1, (this.spinUp || 0) + dt * 1.8), w = st * 2.15 * k, r = wb * .5 + .9, sway = Math.sin(this.G.time * 5.3) * .05 * (1 - Math.abs(st)); this.yr += (w + sway - this.yr) * (1 - Math.exp(-dt * 4)); this.yaw += this.yr * dt;
-      const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), f = .35 * k + Math.abs(st) * 1.1 * k, l = -this.yr * r * .8, e = 1 - Math.exp(-dt * 6); this.vx += (sn * f + cs * l - this.vx) * e; this.vz += (cs * f - sn * l - this.vz) * e;
-      this.burn = k; this.slip = 5.5 * k; this.fwd = f; this.steer += (st * .5 - this.steer) * e; this.x += this.vx * dt; this.z += this.vz * dt; this.collide(dt);
-      this.lean += (clamp(this.yr * .018, -.05, .05) - this.lean) * e; this.pitch += (.012 * Math.sin(this.G.time * 31) * k - .02 * k - this.pitch) * e; this.brake = false; this.v.spin(15 * k * dt); return true;
+      const k = this.spinUp = Math.min(1, (this.spinUp || 0) + dt * 1.8);
+      const pivot = wb * .46, rate = st * Math.min(2.45, Math.sqrt(hold * .82 / pivot)) * k;
+      this.yr += (rate - this.yr) * (1 - Math.exp(-dt * 5));
+      // Integrate around the planted front axle. The chord closes exactly
+      // after a revolution, even at low frame rates or as lock changes.
+      const old = this.yaw;
+      this.yaw += this.yr * dt;
+      const dx = pivot * (Math.sin(old) - Math.sin(this.yaw));
+      const dz = pivot * (Math.cos(old) - Math.cos(this.yaw));
+      this.x += dx; this.z += dz; this.vx = dx / dt; this.vz = dz / dt;
+      this.burn = k; this.slip = 6 * k; this.fwd = this.speed; this.collide(dt);
+      this.load(3 * k, this.yr * Math.abs(this.yr) * pivot * .45);
+      this.brake = false; this.v.spin(0, dt, 18 * k * dt); return true;
     }
     this.spinUp = 0; const s = this.spec, g = 9.81, heavy = wb > 3.9;
     // what kind of car it is: share of the engine at the rear wheels, how far it can be held sideways, how tall and nose-heavy it is
@@ -141,7 +169,7 @@ export class Car {
     // the tyres have caught again: hand back to normal driving
     this.calm = !hb && Math.abs(ds) < .075 && Math.abs(r - f / wb * Math.tan(d)) < .5 && (Math.abs(st) < .3 || Math.abs(ds) < .045) ? (this.calm || 0) + dt : 0; if (bump || this.calm > .16) { this.ds = this.calm = this.axS = 0; this.w0 = undefined; }
     // the body only rolls as much as this car's springs allow for the cornering force that is really there
-    const e = 1 - Math.exp(-dt * 5.5), rl = (s.rl ?? .05) * clamp(this.kit?.roll || 1, .5, 1.2); this.lean += (clamp(ay / g, -1.1, 1.1) * rl - this.lean) * e; this.pitch += (clamp(-ax * .0042, -.03, .03) - this.pitch) * e; this.brake = !!hb || th < 0; this.v.spin((grab > .8 ? f * .15 : f + spin * 9) * dt); return true;
+    this.load(ax, ay); this.brake = !!hb || th < 0; this.v.spin(f * dt, dt, hb ? 0 : (f + spin * 9) * dt); return true;
   }
   collide() {
     const W = this.G.walls, sn = Math.sin(this.yaw), cs = Math.cos(this.yaw); for (const o of this.cs) { const p = { x: this.x + sn * o, z: this.z + cs * o }, ox = p.x, oz = p.z; let n = W.push(p, this.r); const h = this.G.hitPost(p, this.r); if (h) n = h; if (!n) continue; this.x += p.x - ox; this.z += p.z - oz; const vn = this.vx * n.x + this.vz * n.z; if (vn < 0) { const hard = -vn > 7, b = hard ? 1 : 1.15; this.vx -= n.x * vn * b; this.vz -= n.z * vn * b; const tx = -n.z, tz = n.x, vt = this.vx * tx + this.vz * tz, mu = hard ? .45 : Math.min(.14, .025 + -vn * .014); this.vx -= tx * vt * mu; this.vz -= tz * vt * mu; this.yr += clamp((cs * n.x - sn * n.z) * o * -vn * (hard ? .018 : .05), -1.6, 1.6); this.hit(-vn, p.x - n.x * this.r, p.z - n.z * this.r, n.x, n.z); } }
@@ -151,14 +179,29 @@ export class Car {
     if (v < 1.2) return; const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), soft = clamp(9 / Math.sqrt(this.spec.mass || 1200) * 4, .5, 1.6), k = Math.min(v, 14) * .055 * soft; this.bpv += (nx * sn + nz * cs) * -k; this.blv += (nx * cs - nz * sn) * k; if (v < 2.5) return;
     if (this.G.time - this.crashT > .25) { this.crashT = this.G.time; this.G.sfx('crash', this, clamp(v / 14, .2, 1)); if (this.mode === 'player') { this.G.jolt(v, nx, nz); this.G.onCrash?.(v); } this.G.wreck.crash(x, .55, z, v, nx, nz, this.vx, this.vz); if (nx || nz) { const X = x - this.x, Z = z - this.z; this.v.dent?.(X * cs - Z * sn, X * sn + Z * cs, nx * cs - nz * sn, nx * sn + nz * cs, v); } } this.dmg = clamp(this.dmg + (v - 2.5) * .012, 0, 1); this.v.setDamage(this.dmg);
   }
+  load(ax, ay) {
+    const s = this.spec, roll = s.rl ?? .05, softness = clamp(roll / .06, .55, 1.5);
+    this.frequency = 16 - 5 * softness;
+    this.targetPitch = clamp(-ax * (.0031 + .0027 * softness), -.071, .073);
+    this.targetRoll = clamp(ay / 9.81 * roll * 1.35 * clamp(this.kit?.roll || 1, .35, 1.4), -.105, .105);
+    if (this.stopping && Math.abs(this.speed) < .2) this.heaveV = .36;
+    this.stopping = ax < -2 && this.speed > .2;
+  }
   sync(dt) {
+    if (dt && this.frequency) {
+      spring(this, 'pitch', 'pitchV', this.targetPitch, this.frequency, dt);
+      spring(this, 'lean', 'leanV', this.targetRoll, this.frequency, dt);
+      this.targetPitch = this.targetRoll = 0;
+      this.heave ??= 0;
+      spring(this, 'heave', 'heaveV', 0, this.frequency, dt);
+    }
     if (dt && (this.bp || this.bpv || this.bl || this.blv)) { this.bpv += (-this.bp * 95 - this.bpv * 9) * dt; this.bp += this.bpv * dt; this.blv += (-this.bl * 80 - this.blv * 8) * dt; this.bl += this.blv * dt; if (Math.abs(this.bp) + Math.abs(this.bpv) < 1e-4) this.bp = this.bpv = 0; if (Math.abs(this.bl) + Math.abs(this.blv) < 1e-4) this.bl = this.blv = 0; }
-    const g = this.v.group, py = this.y + (this.hopHeight || 0) - (this.kit?.low || 0), rx = this.pitch + clamp(this.bp, -.12, .12), rz = this.lean + clamp(this.bl, -.14, .14);
+    const g = this.v.group, py = this.y + (this.heave || 0) + (this.hopHeight || 0) - (this.kit?.low || 0), rx = this.pitch + clamp(this.bp, -.12, .12), rz = this.lean + clamp(this.bl, -.14, .14);
     const sy = this._sy;
     if (sy && sy.x === this.x && sy.y === py && sy.z === this.z && sy.rx === rx && sy.ry === this.yaw && sy.rz === rz && sy.st === this.steer) return;
     if (!sy) this._sy = { x: this.x, y: py, z: this.z, rx, ry: this.yaw, rz, st: this.steer };
     else { sy.x = this.x; sy.y = py; sy.z = this.z; sy.rx = rx; sy.ry = this.yaw; sy.rz = rz; sy.st = this.steer; }
-    g.position.set(this.x, py, this.z); g.rotation.set(rx, this.yaw, rz, 'YXZ'); this.v.setSteer(this.steer);
+    g.position.set(this.x, py, this.z); g.rotation.set(rx, this.yaw, rz, 'YXZ'); this.v.setSteer(this.steer, rx, rz, (this.kit?.low || 0) - (this.heave || 0));
   }
   lights(night) { const sig = this.ind || 0, k = (night > .25 ? 1 : 0) | (this.brake ? 2 : 0) | ((sig + 2) << 2) | (this.siren ? 16 : 0); if (k !== this.lk || this.siren || sig) { this.lk = k; this.v.setLights({ head: night > .25 ? 1 : 0, brake: this.brake ? 1 : 0, indicator: sig, beacon: this.siren ? 1 : 0 }); } }
   remove() { this.dropDriver(); this.G.scene.remove(this.v.group); !this.v.solo && !this.v.glow && (this.G.pool[this.id] ||= []).length < (LITE ? 0 : LEAN ? 1 : 5) ? this.G.pool[this.id].push(this.v) : this.v.dispose(); this.gone = true; }
@@ -309,8 +352,10 @@ export class Traffic {
     if (c.dodge) { c.dodge -= c.sp * dt; if (c.dodge < 0) { let free = 1; for (const o of this.cars) { if (o === c) continue; const dx = o.x - c.x - cs * c.lat, dz = o.z - c.z + sn * c.lat; if (Math.abs(dx * sn + dz * cs) < sp.length / 2 + o.rad + 1.5 && Math.abs(dx * cs - dz * sn) < c.r + o.r + .2) free = 0; } if (free) { c.dodge = 0; c.latT = 0; c.sig = 1; c.sigT = 2; } else c.dodge = 1.5; } }
     // sideways motion is a critically damped glide, and the nose points the way the car really moves
     const lp = c.lat; if (c.lat !== c.latT) { const w = .55 + c.sp * .085; c.latV += ((c.latT - c.lat) * w * w - 2 * w * c.latV) * dt * Math.min(1, c.sp / 2); c.lat += c.latV * dt * Math.min(1, c.sp / 2); if (Math.abs(c.lat - c.latT) < .02 && Math.abs(c.latV) < .05) { c.lat = c.latT; c.latV = 0; } }
-    const wb = sp.wheelbase / 2; c.path.at(c.d + wb, A); c.path.at(c.d - wb, B); const y = Math.atan2(A.x - B.x, A.z - B.z), sl = dt > 0 ? (c.lat - lp) / dt : 0, ys = y - (c.sp > .4 ? Math.atan2(sl, Math.max(2.5, c.sp)) : 0), dy = angd(c.yaw, ys), ky = 1 - Math.exp(-dt * 10); c.yaw += dy * ky; const s2 = Math.sin(y), c2 = Math.cos(y), nx = (A.x + B.x) / 2 - c2 * c.lat, nz = (A.z + B.z) / 2 + s2 * c.lat, kp = 1 - Math.exp(-dt * 14); c.x += (nx - c.x) * kp; c.z += (nz - c.z) * kp; c.vx = Math.sin(c.yaw) * c.sp; c.vz = Math.cos(c.yaw) * c.sp; c.v.spin(c.sp * dt);
-    c.path.at(c.d + wb + 3.2, A); const cur = angd(c.yaw, Math.atan2(A.x - c.x - s2 * wb, A.z - c.z - c2 * wb)); c.steer += (clamp(cur * 1.1, -.55, .55) - c.steer) * (1 - Math.exp(-dt * 7)); const tl = c.sp > .3 ? dy * ky / Math.max(dt, .001) * c.sp : 0; c.lean += (clamp(sp.twoWheeler ? -tl * .055 : tl * .006, -.4, .4) - c.lean) * (1 - Math.exp(-dt * 4)); c.pitch += (clamp(-c.acc * .0062, -.03, .035) - c.pitch) * (1 - Math.exp(-dt * 5));
+    const wb = sp.wheelbase / 2; c.path.at(c.d + wb, A); c.path.at(c.d - wb, B); const y = Math.atan2(A.x - B.x, A.z - B.z), sl = dt > 0 ? (c.lat - lp) / dt : 0, ys = y - (c.sp > .4 ? Math.atan2(sl, Math.max(2.5, c.sp)) : 0), dy = angd(c.yaw, ys), ky = 1 - Math.exp(-dt * 10); c.yaw += dy * ky; const s2 = Math.sin(y), c2 = Math.cos(y), nx = (A.x + B.x) / 2 - c2 * c.lat, nz = (A.z + B.z) / 2 + s2 * c.lat, kp = 1 - Math.exp(-dt * 14); c.x += (nx - c.x) * kp; c.z += (nz - c.z) * kp; c.vx = Math.sin(c.yaw) * c.sp; c.vz = Math.cos(c.yaw) * c.sp; c.v.spin(c.sp * dt, dt);
+    c.path.at(c.d + wb + 3.2, A); const cur = angd(c.yaw, Math.atan2(A.x - c.x - s2 * wb, A.z - c.z - c2 * wb)); c.steer += (clamp(cur * 1.1, -.55, .55) - c.steer) * (1 - Math.exp(-dt * 7)); const tl = c.sp > .3 ? dy * ky / Math.max(dt, .001) * c.sp : 0;
+    if (sp.twoWheeler) c.lean += (clamp(-tl * .055, -.4, .4) - c.lean) * (1 - Math.exp(-dt * 4));
+    else c.load(c.sp ? c.acc : 0, tl);
     // signal before the turn, not during it
     c.sigT = Math.max(0, (c.sigT || 0) - dt); if (!c.sigT) { const nx2 = c.path.stops[0]; let q = 0; if (nx2 && nx2.d - c.d < 36 && nx2.d - c.d > -4) { c.path.at(nx2.d - 1, A); c.path.at(nx2.d + 16, B); q = angd(y, Math.atan2(B.x - A.x, B.z - A.z)); } c.sig = Math.abs(q) > .45 ? (q > 0 ? -1 : 1) : Math.abs(cur) > .3 ? c.sig : 0; } c.ind = c.sig || 0; if (c.path.p.length > 60) c.path.trim(c.d);
     if (c.sp < .4 && by) { c.blocked += dt; if (c.blocked > (c.trip ? 1.5 : 5) && by.st === 'walk' && by.path && !by.cross) { by.st = 'flee'; by.t = 2.4; } } else c.blocked = Math.max(0, c.blocked - dt * 2); if (c.blocked > 16 && by && by.mode && c.dist > 120) c.quit = 1;
