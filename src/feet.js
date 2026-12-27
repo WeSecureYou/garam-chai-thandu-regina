@@ -55,7 +55,7 @@ export function plant(av, dt, group) {
   // standing: a foot left too far behind, or turned too far from the body, takes a step; one at a time
   if (!moving) {
     let worst = -1, we = 1;
-    if (!S.f[0].step && !S.f[1].step) for (let i = 0; i < 2; i++) { const f = S.f[i]; if (!f.on) continue; const e = max(hypot(f.x - LEG[i].toe.x, f.z - LEG[i].toe.z) / .085, abs(wrap(f.yaw - LEG[i].yaw)) / .6); if (e > we) { we = e; worst = i; } }
+    if (!S.f[0].step && !S.f[1].step) for (let i = 0; i < 2; i++) { const f = S.f[i]; if (!f.on) continue; const e = max(hypot(f.x - LEG[i].toe.x, f.z - LEG[i].toe.z) / .055, abs(wrap(f.yaw - LEG[i].yaw)) / .6); if (e > we) { we = e; worst = i; } }
     if (worst >= 0) { const f = S.f[worst]; f.step = .001; f.sx = f.x; f.sz = f.z; f.syaw = f.yaw; }
   }
 
@@ -79,7 +79,7 @@ export function plant(av, dt, group) {
     // the ankle keeps its offset from the ball of the foot, turned with the foot
     W.aim.copy(W.ank).sub(W.toe).applyAxisAngle(UP, W.dy); W.aim.x += tx; W.aim.y += W.toe.y + W.lift; W.aim.z += tz;
     const L = legs[i]; L.hip.getWorldPosition(HIP); L.knee.getWorldPosition(KNEE);
-    const len = (HIP.distanceTo(KNEE) + KNEE.distanceTo(W.ank)) * .994, flat = hypot(W.aim.x - HIP.x, W.aim.z - HIP.z), tall = sqrt(max(0, len * len - flat * flat));
+    const len = (HIP.distanceTo(KNEE) + KNEE.distanceTo(W.ank)) * .999, flat = hypot(W.aim.x - HIP.x, W.aim.z - HIP.z), tall = sqrt(max(0, len * len - flat * flat));
     const need = HIP.y - W.aim.y - tall; f.far = moving && f.on && need > cap + .012; drop = max(drop, need);
   }
   S.drop += (min(drop, cap) - S.drop) * min(1, dt * (drop > S.drop ? 28 : 7));
