@@ -13,7 +13,7 @@ const FEW = [COLORS[0], COLORS[2], COLORS[3], COLORS[4]];
 let uid = 1;
 export class Car {
   constructor(id, x, z, yaw, mode, G, look) {
-    this.G = G; this.uid = uid++; this.id = id; this.spec = VEHICLES[id]; const pool = G.pool[id]; if (!look && pool?.length) this.v = pool.pop(); else { const col = look ? undefined : id === 'police' || id === 'citybus' || id === 'rickshaw' ? undefined : pick(LEAN ? FEW : COLORS); this.v = createVehicle(id, look || { color: col, seed: Math.floor(rnd(1e6)), quick: G.live }); this.v.col = COLORS.indexOf(look ? look.color : this.v.color ?? col); } this.v.setDamage(0);
+    this.G = G; this.uid = uid++; this.id = id; this.spec = VEHICLES[id]; const pool = G.pool[id]; if (!look && pool?.length) this.v = pool.pop(); else { const col = look ? undefined : id === 'police' || id === 'citybus' || id === 'rickshaw' ? undefined : pick(LEAN ? FEW : COLORS); this.v = createVehicle(id, look || { color: col, seed: Math.floor(rnd(1e6)), quick: G.live }); this.v.col = COLORS.indexOf(look ? look.color : this.v.color ?? col); } this.v.spin(0); this.v.setDamage(0);
     this.x = x; this.z = z; this.yaw = yaw; this.vx = this.vz = 0; this.yr = 0; this.steer = 0; this.mode = mode; this.dmg = 0; this.lean = 0; this.pitch = 0; this.y = 0; this.honkT = rnd(14, 3); this.blocked = 0; this.t = 0; this.crashT = 0; this.driver = null; const BR = { scooter: [.3, 1.02, .387], bike: [.335, 1.048, .314] }[this.id]; if (BR) this.v.group.userData.bars = [...BR, this.spec.driver.z]; this.acc = 0; this.ds = this.burn = this.slip = 0; this.lat = this.latV = this.latT = 0; this.bp = this.bpv = this.bl = this.blv = 0;
     const w = this.spec.width / 2, n = Math.max(1, Math.ceil(this.spec.length / this.spec.width)); this.r = w; this.cs = []; for (let i = 0; i < n; i++) this.cs.push(n === 1 ? 0 : -this.spec.length / 2 + w + (this.spec.length - 2 * w) * i / (n - 1)); this.rad = this.spec.length / 2 + .3;
     G.scene.add(this.v.group); this.sync(0);
@@ -94,7 +94,7 @@ export class Car {
     const lm = two ? .6 : .1, pK = two ? .45 : clamp(s.height / s.wheelbase * 1.35 / clamp(s.grip, .6, 1.1), .55, 1.5);
     this.lean += (clamp(lt, -lm, lm) - this.lean) * (1 - Math.exp(-dt * (two ? 8.5 : 6.5)));
     this.pitch += (clamp(-aReal * .0052 * pK, -.06, .062) - this.pitch) * (1 - Math.exp(-dt * 7));
-    this.brake = brakeOn || hb; this.v.spin(f2 * dt);
+    this.brake = brakeOn || hb; this.v.spin(f2 * dt, dt, hb ? 0 : f2 * dt);
   }
   // Drifts, burnouts and donuts. Returns true while the tyres are the ones deciding where the car goes.
   // ds is the angle between the nose and the way the car really travels: a tug on the handbrake in a bend starts it, the
@@ -105,7 +105,7 @@ export class Car {
       const k = this.spinUp = Math.min(1, (this.spinUp || 0) + dt * 1.8), w = st * 2.15 * k, r = wb * .5 + .9, sway = Math.sin(this.G.time * 5.3) * .05 * (1 - Math.abs(st)); this.yr += (w + sway - this.yr) * (1 - Math.exp(-dt * 4)); this.yaw += this.yr * dt;
       const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), f = .35 * k + Math.abs(st) * 1.1 * k, l = -this.yr * r * .8, e = 1 - Math.exp(-dt * 6); this.vx += (sn * f + cs * l - this.vx) * e; this.vz += (cs * f - sn * l - this.vz) * e;
       this.burn = k; this.slip = 5.5 * k; this.fwd = f; this.steer += (st * .5 - this.steer) * e; this.x += this.vx * dt; this.z += this.vz * dt; this.collide(dt);
-      this.lean += (clamp(this.yr * .018, -.05, .05) - this.lean) * e; this.pitch += (.012 * Math.sin(this.G.time * 31) * k - .02 * k - this.pitch) * e; this.brake = false; this.v.spin(15 * k * dt); return true;
+      this.lean += (clamp(this.yr * .018, -.05, .05) - this.lean) * e; this.pitch += (.012 * Math.sin(this.G.time * 31) * k - .02 * k - this.pitch) * e; this.brake = false; this.v.spin(f * dt, dt, 15 * k * dt); return true;
     }
     this.spinUp = 0; const s = this.spec, g = 9.81, heavy = wb > 3.9;
     // what kind of car it is: share of the engine at the rear wheels, how far it can be held sideways, how tall and nose-heavy it is
@@ -141,7 +141,7 @@ export class Car {
     // the tyres have caught again: hand back to normal driving
     this.calm = !hb && Math.abs(ds) < .075 && Math.abs(r - f / wb * Math.tan(d)) < .5 && (Math.abs(st) < .3 || Math.abs(ds) < .045) ? (this.calm || 0) + dt : 0; if (bump || this.calm > .16) { this.ds = this.calm = this.axS = 0; this.w0 = undefined; }
     // the body only rolls as much as this car's springs allow for the cornering force that is really there
-    const e = 1 - Math.exp(-dt * 5.5), rl = (s.rl ?? .05) * clamp(this.kit?.roll || 1, .5, 1.2); this.lean += (clamp(ay / g, -1.1, 1.1) * rl - this.lean) * e; this.pitch += (clamp(-ax * .0042, -.03, .03) - this.pitch) * e; this.brake = !!hb || th < 0; this.v.spin((grab > .8 ? f * .15 : f + spin * 9) * dt); return true;
+    const e = 1 - Math.exp(-dt * 5.5), rl = (s.rl ?? .05) * clamp(this.kit?.roll || 1, .5, 1.2); this.lean += (clamp(ay / g, -1.1, 1.1) * rl - this.lean) * e; this.pitch += (clamp(-ax * .0042, -.03, .03) - this.pitch) * e; this.brake = !!hb || th < 0; this.v.spin(f * dt, dt, hb ? 0 : (f + spin * 9) * dt); return true;
   }
   collide() {
     const W = this.G.walls, sn = Math.sin(this.yaw), cs = Math.cos(this.yaw); for (const o of this.cs) { const p = { x: this.x + sn * o, z: this.z + cs * o }, ox = p.x, oz = p.z; let n = W.push(p, this.r); const h = this.G.hitPost(p, this.r); if (h) n = h; if (!n) continue; this.x += p.x - ox; this.z += p.z - oz; const vn = this.vx * n.x + this.vz * n.z; if (vn < 0) { const hard = -vn > 7, b = hard ? 1 : 1.15; this.vx -= n.x * vn * b; this.vz -= n.z * vn * b; const tx = -n.z, tz = n.x, vt = this.vx * tx + this.vz * tz, mu = hard ? .45 : Math.min(.14, .025 + -vn * .014); this.vx -= tx * vt * mu; this.vz -= tz * vt * mu; this.yr += clamp((cs * n.x - sn * n.z) * o * -vn * (hard ? .018 : .05), -1.6, 1.6); this.hit(-vn, p.x - n.x * this.r, p.z - n.z * this.r, n.x, n.z); } }
@@ -309,7 +309,7 @@ export class Traffic {
     if (c.dodge) { c.dodge -= c.sp * dt; if (c.dodge < 0) { let free = 1; for (const o of this.cars) { if (o === c) continue; const dx = o.x - c.x - cs * c.lat, dz = o.z - c.z + sn * c.lat; if (Math.abs(dx * sn + dz * cs) < sp.length / 2 + o.rad + 1.5 && Math.abs(dx * cs - dz * sn) < c.r + o.r + .2) free = 0; } if (free) { c.dodge = 0; c.latT = 0; c.sig = 1; c.sigT = 2; } else c.dodge = 1.5; } }
     // sideways motion is a critically damped glide, and the nose points the way the car really moves
     const lp = c.lat; if (c.lat !== c.latT) { const w = .55 + c.sp * .085; c.latV += ((c.latT - c.lat) * w * w - 2 * w * c.latV) * dt * Math.min(1, c.sp / 2); c.lat += c.latV * dt * Math.min(1, c.sp / 2); if (Math.abs(c.lat - c.latT) < .02 && Math.abs(c.latV) < .05) { c.lat = c.latT; c.latV = 0; } }
-    const wb = sp.wheelbase / 2; c.path.at(c.d + wb, A); c.path.at(c.d - wb, B); const y = Math.atan2(A.x - B.x, A.z - B.z), sl = dt > 0 ? (c.lat - lp) / dt : 0, ys = y - (c.sp > .4 ? Math.atan2(sl, Math.max(2.5, c.sp)) : 0), dy = angd(c.yaw, ys), ky = 1 - Math.exp(-dt * 10); c.yaw += dy * ky; const s2 = Math.sin(y), c2 = Math.cos(y), nx = (A.x + B.x) / 2 - c2 * c.lat, nz = (A.z + B.z) / 2 + s2 * c.lat, kp = 1 - Math.exp(-dt * 14); c.x += (nx - c.x) * kp; c.z += (nz - c.z) * kp; c.vx = Math.sin(c.yaw) * c.sp; c.vz = Math.cos(c.yaw) * c.sp; c.v.spin(c.sp * dt);
+    const wb = sp.wheelbase / 2; c.path.at(c.d + wb, A); c.path.at(c.d - wb, B); const y = Math.atan2(A.x - B.x, A.z - B.z), sl = dt > 0 ? (c.lat - lp) / dt : 0, ys = y - (c.sp > .4 ? Math.atan2(sl, Math.max(2.5, c.sp)) : 0), dy = angd(c.yaw, ys), ky = 1 - Math.exp(-dt * 10); c.yaw += dy * ky; const s2 = Math.sin(y), c2 = Math.cos(y), nx = (A.x + B.x) / 2 - c2 * c.lat, nz = (A.z + B.z) / 2 + s2 * c.lat, kp = 1 - Math.exp(-dt * 14); c.x += (nx - c.x) * kp; c.z += (nz - c.z) * kp; c.vx = Math.sin(c.yaw) * c.sp; c.vz = Math.cos(c.yaw) * c.sp; c.v.spin(c.sp * dt, dt);
     c.path.at(c.d + wb + 3.2, A); const cur = angd(c.yaw, Math.atan2(A.x - c.x - s2 * wb, A.z - c.z - c2 * wb)); c.steer += (clamp(cur * 1.1, -.55, .55) - c.steer) * (1 - Math.exp(-dt * 7)); const tl = c.sp > .3 ? dy * ky / Math.max(dt, .001) * c.sp : 0; c.lean += (clamp(sp.twoWheeler ? -tl * .055 : tl * .006, -.4, .4) - c.lean) * (1 - Math.exp(-dt * 4)); c.pitch += (clamp(-c.acc * .0062, -.03, .035) - c.pitch) * (1 - Math.exp(-dt * 5));
     // signal before the turn, not during it
     c.sigT = Math.max(0, (c.sigT || 0) - dt); if (!c.sigT) { const nx2 = c.path.stops[0]; let q = 0; if (nx2 && nx2.d - c.d < 36 && nx2.d - c.d > -4) { c.path.at(nx2.d - 1, A); c.path.at(nx2.d + 16, B); q = angd(y, Math.atan2(B.x - A.x, B.z - A.z)); } c.sig = Math.abs(q) > .45 ? (q > 0 ? -1 : 1) : Math.abs(cur) > .3 ? c.sig : 0; } c.ind = c.sig || 0; if (c.path.p.length > 60) c.path.trim(c.d);

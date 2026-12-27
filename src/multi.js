@@ -236,7 +236,7 @@ export class Multi {
     const G = this.G, P = G.player, T = G.traffic; if (P.car && (this.tfT = (this.tfT || 0) - dt) <= 0) { this.tfT = .1; const L = []; for (const [id, o] of this.others) if (o.d.o === this.me) L.push(id);
       if (L.length) { const c = []; for (const q of T.cars) if (q !== P.car && !q.gone && !q.net && q.mode !== 'net' && q.dist < 170) c.push(q); c.sort((a, b) => a.dist - b.dist); const list = c.slice(0, 18).map(q => [q.uid, q.id, q.v.col ?? -1, +q.x.toFixed(2), +q.z.toFixed(2), +q.yaw.toFixed(3), +q.vx.toFixed(1), +q.vz.toFixed(1), (q.brake ? 1 : 0) + (q.siren ? 2 : 0) + ((q.ind || 0) + 1) * 4]); for (const id of L) this.tell('tf', { w: Math.round((G.now || 0) * 10) / 10, c: list }, id); } }
     if (!this.led_ || !P.ride) return; const o = this.others.get(P.rideId), now = performance.now(); if (!o || now - this.led_ > 2500) return this.unled(); const q = this.tq ||= {};
-    for (const [u, n] of this.net) { if (now - n.seen > 700) { this.net.delete(u); this.bin(n.c); continue; } const c = n.c; if (!c.gone && o.at !== undefined && this.curve(n.buf, o.at, q)) { c.x = q.x; c.z = q.z; c.yaw = q.a; c.vx = q.vx; c.vz = q.vz; const v = c.speed; c.v.spin(v * dt); c.sync(0); } }
+    for (const [u, n] of this.net) { if (now - n.seen > 700) { this.net.delete(u); this.bin(n.c); continue; } const c = n.c; if (!c.gone && o.at !== undefined && this.curve(n.buf, o.at, q)) { c.x = q.x; c.z = q.z; c.yaw = q.a; c.vx = q.vx; c.vz = q.vz; const v = c.speed; c.v.spin(v * dt, dt); c.sync(0); } }
   }
   bin(c) { const T = this.G.traffic, i = T.cars.indexOf(c); if (i >= 0) T.cars.splice(i, 1); if (!c.gone) c.remove(); }
   gotStreet(d) {
