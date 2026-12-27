@@ -62,7 +62,7 @@ export function* yards(G, { x0, z0, d, place, carAt }) {
       const [x, z] = at(t, front);
       if (!put(ids[0], x, z, out, half - .15, { road: .4 })) return;
       if (ids[1]) put(ids[1], x, z, out, half, { free: true });
-      for (const u of [-.7, 0, .7]) { const q = G.props?.post?.(x + ux * u * half, z + uz * u * half, .22); if (q) d.posts?.push?.(q); place.post(q); }
+      for (const u of [-.7, 0, .7]) place.post(G.props?.post?.(x + ux * u * half, z + uz * u * half, .22));
     }
     // board fences down the side of some lots
     if (h(8) < .4) {

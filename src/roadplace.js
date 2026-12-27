@@ -36,7 +36,9 @@ export function placer(G, list, posts, inCar) {
     if (hit) { const q = G.props?.post?.(x, z, hit); if (q) posts.push(q); }
     return true;
   };
-  return { claim, clear, put };
+  // a collision made by hand: handed back when the square is forgotten
+  const post = q => { if (q) posts.push(q); };
+  return { claim, clear, put, post };
 }
 
 const SHOP = k => k === 2 || k === 3 || k === 4 || k === 6;

@@ -7,6 +7,7 @@ import { hash } from './world.js';
 import { onSeason } from './season.js';
 import { PAINT, STEEL, IRON, WOOD, PLASTIC, STONE, GLASS, LEAF, LAMP, bx, cy, lathe, tube, ring, snow, sprigs, bulb, paint, place, decal, join, build, dressMaterial, SNOW } from './roadkit.js';
 import { ROAD_KINDS } from './roadside.js';
+import { YARD_KINDS } from './yards.js';
 export { dressMaterial };
 const V = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), S = new THREE.Vector3(), C = new THREE.Color(), E = new THREE.Euler();
 
@@ -263,7 +264,7 @@ const KINDS = {
 // geometry that other lists draw with the same material (the older hydrant, bench and bin spots)
 export const dressParts = id => join({ hydrant, bench, garbagebin: bin }[id]());
 
-const ALL = { ...KINDS, ...ROAD_KINDS };
+const ALL = { ...KINDS, ...ROAD_KINDS, ...YARD_KINDS };
 // what phones set out: the big shapes only, in their far form
 const LOW = new Set(['dbin', 'bench', 'planter', 'newsbox', 'mailbox', 'hydrant2', 'garland', 'wreath', 'blade0', 'blade1', 'blade2']);
 const SHADES = 420, SHADE_AT = 38;
@@ -289,7 +290,7 @@ export class Dressing {
       const hi = low ? null : build(make, false), lo = build(make, true);
       made.push({ id, hi, lo, far: low ? far * .55 : far, max: low ? Math.ceil(max * .4) : max, near: opt.near ?? 30, when: opt.when, shade: opt.shade ?? .5, list: [] });
     }
-    const geos = made.flatMap(k => k.hi ? [k.hi, k.lo] : [k.lo]), n = a => geos.reduce((t, g) => t + a(g), 0), cap = low ? 260 : 1900;
+    const geos = made.flatMap(k => k.hi ? [k.hi, k.lo] : [k.lo]), n = a => geos.reduce((t, g) => t + a(g), 0), cap = low ? 420 : 2600;
     const batch = this.batch = new THREE.BatchedMesh(cap, n(g => g.attributes.position.count), n(g => g.index.count), this.material);
     batch.sortObjects = false; batch.frustumCulled = false; batch.matrixAutoUpdate = false; batch.castShadow = !low; batch.receiveShadow = true;
     for (const k of made) {

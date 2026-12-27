@@ -15,6 +15,7 @@ import { snowLook, contactShadow } from './vehicles-look.js';
 import { AIRFIELD } from './plane.js';
 import { Dressing, dressSpot } from './dressing.js';
 import { placer, roadside } from './roadplace.js';
+import { yards } from './yardplace.js';
 import { LEAN } from './lean.js';
 import { LITE } from './power.js';
 
@@ -69,14 +70,19 @@ function buildAssets() {
   const snow = '#eef3fa', wood = '#6a5643', woodD = '#4f3e30', iron = '#33383e', galv = '#9aa2a9', dark = '#2b2e33';
   return {
     utilPole: merge([
-      cy(.12, .16, 9.2, 0, 4.6, 0, '#5d4c3b', 7),
-      bx(2.4, .16, .14, 0, 8.65, 0, '#524234'),
-      bx(1.8, .12, .12, 0, 7.9, 0, '#524234'),
-      // Ceramic insulators
-      ...[-1.05, -.4, .4, 1.05].map(x => cy(.05, .06, .16, x, 8.81, 0, '#b5c2c8', 6)),
-      // Small transformer drum on some visual variety
-      cy(.26, .26, .72, .36, 6.8, 0, '#7c8288', 8),
-      bx(.32, .05, .14, .16, 7.05, 0, iron),
+      // a weathered cedar pole, thicker and darker at the foot, with a ground lead up one side
+      cy(.125, .165, 3.2, 0, 1.6, 0, '#4a3a2c', 11), cy(.105, .125, 6.0, 0, 6.2, 0, '#6a5845', 11), cy(.02, .02, 7.4, .05, 3.7, .152, '#2b2a27', 4),
+      bx(.11, .08, .02, 0, 1.65, .16, '#c9ccce'), cy(.17, .17, .2, 0, .1, 0, '#3f352b', 11),
+      bx(2.4, .13, .11, 0, 8.65, .12, '#524234'), bx(1.8, .11, .1, 0, 7.9, .12, '#524234'),
+      ...[-1, 1].map(k => bx(.05, .95, .03, k * .34, 8.31, .17, '#585c60', 0, 0, k * .72)),
+      // pin insulators on the upper arm, two more on the lower
+      ...[-1.1, -.45, .45, 1.1].flatMap(x => [cy(.012, .012, .12, x, 8.77, .12, '#3a3d40', 4), cy(.035, .055, .09, x, 8.86, .12, '#6f97a8', 8), cy(.045, .035, .04, x, 8.93, .12, '#7fa8b8', 8)]),
+      ...[-.8, .8].map(x => cy(.04, .05, .1, x, 8.02, .12, '#d8d4c8', 8)),
+      // the transformer can, its lid, two bushings and the leads up to the line
+      cy(.27, .27, .72, .38, 6.75, 0, '#8d949a', 12), cy(.29, .29, .06, .38, 7.14, 0, '#6f767c', 12), cy(.24, .27, .05, .38, 6.38, 0, '#6f767c', 12),
+      ...[-.09, .12].flatMap(z => [cy(.028, .04, .16, .38, 7.25, z, '#b9c2c6', 6), cy(.008, .008, .9, .42, 7.72, z * .9, '#222428', 3, 0, -.06)]),
+      bx(.2, .06, .09, .13, 7.0, 0, '#585c60'), bx(.2, .06, .09, .13, 6.5, 0, '#585c60'), bx(.09, .16, .012, .38, 6.82, .275, '#d8c02a'),
+      cy(.135, .135, .05, 0, 9.19, 0, snow, 11), bx(2.38, .035, .09, 0, 8.74, .12, snow),
     ]),
     stopSign: merge([
       cy(.035, .035, 2.55, 0, 1.275, 0, galv, 6),
@@ -101,25 +107,6 @@ function buildAssets() {
     manhole: merge([
       cy(.44, .46, .025, 0, .014, 0, '#2a2826', 12),
       cy(.37, .37, .028, 0, .015, 0, '#3a3633', 10),
-    ]),
-    fence: merge([
-      bx(3.2, 1.38, .08, 0, .72, 0, wood),
-      bx(.12, 1.58, .12, -1.55, .79, 0, woodD),
-      bx(.12, 1.58, .12, 1.55, .79, 0, woodD),
-      bx(3.26, .08, .14, 0, 1.44, 0, snow),
-    ]),
-    shed: merge([
-      bx(2.6, 2.05, 2.1, 0, 1.025, 0, '#9fa5a8'),
-      bx(.82, 1.72, .08, 0, .86, 1.06, '#5c4b3c'),
-      bx(2.85, .16, 1.35, 0, 2.28, .54, snow, .34),
-      bx(2.85, .16, 1.35, 0, 2.28, -.54, snow, -.34),
-    ]),
-    hoop: merge([
-      cy(.055, .065, 3.05, 0, 1.525, 0, dark, 6),
-      bx(.08, .08, .75, 0, 2.95, .36, dark),
-      bx(1.18, .82, .05, 0, 3.05, .74, '#cfd6dc'),
-      bx(.38, .28, .06, 0, 2.86, .75, '#a8362a'),
-      cy(.24, .24, .035, 0, 2.75, .98, '#c25128', 10),
     ]),
     lotPole: merge([
       cy(.28, .32, .85, 0, .425, 0, '#96928b', 8),
@@ -418,7 +405,7 @@ class SignAtlas {
 
 // things this file places that the roadside kit draws
 const two = (a, b) => (x, z) => hash(x, z, 77) < .5 ? a : b, one = a => () => a;
-const ASKIT = { meter: one('meter'), elecBox: one('elecBox'), dumpster: two('dumpA', 'dumpB'), barricade: one('barricade'), wheelie: two('trash', 'recycle'), cart: one('cart') };
+const ASKIT = { fence: one('boards'), shed: two('shedA', 'shedB'), hoop: one('hoop2'), meter: one('meter'), elecBox: one('elecBox'), dumpster: two('dumpA', 'dumpB'), barricade: one('barricade'), wheelie: two('trash', 'recycle'), cart: one('cart') };
 
 const _kc = new THREE.Color(), S1 = new THREE.Vector3();
 export class Clutter {
@@ -461,7 +448,7 @@ export class Clutter {
     const vmLot = vMat(.62, .35);
 
     const cap = this.tier === 2 ? 1.0 : this.tier === 1 ? .62 : .16;
-    const lowSkip = this.tier === 0 ? new Set(['shed', 'hoop', 'trailer', 'fence', 'hedge', 'manhole', 'flag']) : null;
+    const lowSkip = this.tier === 0 ? new Set(['trailer', 'manhole', 'flag']) : null;
     const mk = (geo, mat, max, sh = false, key = '') => {
       const m = new THREE.InstancedMesh(geo, mat, lowSkip?.has(key) ? 0 : Math.max(4, Math.round(max * cap)));
       m.count = 0; m.frustumCulled = true; m.matrixAutoUpdate = false; m.castShadow = sh; m.receiveShadow = !sh;
@@ -475,9 +462,6 @@ export class Clutter {
       streetSign: mk(A.streetSign, vmMetal, 110, false, 'streetSign'),
       flag: mk(A.flag, vm, 90, false, 'flag'),
       manhole: mk(A.manhole, wetIron, 220, false, 'manhole'),
-      fence: mk(A.fence, vm, 480, false, 'fence'),
-      shed: mk(A.shed, vm, 150, false, 'shed'),
-      hoop: mk(A.hoop, vm, 60, false, 'hoop'),
       lotPole: mk(A.lotPole, vmLot, 95, false, 'lotPole'),
       trailer: mk(A.trailer, vm, 28, this.tier >= 1, 'trailer'),
       rock: mk(A.rock, vm, 180, false, 'rock'),
@@ -1064,7 +1048,7 @@ export class Clutter {
     const push = (type, x, z, ry = 0, s = 1, y = 0, col = null) => {
       if (AIRFIELD(x, z)) return; // the airfield is kept clear
       const as = ASKIT[type];
-      if (as) { dress.push({ id: as(x, z), x, z, ry }); place.claim(x, z, .5); return; }
+      if (as) { const id = as(x, z); if (this.dress.kinds[id]) { dress.push({ id, x, z, ry, sx: type === 'fence' ? 1.34 : 1 }); place.claim(x, z, type === 'shed' ? 1.7 : type === 'fence' ? 1.4 : .5); } return; }
       (items[type] ||= []).push({ x, y, z, ry, s, col });
     };
     const wirePos = [];
@@ -1388,6 +1372,7 @@ export class Clutter {
     }
 
     yield* roadside(G, { x0, z0, d, AR, place });
+    yield* yards(G, { x0, z0, d, place, carAt: (x, z, r) => this.carAt(x, z, r) });
 
     // filed under 'planter', which the street kit already keeps clear of
     if (dress.length || dress.posts.length) items.planter = dress;
