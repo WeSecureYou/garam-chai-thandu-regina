@@ -10,7 +10,7 @@ const HORN_KIND = { rickshaw: 'rickshaw', car: 'car', hatch: 'car', sedan: 'car'
 export const HORN_IDS = Object.keys(HORN_KIND);
 export const ENGINE_IDS = ['rickshaw', 'scooter', 'bike', 'car', 'truck', 'bus'];
 export const SFX_NAMES = ['nos',
-  'step_snow', 'step_soft', 'thunder', 'step_floor', 'door', 'crash', 'punch', 'coin', 'chai_pour', 'slurp', 'munch', 'sizzle', 'skid', 'splash', 'splash_car', 'swim_stroke',
+  'step_snow', 'step_soft', 'thunder', 'step_floor', 'door', 'crash', 'punch', 'coin', 'chai_pour', 'slurp', 'munch', 'sizzle', 'skid', 'splash', 'splash_car', 'swim_stroke', 'gurgle', 'water_gulp',
   'siren_start', 'siren_stop', 'phone', 'mission_pass', 'mission_fail', 'bell',
   'step_concrete', 'step_grass', 'step_tile', 'step_wood', 'door_heavy', 'door_truck', 'door_bus', 'door_rick', 'thump', 'tick',
 ];
@@ -899,6 +899,22 @@ function scheduleSfx(kit, out, t, name, intensity, motion) {
       ns.connect(bp); bp.connect(g); g.connect(out); src(v, ns, t, t + 0.42, kit.rand() * 1.5);
       break;
     }
+    case 'gurgle': {
+      // water finding its way into the cabin: a run of small rising blips over a wet trickle
+      noise('bandpass', 1700, 1.1, .09, .08, .7);
+      for (let k = 0; k < 9; k++) { const o = reg(v, osc(ctx, 'sine', 200)), g = reg(v, gn(ctx, 0)), at = t + k * .11 + kit.rand() * .07, f = 170 + kit.rand() * 260;
+        o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * 2.3, at + .07); perc(g.gain, at, .1, .006, .08); o.connect(g); g.connect(out); src(v, o, at, at + .11); }
+      break;
+    }
+    case 'water_gulp': {
+      // the roof goes under: a deep swallow, the air bursting out, then big bubbles
+      tone('sine', 96, 34, .55, .02, .5, .4);
+      noise('lowpass', 520, .8, .42, .02, .6);
+      noise('bandpass', 2100, .9, .16, .05, .45);
+      for (let k = 0; k < 12; k++) { const o = reg(v, osc(ctx, 'sine', 120)), g = reg(v, gn(ctx, 0)), at = t + .18 + k * .13 + kit.rand() * .08, f = 90 + kit.rand() * 170;
+        o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * 2.6, at + .1); perc(g.gain, at, .2 * (1 - k / 16), .008, .12); o.connect(g); g.connect(out); src(v, o, at, at + .16); }
+      break;
+    }
     case 'phone': {
       const o = reg(v, osc(ctx, 'square', 1318.5)), bp = reg(v, bq(ctx, 'bandpass', 1850, 0.8)), g = reg(v, gn(ctx, 0));
       g.gain.setValueAtTime(0.0001, t);
@@ -1572,6 +1588,16 @@ export class GameAudio {
     w.dLap.gain.setTargetAtTime(lapTarget * 0.45, now, 0.18);
     w.gWind.gain.setTargetAtTime(windTarget, now, 0.2);
     w.gUnder.gain.setTargetAtTime(underTarget, now, under ? 0.06 : 0.05);
+    // single slaps of water on the shore, only close to it: what tells it apart from wind
+    if (prox > .25 && now >= (this._lapT || 0)) {
+      this._lapT = now + .5 + Math.random() * 1.6;
+      const n = ctx.createBufferSource(), f = bq(ctx, 'bandpass', 380 + Math.random() * 700, 1.3), g = gn(ctx, 0), at = now + .01;
+      n.buffer = this._noise; f.frequency.setValueAtTime(f.frequency.value, at); f.frequency.exponentialRampToValueAtTime(f.frequency.value * .45, at + .3);
+      perc(g.gain, at, prox * prox * (.05 + Math.random() * .08), .05, .34);
+      n.connect(f); f.connect(g); g.connect(w.pan);
+      const v = V(); v.nodes.push(n, f, g); src(v, n, at, at + .45, Math.random() * 1.5);
+      this._armVoice(v);
+    }
     if (under && now >= (this._bubPopT || 0)) {
       this._bubPopT = now + 0.18 + Math.random() * 0.35;
       const o = osc(ctx, 'sine', 240 + Math.random() * 260), g = gn(ctx, 0);

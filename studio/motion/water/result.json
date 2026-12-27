@@ -1,0 +1,82 @@
+{
+ "car": {
+  "mass": 1412.068,
+  "waterline": 0.64,
+  "pitch_at_5s_deg": 7.0,
+  "roof_under_s": [
+   11.9,
+   11.2,
+   5.3
+  ],
+  "wanted": [
+   12.0,
+   8.0,
+   5.5
+  ],
+  "water_at_sill_s": 12.3
+ },
+ "small": {
+  "mass": 779.52,
+  "waterline": 0.6,
+  "pitch_at_5s_deg": 16.0,
+  "roof_under_s": [
+   9.6,
+   8.5,
+   5.1
+  ],
+  "wanted": [
+   10.0,
+   7.0,
+   5.0
+  ],
+  "water_at_sill_s": 11.3
+ },
+ "suv": {
+  "mass": 1989.1200000000001,
+  "waterline": 0.67,
+  "pitch_at_5s_deg": 7.2,
+  "roof_under_s": [
+   13.1,
+   12.6,
+   6.8
+  ],
+  "wanted": [
+   14.0,
+   9.0,
+   6.5
+  ],
+  "water_at_sill_s": 13.4
+ },
+ "bus": {
+  "mass": 9738.96,
+  "waterline": 0.81,
+  "pitch_at_5s_deg": 3.9,
+  "roof_under_s": [
+   13.8,
+   12.6,
+   7.9
+  ],
+  "wanted": [
+   17.0,
+   11.0,
+   8.0
+  ],
+  "water_at_sill_s": 14.1
+ },
+ "bike": {
+  "mass": 237.0,
+  "waterline": 1.15,
+  "pitch_at_5s_deg": 57.3,
+  "roof_under_s": [
+   1.8,
+   1.6,
+   1.6
+  ],
+  "wanted": [
+   1.6,
+   1.6,
+   1.6
+  ],
+  "water_at_sill_s": 0.7
+ }
+}
