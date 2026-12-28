@@ -16,7 +16,7 @@ import { portrait } from './menu.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
+import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js'; import { Crisp, CRISP, outRatio } from './crisp.js';
 import { Finish } from './finish.js';
 import { LEAN } from './lean.js';
 import { QUAL, weak, noChip, died, mark, gaveUp, LITE, SPARE, opening, sharp, spent } from './power.js';
@@ -369,8 +369,8 @@ class Game {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .02, .39, 1.20);
     c.addPass(this.bloom);
     c.addPass(this.grade = new Finish(this.occ));
-    if (post) { this.grade.needsSwap = true; c.addPass(new FXAAPass()); } }
-  resize() { const w = innerWidth, h = innerHeight, P = sharp(w, h, this.q.px), p = P * (this.scale || 1), c = this.comp ? P : p, k = w + ' ' + h + ' ' + c; if (k !== this.canvasK) { this.canvasK = k; this.r.setDrawingBufferSize(w, h, c); } /* the page's own picture keeps its size (changing it stops the game for 70 ms): only the drawing inside gets smaller, and the last step stretches it */ this.r.inner = Math.round(h * p); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); if (this.comp) { this.comp._pixelRatio = p; this.comp.setSize(w, h); if (this.bloom) this.bloom.setSize(Math.max(2, (w * p) >> 1), Math.max(2, (h * p) >> 1)); } }
+    this.crisp = post && CRISP; if (post) { this.grade.needsSwap = true; c.addPass(CRISP ? new Crisp() : new FXAAPass()); } }
+  resize() { const w = innerWidth, h = innerHeight, P = sharp(w, h, this.q.px), p = P * (this.scale || 1), c = this.comp ? this.crisp ? outRatio(w, h, P) : P : p, k = w + ' ' + h + ' ' + c; if (k !== this.canvasK) { this.canvasK = k; this.r.setDrawingBufferSize(w, h, c); } /* the page's own picture keeps its size (changing it stops the game for 70 ms): only the drawing inside gets smaller, and the last step stretches it */ this.r.inner = Math.round(h * p); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); if (this.comp) { this.comp._pixelRatio = p; this.comp.setSize(w, h); if (this.bloom) this.bloom.setSize(Math.max(2, (w * p) >> 1), Math.max(2, (h * p) >> 1)); } }
   // the season follows the calendar unless the player (or the friend hosting the city) picked one
   seasons(snap) {
     const id = this.multi?.season || (SEASONS[this.set.season] ? this.set.season : seasonOf(this.life.s.d)), was = this.sky.season;
