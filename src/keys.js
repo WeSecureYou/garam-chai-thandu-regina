@@ -23,6 +23,7 @@ export const ACTIONS = [
 
   { code: 'KeyH', group: 'drive', def: ['KeyH', ''], gu: 'હોર્ન / મુસાફર બોલાવો', en: 'Horn / hail fare' },
   { code: 'KeyN', group: 'drive', def: ['KeyN', ''], gu: 'ન્યુટ્રલ ગિયર / કોલ કાપો', en: 'Neutral gear / decline call', noteGu: 'આવતો ફોન કાપવા પણ આ જ કી છે', noteEn: 'Also declines an incoming call' },
+  { code: 'KeyO', group: 'drive', def: ['KeyO', ''], gu: 'દરવાજા લૉક કરો અથવા ખોલો', en: 'Lock or unlock doors' },
   { code: 'KeyX', group: 'drive', def: ['KeyX', ''], gu: 'નાઇટ્રો (દબાવી રાખો)', en: 'Nitrous (hold)', noteGu: 'ટ્યુન કરેલી ગાડીમાં', noteEn: 'In a tuned car' },
   { code: 'KeyC', group: 'drive', def: ['KeyC', ''], gu: 'કેમેરા બદલો', en: 'Camera view' },
   { code: 'KeyF', group: 'drive', def: ['KeyF', ''], gu: 'ગાડીમાં બેસો / ઉતરો', en: 'Get in / out', noteGu: 'વિમાનમાં ફ્લેપ બદલવા પણ', noteEn: 'Also cycles plane flaps' },
@@ -177,8 +178,12 @@ export function sanitizeKeys(raw) {
     if (s && (s === m || claimed.has(s))) s = '';
     if (!m && s) { m = s; s = ''; }
     if (!m) {
-      // Fallback to original default main if somehow stripped, or keep empty until diff check
-      m = a.def[0];
+      // An older save may already use a newly introduced default (e.g. O for the horn).
+      // Prefer a key freed by that save. Never steal another action's primary or alternate.
+      const reserved = new Set(Object.values(out).flat());
+      const freed = ACTIONS.flatMap(action => action.def);
+      const extra = Array.from({ length: 12 }, (_, i) => 'F' + (i + 1));
+      m = [...freed, ...extra].find(code => code && !claimed.has(code) && !reserved.has(code));
     }
     out[a.code] = [m, s];
     claimed.add(m);

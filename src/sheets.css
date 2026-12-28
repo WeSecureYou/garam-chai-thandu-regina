@@ -9,14 +9,20 @@
 .sheet>.rows .row .p{font:720 23px/1 var(--f);font-stretch:78%}
 .sheet>.back{margin-top:var(--s5);background:var(--veil);color:var(--t0);font:640 18px/1 var(--f);padding:0 var(--s5);min-height:48px}
 .sheet>.back:hover{background:var(--veil-2)}
-.sheet.set{display:grid!important;grid-template:auto auto minmax(0,1fr)/minmax(150px,220px) minmax(0,700px);column-gap:clamp(24px,5vw,88px);align-items:start;align-content:safe center}
-.sheet.set>h2{grid-column:1/-1;margin-top:0!important}
-.sheet.set>.tabs{display:grid;gap:2px;margin:0 0 0 calc(-1 * var(--s3))}
-.sheet.set>.tabs button{background:none;text-align:left;padding:0 var(--s3);font:650 21px/1 var(--f);font-stretch:92%;border-radius:var(--r1);color:var(--t1)}
+.sheet.set{display:grid!important;grid-template:auto minmax(0,1fr)/minmax(165px,220px) minmax(0,700px);gap:clamp(10px,3dvh,28px) 5vw;align-items:stretch}
+.sheet.set>header{grid-column:1/-1;display:flex;align-items:center;gap:var(--s4);margin:0!important}
+.sheet.set header h2{font:800 clamp(32px,5vw,72px)/1.15 var(--f);font-stretch:78%;margin:0}
+.sheet.set header .back{margin:0;min-height:44px;background:var(--veil);border-radius:var(--r1);color:var(--t0)}
+.sheet.set>.tabs,.sheet.set>.rows{min-width:0;min-height:0;overflow:auto;align-content:start;margin:0!important;overscroll-behavior:contain}
+.sheet.set>.tabs{display:grid;gap:2px}
+.sheet.set>.tabs button{background:none;text-align:left;padding:6px var(--s3);font:650 21px/1.2 var(--f);font-stretch:92%;border-radius:var(--r1);color:var(--t1)}
 .sheet.set>.tabs button:hover{background:var(--veil);color:var(--t0)}
 .sheet.set>.tabs button.on{background:var(--t0);color:var(--on-light)}
-.sheet.set>.rows{grid-column:2;grid-row:2/4;min-height:330px;align-content:start}
-.sheet.set>.back{grid-column:1;justify-self:start;margin-bottom:0!important}
+.sheet.set>.rows .row{margin:0;padding-inline:2px;gap:var(--s3)}
+.sheet.set .row>span:first-child{min-width:105px}
+.sheet.set .row small{display:block}
+.sheet.set button{min-height:44px}
+.sheet.set :focus-visible{outline:2px solid var(--t0);outline-offset:-2px}
 .sheet .seg{background:none;padding:0;gap:2px;border-radius:0}
 .sheet .seg button{background:var(--veil);border-radius:var(--r1);padding:0 var(--s4);font:600 16px/1 var(--f);color:var(--t0)}
 .sheet .seg button:hover{background:var(--veil-2)}.sheet .seg button.on{background:var(--t0);color:var(--on-light)}
@@ -24,11 +30,47 @@
 .sheet .row.vol b{font:720 26px/1 var(--f);font-stretch:76%;font-variant-numeric:tabular-nums;min-width:2.1em;text-align:right}
 @media(max-width:760px){
   .sheet:not(.main):not(.ctl-sheet){background:var(--smoke-2)}
-  .sheet.set{grid-template:auto auto auto auto/minmax(0,1fr)}
+  .sheet.set{grid-template:auto auto minmax(0,1fr)/minmax(0,1fr)}
   .sheet.set>.tabs{display:flex;flex-wrap:nowrap;overflow:auto hidden;scrollbar-width:none;margin:0 0 var(--s3)}.sheet.set>.tabs button{font-size:17px;flex:none}
-  .sheet.set>.rows{grid-column:1;grid-row:auto;min-height:0}
+  .sheet.set>.rows .row:not(.vol){flex-direction:column;align-items:start;gap:6px}
+  .sheet.set .row.vol{display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,34%) auto}
+  .sheet.set .row.vol input{min-width:0;width:100%}
+  .sheet.set .row.vol b{font-size:21px}
+  .sheet.set .row .seg{justify-content:flex-start}
+  .sheet.set .seg button{padding-inline:11px}
 }
 @media(max-height:560px){
   .sheet:not(.main):not(.ctl-sheet)>h2{font-size:34px;margin-bottom:var(--s3)}
   .sheet.set>.tabs button{font-size:17px}.sheet>.rows .row{min-height:46px;font-size:16px}.sheet>.back{margin-top:var(--s3)}
 }
+
+.sheet.briefing header,.sheet.order header{display:flex;align-items:center;gap:var(--s4);width:min(660px,100%)}
+.sheet.briefing header h2,.sheet.order header h2{font:650 22px/1.35 var(--f);margin:0 auto 0 0}
+.sheet.briefing .back,.sheet.order .back{margin:0;min-height:44px;flex:none;background:var(--veil);color:var(--t0);border-radius:var(--r1)}
+.briefing section{max-width:650px;margin-block:clamp(16px,5dvh,52px)}
+.briefing h3{font:800 clamp(36px,5vw,74px)/1.08 var(--f);font-stretch:78%;text-wrap:balance}
+.briefing small,.order small{display:block;color:var(--t1);font:500 17px/1.3 var(--f)}
+.briefing h3 small{font-size:22px;margin-top:6px}
+.briefing section p{margin:16px 0 24px;font:580 23px/1.3 var(--f)}
+.briefing section button{margin-right:16px}
+.briefing summary{padding:12px 0;min-height:46px;cursor:pointer}
+.briefing .rows .row{background:none;border-radius:var(--r1);min-height:48px}
+.briefing .rows .row:hover{background:var(--veil)}
+.briefing :focus-visible,.order :focus-visible{outline:2px solid var(--t0);outline-offset:2px}
+@media(max-height:480px){.briefing h3{font-size:34px}.briefing section p{margin:6px 0 12px}}
+.sheet.order header h2{font:780 clamp(26px,4vw,58px)/1.16 var(--f);font-stretch:80%}
+.sheet.order .rows{margin-top:var(--s4);width:min(560px,100%);overflow:auto;min-height:0;flex-shrink:1}
+.sheet.order .rows .row{margin-left:0;gap:var(--s3);min-height:62px}
+.sheet.order .rows .p{font:750 26px/1.1 var(--f)}
+.sheet.order .row:focus-visible{outline-offset:-2px}
+
+.over .card[aria-modal]{width:min(560px,100%);padding:0 clamp(16px,3vw,32px) 20px;border-radius:var(--r2);background:var(--g1);box-shadow:none;overscroll-behavior:contain}
+.over .card[aria-modal]>header{position:sticky;top:0;z-index:1;align-items:center;background:var(--g1);padding:16px 0 10px}
+.over .card[aria-modal] h3{font:760 clamp(25px,3.4vw,42px)/1.16 var(--f);font-stretch:80%;overflow-wrap:anywhere;min-width:0}
+.over .card[aria-modal] .x{width:44px;height:44px;border-radius:var(--r1);background:var(--veil)}
+.over .card[aria-modal] .sub{margin:0;color:var(--t1);font:500 17px/1.4 var(--f)}
+.over .card[aria-modal] .list{gap:2px}
+.over .card[aria-modal] .item{min-height:48px;border-radius:var(--r1);background:none;color:var(--t0);line-height:1.35}
+.over .card[aria-modal] :is(.item,.x):hover:enabled{background:var(--veil-2)}
+.over .card[aria-modal] :focus-visible{outline:2px solid var(--t0);outline-offset:-2px}
+@media(max-height:480px){.over .card[aria-modal]>header{padding:6px 0}}
