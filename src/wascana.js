@@ -10,7 +10,7 @@ export const bare = (x, z) => inR(x, z, MID - 122, 1425, MID + 122, 1716);
 
 // how thick the wood on the shore is, by place, and how tall. In front of the building the trees are low and rounded, so both
 // wings stand clear of them from across the water; past its ends they are old and tall
-const low = (x, z) => x > MID - 118 && x < MID + 118 && z > 1400 && z < 1716;
+const low = (x, z) => x > MID - 118 && z > 1400 && (x < MID + 118 && z < 1716 || x < 140 && z < 1650); // to the east it reaches further: people look from the north-east too
 const thick = (x, z) => low(x, z) ? .34 : x < 60 && z > 1430 && z < 2150 ? .86 : z < 1260 ? 0 : .42; // none on the north shore: that is where people stand and look
 let plan = null;
 function draw(M) {
