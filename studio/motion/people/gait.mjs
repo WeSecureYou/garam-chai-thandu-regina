@@ -122,6 +122,12 @@ for (const [who, look, seed] of [['old man', { age: 72, height: 1.68 }, 3], ['ol
   lazy(who + ' stop', S, (t, s) => ({ sp: t < 2.5 ? s : 0 }), 4, 2.5);
 }
 
+// the slow walker stopping at any point of the stride
+for (let i = 0; i < 12; i++) {
+  const at = 2 + i * .12, B = () => { const b = body('m_elder', { age: 72, height: 1.72 }, 3); b.av.style = { stoop: .12, chin: .05, wide: 0, glance: 0, walk: 'slow', sp: .85, arms: 'swing' }; b.av.gait = 'slow'; return b; };
+  go('slow stop at ' + at.toFixed(2), S, B, t => ({ sp: t < at ? .85 : 0 }), at + 2, at - .2, at + 2, false);
+}
+
 const only = process.argv[2];
 let fails = 0;
 console.log('case                  sep flat  pel sink  air heel  step/s cad slide worst  (cm; hz)');

@@ -13,7 +13,7 @@ const clamp = (v, a, b) => max(a, min(b, v)), sm = (a, b, v) => { const t = clam
 let kerb = null; // signed distance in metres from the kerb (or ploughed bank) line at a spot, or null
 export function setKerb(f) { kerb = f; }
 
-const foot = () => ({ on: false, x: 0, z: 0, yaw: 0, ox: 0, oz: 0, oy: 0, al: 0, th: 0, step: 0, pin: 0, lx: 0, lz: 0, sx: 0, sz: 0, syaw: 0, hop: 0, hopH: 0 });
+const foot = () => ({ on: false, x: 0, z: 0, yaw: 0, ox: 0, oz: 0, oy: 0, al: 0, th: 0, step: 0, pin: 0, lx: 0, lz: 0, px: null, pz: 0, up: 0, sx: 0, sz: 0, syaw: 0, hop: 0, hopH: 0 });
 
 export function plant(av, dt, group, crouch = 0) {
   const bones = av.bones, R = av.root;
@@ -107,6 +107,10 @@ export function plant(av, dt, group, crouch = 0) {
     }
     // a foot on its way forward clears the floor; it never scuffs along it
     if (!f.on && !f.pin) W.lift = max(W.lift, max(0, (av.ball || .025) + .034 * k - (W.toe.y - P0.y)) * W.swing);
+    // pulling up, a foot that is still travelling stays clear of the floor until it has arrived
+    const gliding = !f.on && !f.pin && (!moving || S.slow > 0) && f.px !== null ? clamp((hypot(tx - f.px, tz - f.pz) / dt - .08) / .25, 0, 1) : 0;
+    f.px = tx; f.pz = tz; f.up += ((gliding ? max(0, (av.ball || .025) + .034 * k - (W.toe.y - P0.y)) * gliding : 0) - f.up) * min(1, dt * (gliding ? 40 : 14));
+    if (!f.on) W.lift = max(W.lift, f.up);
     if (f.hop) {
       f.hop += dt * min(4.5, 2.2 + S.v * .4); if (f.hop >= 1) f.hop = 0; else { W.lift += sin(PI * f.hop) * f.hopH; rise = max(rise, sin(PI * f.hop)); }
     }
