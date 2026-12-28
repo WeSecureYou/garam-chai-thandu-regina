@@ -216,7 +216,7 @@ function jugs() {
     for (const z of [-.13, .13]) L.push(bx(.165, .28, .22, x, y + .14, z, ['#476f96', '#3f668c', '#52779c'][(i + layer) % 3], [.28, .02, 0]).translate(-x, 0, -z).rotateY(turn).translate(x, 0, z), cy(.028, .028, .05, x + .04, y + .3, z + .05, '#c9b23a', PLASTIC, 8));
     L.push(bx(.11, .1, .006, x, y + .14, .25, '#d9d5ca', PRINT), bx(.08, .022, .008, x, y + .16, .251, '#a9562f', PRINT));
   }
-  L.push(bx(1.02, .012, .02, 0, .72, .26, '#3a3f44', IRON), decal(.42, .21, 'work', -.2, 1.16, .02), bx(.02, .4, .02, -.2, .9, 0, '#3a3f44', IRON));
+  L.push(bx(1.02, .012, .02, 0, .72, .26, '#3a3f44', IRON));
   return L;
 }
 function clothesRack() {
