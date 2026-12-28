@@ -1,8 +1,13 @@
 // Read the existing invitation state. A delivered invitation isn't an acceptance.
 export function groupStatus(G, now) {
   const M = G.multi, race = M.lobby;
+  const en = G.hud.lang() === 'en', waiting = G.inv.waitForGrid;
+  if (waiting) {
+    const host = M.others.get(waiting.by);
+    if (!M.on || !host || G.race.on || !M.raceSaid?.v || now > waiting.until) G.inv.waitForGrid = null;
+    else return en ? `Race · Accepted\nWaiting for ${host.d.n} to start` : `રેસ · તૈયાર\n${host.d.n} શરૂ કરે તેની રાહ છે`;
+  }
   if (!M.on || G.race.on || (!race && !M.sentInv?.size)) return '';
-  const en = G.hud.lang() === 'en';
   const groups = new Map();
   let pending = false;
   for (const [id, o] of M.others) {

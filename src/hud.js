@@ -146,7 +146,7 @@ export class Hud {
   tick(dt) {
     const G = this.G, P = G.player, s = G.sky, L = G.life, h = Math.floor(s.time), m = Math.floor(s.time % 1 * 60), m5 = m - m % 5, c = this.lang();
     if (this.driverCar !== P.car) { this.driverCar = P.car; this.showDoors(P.car); }
-    if ((G.multi?.lobby || G.multi?.sentInv?.size || this.groups?.isConnected) && (this.groupT = (this.groupT || 0) - dt) <= 0) {
+    if ((G.inv?.waitForGrid || G.multi?.lobby || G.multi?.sentInv?.size || this.groups?.isConnected) && (this.groupT = (this.groupT || 0) - dt) <= 0) {
       this.groupT = .25;
       const status = groupStatus(G, performance.now());
       if (status) {
