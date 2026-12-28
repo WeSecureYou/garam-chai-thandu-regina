@@ -69,11 +69,11 @@ export function addIcicleRow(g, x0, z0, x1, z1, y, nx, nz, seed, maxLen = .46, s
 
 // Office blocks: a band at every floor, upright fins, corner piers, a stone base and a deep cornice, so the glass reads as floors
 const ALU = lin('#a3a9ae'), BRONZE = lin('#8a7660');
-export function addOfficeFrame(g, a, le, nx, nz, { H, sh, fh, r }) {
+export function addOfficeFrame(g, a, le, nx, nz, { H, sh, fh, r, door }) {
   if (le < 4 || H < 7) return;
   const ry = Math.atan2(nx, nz), tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le, at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d];
   const band = r < .34 ? STONE : r < .7 ? ALU : BRONZE, y0 = sh || 0, n = Math.max(1, Math.round((H - y0) / fh)), step = (H - y0) / n, skip = n > 16 ? 2 : 1;
-  const run = (lo, hi, d, col, top = col, tl = L.plain) => { const m = at(le / 2, d / 2 - .03); g.box(m[0], m[1], le + d, d + .06, lo, hi, ry, col, L.plain, top, tl); };
+  const run = (lo, hi, d, col, top = col, tl = L.plain) => { for (const [p, q] of door && lo < 2 ? [[-d / 2, door.s0], [door.s1, le + d / 2]] : [[-d / 2, le + d / 2]]) { if (q - p < .15) continue; const m = at((p + q) / 2, d / 2 - .03); g.box(m[0], m[1], q - p, d + .06, lo, hi, ry, col, L.plain, top, tl); } };
   for (let i = skip; i < n; i += skip) run(y0 + i * step - .24, y0 + i * step + .14, .14, band);
   const nu = Math.max(1, Math.round(le / 3.2)), bays = Math.max(1, Math.round(nu / 2)); // on the lines between two window bays
   for (let i = 0; i <= bays; i++) { const end = i === 0 || i === bays, q = at(Math.min(le - .2, Math.max(.2, le * Math.min(nu, i * 2) / nu)), end ? .10 : .12); g.box(q[0], q[1], end ? .55 : .16, end ? .24 : .26, y0, H - .5, ry, end ? STONE : band, L.plain); }
@@ -82,7 +82,7 @@ export function addOfficeFrame(g, a, le, nx, nz, { H, sh, fh, r }) {
 }
 
 // Stone sills and heads standing out from the wall, exactly where the shader draws the windows. w: the wall as GB.wall cut it
-export function addWindowRelief(g, a, le, nx, nz, { w, skip, top, k, col, r }) {
+export function addWindowRelief(g, a, le, nx, nz, { w, skip, door, top, k, col, r }) {
   if (le < 3 || top - skip < 2.2) return;
   const { l, style, start, y0, y1, cw, fh } = w, [nu, nv] = grid(le, y1 - y0, cw, fh), cu = le / nu, cv = (y1 - y0) / nv;
   const ry = Math.atan2(nx, nz), tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le, at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d];
@@ -92,132 +92,13 @@ export function addWindowRelief(g, a, le, nx, nz, { w, skip, top, k, col, r }) {
     // a course of stone at some of the floors
     if (fy > skip + .5 && (many || (k === 2 && (f === 1 || f === nv - 1)) || (k !== 2 && f % 2 === 0))) { const m = at(le / 2, .06); g.box(m[0], m[1], le + .12, .18, fy - .10, fy + .08, ry, sillC, L.plain, SNOW, L.snow); }
     for (let c = 0; c < nu; c++) {
+      if (!f && c === door) continue;
       const W = winOf(l, style, start + c, [cu, cv]); if (!W) return; const lo = fy + W.y0, hi = fy + W.y1; if (lo < skip || hi > top || W.y0 < .3) continue;
       const s = le - (c + .5) * cu, p = at(s, .06);
       g.box(p[0], p[1], W.hw * 2 + .24, .20, lo - .11, lo, ry, sillC, L.plain, SNOW, L.snow);
       if (l !== L.arch && l !== L.apt && !(many && c % 2)) { const q = at(s, .035); g.box(q[0], q[1], W.hw * 2 + .22, .13, hi, hi + .20, ry, headC, L.plain, SNOW, L.snow); }
       if (l === L.arch && !many) { // a round hood of five stones
         const cy = hi - W.hw, R = W.hw + .10; for (let q = 0; q < 6; q++) { const t = Math.PI * (q + .5) / 6, u = at(s + Math.cos(t) * R, .04), vy = cy + Math.sin(t) * R; g.box(u[0], u[1], .20 + .12 * Math.sin(t), .15, vy - .13, vy + .13, ry, sillC, L.plain); } }
-    }
-  }
-}
-
-// Add recessed entrance surround, canopy soffit, lighting strip and flanking sconces
-export function addEntranceRecess(g, a, le, nx, nz, { k, H, front, col, sh, r }) {
-  if (!front || le < 7 || H < 4) return;
-  const ry = Math.atan2(nx, nz);
-  const tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le;
-  const at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d];
-  const sc = le * .5;
-  const W = Math.min(5.6, le * .46);
-  const ch = Math.min(3.35, H - .8);
-  const frameC = k === 6 ? STONE : DARK;
-  const pierC = k === 6 ? STONE : col.map(v => v * .72);
-  // Deeper side piers & lintel to create a real recessed lobby threshold
-  for (const s of [-1, 1]) {
-    const pP = at(sc + s * (W * .5 - .22), .22);
-    g.box(pP[0], pP[1], .44, .44, 0, ch, ry, pierC, L.plain);
-    // Flanking wall lamp / sconce on outer face of pier
-    const pL = at(sc + s * (W * .5 + .22), .16);
-    g.box(pL[0], pL[1], .14, .18, 2.05, 2.34, ry, DARK, L.plain);
-    g.box(pL[0] + nx * .06, pL[1] + nz * .06, .09, .08, 2.10, 2.28, ry, BULB_WARM, L.plain);
-  }
-  // Stepped canopy with underside soffit + warm entrance trim bar
-  const pC = at(sc, 1.15);
-  g.box(pC[0], pC[1], W + .4, 2.3, ch, ch + .28, ry, frameC, L.plain, SNOW, L.snow);
-  g.box(pC[0], pC[1], W + .2, 2.1, ch - .06, ch, ry, SOFFIT, L.plain);
-  // Warm soffit light bar tucked beneath canopy
-  const pS = at(sc, .95);
-  g.box(pS[0], pS[1], W * .55, .14, ch - .09, ch - .05, ry, BULB_WARM, L.plain);
-  // Support columns pulled slightly back from edge for clean modern silhouette
-  for (const s of [-1, 1]) {
-    const q = at(sc + s * (W * .5 - .28), 2.02);
-    g.box(q[0], q[1], .18, .18, 0, ch, ry, frameC, L.plain);
-  }
-  // Recessed threshold frame
-  const pD = at(sc, .07);
-  g.wall(pD[0] - tx * (W * .5 - .44), pD[1] - tz * (W * .5 - .44), pD[0] + tx * (W * .5 - .44), pD[1] + tz * (W * .5 - .44), 0, Math.min(2.9, ch - .15), [1, 1, 1], L.shop, Math.max(2.6, W - .88), Math.min(2.9, ch - .15), 2, 0, 1);
-}
-
-// Street-level base for mid-rise and tall buildings (stone/apt/office): darker plinth, ground-floor shop/lobby bays,
-// recessed entrance canopy, sign band, piers, doors, vents, downpipe and wall lamps using merged tile geometry only.
-export function addStreetBase(g, a, le, nx, nz, { k, H, sh, col, r, r2, i, front }) {
-  if (le < 5.5 || H < 4.5) return;
-  const ry = Math.atan2(nx, nz);
-  const tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le;
-  const at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d];
-  const baseH = sh || Math.min(3.8, H * .34);
-  const plinthH = .72;
-  const plinthC = k === 6 ? STONE.map(v => v * .46) : col.map(v => v * .38);
-  const pierC = k === 6 ? STONE.map(v => v * .76) : col.map(v => v * .70);
-  const bandC = r < .35 ? lin('#2a3036') : r < .68 ? lin('#3a2f28') : lin('#242d36');
-  const capC = k === 6 ? STONE.map(v => v * .88) : TRIM;
-
-  // Darker stone plinth + thin drip ledge along the pavement edge
-  const mid = at(le * .5, .07);
-  g.box(mid[0], mid[1], le + .16, .16, 0, plinthH, ry, plinthC, L.slab);
-  g.box(mid[0] + nx * .03, mid[1] + nz * .03, le + .22, .20, plinthH, plinthH + .07, ry, capC, L.plain, SNOW, L.snow);
-
-  // Projecting sign band / fascia + thin snow-capped cornice separating ground floor from upper stories
-  const signLo = Math.max(plinthH + 2.15, baseH - .56);
-  const mBand = at(le * .5, .09);
-  g.box(mBand[0], mBand[1], le + .18, .20, signLo, baseH, ry, bandC, L.plain);
-  g.box(mBand[0] + nx * .07, mBand[1] + nz * .07, le + .28, .32, baseH, baseH + .14, ry, capC, L.plain, SNOW, L.snow);
-
-  // Bays: shop windows / dark lobby glazing between solid masonry piers
-  const bays = Math.max(1, Math.min(8, Math.round(le / 4.2)));
-  const bStep = le / bays;
-  const hasShop = front || (k === 6 && le >= 7) || (k === 3 && le >= 9) || (k === 4 && le >= 7);
-  const entBay = hasShop && bays >= 2 ? Math.floor(bays / 2) : (hasShop && le >= 7.5 ? 0 : -1);
-
-  for (let bi = 0; bi < bays; bi++) {
-    const s0 = bi * bStep, s1 = (bi + 1) * bStep, sc = (s0 + s1) * .5;
-    const isEnt = bi === entBay && !(front && (k === 3 || k === 4 || k === 6));
-    if (isEnt) {
-      // Recessed entrance with dark frame, stepped canopy and warm soffit light
-      const eW = Math.min(3.1, bStep - .7);
-      const p0 = at(sc - eW * .5, .05), p1 = at(sc + eW * .5, .05);
-      g.wall(p0[0], p0[1], p1[0], p1[1], .05, signLo - .08, [1, 1, 1], L.shop, Math.max(2.6, eW), signLo - .12, bi + i, 0, 1);
-      const pCan = at(sc, .92);
-      g.box(pCan[0], pCan[1], eW + .65, 1.84, signLo - .10, signLo + .14, ry, bandC, L.plain, SNOW, L.snow);
-      g.box(pCan[0], pCan[1], eW + .45, 1.66, signLo - .15, signLo - .10, ry, SOFFIT, L.plain);
-      g.box(pCan[0], pCan[1], eW * .6, .14, signLo - .18, signLo - .14, ry, BULB_WARM, L.plain);
-      for (const sd of [-1, 1]) {
-        const pPost = at(sc + sd * (eW * .5 + .06), 1.66);
-        g.box(pPost[0], pPost[1], .13, .13, 0, signLo - .10, ry, DARK, L.plain);
-      }
-    } else if (hasShop && !(bi === bays - 1 && bays >= 4 && !front && r2 > .35)) {
-      // Shop window bay reusing existing lit shop room / lobby glazing
-      const pad = .38;
-      const p0 = at(s0 + pad, .048), p1 = at(s1 - pad, .048);
-      const wWin = bStep - pad * 2;
-      if (wWin > 1.4) {
-        g.wall(p0[0], p0[1], p1[0], p1[1], plinthH + .07, signLo - .04, [1, 1, 1], L.shop, Math.max(2.8, wWin), signLo - plinthH - .10, bi * 2 + i, Math.floor(r * 13), 1);
-        // Thin dark mullion framing top transom
-        const pTr = at(sc, .07);
-        g.box(pTr[0], pTr[1], wWin + .08, .08, signLo - .55, signLo - .49, ry, DARK, L.plain);
-      }
-    } else {
-      // Secondary solid bay: steel service door + exhaust louver vent
-      const pDoor = at(sc - .45, .06);
-      g.box(pDoor[0], pDoor[1], 1.18, .12, 0, 2.28, ry, DARK, L.plain);
-      g.box(pDoor[0] + nx * .03, pDoor[1] + nz * .03, .98, .08, .04, 2.16, ry, lin('#3f464d'), L.plain);
-      const pV = at(sc + .85, .07);
-      g.box(pV[0], pV[1], .86, .12, plinthH + 1.05, plinthH + 1.65, ry, METAL_D, L.plain);
-      g.box(pV[0] + nx * .04, pV[1] + nz * .04, .74, .06, plinthH + 1.12, plinthH + 1.58, ry, LOUVER, L.plain);
-    }
-  }
-
-  // Masonry piers dividing bays + warm wall sconces at eye height
-  for (let bi = 0; bi <= bays; bi++) {
-    const s = Math.min(le - .26, Math.max(.26, bi * bStep));
-    const end = bi === 0 || bi === bays;
-    const pP = at(s, .10);
-    g.box(pP[0], pP[1], end ? .56 : .48, .22, plinthH, baseH, ry, pierC, L.plain);
-    if (!end && (bi % 2 === 1 || bays <= 3)) {
-      const pL = at(s, .24);
-      g.box(pL[0], pL[1], .14, .16, 2.12, 2.38, ry, DARK, L.plain);
-      g.box(pL[0] + nx * .05, pL[1] + nz * .05, .09, .08, 2.16, 2.32, ry, BULB_WARM, L.plain);
     }
   }
 }

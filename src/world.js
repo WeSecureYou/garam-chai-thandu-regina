@@ -12,8 +12,10 @@ import { Lod, cellFor } from './blocklod.js';
 import { Feed } from './feed.js';
 import helperUrl from './blockwork.js?worker&url';
 import { SCAN_GLSL, scanUniforms } from './scans.js';
-import { styled, winOf, grid } from './glazing.js';
-import { addIcicleRow, addWindowRelief, addFireEscape, addDownpipe, addRoofClutter, addHouseDetails, addEntranceRecess, addStreetBase, addWallDetails, addSkylinePlant, roofDeck, dressWall, capColour, addOfficeFrame, inKit } from './facade.js';
+import { styled, grid } from './glazing.js';
+import { entrance, wallWithDoor, footAndBelt } from './entrance.js';
+import { frontPlan, hasVeranda, veranda, garageFrame } from './houses.js';
+import { addIcicleRow, addWindowRelief, addFireEscape, addDownpipe, addRoofClutter, addHouseDetails, addWallDetails, addSkylinePlant, roofDeck, dressWall, capColour, addOfficeFrame, inKit } from './facade.js';
 import { facadeKit, kitDrop, kitUpdate } from './facadekit.js';
 export const TILE = 250;
 export const hash = (x, z, k = 0) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
@@ -1370,6 +1372,7 @@ function house(g, b, r, r2, meta) {
     if (base && fine && le > 1.5) g.box((ax + bx) / 2 + nx * .035, (az + bz) / 2 + nz * .035, le, .11, base - .05, base + .06, Math.atan2(nx, nz), trim);
     else if (fine && le > 2.2) g.box((ax + bx) / 2 + nx * .025, (az + bz) / 2 + nz * .025, le, .08, .42, .50, Math.atan2(nx, nz), trim);
     if (fine) { g.box(ax, az, .18, .18, .45, y, Math.atan2(nx, nz), trim); if (le > 3) g.box((ax + bx) / 2 + nx * .025, (az + bz) / 2 + nz * .025, le, .08, y - .24, y - .04, Math.atan2(nx, nz), trim); }
+    if (fine && le > 4.5 && !front) for (const u of le > 8 ? [.24, .72] : [.4]) { const s = le * u; pane3(g, ax + tx * s + nx * .01, az + tz * s + nz * .01, tx, tz, nx, nz, .11, .74, .27, trim, Math.floor(hash(ax + u, az, 13) * 97), { lite: 1 }); }
     if (le < 2.2) continue; const nb = Math.max(1, Math.round(le / (front ? 2.9 : 3.5))), bw = le / nb;
     for (let f = 0; f < st; f++) {
       let sideCount = 0;
@@ -1402,9 +1405,11 @@ function house(g, b, r, r2, meta) {
   if (fine) roofTrim(g, b, { P, a0, a1, b0, b1, bm, e, y, y1, H, hip, rc, k, trim, col, l, ux, uz, fl, fj, p, fdt, fle, h3 });
   if (r > .28) { const c = P(a0 + (a1 - a0) * (.3 + r2 * .4), 0, bm + (b1 - b0) * .12); g.box(c[0], c[2], .78, .64, y, y1 + .75, 0, lin('#8a5240'), L.brick, SNOW, L.snow); g.box(c[0], c[2], .9, .76, y1 + .65, y1 + .8, 0, lin('#4c5055'), L.plain, SNOW, L.snow); }
   const f = b.f, j = (f + 1) % n, x0 = p[f * 2], z0 = p[f * 2 + 1], dx = p[j * 2] - x0, dz = p[j * 2 + 1] - z0, le = Math.hypot(dx, dz) || 1, nx = dz / le, nz = -dx / le, t = .3 + r2 * .4, dx0 = x0 + dx * t, dz0 = z0 + dz * t, ry = Math.atan2(nx, nz);
-  porch(g, { x0, z0, dx: dx / le, dz: dz / le, le, nx, nz, ry, r, r2, y, dt: t * le, col });
-  if (le > 3) { g.box(dx0 + nx * .04, dz0 + nz * .04, 1.25, .16, .45, 2.75, ry, trim); const dc = DOOR[Math.floor(r * 97) % DOOR.length]; g.box(dx0 + nx * .1, dz0 + nz * .1, .95, .14, .5, 2.6, ry, dc); if (fine) { const tx = dx / le, tz = dz / le; for (const s of [-1, 1]) for (const [a, c] of [[.62, 1.15], [1.25, 1.75]]) g.box(dx0 + nx * .175 + tx * s * .22, dz0 + nz * .175 + tz * s * .22, .3, .02, a, c, ry, dc.map(v => v * .72)); pane3(g, dx0 + nx * .175, dz0 + nz * .175, tx, tz, nx, nz, 1.95, .56, .42, dc, Math.floor(r * 90), { bars: 1, rail: 0 }); g.box(dx0 + nx * .2 + tx * .37, dz0 + nz * .2 + tz * .37, .05, .09, 1.42, 1.5, ry, lin('#c9b27a')); } g.box(dx0 + nx * .7, dz0 + nz * .7, 1.95, 1.35, 0, .42, ry, lin('#9a968e'), L.plain, SNOW, L.snow); g.box(dx0 + nx * 1.58, dz0 + nz * 1.58, 1.55, .52, 0, .2, ry, lin('#9a968e'), L.plain, SNOW, L.snow);
-    if (r2 > .18) { g.box(dx0 + nx * .78, dz0 + nz * .78, 2.4, 1.6, 2.86, 3.04, ry, trim, L.plain, SNOW, L.snow); g.box(dx0 + nx * .78, dz0 + nz * .78, 2.46, 1.66, 2.82, 2.88, ry, DARK, L.plain); for (const s of [-1, 1]) { g.box(dx0 + nx * 1.32 + nz * s * 1.0, dz0 + nz * 1.32 - nx * s * 1.0, .13, .13, .4, 2.86, ry, trim); g.box(dx0 + nx * 1.32 + nz * s * 1.0, dz0 + nz * 1.32 - nx * s * 1.0, .20, .20, .4, .54, ry, trim); } } }
+  porch(g, { x0, z0, dx: dx / le, dz: dz / le, le, nx, nz, ry, r, r2, y, dt: t * le, col, trim, rc, snowy: r2 > .35 });
+  const plan = frontPlan(le, t * le, hash(r * 91, r2 * 47)), wide = fine && hasVeranda(y, le, r2, plan);
+  if (wide) veranda(g, { x0, z0, dx: dx / le, dz: dz / le, nx, nz, ry, r, y, dt: t * le, trim, brick: bcol, roof: rc, snowy: r2 > .35 }, plan);
+  if (le > 3) { g.box(dx0 + nx * .04, dz0 + nz * .04, 1.25, .16, .45, 2.75, ry, trim); const dc = DOOR[Math.floor(r * 97) % DOOR.length]; g.box(dx0 + nx * .1, dz0 + nz * .1, .95, .14, .5, 2.6, ry, dc); if (fine) { const tx = dx / le, tz = dz / le; for (const s of [-1, 1]) for (const [a, c] of [[.62, 1.15], [1.25, 1.75]]) g.box(dx0 + nx * .175 + tx * s * .22, dz0 + nz * .175 + tz * s * .22, .3, .02, a, c, ry, dc.map(v => v * .72)); pane3(g, dx0 + nx * .175, dz0 + nz * .175, tx, tz, nx, nz, 1.95, .56, .42, dc, Math.floor(r * 90), { bars: 1, rail: 0 }); g.box(dx0 + nx * .2 + tx * .37, dz0 + nz * .2 + tz * .37, .05, .09, 1.42, 1.5, ry, lin('#c9b27a')); } if (!wide) { g.box(dx0 + nx * .7, dz0 + nz * .7, 1.95, 1.35, 0, .42, ry, lin('#9a968e'), L.slab, SNOW, L.snow); g.box(dx0 + nx * 1.58, dz0 + nz * 1.58, 1.55, .52, 0, .2, ry, lin('#9a968e'), L.slab, SNOW, L.snow); }
+    if (r2 > .18 && !wide) { g.box(dx0 + nx * .78, dz0 + nz * .78, 2.4, 1.6, 2.86, 3.04, ry, trim, L.plain, SNOW, L.snow); g.box(dx0 + nx * .78, dz0 + nz * .78, 2.46, 1.66, 2.82, 2.88, ry, DARK, L.plain); for (const s of [-1, 1]) { g.box(dx0 + nx * 1.32 + nz * s * 1.0, dz0 + nz * 1.32 - nx * s * 1.0, .13, .13, .4, 2.86, ry, trim); g.box(dx0 + nx * 1.32 + nz * s * 1.0, dz0 + nz * 1.32 - nx * s * 1.0, .20, .20, .4, .54, ry, trim); } } }
   if (meta) addHouseDetails(g, { x0, z0, dx: dx / le, dz: dz / le, le, nx, nz, ry, y, r, r2, dt: t * le, col, y1, bm, o: { a0, a1, b0, b1, ux, uz }, bulbs: meta.bulbs, plumes: meta.plumes, b, fine });
 }
 // Eavestroughs with dark lip shadow, ridge cap, vents, and front gable dormer
@@ -1431,16 +1436,18 @@ function roofTrim(g, b, { P, a0, a1, b0, b1, bm, e, y, y1, H, hip, rc, k, trim, 
   const E0 = at(W, e + .12, yb), E1 = at(-W, e + .12, yb), V0 = at(W, e, yb), V1 = at(-W, e, yb), sn = rc[0] > .9 ? L.snow : k; g.quad([E0, V0, BK, T], rc, sn); g.quad([V1, E1, T, BK], rc, sn); // both slopes
   const dn = q => [q[0], q[1] - .16, q[2]]; g.quad([dn(E0), dn(T), T, E0].reverse(), trim, L.plain); g.quad([dn(T), dn(E1), E1, T].reverse(), trim, L.plain); g.quad([dn(E0), dn(V0), dn(BK), dn(T)].reverse(), trim, L.plain); g.quad([dn(V1), dn(E1), dn(T), dn(BK)].reverse(), trim, L.plain);
 }
-function porch(g, { x0, z0, dx, dz, le, nx, nz, ry, r, r2, y, dt, col }) {
+function porch(g, { x0, z0, dx, dz, le, nx, nz, ry, r, r2, y, dt, col, trim, rc, snowy }) {
   if (le < 7) return; const at = (s, d) => [x0 + dx * s + nx * d, z0 + dz * s + nz * d], far = dt > le / 2 ? dt / 2 - .4 : dt + (le - dt) / 2 + .4, room = Math.abs(dt > le / 2 ? dt : le - dt) - 1.4, k = hash(r * 91, r2 * 47);
   if (k < .3 && room > 4) { const q = at(far, .06); g.box(q[0], q[1], 3.35, .18, 0, 2.52, ry, TRIM); g.box(q[0] + nx * .06, q[1] + nz * .06, 3.45, .12, 2.46, 2.58, ry, DARK); const d = at(far, .10); const gc = k < .15 ? lin('#dcded8') : lin('#5d6870'); g.box(d[0], d[1], 2.9, .14, .02, 2.3, ry, gc); for (let a = 0; a < 4; a++) for (let c = 0; c < 4; c++) { const e = at(far + (c - 1.5) * .69, .175); if (a === 3) pane3(g, e[0], e[1], dx, dz, nx, nz, 1.84, .52, .28, gc, 90 + c, { lite: 1 }); else g.box(e[0], e[1], .56, .035, .12 + a * .56, .52 + a * .56, ry, gc.map(v => v * .74)); } }
   else if (k < .72 && room > 3.2) { const q = at(far, .35); g.box(q[0], q[1], 2.6, .8, .9, 2.55, ry, TRIM, L.plain, SNOW, L.snow); const w = at(far, .77); for (const s of [-1, 0, 1]) pane3(g, w[0] + dx * s * .72 - nx * .01, w[1] + dz * s * .72 - nz * .01, dx, dz, nx, nz, 1.15, .6, 1.2, TRIM, Math.floor(r * 90), { bars: 0, rail: 0 }); g.box(q[0], q[1], 2.3, .7, .45, .9, ry, col); }
+  if (k < .3 && room > 4 && !LEAN && !LITE && y > 2.9) garageFrame(g, at, nx, nz, ry, far, trim, rc, snowy);
+  if (!LEAN && !LITE && hasVeranda(y, le, r2, frontPlan(le, dt, k))) return;
   // Connected porch side railings anchored to house wall and front post
   for (const s of [-1, 1]) { const q = at(dt + s * 1.0, .68); g.box(q[0], q[1], .08, 1.32, .94, 1.03, ry, TRIM); g.box(q[0], q[1], .06, 1.32, .48, .54, ry, TRIM); for (let i = 0; i < 4; i++) { const e = at(dt + s * 1.0, .16 + i * .39); g.box(e[0], e[1], .06, .06, .42, .96, ry, TRIM); } }
 }
 // neighbouring office blocks are different stone and metal: warm limestone, buff, grey, bronze, plain
 const TOWER = ['#ffffff', '#f1e2c8', '#d9c3a6', '#c9cdd2', '#b9a797', '#e8ded0'].map(lin);
-function block(g, b, r, r2, name, meta) {
+function block(g, b, r, r2, name, meta, mid = !!meta) {
   const p = b.p, n = p.length / 2, k = b.k; const mc = /McCallum Hill Centre - Tower/.test(name), ley = k === 2 ? (r2 > .72 ? L.arch : L.brick) : k === 3 ? (r < .5 ? L.apt : r < .62 ? L.ribbon : L.brick) : k === 4 ? (mc || r < .2 ? L.bluglass : r < .45 ? L.curtain : r < .62 ? L.glass : r < .85 ? L.ribbon : L.apt) : k === 5 ? L.metal : L.stone;
   let col = k === 2 ? BC[Math.floor(r * BC.length)] : k === 3 ? (ley === L.apt ? HC[Math.floor(r2 * HC.length)] : BC[Math.floor(r2 * BC.length)]) : k === 5 ? lin(['#c8d0d4', '#9fb3c4', '#d8cdb8', '#a8b8a6'][Math.floor(r * 4)]) : k === 6 ? STONE : mc ? lin('#9fc4d4') : ley === L.ribbon || ley === L.glass || ley === L.curtain ? TOWER[Math.floor(r2 * TOWER.length)] : WHITE;
   const fh = k === 4 ? 3.5 : k === 6 ? 4.2 : k === 5 ? 4 : 3.4, cw = k === 4 ? 3.2 : k === 6 ? 3.8 : k === 5 ? 6 : 3.6, sh = k === 2 || (k === 4 && b.h > 14) ? Math.min(3.6, b.h - .7) : 0, ov = Math.floor(r2 * 61), H = b.h, style = Math.floor(hash(b.x, b.z, 57) * 8), par = Math.min(.6, H * .08);
@@ -1449,10 +1456,14 @@ function block(g, b, r, r2, name, meta) {
   let fireDone = false, adDone = false;
   for (let i = 0; i < (inKit(b) ? 0 : n); i++) { const j = (i + 1) % n, a = [p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1]]; const le = Math.hypot(a[2] - a[0], a[3] - a[1]), front = i === b.f || k === 4;
     const start = Math.floor(hash(b.x + i * 3.7, b.z, 19) * 150), ou = styled(style, start), nx = le > 0.01 ? (a[3] - a[1]) / le : 0, nz = le > 0.01 ? -(a[2] - a[0]) / le : 0;
-    if (sh && front && le > 3) { g.wall(...a, 0, sh, WHITE, L.shop, 3.6, 3.6, i, ov, 1); if (H - sh > 2.4) g.wall(...a, sh, H, col, ley, cw, fh, ou, ov); else g.wall(...a, sh, H, col, L.plain, cw, fh); g.box((a[0] + a[2]) / 2 + nx * .14, (a[1] + a[3]) / 2 + nz * .14, le, .34, sh, sh + .26, Math.atan2(nx, nz), DARK, L.plain, SNOW, L.snow); }
+    // a real way in on the street side of flats, offices and public buildings
+    const wayIn = !LEAN && !LITE && (mid || H > 26) && i === b.f && le > 7 && H > 5 && (k === 3 || k === 4 || k === 6); let door = null;
+    if (sh && front && le > 3) { if (wayIn) door = wallWithDoor(g, a, le, sh, WHITE, L.shop, 3.6, 3.6, i, ov); else g.wall(...a, 0, sh, WHITE, L.shop, 3.6, 3.6, i, ov, 1); if (H - sh > 2.4) g.wall(...a, sh, H, col, ley, cw, fh, ou, ov); else g.wall(...a, sh, H, col, L.plain, cw, fh); g.box((a[0] + a[2]) / 2 + nx * .14, (a[1] + a[3]) / 2 + nz * .14, le, .34, sh, sh + .26, Math.atan2(nx, nz), DARK, L.plain, SNOW, L.snow); }
     else if (k === 2 && H < 6 && front && le > 5) { g.wall(...a, 0, H, col, L.brick, cw, 40, 0, 0, .05); g.wall(a[0] + (a[2] - a[0]) * .06 + nx * .06, a[1] + (a[3] - a[1]) * .06 + nz * .06, a[2] - (a[2] - a[0]) * .06 + nx * .06, a[3] - (a[3] - a[1]) * .06 + nz * .06, 0, Math.min(3.1, H - .9), WHITE, L.shop, 3.4, 3.3, i, ov, 1); }
     else if (k === 2 && H < 6) { g.wall(...a, 0, H, col, r2 < .5 ? L.plain : L.metal, cw, fh); if (meta && le > 6) { const ry = Math.atan2(nx, nz), tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le, at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d], bn = Math.min(6, Math.max(1, Math.floor(le / 8))); for (let q = 0; q <= bn; q++) { const p2 = at(.35 + (le - .7) * q / bn, .09); g.box(p2[0], p2[1], .34, .2, 0, H - .1, ry, col.map(v => v * .76), L.plain); } const pm = at(le * .5, .05); g.box(pm[0], pm[1], le, .12, 0, Math.min(.55, H * .18), ry, lin('#4c5258'), L.plain); if (le > 8 && H > 3.2) { const ds = le * (.25 + r2 * .45), pd = at(ds, .06); g.box(pd[0], pd[1], 1.25, .12, 0, 2.28, ry, DARK, L.plain); g.box(pd[0], pd[1], .96, .15, .02, 2.15, ry, lin('#3d4349'), L.plain); const pc = at(ds, .46); g.box(pc[0], pc[1], 1.65, .92, 2.38, 2.52, ry, DARK, L.plain, SNOW, L.snow); const pe = at(ds + 1.35, .12); g.box(pe[0], pe[1], .54, .22, 1.15, 1.85, ry, lin('#8c949c'), L.plain, SNOW, L.snow); const pv = at(le * .78, .08); g.box(pv[0], pv[1], 1.3, .16, H - 1.9, H - 1.2, ry, lin('#363c42'), L.metal, SNOW, L.snow); } } }
+    else if (wayIn) door = wallWithDoor(g, a, le, H, col, ley, cw, fh, ou, ov);
     else g.wall(...a, 0, H, col, ley, cw, fh, ou, ov);
+    if (door) entrance(g, a, le, nx, nz, door, { k, r, r2 });
     if (!LEAN && !LITE && (k === 5 || (k === 2 && H < 6)) && le > 1) {
       // where this wall's own doors already are, so the snow bank leaves them clear
       const nd = k === 5 ? Math.min(5, Math.floor(le / 12)) : 0, doors = Array.from({ length: nd }, (_, q) => [le * (q + .5) / nd, 2.3]);
@@ -1462,13 +1473,10 @@ function block(g, b, r, r2, name, meta) {
     if (le > 1) { g.box((a[0] + a[2]) / 2, (a[1] + a[3]) / 2, le + .26, .42, H - .04, H + .22, Math.atan2(nx, nz), k === 6 ? STONE : LEAN || LITE ? DARK : capColour(r2), L.plain, LEAN || LITE ? SNOW : capColour(r2), LEAN || LITE ? L.snow : L.plain);
       if (le > 5) {
         trims(g, a, le, nx, nz, { k, H, sh, front: i === b.f, col, r, r2, ley, i, start });
-        if (meta && !LEAN && !LITE && (k === 6 || (i === b.f && (k === 3 || (k === 4 && !sh))))) {
-          addStreetBase(g, a, le, nx, nz, { k, H, sh: k === 6 ? Math.min(3.8, H * .34) : sh, col, r, r2, i, front: i === b.f });
-        }
-        if ((k === 3 || k === 4 || k === 6) && i === b.f && (meta || H > 26)) addEntranceRecess(g, a, le, nx, nz, { k, H, front: true, col, sh, r });
-        if ((meta || H > 26) && k === 4 && !mc) addOfficeFrame(g, a, le, nx, nz, { H, sh: sh && front ? sh : 0, fh, r });
+        if (mid && !LEAN && !LITE && (k === 6 || (door && k === 3))) footAndBelt(g, a, le, nx, nz, door || { s0: le + .06, s1: le + .06, cv: H / grid(le, H, cw, fh)[1] }, { k, col });
+        if ((meta || H > 26) && k === 4 && !mc) addOfficeFrame(g, a, le, nx, nz, { H, sh: sh && front ? sh : 0, fh, r, door });
         else if (meta && !LEAN && !LITE && k !== 5 && !(k === 2 && H < 6) && ley !== L.bluglass && ley !== L.curtain && (front || ((k === 2 || k === 3) && r > .45) || k === 6)) {
-          addWindowRelief(g, a, le, nx, nz, { w: { l: ley, style, start, y0: sh && front ? sh : 0, y1: H, cw, fh }, skip: sh && front ? sh + .25 : (k === 6 || (k === 3 && i === b.f) ? Math.min(3.9, H * .34) : 0), top: H - .3, k, col, r });
+          addWindowRelief(g, a, le, nx, nz, { w: { l: ley, style, start, y0: sh && front ? sh : 0, y1: H, cw, fh }, skip: sh && front ? sh + .25 : 0, door: door?.c, top: H - .3, k, col, r });
         }
         if (meta && i === b.f && H < 14 && r > .45) {
           addIcicleRow(g, a[0] + nx * .18, a[1] + nz * .18, a[2] + nx * .18, a[3] + nz * .18, H - .12, nx, nz, b.x + i * 7.3, .45, 2.2);
@@ -1617,7 +1625,7 @@ function snowbank(g, e, s, side, A, B, zones) {
 // in a background thread (blockwork.js) while you drive
 export function* shape(k, d, nr, allZones, detail) {
   const g = new GB(), meta = detail >= 2 ? { plumes: [], bulbs: [] } : null;
-  for (const b of d.b) { yield; const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3); if (b.k === 0) house(g, b, r, r2, detail >= 1 ? (meta || { plumes: [], bulbs: [] }) : null); else if (b.k === 1) { const p = b.p, n = p.length / 2, c = HC[Math.floor(r * HC.length)]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.wall(p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1], 0, b.h, c, L.plain, 3, 3); } const o = obb(p); if (o) { const P = (a, h, q) => [a * o.ux - q * o.uz, h, a * o.uz + q * o.ux], m = (o.b0 + o.b1) / 2, e = .25, H = b.h + .9; g.quad([P(o.a0 - e, b.h, o.b1 + e), P(o.a1 + e, b.h, o.b1 + e), P(o.a1 + e, H, m), P(o.a0 - e, H, m)], SNOW, L.snow); g.quad([P(o.a1 + e, b.h, o.b0 - e), P(o.a0 - e, b.h, o.b0 - e), P(o.a0 - e, H, m), P(o.a1 + e, H, m)], SNOW, L.snow); g.quad([P(o.a0, b.h, o.b0), P(o.a0, b.h, o.b1), P(o.a0, H, m)], c, L.plain); g.quad([P(o.a1, b.h, o.b1), P(o.a1, b.h, o.b0), P(o.a1, H, m)], c, L.plain); } } else if (!named(g, b)) { block(g, b, r, r2, b.name, detail >= 2 ? meta : null); landmark(g, b, b.name); } }
+  for (const b of d.b) { yield; const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3); if (b.k === 0) house(g, b, r, r2, detail >= 1 ? (meta || { plumes: [], bulbs: [] }) : null); else if (b.k === 1) { const p = b.p, n = p.length / 2, c = HC[Math.floor(r * HC.length)]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.wall(p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1], 0, b.h, c, L.plain, 3, 3); } const o = obb(p); if (o) { const P = (a, h, q) => [a * o.ux - q * o.uz, h, a * o.uz + q * o.ux], m = (o.b0 + o.b1) / 2, e = .25, H = b.h + .9; g.quad([P(o.a0 - e, b.h, o.b1 + e), P(o.a1 + e, b.h, o.b1 + e), P(o.a1 + e, H, m), P(o.a0 - e, H, m)], SNOW, L.snow); g.quad([P(o.a1 + e, b.h, o.b0 - e), P(o.a0 - e, b.h, o.b0 - e), P(o.a0 - e, H, m), P(o.a1 + e, H, m)], SNOW, L.snow); g.quad([P(o.a0, b.h, o.b0), P(o.a0, b.h, o.b1), P(o.a0, H, m)], c, L.plain); g.quad([P(o.a1, b.h, o.b1), P(o.a1, b.h, o.b0), P(o.a1, H, m)], c, L.plain); } } else if (!named(g, b)) { block(g, b, r, r2, b.name, detail >= 2 ? meta : null, detail >= 1); landmark(g, b, b.name); } }
   const [tx, tz] = k.split(',').map(Number);
   const cx = (tx + .5) * TILE, cz = (tz + .5) * TILE;
   // Include adjacent curbs whose centreline belongs to this tile.

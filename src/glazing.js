@@ -123,6 +123,11 @@ export const GLAZE_GLSL = /* glsl */`
     float fh=h21(vec2(st,4.7)); vec3 fc=home>.5?(fh<.42?vec3(.66,.65,.62):fh<.78?vec3(.030,.032,.036):vec3(.055,.085,.075)):(fh<.4?vec3(.36,.38,.40):fh<.75?vec3(.045,.05,.055):vec3(.13,.095,.065));
     float W=2.*w.hw/w.np, O=1.,O2=1.,fr=0.,V=1.; vec2 c=C+sl*w.d; float lum=dot(a,vec3(.3,.59,.11));
     float px=(c.x+w.hw)/W, pi=floor(px); vec2 wid=cel;
+    // joints and courses that give the bare wall its scale: grooves in plaster and precast, upright bricks at each floor
+    if(near>.01&&w.kind!=3&&w.kind!=4){
+      float fl=min(C.y,cs.y-C.y), jx=(cs.x*.5-abs(C.x)), od=mod(cel.x+step(0.,C.x),2.);
+      if(l==3||l==10||l==13){ float gv=max(bar(.013,fl,f.y),bar(.013,jx,f.x)*step(.5,od)); a*=1.-.62*gv*near; a*=1.+.16*bar(.016,C.y-.032,f.y)*near; }
+      else if(l==1||l==15){ float bnd=below(.215,C.y,f.y); a*=mix(1.,.80+.34*step(.12,fract(C.x/.075))*h21(vec2(floor(C.x/.075),cel.y+cel.x*9.)),bnd*near*(1.-smoothstep(.03,.09,f.x))); a*=1.-.40*bar(.012,C.y-.225,f.y)*near; } }
     if(w.kind!=3){
       O=opening(w,C,f,0.); O2=opening(w,c,f,0.);
       // stone sill and head, the shadow under them, and the dirt that runs down from the sill's ends
