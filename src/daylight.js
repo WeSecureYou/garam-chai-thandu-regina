@@ -16,7 +16,7 @@ export function periodAt(hour) {
 export const MOOD = { gold: { value: 0 }, dusk: { value: 0 } };
 // Under a closed cloud by day the whole sky is the lamp: fill more light from it, sky brighter cloud, sun what is left of the sun and
 // its hard shadows, open the eye opens a little
-export const DULL = { fill: .6, sky: 1.35, sun: .85, open: .14 };
+export const DULL = { fill: .5, sky: 3.2, sun: .85, open: .08 };
 
 export function smooth(a, b, x) {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
