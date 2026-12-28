@@ -3,7 +3,6 @@
 import { LEAN } from './lean.js';
 import { freeLod } from './lod.js';
 import * as THREE from 'three';
-import { spunWheel, rollWheel } from './spunwheel.js';
 import { realCar, CABS, REAL } from './carmodels.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
@@ -177,9 +176,7 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
     m.receiveShadow = true;
     pivot.add(m);
     host.add(pivot);
-    const disc = spec.twoWheeler ? null : spunWheel(radius, width, side);
-    if (disc) { disc.visible = false; pivot.add(disc); }
-    wheels.push({ obj: pivot, radius, front, s: m, disc });
+    wheels.push({ obj: pivot, radius, front, mesh: m });
   };
   const fx = info.frontX ?? trackHalf;
   if (trackHalf === 0) {
@@ -214,32 +211,14 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
   return api = { color: color ?? tpl.color,
     id, spec, group, shell, real,
     wheels: wheels.map(({ obj, radius: r, front }) => ({ obj, radius: r, front })),
-    // up: how high each wheel stands on its own bit of ground (front left, front right, rear left, rear right)
-    setSteer(rad, pitch = 0, roll = 0, lift = 0, up = null, low = 0) {
+    setSteer(rad) {
       real?.steer(rad);
       if (fork) fork.quaternion.setFromAxisAngle(axis, rad);
       else for (const w of wheels) if (w.front) w.obj.rotation.y = rad;
-      if (spec.twoWheeler) return;
-      // Undo body X/Z rotation at each hub. Preserve lateral spacers, steering,
-      // ride-height settings and the vertical motion of the whole car in a jump.
-      const cp = Math.cos(pitch), cr = Math.cos(roll), sp = Math.sin(pitch), sr = Math.sin(roll);
-      const hubs = real?.wheels.length ? real.wheels : wheels;
-      for (const w of hubs) {
-        const hub = w.g || w.obj, p = hub.position;
-        const n = up ? (p.z < 0 ? 2 : 0) : 0, g = !up ? 0 : Math.abs(p.x) < .05 ? (up[n] + up[n + 1]) / 2 : up[n + (p.x < 0 ? 1 : 0)];
-        // never further from where it was built to sit than its arch has room for
-        const at = (w.h?.c.y ?? w.radius) + low;
-        p.y = Math.max(at - .07, Math.min(at + .07, (((w.h?.c.y ?? w.radius) + lift + g + sp * p.z) / cp - sr * p.x) / cr));
-        hub.rotation.set(-pitch, (w.h?.front ?? w.front) ? rad : 0, -roll, 'ZXY');
-      }
     },
-    spin(distance, dt = 1 / 60, rear = distance) {
-      if (!(dt > 0)) return;
-      real?.spin(distance, rear, dt);
-      for (const w of wheels) {
-        const d = w.front ? distance : rear;
-        rollWheel(w, (w.s.rotation.x + d / w.radius) % (Math.PI * 2), d / dt);
-      }
+    spin(distance) {
+      real?.spin(distance);
+      for (const w of wheels) w.mesh.rotation.x = (w.mesh.rotation.x + distance / w.radius) % (Math.PI * 2);
     },
     setLights(o = {}) {
       Object.assign(state, o); real?.set(state);
@@ -275,7 +254,6 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
     dispose() {
       for (const g of damaged) g.dispose();
       if (this.glow) { this.glow.geometry.dispose(); this.glow.material.dispose(); this.glow = null; }
-      for (const w of wheels) w.disc?.material.dispose();
       lampMat.dispose(); real?.dispose();
       group.removeFromParent();
       if (!this.freed) { this.freed = true; release(tpl); }

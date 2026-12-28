@@ -1,16 +1,63 @@
 // Winter street dressing for shop and downtown streets: our own bevelled models (painted metal, wood,
 // plastic, snow), one shared material and one batched draw for every kind, only what is near the player.
-// Winter street dressing and roadside props: our own bevelled models (painted metal, wood, plastic,
-// snow), one shared material and one batched draw for every kind, only what is near the player.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { bareCaps } from './season.js';
 import { hash } from './world.js';
-import { onSeason } from './season.js';
-import { PAINT, STEEL, IRON, WOOD, PLASTIC, STONE, GLASS, LEAF, LAMP, bx, cy, lathe, tube, ring, snow, sprigs, bulb, paint, place, decal, join, build, dressMaterial, SNOW } from './roadkit.js';
-import { ROAD_KINDS } from './roadside.js';
-import { YARD_KINDS } from './yards.js';
-import { PRAIRIE_KINDS } from './prairie.js';
-export { dressMaterial };
-const V = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), S = new THREE.Vector3(), C = new THREE.Color(), E = new THREE.Euler();
+
+const SNOW = '#eef3fa'; // the value bareCaps knows: it goes bare when no snow is lying
+// surfaces: roughness, metalness, glow
+const PAINT = [.42, .35, 0], STEEL = [.38, .8, 0], IRON = [.55, .65, 0], WOOD = [.7, 0, 0], PLASTIC = [.5, .02, 0], STONE = [.88, 0, 0], SNOWY = [.72, 0, 0], GLASS = [.1, .6, 0], LEAF = [.75, 0, 0], LAMP = [.4, 0, 1];
+const V = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), S = new THREE.Vector3();
+
+// one finished part: position, normal, colour, surface
+function paint(g, col, surf) {
+  const n = g.index ? g.toNonIndexed() : g; if (n !== g) g.dispose();
+  for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal') n.deleteAttribute(k);
+  const c = new THREE.Color(col), N = n.attributes.position.count, a = new Float32Array(N * 3), b = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) { a.set([c.r, c.g, c.b], i * 3); b.set(surf, i * 3); }
+  n.setAttribute('color', new THREE.BufferAttribute(a, 3)); n.setAttribute('surf', new THREE.BufferAttribute(b, 3));
+  return n;
+}
+const place = (g, x, y, z, rx = 0, ry = 0, rz = 0) => { if (rz) g.rotateZ(rz); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); return g.translate(x, y, z); };
+// a box with softened edges
+const bx = (w, h, d, x, y, z, col, surf = PAINT, rx, ry, rz) => {
+  const r = Math.min(w, h, d) * .5, small = Math.max(w, h, d) < .09;
+  return paint(place(small ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 1, Math.min(.018, r * .8)), x, y, z, rx, ry, rz), col, surf);
+};
+const cy = (rt, rb, h, x, y, z, col, surf = PAINT, seg = 12, rx, ry, rz) => paint(place(new THREE.CylinderGeometry(rt, rb, h, seg), x, y, z, rx, ry, rz), col, surf);
+// a turned shape from [radius, height] pairs
+const lathe = (pts, x, z, col, surf = PAINT, seg = 14) => paint(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), seg).translate(x, 0, z), col, surf);
+const tube = (pts, r, col, surf = STEEL, seg = 16, sides = 6) => paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'catmullrom', .2), seg, r, sides), col, surf);
+const ring = (R, r, x, y, z, col, surf, ry = 0, rx = 0) => paint(place(new THREE.TorusGeometry(R, r, 6, 20), x, y, z, rx, ry), col, surf);
+// settled snow: a lumpy half-ellipsoid, w by d, h tall, sitting on y
+function snow(w, h, d, x, y, z, ry = 0, seed = 1) {
+  const g = new THREE.SphereGeometry(.5, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const a = Math.atan2(p.getZ(i), p.getX(i)), up = p.getY(i) * 2, k = 1 + .09 * Math.sin(a * 3 + seed) + .06 * Math.sin(a * 7 + seed * 3);
+    // squarer than an ellipse, so it follows a lid
+    const sq = v => Math.sign(v) * Math.pow(Math.abs(v * 2), .72) / 2;
+    p.setXYZ(i, sq(p.getX(i)) * w * k, Math.pow(Math.max(0, up), .6) * h * (1 + .18 * Math.sin(a * 2 + seed * 2) * (1 - up)), sq(p.getZ(i)) * d * k);
+  }
+  g.computeVertexNormals();
+  return paint(place(g, x, y, z, 0, ry), SNOW, SNOWY);
+}
+// flat needles and leaves fanned from a point
+function sprigs(n, x, y, z, len, col, seed, up = .5) {
+  const P = [];
+  for (let i = 0; i < n; i++) {
+    const a = hash(seed, i, 3) * Math.PI * 2, e = up * hash(i, seed, 4) * 1.6 - .25, l = len * (.55 + hash(seed * 7, i) * .6);
+    const d = new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)), side = new THREE.Vector3(-d.z, 0, d.x).normalize().multiplyScalar(l * .16);
+    const m = d.clone().multiplyScalar(l * .55), t = d.clone().multiplyScalar(l);
+    const v = [[0, 0, 0], [m.x + side.x, m.y, m.z + side.z], [t.x, t.y - l * .12, t.z], [m.x - side.x, m.y, m.z - side.z]].map(q => [q[0] + x, q[1] + y, q[2] + z]);
+    for (const k of [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2]) P.push(...v[k]);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
+  return paint(g, col, LEAF);
+}
+const bulb = (x, y, z, col = '#ffc877') => paint(new THREE.OctahedronGeometry(.022).translate(x, y, z), col, LAMP);
+const join = list => { const g = mergeGeometries(list, false); list.forEach(a => a.dispose()); g.computeBoundingSphere(); return g; };
 
 // ---- the pieces. Front is +z, standing on y = 0.
 function hydrant() {
@@ -41,7 +88,7 @@ function newsboxes() {
     const at = (w, hh, d, dx, y, dz, c, s) => bx(w, hh, d, x + dx, y, dz, c, s, 0, ry);
     return [
       at(.46, .62, .4, 0, h - .31, 0, col, PAINT), ...[-.17, .17].map(dx => at(.05, h - .62, .34, dx, (h - .62) / 2, 0, '#2a2d30', IRON)), at(.44, .04, .36, 0, .02, 0, '#2a2d30', IRON),
-      at(.34, .3, .012, 0, h - .2, .2, '#cfcabc', PLASTIC), decal(.31, .27, i % 2 ? 'news2' : 'news', x, h - .2, .209, ry),
+      at(.34, .3, .012, 0, h - .2, .2, '#cfcabc', PLASTIC), at(.28, .045, .006, 0, h - .09, .207, '#22252a', PLASTIC), ...[0, 1, 2].map(k => at(.12, .014, .006, -.075, h - .17 - k * .05, .207, '#6d6b66', PLASTIC)), at(.12, .13, .006, .075, h - .22, .207, '#7b8893', PLASTIC),
       at(.36, .025, .03, 0, h - .39, .215, '#c3c7ca', STEEL), at(.07, .07, .014, .14, h - .5, .2, '#b9bdc0', STEEL),
       snow(.5, .09 + i * .015, .44, x, h, 0, ry, i * 2),
     ];
@@ -92,7 +139,7 @@ function mailbox() {
     bx(.26, .025, .006, 0, .77, .24, '#2a2d31', PLASTIC), bx(.2, .014, .006, -.03, .72, .24, '#6d6b66', PLASTIC), bx(.23, .014, .006, -.015, .68, .24, '#6d6b66', PLASTIC), bx(.5, .06, .012, 0, .3, .232, '#d9d5c9', PLASTIC),
     snow(.62, .12, .5, 0, 1.17, 0, 0, 5),
   ];
-  for (const g of L) g?.scale(.85, .85, .85);
+  for (const g of L) g.scale(.85, .85, .85);
   return L;
 }
 function sandwich(cup) {
@@ -112,7 +159,7 @@ function utility() {
   return [
     bx(1.02, .12, .5, 0, .06, 0, '#8f8d86', STONE), bx(.92, 1.16, .4, 0, .7, 0, g), bx(.98, .07, .46, 0, 1.31, 0, '#59624f'),
     bx(.008, 1.06, .006, 0, .69, .203, '#2b2f29', IRON), ...[-1, 1].flatMap(s => [0, 1, 2, 3, 4].map(k => bx(.26, .018, .01, s * .24, 1.1 - k * .045, .203, '#3a4035', IRON))),
-    bx(.03, .12, .035, -.07, .72, .215, '#c3c7ca', STEEL), bx(.03, .12, .035, .07, .72, .215, '#c3c7ca', STEEL), decal(.26, .26, 'stickers', .22, .55, .207), decal(.19, .19, 'posterB', -.24, .5, .207, 0, undefined, 0, .12),
+    bx(.03, .12, .035, -.07, .72, .215, '#c3c7ca', STEEL), bx(.03, .12, .035, .07, .72, .215, '#c3c7ca', STEEL), bx(.14, .1, .006, .25, .55, .203, '#d7b51f', PLASTIC), bx(.18, .07, .006, -.24, .4, .203, '#d9d6cc', PLASTIC),
     snow(1.06, .14, .54, 0, 1.34, 0, 0, 7), snow(1.4, .12, .8, 0, 0, 0, 0, 1),
   ];
 }
@@ -175,7 +222,7 @@ function blade(kind) {
   }
   L.push(bulb(0, 2.84, .54));
   // bigger, about the point it hangs from, so it reads from down the street
-  for (const g of L) g?.translate(0, -3.4, 0).scale(1.3, 1.3, 1.3).translate(0, 3.4, 0);
+  for (const g of L) g.translate(0, -3.4, 0).scale(1.3, 1.3, 1.3).translate(0, 3.4, 0);
   return L;
 }
 function wreath() {
@@ -210,7 +257,7 @@ function garland() {
   L.push(tube(pts, .012, '#1c1e1c', IRON, 40, 4));
   for (let i = 0; i < 96; i++) { const x = -W + .1 + i * (2 * W - .2) / 95, fat = .8 + .35 * hash(i, 5); L.push(sprigs(9, x, sag(x) - .03, 0, .34 * fat, i % 3 ? '#1d3826' : '#2d4a35', i + 90, .9), sprigs(5, x + .06, sag(x) - .1, .02, .24 * fat, '#27432f', i + 300, .5)); if (i % 2) L.push(paint(new THREE.OctahedronGeometry(.035).translate(x, sag(x) - .06 - (i % 4 === 1 ? .11 : 0), i % 4 === 1 ? .17 : -.17), '#ffd08a', LAMP)); }
   // one full wreath in the middle of the span
-  for (const g of wreath()) L.push(g?.translate(0, sag(0) - .42 - 2.3, -.16));
+  for (const g of wreath()) L.push(g.translate(0, sag(0) - .42 - 2.3, -.16));
   for (const x of [-W, W]) L.push(cy(.06, .09, 5.9, x, 2.95, 0, '#2a2e31', IRON, 10), cy(.13, .17, .3, x, .15, 0, '#2a2e31', IRON, 10), snow(.12, .06, .12, x, 5.9, 0, 0, 2));
   return L;
 }
@@ -262,95 +309,80 @@ const KINDS = {
   treeGrate: [treeGrate, 95, 96], treeLights: [treeLights, 85, 42],
 };
 
+export function dressMaterial(night) {
+  const m = bareCaps(new THREE.MeshStandardMaterial({ vertexColors: true })), caps = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    caps.call(m, sh, r); sh.uniforms.uNight = night;
+    sh.vertexShader = 'attribute vec3 surf;\nvarying vec3 vSurf;\nvarying vec3 vW;\n' + sh.vertexShader.replace('#include <project_vertex>', `vSurf = surf;
+      vec4 wp = vec4(transformed, 1.);
+      #ifdef USE_BATCHING
+        wp = batchingMatrix * wp;
+      #endif
+      #ifdef USE_INSTANCING
+        wp = instanceMatrix * wp;
+      #endif
+      vW = (modelMatrix * wp).xyz;
+      #include <project_vertex>`);
+    sh.fragmentShader = `uniform float uNight;\nuniform float uSno;\nvarying vec3 vSurf;\nvarying vec3 vW;
+      float dh(vec3 p){ return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.55); }
+      float dn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+        return mix(mix(mix(dh(i), dh(i + vec3(1,0,0)), f.x), mix(dh(i + vec3(0,1,0)), dh(i + vec3(1,1,0)), f.x), f.y), mix(mix(dh(i + vec3(0,0,1)), dh(i + vec3(1,0,1)), f.x), mix(dh(i + vec3(0,1,1)), dh(i + vec3(1,1,1)), f.x), f.y), f.z); }\n` +
+      sh.fragmentShader
+        // wear: uneven paint, scuffs, road salt up to shin height; fades out where it would only sparkle
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          float near = 1. - smoothstep(14., 45., length(vW - cameraPosition));
+          float blot = dn(vW * 5.3), grain = mix(.5, dn(vW * 41.), near);
+          float isSnow = step(.8, diffuseColor.b);
+          diffuseColor.rgb *= mix(.8 + .28 * blot + .16 * (grain - .5), .93 + .07 * blot + .06 * grain, isSnow);
+          float salt = uSno * (1. - isSnow) * (1. - smoothstep(.05, .55, vW.y)) * smoothstep(.25, .8, dn(vW * 13.));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .41, .39), salt * .65);`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vSurf.x + (blot - .5) * .28 + salt * .4, .06, 1.);')
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.y * (1. - salt);')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vSurf.z * diffuseColor.rgb * (.35 + 3. * uNight);');
+  };
+  m.customProgramCacheKey = () => 'dress1';
+  return m;
+}
+
 // geometry that other lists draw with the same material (the older hydrant, bench and bin spots)
 export const dressParts = id => join({ hydrant, bench, garbagebin: bin }[id]());
 
-const ALL = { ...KINDS, ...ROAD_KINDS, ...YARD_KINDS, ...PRAIRIE_KINDS };
-// what phones set out: the big shapes only, in their far form
-const LOW = new Set(['dbin', 'bench', 'planter', 'newsbox', 'mailbox', 'hydrant2', 'garland', 'wreath', 'blade0', 'blade1', 'blade2']);
-const SHADES = 420, SHADE_AT = 38;
-// soft ground contact under everything that stands on the ground, in one draw
-function shades() {
-  const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    vertexShader: 'varying vec2 o; varying float a; void main(){ o = uv * 2. - 1.; a = instanceMatrix[1].y; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
-    fragmentShader: 'varying vec2 o; varying float a; void main(){ vec2 q = o * o; float w = max(0., 1. - q.x * q.x - q.y * q.y); gl_FragColor = vec4(.02, .025, .04, a * w * w); }',
-  }), mesh = new THREE.InstancedMesh(g, m, SHADES);
-  mesh.count = 0; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 6;
-  return mesh;
-}
-
 export class Dressing {
-  constructor(G, group, low) {
-    this.G = G; this.lists = new Set(); this.lx = 1e9; this.lz = 1e9; this.dirty = false; this.kinds = {}; this.held = new Set(); this.stamp = 0; this.snowy = true;
+  constructor(G, group, lite) {
+    this.G = G; this.lists = new Set(); this.lx = 1e9; this.lz = 1e9; this.dirty = false; this.meshes = {};
     this.material = dressMaterial(G.sky.U.night);
-    this.scale = 1; this.low = low;
-    const made = [];
-    for (const [id, [make, far, max, opt = {}]] of Object.entries(ALL)) {
-      if (low && !(LOW.has(id) || opt.low)) continue;
-      const hi = low ? null : build(make, false), lo = build(make, true);
-      made.push({ id, hi, lo, far: low ? far * .55 : far, max: low ? Math.ceil(max * .4) : max, near: opt.near ?? 30, when: opt.when, shade: opt.shade ?? .5, list: [] });
+    this.scale = lite ? 0 : 1;
+    if (!this.scale) return;
+    const made = Object.entries(KINDS).map(([id, [make, far, max]]) => [id, join(make()), far, max]);
+    const total = k => made.reduce((n, a) => n + k(a), 0);
+    const batch = this.batch = new THREE.BatchedMesh(total(a => a[3]), total(a => a[1].attributes.position.count), 0, this.material);
+    batch.sortObjects = false; batch.frustumCulled = false; batch.matrixAutoUpdate = false; batch.castShadow = batch.receiveShadow = true;
+    for (const [id, g, far, max] of made) {
+      const gid = batch.addGeometry(g); g.dispose();
+      const slots = Array.from({ length: max }, () => { const n = batch.addInstance(gid); batch.setVisibleAt(n, false); return n; });
+      this.meshes[id] = { slots, far, list: [] };
     }
-    const geos = made.flatMap(k => k.hi ? [k.hi, k.lo] : [k.lo]), n = a => geos.reduce((t, g) => t + a(g), 0), cap = low ? 420 : 2600;
-    const batch = this.batch = new THREE.BatchedMesh(cap, n(g => g.attributes.position.count), n(g => g.index.count), this.material);
-    batch.sortObjects = false; batch.frustumCulled = false; batch.matrixAutoUpdate = false; batch.castShadow = !low; batch.receiveShadow = true;
-    for (const k of made) {
-      const b = k.lo.boundingBox; k.w = Math.min(4.5, b.max.x - b.min.x); k.d = Math.min(4.5, b.max.z - b.min.z); k.cx = (b.max.x + b.min.x) / 2; k.cz = (b.max.z + b.min.z) / 2; k.ground = b.min.y < .12 && b.max.y > .12;
-      k.glo = batch.addGeometry(k.lo); k.lo.dispose(); k.lo = null;
-      if (k.hi) { k.ghi = batch.addGeometry(k.hi); k.hi.dispose(); k.hi = null; } else k.ghi = k.glo;
-      this.kinds[k.id] = k;
-    }
-    this.free = [];
-    const first = made[0].glo;
-    for (let i = 0; i < cap; i++) { const n2 = batch.addInstance(first); batch.setVisibleAt(n2, false); batch.setColorAt(n2, C.setRGB(1, 1, 1)); this.free.push(n2); }
-    this.under = shades();
-    group.add(batch, this.under);
-    onSeason(({ snowy }) => { this.snowy = snowy; this.dirty = true; });
+    group.add(batch);
   }
   add(items) { if (items?.length) { this.lists.add(items); this.dirty = true; } }
   remove(items) {
-    if (this.lists.delete(items)) { this.dirty = true; for (const it of items) if (it.slot !== undefined) this.drop(it); }
+    if (this.lists.delete(items)) this.dirty = true;
     for (const q of items?.posts || []) { const n = q.home.indexOf(q); if (n >= 0) q.home.splice(n, 1); }
   }
-  drop(it) { this.batch.setVisibleAt(it.slot, false); this.free.push(it.slot); it.slot = undefined; this.held.delete(it); }
-  // worked out again when the player has moved on, nearest first so that a full kind drops its farthest.
-  // Only what changed is written: a thing keeps its place in the batch for as long as it is shown.
+  // refilled when the player has moved on, nearest first so that a full kind drops its farthest
   update(x, z) {
-    if (!this.dirty && Math.hypot(x - this.lx, z - this.lz) < 6) return;
+    if (!this.scale || (!this.dirty && Math.hypot(x - this.lx, z - this.lz) < 14)) return;
     this.lx = x; this.lz = z; this.dirty = false;
-    const stamp = ++this.stamp, want = [], near = [];
-    for (const k of Object.values(this.kinds)) k.list.length = 0;
-    for (const L of this.lists) for (const it of L) {
-      const k = this.kinds[it.id]; if (!k || k.when && (k.when === 'snow') !== this.snowy) continue;
-      const d = Math.hypot(it.x - x, it.z - z); if (d < k.far) { it.d = d; k.list.push(it); }
+    for (const k of Object.values(this.meshes)) k.list.length = 0;
+    for (const L of this.lists) for (const it of L) { const k = this.meshes[it.id]; if (!k) continue; const d = Math.hypot(it.x - x, it.z - z); if (d < k.far) { it.d = d; k.list.push(it); } }
+    for (const k of Object.values(this.meshes)) {
+      const max = k.slots.length; if (k.list.length > max) k.list.sort((a, b) => a.d - b.d);
+      for (let i = 0; i < max; i++) {
+        const it = k.list[i], n = k.slots[i];
+        this.batch.setVisibleAt(n, !!it);
+        if (it) this.batch.setMatrixAt(n, M.compose(V.set(it.x, 0, it.z), Q.setFromAxisAngle(Y, it.ry), S.set(it.sx || 1, 1, 1)));
+      }
     }
-    for (const k of Object.values(this.kinds)) {
-      if (k.list.length > k.max) { k.list.sort((a, b) => a.d - b.d); k.list.length = k.max; }
-      for (const it of k.list) { it.want = stamp; want.push(it); if (it.d < SHADE_AT && k.ground && k.shade && !it.y) near.push(it); }
-    }
-    for (const it of this.held) if (it.want !== stamp) this.drop(it);
-    want.sort((a, b) => a.d - b.d);
-    for (const it of want) {
-      const k = this.kinds[it.id], gid = it.d < k.near ? k.ghi : k.glo;
-      if (it.slot === undefined) {
-        if (!this.free.length) continue;
-        it.slot = this.free.pop(); this.held.add(it); it.gid = gid;
-        this.batch.setGeometryIdAt(it.slot, gid);
-        this.batch.setMatrixAt(it.slot, M.compose(V.set(it.x, it.y || 0, it.z), Q.setFromEuler(E.set(it.rx || 0, it.ry, it.rz || 0, 'YXZ')), S.set((it.s || 1) * (it.sx || 1), it.s || 1, it.s || 1)));
-        // no two quite the same shade
-        const t = .86 + hash(it.x, it.z, 5) * .24; this.batch.setColorAt(it.slot, C.setRGB(t, t * (.985 + hash(it.z, it.x, 6) * .03), t));
-        this.batch.setVisibleAt(it.slot, true);
-      } else if (it.gid !== gid) this.batch.setGeometryIdAt(it.slot, it.gid = gid);
-    }
-    near.sort((a, b) => a.d - b.d);
-    const U = this.under; let n = 0;
-    for (const it of near) {
-      if (n >= SHADES) break;
-      const k = this.kinds[it.id], s = it.s || 1, sn = Math.sin(it.ry), cs = Math.cos(it.ry), cx = k.cx * s, cz = k.cz * s;
-      M.compose(V.set(it.x + cs * cx + sn * cz, .014, it.z - sn * cx + cs * cz), Q.setFromAxisAngle(Y, it.ry), S.set((k.w * 1.35 + .12) * s, k.shade * (1 - Math.max(0, it.d - 24) / 14), (k.d * 1.35 + .12) * s));
-      U.setMatrixAt(n++, M);
-    }
-    U.count = n; U.instanceMatrix.needsUpdate = true;
   }
 }
 
@@ -395,6 +427,6 @@ export function dressSpot({ e, i, sd, q, nx, nz, wall, r0, r1, s }, put) {
   else if (k === 1) set(g < .5 ? 'aBoard' : 'aBoard2', .32, 0, turn);
   else if (k === 3) { on('shovel', .04, faceRoad, 0); if (g < .7) set('planter2', .36, 1.6); }
   else if (k === 4) set('bench', .6);
-  else if (g < .6 && o > 3.6) { set('cafeShut', -1); set(g < .3 ? 'patio' : 'patio2', -1); }
+  else if (g < .6 && o > 3.6) set('cafeShut', -1);
   else set('aBoard2', .32, 0, turn);
 }

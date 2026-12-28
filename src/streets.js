@@ -302,48 +302,26 @@ export class Pieces {
     }
   }
 }
-// puffs and sparks. k: 0 snow and vapour, 1 spark, 2 dry dust, 3 engine smoke, 4 water spray, 5 white smoke from burning tyres,
-// 6 the torn sheet of water off a moving rear tyre, 7 the same in snow dust (their fraction is their age)
+// puffs and sparks. k: 0 snow and vapour, 1 spark, 2 dry dust, 3 engine smoke, 4 water spray, 5 white smoke from burning tyres
 export class Fx {
-  constructor(G) { this.G = G; const N = this.N = LEAN ? 480 : 1700; this.i = 0; this.p = new Float32Array(N * 3); this.a = new Float32Array(N * 4); this.d = Array.from({ length: N }, () => ({ t: 1, l: 1, v: [0, 0, 0], g: 0, s: 1, k: 0, al: 1 })); const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('a', new THREE.BufferAttribute(this.a, 4)); this.u = { uPx: { value: 500 }, uL: { value: 1 }, uNight: { value: 0 }, uH: { value: [new THREE.Vector4(), new THREE.Vector4()] } }; const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, vertexShader: `attribute vec4 a;uniform float uPx,uNight;uniform vec4 uH[2];varying vec4 vA;varying vec2 vG,vLit;
-void main(){vA=a;vLit=vec2(0.);
-// a sheet is red near the tail lamps it left, and white inside the beam of a headlight (yours, or the car behind)
-if(a.z>5.5){float g=1.-fract(a.z);vLit.x=g*uNight;for(int i=0;i<2;i++){vec2 r=position.xz-uH[i].xy;float al=dot(r,uH[i].zw),ac=abs(r.x*uH[i].w-r.y*uH[i].z);vLit.y+=step(.5,al)*smoothstep(28.,6.,al)*smoothstep(1.6+al*.22,.4,ac);}vLit.y=min(1.,vLit.y)*uNight;}
-vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=min(420.,uPx*a.x/-v.z);vG=vec2(position.y,gl_PointSize*-v.z*1.8/(uPx*projectionMatrix[1][1]));}`, fragmentShader: `varying vec4 vA;varying vec2 vG,vLit;uniform float uL;
+  constructor(G) { this.G = G; const N = this.N = LEAN ? 480 : 1700; this.i = 0; this.p = new Float32Array(N * 3); this.a = new Float32Array(N * 4); this.d = Array.from({ length: N }, () => ({ t: 1, l: 1, v: [0, 0, 0], g: 0, s: 1, k: 0, al: 1 })); const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('a', new THREE.BufferAttribute(this.a, 4)); this.u = { uPx: { value: 500 }, uL: { value: 1 } }; const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, vertexShader: 'attribute vec4 a;uniform float uPx;varying vec4 vA;varying vec2 vG;void main(){vA=a;vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=min(420.,uPx*a.x/-v.z);vG=vec2(position.y,gl_PointSize*-v.z*1.8/(uPx*projectionMatrix[1][1]));}', fragmentShader: `varying vec4 vA;varying vec2 vG;uniform float uL;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 void main(){vec2 q=gl_PointCoord-.5;float d=length(q)*2.,s;vec3 c;
 if(vA.z>.5&&vA.z<1.5){s=smoothstep(1.,.1,d);c=vec3(3.,1.5,.4);}
-else if(vA.z>5.5){ // low, wide mist with a torn edge: two soft octaves, no fine grain (it showed as squares)
-float w=n(q*vec2(4.,11.)+vA.w*13.)*.65+n(q*vec2(9.,21.)+vA.w*29.)*.35;s=smoothstep(1.,.15,length(q*vec2(2.,4.6))+(w-.5)*.9)*(.3+.7*smoothstep(.2,.8,w))*smoothstep(.5,.36,abs(q.x));
-s*=smoothstep(0.,vG.y*.2+.04,vG.x-q.y*vG.y);c=(vA.z<6.95?vec3(.74,.80,.88):vec3(.90,.93,.99))*uL+vec3(1.2,.08,.03)*vLit.x+vec3(.62,.55,.43)*vLit.y;}
 else{float r=vA.w*6.283,cs=cos(r),sn=sin(r);vec2 p=mat2(cs,sn,-sn,cs)*q*4.+vA.w*37.;float w=n(p)*.62+n(p*2.3+7.)*.38;s=smoothstep(1.,0.,d+(w-.5)*.9)*smoothstep(1.,.75,d)*(.35+w);
-s*=smoothstep(0.,vG.y*.4+.04,vG.x-q.y*vG.y);c=(vA.z<.5?vec3(.74,.78,.84):vA.z<2.5?vec3(.42,.35,.26):vA.z<3.5?vec3(.5,.5,.52):vA.z<4.5?vec3(.66,.71,.77):vec3(.80,.80,.82))*(vA.z>4.5?max(uL,.42):uL)*(.8+.35*w);}
+s*=smoothstep(0.,vG.y*.4+.04,vG.x-q.y*vG.y);c=(vA.z<.5?vec3(.74,.78,.84):vA.z<2.5?vec3(.42,.35,.26):vA.z<3.5?vec3(.5,.5,.52):vA.z<4.5?vec3(.56,.61,.67):vec3(.80,.80,.82))*(vA.z>4.5?max(uL,.42):uL)*(.8+.35*w);}
 if(vA.y*s<.006)discard;gl_FragColor=vec4(c,vA.y*s);
 #include <colorspace_fragment>
 }` })); m.frustumCulled = false; m.renderOrder = 19; G.scene.add(m); }
   emit(x, y, z, vx, vy, vz, s, l, al, k = 0, g = 0) { const d = this.d[this.i = (this.i + 1) % this.N], o = this.i * 3; this.p[o] = x; this.p[o + 1] = y; this.p[o + 2] = z; d.v[0] = vx; d.v[1] = vy; d.v[2] = vz; d.t = 0; d.l = l; d.s = s; d.al = al; d.k = k; d.g = g; this.a[this.i * 4 + 3] = Math.random(); this.dirty = true; }
-  // the two headlights that can light a sheet: your own, and those of the nearest car coming up behind you
-  lamps() {
-    const G = this.G, me = G.player.car, [mine, back] = this.u.uH.value; mine.set(0, 0, 0, 0); back.set(0, 0, 0, 0); this.u.uNight.value = G.inside ? 0 : G.U.night.value;
-    if (!me || this.u.uNight.value < .1) return; const lamp = (v, c) => { const s = Math.sin(c.yaw), k = Math.cos(c.yaw), l = c.spec.length / 2; v.set(c.x + s * l, c.z + k * l, s, k); };
-    lamp(mine, me); const s = Math.sin(me.yaw), k = Math.cos(me.yaw); let best = 30, near;
-    for (const c of G.multi.driven(G.traffic.cars)) { if (c === me || Math.hypot(c.vx || 0, c.vz || 0) < 2) continue; const dx = c.x - me.x, dz = c.z - me.z, f = -(dx * s + dz * k); if (f > 2 && f < best && Math.abs(dx * k - dz * s) < 6) { best = f; near = c; } }
-    if (near) lamp(back, near);
-  }
-  // above 30 km/h or so the rear tyres tear a low sheet off a wet road, or dust off a snowy one, that trails behind and beside
-  // the car for under a second; now and then one hits standing water and throws it to the side
+  // tyres on a wet road: a low fog behind every wheel, and a sheet of water to the side now and then when one hits standing water
   spray(dt) {
-    const G = this.G, S = G.sky; if (G.inside) return; this.lamps();
-    const snow = SZ.sno.value > .4, wet = SZ.sno.value > .3 ? 0 : Math.min(1, S.w.rain * 1.5 + Math.max(0, S.damp - .55)), much = snow ? .8 : wet; if (much < .12) return;
-    const rr = (a, b) => a + Math.random() * (b - a), me = G.player.car, all = G.multi.driven(G.traffic.cars.includes(me) || !me ? G.traffic.cars : [...G.traffic.cars, me]);
+    const G = this.G, S = G.sky, wet = SZ.sno.value > .3 || G.inside ? 0 : Math.min(1, S.w.rain * 1.5 + Math.max(0, S.damp - .55)); if (wet < .12) return; const rr = (a, b) => a + Math.random() * (b - a), me = G.player.car, all = G.traffic.cars.includes(me) || !me ? G.traffic.cars : [...G.traffic.cars, me];
     for (const c of all) {
-      const f = Math.hypot(c.vx || 0, c.vz || 0); if (f < 8) continue; const d = Math.hypot(c.x - G.focus.x, c.z - G.focus.z); if (d > 60) continue;
-      const sx = Math.sin(c.yaw), cz = Math.cos(c.yaw), L = (c.spec.length || 4.5) * .36, w = c.r * .78, k = Math.min(1, f / 24);
-      // it is left 5 to 10 m/s behind the car, so it reaches 4 to 8 m before it is gone
-      const go = Math.min(1, (f - 8) / 6), keep = Math.max(.15, 1 - (6 + f * .14) / f), n = dt * (14 + 44 * k) * go * much * (d < 28 ? 1 : .5) * (LEAN ? c === me ? .7 : .35 : 1);
-      for (let i = Math.floor(n + Math.random()); i > 0; i--) { const s = Math.random() < .5 ? 1 : -1, b = -L - rr(0, .5), side = w + rr(0, .35), out = rr(.3, 3.2); this.emit(c.x + sx * b + cz * side * s, rr(.2, .34), c.z + cz * b - sx * side * s, c.vx * keep + cz * s * out, rr(.5, 1.9) * (.5 + .5 * k), c.vz * keep - sx * s * out, rr(.6, .95) + .3 * k, rr(.55, .75) + .2 * k, (snow ? .75 : .62) * Math.min(1, much + .2), snow ? 7 : 6, 3.4); }
-      if (snow) continue;
+      const f = Math.hypot(c.vx || 0, c.vz || 0); if (f < 5 || c.mode === 'parked') continue; const d = Math.hypot(c.x - G.focus.x, c.z - G.focus.z); if (d > 60) continue;
+      const sx = Math.sin(c.yaw), cz = Math.cos(c.yaw), L = (c.spec.length || 4.5) * .36, w = c.r * .78, k = Math.min(1, f / 24), n = dt * (10 + 44 * k) * wet * (d < 28 ? 1 : .5) * (LEAN ? .35 : 1);
+      for (let i = Math.floor(n + Math.random()); i > 0; i--) { const s = Math.random() < .5 ? 1 : -1, b = Math.random() < .72 ? -L - .15 : L - .2; this.emit(c.x + sx * b + cz * w * s, .12, c.z + cz * b - sx * w * s, c.vx * .5 + cz * s * rr(.2, 1.3) + rr(-.5, .5), rr(.5, 1.5) + k * 1.5, c.vz * .5 - sx * s * rr(.2, 1.3) + rr(-.5, .5), rr(.3, .55) + k * .75, rr(.45, .8) + k * .3, (.10 + .13 * k) * Math.min(1, wet + .2), 4, 1.6); }
       if ((c.pudT = (c.pudT ?? rr(.5, 2)) - dt * k) < 0) { c.pudT = rr(.7, 2.6) / (.4 + wet); const s = Math.random() < .5 ? 1 : -1; if (d < 45) for (let i = LEAN ? 6 : 20; i > 0; i--) { const u = Math.random(); this.emit(c.x + sx * (L + rr(-.5, .5)) + cz * w * s, .1, c.z + cz * (L + rr(-.5, .5)) - sx * w * s, c.vx * .55 + cz * s * (1.5 + u * 5) * (.4 + k), (1.2 + (1 - u) * 3.6) * (.45 + k * .8), c.vz * .55 - sx * s * (1.5 + u * 5) * (.4 + k), rr(.22, .6), rr(.45, .75), .30, 4, 8.5); } if (c === me) G.wetHit = Math.max(G.wetHit || 0, k * .55); }
       // a car that passes close throws it on our glass
       if (me && c !== me && d < 13 && f > 8) { const ax = c.x - me.x, az = c.z - me.z, ah = ax * Math.sin(me.yaw) + az * Math.cos(me.yaw); if (ah > -2 && Math.random() < dt * 1.6 * wet) G.wetHit = 1; }
@@ -352,5 +330,5 @@ if(vA.y*s<.006)discard;gl_FragColor=vec4(c,vA.y*s);
   // what lies on the ground right now
   get dirt() { return SZ.sno.value > .3 ? 0 : this.G.sky.w.rain > .15 ? 4 : 2; }
   burst(x, y, z, v) { const n = Math.min(26, 4 + v * 1.6), r = () => Math.random() - .5; for (let i = 0; i < n; i++) this.emit(x + r() * 2, y + r(), z + r() * 2, r() * 5, Math.random() * 3.4, r() * 5, .35 + Math.random() * .6, .8, .22, this.dirt, 3); if (v > 5) for (let i = 0; i < 14; i++) this.emit(x + r(), y, z + r(), r() * 9, Math.random() * 5, r() * 9, .07, .5, 1, 1, 9); }
-  update(dt) { this.spray(dt); if (!this.dirty && !this.live) return; this.u.uPx.value = this.G.r.inner * .9; this.u.uL.value = .25 + this.G.sky.day * .75; let alive = 0; for (let i = 0; i < this.N; i++) { const d = this.d[i], o = i * 3; if (d.t >= d.l) { this.a[i * 4 + 1] = 0; continue; } alive++; d.t += dt; const f = d.t / d.l; if (d.k !== 1 && d.k < 6) { const q = 1 - Math.min(.5, dt * 1.7); d.v[0] *= q; d.v[2] *= q; } d.v[1] -= d.g * dt; this.p[o] += d.v[0] * dt; this.p[o + 1] = Math.max(.02, this.p[o + 1] + d.v[1] * dt); this.p[o + 2] += d.v[2] * dt; this.a[i * 4] = d.k === 1 ? d.s : d.s * (1 + f * 2.2); this.a[i * 4 + 1] = d.al * (1 - f) * Math.min(1, f * 8 + .2); this.a[i * 4 + 2] = d.k < 6 ? d.k : d.k + f * .9; } this.live = alive; this.dirty = false; this.g.attributes.position.needsUpdate = this.g.attributes.a.needsUpdate = true; }
+  update(dt) { this.spray(dt); if (!this.dirty && !this.live) return; this.u.uPx.value = this.G.r.inner * .9; this.u.uL.value = .25 + this.G.sky.day * .75; let alive = 0; for (let i = 0; i < this.N; i++) { const d = this.d[i], o = i * 3; if (d.t >= d.l) { this.a[i * 4 + 1] = 0; continue; } alive++; d.t += dt; const f = d.t / d.l; if (d.k !== 1) { const q = 1 - Math.min(.5, dt * 1.7); d.v[0] *= q; d.v[2] *= q; } d.v[1] -= d.g * dt; this.p[o] += d.v[0] * dt; this.p[o + 1] = Math.max(.02, this.p[o + 1] + d.v[1] * dt); this.p[o + 2] += d.v[2] * dt; this.a[i * 4] = d.k === 1 ? d.s : d.s * (1 + f * 2.2); this.a[i * 4 + 1] = d.al * (1 - f) * Math.min(1, f * 8 + .2); this.a[i * 4 + 2] = d.k; } this.live = alive; this.dirty = false; this.g.attributes.position.needsUpdate = this.g.attributes.a.needsUpdate = true; }
 }

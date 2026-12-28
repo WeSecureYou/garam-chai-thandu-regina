@@ -1,6 +1,5 @@
 // Real car shapes (public/models/cars, credits in public/models/CREDITS.md). They load when first needed and lie over the
 // built-in shape of vehicles.js, which stays as the fallback. Three levels: full, mid, and a sealed skin for far away (carskin.js).
-import { rimBands, spunWheel, rollWheel } from './spunwheel.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -217,7 +216,7 @@ export async function warmCars() {
   const g = new THREE.PlaneGeometry(.01, .01), n = g.attributes.position.count; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
   const one = m => new THREE.Mesh(g, m), many = (m, tint) => { const q = new THREE.InstancedMesh(g, m, 1); if (tint) q.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3).fill(1), 3); q.receiveShadow = true; return q; };
   white ||= paint(0xffffff).clone(); if (!white.userData.ok) { lined(white); paintLook(white); white.userData.ok = 1; }
-  const out = [one(paint(0xffffff)), spunWheel(.01, .01, 1), one(tyreContact), one(paint(0xf2f4f6, true)), one(glass), one(trim), one(chrome), many(white, 1), many(glass), many(trim), many(chrome)];
+  const out = [one(paint(0xffffff)), one(tyreContact), one(paint(0xf2f4f6, true)), one(glass), one(trim), one(chrome), many(white, 1), many(glass), many(trim), many(chrome)];
   const skin = await skinCoat('sedan').catch(() => null); if (skin) out.push(one(skin), many(skin, 1));
   for (const m of out) m.receiveShadow = true; return out;
 }
@@ -269,12 +268,12 @@ function settle(g, face, front, z0, free) {
 // The real body of one vehicle. show(level): 0 full, 1 mid, 2+ far. Returns null when this vehicle has none.
 export function realCar(id, { col, seed, host, onReady, deform }) {
   const R = REAL[id]; if (!R) return null; const name = R.f[seed % R.f.length], root = new THREE.Group(), police = !!R.police; root.name = 'real'; host.add(root);
-  const S = { root, name, level: -1, on: false, wheels: [], mats: null, made: [], paintMat: null, glassMat: null, headCol: null, onDress: null, onDamage: null }; let cur = null, held = null, steer = 0, turn = 0, rearTurn = 0, frontSpeed = 0, rearSpeed = 0, dmg = 0, made = [], shown = null, gone = false, want = 0, lamps = null;
+  const S = { root, name, level: -1, on: false, wheels: [], mats: null, made: [], paintMat: null, glassMat: null, headCol: null, onDress: null, onDamage: null }; let cur = null, held = null, steer = 0, turn = 0, dmg = 0, made = [], shown = null, gone = false, want = 0, lamps = null;
   const mats = { head: new THREE.MeshStandardMaterial({ color: '#536370', emissive: '#fff3da', emissiveIntensity: 0, roughness: .095, metalness: .44, envMapIntensity: 1.75 }), tail: new THREE.MeshStandardMaterial({ color: '#5f0705', emissive: '#e00d06', emissiveIntensity: 0, roughness: .22, metalness: .1, envMapIntensity: 1.2 }) }; S.mats = mats; let lampGeos = [];
   const carCol = police ? 0xf2f4f6 : R.def && seed !== 7 ? R.def : col;
   const mat = p => p.m || (p.k === 'paint' ? (S.paintMat || paint(carCol, police)) : p.k === 'glass' ? (S.glassMat || glass) : p.k === 'chrome' || p.k === 'tips' ? chrome : mats[p.k] || trim);
   const add = (p, to, body) => { const m = new THREE.Mesh(p.g, mat(p)); m.userData.real = 1; m.userData.k = p.k; m.matrixAutoUpdate = false; m.castShadow = p.k !== 'glass' && p.k !== 'head' && p.k !== 'tail' && p.k !== 'chrome' && p.k !== 'tips'; m.receiveShadow = true; if (p.k === 'glass') m.renderOrder = 2; to.add(m); if (body) made.push({ m, base: p.g }); return m; };
-  const clear = () => { for (const w of S.wheels) w.disc.material.dispose(); for (const q of made) if (q.m.geometry !== q.base) q.m.geometry.dispose(); made = []; S.made = made; for (const g of lampGeos) g.dispose(); lampGeos = []; root.clear(); S.wheels = []; if (held) { drop(held); held = null; } };
+  const clear = () => { for (const q of made) if (q.m.geometry !== q.base) q.m.geometry.dispose(); made = []; S.made = made; for (const g of lampGeos) g.dispose(); lampGeos = []; root.clear(); S.wheels = []; if (held) { drop(held); held = null; } };
   const lights = t => { // lamp internals and soft glare, fitted into each lamp's own face; plus the police bar
     const s = t.spots, L = {}, DP = [], GP = [];
     if (name === 'f1') { // open-wheel racer: only the rear FIA rain/brake light, zero front headlamps
@@ -331,18 +330,7 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
       const m = new THREE.Mesh(t.patches, tyreContact);
       m.renderOrder = 3; root.add(m);
     }
-    for (const h of t.wheels) {
-      const g = new THREE.Group(), s = new THREE.Group(), disc = spunWheel(h.r, h.w, Math.sign(h.c.x) || 1, h.bands ||= rimBands(h));
-      g.position.copy(h.c); g.add(s, disc); root.add(g);
-      for (const p of h.parts) {
-        const fixed = /rotor|caliper/i.test(p.m?.name || '');
-        const m = add(p, fixed ? g : s);
-        if (fixed) (disc.userData.brakes ||= []).push(m);
-      }
-      if (h.front) g.rotation.y = steer;
-      const w = { g, s, h, disc }; S.wheels.push(w);
-      rollWheel(w, ((h.front ? turn : rearTurn) / h.r) % (2 * Math.PI), h.front ? frontSpeed : rearSpeed);
-    }
+    for (const h of t.wheels) { const g = new THREE.Group(), s = new THREE.Group(); g.position.copy(h.c); g.add(s); for (const p of h.parts) add(p, s); if (h.front) g.rotation.y = steer; s.rotation.x = turn / h.r % 6.2832; root.add(g); S.wheels.push({ g, s, h }); }
     if (lamps) for (const m of Object.values(lamps)) m.dispose(); lamps = lights(t); S.lamps = lamps; if (S.headCol) S.setHeadCol(S.headCol); S.box = t.box; S.on = true; S.made = made; S.update(); if (dmg) S.damage(dmg); S.onDress?.(S); onReady();
   };
   S.baseCol = carCol; S.police = police; S.deform = deform;
@@ -358,11 +346,7 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
     const e = take(name, lv === 1); if (!e.t) await e.p; if (gone || S.level !== lv) return; if (!e.t) { S.level = -1; return; } dress(e.t, e);
   };
   S.steer = r => { steer = r; for (const w of S.wheels) if (w.h.front) w.g.rotation.y = r; };
-  S.spin = (front, rear, dt) => {
-    turn += front; rearTurn += rear;
-    frontSpeed = front / dt; rearSpeed = rear / dt;
-    for (const w of S.wheels) rollWheel(w, ((w.h.front ? turn : rearTurn) / w.h.r) % (2 * Math.PI), w.h.front ? frontSpeed : rearSpeed);
-  };
+  S.spin = d => { turn += d; for (const w of S.wheels) w.s.rotation.x = (w.s.rotation.x + d / w.h.r) % 6.2832; };
   let state = {}; S.set = s => { state = s; S.update(); };
   const _rp = new THREE.Vector3(), _rf = new THREE.Vector3(), _rq = new THREE.Quaternion(); let lastP = null, lastT = 0, revSm = 0;
   S.update = () => { const t = performance.now() / 1000, bl = t * 2.6 % 2 < 1.2, i = state.indicator || 0, indL = bl && (i === -1 || i === 2), indR = bl && (i === 1 || i === 2); mats.head.emissiveIntensity = state.head ? .5 : 0; mats.tail.emissiveIntensity = state.brake ? 1.7 : state.head ? .5 : .03;

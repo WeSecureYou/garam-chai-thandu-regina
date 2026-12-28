@@ -11,9 +11,7 @@ const vec4s = n => Array.from({ length: n }, () => new THREE.Vector4());
 // uLP: x, y, z, strength · uLC: colour, and the way a signal faces (in turns; 9 shines all round) · uCarW: lamp height and half the space between a car's lamps
 export const lampUniforms = () => ({ lampP: { value: vec4s(LAMPS) }, lampC: { value: vec4s(LAMPS) }, lampN: { value: 0 }, carW: { value: Array.from({ length: 8 }, () => new THREE.Vector2(.7, .6)) }, rain: { value: 0 } });
 
-// whole districts have the newer white lamps, the rest the old sodium orange
-export const coolLamp = (x, z) => ((Math.floor(x / 190) * 7 + Math.floor(z / 190) * 13) % 10 + 10) % 10 < 3;
-const COOL = [.72, .84, 1], STREET = [1, .64, .29], SIG = { 0: [1, .06, .03], 1: [1, .55, .06], 2: [.10, 1, .42] }, M = new THREE.Matrix4(), V = new THREE.Vector3(), F = new THREE.Vector3();
+const STREET = [1, .64, .29], SIG = { 0: [1, .06, .03], 1: [1, .55, .06], 2: [.10, 1, .42] }, M = new THREE.Matrix4(), V = new THREE.Vector3(), F = new THREE.Vector3();
 const ss = THREE.MathUtils.smoothstep;
 
 export class NightLights {
@@ -29,7 +27,7 @@ export class NightLights {
       vertexShader: `attribute vec4 a, c; uniform float uRain, uFog; varying vec2 vP; varying vec3 vC; varying float vH;
         void main(){ vec4 v = viewMatrix * vec4(a.xyz, 1.); float z = -v.z, R = a.w * (1. + c.w * (.6 + 1.5 * uRain));
           // a far lamp keeps a small glow of its own, and the glow sits just in front of its lamp
-          R = max(R, z * .0045 * step(.05, c.w)); v.xyz *= 1. - min(.075 + a.w * .12, z * .08) / max(z, .1);
+          R = max(R, z * .0045 * step(.05, c.w)); v.xyz *= 1. - min(.35 + a.w * .5, z * .3) / max(z, .1);
           vP = position.xy; vH = c.w; vC = c.rgb * smoothstep(.5, 2.4, z) * mix(1., mix(.22, 1., smoothstep(5., 19., z)), step(.9, c.w)) * exp(-z * uFog * .7); v.xy += position.xy * R; gl_Position = projectionMatrix * v; }`,
       fragmentShader: `uniform float uRain, uUp; varying vec2 vP; varying vec3 vC; varying float vH;
         void main(){ float d = length(vP); if(d > 1.) discard; float e = 1. - d, core = exp(-d * d * 26.), haze = e * e * e * (.10 + .15 * uRain) * step(.05, vH);
@@ -46,8 +44,8 @@ export class NightLights {
   pick(C) {
     const G = this.G, P = G.props, L = []; G.cam.getWorldDirection(F);
     const score = (x, z, far) => { const dx = x - C.x, dz = z - C.z, d = Math.hypot(dx, dz), f = dx * F.x + dz * F.z; return d > far ? 1e9 : f < -14 ? d * 5 + 60 : d * (f < d * .5 ? 1.7 : 1); };
-    for (const [x, z] of P.streetLights) { const s = score(x, z, 185); if (s < 1e9) L.push({ s, x, y: 6.2, z, c: coolLamp(x, z) ? COOL : STREET, k: 1, yaw: 9 }); }
-    if (G.neon) for (const q of G.neon.lamps) { const s = score(q.x, q.z, 90); if (s < 1e9) L.push({ s: s * 1.1 + 6, x: q.x, y: q.y, z: q.z, c: q.c, k: .8, yaw: 9, neon: 1 }); }
+    for (const [x, z] of P.streetLights) { const s = score(x, z, 185); if (s < 1e9) L.push({ s, x, y: 6.2, z, c: STREET, k: 1, yaw: 9 }); }
+    if (G.neon) for (const q of G.neon.lamps) { const s = score(q.x, q.z, 90); if (s < 1e9) L.push({ s: s * 1.1 + 6, x: q.x, y: q.y, z: q.z, c: q.c, k: .5, yaw: 9, neon: 1 }); }
     const sg = P.sig;
     for (const q of P.sigs) { const on = q.on ?? 0; for (let h = 0; h < q.n; h++) { sg.lamp.getMatrixAt((q.first + h) * 3 + on, M); const e = M.elements, s = score(e[12], e[14], 150); if (s > 1e8) continue; const nx = e[8], nz = e[10], fc = (C.x - e[12]) * nx + (C.z - e[14]) * nz; if (fc <= 0) continue; L.push({ s: s * 1.15 + (h ? 30 : 0), x: e[12], y: e[13], z: e[14], c: SIG[on], k: .34, yaw: Math.atan2(nx, nz), sig: 1 }); } }
     L.sort((a, b) => a.s - b.s); this.near = L.slice(0, 64);
@@ -63,7 +61,7 @@ export class NightLights {
     for (const q of N) {
       if (i < LAMPS) { const k = (q.sig || q.neon ? q.k : 1) * n * (1 - ss(q.s, cut * .72, cut)); U.lampP.value[i].set(q.x, q.y, q.z, k); U.lampC.value[i].set(q.c[0], q.c[1], q.c[2], q.yaw); i++; }
       if (q.neon) continue;
-      if (q.sig) this.put(q.x, q.y, q.z, .34, ...q.c, 1.15 * n, .5); else this.put(q.x, q.y - .05, q.z, .95, ...q.c, 1.3 * n, 1);
+      if (q.sig) this.put(q.x, q.y, q.z, .34, ...q.c, 1.15 * n, .5); else this.put(q.x, q.y - .05, q.z, .95, 1, .64, .28, 1.3 * n, 1);
     }
     U.lampN.value = i;
     { // the lamp nearest to the player throws the close shadows; it fades out where the next one takes over

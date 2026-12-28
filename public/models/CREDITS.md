@@ -117,6 +117,3 @@ From Wikimedia Commons, cropped to phone shape.
 - `public/walls/chiron.webp` (cropped): "Bugatti Chiron (1) - Vienna Autoshow 2018" by Dispvas2018, CC0, https://commons.wikimedia.org/wiki/File:Bugatti_Chiron_(1)_-_Vienna_Autoshow_2018.jpg
 - `public/walls/iron.webp` (cropped): "19.02.2023 - Enquanto Isso da Sala de Justiça (Domingo de Carnaval) (52698989114)" by Prefeitura de Olinda, CC BY 2.0, https://commons.wikimedia.org/wiki/File:19.02.2023_-_Enquanto_Isso_da_Sala_de_Justi%C3%A7a_(Domingo_de_Carnaval)_(52698989114).jpg
 - `public/walls/spider.webp` (cropped): "19.02.2023 - Enquanto Isso da Sala de Justiça (Domingo de Carnaval) (52698987139)" by Prefeitura de Olinda, CC BY 2.0, https://commons.wikimedia.org/wiki/File:19.02.2023_-_Enquanto_Isso_da_Sala_de_Justi%C3%A7a_(Domingo_de_Carnaval)_(52698987139).jpg
-
-## Tools used in development (nothing of them ships)
-- NVIDIA Warp (https://github.com/NVIDIA/warp), Apache-2.0: chooses the car suspension numbers in `src/motiondata.js` offline (`studio/motion/sweep.py`).

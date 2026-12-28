@@ -9,7 +9,6 @@ import { randomPedLook } from './characters.js';
 import { LEAN } from './lean.js';
 import { brandFor, drawSign, word, MENUS, THEMES } from './brands.js';
 import { Kit, sharedMats } from './storefront.js';
-import { buildVaultRoom } from './vaultroom.js';
 export const OX = 9000, OZ = 9000;
 const tex = (w, h, f, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; };
 const FLOOR = {
@@ -48,12 +47,11 @@ export class Inside {
   lit() { const P = this.G.pl, L = this.lights, n = Math.min(P.length, L.length), k = Math.min(2.2, Math.sqrt(L.length / Math.max(1, n))); P.forEach((l, i) => { const q = i < n && L[Math.floor(i * L.length / n)]; if (!q) { l.intensity = 0; return; } l.position.set(OX + q[0], q[1], OZ + q[2]); l.color.set(q[3]); l.intensity = q[4] * .62 * k; l.distance = q[5] * 1.25; }); }
   hard(x, z, w, d) { const a = OX + x - w / 2, b = OX + x + w / 2, c = OZ + z - d / 2, e = OZ + z + d / 2, W = this.G.walls; for (const q of [[a, c, a, e], [a, e, b, e], [b, e, b, c], [b, c, a, c]]) this.seg.push(W.add(...q, 1.1)); }
   spot(x, z, r, k, label, act, busy) { this.st.push({ x: OX + x, z: OZ + z, r, k, label, act, busy }); }
-  glass(w, h, x, y, z) { const m = new THREE.MeshStandardMaterial({ color: '#bfe0e8', roughness: .04, metalness: .2, transparent: true, opacity: .16, depthWrite: false }), q = new THREE.Mesh(new THREE.BoxGeometry(w, h, .012), m); q.position.set(x, y, z); this.g.add(q); this.junk.push(q.geometry, m); }
   lamp(x, y, z, c = '#ffe3bd', i = 16, d = 11) { this.lights.push([x, y, z, c, i, d]); }
   person(x, z, yaw, o = {}) { const G = this.G, c = G.takeChar(o.who || null, o.seed || 1 + Math.floor(Math.random() * 900)); c.group.position.set(OX + x, o.y || 0, OZ + z); c.group.rotation.set(0, yaw, 0); G.scene.add(c.group); const n = { c, x: OX + x, z: OZ + z, yaw, st: o.st || 'idle', talk: 0, name: o.name }; this.npc.push(n); return n; }
-  room(w, d, { wall = '#efe9df', accent, floor = 'oak', h = 3.1, wins = [], trim = '#ffffff', gap } = {}) {
+  room(w, d, { wall = '#efe9df', accent, floor = 'oak', h = 3.1, wins = [], trim = '#ffffff' } = {}) {
     this.w = w; this.d = d; this.h = h; const f = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: floorTex(floor, w, d), roughness: floor === 'tile' ? .28 : .62 })); f.receiveShadow = true; this.g.add(f); this.junk.push(f.geometry, f.material, f.material.map); const W = this.mat(wall, .92), T = this.mat(trim, .6);
-    for (const [x, z, l, ry, k] of [[0, -d / 2, w, 0, 'n'], [0, d / 2, w, Math.PI, 's'], [-w / 2, 0, d, Math.PI / 2, 'w'], [w / 2, 0, d, -Math.PI / 2, 'e']]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(l, h), new THREE.MeshStandardMaterial({ color: accent && k === 'n' ? accent : wall, roughness: .92 })); q.position.set(x, h / 2, z); q.rotation.y = ry; q.receiveShadow = true; this.g.add(q); this.junk.push(q.geometry, q.material); if (k === 'e' && gap) for (const [a, b] of [[-d / 2, gap[0] - gap[1] / 2], [gap[0] + gap[1] / 2, d / 2]]) this.box(.03, .11, b - a, T, x - .015, 0, (a + b) / 2, 0, 0); else this.box(k === 'n' || k === 's' ? l : .03, .11, k === 'n' || k === 's' ? .03 : l, T, x + Math.sin(ry) * .015, 0, z + Math.cos(ry) * .015, 0, 0); this.box(k === 'n' || k === 's' ? l : .05, .07, k === 'n' || k === 's' ? .05 : l, T, x + Math.sin(ry) * .02, h - .07, z + Math.cos(ry) * .02, 0, 0); }
+    for (const [x, z, l, ry, k] of [[0, -d / 2, w, 0, 'n'], [0, d / 2, w, Math.PI, 's'], [-w / 2, 0, d, Math.PI / 2, 'w'], [w / 2, 0, d, -Math.PI / 2, 'e']]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(l, h), new THREE.MeshStandardMaterial({ color: accent && k === 'n' ? accent : wall, roughness: .92 })); q.position.set(x, h / 2, z); q.rotation.y = ry; q.receiveShadow = true; this.g.add(q); this.junk.push(q.geometry, q.material); this.box(k === 'n' || k === 's' ? l : .03, .11, k === 'n' || k === 's' ? .03 : l, T, x + Math.sin(ry) * .015, 0, z + Math.cos(ry) * .015, 0, 0); this.box(k === 'n' || k === 's' ? l : .05, .07, k === 'n' || k === 's' ? .05 : l, T, x + Math.sin(ry) * .02, h - .07, z + Math.cos(ry) * .02, 0, 0); }
     const c = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#f7f5f0', roughness: 1 })); c.position.y = h; this.g.add(c); this.junk.push(c.geometry, c.material);
     for (const [side, at, ww = 2, wh = 1.5] of wins) { const n = side === 'n', x = n ? at : side === 'w' ? -w / 2 + .02 : w / 2 - .02, z = n ? -d / 2 + .02 : at, ry = n ? 0 : side === 'w' ? Math.PI / 2 : -Math.PI / 2, m = this.pic(ww, wh, winTex(this.night), x, 1.75, z, ry, this.night ? .55 : .95); m.material.color.set('#111'); const F = this.mat('#fbfaf7', .5), al = (lx, y, lw, lh) => this.put(new THREE.BoxGeometry(lw, lh, .07), F, x + Math.cos(ry) * lx + Math.sin(ry) * .02, y, z - Math.sin(ry) * lx + Math.cos(ry) * .02, ry); al(0, 1.75 + wh / 2, ww + .16, .08); al(0, 1.75 - wh / 2, ww + .3, .09); al(-ww / 2, 1.75, .08, wh); al(ww / 2, 1.75, .08, wh); al(0, 1.75, .05, wh); if (!this.night) { this.lamp(x + Math.sin(ry) * 1.2, 1.9, z + Math.cos(ry) * 1.2, '#dcebff', 9, 8); } }
     const e = .12, a = OX - w / 2, b = OX + w / 2, q = OZ - d / 2, r = OZ + d / 2; for (const s of [[a, q, a, r], [a, r, b, r], [b, r, b, q], [b, q, a, q]]) this.seg.push(this.G.walls.add(...s, 9));
@@ -87,33 +85,39 @@ export class Inside {
     const cx = w * .22, cz = d / 2 - 2.6; const n = big ? 4 : 2; for (let i = 0; i < n; i++) this.shelf(-w / 2 + 1.9 + i * (w - 3.4) / n, -d * .1, d * .46, Math.PI / 2, o.seed + i * 3, C[2]); this.shelf(0, -d / 2 + .5, w - 1.4, 0, o.seed + 9, C[2]); this.counter(cx, cz, 2.6, C[1]); this.till(cx - .3, cz); this.box(.5, .22, .22, this.mat('#f0b429', .6), cx + .85, 1, cz); this.pic(w * .55, .62, label([[o.fake ? 'કીર્તિ શેઠનું મિની માર્ટ' : o.name, 74]], C[1], '#fff', 1024, 128), 0, 3, -d / 2 + .04); const p = this.keeper = this.person(cx, cz - .85, 0, { who: o.fake ? 'kirtiseth' : null, seed: o.seed % 900 + 1 }); this.till_ = [cx, cz]; this.spot(cx, cz + .9, 1.35, 'E', { gu: 'કાઉન્ટર', en: 'Talk at the counter' }, () => this.G.lifeui.counter(o, p)); for (let i = 0; i < (big ? 3 : 1); i++) this.person(-w * .3 + i * 3.4, d * .14 + (i % 2) * .7, i * 2.1 + 2, { seed: o.seed % 700 + 20 + i * 11 }); if (o.fake) this.spot(cx - 1.75, cz - .6, 1, 'E', { gu: 'ગલ્લો લૂંટો (ગુનો!)', en: 'Rob the till (crime)' }, () => this.G.crimes.rob(this)); this.stockSpots = Array.from({ length: n }, (_, i) => [OX - w / 2 + 1.9 + i * (w - 3.4) / n + .9, OZ - d * .1]); this.back = [OX + w / 2 - 1.3, OZ - d / 2 + 1.8]; this.box(.9, .7, .8, this.mat('#c08a52', .9), w / 2 - .8, 0, -d / 2 + 1.5); this.box(.7, .5, .6, this.mat('#b07c46', .9), w / 2 - .8, .7, -d / 2 + 1.5); this.hard(w / 2 - .8, -d / 2 + 1.5, .9, .8);
   }
   bankRoom(o, vault) {
-    const B = this.bk = vault ? null : (this.G.shops && o.bank), c = B?.c || '#b8892f'; const w = 13, d = 10; this.room(w, d, { wall: '#eef0f1', accent: vault ? '#1d2430' : c, floor: 'tile', h: 3.8, wins: [['w', 1.4, 2.8, 2], ['e', 1.4, 2.8, 2]], gap: vault && [-1.8, 2] }); this.panels(3, 2, 20); this.counter(0, -d / 2 + 2.4, 8, vault ? '#2b3240' : c, '#f6f6f4'); for (const x of [-2.6, 0, 2.6]) { this.till(x, -d / 2 + 2.4); this.glass(1.5, .9, x, 1.75, -d / 2 + 2.62); for (const u of [-.73, .73]) this.cyl(.018, 1.2, this.mat('#c9a24a', .3, .9), x + u, 1, -d / 2 + 2.62); this.box(1.5, .025, .03, this.mat('#c9a24a', .3, .9), x, 2.19, -d / 2 + 2.62, 0, 0); this.person(x, -d / 2 + 1.5, 0, { seed: (o.seed || 5) % 500 + 9 + x * 10 | 0 }); }
+    const B = this.bk = vault ? null : (this.G.shops && o.bank), c = B?.c || '#b8892f'; const w = 13, d = 10; this.room(w, d, { wall: '#eef0f1', accent: vault ? '#1d2430' : c, floor: 'tile', h: 3.8, wins: [['w', 1.4, 2.8, 2], ['e', 1.4, 2.8, 2]] }); this.panels(3, 2, 20); this.counter(0, -d / 2 + 2.4, 8, vault ? '#2b3240' : c, '#f6f6f4'); for (const x of [-2.6, 0, 2.6]) { this.till(x, -d / 2 + 2.4); this.put(new THREE.BoxGeometry(1.5, .9, .02), this.mat('#cfe6ee', .05, .3), x, 1.75, -d / 2 + 2.62); this.person(x, -d / 2 + 1.5, 0, { seed: (o.seed || 5) % 500 + 9 + x * 10 | 0 }); }
     this.pic(5.4, .95, label([[vault ? 'ખજાનો વૉલ્ટ કંપની' : o.name, 92]], vault ? '#10151d' : c, vault ? '#f2c14e' : '#fff', 1024, 180), 0, 2.95, -d / 2 + .04, 0, .25); for (let i = 0; i < 4; i++) { const x = -2.4 + i * 1.6; this.cyl(.14, .02, this.mat('#c9a24a', .3, .9), x, 0, .5); this.cyl(.025, .95, this.mat('#c9a24a', .3, .9), x, 0, .5); if (i < 3) this.box(1.55, .05, .03, this.mat('#8d123f', .9), x + .8, .84, .5, 0, .01); } this.plant(-w / 2 + .6, -d / 2 + .7, 1.5); this.plant(w / 2 - .6, -d / 2 + .7, 1.5);
   }
   bank(o) { o = { ...o, bank: BANKS.find(b => b.sign === o.name) }; this.bankRoom(o); const { w, d } = this, A = this.G.lifeui; this.spot(0, -d / 2 + 3.3, 2, 'E', { gu: 'ટેલર પાસે જાવ', en: 'Speak to a teller' }, () => A.teller(o)); this.box(.8, 1.7, .5, this.mat(o.bank?.c || '#39434d', .4), w / 2 - .5, 0, -.8, 0, .04); this.screen(.44, .34, label([['ATM', 120]], '#0c2038', '#9fe0ff', 256, 200), w / 2 - .77, 1.25, -.8, -Math.PI / 2); this.hard(w / 2 - .5, -.8, .6, .8); this.spot(w / 2 - 1.3, -.8, 1, 'E', { gu: 'એટીએમ', en: 'Use the ATM' }, () => this.G.phone.open('bank')); }
   vault(o) {
     this.bankRoom(o, true); const { w, d } = this; const x = w / 2 - .12, z = -1.8;
-    buildVaultRoom(this);
-    // Replace the lobby boundary with the jambs and chamber perimeter.
-    const east = this.seg.find(q=>q[0]===OX+w/2 && q[2]===q[0] && Math.abs(q[1]-q[3])===d);
-    if (east) {
-      this.G.walls.remove(east); this.seg.splice(this.seg.indexOf(east),1);
-      for (const [a,b,c,e] of [[6.5,-5,6.5,-2.5],[6.5,-1.1,6.5,5],[6.5,-4.4,11.7,-4.4],[11.7,-4.4,11.7,.8],[11.7,.8,6.5,.8]])
-        this.seg.push(this.G.walls.add(OX+a,OZ+b,OX+c,OZ+e,9));
-      this.hard(9.65,z,1.3,1.15);
+    // The frame and safe deposit boxes stay in the room batch. Only the
+    // slab and handwheel need separate transforms, both built on entry.
+    const steel = this.mat('#7e868e', .3, .9);
+    this.put(new THREE.TorusGeometry(1.16, .11, 12, 40), steel, x - .16, 1.35, z, Math.PI / 2);
+    this.put(new THREE.CylinderGeometry(1.1, 1.1, .04, 40), this.mat('#10151d'), x + .04, 1.35, z, 0, 0, Math.PI / 2);
+    for (let row = -2; row <= 2; row++) for (let col = -2; col <= 2; col++) {
+      if (row*row + col*col > 5) continue;
+      this.box(.04, .32, .35, this.mat('#48525f', .45, .55), x, 1.19 + .35*row, z + .38*col);
+      this.box(.05, .045, .11, steel, x - .04, 1.33 + .35*row, z + .38*col);
     }
-    // Keep the approach outside the slab's sweep until the wheel has unlocked.
-    const start = this.seg.length;
-    this.hard(x - 1.36, z, 2.72, 2.72);
-    const sweep = this.seg.slice(start);
-    this.clearSweep = () => {
-      for (const segment of sweep) this.G.walls.remove(segment);
-      this.seg.splice(start, sweep.length);
-      this.hard(x - 1.31, z - .88, 2.42, .54);
-      this.clearSweep = null;
+    const part = (parent, geo, color) => {
+      const m = new THREE.MeshStandardMaterial({color, roughness:.28, metalness:.85});
+      const mesh = new THREE.Mesh(geo, m);
+      mesh.castShadow = mesh.receiveShadow = true;
+      parent.add(mesh);
+      this.junk.push(geo, m);
+      return mesh;
     };
-    this.spot(w / 2 - 2.9, z, 1.4, 'E', { gu: 'તિજોરી', en: 'The vault door' }, () => this.G.crimes.vault(this)); this.spot(0, -d / 2 + 3.3, 2, 'E', { gu: 'પૂછપરછ', en: 'Ask at the desk' }, () => this.G.hud.note({ gu: 'અહીં ફક્ત સોનું, ઘરેણાં અને ખાખરાની ગુપ્ત રેસિપી રખાય છે.', en: 'We only store gold, jewellery and secret khakhra recipes.' }));
-
+    const slab = new THREE.CylinderGeometry(1.07, 1.07, .21, 48).rotateZ(Math.PI/2).translate(0, 0, 1.09);
+    this.door = part(this.g, slab, '#aab1b8');
+    this.door.position.set(x - .19, 1.35, z - 1.09);
+    const wheel = [new THREE.TorusGeometry(.42, .035, 10, 40).rotateY(Math.PI/2),
+      new THREE.CylinderGeometry(.1, .1, .18, 16).rotateZ(Math.PI/2).translate(.055,0,0)];
+    for (let i = 0; i < 4; i++) wheel.push(new THREE.CylinderGeometry(.023,.023,.84,8).rotateX(i*Math.PI/4));
+    this.wheel = part(this.door, mergeGeometries(wheel), '#e2c062');
+    this.wheel.position.set(-.24, 0, 1.09);
+    this.spot(w / 2 - 1.2, z, 1.4, 'E', { gu: 'તિજોરી', en: 'The vault door' }, () => this.G.crimes.vault(this)); this.spot(0, -d / 2 + 3.3, 2, 'E', { gu: 'પૂછપરછ', en: 'Ask at the desk' }, () => this.G.hud.note({ gu: 'અહીં ફક્ત સોનું, ઘરેણાં અને ખાખરાની ગુપ્ત રેસિપી રખાય છે.', en: 'We only store gold, jewellery and secret khakhra recipes.' }));
   }
   office(o) {
     const w = 11, d = 8.6; this.room(w, d, { wall: '#eceff2', accent: '#27506b', floor: 'carpet', h: 3.2, wins: [['n', -2.6, 2.6, 1.6], ['n', 2.6, 2.6, 1.6], ['w', .5, 2, 1.5]] }); this.panels(3, 2, 17); for (const [i, x] of [-3.4, 3.4].entries()) for (const z of [-1.6, 1]) { this.table(x, z, 1.7, .8, '#e3dccf'); this.screen(.62, .38, label([['રિપોર્ટ', 60]], '#16324a', '#bfe3ff', 256, 160), x, 1.08, z - .1, 0); this.chair(x, z + .7, Math.PI, '#39424c'); if (z < 0) this.person(x, z + .68, Math.PI, { seed: o.seed % 500 + 31 + i * 8, st: 'sit', y: .5 }); } this.table(0, -d / 2 + 2, 2, .9, '#6d4a31'); this.screen(.7, .42, label([[o.name, 50]], '#27506b', '#fff', 256, 160), .55, 1.1, -d / 2 + 1.95, Math.PI); const p = this.keeper = this.person(0, -d / 2 + 1.15, 0, { seed: o.seed % 900 + 3 }); this.chair(0, -d / 2 + 2.95, Math.PI, '#d99a2b'); this.pic(3.4, .6, label([[o.name, 78]], '#27506b', '#fff', 1024, 180), 0, 2.5, -d / 2 + .04); this.spot(0, -d / 2 + 3.2, 1.6, 'E', { gu: 'મેનેજરને મળો', en: 'See the manager' }, () => this.G.lifeui.counter(o, p)); this.plant(w / 2 - .5, d / 2 - .5); this.plant(-w / 2 + .5, d / 2 - .5);
@@ -344,7 +348,6 @@ export class Inside {
   }
   // ----- running
   update(dt) {
-    if (this.clearSweep && this.door.rotation.y <= -1.369) this.clearSweep();
     const G = this.G, P = G.player, fY = this.floorY || 0; this.t += dt; let b = null, bd = 9; for (const s of this.st) { if (s.gone || (s.lv !== undefined && Math.abs(s.lv - fY) > 1.5)) continue; const d = Math.hypot(s.x - P.x, s.z - P.z); if (d < s.r && d < bd) { bd = d; b = s; } } if (b && !this.job && !G.talk && !G.crimes.busy) { G.hud.hint(b.k, b.label); G.act = b.act; } for (const n of this.npc) { const ny = n.lv || 0, d = Math.hypot(n.x - P.x, n.z - P.z); if (n.route) { if (!n.go && (n.wait -= dt) < 0) { n.ri = (n.ri + 1) % n.route.length; n.go = n.route[n.ri]; n.wait = 1 + Math.random() * 4; n.stuck = 0; } else if (n.go && (n.stuck += dt) > 14) n.go = null; } if (n.go) { const dx = n.go[0] - n.x, dz = n.go[1] - n.z, l = Math.hypot(dx, dz); if (l < .25) n.go = null; else { const v = Math.min(n.spd || 3.1, l * 3 + .6); n.x += dx / l * v * dt; n.z += dz / l * v * dt; G.walls.push(n, .28); n.yaw = Math.atan2(dx, dz); n.c.group.position.set(n.x, ny, n.z); n.c.group.rotation.y += angd(n.c.group.rotation.y, n.yaw) * Math.min(1, dt * 9); n.c.update(dt, { speed: v, state: v > 2.4 ? 'run' : 'walk', talking: n.talk > 0 }); n.talk = Math.max(0, n.talk - dt); if (n.cart) this.park(n); continue; } } if (n.st !== 'sit' && Math.abs(ny - fY) < 1.5) { const y = d < 3 ? Math.atan2(P.x - n.x, P.z - n.z) : n.yaw; n.c.group.rotation.y += angd(n.c.group.rotation.y, y) * Math.min(1, dt * 4); if (d < .55 && d > .01) { P.x += (P.x - n.x) / d * (.55 - d); P.z += (P.z - n.z) / d * (.55 - d); } } n.talk = Math.max(0, n.talk - dt); n.c.update(dt, { speed: 0, state: n.up ? 'wave' : G.talk?.person?.n === n && G.talk.who === 'npc' ? 'talk' : n.st === 'sit' ? 'sit' : n.talk ? 'talk' : 'idle', talking: n.talk > 0, look: d < 4 && Math.abs(ny - fY) < 1.5 ? G.headPos : undefined }); } if (this.blink) { this.bT = (this.bT || 0) - dt; if (this.bT < 0) { this.bT = .16; const m = pick(this.blink); m.emissiveIntensity = 1 + Math.random(); } }
     if (this.job) this.job(dt); this.anim?.(dt); if (this.ready) this.ready.t -= dt; if (this.kind === 'jail') return; if (G.police.stars) { this.heat += dt; if (this.kind === 'home') { G.police.hide += dt * 1.2; if (G.police.hide > 4 + G.police.stars * .8) { G.police.hide = 0; G.police.stars--; G.police.heat = G.police.stars; G.hud.stars(G.police.stars); } } else if (this.heat > 34) { G.busted(); this.heat = -99; } else if (this.heat > 20 && !this.warned) { this.warned = 1; G.hud.note({ gu: 'પોલીસ દરવાજે આવી ગઈ. ભાગ!', en: 'Police are at the door. Run!' }, 'bad'); } }
   }

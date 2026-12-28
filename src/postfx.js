@@ -93,9 +93,6 @@ export class CinematicPass extends Pass {
             if(wv.y < -.004){
               float nr = 1. - smoothstep(8., 60., p.z);
               vec2 rp = vec2(vn(wp.xz * 3.1 + uTime * .9) - .5, vn(wp.zx * 3.4 - uTime * .8 + 7.) - .5) * (.012 + .05 * uRain * nr);
-              // away from open puddles the stones ripple the water skin, so a lamp's image breaks into pieces that move with the view
-              float thin = (1. - smoothstep(.78, .98, wetMask)) * nr;
-              rp += (vec2(vn(wp.xz * 11.), vn(wp.zx * 12.3 + 3.)) - .5) * .030 * thin;
               vec3 N = normalize(vec3(rp.x, 1., rp.y)), wr = reflect(wv, N); wr.y = max(wr.y, .004);
               vec3 R = (vec4(wr, 0.) * uCamWorld).xyz; R.z = -R.z;
               float L = 170.; if(R.z < 0.) L = min(L, (p.z - .3) / -R.z);
@@ -121,7 +118,6 @@ export class CinematicPass extends Pass {
                 float fr = mix(.24, .15, uNight) + mix(.76, .85, uNight) * pow(1. - clamp(-wv.y, 0., 1.), mix(3., 4.2, uNight)); fr *= mix(1.5, 1., uNight);
                 rc -= vec3(dot(uSky, vec3(.3, .59, .11))) * uSkyK; // the ground already mirrors open sky, so only the difference counts: a tree or a wall darkens it
                 ssr = rc * edge * fr * (1. - smoothstep(120., 190., p.z)) * uSSR;
-                ssr *= mix(1., .30 + 1.45 * vn(wp.xz * 2.6 + 11.), thin);
               }
             }
           }
@@ -279,7 +275,7 @@ export class CinematicPass extends Pass {
     }
     const cu = this.compMat.uniforms, haze = !this.inside && GLOW.uGG.value[3] > .02 && this.air > .0002; cu.uAirOn.value = haze ? 1 : 0;
     if (haze) {
-      const au = this.airMat.uniforms; au.tD.value = d; au.n.value = c.near; au.f.value = c.far; au.pj.value.copy(fu.pj.value); au.uCamWorld.value.copy(c.matrixWorld); au.uAir.value = this.air * .58;
+      const au = this.airMat.uniforms; au.tD.value = d; au.n.value = c.near; au.f.value = c.far; au.pj.value.copy(fu.pj.value); au.uCamWorld.value.copy(c.matrixWorld); au.uAir.value = this.air;
       this.q.material = this.airMat; r.setRenderTarget(this.airRT); this.q.render(r); cu.tAir.value = this.airRT.texture; cu.tD.value = d; cu.n.value = c.near; cu.f.value = c.far; cu.pa.value.set(1 / this.airRT.width, 1 / this.airRT.height);
     }
     cu.tC.value = inp.texture;

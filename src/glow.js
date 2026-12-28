@@ -4,8 +4,6 @@
 // glows from the same grid. The cost does not grow with the number of lamps.
 import * as THREE from 'three';
 import { LEAN } from './lean.js';
-import { coolLamp } from './lights.js';
-import { TILE } from './world.js';
 
 const NX = LEAN ? 56 : 80, NY = 6, STEP = LEAN ? 3.6 : 3, SIZE = NX * STEP, HALF = THREE.DataUtils.toHalfFloat;
 const Y = Array.from({ length: NY }, (_, k) => 2 * (2 ** (k * .8) - 1)); // 0, 1.5, 4.1, 8.6, 16.4, 30 m
@@ -31,7 +29,7 @@ C.lights_fragment_maps = `
 #if defined( RE_IndirectDiffuse )
   if(uGG.w>.001){
     vec3 gwP=(vec4(-vViewPosition,0.)*viewMatrix).xyz+cameraPosition, gwD, gwC=glowAt(gwP,gwD), gwN=(vec4(geometryNormal,0.)*viewMatrix).xyz;
-    irradiance*=1.-.47*uGG.w; // the flat sky light gives way to the city's own light
+    irradiance*=1.-.36*uGG.w; // the flat sky light gives way to the city's own light
     irradiance+=gwC*max(.42+.95*dot(gwN,gwD),.06);
     #if defined( RE_IndirectSpecular ) && ! defined( NO_GLOW_SPEC )
       vec3 gwR=(vec4(reflect(-geometryViewDir,geometryNormal),0.)*viewMatrix).xyz; float gwS=1.-material.roughness, gwL=length(gwD);
@@ -42,17 +40,15 @@ C.lights_fragment_maps = `
 ` + C.lights_fragment_maps;
 for (const k of ['lambert', 'phong', 'toon', 'standard', 'physical']) if (THREE.ShaderLib[k]) Object.assign(THREE.ShaderLib[k].uniforms, GLOW);
 
-const LAMP = [1, .56, .22], WHITE = [.66, .80, 1], PORCH = [1, .60, .28], SHOP = [[1, .70, .40], [1, .81, .58], [.86, .94, 1]];
+const LAMP = [1, .59, .25], SHOP = [[1, .70, .40], [1, .81, .58], [.86, .94, 1]];
 export class Glow {
   constructor(G) { this.G = G; this.acc = new Float32Array(NX * NX * NY * 7); this.cx = this.cz = 1e9; this.job = null; this.extra = []; this.shops = G.M.signs.map(s => { const a = s[2] / 1000; return [s[0] / 10, s[1] / 10, a, s[3] / 10]; }); }
   // every light in reach: x, y, z, colour, strength, reach, the way it faces (nx, nz) or 0,0 for all round, and 1 if it only shines down
   gather(x, z) {
     const G = this.G, R = SIZE / 2 + 14, L = [], near = (a, b) => Math.abs(a - x) < R && Math.abs(b - z) < R;
-    for (const [a, b] of G.props.streetLights) if (near(a, b)) L.push([a, 6, b, coolLamp(a, b) ? WHITE : LAMP, 150, 19, 0, 0, 1]);
-    // a porch light over about half the front doors of the houses on the loaded blocks
-    const city = G.city; if (city?.tiles) for (let i = Math.floor((x - R) / TILE); i <= Math.floor((x + R) / TILE); i++) for (let j = Math.floor((z - R) / TILE); j <= Math.floor((z + R) / TILE); j++) { const k = i + ',' + j; if (!city.tiles.has(k)) continue; for (const h of city.T.get(k)?.b || []) { if (h.k !== 0 || !near(h.x, h.z)) continue; const t = Math.abs(Math.sin(h.x * 12.9898 + h.z * 78.233)) * 43758.5453 % 1; if (t > .55) continue; const p = h.p, n = p.length / 2, f = (h.f || 0) % n, q = (f + 1) % n, dx = p[q * 2] - p[f * 2], dz = p[q * 2 + 1] - p[f * 2 + 1], l = Math.hypot(dx, dz) || 1, nx = dz / l, nz = -dx / l; L.push([p[f * 2] + dx * .5 + nx * 1.3, 2.4, p[f * 2 + 1] + dz * .5 + nz * 1.3, PORCH, t < .12 ? 34 : 22, 9, 0, 0, 0]); } } // all round: it must light its own door and wall
+    for (const [a, b] of G.props.streetLights) if (near(a, b)) L.push([a, 6, b, LAMP, 125, 21, 0, 0, 1]);
     for (const q of G.neon.lamps) if (q.k && near(q.x, q.z)) L.push([q.gx ?? q.x, q.sy ?? q.y, q.gz ?? q.z, q.c, q.k, q.k > 40 ? 24 : 15, 0, 0, 0]);
-    for (const s of this.shops) if (near(s[0], s[1])) { const nx = Math.sin(s[2]), nz = Math.cos(s[2]), c = SHOP[Math.abs(Math.round(s[0] * 7 + s[1])) % 3]; L.push([s[0] + nx * .8, 1.9, s[1] + nz * .8, c, 40, 11.5, nx, nz, 0]); }
+    for (const s of this.shops) if (near(s[0], s[1])) { const nx = Math.sin(s[2]), nz = Math.cos(s[2]), c = SHOP[Math.abs(Math.round(s[0] * 7 + s[1])) % 3]; L.push([s[0] + nx * .8, 1.9, s[1] + nz * .8, c, 26, 11.5, nx, nz, 0]); }
     for (const q of G.neon.boards.lights) if (near(q[0], q[2])) L.push(q);
     for (const q of G.kit?.lights || this.extra) if (near(q[0], q[2])) L.push(q);
     return L;

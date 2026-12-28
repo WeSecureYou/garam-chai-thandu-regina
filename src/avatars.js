@@ -100,9 +100,7 @@ function loadAvatar(id) {
           for (const m of mats) {
             if (!m) continue;
             m.onBeforeCompile = matte; m.customProgramCacheKey = () => 'matte2';
-            if (/hair/i.test(m.name || '')) {
-              m.depthWrite = true;
-              m.shadowSide = THREE.DoubleSide;
+            if (m.name?.includes('hair')) {
               m.alphaTest = 0.34;
               m.transparent = false;
               m.side = THREE.DoubleSide;

@@ -213,12 +213,12 @@ export class Neon {
     this.signs = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, vertexShader: 'attribute vec2 kd; attribute vec3 rc; varying vec2 u,q; varying vec3 c; varying float z; void main(){ u=uv; q=kd; c=rc; vec4 v=viewMatrix*vec4(position,1.); z=-v.z; gl_Position=projectionMatrix*v; }',
       fragmentShader: `uniform sampler2D m; uniform float t,k,fd; uniform vec3 fc; varying vec2 u,q; varying vec3 c; varying float z;
         void main(){ vec4 o; float on=mix(.34,1.,k);
-          if(q.x<-.5){ o=vec4(c*2.0*k,1.); if(k<.03)discard; }
+          if(q.x<-.5){ o=vec4(c*2.6*k,1.); if(k<.03)discard; }
           else if(q.x>.5){ float n=q.x-1.+t/7.+q.y, a=floor(n), f=fract(n), i=mod(a,6.); // six ads, one wiped over the other
             if(f>.94&&u.x<(f-.94)/.06)i=mod(i+1.,6.); vec2 p=vec2((mod(i,3.)+u.x*.992+.004)/3.,1.-(1228.+410.*(floor(i/3.)+1.-u.y*.985-.007))/2048.); o=vec4(texture2D(m,p).rgb,1.);
             float vig=1.-0.28*dot((u-.5)*vec2(1.4,1.2),(u-.5)*vec2(1.4,1.2)); o.rgb*=mix(.58,1.55,k)*vig;
             vec2 g=fract(u*vec2(240.,144.))-.5; float far=smoothstep(26.,9.,z); o.rgb*=mix(1.,1.5*smoothstep(.62,.2,length(g)),far); vec2 e=min(u,1.-u); if(min(e.x*1.66,e.y)<.012)o.rgb=vec3(.015); }
-          else { o=texture2D(m,u); float bad=step(.86,fract(q.y*37.)), fl=1.-bad*step(.55,sin(t*31.)*sin(t*7.3+q.y*50.))*.8; o.rgb*=on*mix(.8,1.7,k)*fl/max(o.a,.3); if(o.a<.02)discard; float gy=dot(o.rgb,vec3(.3,.59,.11)); o.rgb=mix(vec3(gy)*.7+o.rgb*.3,o.rgb,k); o.a*=mix(smoothstep(.45,.95,o.a),1.,k); } // by day only the unlit tubes show
+          else { o=texture2D(m,u); float bad=step(.86,fract(q.y*37.)), fl=1.-bad*step(.55,sin(t*31.)*sin(t*7.3+q.y*50.))*.8; o.rgb*=on*mix(.8,2.5,k)*fl/max(o.a,.3); if(o.a<.02)discard; float gy=dot(o.rgb,vec3(.3,.59,.11)); o.rgb=mix(vec3(gy)*.7+o.rgb*.3,o.rgb,k); o.a*=mix(smoothstep(.45,.95,o.a),1.,k); } // by day only the unlit tubes show
           float h=exp(-z*z*fd*fd); gl_FragColor=abs(q.x)>.5?vec4(mix(fc,o.rgb,h),1.):vec4(o.rgb,o.a*h);
           #include <colorspace_fragment>
         }` }));
