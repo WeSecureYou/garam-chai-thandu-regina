@@ -259,7 +259,7 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
     // a hit at x, z (seen from the car) pushing towards nx, nz with speed v on a stretch w metres to each side of it;
     // small bumps leave no mark. Returns how many metres of car are gone there.
     dent(x, z, nx, nz, v, w = .4) {
-      if (v < 4.2) return 0; this.mark = null; const L = spec.length / 2, W = spec.width / 2, end = Math.abs(nz) > Math.abs(nx);
+      if (v < 4.2) return 0; this.mark = null; const L = spec.length / 2, W = spec.width / 2, end = Math.abs(nz) > (Math.abs(z) > L - .5 ? .4 : Math.abs(nx)); // a corner of the nose is still the nose
       if (spec.twoWheeler) { const near = dents.find(q => Math.hypot(q.x - x, q.z - z) < .4), k = Math.min(.06, v * .003); if (near) near.k = Math.min(.09, add(near.k, k)); else if (dents.length < 4) dents.push({ x: Math.max(-W, Math.min(W, x)), y: spec.height * .4, z: Math.max(-L, Math.min(L, z)), nx, nz, r: .34, k }); if (real) real.stale = 1; return 0; }
       const face = end ? z > 0 ? 0 : 1 : x > 0 ? 2 : 3, thin = w < W * .45, k = crush(v, end, thin), at = end ? Math.max(-W, Math.min(W, x)) : Math.max(-L, Math.min(L, z)), S = this.squash ||= [0, 0, 0, 0, 0, 0];
       let q = dents.find(q => q.face === face && Math.abs((end ? q.x : q.z) - at) < Math.max(.45, w)); const was = q ? q.k : 0;
