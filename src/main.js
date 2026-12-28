@@ -401,17 +401,19 @@ class Game {
     if (ms > 250 || document.hidden || this.paused && !this.demo) { this.pf = null; return; }
     const pr = this.r.info.programs; if (pr.length !== this.prN && pr.length < 420) { this.prN = pr.length; for (const p of pr) if (!p.kept) { p.kept = 1; p.usedTimes++; } } // a shader once built is kept, or it would be built again for the next shop sign
     const F = this.pf ||= { n: [], t: 0, skip: 400 }; if (F.skip > 0) { F.skip -= ms; return; } F.n.push(ms); F.t += ms; if (F.t < 1000) return;
-    const L = F.n.sort((a, b) => a - b), k = Math.max(1, Math.floor(L.length * .9)), ft = this.ft = L.slice(0, k).reduce((a, b) => a + b, 0) / k; F.n = []; F.t = 0; const fast = !this.cap60 && this.set.hz !== '60' && (this.hz = Math.min(this.hz || 99, L[Math.floor(L.length * .1)])) < 9.5, goal = fast ? 9.4 : 17.6;
+    const L = F.n.sort((a, b) => a - b), k = Math.max(1, Math.floor(L.length * .9)), ft = this.ft = L.slice(0, k).reduce((a, b) => a + b, 0) / k, late = L.filter(v => v > 24).length / L.length; F.n = []; F.t = 0; const fast = !this.cap60 && this.set.hz !== '60' && (this.hz = Math.min(this.hz || 99, L[Math.floor(L.length * .1)])) < 9.5, goal = fast ? 9.4 : 17.6;
     const at = sharp(innerWidth, innerHeight, this.q.px), lo = Math.min(1, (this.set.q === 'low' ? LEAN ? .95 : .7 : this.eased > 2 ? .8 : 1) / at), D = this.drop; let s = this.scale || 1;
     const down = () => { this.drop = null; this.held = 0; if (!this.set.auto) return this.ease(); if (this.set.q !== 'low') { this.set.q = this.set.q === 'high' ? 'med' : 'low'; this.setQuality(this.set.q); } else if (!this.lite) { this.lite = 1; Object.assign(this.q, { view: 340, traffic: 9, peds: 6, parked: 3, range: 34, flakes: 900 }); this.city.view = 340; this.city.lx = null; this.sky.setShadowSize(34); } };
     if (ft > (this.held || 18.4)) {
-      if (D && s <= D.s * .85 && ft > D.ft * .93 && ++D.n > 1) { if (this.cpu > 13) return down(); this.held = ft * 1.25; this.drop = null; s = 1; }
+      if (D && s <= D.s * .85 && ft > D.ft * .93 && (this.cpu > 13 || ft > 30) && ++D.n > 1) { if (this.cpu > 13) return down(); this.held = ft * 1.25; this.drop = null; s = 1; }
       else if (s > lo + .01) { this.drop ||= { ft, s, n: 0 }; if (this.upT && this.time - this.upT < 5) this.upW = Math.min(240, (this.upW || 12) * 2); s = Math.max(lo, s * Math.min(.94, Math.max(.7, Math.sqrt(17 / ft)))); }
       else if (ft > 24) return down();
       else if (ft > 19.5 && (this.slowS = (this.slowS || 0) + 1) > 2) { this.slowS = 0; this.ease(); }
     } else if (fast && LEAN && ft > 11.5 && s <= Math.max(lo, .72) + .01 && (this.lag = (this.lag || 0) + 1) > 5) { this.cap60 = 1; s = 1; this.held = 0; } // a phone that cannot keep 120 gets a steady 60 instead
     else if (fast && ft > 10.6 && s > Math.max(lo, .72)) { s = Math.max(lo, .72, s * .93); this.upT = this.time; }
-    else if (ft < goal && s < 1 && this.time - (this.upT || 0) > (this.upW || 9)) { s = Math.min(1, s + .16); this.upT = this.time; this.drop = null; }
+    // the typical frame is fine but every twentieth misses its turn, which is seen as a stutter: a little less sharp, before the average shows it
+    else if (!fast && late > .05 && s > lo + .01) { const again = this.time - (this.lateT ?? -99) < 4; this.lateT = this.time; if (again) { this.lateT = -99; /* one hiccup is no reason, two bad seconds close together are */ if (this.upT && this.time - this.upT < 15) this.upW = Math.min(240, (this.upW || 12) * 2); s = Math.max(lo, s * .88); } }
+    else if (ft < goal && (fast || late < .03) && s < 1 && this.time - (this.upT || 0) > (this.upW || 9)) { s = Math.min(1, s + .16); this.upT = this.time; this.drop = null; }
     // a new size means new memory for the whole picture: on the move only now and then (never upwards where the page's own picture has to change with it)
     if (s !== (this.scale || 1)) { const go = Math.hypot(this.focus?.vx || 0, this.focus?.vz || 0) > 7 && !this.demo; if (go && (s > (this.scale || 1) ? !this.comp || this.time - (this.resT ?? -99) < 15 : ft < 24 && this.time - (this.resT ?? -99) < (this.comp ? 4 : 12))) return; this.resT = this.time; this.scale = s; this.resize(); F.skip = 300; try { localStorage.gctrScale = JSON.stringify([this.set.q, Math.round(innerWidth * innerHeight / 1e5), +s.toFixed(2)]); } catch { /* private mode */ } }
   }
