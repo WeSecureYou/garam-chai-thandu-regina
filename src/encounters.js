@@ -55,5 +55,17 @@ export function encounterHint(G) {
     }
     return '';
   }
+  const show = G.nights?.show;
+  if (show && !show.raid && !G.inside && !P.ride && !G.race.on) {
+    const en = G.set.lang === 'en';
+    if (Math.hypot(P.x - show.x, P.z - show.z) >= 60) {
+      if (!show.told && show.t < 3.5) return en ? 'Burnout show at a nearby junction' : 'નજીકના ચોકમાં બર્નઆઉટ શો';
+    } else if (show.t < show.tipUntil) {
+      if (!c) return en ? 'Burnout show · Watch or bring a car' : 'બર્નઆઉટ શો · જુઓ અથવા ગાડી લાવો';
+      if (Math.hypot(c.vx, c.vz) >= 7.5) return en ? 'Burnout show · Slow down to join' : 'બર્નઆઉટ શો · ગાડી ધીમી કરો';
+      const combo = G.pad ? (en ? 'Gas + Drift' : 'ગેસ + ડ્રિફ્ટ') : `${keyName('KeyW')} + ${keyName('Space')}`;
+      return en ? `Burnout · Hold ${combo} and steer` : `બર્નઆઉટ · ${combo} દબાવી રાખી વાળો`;
+    }
+  }
   return null;
 }
