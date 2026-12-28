@@ -164,5 +164,5 @@ body:has(#phone,.inv,#ring,.sheet) #passenger{visibility:hidden}
   #ui.guiding #sub{visibility:hidden}
 }
 @media(orientation:landscape) and (max-height:560px){
-  body.touch.t-car #ui.guiding #prompt{bottom:calc(116px + var(--sb))!important}
+  body.touch.t-car #ui.guiding:has(#speed:not([hidden])) #prompt{bottom:calc(116px + var(--sb))!important}
 }
