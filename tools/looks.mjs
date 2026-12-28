@@ -1,5 +1,5 @@
 // What the open map knows about how each building looks (wall colour, roof colour and shape, floors, use), matched to the
-// buildings of public/map.json and written to src/looks.json. Data © OpenStreetMap contributors, ODbL.
+// buildings of public/map.json and written to src/looks.json, with tools/measured.json over it. Data © OpenStreetMap contributors, ODbL.
 // usage: node tools/looks.mjs <extract.json>     the extract: Overpass "out tags geom" of every building in the city that
 // has building:colour, building:levels or building:material
 import fs from 'fs';
@@ -25,6 +25,9 @@ for (const e of osm) {
   const lv = Math.min(31, Math.round(parseFloat(t['building:levels']) || 0)), code = (COL[t['building:colour']] || 0) | (ROOF[t['roof:colour']] || 0) << 4 | (SHAPE[t['roof:shape']] || 0) << 8 | lv << 11 | (MAT[t['building:material']] || 0) << 16 | (USE[t.building] || 0) << 18;
   if (code) { out.set(best[1].id, code); n++; }
 }
+// what was read from pictures goes over what the open map says (tools/measured.json); the height is kept in half metres
+let m = 0; for (const b of JSON.parse(fs.readFileSync('tools/measured.json')).buildings) { if (b.gone) continue; let v = out.get(b.i) || 0; const set = (n, at, bits) => { if (n) v = v & ~((1 << bits) - 1 << at) | n << at; };
+  set(COL[b.wall], 0, 4); set(b.floors, 11, 5); set(USE[b.use], 18, 3); set(Math.round(b.height * 2), 21, 8); out.set(b.i, v); m++; }
 const ids = [...out.keys()].sort((a, b) => a - b), flat = []; let p = 0; for (const i of ids) { flat.push(i - p, out.get(i)); p = i; }
 fs.writeFileSync('src/looks.json', JSON.stringify(flat));
-console.log(`${n} of ${osm.length} matched to a building of the game (${all.length} in all), ${lost} have none; ${(JSON.stringify(flat).length / 1024).toFixed(0)} KB`);
+console.log(`${m} measured; ${n} of ${osm.length} matched to a building of the game (${all.length} in all), ${lost} have none; ${(JSON.stringify(flat).length / 1024).toFixed(0)} KB`);

@@ -4,6 +4,7 @@ import table from './looks.json';
 const T = new Map(); for (let i = 0, id = 0; i < table.length; i += 2) T.set(id += table[i], table[i + 1]);
 export const lookAt = i => T.get(i) || 0;
 export const read = v => v ? { wall: v & 15, roof: v >> 4 & 15, shape: v >> 8 & 7, floors: v >> 11 & 31, mat: v >> 16 & 3, use: v >> 18 & 7 } : NONE;
+export const heightOf = (v, h) => (v >> 21 & 255) / 2 || h; // measured, or as the map has it
 const NONE = { wall: 0, roof: 0, shape: 0, floors: 0, mat: 0, use: 0 };
 const lin = h => { const n = parseInt(h.slice(1), 16), s = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return [s(n >> 16 & 255), s(n >> 8 & 255), s(n & 255)]; };
 const of = o => Object.fromEntries(Object.entries(o).map(([k, a]) => [k, a.map(lin)]));

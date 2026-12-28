@@ -18,11 +18,11 @@ import { frontPlan, porchKind, veranda, garageFrame } from './houses.js';
 import { addIcicleRow, addWindowRelief, addFireEscape, addDownpipe, addRoofClutter, addHouseDetails, addWallDetails, addSkylinePlant, roofDeck, dressWall, capColour, addOfficeFrame, inKit } from './facade.js';
 import { facadeKit, kitDrop, kitUpdate } from './facadekit.js';
 import { FarCity } from './farcity.js';
-import { lookAt, read, siding, brick, roofHue } from './looks.js';
+import { lookAt, heightOf, read, siding, brick, roofHue } from './looks.js';
 export const TILE = 250;
 export const hash = (x, z, k = 0) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
 const undelta = a => { const n = a.length / 2, o = new Float32Array(a.length); let x = 0, z = 0; for (let i = 0; i < n; i++) { x += a[i * 2]; z += a[i * 2 + 1]; o[i * 2] = x / 10; o[i * 2 + 1] = z / 10; } return o; };
-const mkBld = (b, i, names) => { const p = undelta(b[4]); let x = 0, z = 0, r = 0; const n = p.length / 2; for (let k = 0; k < n; k++) { x += p[k * 2] / n; z += p[k * 2 + 1] / n; } for (let k = 0; k < n; k++) r = Math.max(r, Math.hypot(p[k * 2] - x, p[k * 2 + 1] - z)); return { i, k: b[0], h: b[1] / 10, f: b[2], n: b[3], name: b[3] >= 0 ? names[b[3]] : '', p, x, z, r, look: lookAt(i) }; };
+const mkBld = (b, i, names) => { const p = undelta(b[4]); let x = 0, z = 0, r = 0; const n = p.length / 2; for (let k = 0; k < n; k++) { x += p[k * 2] / n; z += p[k * 2 + 1] / n; } for (let k = 0; k < n; k++) r = Math.max(r, Math.hypot(p[k * 2] - x, p[k * 2 + 1] - z)); return { i, k: b[0], h: heightOf(lookAt(i), b[1] / 10), f: b[2], n: b[3], name: b[3] >= 0 ? names[b[3]] : '', p, x, z, r, look: lookAt(i) }; };
 const outerId = k => { const [i, j] = k.split(',').map(Number); return 1e5 + ((i + 64) * 128 + j + 64) * 1000; }; // the same number for a house whichever way you came
 const pieces = (p, max = 520) => { const o = []; let a = 0, l = 0; for (let i = 1; i < p.length / 2; i++) { l += Math.hypot(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1]); if (l > max || i === p.length / 2 - 1) { o.push(p.slice(a * 2, i * 2 + 2)); a = i; l = 0; } } return o; };
 export const boxOf = o => o.bb ||= (() => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; const p = o.p; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); } return [a, b, c, d]; })();
