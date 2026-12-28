@@ -62,7 +62,7 @@ export async function place(page, shot) {
       P.x = from[0]; P.z = from[2];
     }
     G.me.group.visible = false;
-    G.camera = () => { G.cam.position.set(...from); G.cam.lookAt(...to); G.cam.fov = 55; G.cam.updateProjectionMatrix(); };
+    G.camera = () => { G.cam.position.set(...from); G.cam.lookAt(...to); G.cam.fov = cam?.fov || 55; G.cam.updateProjectionMatrix(); };
   }, shot);
   // at the wheel of a parked car, seen from the driver's seat
   if (shot.drive) await page.evaluate(({ road, drive, exterior, color }) => {
