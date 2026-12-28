@@ -1028,7 +1028,7 @@ export class CarEntry {
       const P = a.person === G.me ? G.player : a.to;
       if (P) { const w = a.group.worldToLocal(W[4].set(P.x, a.group.position.y, P.z)), u = sm(0, 1, a.walk); if (!a.timed) { a.timed = 1; a.walkT = clamp(hypot(w.x - s0.x, w.z - s0.z) / 1.4, a.walkT, 1.4); } x = lerp(s0.x, w.x, u); z = lerp(s0.z, w.z, u); yaw = turn(s0.yaw, P.yaw - a.group.rotation.y, u); }
     }
-    x = lerp(x, d.x, h); z = lerp(z, d.z, h); yaw = turn(yaw, 0, h); const y = d.y * sit;
+    x = lerp(x, d.x, h); z = lerp(z, d.z, h); yaw = turn(yaw, 0, h); const lift = sin(PI * sm(.5, .8, p)), y = d.y * sit; z += .05 * lift; // the hips clear the sill and the pillar behind the door
     if (dt > 0 && a.lx !== undefined) { const v = hypot(x - a.lx, z - a.lz) / dt; a.v = lerp(a.v || 0, v, min(1, dt * 14)); } a.lx = x; a.lz = z;
     const feet = p < .45; c.plant = feet; c.sit = sit; c.two = false; c.speed = feet ? a.v || 0 : 0;
     g.position.set(x, y, z); g.rotation.set(0, yaw, 0); g.updateWorldMatrix(true, false);
@@ -1044,7 +1044,7 @@ export class CarEntry {
     // feet: from where they stood, up and over the sill, down to the floor in front of the seat
     c.fw[0] = c.fw[1] = 0; if (feet) { if (a.out && a.stood) for (const i of [0, 1]) { c.foot[i].set(...a.stood[i]); a.group.localToWorld(c.foot[i]); c.fw[i] = 1; } a.stood = null; } // one frame more: the walk takes the feet over where they stand
     else {
-      const sole = max(.27, d.y - .04) + .125, top = max(S.y0 + .2, sole + .03);
+      const sole = max(.27, d.y - .04) + .125, top = max(S.y0 + .26, sole + .03);
       if (!a.stood) { a.stood = [0, 1].map(i => [gap.x + (i ? -.1 : .1), .09, gap.z]); if (!a.out && a.person._avatar) for (const [i, s] of [[0, 'L'], [1, 'R']]) { const f = a.person._avatar.bones.get(`Bip01_${s}_Foot`); if (f) { a.group.worldToLocal(f.getWorldPosition(W[5])); a.stood[i] = [W[5].x, W[5].y, W[5].z]; } } }
       for (const [i, t0, t1] of [[I, .45, .61], [O, .61, .77]]) {
         const u = clamp((p - t0) / (t1 - t0), 0, 1), q = a.stood[i], deep = sm(.62, .9, p), fx = sd * (i === I ? lerp(dx + .1, dx - .12, deep) : dx + .12), fz = d.z + (i === I ? lerp(.4, .7, deep) : lerp(.45, .7, deep)), over = sm(.2, .85, u);

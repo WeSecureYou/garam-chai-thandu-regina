@@ -186,7 +186,7 @@ export function fightPose(av, F, dt, group, speed) {
   }
   if (up > .02) { // hands where you can see them
     R.updateWorldMatrix(true, true); for (const [s, k] of [['L', 1], ['R', -1]]) { bone('Head').getWorldPosition(D); B1.set(k * .27, .02 + sin(av.t * 5 + k) * .008, .14).multiplyScalar(av.scale).applyQuaternion(Q); D.add(B1); bone(s + '_Hand').getWorldPosition(A); D.lerpVectors(A, D, up); POLE.set(k * .6, -1, -.1).applyQuaternion(Q); av.ik(s, D, POLE); if (up > .5) { A.set(-k * .1, 1, .12).applyQuaternion(Q).normalize(); C.set(-k, 0, .3).applyQuaternion(Q).normalize(); av.aim(s, A, C); } }
-  } else if (av.lodLevel === 0) for (const s of ['L', 'R']) for (const [b, a] of av.fingers(s)) av.curl(b, a * 1.05); // fists
+  } else if (av.lodLevel < 2) { av.fist = (av.fist ?? .4) + (1 - (av.fist ?? .4)) * (1 - exp(-dt * 22)); av.close('L', av.fist); av.close('R', av.fist); } // fists
 }
 const B1 = V();
 // the wrist stops a knuckle's length short of the mark, the ankle a foot's thickness

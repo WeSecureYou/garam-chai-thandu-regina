@@ -351,7 +351,7 @@ function getCupGeo() {
   return (GEO_CACHE.cup = new THREE.LatheGeometry(pts, 14));
 }
 
-const IK = Array.from({ length: 8 }, () => new THREE.Vector3()), IQ = Array.from({ length: 5 }, () => new THREE.Quaternion());
+const IK = Array.from({ length: 8 }, () => new THREE.Vector3()), IQ = Array.from({ length: 6 }, () => new THREE.Quaternion());
 // small held props, built once and shared
 const FOOD = {}; const fm = (c, r = .6, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 function foodProp(kind) {
@@ -442,6 +442,7 @@ const _qD = new THREE.Quaternion();
 const _qE = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const ZED = new THREE.Vector3(0, 0, 1);
+const FIST = [1.3, 1.75, 1.05], THUMB = [[.62, .72, -.3], [.72, .5, .45], [.4, .1, .9]]; // knuckle, middle and end joints; the thumb's three bones
 const _vA = new THREE.Vector3();
 const _vB = new THREE.Vector3();
 
@@ -897,7 +898,7 @@ export class RealisticAvatar {
     // the person's own way of carrying themselves, and hands that are never held flat
     if (parentGroup && this.style && this.lodLevel < 2) carry(this, stepDt, this.style, parentGroup, (state === 'walk' || state === 'idle') && !talking && !car && !this.fid, speed);
     else if (this.prop) this.prop.visible = false;
-    if (parentGroup && this.lodLevel === 0 && PLANT.has(state) && state !== 'eat' && state !== 'drinkchai') this.easeHands();
+    if (parentGroup && this.lodLevel === 0 && PLANT.has(state) && state !== 'eat' && state !== 'drinkchai') this.easeHands(stepDt, speed);
 
     // feet held to the ground, for those near enough to see them
     if (this.lodLevel === 0 && parentGroup && (car ? car.plant : PLANT.has(state) || state === 'fight') && !(motion?.air)) plant(this, stepDt, parentGroup, state === 'fight' ? .02 : motion?.crouch, state === 'fight' && (fight.clip || speed < .6)); else this.feet = null;
@@ -929,7 +930,16 @@ export class RealisticAvatar {
     this._fing ||= new Map(); if (!this._fing.has(bone)) this._fing.set(bone, bone.quaternion.clone());
     bone.quaternion.slerp(IQ[4].setFromAxisAngle(ZED, a), .8);
   }
-  easeHands() { for (const side of ['L', 'R']) for (const [b, a] of this.fingers(side)) if (!this._fing?.has(b)) this.curl(b, a * .36); }
+  // closes a hand: 0 leaves it, about .4 hangs relaxed, 1 is a fist with the thumb folded over the first two fingers
+  close(side, k) {
+    this._fing ||= new Map(); const B = this.bones, keep = (b) => { if (!this._fing.has(b)) this._fing.set(b, b.quaternion.clone()); };
+    for (let f = 1; f < 5; f++) for (let j = 0; j < 3; j++) { const b = B.get(`Bip01_${side}_Finger${f}${j || ''}`); if (!b) continue; keep(b); b.quaternion.slerp(IQ[4].setFromAxisAngle(ZED, FIST[j] * k * (.94 + f * .03)), min(1, k * 2.4)); }
+    const Q = this._tq ||= [new THREE.Quaternion(), new THREE.Quaternion()], X = this._tx ||= [new THREE.Vector3(), new THREE.Vector3()], sg = side === 'L' ? 1 : -1; Q[0].identity(); // the hand's own frame: x along the fingers, y out of the palm
+    for (let j = 0; j < 3; j++) { const b = B.get(`Bip01_${side}_Finger0${j || ''}`); if (!b) break; keep(b); const d = X[0].fromArray(THUMB[j]); d.z *= sg; Q[1].copy(Q[0]).multiply(b.quaternion); // where this joint points now, then turned towards where it should
+      IQ[4].setFromUnitVectors(X[1].set(1, 0, 0).applyQuaternion(Q[1]), d.normalize()); IQ[4].slerp(IQ[5].identity(), 1 - k); Q[1].premultiply(IQ[4]); b.quaternion.copy(Q[0].invert()).multiply(Q[1]); Q[0].copy(Q[1]); }
+  }
+  // relaxed fingers, closed a little further the faster the arms swing; a fist from the fight opens again slowly
+  easeHands(dt, speed) { const k = .36 + .2 * smooth(1.8, 4.5, speed); this.fist = (this.fist ?? k) + (k - (this.fist ?? k)) * (1 - exp(-dt * 6)); for (const side of ['L', 'R']) if (!this._fing?.has(this.bones.get(`Bip01_${side}_Finger1`))) this.close(side, this.fist); }
   // turns a wrist so the fingers point along fwd with the thumb side towards up
   aim(side, fwd, up) {
     const H = this.bones.get(`Bip01_${side}_Hand`); if (!H) return; const g = this._am ||= { x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(), m: new THREE.Matrix4() };
