@@ -33,7 +33,8 @@ export class Passenger {
     }
     if (which === 'seat') {
       const seat = this.nextSeat();
-      if (seat >= 0) M.getOn(P.rideId, seat, true);
+      // Already aboard. Normal seat sync resolves simultaneous moves.
+      if (seat >= 0) { P.seat = seat; M.send(); }
     }
     this.refresh = 0;
     this.update(0);
