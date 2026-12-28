@@ -55,7 +55,7 @@ export class MapView {
   // sharp picture of the 2.4 km around you for the round radar; redrawn when you get near its edge
   local(x, z) { let L = this.loc; const N = 2400; if (L && Math.abs(x - L.x) < 480 && Math.abs(z - L.z) < 480) return L; const s = this.LS; if (!L) { L = this.loc = { c: document.createElement('canvas'), s }; L.c.width = L.c.height = Math.round(N * s); } L.x = x; L.z = z; L.x0 = x - N / 2; L.z0 = z - N / 2; const g = L.c.getContext('2d'); this.draw(g, -L.x0 * s, -L.z0 * s, s, [L.c.width, L.c.height]); return L; }
   // the next picture is drawn a little per frame while the old one is still in use
-  ahead(x, z) { const N = 2400, L = this.loc, s = this.LS; if (!L) return; if (!this.nx) { if (Math.abs(x - L.x) < 300 && Math.abs(z - L.z) < 300) return; const c = this.spare || document.createElement('canvas'); c.width = c.height = Math.round(N * s); const n = this.nx = { c, s, x, z, x0: x - N / 2, z0: z - N / 2 }; n.it = this.steps(c.getContext('2d'), -n.x0 * s, -n.z0 * s, s, [c.width, c.height]); } const end = performance.now() + 2; let r; do r = this.nx.it.next(); while (!r.done && performance.now() < end); if (r.done) { this.spare = L.c; this.loc = this.nx; this.nx = null; } }
+  ahead(x, z) { const N = 2400, L = this.loc, s = this.LS; if (!L) return; if (!this.nx) { if (Math.abs(x - L.x) < 300 && Math.abs(z - L.z) < 300) return; const c = this.spare || document.createElement('canvas'); c.width = c.height = Math.round(N * s); const n = this.nx = { c, s, x, z, x0: x - N / 2, z0: z - N / 2 }; n.it = this.steps(c.getContext('2d'), -n.x0 * s, -n.z0 * s, s, [c.width, c.height]); } const end = performance.now() + 1; let r; do r = this.nx.it.next(); while (!r.done && performance.now() < end); if (r.done) { this.spare = L.c; this.loc = this.nx; this.nx = null; } }
   paint(s) { const [x0, z0, x1, z1] = this.b, c = document.createElement('canvas'); c.width = Math.ceil((x1 - x0) * s); c.height = Math.ceil((z1 - z0) * s); const g = c.getContext('2d'); this.draw(g, -x0 * s, -z0 * s, s, null); return { c, s }; }
   draw(...a) { for (const _ of this.steps(...a)); }
   *steps(g, ox, oy, s, clip) { const M = this.M, X = v => v * s + ox, Y = v => v * s + oy, vis = (x, z, r) => !clip || (X(x + r) > 0 && X(x - r) < clip[0] && Y(z + r) > 0 && Y(z - r) < clip[1]); g.fillStyle = COL.bg; g.fillRect(0, 0, clip ? clip[0] : g.canvas.width, clip ? clip[1] : g.canvas.height); const P = p => { g.moveTo(X(p[0]), Y(p[1])); for (let i = 2; i < p.length; i += 2) g.lineTo(X(p[i]), Y(p[i + 1])); };
@@ -108,8 +108,16 @@ export class MapView {
     const k = snap ? 1 : 1 - Math.exp(-dt * (brake ? 13 : 7));
     this.zoom = (this.zoom ?? zoom) * (1 - k) + zoom * k;
     this.lead = (this.lead || 0) * (1 - k) + lead * k;
-    if (q === this.lastSample && Math.abs(p.x - this.px) + Math.abs(p.z - this.pz) < .15 &&
-      Math.abs(this.angle - this.lastAngle) < .002 && Math.abs(this.zoom - this.lastZoom) < .5 && Math.abs(this.lead - this.lastLead) < .002) return;
+    // At driving zoom a metre can be less than half a canvas pixel. Accumulate
+    // movement from the last paint, but always draw new markers and turns.
+    const dx = p.x - this.px, dz = p.z - this.pz;
+    const step = 1.5 * this.zoom / this.mini.width;
+    const still = car ? dx*dx + dz*dz < step*step : Math.abs(dx) + Math.abs(dz) < .15;
+    if (q === this.lastSample && still &&
+      Math.abs(this.angle - this.lastAngle) < .002 && Math.abs(this.zoom - this.lastZoom) < .5 && Math.abs(this.lead - this.lastLead) < .002) {
+      if (this.nx) this.ahead(p.x, p.z);
+      return;
+    }
     this.px = p.x; this.pz = p.z; this.lastSample = q;
     this.moveMini(p, this.lastAngle = this.angle, this.lastZoom = this.zoom, this.lastLead = this.lead, G.set.lang);
   }

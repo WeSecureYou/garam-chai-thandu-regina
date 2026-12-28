@@ -1222,7 +1222,7 @@ Inside.prototype.mall = function (o) {
       const back = { ...o, at: [s.x, s.z, s.lv * UP] }, shop = { name: s.name, kind: s.kind, seed: 300 + s.i * 41, door: { yaw: o.door?.yaw ?? o.yaw ?? 0 }, hall: { x: OX + s.x, y: s.lv * UP, z: OZ + s.z, yaw: Math.atan2(0, -s.z) } }, I = await inStages(G, s.kind, shop);
       if (G.inside !== this) return I?.dispose();
       G.enterNow(s.kind, shop, I);
-      if (G.inside) G.inside.after = () => G.enterNow('mall', back);
+      if (G.inside) G.inside.after = () => G.enterNow('mall', back); await I?.finish();
     }));
   }
 

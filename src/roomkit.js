@@ -96,6 +96,10 @@ skin('lemon', '#efd02c', ['#d6ac12', '#fbe978'], 700); skin('lime', '#5f9a22', [
 // cosmetics: glossy dark and pale packs with one line of type
 [['#15151a', '#d9b36c', 'NOIR'], ['#f3dfe0', '#b0525f', 'ROSE'], ['#e9e4da', '#5a5148', 'AURA'], ['#8c1f3a', '#f3d9b0', 'રાતરાણી'], ['#27414e', '#dfe9ea', 'MER']].forEach(([c, k, t], i) => front('glam' + i, g => { const q = g.createLinearGradient(0, 0, 128, 0); q.addColorStop(0, 'rgba(0,0,0,.35)'); q.addColorStop(.35, 'rgba(255,255,255,.3)'); q.addColorStop(.6, 'rgba(255,255,255,0)'); q.addColorStop(1, 'rgba(0,0,0,.35)'); band(g, c, 0, 128); band(g, k, 0, 16); for (const u of [32, 96]) { write(g, t, u, 70, 17, k, { font: i === 3 ? 'guj' : 'sans', wt: 500, max: 54 }); g.fillStyle = k; g.fillRect(u - 14, 84, 28, 1.5); } g.fillStyle = q; g.fillRect(0, 0, 128, 128); }));
 ['#b3122c', '#d8486a', '#8e2f3e', '#e58a72', '#5e1a2c', '#c96f86'].forEach((c, i) => front('stick' + i, g => { band(g, '#17171b', 0, 128); band(g, '#caa45a', 44, 8); band(g, c, 0, 44); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(24, 0, 10, 128); g.fillRect(88, 0, 10, 128); }));
+// what an Indian corner shop sells: printed sacks, clear packets of spice, sweets; and a butcher's or fishmonger's slab
+[['#f3ead2', 'લોટ', '#b8231c', 'CHAKKI ATTA'], ['#efe9dc', 'ચોખા', '#1d6b3a', 'BASMATI'], ['#e9dfc4', 'તુવેર દાળ', '#24408e', 'TOOR DAL'], ['#f4efe6', 'ખાંડ', '#7a2f8c', 'SUGAR']].forEach(([c, t, k, e], i) => front('sack' + i, (g, r) => { band(g, c, 0, 128); for (let y = 0; y < 128; y += 3) { g.fillStyle = 'rgba(90,70,40,.07)'; g.fillRect(0, y, 128, 1); } band(g, k, 10, 9); band(g, k, 108, 9); dot(g, k, 64, 56, 40, 27); write(g, t, 64, 57, 30, '#fff', { max: 70 }); write(g, e, 64, 96, 15, k, { max: 110 }); }));
+[['#d99a12', 'હળદર'], ['#b3200f', 'મરચું'], ['#8a6a2c', 'ધાણાજીરું'], ['#5a3318', 'ગરમ મસાલો'], ['#2d2620', 'રાઈ'], ['#c9ab5a', 'મેથી'], ['#d9742a', 'મસૂર'], ['#7d9a3e', 'મગ']].forEach(([c, t], i) => front('spice' + i, (g, r) => { band(g, c, 0, 128); for (let j = 0; j < 500; j++) dot(g, r() < .5 ? 'rgba(255,240,200,.2)' : 'rgba(30,10,0,.2)', r() * 128, r() * 128, .8 + r() * 1.8); band(g, '#f2ede0', 0, 20); band(g, '#f7f2e4', 50, 34); write(g, t, 64, 67, 24, '#3a1c0c', { max: 112 }); g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(14, 20, 9, 108); }));
+skin('besan', '#e2a22a', ['#f3c662', '#b9771a'], 500); skin('pista', '#93b04a', ['#c4d489', '#5f7d28'], 500); skin('kaju', '#ece2cc', ['#ffffff', '#cfc3a6'], 300); skin('jalebi', '#e8780f', ['#ffb04a', '#b9500a'], 200); skin('meat', '#a3282a', ['#d98a80', '#7a1518', '#f0d6cc'], 260); skin('fish', '#aab4ba', ['#e3e9ec', '#6d7a84'], 700); skin('marigold', '#f08c0e', ['#ffc02e', '#c95c04'], 900);
 const DRAW = new Map(FRONTS);
 
 // shapes are one unit high and wide, centred; their uv covers one front
@@ -130,7 +134,7 @@ const softTex = () => canvasTex(128, 128, (g) => { for (let i = 0; i < 28; i++) 
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), M = new THREE.Matrix4(), S = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
 
 export class RoomKit {
-  constructor(I, seed = 1) { this.I = I; I.kit = this; this.few = I.few; this.r = rng(seed * 977 + 5); this.parts = new Map(); this.items = new Map(); this.shad = []; this.mats = new Map(); this.sheet = new Map(); this.tubes = []; }
+  constructor(I, seed = 1) { this.I = I; I.kit = this; this.few = I.few; this.r = rng(seed * 977 + 5); this.parts = new Map(); this.items = new Map(); this.shad = []; this.mats = new Map(); this.sheet = new Map(); this.tubes = []; this.mirrors = new Map(); }
   keep(...x) { this.I.junk.push(...x); return x[0]; }
   // a texture goes up to the graphics chip when it is made, not all together on the first frame
   up(t) { this.I.G.r.initTexture?.(t); return this.keep(t); }
@@ -164,6 +168,8 @@ export class RoomKit {
   }
   // a small round downlight sunk in the ceiling
   pot(x, y, z, color = '#ffe7c2', i = 1, down = 1) { const I = this.I; I.put(new THREE.CylinderGeometry(.095, .095, .02, 16), I.mat('#efece4', .5), x, y - .01, z); I.put(new THREE.CylinderGeometry(.065, .065, .012, 16), I.mat(color, 1, 0, 2.2), x, y - .024, z); this.tubes.push([x, z, .16, .16, color]); this.light(x, y - .06, z, color, i, down); }
+  // a mirror; mirrors() puts the picture in once the room stands
+  mirror(w, h, x, y, z, ry) { const I = this.I; this.mirrorMat ||= this.keep(new THREE.MeshBasicMaterial({ color: '#7d8488', map: this.up(canvasTex(4, 4, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 4, 4); })) })); const g = this.keep(new THREE.PlaneGeometry(w, h)), q = new THREE.Mesh(g, this.mirrorMat); q.position.set(x, y, z); q.rotation.y = ry; I.g.add(q); const k = ry.toFixed(1), M = this.mirrors.get(k) || this.mirrors.set(k, { x, y, z: 0, ry, list: [] }).get(k); M.list.push([q, Math.sin(ry) ? z * -Math.sin(ry) : x, w, h]); }
   // many little lit screens as one mesh
   screens(list, mt) { this.lit = [list, roomLit(mt)]; }
   // floor, walls, ceiling and the way out, which is always in the south wall
@@ -253,10 +259,22 @@ function street(g, r, W, H, night) {
 
 // The street as it is right now, seen from the door: the game camera is turned round for a moment while the screen is
 // dark, and what it draws is kept as the view beyond the glass. Nothing new is compiled for it.
-export async function lookOut(G, o) {
-  const at = o.hall || o.door || o, eye = (at.y || 0) + 1.6; if (at.x === undefined || at.yaw === undefined || G.inside && !o.hall || G.plane?.on || !G.frame) return null;
-  const own = Object.hasOwn(G, 'camera') && G.camera, C = G.cam, fov = 64, sn = Math.sin(at.yaw), cs = Math.cos(at.yaw), seen = G.me.group.visible, canvas = document.createElement('canvas'); let n = 0;
-  G.camera = () => { G.me.group.visible = false; C.position.set(at.x + sn * .3, eye, at.z + cs * .3); C.fov = fov; C.lookAt(at.x + sn * 9, eye, at.z + cs * 9); C.updateProjectionMatrix(); C.updateMatrixWorld(); };
-  const ok = await new Promise(done => { const k = setTimeout(() => { delete G.frame; done(0); }, 900); G.frame = function (...a) { Object.getPrototypeOf(G).frame.apply(G, a); if (++n < 4) return; clearTimeout(k); delete G.frame; const c = G.r.domElement; canvas.width = Math.min(1024, Math.round(1024 * c.width / c.height)); canvas.height = Math.round(canvas.width * c.height / c.width); try { canvas.getContext('2d').drawImage(c, 0, 0, canvas.width, canvas.height); done(1); } catch { done(0); } }; });
+// the game's own camera put somewhere for a few frames while the screen is dark, and the picture kept: a window's view, a mirror
+async function snap(G, at, fov = 64, px = 1024) {
+  const own = Object.hasOwn(G, 'camera') && G.camera, C = G.cam, sn = Math.sin(at.yaw), cs = Math.cos(at.yaw), seen = G.me.group.visible, canvas = document.createElement('canvas'); let n = 0;
+  G.camera = () => { G.me.group.visible = false; C.position.set(at.x + sn * .3, at.y, at.z + cs * .3); C.fov = fov; C.lookAt(at.x + sn * 9, at.y, at.z + cs * 9); C.updateProjectionMatrix(); C.updateMatrixWorld(); };
+  const ok = await new Promise(done => { const k = setTimeout(() => { delete G.frame; done(0); }, 900); G.frame = function (...a) { Object.getPrototypeOf(G).frame.apply(G, a); if (++n < 4) return; clearTimeout(k); delete G.frame; const c = G.r.domElement; canvas.width = Math.min(px, Math.round(px * c.width / c.height)); canvas.height = Math.round(canvas.width * c.height / c.width); try { canvas.getContext('2d').drawImage(c, 0, 0, canvas.width, canvas.height); done(1); } catch { done(0); } }; });
   if (own) G.camera = own; else delete G.camera; G.me.group.visible = seen; return ok ? { canvas, fov, aspect: canvas.width / canvas.height } : null;
+}
+export async function lookOut(G, o) {
+  const at = o.hall || o.door || o; if (at.x === undefined || at.yaw === undefined || G.inside && !o.hall || G.plane?.on || !G.frame) return null;
+  return snap(G, { x: at.x, y: (at.y || 0) + 1.6, z: at.z, yaw: at.yaw });
+}
+// fills the room's mirrors, one picture per wall they hang on
+export async function mirrors(I) {
+  const G = I.G; for (const { x, y, z, ry, list } of I.kit?.mirrors.values() || []) {
+    if (G.inside !== I || !G.frame) return; const v = await snap(G, { x: I.g.position.x + x, y, z: I.g.position.z + z, yaw: ry }, 60, 640); if (!v || G.inside !== I) return;
+    const map = new THREE.CanvasTexture(v.canvas); map.colorSpace = THREE.SRGBColorSpace; I.kit.up(map); I.kit.mirrorMat.map = map; const m = I.kit.keep(I.kit.mirrorMat.clone()); m.map = map; m.color.setScalar(1.15);
+    for (const [q, u, w, h] of list) { const a = q.geometry.attributes.uv, H = .78, W = H * w / h / v.aspect, mid = Math.min(1 - W / 2, Math.max(W / 2, .5 + u * .09)); for (let k = 0; k < a.count; k++) a.setXY(k, mid + (.5 - a.getX(k)) * W, .5 + (a.getY(k) - .5) * H - .03); a.needsUpdate = true; q.material = m; }
+  }
 }

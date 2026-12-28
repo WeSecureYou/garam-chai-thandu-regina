@@ -58,8 +58,8 @@ The adjusted caption cleared the speedometer and driving buttons in all three vi
 The mirrored touch layouts also passed with English and Gujarati shown together.
 Remapping the latch to I changed both the displayed key and the working shortcut.
 Forced exit cleared the lock in all three views. Passenger reconnection still needs a
-two-client check with the network changes. In portrait the phone obscures the road
-above the controls until dismissed.
+two-client check with the network changes. The compact portrait phone leaves the centre of the road visible and places
+the next turn below the phone. When a turn and trip compete, the turn takes priority.
 
 Five-second sunny drives at 844 × 390 and device pixel ratio 2 compared the live
 build with the candidate before the last caption placement adjustment. All runs
@@ -73,4 +73,24 @@ reported 60–61 fps and no new shader programs. Longest frames in milliseconds 
 Two more WebKit Medium pairs gave 30 → 29 ms with the branch first and 29 → 33 ms
 with live first. Median frames stayed at 17 ms. The branch had the longer worst
 frame in two of three pairs, so this setting did not consistently meet the target.
-Both builds logged a resource 404 without a URL in the timing harness.
+A follow-up traced the 404 on both local builds to the missing /api/pulse endpoint.
+
+### WebKit Medium follow-up
+
+Two 12-second sunny drives in each build used the same route and reversed the
+order on the second pass. The minimap now waits for three quarters of a canvas
+pixel of driving movement between marker samples, with independent checks for
+turns, zoom and braking. It continues preparing the next section on skipped
+paints, yielding after about 1 ms of preparation instead of 2 ms.
+
+| Measurement | Original branch | Revised branch | Live reference |
+| --- | ---: | ---: | ---: |
+| Minimap paints | 716 / 720 | 386 / 390 | 719 / 719 |
+| Longest frame (ms) | 39 / 30 | 29 / 29 | 24 / 26 |
+| 99th percentile (ms) | 23 / 21 | 23 / 22 | 23 / 22 |
+
+All six runs averaged 60 fps, prepared two map sections without a synchronous
+rebuild and compiled no shaders in play. The longest frame still exceeded live.
+Separate instrumented runs showed 0–1 ms of HUD work on the four longest frames
+per run. Some of those frames included 14–15 ms of city updates. The measurements
+do not establish a single cause for the remaining difference.
