@@ -187,13 +187,17 @@ function birdGeo(kind, flying) {
 export class Birds {
   constructor(G, parent, tier) {
     this.G = G; this.t = 0; this.u = { value: 0 }; this.callT = 4; this.flocks = []; this.turn = 0; this.shore = 999; this.shoreT = 0;
-    const mat = flying => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: .04, side: THREE.DoubleSide });
-      if (flying) m.onBeforeCompile = sh => { sh.uniforms.uT = this.u; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;\nattribute float aWing;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    // Low: where each bird is goes in as uniforms. A buffer sent again in the middle of every frame costs WebKit long frames.
+    // (Low has no bird shadows, so nothing but this shader reads the places.)
+    const N = tier === 2 ? 5 : tier === 1 ? 4 : 3, per = tier === 2 ? 1 : .8, cap = Math.ceil(N * 6), lean = this.lean = !tier;
+    const mat = (flying, at) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: .04, side: THREE.DoubleSide });
+      if (flying || at) m.onBeforeCompile = sh => { if (at) { sh.uniforms.uAt = at; sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nuniform mat4 uAt[${cap}];\n#define instanceMatrix uAt[gl_InstanceID]`); }
+        if (!flying) return; sh.uniforms.uT = this.u; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;\nattribute float aWing;').replace('#include <begin_vertex>', `#include <begin_vertex>
         if (aWing > 0.5) { float ph = float(gl_InstanceID) * 2.1, cyc = mod(uT * 1.15 + ph * .3, 4.6), amp = cyc < 3.4 ? 1. : .12, flap = sin(uT * 10.5 + ph), fold = max(0., flap) * .14 * (aWing - .5);
           transformed.x *= 1. - fold * amp; transformed.y += abs(transformed.x) * (flap * .48 * amp + (aWing > 1.5 ? flap * .22 * amp : 0.)); }`); };
-      m.customProgramCacheKey = () => flying ? 'bird-fly-2j' : 'bird-stand-v1'; return m; }, stand = mat(false), fly = mat(true);
-    const N = tier === 2 ? 5 : tier === 1 ? 4 : 3, per = tier === 2 ? 1 : .8, cap = Math.ceil(N * 6); this.cap = cap; this.mesh = {};
-    for (const k in KINDS) { const mk = (g, m) => { const q = new THREE.InstancedMesh(g, m, cap); q.name = 'bird-' + k; q.frustumCulled = false; q.castShadow = tier > 0; q.receiveShadow = true; q.count = 1; q.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, -60, 0)); q.visible = false; parent.add(q); return q; }; this.mesh[k] = { down: mk(birdGeo(k, false), stand), up: mk(birdGeo(k, true), fly), a: 0, b: 0 }; }
+      m.customProgramCacheKey = () => (flying ? 'bird-fly-2j' : 'bird-stand-v1') + (at ? '-u' + cap : ''); return m; }, stand = !lean && mat(false), fly = !lean && mat(true);
+    this.cap = cap; this.mesh = {};
+    for (const k in KINDS) { const mk = (g, m, up) => { const at = lean && { value: null }, q = new THREE.InstancedMesh(g, m || mat(up, at), cap); if (at) at.value = q.instanceMatrix.array; q.name = 'bird-' + k; q.frustumCulled = false; q.castShadow = tier > 0; q.receiveShadow = true; q.count = 1; q.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, -60, 0)); q.visible = false; parent.add(q); return q; }; this.mesh[k] = { down: mk(birdGeo(k, false), stand, false), up: mk(birdGeo(k, true), fly, true), a: 0, b: 0 }; }
     for (let i = 0; i < N; i++) this.flocks.push({ i, per, st: 'none', kind: '', x: 0, z: 0, wait: i * .4, birds: Array.from({ length: 6 }, (_, k) => ({ k, on: 0, x: 0, y: 0, z: 0, yaw: 0, v: 0, vy: 0, st: 0, t: random() * 3, d: 0, mode: k % 4, tx: 0, tz: 0, roll: 0, high: 0 })) });
     this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.m = new THREE.Matrix4(); this.p = new THREE.Vector3(); this.s = new THREE.Vector3(1, 1, 1);
   }
@@ -260,7 +264,7 @@ export class Birds {
     }
     for (const k in this.mesh) this.mesh[k].a = this.mesh[k].b = 0;
     for (const f of F) if (f.st !== 'none') { const K = KINDS[f.kind], M = this.mesh[f.kind]; for (const b of f.birds) if (b.on) { this.bird(b, f, K, dt, x, z); this.q.setFromEuler(this.e); this.m.compose(this.p.set(b.x, b.y + b.dy, b.z), this.q, this.s); if (b.st === 1) { if (M.b < this.cap) M.up.setMatrixAt(M.b++, this.m); } else if (M.a < this.cap) M.down.setMatrixAt(M.a++, this.m); } }
-    for (const k in this.mesh) { const M = this.mesh[k]; for (const [q, n] of [[M.down, M.a], [M.up, M.b]]) { q.count = max(1, n); /* never 0: while loading each kind is really drawn once, or its first flight builds it in play */ q.visible = n > 0; if (n) q.instanceMatrix.needsUpdate = true; } }
+    for (const k in this.mesh) { const M = this.mesh[k]; for (const [q, n] of [[M.down, M.a], [M.up, M.b]]) { q.count = max(1, n); /* never 0: while loading each kind is really drawn once, or its first flight builds it in play */ q.visible = n > 0; if (n && !this.lean) q.instanceMatrix.needsUpdate = true; } }
     if ((this.callT -= dt) < 0) { const S = SZ.sno.value > .3, h = G.sky?.time ?? 12, f = F[random() * F.length | 0], K = f.st !== 'none' && KINDS[f.kind]; this.callT = (S ? 14 : 8) + random() * 9; if (!S && h > 4.5 && h < 10.5 && random() < .5) G.audio?.birdCall?.('song', x + rnd(-30, 30), z + rnd(-30, 30)); else if (K?.call) { const b = f.birds[0]; G.audio?.birdCall?.(K.call, b.x, b.z); } }
   }
 
