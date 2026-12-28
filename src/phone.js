@@ -1220,7 +1220,7 @@ export class Phone {
       case 'keys': G.hud.keys(() => this.open('set')); return 1;
       case 'dials': if (this.touch) { this.app = 'dials'; this.arg = null; this.render(); return 1; } this.close(); G.dials.open(); return 1;
       case 'dl': G.dials.tap(this, a[0], a.slice(1).join(':')); return 1;
-      case 'opt': if (a[0] === 'q' && G.set.q !== a[1]) { G.set.q = a[1]; G.set.auto = false; G.setQuality(a[1]); } if (a[0] === 'vtone') { G.set.vtone = a[1]; G.sample(); } if (a[0] === 'surr' || a[0] === 'glance' || a[0] === 'bob' || a[0] === 'hz') G.set[a[0]] = a[1]; if (a[0] === 'lang') { G.set.lang = a[1]; G.hud.cache = {}; G.hud.money(); } G.persist(); this.keep = 1; this.render(); return 1;
+      case 'opt': if (a[0] === 'q' && G.set.q !== a[1]) { G.set.auto = false; return G.pickQuality(a[1]), 1; } if (a[0] === 'vtone') { G.set.vtone = a[1]; G.sample(); } if (a[0] === 'surr' || a[0] === 'glance' || a[0] === 'bob' || a[0] === 'hz') G.set[a[0]] = a[1]; if (a[0] === 'lang') { G.set.lang = a[1]; G.hud.cache = {}; G.hud.money(); } G.persist(); this.keep = 1; this.render(); return 1;
       case 'mhost': M.host(); return 1;
       case 'sjoin': this.close(); a[0] ? G.lobby.goServer('enter', { id: a[0] }) : G.lobby.open(); return 1;
       case 'mjob': M.callJob(); return 1;
