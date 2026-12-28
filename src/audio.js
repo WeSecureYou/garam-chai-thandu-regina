@@ -605,7 +605,7 @@ function loadSkid(ctx, kind) {
 // Real footsteps and blows, CC0 (sources in public/models/CREDITS.md, cut by studio/motion/people/steps-cut.mjs): one small
 // file a ground with twelve takes, left and right by turns, .6 s apart. Loaded once in idle time after unlock; until a
 // file is there the old synthesis plays.
-export const STEP_SETS = { asphalt: 12, snow: 12, ice: 12, grass: 12, hit: 12 };
+export const STEP_SETS = { asphalt: 12, snow: 12, ice: 12, grass: 12, floor: 12, hit: 12 };
 const SLOT = .6, stepBufs = {}, stepLoad = {}, stepLast = {}, stepLog = []; let stepLogOn = false;
 function loadSteps(ctx, only) {
   const out = [];
@@ -619,7 +619,7 @@ function loadSteps(ctx, only) {
   }
   return out;
 }
-const STEP_KIND = { step_snow: 'snow', step_ice: 'ice', step_concrete: 'asphalt', step_tile: 'asphalt', step_grass: 'grass', step_soft: 'grass', punch: 'hit' };
+const STEP_KIND = { step_snow: 'snow', step_ice: 'ice', step_concrete: 'asphalt', step_tile: 'floor', step_floor: 'floor', step_wood: 'floor', step_grass: 'grass', step_soft: 'grass', punch: 'hit' };
 const stepSurface = name => STEP_KIND[name] || null;
 // One recorded step or blow: each foot has its own takes, none of the last three comes again, small changes of pitch and level.
 function playStep(kit, v, out, t, name, motion) {
@@ -631,7 +631,7 @@ function playStep(kit, v, out, t, name, motion) {
   const rate = ({ walk: 1, run: 1.06, land: .88 })[mode] * (1 + (kit.rand() - .5) * .07), loud = clamp((hit ? 3.2 : ({ walk: .62, run: .95, land: 1.5 })[mode]) * clamp(num(motion?.gain, 1), .1, 1.7) * Math.pow(10, (kit.rand() - .5) * 3 / 20), .0002, 4);
   if (stepLogOn) stepLog.push({ surface: kind, id: kind + i, mode, foot, rate: +rate.toFixed(3), loud: +loud.toFixed(3) });
   const bs = reg(v, ctx.createBufferSource()), g = reg(v, gn(ctx, loud)), dur = Math.min(SLOT - .05, S.buf.duration - S.at[i]); bs.buffer = S.buf; bs.playbackRate.value = rate; bs.connect(g);
-  if (name === 'step_tile') { const lp = reg(v, bq(ctx, 'lowpass', 2100, .5)); g.connect(lp); lp.connect(out); } else g.connect(out); // a shop floor: the same shoe, less grit
+  g.connect(out);
   src(v, bs, t, t + dur / rate, S.at[i]);
   return true;
 }
