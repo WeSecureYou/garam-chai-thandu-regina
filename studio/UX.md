@@ -1,22 +1,53 @@
 # First five minutes in Regina
 
-Run a fresh local profile in English and Gujarati, including both languages together.
-Check 1280 × 720 with keys and 390 × 844 and 844 × 390 with touch. Keep paired captures
-outside the repository. This first pass ranks risks from the current controls and code.
-The capture run is still queued. Times below are checkpoints for the playthrough.
+The list is ordered by the impact on a new player. Checkpoints describe a possible
+first session. The audit used scripted local states to reach the less common events,
+including the race invitation and arrest. It did not create an account or join a public room.
 
-| Priority | When | Moment and friction | What to verify in the paired frames |
+## Playthrough and fixes
+
+| Priority | When | What got in the way | Change and evidence |
 | --- | --- | --- | --- |
-| 1 | 2 min | A driver opening the phone loses steering, brake and gas while traffic continues. The X inside an app takes two taps. | Open the phone and an app in motion. Hit both pedal centres and steering, then dismiss once. |
-| 2 | 90 s | Another rider can enter without a lock control. The reported street and speed overlap needs isolation. Touch already hides the street element. | Try a route, subtitles and both steering layouts. Toggle the latch and exit. |
-| 3 | 0 s | Fonts, maps, scans and trees wait on one another before Play. | Compare cold request start times and the first usable menu. |
-| 4 | 30 s | A welcome title fills the road without teaching movement. The first objective competes with it. | Walk, approach a car, enter, accelerate. The completed instruction should disappear. |
-| 5 | 4 min | A room code is hidden behind a server password form. A friend joining by link also has to choose a name. | Compare a fresh lobby, an invite and the five-character code flow. Keep character selection and a visible way back. |
-| 6 | 1 min | The first task sits above eleven identical locked entries. Back is after all twelve. | Show the next meeting and reward, preserve completed missions and the route action. |
-| 7 | 2 min | Key conflicts appear above a long list and Back is at its end. The touch preview scrolls away from its sliders. | Rebind a flying key, cancel a conflict, mirror pedals and reset. |
-| 8 | 3 min | Pause resembles the title screen. Settings redraw the whole sheet, losing place and focus. Touch has no direct pause key. | Resume by touch. Change a setting near the bottom and return without a jump. |
-| 9 | 3 min | The map hides search behind the places handle. A new player has to guess how to open it. | Search, set directions, clear a pin and close. |
-| 10 | 3 min | The stall gives prices without showing which purchase helps against the cold. | Compare warmth, health and affordability. Check one purchase and cancel. |
-| 11 | 4 min | Race countdown is attached to Decline. Notifications can stack over prompts. | Check a race invite, a simultaneous note and dismissal without stopping play. |
-| 12 | 4 min | Workshop camera angles and part tabs compete for height. | Inspect paint, preview price, cancel a change and leave. |
-| 13 | 5 min | Arrest announces jail without explaining the next action. | Check the arrest transition, jail countdown and release options. |
+| 1 | 2 min | Opening the phone covered both thumbs while the car kept moving. The X inside an app only returned home. | Keep the steering and pedals exposed. In both orientations all three centres went from blocked to usable. A single tap now dismisses Settings. |
+| 2 | 90 s | In two touch layouts the caption crossed the speedometer. The street element was already hidden there. A driver had no lock control. | Reserve the dial's height for captions and prompts. The test caption no longer intersected the dial. Add a latch and a remappable O key. The first portrait test caught the lock notice intercepting another tap. |
+| 3 | 0 s | The load screen spent much of its time near the end of the progress indicator. Texture and tree requests waited for the map. | Fetch independent resources together. Keep the prewarm before play. See timings below. |
+| 4 | 30 s | A welcome banner, a stall prompt and dialogue could all land at spawn. At the stall the player needs the order action first. | Yield to the nearest interaction, then offer walking and driving help until the player uses the controls. Show one transient notice. |
+| 5 | 4 min | A new friend's code was hidden behind a server form. In landscape the name and portrait picker crowded the form's buttons. | New players see room code entry and hosting first. Existing server members keep their list. Enter in the solo name field starts play. Direct room invitations retain their own Join button. |
+| 6 | 1 min | The first mission was followed by eleven identical locked entries. The route action was implicit and Back was below the fold. | Show the destination and reward beside a route action. Keep completed missions in an expandable list and Back at the top. |
+| 7 | 2 min | The controls page put conflicts above a long list and Back below it. On touch, the preview scrolled away from the sliders. | Select one category and keep conflicts and Back in view. Preview handedness beside the controls in landscape. Verify a flying key conflicts with W and can be cancelled. |
+| 8 | 3 min | Pause looked like the title screen and had no direct touch shortcut. Settings lost focus and scroll when a choice changed. | Distinguish Paused from an online session, expose the menu on touch and keep Back, categories and focused settings reachable. |
+| 9 | 3 min | Map search was behind a drag handle. The follow-up click could reverse a swipe. | Search is ready to tap alongside Places. Typing “park” brings up the results without a separate expansion gesture. |
+| 10 | 3 min | The chai menu gave prices without showing what warmed the player. Small dialog close targets scrolled away. | Show warmth, health and affordability. Use a fixed dialog heading within the scrolling panel and a 44 px close control. |
+| 11 | 4 min | The race timer looked like part of Decline. A competing prompt remained on screen. | Separate the remaining time from both answers, honour key bindings and suppress competing prompts. |
+| 12 | 4 min | Workshop bars lacked values. The unpaid paint preview inherited dark text on a dark background. | Show numeric brake and grip ratings with changes, keep camera choices within reach and distinguish an unpaid preview from a fitted part. |
+| 13 | 5 min | A stale turn instruction and the arrest title could linger over the jail objective. The player did not know who handled bail. | End the alert before control returns, hide driving directions indoors and direct the player to the constable with time remaining. |
+
+## Reproduction
+
+Use a fresh local Chromium context, Low quality, keyboard at 1280 × 720 and touch at
+390 × 844 and 844 × 390. Use the same sequence on the live and candidate production
+builds. Compare the same state, since the game randomizes spawn streets. Capture names
+use lap, port or land followed by the checkpoint. Keep screenshots outside the repository.
+
+- Capture load, title, name, lobby, join and friends. Fill a name before Play.
+- Capture start, foot, walk, pause, controls, conflict or pad, settings and both.
+- Capture task, map, search, shop, chai and race. Decline the invitation.
+- Enter the home vehicle. Capture car, lock, sub and route. On touch capture phone
+  and app. Check steering, brake and gas at their centres. Dismiss from an app.
+- Capture workshop, paint, arrest, jail and guard. Use an unpaid preview before leaving.
+
+### Cold startup
+
+One paired run measured navigation to the first usable menu on the same Mac.
+The local test profile bypasses server sign-in. These are observations, not a
+network benchmark. The city, weather and shader work can vary between launches.
+
+| View | Live | Candidate |
+| --- | ---: | ---: |
+| Laptop | 6406 ms | 5425 ms |
+| Portrait | 5275 ms | 4165 ms |
+| Landscape | 4921 ms | 4168 ms |
+
+On the laptop the first map, scan and tree requests began at 130, 331 and 416 ms
+on live and at 127, 127 and 128 ms on the candidate. Independent requests now start
+together. This accounts for only part of the difference in total time.
