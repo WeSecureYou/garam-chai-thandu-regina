@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { applyCharEuler } from './avatars.js';
+import { joint } from './joints.js';
 
 const { min, max, abs, sin, exp, imul } = Math;
 const hash = (n, k) => { let h = imul(n ^ 0x5bd1e995, 2654435761) ^ imul(k + 1, 1597334677); h = imul(h ^ (h >>> 15), 2246822519); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
@@ -84,7 +85,7 @@ export function carry(av, dt, k, group, on, speed) {
   }
   if (k.wide) for (const [side, sg] of [['L', 1], ['R', -1]]) applyCharEuler(B.get(`Bip01_${side}_UpperArm`), root, 0, 0, sg * k.wide * w);
   const pose = POSE[k.arms]; if (!pose || av.lodLevel > 1) return;
-  root.updateWorldMatrix(true, true); group.getWorldQuaternion(q); F.set(0, 0, 1).applyQuaternion(q); R.set(1, 0, 0).applyQuaternion(q);
+  if (joint.old) root.updateWorldMatrix(true, true); group.getWorldQuaternion(q); F.set(0, 0, 1).applyQuaternion(q); R.set(1, 0, 0).applyQuaternion(q);
   const hips = B.get('Bip01'), chest = B.get('Bip01_Spine2');
   for (const side of ['R', 'L']) {
     const p = pose[side]; if (!p) continue;
@@ -113,7 +114,7 @@ export function carry(av, dt, k, group, on, speed) {
   }
   const o = av.prop; if (!o || !o.visible) return;
   const hand = B.get('Bip01_R_Hand'), tip = B.get('Bip01_R_Finger2');
-  root.updateWorldMatrix(true, true); hand.getWorldPosition(H); if (tip) tip.getWorldPosition(T); else T.copy(H);
+  if (joint.old) root.updateWorldMatrix(true, true); hand.getWorldPosition(H); if (tip) tip.getWorldPosition(T); else T.copy(H);
   if (k.arms === 'bag') { H.lerp(T, .7); group.worldToLocal(H); o.position.copy(H); o.rotation.set(sin(av.phase * 6.283) * .07 * min(1, speed), 0, 0); }
   else { // held in the palm, screen to the face
     H.lerp(T, .8); group.worldToLocal(H); o.position.copy(H); const call = k.arms === 'call';
