@@ -8,7 +8,7 @@ import { LEAN } from './lean.js';
 
 export function* pizzaRoom(I, o, K) {
   const b = I.b, w = 13, d = 12, h = 3.3, cz = -d / 2 + 3.1, r = K.r, WD = 'wood:#7a4c2c', pale = b.bg === '#f4f1ea' || b.bg === '#ffffff', A = pale ? b.acc : b.bg, iron = I.mat('#1b1a19', .55, .5), ox = -3.9, oz = -d / 2 + 1;
-  I.sound = 'dining'; I.look = { level: 2, bounce: .48, tint: '#ffdcb0', air: '#ffdcae', ground: '#8a5236', mirror: 2, sun: .24 };
+  I.sound = 'dining'; I.look = { level: 3, bounce: .48, tint: '#ffdcb0', air: '#ffdcae', ground: '#8a5236', mirror: 2, sun: .24 };
   K.shell({ w, d, h, floor: 'porcelain:#a4553a:#6e4a3a', walls: { n: 'paint:#c98f5e', all: 'paint:#e2c69c' }, ceil: 'paint:#d9c4a0', base: '#6a3a26', open: true });
   K.storefront({ frame: '#4a2a1a', sill: .75, top: 2.55, door: 1.7, mat: '#4a2f22' }); K.wear([[0, d / 2 - 1, 0, cz + 1.2, 1]], 1);
   for (let z = -d / 2 + 1; z < d / 2; z += 1.9) K.box(w - .1, .2, .17, 'wood:#5e3a22', 0, h - .2, z, 0, .02); yield;

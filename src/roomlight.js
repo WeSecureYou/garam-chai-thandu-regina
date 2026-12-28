@@ -13,7 +13,7 @@ const U = { rlA: { value: NONE.a }, rlB: { value: NONE.b }, rlC: { value: NONE.c
 const VERT = '\n#ifndef RL_V\n#define RL_V\nvarying vec3 vRP;\n#endif\n';
 const FRAG = `
 varying vec3 vRP; uniform highp sampler3D rlA, rlB; uniform sampler2D rlC; uniform vec3 rlO, rlS; uniform vec4 rlK; uniform float rlQ;
-vec3 rlLight(vec3 p, vec3 n) { vec3 q = (p - rlO + n * rlK.z) * rlS, a = texture(rlA, q).rgb, d = texture(rlB, q).xyz * 2. - 1.; float k = dot(n, d); return a * a * rlK.x * max(.05, .3 + .7 * k); }
+vec3 rlLight(vec3 p, vec3 n) { vec3 q = (p - rlO + n * rlK.z) * rlS, a = texture(rlA, q).rgb, d = texture(rlB, q).xyz * 2. - 1.; float k = dot(n, d), l = min(1., length(d)); return a * a * rlK.x * ((1. - l) * .8 + max(0., l * .45 + k * .55)); }
 // what a shiny surface sees: the room's own light a little way off, and the lamps in the ceiling where nothing stands between
 vec3 rlMirror(vec3 p, vec3 r, float rough) {
   vec3 q = (p - rlO + r * .9) * rlS, a = texture(rlA, q).rgb; vec3 c = a * a * rlK.x * .15;
@@ -61,6 +61,9 @@ export class LightGrid {
   lamp(x, y, z, color, i, down = 1, n) { const k = new THREE.Color(color); this.lamps.push([x, y, z, k.r * i, k.g * i, k.b * i, down, ...(n || [0, -1, 0])]); }
   *bake({ level = 3, bounce = .55, tint = '#ffffff' } = {}) {
     const { c, nx, ny, nz, solid } = this, N = nx * ny * nz, L = this.lamps, D = new Float32Array(N * 3), F = new Float32Array(N * 3), S = nx * ny; let n = 0;
+    // cells that the walls, floor and ceiling cut through hold no light of their own: lamps set into them shine from the first free cell
+    const lo = [-this.w / 2, 0, -this.d / 2].map((v, q) => Math.ceil((v - [this.x0, this.y0, this.z0][q]) / c - .02)), hi = [this.w / 2, this.h, this.d / 2].map((v, q) => Math.floor((v - [this.x0, this.y0, this.z0][q]) / c + .02) - 1);
+    for (const l of L) [this.x0, this.y0, this.z0].forEach((v, q) => { l[q] = Math.min(v + (hi[q] + .5) * c, Math.max(v + (lo[q] + .5) * c, l[q])); });
     for (let k = 0; k < nz; k++) {
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++, n++) {
         if (solid[n] > .85) continue; const px = this.x0 + (i + .5) * c, py = this.y0 + (j + .5) * c, pz = this.z0 + (k + .5) * c;
@@ -74,7 +77,10 @@ export class LightGrid {
       if (k % 2) yield;
     }
     // what the walls, floor and goods throw back: the direct light spread wide, little of it reaching closed corners
-    let A = D.slice(), B = new Float32Array(N * 3); const R = Math.max(2, Math.round(.75 / c));
+    // and what has bounced round the whole room, which is what lights a ceiling
+    const all = [0, 0, 0]; let free = 0; for (let o = 0; o < N; o++) if (solid[o] < .3) { free++; for (let h = 0; h < 3; h++) all[h] += D[o * 3 + h]; } const shell = (i, j, k) => i < lo[0] || i > hi[0] || j < lo[1] || j > hi[1] || k < lo[2] || k > hi[2];
+    let A = D.slice(), B = new Float32Array(N * 3); for (let k = 0, o = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++, o++) { const g = shell(i, j, k) ? 1.15 : .75 * (1 - solid[o]); for (let h = 0; h < 3; h++) A[o * 3 + h] += all[h] / free * g; }
+     const R = Math.max(2, Math.round(.75 / c));
     for (let pass = 0; pass < 2; pass++) for (const [st, len, a, na, b, nb] of [[1, nx, nx, ny, S, nz], [nx, ny, 1, nx, S, nz], [S, nz, 1, nx, nx, ny]]) {
       for (let q = 0; q < nb; q++) for (let p = 0; p < na; p++) { const base = p * a + q * b; for (let h = 0; h < 3; h++) { let sum = 0; for (let t = -R; t <= R; t++) if (t >= 0 && t < len) sum += A[(base + t * st) * 3 + h]; for (let t = 0; t < len; t++) { const o = base + t * st; B[o * 3 + h] = sum / (2 * R + 1) * (1 - .8 * solid[o]); if (t + R + 1 < len) sum += A[(o + (R + 1) * st) * 3 + h]; if (t - R >= 0) sum -= A[(o - R * st) * 3 + h]; } } }
       [A, B] = [B, A]; yield;

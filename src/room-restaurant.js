@@ -8,8 +8,8 @@ import { LEAN } from './lean.js';
 
 export function* restaurantRoom(I, o, K) {
   const b = I.b, w = 15, d = 14, h = 3.5, r = K.r, WD = 'wood:#5a3622', DK = 'wood:#3b2417', cz = -d / 2 + 2.6, brass = I.mat('#c9a24a', .25, .9), black = I.mat('#17171a', .4, .4), white = b.bg === '#f4f1ea' || b.bg === '#ffffff', HIDE = 'gloss:' + ['#6e2a22', '#2c4a3c', '#7a4a28', '#24364d'][(o.seed || 0) % 4];
-  I.sound = 'dining'; I.look = { level: 1.35, bounce: .3, tint: '#ffcf9a', air: '#ffcf96', ground: '#5a3820', mirror: 3, sun: .26 };
-  K.shell({ w, d, h, floor: 'wood:#6a4429', walls: { w: 'brick', n: 'paint:#2b211c', e: 'paint:#4a3a2e', all: 'brick' }, ceil: 'paint:#2a2320', base: '#241813', open: true });
+  I.sound = 'dining'; I.look = { level: 2.7, bounce: .55, tint: '#ffcf9a', air: '#ffcf96', ground: '#5a3820', mirror: 3, sun: .26 };
+  K.shell({ w, d, h, floor: 'wood:#6a4429', walls: { w: 'brick', n: 'paint:#4a372c', e: 'paint:#7a5f49', all: 'brick' }, ceil: 'paint:#4a3d35', base: '#241813', open: true });
   K.storefront({ frame: '#231a15', sill: .7, top: 2.6, door: 1.8, mat: '#3a1f1a' }); K.wear([[0, d / 2 - 1, .8, cz + 1.3, .8]], .8);
   for (let x = -6; x <= 6; x += 3) K.box(.2, .26, d - .1, DK, x, h - .26, 0, 0, .012); yield;
   // panelling and pictures on the east wall

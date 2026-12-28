@@ -8,7 +8,7 @@ import { LEAN } from './lean.js';
 
 export function* pharmacyRoom(I, o, K) {
   const b = I.b, w = 15, d = 14, h = 3.35, L = MENUS.pharm, r = K.r, RED = b.bg === '#f4f1ea' || b.bg === '#ffffff' ? b.acc : b.bg, W = 'gloss:#f4f6f6', cz = -d / 2 + 2.75;
-  I.sound = 'quiet'; I.look = { level: 3.6, bounce: .7, tint: '#f6faff', air: '#f8fbff', ground: '#aab0b2', mirror: 7 };
+  I.sound = 'quiet'; I.look = { level: 4.2, bounce: .7, tint: '#f6faff', air: '#f8fbff', ground: '#aab0b2', mirror: 7 };
   K.shell({ w, d, h, floor: 'vinyl:#e6e9e8', walls: { n: 'paint:#e4eaeb', e: 'paint:#1c1b20', all: 'paint:#eef1f0' }, ceil: 'ceiltile', base: '#8c9396', open: true });
   K.storefront({ frame: '#c4c9cc', sill: .12, top: 2.7, door: 2, mat: '#3a1518' });
   K.wear([[0, d / 2 - 1, 0, cz + 1.2, 1], [-3.4, 3.4, -3.4, -3, .6], [0, 2, 4.6, 1, .8]], .55);

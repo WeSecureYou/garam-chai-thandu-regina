@@ -8,7 +8,7 @@ import { LEAN } from './lean.js';
 
 export function* techRoom(I, o, K) {
   const b = I.b, w = 18, d = 15, h = 4.6, L = MENUS.elec, menu = MENUS[b.menu] || L, r = K.r, N = I.mat('#121417', .35, .3), S = I.mat('#b9bfc4', .3, .8), white = b.bg === '#f4f1ea' || b.bg === '#ffffff', BG = white ? b.acc : b.bg, TOP = 'gloss:#eceae5';
-  I.sound = 'hum'; I.look = { level: 2, bounce: .35, tint: '#dfe8ff', air: '#e4ecff', ground: '#3c4250', mirror: 2, sun: .16 };
+  I.sound = 'hum'; I.look = { level: 2.8, bounce: .35, tint: '#dfe8ff', air: '#e4ecff', ground: '#3c4250', mirror: 2, sun: .16 };
   K.shell({ w, d, h, floor: 'fabric:#4a505c', walls: { n: 'paint:#1c1e23', all: 'paint:#3a3e46' }, ceil: 'paint:#141518', base: '#0e0f11', open: true });
   K.storefront({ frame: '#1b1d20', sill: .2, top: 3, door: 2.2, mat: '#17181a' }); K.wear([[0, d / 2 - 1, 0, -4, 1.1]], .5);
   for (let z = -d / 2 + 1; z < d / 2; z += 2) { I.box(w, .05, .06, N, 0, h - .3, z, 0, 0); I.box(w, .1, .16, N, 0, h - .1, z, 0, 0); } for (const x of [-6, -2, 2, 6]) for (const z of [-3.4, 0, 3.4]) K.tube(x, h - .55, z, .09, 2.4, '#eef4ff', 1.5, 2); I.put(new THREE.CylinderGeometry(.26, .26, d - 1, 16).rotateX(Math.PI / 2), I.mat('#2a2d33', .5, .5), 4, h - .62, 0); yield;

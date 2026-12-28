@@ -161,7 +161,14 @@ export class Inside {
   // someone browsing: walks the route round and round, maybe pushing a trolley
   walker(route, i, trolley) {
     const n = this.customer(route[0][0], route[0][1], 0, i); n.route = route.map(([x, z]) => [OX + x, OZ + z]); n.ri = 0; n.wait = i * 1.3; n.spd = .9 + (i % 3) * .15; n.stuck = 0;
-    if (trolley) { const k = new Kit(), c = this.b.trolley || '#c4262e', M = '#b6bcc2'; k.box(M, 0, .42, 0, .46, .03, .66); for (const u of [-.23, .23]) { k.box(M, u, .45, 0, .025, .32, .66); for (const v of [-.28, .28]) { k.box('#666c72', u * .8, .07, v, .025, .36, .025); k.cyl('#151515', u * .8, 0, v, .05, .09); } } for (const v of [-.33, .33]) k.box(M, 0, .45, v, .46, .32, .025); k.box(c, 0, .9, -.38, .52, .04, .04); for (let j = 0; j < 5; j++) k.box(HUES[(i + j * 2) % HUES.length], (j % 2 - .5) * .18, .46, (j - 2) * .1, .14, .16 + (j % 3) * .06, .1); n.cart = new THREE.Group(); for (const g of k.build(n.cart, sharedMats())) this.junk.push(g); this.g.add(n.cart); this.park(n); }
+    if (trolley) {
+      // a wire cart: basket narrower at the nose, chrome frame, brand-coloured handle and child seat
+      const k = new Kit(), c = this.b.trolley || '#c4262e', M = '#c3c9ce', D = '#7b8288', nose = .36, tail = -.42, wd = z => .24 - (z - tail) * .075;
+      for (let q = 0; q < 6; q++) { const y = .5 + q * .085, zn = nose + q * .012; for (const u of [-1, 1]) k.box(M, u * (wd(tail) + wd(zn)) / 2, y, (tail + zn) / 2, .007, .007, zn - tail, -u * .075); k.box(M, 0, y, zn, wd(zn) * 2, .007, .007); k.box(M, 0, y, tail, wd(tail) * 2, .007, .007); }
+      for (let q = 0; q <= 12; q++) { const z = tail + (nose - tail) * q / 12; for (const u of [-1, 1]) k.box(M, u * wd(z), .5, z, .006, .43, .006); k.box(M, 0, .5, z, wd(z) * 2, .006, .006); } for (let q = 1; q < 7; q++) { const u = (q / 7 - .5) * 2; k.box(M, u * wd(nose), .5, nose + .03, .006, .43, .006, 0, 'solid', .14); k.box(M, u * wd(tail), .5, tail, .006, .43, .006); k.box(M, u * .21, .5, (tail + nose) / 2, .006, .006, nose - tail); }
+      for (const u of [-1, 1]) { k.box(D, u * .22, .17, -.06, .024, .024, .84, -u * .06); k.box(D, u * .235, .16, tail + .02, .024, .36, .024); k.box(D, u * .2, .18, .3, .022, .34, .022, 0, 'solid', -.18); k.box(D, u * .24, .92, tail - .07, .022, .022, .2, 0, 'solid', .3); for (const z of [tail + .03, .34]) { k.box('#3c4044', u * .215, .1, z, .05, .08, .03); for (const e of [-1, 1]) k.box('#17181a', u * .215 + e * .014, .008, z - .02, .016, .1, .1, 0, 'solid', .785 * (e > 0)); } }
+      k.box(c, 0, .95, tail - .16, .5, .034, .034); k.box(c, 0, .62, tail + .13, .4, .24, .012, 0, 'solid', -.2);
+      for (let j = 0; j < 6; j++) k.box(['#e7ddc6', '#b5452f', '#f0c04a', '#3d6f8f', '#7aa05a', '#efeee8'][(i + j) % 6], (j % 2 - .5) * .17, .51, -.1 + (j >> 1) * .15, .13, .13 + (j * 7 % 4) * .045, .09, j * .3); n.cart = new THREE.Group(); for (const g of k.build(n.cart, sharedMats())) this.junk.push(g); this.g.add(n.cart); this.park(n); }
     return n;
   }
   park(n) { const y = n.c.group.rotation.y; n.cart.position.set(n.x - OX + Math.sin(y) * .65, 0, n.z - OZ + Math.cos(y) * .65); n.cart.rotation.y = y; }

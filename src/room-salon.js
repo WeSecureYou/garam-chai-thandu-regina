@@ -11,7 +11,7 @@ const name = (I, w, h, x, y, z, ry, glow) => { const q = I.pic(w, h, canvasTex(1
 
 export function* salonRoom(I, o, K) {
   const b = I.b, w = 11, d = 13, h = 3.3, r = K.r, pale = b.bg === '#f4f1ea' || b.bg === '#ffffff', A = pale ? b.acc : b.bg, menu = MENUS[b.menu] || MENUS.gift, chrome = I.mat('#cdd2d5', .15, .95), black = I.mat('#141416', .35, .1), HIDE = 'gloss:#1b1a1c', W = 'gloss:#f3f0eb', barber = /barber|men|cuts/i.test(o.name || '');
-  I.sound = 'music'; I.look = { level: 3.4, bounce: .62, tint: '#fff3e8', air: '#fff4ea', ground: '#a89a90', mirror: 7 };
+  I.sound = 'music'; I.look = { level: 4, bounce: .62, tint: '#fff3e8', air: '#fff4ea', ground: '#a89a90', mirror: 7 };
   K.shell({ w, d, h, floor: barber ? 'checker:#26282b:#e9e5dc' : 'wood:#b9a184', walls: { w: barber ? 'brick:#7a4030' : 'paint:#efe7e1', n: 'paint:' + (barber ? '#28323a' : '#d9c4bb'), all: 'paint:#f1ece6' }, ceil: 'paint:#f5f2ec', base: '#4a4340', open: true });
   K.storefront({ frame: '#1d1d1f', sill: .12, top: 2.7, door: 1.7, mat: '#26262a' }); K.wear([[0, d / 2 - 1, 0, -4, 1]], .5); for (const x of [-2.2, 0, 2.2]) for (const z of [-4.6, -2, .6, 3.2]) K.pot(x, h, z, '#fff0de', .9); yield;
   // stations along both walls: shelf, tall mirror with lamps round it, chair, trolley, tools
@@ -37,7 +37,7 @@ export function* salonRoom(I, o, K) {
 
 export function* autoRoom(I, o, K) {
   const b = I.b, w = 13, d = 11, h = 3.2, r = K.r, pale = b.bg === '#f4f1ea' || b.bg === '#ffffff', A = pale ? b.acc : b.bg, menu = [MENUS.hardware[6], MENUS.fuel[6], MENUS.hardware[5], MENUS.hardware[1]], steel = I.mat('#8f979c', .4, .75), black = I.mat('#17181a', .5, .2), yel = I.mat('#e8b81c', .5);
-  I.sound = 'hum'; I.look = { level: 2.8, bounce: .5, tint: '#f1f4f2', air: '#f6f8f6', ground: '#77787a', mirror: 5 };
+  I.sound = 'hum'; I.look = { level: 3.6, bounce: .5, tint: '#f1f4f2', air: '#f6f8f6', ground: '#77787a', mirror: 5 };
   K.shell({ w, d, h, floor: 'vinyl:#8f9394', walls: { all: 'paint:#d9dcdc' }, ceil: 'ceiltile:#d6d8d6', base: '#2a2c2e', open: true }); K.storefront({ frame: '#7c8286', sill: .7, top: 2.5, door: 1.7, mat: '#1f2022' }); K.wear([[0, d / 2 - 1, 0, -1.2, 1.2]], 2);
   for (const x of [-4, 0, 4]) for (const z of [-.8, 2.6]) K.tube(x, h, z, .28, 1.2, '#f7fffa', 2.2, 1.7); for (const s of [-1, 1]) I.box(.03, .22, d - .2, I.mat(A, .45), s * (w / 2 - .02), 1.05, 0, 0, 0); yield;
   // ----- the bay behind a long window: a car on the lift, tool chests, a door of light

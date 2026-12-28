@@ -26,7 +26,7 @@ export function stock(K, list, len, room, depth, y, at, ry, { tags = true, full 
 }
 // back-to-back shelving running north to south
 export function gondola(K, x, z0, z1, { h = 1.85, levels = 5, depth = .42, steel = 'gloss:#e3e5e4', back = 'paint:#c9cccb', foot = '#3a3d40', want, rail = '#d9dbda', sides = [-1, 1] }) {
-  const I = K.I, len = z1 - z0, zc = (z0 + z1) / 2; K.box(.05, h, len, back, x, 0, zc, 0, 0); for (const z of [z0, z1]) K.box(.06, h + .02, .05, steel, x, 0, z, 0, .004);
+  const I = K.I, len = z1 - z0, zc = (z0 + z1) / 2; K.box(.05, h, len, back, x, 0, zc, 0, 0); for (const [z, u] of [[z0, -1], [z1, 1]]) K.box(sides.length > 1 ? depth * 2 + .02 : depth, h + .02, .035, steel, x + (sides.length > 1 ? 0 : sides[0] * depth / 2), 0, z + u * .012, 0, .006);
   for (const s of sides) for (let l = 0; l < levels; l++) {
     const y = .13 + l * (h - .2) / levels, dp = l ? depth - .05 : depth; if (!l) I.box(dp, .13, len, I.mat(foot, .6), x + s * dp / 2, 0, zc, 0, 0); K.box(dp, .022, len - .02, steel, x + s * dp / 2, y, zc, 0, 0); I.box(.014, .042, len - .02, I.mat(rail, .45, .1), x + s * (dp + .004), y - .02, zc, 0, 0);
     for (let k = 1, n = Math.round(len / 1.2); k < n && l; k++) I.box(dp * .9, .05, .012, I.mat('#aeb2b3', .5, .3), x + s * dp * .45, y - .05, z0 + k * len / n, 0, 0);

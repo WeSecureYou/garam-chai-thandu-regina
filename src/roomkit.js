@@ -193,10 +193,10 @@ export class RoomKit {
     for (const [x, l] of panes) {
       const n = Math.max(1, Math.round(l / 1.5)); for (let i = 0; i <= n; i++) I.box(.055, top - sill, .09, F, x - l / 2 + i * l / n, sill, z + .06, 0, 0);
       for (const y of [sill, top - .05, top - .62]) I.box(l, .05, .09, F, x, y, z + .06, 0, 0); this.box(l + .1, .04, .26, 'stone:#cfcac0', x, sill - .04, z + .03, 0, .008); I.glass(l, top - sill, x, (sill + top) / 2, z + .1);
-      this.light(x, (sill + top) / 2, z - .02, night ? '#5a6c9a' : '#dbe7f5', (night ? .12 : 1.5) * l * (top - sill) / 4, 1, [0, -.2, -.98]);
+      for (let q = 0; q < n; q++) this.light(x - l / 2 + (q + .5) * l / n, (sill + top) / 2, z - .02, night ? '#5a6c9a' : '#dfe9f5', (night ? .12 : 2.6) * l / n * (top - sill) / 4, .8, [0, -.2, -.98]);
     }
     for (const s of [-1, 1]) { const x = s * door / 4; for (const u of [-1, 1]) I.box(.07, 2.12, .06, F, x + u * (door / 4 - .035), 0, z + .02, 0, 0); for (const y of [0, 2.06]) I.box(door / 2, .09, .06, F, x, y, z + .02, 0, 0); I.glass(door / 2 - .14, 1.95, x, 1.07, z + .02); I.box(.03, .5, .04, I.mat('#c7ccd0', .2, .9), x - s * (door / 4 - .14), .95, z - .05, 0, .012); }
-    for (const u of [-1, 1]) I.box(.08, top, .12, F, u * (door / 2 + .02), 0, z + .02, 0, 0); I.box(door + .16, .1, .12, F, 0, 2.14, z + .02, 0, 0); I.glass(door, top - 2.24, 0, (top + 2.24) / 2, z + .04); this.light(0, 1.5, z - .05, night ? '#5a6c9a' : '#dbe7f5', night ? .1 : 1.2, 1, [0, -.2, -.98]);
+    for (const u of [-1, 1]) I.box(.08, top, .12, F, u * (door / 2 + .02), 0, z + .02, 0, 0); I.box(door + .16, .1, .12, F, 0, 2.14, z + .02, 0, 0); I.glass(door, top - 2.24, 0, (top + 2.24) / 2, z + .04); this.light(0, 1.5, z - .05, night ? '#5a6c9a' : '#dfe9f5', night ? .1 : 1.9, .8, [0, -.2, -.98]);
     this.box(door + .5, .014, 1.1, 'fabric:' + mat, 0, 0, z - .65, 0, 0); this.shadow(0, z - .12, w - .2, .3);
   }
   // grime that gathers where people and boots go: salt and slush inside the door, scuffed paths

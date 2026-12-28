@@ -8,7 +8,7 @@ import { LEAN } from './lean.js';
 
 export function* gasRoom(I, o, K) {
   const b = I.b, w = 11, d = 11, h = 2.95, menu = MENUS[b.menu] || MENUS.mini, n = menu.length, r = K.r, pale = b.bg === '#f4f1ea' || b.bg === '#ffffff', C1 = pale ? b.acc : b.bg, C2 = pale ? '#f0a51e' : b.acc;
-  I.sound = 'fridge'; I.look = { level: 3.1, bounce: .55, tint: '#f7f3df', air: '#f6fbf4', ground: '#7d7c72', mirror: 6 };
+  I.sound = 'fridge'; I.look = { level: 3.9, bounce: .55, tint: '#f7f3df', air: '#f6fbf4', ground: '#7d7c72', mirror: 6 };
   K.shell({ w, d, h, floor: 'porcelain:#b9b8b0:#5d5b55', walls: { all: 'walltile:#eceae2:#b4b1a6' }, ceil: 'ceiltile:#dfdccb', base: '#3c3f41', open: true });
   K.storefront({ frame: '#8f979c', sill: .75, top: 2.5, door: 1.8, mat: '#26282a' }); K.wear([[0, d / 2 - 1, 0, -2.6, .9], [0, 1.4, 3.4, .4, .8], [-3.6, -1.6, -3.6, 1.8, .7], [-3.4, -3.6, 2, -3.6, .7]], 1.25);
   for (const x of [-3.6, 0, 3.6]) for (const z of [-3.6, 0, 3.6]) { const old = x < 0 && z > 0; K.tube(x, h + .012, z, .58, 1.18, old ? '#ffe9b8' : '#f6fff6', old ? 1.1 : 1.9, old ? 1.1 : 1.5); }

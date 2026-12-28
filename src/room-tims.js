@@ -6,7 +6,7 @@ import { LEAN } from './lean.js';
 
 export function* timsRoom(I, o, K) {
   const b = I.b, w = 13, d = 12, h = 3.4, r = K.r, cz = -d / 2 + 3.1, RED = b.bg;
-  I.sound = 'cafe'; I.look = { level: 2.7, bounce: .5, tint: '#ffe2c0', air: '#ffe9cc', ground: '#7a5c44', mirror: 5 };
+  I.sound = 'cafe'; I.look = { level: 3.7, bounce: .5, tint: '#ffe2c0', air: '#ffe9cc', ground: '#7a5c44', mirror: 5 };
   const black = I.mat('#17181b', .38, .35), chrome = I.mat('#c9ced3', .2, .9), white = I.mat('#f3efe6', .55), glow = I.mat('#ffe7c2', 1, 0, 1.8), dark = I.mat('#2a1a10', .6);
   K.shell({ w, d, h, floor: 'porcelain:#a08b74:#62564a', walls: { n: 'paint:#3a2f29', s: 'paint:#ece2cc', all: 'paint:#e8dcc4' }, ceil: 'paint:#efe9dc', open: true });
   K.storefront({ frame: '#2e2a28' });

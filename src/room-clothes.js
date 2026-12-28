@@ -11,7 +11,7 @@ function spot(K, x, y, z, tx, ty, tz, i = 2, c = '#fff1dc') { const I = K.I, d =
 
 export function* clothesRoom(I, o, K) {
   const b = I.b, w = 16, d = 14, h = 4, menu = MENUS[b.menu] || MENUS.gift, r = K.r, white = b.bg === '#f4f1ea' || b.bg === '#ffffff', BG = white ? b.acc : b.bg, K1 = I.mat('#17171a', .5, .3), OAK = 'wood:#cda878';
-  I.sound = 'music'; I.look = { level: 2.5, bounce: .42, tint: '#fff2e2', air: '#fff0dc', ground: '#8a7660', mirror: 3 };
+  I.sound = 'music'; I.look = { level: 3.5, bounce: .42, tint: '#fff2e2', air: '#fff0dc', ground: '#8a7660', mirror: 3 };
   K.shell({ w, d, h, floor: 'wood:#c7a57c', walls: { n: 'paint:#efebe4', all: 'paint:#e9e5de' }, ceil: 'paint:#1b1b1e', base: '#1c1c1f', open: true });
   K.storefront({ frame: '#19191b', sill: .06, top: 3, door: 2.2, mat: '#1f1f22' }); K.wear([[0, d / 2 - 1, 0, -3, 1], [-3.4, 3, -3.4, -3, .8], [3.4, 3, 3.4, -3.4, .8]], .5);
   for (const x of [-4.6, 0, 4.6]) { I.box(.04, .04, d - 1.4, K1, x, h - .3, 0, 0, 0); for (const z of [-5, 0, 5]) I.box(.012, .28, .012, K1, x, h - .28, z, 0, 0); } for (let z = -6; z <= 6; z += 2) I.box(w, .06, .09, I.mat('#242428', .8), 0, h - .1, z, 0, 0); yield;
@@ -35,7 +35,7 @@ export function* clothesRoom(I, o, K) {
 
 export function* thriftRoom(I, o, K) {
   const b = I.b, w = 17, d = 15, h = 3.7, menu = MENUS[b.menu] || MENUS.gift, r = K.r, white = b.bg === '#f4f1ea' || b.bg === '#ffffff', BG = white ? b.acc : b.bg;
-  I.sound = 'store'; I.look = { level: 3, bounce: .6, tint: '#f2f3ea', air: '#f7f9f2', ground: '#83857f', mirror: 4 };
+  I.sound = 'store'; I.look = { level: 3.8, bounce: .6, tint: '#f2f3ea', air: '#f7f9f2', ground: '#83857f', mirror: 4 };
   K.shell({ w, d, h, floor: 'vinyl:#c9c6b8', walls: { n: 'paint:#dfd8c6', all: 'paint:#e6e2d6' }, ceil: 'ceiltile:#dcdacd', base: '#5b534a', open: true });
   K.storefront({ frame: '#8a8f93', sill: .6, top: 2.6, door: 2 }); K.wear([[0, d / 2 - 1, 0, -5, 1.2], [-5, 3.8, 5, 3.8, .9], [-5, -5.4, 5, -5.4, .9]], 1.4);
   for (const x of [-5.6, -1.9, 1.9, 5.6]) for (const z of [-5, -1.7, 1.7, 5]) K.tube(x, h, z, .28, 1.5, (x * z) % 3 > 1 ? '#f1ffe9' : '#fffef4', 2, 1.6); yield;

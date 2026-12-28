@@ -13,7 +13,7 @@ const FRUIT = [['ball', 'apple', .078], ['ball', 'orange', .08], ['ball', 'green
 
 export function* groceryRoom(I, o, K) {
   const b = I.b, big = !!b.big, w = big ? 25 : 18, d = big ? 20 : 17, h = big ? 5.4 : 4.4, L = MENUS[b.menu] || MENUS.grocery, r = K.r, z0 = -d / 2 + 2.9, z1 = d / 2 - 6.6;
-  I.sound = 'store'; I.look = { level: 3.3, bounce: .62, tint: '#fdf6e8', air: '#fff8ee', ground: '#8d8a84', mirror: 8 };
+  I.sound = 'store'; I.look = { level: 4.1, bounce: .62, tint: '#fdf6e8', air: '#fff8ee', ground: '#8d8a84', mirror: 8 };
   K.shell({ w, d, h, floor: 'terrazzo:#c9c6be', walls: { n: 'paint:#e9e6dd', w: 'paint:#dfe4d6', all: 'paint:#ebe8e0' }, ceil: 'deck:#d9dbda', base: '#54585b', open: true });
   K.storefront({ frame: '#555b60', sill: .3, top: 3, door: 2.4, mat: '#2d3033' });
   K.wear([[0, d / 2 - 1, 0, z0, 1.2], [-w * .4, z1 + 1.4, w * .4, z1 + 1.4, 1.1], [-w * .33, z1, -w * .33, z0, .8], [w * .2, d / 2 - 2, w * .2, z1, .8]], .8);

@@ -7,7 +7,7 @@ import { BANKS } from './life.js';
 
 export function* bankRoom(I, o, K) {
   const B = I.bk = BANKS.find(b => b.sign === o.name), c = B?.c || '#1f4e79', w = 14, d = 12, h = 4.2, cz = -d / 2 + 2.6, A = I.G.lifeui, r = K.r, OAK = 'wood:#b58f63', brass = I.mat('#b9b3a4', .25, .85), W = 'gloss:#f1f1ee';
-  o = { ...o, bank: B }; I.sound = 'quiet'; I.look = { level: 2.9, bounce: .6, tint: '#fff6e8', air: '#fff6ea', ground: '#9b9184', mirror: 6 };
+  o = { ...o, bank: B }; I.sound = 'quiet'; I.look = { level: 3.8, bounce: .6, tint: '#fff6e8', air: '#fff6ea', ground: '#9b9184', mirror: 6 };
   K.shell({ w, d, h, floor: 'marble', walls: { n: 'paint:#e8e4db', all: 'paint:#efece5' }, ceil: 'paint:#f4f2ec', base: '#6f675c', open: true });
   K.storefront({ frame: '#4a4d50', sill: .1, top: 3.3, door: 2.2, mat: '#3a3d42' }); K.wear([[0, d / 2 - 1, 0, cz + 1.4, .8]], .45);
   // ceiling: a dropped raft with light round its edge, small lamps in rows

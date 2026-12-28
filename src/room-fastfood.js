@@ -9,7 +9,7 @@ import { LEAN } from './lean.js';
 const LINE = { subs: 1, wrap: 1, asian: 1, taco: 1, indian: 1 };
 export function* fastRoom(I, o, K) {
   const b = I.b, w = 15, d = 14, h = 3.6, cz = -d / 2 + 3.5, r = K.r, pale = b.bg === '#f4f1ea' || b.bg === '#ffffff', A = pale ? b.acc : b.bg, B = pale ? '#2a2d31' : b.acc, line = LINE[b.menu], G = 'gloss:' + A, black = I.mat('#17181a', .4, .3), chrome = I.mat('#c9ced2', .2, .9), WT = 'walltile:#f0eee8';
-  I.sound = 'cafe'; I.look = { level: 3.5, bounce: .6, tint: '#fff5e4', air: '#fff6e6', ground: '#a08f80', mirror: 7 };
+  I.sound = 'cafe'; I.look = { level: 4.1, bounce: .6, tint: '#fff5e4', air: '#fff6e6', ground: '#a08f80', mirror: 7 };
   K.shell({ w, d, h, floor: `checker:${A}:#ece8de`, walls: { n: WT, all: 'paint:#efeadf' }, ceil: 'ceiltile', base: '#3a3a3c', open: true });
   K.storefront({ frame: '#26282b', sill: .55, top: 2.75, door: 1.9, mat: '#2c2c2e' }); K.wear([[0, d / 2 - 1, 0, cz + 1.3, 1.1], [-5, 3, 5, 3, .6]], 1);
   for (const x of [-5, -1.7, 1.7, 5]) for (const z of [-.6, 2.4, 5]) K.tube(x, h, z, .58, 1.18, '#fff8ec', 2, 1.7); for (const x of [-5, -1.6, 1.6, 5]) K.tube(x, h, -d / 2 + 1.5, .58, 1.18, '#fbfeff', 2.4, 1.9); yield;
