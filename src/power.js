@@ -15,6 +15,7 @@ export const QUAL = LEAN ? HAND : DESK;
 // failure never comes round twice. px is the most pixels drawn (millions), tex the largest picture kept on the chip.
 const LKEY = 'gctrLite', keep = o => { try { localStorage[LKEY] = JSON.stringify(o); } catch { /* private mode */ } }, held = () => { try { const o = JSON.parse(localStorage[LKEY] || 'null'); return o && Date.now() - o.t < 5 * 864e5 ? o : {}; } catch { return {}; } };
 const tablet = LEAN && Math.min(screen.width, screen.height) > 600, floor = tablet ? 1 : 0;
+export const spent = !!held().why; // the last page ended because the graphics chip gave up
 export let fell = ''; // what went wrong last time, for the owner's numbers page
 { const o = held(); if (o.open && Date.now() - o.open < 18e4) { fell = 'page killed while opening'; keep({ n: Math.min(3, Math.max(floor, o.n || 0) + 1), t: Date.now(), bad: (o.bad || 0) + 1 }); } else if (o.why) { fell = o.why; keep({ ...o, why: '' }); } }
 const ask = +new URLSearchParams(location.search).get('lite'); // ?lite=1 to 3 asks for a lighter game by hand
