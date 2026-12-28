@@ -71,6 +71,9 @@
     {"id": "bld-casino", "at": {"x": 312, "z": -482, "yaw": -3.094, "cp": 0}, "cam": {"from": [312, 1.7, -482], "to": [309, 10, -545]}, "hour": 13, "weather": "sunny", "season": "summer"},
     {"id": "bld-mc1", "at": {"x": 104, "z": -78, "yaw": -2.385, "cp": 0}, "cam": {"from": [104, 1.7, -78], "to": [70, 38, -114]}, "hour": 14, "weather": "sunny", "season": "summer"},
     {"id": "bld-globe", "at": {"x": 92, "z": -283, "yaw": 0.654, "cp": 0}, "cam": {"from": [92, 1.7, -283], "to": [128, 18, -236]}, "hour": 16, "weather": "sunny", "season": "summer"},
+    {"id": "bld-gov", "at": {"x": -2470, "z": -690, "yaw": -0.996, "cp": 0}, "cam": {"from": [-2470, 2.2, -690], "to": [-2504, 5, -668]}, "hour": 16, "weather": "sunny", "season": "summer"},
+    {"id": "bld-blessed", "at": {"x": 88, "z": 140, "yaw": 0.858, "cp": 0}, "cam": {"from": [88, 2, 140], "to": [132, 13, 178]}, "hour": 16, "weather": "sunny", "season": "summer"},
+    {"id": "bld-cross", "at": {"x": 402, "z": -262, "yaw": -2.650, "cp": 0}, "cam": {"from": [402, 18, -262], "to": [379, 5, -305]}, "hour": 16, "weather": "sunny", "season": "summer"},
     { "id": "wall-porch", "at": { "x": 1409.5, "z": -205, "yaw": -1.0, "cp": -0.02 }, "hour": 14.5, "weather": "clear" },
     { "id": "wall-entry", "at": { "x": 919.6, "z": 2507.1, "yaw": -1.75, "cp": -0.02 }, "hour": 14, "weather": "clear" },
     { "id": "wall-aptdry", "at": { "x": -3491.8, "z": 4658.4, "yaw": -1.56, "cp": -0.06 }, "hour": 14, "weather": "sunny", "season": "summer" }
