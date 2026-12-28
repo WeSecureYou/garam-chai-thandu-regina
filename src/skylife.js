@@ -960,38 +960,40 @@ export class SkyLife {
 
           if (aBKind < 0.5) {
             // Geese in V-formation: strong in summer & fall/transition, lighter in spring/winter
-            float seasonVis = max(max(uSummer, uFall), max(uSpring * 0.9, uWinter * 0.65));
+            float seasonVis = max(max(uSummer * .8, uFall), uSpring); // on their way in spring and fall, gone in winter
             vis = seasonVis * (1.0 - uRain * 0.85) * smoothstep(0.04, 0.32, uDay + uDusk * 0.6);
             float alt = aBGroup.x;
             yaw = aBGroup.y;
             float speed = aBGroup.z;
-            float span = 620.0;
-            float u = fract(aBGroup.w + (uTime * speed) / span) * span - span * 0.5;
+            // the flock has its own line across the city; the lines repeat far beyond what the eye can make out
+            const vec2 span = vec2(2400.0, 1500.0);
             vec2 fwd = vec2(sin(yaw), cos(yaw));
             vec2 rgt = vec2(cos(yaw), -sin(yaw));
+            vec2 at = fract((vec2(aBGroup.w * 2400.0 + uTime * speed, aBGroup.w * 5200.0) - vec2(dot(uCamPos.xz, fwd), dot(uCamPos.xz, rgt))) / span + .5) * span - span * .5;
+            float u = at.x;
             float sway = sin(uTime * 0.5 + aBData.w) * 0.8;
             basePos = vec3(
-              uCamPos.x + fwd.x * (u + aBData.z) + rgt.x * (aBData.x),
+              uCamPos.x + fwd.x * (u + aBData.z) + rgt.x * (at.y + aBData.x),
               alt + aBData.y + sway,
-              uCamPos.z + fwd.y * (u + aBData.z) + rgt.y * (aBData.x)
+              uCamPos.z + fwd.y * (u + aBData.z) + rgt.y * (at.y + aBData.x)
             );
-            sc = 1.55;
+            sc = 1.0;
             // Rhythmic goose wingbeat with outer wing lag
             float beat = uTime * 5.2 + aBData.w;
             flap = sin(beat) * 0.52;
             if (aPart > 2.5) flap = sin(beat - 0.55) * 0.72;
             p.y += abs(p.x) * flap;
-            // Soft silhouette fade near wrap edges
-            vis *= smoothstep(span * 0.5, span * 0.42, abs(u));
+            sc *= smoothstep(750.0, 620.0, length(at));
           } else if (aBKind < 1.5) {
             // Loose flock of starlings / crows at dusk (and faint in morning/day)
-            float duskBoost = clamp(uDusk * 1.4 + uDay * 0.48, 0.0, 1.0);
-            vis = duskBoost * (1.0 - uRain * 0.8);
+            float duskBoost = clamp(uDusk * 1.4, 0.0, 1.0);
+            vis = duskBoost * (1.0 - uRain * 0.8) * max(uFall, uSummer * .6); // the big flocks gather in the evening, late in the year
             float gAng = uTime * 0.14 + aBGroup.w;
+            vec2 home = floor(uCamPos.xz / 1500.0 + .5) * 1500.0 + vec2(180.0, -240.0);
             vec3 center = vec3(
-              uCamPos.x + cos(gAng) * 115.0 + sin(gAng * 2.1) * 28.0,
+              home.x + cos(gAng) * 115.0 + sin(gAng * 2.1) * 28.0,
               aBGroup.x + sin(uTime * 0.35 + aBGroup.w) * 8.0,
-              uCamPos.z + sin(gAng) * 115.0
+              home.y + sin(gAng) * 115.0
             );
             float swirl = uTime * aBGroup.y * 2.2 + aBData.w;
             vec3 off = vec3(
@@ -1008,19 +1010,20 @@ export class SkyLife {
             p.y += abs(p.x) * flap;
           } else {
             // Soaring prairie hawks (wide glide circles, mostly daytime)
-            vis = smoothstep(0.12, 0.45, uDay) * (1.0 - uRain * 0.9);
+            vis = smoothstep(0.12, 0.45, uDay) * (1.0 - uRain * 0.9) * (1.0 - uWinter); // Swainson's hawks winter in Argentina
             float rad = aBData.x;
             float alt = aBData.y + sin(uTime * 0.22 + aBData.w) * 6.0;
             float dir = aBData.z;
             float ang = aBData.w + uTime * aBGroup.z * dir;
+            vec2 own = aBGroup.xy * 5.0, rel = fract((own - uCamPos.xz) / 1300.0 + .5) * 1300.0 - 650.0; // each keeps its own piece of prairie
             basePos = vec3(
-              uCamPos.x + aBGroup.x + cos(ang) * rad,
+              uCamPos.x + rel.x + cos(ang) * rad,
               alt,
-              uCamPos.z + aBGroup.y + sin(ang) * rad
+              uCamPos.z + rel.y + sin(ang) * rad
             );
             yaw = atan(-sin(ang) * dir, cos(ang) * dir);
             roll = -dir * 0.26;
-            sc = aBGroup.w;
+            sc = aBGroup.w * .72 * smoothstep(640.0, 540.0, max(abs(rel.x), abs(rel.y)));
             // Mostly soaring glides with occasional slow flaps
             float soar = smoothstep(0.75, 0.98, sin(uTime * 0.35 + aBData.w * 2.0));
             flap = 0.08 + soar * sin(uTime * 4.5 + aBData.w) * 0.38;
@@ -1033,6 +1036,7 @@ export class SkyLife {
             return;
           }
 
+          sc *= smoothstep(0.02, 0.3, vis);
           mat3 m = rotY(yaw) * rotZ(roll);
           vec3 wp = basePos + m * (p * sc);
           vN = normalize(m * normal);
