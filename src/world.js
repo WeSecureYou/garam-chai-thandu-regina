@@ -1154,7 +1154,9 @@ vec2 pudRip(vec2 p,float t,float pool){
         float wetAlpha=gWet*mix(mix(.12,.28,uNight),mix(.32,.68,uNight),smoothstep(.1,.5,uWet));
         // Keep the wet reflection continuous across pool shores, including in daylight.
         if(carriage) wetAlpha=gWet*mix(.34,.72,uNight)*(1.18-gR);
-        gl_FragColor.a = 1. - clamp(max(wetAlpha, gPud) * (1. - gPaint * .3) + gIce * .90, 0., 1.);`)
+        gl_FragColor.a = 1. - clamp(max(wetAlpha, gPud) * (1. - gPaint * .3) + gIce * .90, 0., .98);
+        // only the wet-mirror pass reads this. Low draws straight to the page, and Safari shows a see-through pixel as black
+        if(hi<.25) gl_FragColor.a = 1.;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gMetal;')
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
@@ -1307,8 +1309,8 @@ vec2 pudRip(vec2 p,float t,float pool){
           }
         }`);
   };
-  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v16';
-  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v12';
+  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v17';
+  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v13';
   const base = new THREE.Mesh(new THREE.PlaneGeometry(36000, 36000).rotateX(-Math.PI / 2), bm); base.position.y = -.03; base.receiveShadow = true; base.renderOrder = 4.9;
   // The land is painted after everything that stands on it, so no work goes into ground hidden behind buildings, cars and
   // trees. Its layers are stacked in order without writing depth; this last invisible sheet gives them all one depth.
