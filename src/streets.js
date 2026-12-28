@@ -1,7 +1,7 @@
 // Streamed street furniture, trees, signal lights, food stalls, set pieces and particles.
 import { SZ } from './season.js';
 import * as THREE from 'three';
-import { treesReady, TreeField } from './nature.js';
+import { treesReady, TreeField, FarWood } from './nature.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { propParts, createStall, STALLS } from './stalls.js';
 import { createSetpiece, SETPIECES } from './setpieces.js';
@@ -12,6 +12,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { sigState, signalMap, mastPlan, stopSpot, cowSpots, isExpressway } from './actors.js';
 import { Clutter } from './clutter.js';
+import { bare, grove } from './wascana.js';
 import { dressParts, dressMaterial } from './dressing.js';
 const M4 = new THREE.Matrix4(), TM = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3();
 const LAMP = ['#ff2a1c', '#ffb31c', '#24ff8c'];
@@ -107,7 +108,7 @@ export class Props {
     this.streetLights = [];
     this.contacts = new GroundContacts();
     this.group.add(this.contacts);
-    const cap = G.q.props; this.trees = treesReady() ? new TreeField(this.group) : null; for (const [id, near, far, nc] of [['streetlight', 110, 330, 60], ['hydrant', 70, 0, 20], ['bench', 70, 0, 26], ['garbagebin', 70, 0, 30], ['blockheater', 45, 0, 30], ['busstop', 180, 0, 12], ['billboard', 330, 0, 10], ['cow', 160, 0, 8], ['toran', 200, 0, 12]]) { let parts; try { parts = !LEAN && (id === 'hydrant' || id === 'bench' || id === 'garbagebin') ? [{ geometry: dressParts(id), material: this.dressed ||= dressMaterial(G.sky.U.night) }] : propParts(id); } catch (e) { console.warn('prop', id, e.message); continue; } if (!parts?.length) continue;
+    const cap = G.q.props; this.trees = treesReady() ? new TreeField(this.group) : null; this.wood = this.trees && new FarWood(this.group, this); for (const [id, near, far, nc] of [['streetlight', 110, 330, 60], ['hydrant', 70, 0, 20], ['bench', 70, 0, 26], ['garbagebin', 70, 0, 30], ['blockheater', 45, 0, 30], ['busstop', 180, 0, 12], ['billboard', 330, 0, 10], ['cow', 160, 0, 8], ['toran', 200, 0, 12]]) { let parts; try { parts = !LEAN && (id === 'hydrant' || id === 'bench' || id === 'garbagebin') ? [{ geometry: dressParts(id), material: this.dressed ||= dressMaterial(G.sky.U.night) }] : propParts(id); } catch (e) { console.warn('prop', id, e.message); continue; } if (!parts?.length) continue;
       if (id === 'streetlight') {
         // The stall bulbs share this atlas. Only the street fixtures follow the clock.
         const lamp = parts.find(p => p.material.emissiveMap);
@@ -134,12 +135,12 @@ export class Props {
     }, undefined, e => console.warn('cow model', e.message));
   }
   // one square of street furniture, in small steps: the caller decides how many of them fit in a frame
-  *gen(k) { let step = 0; const G = this.G, d = G.city.T.get(k), out = [], q = {}; if (!d) return out; const ok = (x, z, r, e) => { if (G.occupied(x, z, r + 1)) return false; const t = { x, z }; if (G.walls.push(t, r)) return false; if (G.walls.inside(G.M, x, z)) return false; const n = G.roads.near(x, z, null); return !n || n.d > n.e.w / 2 + (n.e === e ? .3 : 2.8); };
-    for (const [e, s] of d.e) { if (++step % 5 === 0) yield; const hwy = isExpressway(G.M, e), i = Math.round(s / 4), r0 = (G.M.nr[e.a] || 3) + 5, r1 = (G.M.nr[e.b] || 3) + 5; if (s < r0 || s > e.len - r1) continue; for (const sd of [-1, 1]) { const h = hash(e.id * 3.1 + sd, i), h2 = hash(i, e.id * 1.3 + sd); let id = null, o = 0, face = 0; if (e.c <= 2 && i % 9 === (sd > 0 ? 0 : 4)) { id = 'streetlight'; o = .95; } else if (hwy) continue; else if (e.c === 3 && i % 14 === (sd > 0 ? 2 : 9)) { id = 'streetlight'; o = .95; } else if (h < (e.c === 3 ? .82 : .62) && i % 2) { id = h2 < .18 ? 'spruce' : 'elm'; o = (e.c === 3 ? 4.4 : 4.6) + h2 * 1.4; sampleEdge(e, s, q); const ox = q.x - q.dz * sd * (e.w / 2 + 3.4), oz = q.z + q.dx * sd * (e.w / 2 + 3.4); if (paved(ox, oz)) { if (!LEAN && e.c <= 3) id = null; else if (i % 4 !== 1 || h > .5) id = null; else { id = 'elm'; o = .62; } } } else if (h > .985) { id = 'hydrant'; o = 2; } else if (h > .972) { id = 'garbagebin'; o = 2.1; } else if (h > .962 && e.c < 3) { id = 'bench'; o = 2.2; } else if (h > .945 && e.c === 3) { id = 'blockheater'; o = 3.1; } else if (h > .94 && e.c < 3 && e.c > 0) { id = 'busstop'; o = 3.1; } else if (h > .936 && e.c < 2) { id = 'billboard'; o = 8; } if (!id) continue; sampleEdge(e, s, q); const nx = -q.dz * sd, nz = q.dx * sd, x = q.x + nx * (e.w / 2 + o), z = q.z + nz * (e.w / 2 + o); if (!ok(x, z, id === 'busstop' ? 1.6 : id === 'billboard' ? 3 : id === 'elm' || id === 'spruce' ? 1.8 : .4, e)) continue; out.push({ id, x, z, ry: id === 'elm' || id === 'spruce' ? h2 * 6.28 : Math.atan2(-nx, -nz) + (id === 'billboard' ? .5 * sd : 0), s: id === 'elm' ? .8 + h2 * .5 : id === 'spruce' ? .7 + h2 * .8 : 1 }); } }
+  *gen(k, far = false) { let step = 0; const G = this.G, d = far ? G.city.peek(k) : G.city.T.get(k), out = [], q = {}; if (!d) return out; const ok = (x, z, r, e) => { if (G.occupied(x, z, r + 1)) return false; const t = { x, z }; if (G.walls.push(t, r)) return false; if (G.walls.inside(G.M, x, z)) return false; const n = G.roads.near(x, z, null); return !n || n.d > n.e.w / 2 + (n.e === e ? .3 : 2.8); };
+    for (const [e, s] of d.e) { if (++step % 5 === 0) yield; const hwy = isExpressway(G.M, e), i = Math.round(s / 4), r0 = (G.M.nr[e.a] || 3) + 5, r1 = (G.M.nr[e.b] || 3) + 5; if (s < r0 || s > e.len - r1) continue; for (const sd of [-1, 1]) { const h = hash(e.id * 3.1 + sd, i), h2 = hash(i, e.id * 1.3 + sd); let id = null, o = 0, face = 0; if (e.c <= 2 && i % 9 === (sd > 0 ? 0 : 4)) { id = 'streetlight'; o = .95; } else if (hwy) continue; else if (e.c === 3 && i % 14 === (sd > 0 ? 2 : 9)) { id = 'streetlight'; o = .95; } else if (h < (e.c === 3 ? .82 : .62) && i % 2) { id = h2 < .18 ? 'spruce' : 'elm'; o = (e.c === 3 ? 4.4 : 4.6) + h2 * 1.4; sampleEdge(e, s, q); const ox = q.x - q.dz * sd * (e.w / 2 + 3.4), oz = q.z + q.dx * sd * (e.w / 2 + 3.4); if (paved(ox, oz)) { if (!LEAN && e.c <= 3) id = null; else if (i % 4 !== 1 || h > .5) id = null; else { id = 'elm'; o = .62; } } } else if (h > .985) { id = 'hydrant'; o = 2; } else if (h > .972) { id = 'garbagebin'; o = 2.1; } else if (h > .962 && e.c < 3) { id = 'bench'; o = 2.2; } else if (h > .945 && e.c === 3) { id = 'blockheater'; o = 3.1; } else if (h > .94 && e.c < 3 && e.c > 0) { id = 'busstop'; o = 3.1; } else if (h > .936 && e.c < 2) { id = 'billboard'; o = 8; } if (!id) continue; sampleEdge(e, s, q); const nx = -q.dz * sd, nz = q.dx * sd, x = q.x + nx * (e.w / 2 + o), z = q.z + nz * (e.w / 2 + o); if (far && id !== 'elm' && id !== 'spruce') continue; if (!ok(x, z, id === 'busstop' ? 1.6 : id === 'billboard' ? 3 : id === 'elm' || id === 'spruce' ? 1.8 : .4, e)) continue; out.push({ id, x, z, ry: id === 'elm' || id === 'spruce' ? h2 * 6.28 : Math.atan2(-nx, -nz) + (id === 'billboard' ? .5 * sd : 0), s: id === 'elm' ? .8 + h2 * .5 : id === 'spruce' ? .7 + h2 * .8 : 1 }); } }
     // Downtown main street trees: bare winter elms/ashes/aspens in the furnishing strip (0.8-1.2 m from kerb)
     // every 9-14 m with natural gaps, dark iron grate + snow pit, slight lean, and warm string lights on some.
     const dress = [];
-    if (!LEAN) {
+    if (!LEAN && !far) {
       const doneE = new Set(), shops = d.b.filter(b => b.k !== 0);
       for (const [e] of d.e) {
         if (doneE.has(e) || e.c > 3 || isExpressway(G.M, e) || !e.main || e.len < 26) continue;
@@ -189,11 +190,13 @@ export class Props {
       }
     }
     if (dress.length) out.dress = dress;
-    const [i, j] = k.split(',').map(Number), x0 = i * TILE, z0 = j * TILE; for (const a of G.M.areasIn ? G.M.areasIn(k) : G.M.areas) { if (a.k !== 'p') continue; a.bb ||= a.p.reduce((b, v, n) => (n % 2 ? (b[1] = Math.min(b[1], v), b[3] = Math.max(b[3], v)) : (b[0] = Math.min(b[0], v), b[2] = Math.max(b[2], v)), b), [1e9, 1e9, -1e9, -1e9]); const b = a.bb; if (b[0] > x0 + TILE || b[2] < x0 || b[1] > z0 + TILE || b[3] < z0) continue; yield; for (let x = x0; x < x0 + TILE; x += 13, yield) for (let z = z0; z < z0 + TILE; z += 13) { const h = hash(x, z, 5); if (h > .64) continue; const X = x + hash(x, z, 9) * 13, Z = z + hash(z, x, 6) * 13; if (X < b[0] || X > b[2] || Z < b[1] || Z > b[3] || !pip(X, Z, a.p) || G.onIce(X, Z) || !ok(X, Z, 3.6)) continue; out.push({ id: h < .19 ? 'spruce' : 'elm', x: X, z: Z, ry: h * 40, s: .75 + hash(X, Z) * .7 }); } }
+    const [i, j] = k.split(',').map(Number), x0 = i * TILE, z0 = j * TILE; for (const a of G.M.areasIn ? G.M.areasIn(k) : G.M.areas) { if (a.k !== 'p') continue; a.bb ||= a.p.reduce((b, v, n) => (n % 2 ? (b[1] = Math.min(b[1], v), b[3] = Math.max(b[3], v)) : (b[0] = Math.min(b[0], v), b[2] = Math.max(b[2], v)), b), [1e9, 1e9, -1e9, -1e9]); const b = a.bb; if (b[0] > x0 + TILE || b[2] < x0 || b[1] > z0 + TILE || b[3] < z0) continue; yield; for (let x = x0; x < x0 + TILE; x += 13, yield) for (let z = z0; z < z0 + TILE; z += 13) { const h = hash(x, z, 5); if (h > .64) continue; const X = x + hash(x, z, 9) * 13, Z = z + hash(z, x, 6) * 13; if (bare(X, Z) || X < b[0] || X > b[2] || Z < b[1] || Z > b[3] || !pip(X, Z, a.p) || G.onIce(X, Z) || !ok(X, Z, 3.6)) continue; out.push({ id: h < .19 ? 'spruce' : 'elm', x: X, z: Z, ry: h * 40, s: .75 + hash(X, Z) * .7 }); } }
+    for (const t of grove(G.M, k)) if (ok(t.x, t.z, 1.5)) out.push(t);
     // a tree in front of most houses and one behind
     for (const b of d.b) { if (++step % 5 === 0) yield; if (b.k !== 0) continue; const h = hash(b.x, b.z, 21), h2 = hash(b.z, b.x, 22), p = b.p, f = b.f * 2, g = (f + 2) % p.length, dx = p[g] - p[f], dz = p[g + 1] - p[f + 1], l = Math.hypot(dx, dz) || 1, nx = dz / l, nz = -dx / l, t = hash(b.x, b.z) < .5 ? .84 : .16;
       if (h < .74) { const X = p[f] + dx * t + nx * (4 + h2 * 2), Z = p[f + 1] + dz * t + nz * (4 + h2 * 2); if (ok(X, Z, 1.3)) out.push({ id: h < .1 ? 'spruce' : 'elm', x: X, z: Z, ry: h * 40, s: .55 + h2 * .4 }); }
       if (h2 < .78) { const X = b.x - nx * (b.r + 3) + dx / l * (h - .5) * 9, Z = b.z - nz * (b.r + 3) + dz / l * (h - .5) * 9; if (ok(X, Z, 1.4)) out.push({ id: h2 < .12 ? 'spruce' : 'elm', x: X, z: Z, ry: h2 * 40, s: .7 + h * .5 }); } }
+    if (far) return out;
     for (let a = Math.floor(x0 / 600); a <= Math.floor((x0 + TILE) / 600); a++) for (let b = Math.floor(z0 / 600); b <= Math.floor((z0 + TILE) / 600); b++) for (const c of (yield, cowSpots(G.M, G.roads, a, b))) if (c.x >= x0 && c.x < x0 + TILE && c.z >= z0 && c.z < z0 + TILE && ok(c.x, c.z, .9, c.kerb || null)) out.push({ id: 'cow', x: c.x, z: c.z, ry: c.ry, s: 1 });
     out.posts = []; for (const p of out) if (HARD[p.id]) out.posts.push(this.post(p.x, p.z, HARD[p.id] * (p.s || 1))); return out; }
   // streets far behind us are forgotten and built again on the way back
@@ -201,7 +204,7 @@ export class Props {
   post(x, z, r) { const k = Math.floor(x / 8) + ',' + Math.floor(z / 8); let a = this.posts.get(k); if (!a) this.posts.set(k, a = []); const q = [x, z, r]; q.home = a; a.push(q); return q; }
   hit(p, r) { const i = Math.floor(p.x / 8), j = Math.floor(p.z / 8); let n = null; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const q of this.posts.get((i + a) + ',' + (j + b)) || []) { const dx = p.x - q[0], dz = p.z - q[1], R = r + q[2], d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { n = { x: dx / d, z: dz / d }; p.x += n.x * (R - d); p.z += n.z * (R - d); } } return n; }
   update(x, z, dt) {
-    this.clutter?.update(x, z, dt);
+    this.clutter?.update(x, z, dt); this.wood?.update(x, z, !dt);
     sway.value += dt;
     const night = this.G.sky.U.night.value;
     if (this.bulb && night !== this._lastNight) { this._lastNight = night; this.bulb.emissiveIntensity = night * 6; }
@@ -234,7 +237,7 @@ export class Props {
         }
         const d = Math.hypot(p.x - x, p.z - z);
         if (tree) {
-          if (d > (p.id === 'elm' ? 520 : 600) * this.G.q.props) continue;
+          if (d > (p.id === 'elm' ? 520 : 600) * this.G.q.props) continue; // from here on FarWood draws them
           if (p.leanX || p.leanZ) Q.setFromEuler(E.set(p.leanX || 0, p.ry, p.leanZ || 0)); else Q.setFromAxisAngle(UP, p.ry);
           if (p.id === 'elm') { const w = hash(p.x, p.z, 31); S.set(p.s * (.92 + w * .34), p.s * (1.08 - w * .2), p.s * (.92 + w * .34)); } else S.setScalar(p.s);
           this.trees.add(p.id, p.x, p.z, M4.compose(V.set(p.x, 0, p.z), Q, S), p.pit ? Math.max(d, 29) : d, this.G.q.props);
@@ -257,7 +260,7 @@ export class Props {
     }
     yield; this.streetLights.length = 0; for (const q of lights) this.streetLights.push(q); this.contacts.nearby.length = 0; for (const q of nearby) this.contacts.nearby.push(q);
     this.contacts.update(this.G);
-    this.trees?.end();
+    this.trees?.end(); this.wood?.near(x, z, this.G.q.props);
     for (const [k, T] of all) { for (const m of T.nm) { m.count = c[k][0]; if (m.count > 0) { m.instanceMatrix.needsUpdate = true; if (m.frustumCulled) m.computeBoundingSphere(); } m.visible = m.count > 0; } for (const m of T.fm) { m.count = c[k][1]; if (m.count > 0) { m.instanceMatrix.needsUpdate = true; if (m.frustumCulled) m.computeBoundingSphere(); } m.visible = m.count > 0; } }
     this.pool.count = pn; if (pn > 0) this.pool.instanceMatrix.needsUpdate = true; yield; this.signalUpdate(x, z); }
   signalUpdate(x, z) {

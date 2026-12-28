@@ -235,29 +235,36 @@ function flatAtlas(geos, twigs, snowy) {
   return c;
 }
 
-function flatMesh(cap) {
+function flatMesh(cap, hide = null) {
   const g = new THREE.PlaneGeometry(FLAT, FLAT).translate(0, FLAT / 2 - .15, 0);
   const cell = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2);
   g.setAttribute('aCell', cell);
   const m = new THREE.MeshStandardMaterial({ alphaTest: .4, side: THREE.DoubleSide, roughness: 1 });
   m.onBeforeCompile = s => {
-    s.vertexShader = 'attribute vec2 aCell;\n' + s.vertexShader
+    if (hide) Object.assign(s.uniforms, hide);
+    s.vertexShader = (hide ? 'uniform vec4 uNear; uniform vec2 uThin;\n' : '') + 'attribute vec2 aCell; varying float vTone;\n' + s.vertexShader
       .replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = vMapUv * .5 + aCell;')
       .replace('#include <project_vertex>', `
         vec4 root = modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.);
+        ${hide ? `// the trees TreeField draws itself are left out here, and far away fewer and fewer are needed for the same wood
+        vec2 sq = abs(floor(root.xz / 250.) - floor(uNear.xy / 250.)); float rd = distance(root.xz, uNear.xy), keep = 1.;
+        if (max(sq.x, sq.y) < 2.5 && rd <= (aCell.x > .25 && aCell.y < .25 ? uNear.w : uNear.z)) keep = 0.;
+        if (fract(sin(dot(floor(root.xz * 4.), vec2(12.99, 78.23))) * 43758.55) < smoothstep(uThin.x, uThin.y, rd) * .72) keep = 0.;` : ''}
+        vTone = .82 + .36 * fract(sin(dot(floor(root.xz * 2.), vec2(41.3, 17.7))) * 9631.7);
         vec2 to = normalize(cameraPosition.xz - root.xz + vec2(1e-4));
         root.xyz += vec3(to.y, 0., -to.x) * position.x * length(instanceMatrix[0].xyz) + vec3(0., position.y * length(instanceMatrix[1].xyz), 0.);
         vec4 mvPosition = viewMatrix * root;
-        gl_Position = projectionMatrix * mvPosition;`)
+        gl_Position = ${hide ? 'keep < .5 ? vec4(2., 2., 2., 1.) : ' : ''}projectionMatrix * mvPosition;`)
       .replace('#include <worldpos_vertex>', 'vec4 worldPosition = root;');
-    s.fragmentShader = TWIGS + s.fragmentShader
+    s.fragmentShader = 'varying float vTone;\n' + TWIGS + s.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
         if (vMapUv.x > .5 && vMapUv.y < .5) diffuseColor.a = min(1., diffuseColor.a * (1. + log2(max(1., length(fwidth(vMapUv)) * ${LOW ? '512.' : '1024.'})) * .06));
-        else diffuseColor.a = twigCover(diffuseColor.a, vMapUv, ${LOW ? '512.' : '1024.'}, 1.);`)
+        else diffuseColor.a = twigCover(diffuseColor.a, vMapUv, ${LOW ? '512.' : '1024.'}, 1.);
+        diffuseColor.rgb *= mix(.58, 1., smoothstep(.12, .8, fract(vMapUv.y * 2.))) * vTone; // a crown shades its own lower half`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90 = 0.; material.specularColorBlended *= .18;')
-      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); vec3 nonPerturbedNormal = normal;');
+      .replace('#include <normal_fragment_begin>', '// the side of the crown that is turned to you: dark against the sun, bright with the sun behind you, like the real tree near by\nvec3 normal = normalize((viewMatrix * vec4(0., .6, 0., 0.)).xyz + normalize(vViewPosition) * .8); vec3 nonPerturbedNormal = normal;');
   };
-  m.customProgramCacheKey = () => 'flat_tree';
+  m.customProgramCacheKey = () => hide ? 'flat_tree_far' : 'flat_tree';
   const mesh = new THREE.InstancedMesh(g, m, cap);
   mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.receiveShadow = true; mesh.count = 0; mesh.visible = false;
   return mesh;
@@ -306,6 +313,43 @@ export class TreeField {
   }
 }
 
+// Every tree beyond TreeField's reach, in the very places where it will stand when you get there: one still picture book per
+// square, planted a little at a time and never touched again, so it costs a draw call and no work while you move.
+const mate = new THREE.Matrix4(), mq = new THREE.Quaternion(), mv = new THREE.Vector3(), ms = new THREE.Vector3(), UPW = new THREE.Vector3(0, 1, 0);
+export class FarWood {
+  constructor(group, props) {
+    this.props = props; this.tiles = new Map(); this.queue = []; this.n = 0; this.group = new THREE.Group(); group.add(this.group);
+    this.hide = { uNear: { value: new THREE.Vector4(1e9, 1e9, 0, 0) }, uThin: { value: new THREE.Vector2(700, 1900) } };
+    this.seed = flatMesh(1, this.hide); this.mat = this.seed.material; this.geo = this.seed.geometry; this.group.add(this.seed); // keeps the shader in the scene from the start
+    onSeason(({ id, snowy }) => { this.mat.map = forest.flat(stateOf(id, snowy)); });
+  }
+  get busy() { return !!(this.job || this.queue.length); }
+  near(x, z, k) { this.hide.uNear.value.set(x, z, 520 * k, 600 * k); }
+  plant(k, list) {
+    list = list.filter(p => p.id === 'elm' || p.id === 'spruce'); if (!list.length) return this.tiles.set(k, null);
+    const g = this.geo.clone(), cell = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 2), 2), m = new THREE.InstancedMesh(g, this.mat, list.length); g.setAttribute('aCell', cell);
+    list.forEach((p, i) => {
+      let name = p.id; if (name === 'elm') { const h = hash(p.x, p.z); name = h < .54 ? 'elm' : h < .93 ? 'ash' : 'aspen'; }
+      const w = woodHash(p.x, p.z, 31), sp = SPECIES.indexOf(name); if (p.id === 'elm') ms.set(p.s * (.92 + w * .34), p.s * (1.08 - w * .2), p.s * (.92 + w * .34)); else ms.setScalar(p.s);
+      m.setMatrixAt(i, mate.compose(mv.set(p.x, 0, p.z), mq.setFromAxisAngle(UPW, p.ry), ms)); cell.setXY(i, sp % 2 / 2, sp < 2 ? .5 : 0);
+    });
+    const [i, j] = k.split(',').map(Number); m.boundingSphere = new THREE.Sphere(new THREE.Vector3((i + .5) * 250, 8, (j + .5) * 250), 190); m.userData.at = [i, j]; m.matrixAutoUpdate = false; m.receiveShadow = true; m.visible = false; this.group.add(m); this.tiles.set(k, m);
+  }
+  update(x, z, whole) {
+    const G = this.props.G, R = woodReach(G.city.view), cx = Math.floor(x / 250), cz = Math.floor(z / 250);
+    if (this.cx !== cx || this.cz !== cz || this.R !== R) { this.cx = cx; this.cz = cz; this.R = R; this.hide.uThin.value.set(R * .35, R * .95); this.queue = []; const n = Math.ceil(R / 250);
+      for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const k = (cx + i) + ',' + (cz + j), d = Math.hypot(i, j); if (d * 250 <= R && !this.tiles.has(k) && this.job?.k !== k) this.queue.push([d, k]); }
+      this.queue.sort((a, b) => a[0] - b[0]); for (const [k, m] of this.tiles) { const [i, j] = k.split(',').map(Number); if (Math.hypot(i - cx, j - cz) * 250 > R + 600) { if (m) { this.group.remove(m); m.geometry.dispose(); m.dispose(); } this.tiles.delete(k); } } }
+    if (this.busy) { const end = performance.now() + (whole ? 250 : .7); do {
+      if (!this.job) { const [, k] = this.queue.shift(); this.job = { k, it: this.props.gen(k, true) }; }
+      const r = this.job.it.next(); if (r.done) { this.plant(this.job.k, r.value); this.job = null; this.n = 0; if (!this.queue.length) break; }
+    } while (performance.now() < end); }
+    if (this.n++ % 6) return; const fog = G.scene.fog?.density || 0, S = Math.min(R, fog ? 2.3 / fog : 1e9), N = 520 * G.q.props - 30;
+    for (const [, m] of this.tiles) if (m) { const [i, j] = m.userData.at, ax = i * 250, az = j * 250, dx = Math.max(ax - x, 0, x - ax - 250), dz = Math.max(az - z, 0, z - az - 250), fx = Math.max(Math.abs(x - ax), Math.abs(x - ax - 250)), fz = Math.max(Math.abs(z - az), Math.abs(z - az - 250)); m.visible = dx * dx + dz * dz < S * S && fx * fx + fz * fz > N * N; }
+  }
+}
+const woodHash = (x, z, k = 0) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
+const woodReach = view => LITE > 1 ? 0 : view > 900 ? 2100 : view > 600 ? 1700 : view > 400 ? 1150 : 700;
 async function loadTrees() {
   const [geos, bark, ashLeaf] = await Promise.all([treeGeos(), img('models/trees/bark.webp'), img('scan/ash.webp' + __SCAN__).catch(() => null)]);
   barkRows(geos);

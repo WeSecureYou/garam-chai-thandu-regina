@@ -17,10 +17,12 @@ import { entrance, wallWithDoor, footAndBelt } from './entrance.js';
 import { frontPlan, porchKind, veranda, garageFrame } from './houses.js';
 import { addIcicleRow, addWindowRelief, addFireEscape, addDownpipe, addRoofClutter, addHouseDetails, addWallDetails, addSkylinePlant, roofDeck, dressWall, capColour, addOfficeFrame, inKit } from './facade.js';
 import { facadeKit, kitDrop, kitUpdate } from './facadekit.js';
+import { FarCity } from './farcity.js';
 export const TILE = 250;
 export const hash = (x, z, k = 0) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
 const undelta = a => { const n = a.length / 2, o = new Float32Array(a.length); let x = 0, z = 0; for (let i = 0; i < n; i++) { x += a[i * 2]; z += a[i * 2 + 1]; o[i * 2] = x / 10; o[i * 2 + 1] = z / 10; } return o; };
 const mkBld = (b, i, names) => { const p = undelta(b[4]); let x = 0, z = 0, r = 0; const n = p.length / 2; for (let k = 0; k < n; k++) { x += p[k * 2] / n; z += p[k * 2 + 1] / n; } for (let k = 0; k < n; k++) r = Math.max(r, Math.hypot(p[k * 2] - x, p[k * 2 + 1] - z)); return { i, k: b[0], h: b[1] / 10, f: b[2], n: b[3], name: b[3] >= 0 ? names[b[3]] : '', p, x, z, r }; };
+const outerId = k => { const [i, j] = k.split(',').map(Number); return 1e5 + ((i + 64) * 128 + j + 64) * 1000; }; // the same number for a house whichever way you came
 const pieces = (p, max = 520) => { const o = []; let a = 0, l = 0; for (let i = 1; i < p.length / 2; i++) { l += Math.hypot(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1]); if (l > max || i === p.length / 2 - 1) { o.push(p.slice(a * 2, i * 2 + 2)); a = i; l = 0; } } return o; };
 export const boxOf = o => o.bb ||= (() => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; const p = o.p; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); } return [a, b, c, d]; })();
 // m: the core file. outer: buildings and signs away from the middle, by tile; City unpacks a tile when you get near it.
@@ -1327,7 +1329,7 @@ function noiseTex() { const N = 256, d = new Uint8Array(N * N * 4); const oct = 
   for (let c = 0; c < 4; c++) { const o = [8, 16, 32, 64].map((f, i) => oct(f, c * 9 + i)); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let v = 0, a = .5; for (const q of o) { v += q(x, y) * a; a *= .5; } d[(y * N + x) * 4 + c] = Math.min(255, v / .9375 * 255); } }
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; }
 // ---------- mesh builder for facades
-class GB {
+export class GB {
   constructor() { this.p = []; this.n = []; this.c = []; this.t = []; this.i = []; }
   v(x, y, z, nx, ny, nz, col, u, v, l) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.c.push(col[0], col[1], col[2]); this.t.push(u, v, l); return this.p.length / 3 - 1; }
   wall(x0, z0, x1, z1, y0, y1, col, l, cw, fh, ou = 0, ov = 0, vf, col1 = col) { const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz); if (L < .02) return; const nx = dz / L, nz = -dx / L, nu = Math.max(1, Math.round(L / cw)), v1 = vf ?? Math.max(1, Math.round((y1 - y0) / fh)); const a = this.v(x1, y0, z1, nx, 0, nz, col, ou, ov, l), b = this.v(x0, y0, z0, nx, 0, nz, col, ou + nu, ov, l), c = this.v(x0, y1, z0, nx, 0, nz, col1, ou + nu, ov + v1, l), d = this.v(x1, y1, z1, nx, 0, nz, col1, ou, ov + v1, l); this.i.push(a, b, c, a, c, d); }
@@ -1343,7 +1345,7 @@ const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 const HC = ['#ebe4d6', '#c6cfd2', '#a8b7a5', '#d9c6a3', '#8ea1b2', '#f1ede3', '#c8a384', '#869783', '#c8cac7', '#b3866c', '#e2d2ad', '#758b9a', '#be9688', '#6f7d71', '#69727a', '#bd9a66', '#94564a', '#546475'].map(lin), BC = ['#a5583f', '#8d4a38', '#b97a5a', '#9c6a50', '#c2a184', '#7c4638', '#d2c0a4', '#6d4a40'].map(lin), WHITE = lin('#ffffff'), SNOW = lin('#f7faff'), SLUSH_SNOW = lin('#aeb5be'), TRIM = lin('#f3f1ec'), DARK = lin('#4d5156'), STONE = lin('#f3e9d2');
 const CONC = lin('#8f8d88');
 const DOOR = ['#8b2f2a', '#2f5d50', '#2c4a6e', '#6a4a2f', '#e0a526', '#5b2f55'].map(lin);
-function obb(p) { const n = p.length / 2; let best = null; for (let i = 0; i < n; i++) { const j = (i + 1) % n, dx = p[j * 2] - p[i * 2], dz = p[j * 2 + 1] - p[i * 2 + 1], l = Math.hypot(dx, dz); if (l < 1) continue; const ux = dx / l, uz = dz / l; let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (let k = 0; k < n; k++) { const a = p[k * 2] * ux + p[k * 2 + 1] * uz, b = -p[k * 2] * uz + p[k * 2 + 1] * ux; a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); } const A = (a1 - a0) * (b1 - b0); if (!best || A < best.A) best = { A, ux, uz, a0, a1, b0, b1 }; } return best; }
+export function obb(p) { const n = p.length / 2; let best = null; for (let i = 0; i < n; i++) { const j = (i + 1) % n, dx = p[j * 2] - p[i * 2], dz = p[j * 2 + 1] - p[i * 2 + 1], l = Math.hypot(dx, dz); if (l < 1) continue; const ux = dx / l, uz = dz / l; let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (let k = 0; k < n; k++) { const a = p[k * 2] * ux + p[k * 2 + 1] * uz, b = -p[k * 2] * uz + p[k * 2 + 1] * ux; a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); } const A = (a1 - a0) * (b1 - b0); if (!best || A < best.A) best = { A, ux, uz, a0, a1, b0, b1 }; } return best; }
 // One real window: a pane set back inside a deep casing with shadow jambs, drip cap and sill
 function pane3(g, x, z, tx, tz, nx, nz, y0, w, h, trim, id, { bars = 1, rail = 1, lite = 0 } = {}) {
   const at = (s, y, d) => [x + tx * s + nx * d, y, z + tz * s + nz * d], hw = w / 2, y1 = y0 + h, F = .095, O = .085, q = (a, b, c, d, col = trim) => g.quad([a, b, c, d], col, L.plain, 3);
@@ -1354,15 +1356,19 @@ function pane3(g, x, z, tx, tz, nx, nz, y0, w, h, trim, id, { bars = 1, rail = 1
   box(-hw - F, -hw, y0 - F, y1 + F, O, jamb); box(hw, hw + F, y0 - F, y1 + F, O, jamb); box(-hw - F - .04, hw + F + .04, y1, y1 + F + .05, O + .035, jamb); box(-hw - F - .06, hw + F + .06, y0 - F, y0, O + .085, jamb);
   for (let i = 1; i <= bars; i++) { const s = -hw + w * i / (bars + 1); box(s - .022, s + .022, y0, y1, .036, jamb); } if (rail) box(-hw, hw, y0 + h * .5 - .022, y0 + h * .5 + .022, .038, jamb);
 }
-function house(g, b, r, r2, meta) {
-  const p = b.p, n = p.length / 2, st = Math.max(1, Math.round(b.h / 2.9)), y = b.h, h3 = hash(b.x, b.z, 21 + (b.i || 0) * .13), h4 = hash(b.z, b.x, 33 + (b.i || 0) * .29), fine = !!meta && !LEAN && !LITE;
+// what a house is clad in. The far city (farcity.js) asks too, so a street keeps its colours when you come near
+export function houseSkin(b, r, r2, h3, h4) {
   const age = hash(b.x, b.z, 41), ageShade = 1.0 - age * .13;
   const rawCol = HC[Math.floor((r * 7.3 + (b.i || 0) * .37) % 1 * HC.length)];
   const bcol = BC[Math.floor(h4 * BC.length)].map(v => v * (.92 + .12 * (1 - age)));
   // Varied Regina neighbourhood cladding: full brick, brick lower + siding, lapped siding, stucco, board & batten
   const fullBrick = h3 > .80 && r2 >= .16;
   const l = fullBrick ? L.bare : r2 < .14 ? L.render : h3 < .66 ? L.lap : h3 < .80 ? L.batten : L.lap;
-  const col = fullBrick ? bcol : rawCol.map(v => v * ageShade);
+  return { age, bcol, fullBrick, l, col: fullBrick ? bcol : rawCol.map(v => v * ageShade) };
+}
+function house(g, b, r, r2, meta) {
+  const p = b.p, n = p.length / 2, st = Math.max(1, Math.round(b.h / 2.9)), y = b.h, h3 = hash(b.x, b.z, 21 + (b.i || 0) * .13), h4 = hash(b.z, b.x, 33 + (b.i || 0) * .29), fine = !!meta && !LEAN && !LITE;
+  const { age, bcol, fullBrick, l, col } = houseSkin(b, r, r2, h3, h4);
   const base = !fullBrick && h3 > .66 && r2 >= .14 ? (st > 1 ? .45 + 2.75 : 1.25) : 0;
   const trim = h4 < .62 ? TRIM.map(v => v * (1 - age * .08)) : h4 < .82 ? lin('#2f3237') : lin('#5e4939');
   const sh = h4 > .28 && h4 < .62 ? DOOR[Math.floor((h3 * 97 + (b.i || 0))) % DOOR.length].map(v => v * .55) : null;
@@ -1464,12 +1470,16 @@ function porch(g, { x0, z0, dx, dz, le, nx, nz, ry, r, r2, y, dt, col, trim, rc,
 const TOWER = ['#ffffff', '#f1e2c8', '#d9c3a6', '#c9cdd2', '#b9a797', '#e8ded0'].map(lin);
 // house numbers climb by a hundred a block, away from the middle of town, as Regina's do
 const houseNo = b => { const v = Math.abs(Math.abs(b.x) > Math.abs(b.z) ? b.x : b.z); return 100 * (1 + Math.floor(v / 120)) + 1 + Math.floor(v % 120 / 1.3); };
-function block(g, b, r, r2, name, meta, mid = !!meta) {
-  const p = b.p, n = p.length / 2, k = b.k; const mc = /McCallum Hill Centre - Tower/.test(name), ley = k === 2 ? (r2 > .72 ? L.arch : L.brick) : k === 3 ? (r < .5 ? L.apt : r < .62 ? L.ribbon : L.brick) : k === 4 ? (mc || r < .2 ? L.bluglass : r < .45 ? L.curtain : r < .62 ? L.glass : r < .85 ? L.ribbon : L.apt) : k === 5 ? L.metal : L.stone;
+// what a block is made of: wall picture, colour, height of a floor, width of a bay, height of the shop floor
+export function blockSkin(b, r, r2, name) {
+  const k = b.k, H = b.h, mc = /McCallum Hill Centre - Tower/.test(name), ley = k === 2 ? (r2 > .72 ? L.arch : L.brick) : k === 3 ? (r < .5 ? L.apt : r < .62 ? L.ribbon : L.brick) : k === 4 ? (mc || r < .2 ? L.bluglass : r < .45 ? L.curtain : r < .62 ? L.glass : r < .85 ? L.ribbon : L.apt) : k === 5 ? L.metal : L.stone;
   let col = k === 2 ? BC[Math.floor(r * BC.length)] : k === 3 ? (ley === L.apt ? HC[Math.floor(r2 * HC.length)] : BC[Math.floor(r2 * BC.length)]) : k === 5 ? lin(['#c8d0d4', '#9fb3c4', '#d8cdb8', '#a8b8a6'][Math.floor(r * 4)]) : k === 6 ? STONE : mc ? lin('#9fc4d4') : ley === L.ribbon || ley === L.glass || ley === L.curtain ? TOWER[Math.floor(r2 * TOWER.length)] : WHITE;
-  const fh = k === 4 ? 3.5 : k === 6 ? 4.2 : k === 5 ? 4 : 3.4, cw = k === 4 ? 3.2 : k === 6 ? 3.8 : k === 5 ? 6 : 3.6, sh = k === 2 || (k === 4 && b.h > 14) ? Math.min(3.6, b.h - .7) : 0, ov = Math.floor(r2 * 31), H = b.h, style = Math.floor(hash(b.x, b.z, 57) * 8), par = Math.min(.6, H * .08);
   // tall neighbours are never one stone: each takes its own depth of tone
   if (H > 18) { const t = [1, .74, 1.06, .86, .64][Math.floor(hash(b.x, b.z, 91) * 5)]; col = col.map(v => v * t); }
+  return { mc, ley, col, fh: k === 4 ? 3.5 : k === 6 ? 4.2 : k === 5 ? 4 : 3.4, cw: k === 4 ? 3.2 : k === 6 ? 3.8 : k === 5 ? 6 : 3.6, sh: k === 2 || (k === 4 && H > 14) ? Math.min(3.6, H - .7) : 0, ov: Math.floor(r2 * 31), style: Math.floor(hash(b.x, b.z, 57) * 8) };
+}
+function block(g, b, r, r2, name, meta, mid = !!meta) {
+  const p = b.p, n = p.length / 2, k = b.k, H = b.h, par = Math.min(.6, H * .08), { mc, ley, col, fh, cw, sh, ov, style } = blockSkin(b, r, r2, name);
   let fireDone = false, adDone = false;
   for (let i = 0; i < (inKit(b) ? 0 : n); i++) { const j = (i + 1) % n, a = [p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1]]; const le = Math.hypot(a[2] - a[0], a[3] - a[1]), front = i === b.f || k === 4;
     const start = Math.floor(hash(b.x + i * 3.7, b.z, 19) * 32), ou = start, nx = le > 0.01 ? (a[3] - a[1]) / le : 0, nz = le > 0.01 ? -(a[2] - a[0]) / le : 0;
@@ -1576,7 +1586,7 @@ function landmark(g, b, name) { const o = obb(b.p); if (!o) return; const am = (
 const PAL = [['#b3202a', '#fff'], ['#14532d', '#fff8e1'], ['#0f3d73', '#fff'], ['#f3c614', '#1c1a12'], ['#fbf7ee', '#a3221f'], ['#22252b', '#ffd76a'], ['#7a1f4b', '#ffe9c9'], ['#0d6e6e', '#fff'], ['#e4571e', '#fff'], ['#f6f3ea', '#173a5e']];
 // the big flat roofs of the landmarks get the same wind-shaped snow and plant; their own parapets stay
 const deck = LEAN || LITE ? null : (g, p, y) => { const o = obb(p); if (!o || o.A < 250) return false; let x = 0, z = 0; for (let i = 0; i < p.length; i += 2) { x += p[i] * 2 / p.length; z += p[i + 1] * 2 / p.length; } roofDeck(g, { p, x, z, h: y }, o, 0, 0, 0, hash, pip, true, false); return true; };
-const CTX = { L, lin, SNOW, WHITE, DARK, STONE, dome, pip, hash, deck }, named = (g, b) => { const o = obb(b.p); if (!o) return false; const n = [g.p.length, g.n.length, g.c.length, g.t.length, g.i.length]; try { return buildLandmark(g, b, o, CTX); } catch (e) { console.warn('landmark', b.name, e); g.p.length = n[0]; g.n.length = n[1]; g.c.length = n[2]; g.t.length = n[3]; g.i.length = n[4]; return false; } };
+export const CTX = { L, lin, SNOW, WHITE, DARK, STONE, dome, pip, hash, deck }, named = (g, b) => { const o = obb(b.p); if (!o) return false; const n = [g.p.length, g.n.length, g.c.length, g.t.length, g.i.length]; try { return buildLandmark(g, b, o, CTX); } catch (e) { console.warn('landmark', b.name, e); g.p.length = n[0]; g.n.length = n[1]; g.c.length = n[2]; g.t.length = n[3]; g.i.length = n[4]; return false; } };
 // A ploughed curb is dirtier on the road side. Each slice is keyed to its
 // distance along the street, so banks meet even across streamed tile edges.
 const BANK_OFFSETS = [-.74, -.58, -.40, -.22, -.04, .14, .32, .50, .72], BANK_HEIGHTS = [0, .30, .72, .80, 1, .84, .60, .34, 0];
@@ -1674,17 +1684,23 @@ export class City {
     this.groundU = { qual: { value: 0 } };
     this.detail = (opt.view || 900) > 850 ? 2 : (opt.view || 900) > 600 ? 1 : 0;
     this.ground = new Ground(M, U, opt, this.groundU); this.group.add(this.ground.group); this.walls = opt.walls; this.mat = facadeMaterial(opt.aniso, U, opt.pics); this.mat.shadowSide = THREE.FrontSide;
-    this.tiles = new Map(); this.queue = []; const T = new Map(), pend = new Map(), self = this; const tk = (x, z) => Math.floor(x / TILE) + ',' + Math.floor(z / TILE); const at = k => { let t = T.get(k); if (!t) T.set(k, t = { b: [], e: [], s: [] }); return t; }; this.T = { has: k => T.has(k) || pend.has(k) || !!M.outer.b[k] || !!M.outer.s[k], get: k => { self.grow(k); return T.get(k); } }; this.at = at; this.pend = pend; const far = new GB();
+    this.tiles = new Map(); this.queue = []; const T = new Map(), pend = new Map(), self = this; const tk = (x, z) => Math.floor(x / TILE) + ',' + Math.floor(z / TILE); const at = k => { let t = T.get(k); if (!t) T.set(k, t = { b: [], e: [], s: [] }); return t; }; this.T = { has: k => T.has(k) || pend.has(k) || !!M.outer.b[k] || !!M.outer.s[k], get: k => { self.grow(k); return T.get(k); } }; this.at = at; this.at0 = k => T.get(k); this.pend = pend; const far = new GB();
     for (const b of M.blds) { if (b.name === 'Sasktel') b.h = 50.7; if (b.h > 26 || /Legislative/.test(b.name)) { const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3); if (named(far, b)) continue; block(far, b, r, r2, b.name, null); if (/Legislative|Brandt|Rosary/.test(b.name)) { const big = M.blds.filter(q => q.n === b.n).every(q => q.r <= b.r); if (big) landmark(far, b, b.name); } } else at(tk(b.x, b.z)).b.push(b); }
     this.lod = new Lod(); this.lod.far = this.detail >= 2 ? 1 : this.detail ? .85 : .7; this.lod.add(far.geo(), this.mat, this.group, 250);
     for (const e of M.edges) if (e.c <= 3) { let l = ''; for (let s = 0; s <= e.len + 19; s += 20) { const q = sampleEdge(e, s), k = tk(q.x, q.z); if (k !== l) { l = k; let a = pend.get(k); if (!a) pend.set(k, a = []); if (a.at(-1) !== e) a.push(e); } } }
     for (const s of M.signs) at(tk(s[0] / 10, s[1] / 10)).s.push(s);
-    this.signMat = []; this.view = opt.view || 900; this.gu = opt.gu || {}; this.jobs = []; this.tileMeta = new Map(); this.banks = new Set();
+    this.signMat = []; this.view = opt.view || 900; this.gu = opt.gu || {}; this.jobs = []; this.tileMeta = new Map(); this.banks = new Set(); this.beyond = new FarCity(this);
   }
   // Unpacks a tile the first time anything asks for it: road pieces, and outside the middle also buildings with their walls
   grow(k) {
     const M = this.M, E = this.pend.get(k), B = M.outer.b[k]; if (E) { this.pend.delete(k); const t = this.at(k), q = {}, [i, j] = k.split(',').map(Number); for (const e of E) for (let s = 0; s < e.len; s += 4) { sampleEdge(e, s + .01, q); if (Math.floor(q.x / TILE) === i && Math.floor(q.z / TILE) === j) t.e.push([e, s]); } }
-    if (B) { delete M.outer.b[k]; const t = this.at(k); for (const raw of B) { const b = mkBld(raw, M.blds.length, M.names); M.blds.push(b); this.walls?.house(b); t.b.push(b); } }
+    if (B) { delete M.outer.b[k]; const t = this.at(k), id = outerId(k); for (const [n, raw] of B.entries()) { const b = mkBld(raw, id + n, M.names); M.blds.push(b); this.walls?.house(b); t.b.push(b); } }
+  }
+  // what stands in a square, without unpacking it: enough for the far city and its trees
+  peek(k) {
+    const M = this.M, t = this.T.has(k) ? this.at0(k) : null, B = M.outer.b[k], id = outerId(k), out = { b: B ? B.map((raw, n) => mkBld(raw, id + n, M.names)) : t?.b || [], e: t?.e || [] }, E = this.pend.get(k);
+    if (E) { const q = {}, [i, j] = k.split(',').map(Number); out.e = []; for (const e of E) for (let s = 0; s < e.len; s += 4) { sampleEdge(e, s + .01, q); if (Math.floor(q.x / TILE) === i && Math.floor(q.z / TILE) === j) out.e.push([e, s]); } }
+    return out;
   }
   bankY() { const s = SZ.sno.value; return s > .995 ? 1 : Math.max(0, (s - .7) / .3) * .9; }
   melt() { const y = this.bankY(); if (y === this.bankH) return; this.bankH = y; for (const m of this.banks) { m.scale.y = y; m.visible = y > .02; m.updateMatrixWorld(true); } }
@@ -1759,6 +1775,7 @@ export class City {
       if (!this.job && this.back.length) { const m = this.back.shift(), [i, j] = m.k.split(',').map(Number); if (!this.tiles.has(m.k) && Math.hypot(i - cx, j - cz) <= R + 1.6) this.job = { k: m.k, it: this.settle(m) }; }
       const end = performance.now() + 1.5; while (this.job) { const r = this.job.it.next(); if (r.done) { put(this.job.k, r.value); this.job = null; } if (r.done || r.value || performance.now() > end) break; }
     } else if (this.job || this.queue.length) { if (!this.hired) this.hire(); const end = performance.now() + (near < 1.3 ? 6 : 3); do { if (!this.job) { const k = this.queue.shift()[1]; this.job = { k, it: this.steps(k) }; } const r = this.job.it.next(); if (r.done) { put(this.job.k, r.value); this.job = null; if (!this.queue.length) break; } } while (performance.now() < end); }
+    this.beyond.update(x, z, whole);
     this.kitBusy = kitUpdate(x, z, this.view > 900 ? 70 : this.view > 600 ? 55 : 40, whole);
     return this.queue.length + (this.job ? 1 : 0) + (this.sent?.size || 0) + (this.back?.length || 0); }
   night(v) { for (const m of this.signMat) m.emissiveIntensity = .08 + v * .95; }

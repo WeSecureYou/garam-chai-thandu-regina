@@ -18,13 +18,22 @@ export const LANDMARK_NAMES = new RegExp(NAMED.map(n => n[1].source).join('|'), 
 const UNNAMED = [['casino', 309, -550], ['globe', 130, -224], ['archertower', 1554, 3245]];
 
 let g, L, lin, SNOW, pip, hash, deck, T; // set per call
-export const keyOf = b => { if (b.name === 'Cornwall Centre ExpressPark' && b.x > 60 && b.h < 6) return 'hidden'; if (b.name) { for (const [k, re] of NAMED) if (re.test(b.name)) return k; return null; } for (const [k, x, z] of UNNAMED) if (Math.hypot(b.x - x, b.z - z) < 120 && pip(x, z, b.p)) return k; return null; };
+const within = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; }; // works before the first call too
+export const keyOf = b => { if (b.name === 'Cornwall Centre ExpressPark' && b.x > 60 && b.h < 6) return 'hidden'; if (b.name) { for (const [k, re] of NAMED) if (re.test(b.name)) return k; return null; } for (const [k, x, z] of UNNAMED) if (Math.hypot(b.x - x, b.z - z) < 120 && within(x, z, b.p)) return k; return null; };
 
 export function buildLandmark(gb, b, o, ctx) {
   g = gb; ({ L, lin, SNOW, pip, hash, deck } = ctx);
   const key = keyOf(b); if (!key) return false;
   T = { lime: L.lime ?? L.plain, arch: L.arch ?? L.brick, curtain: L.curtain ?? L.glass, plain: L.plain, snow: L.snow, glass: L.glass, blue: L.bluglass, metal: L.metal, clock: L.clock ?? L.plain, shop: L.shop ?? L.glass, slab: L.slab ?? L.plain };
   return BUILD[key](b, o) !== false;
+}
+
+// the few that are known by their outline, light enough for the city far away (src/farcity.js); false: a plain block will do
+export function farLandmark(gb, b, o, ctx) {
+  const key = keyOf(b); if (key !== 'legis' && key !== 'mc1' && key !== 'mc2') return false;
+  g = gb; ({ L, lin, SNOW, pip, hash } = ctx); deck = null;
+  T = { lime: L.lime ?? L.plain, arch: L.arch ?? L.brick, curtain: L.curtain ?? L.glass, plain: L.plain, snow: L.snow, glass: L.glass, blue: L.bluglass, metal: L.metal, clock: L.clock ?? L.plain, shop: L.shop ?? L.glass, slab: L.slab ?? L.plain };
+  if (key === 'legis') legisFar(b); else BUILD[key](b, o); return true;
 }
 
 // ---------------------------------------------------------------- footprint helpers
@@ -250,6 +259,21 @@ function legis(b) {
   cyl(cx, zC, 2.45, 2.45, yl + 3.8, yl + 4.4, domeHi, 20);
   for (let i = 0; i < 4; i++) { const t = i / 4 * 1.5708, u = (i + 1) / 4 * 1.5708; cyl(cx, zC, 2.2 * Math.cos(t), Math.max(.3, 2.2 * Math.cos(u)), yl + 4.4 + 1.9 * Math.sin(t), yl + 4.4 + 1.9 * Math.sin(u), domeC, 12); }
   cyl(cx, zC, .4, .5, yl + 6.3, yl + 7.3, domeHi, 8); cyl(cx, zC, .14, .03, yl + 7.3, yl + 10, domeHi, 6);
+}
+// the same building seen from half a kilometre and more: wings with their three rows of windows, portico, drum and dome
+function legisFar(b) {
+  if (b.h < 12) return;
+  const P = pts(b.p), bb = bbox(P), cx = bb.cx, zN = bb.z0, zC = zN + 40.3, stone = C('#d8ccb0'), rustic = C('#c6b99c'), trim = C('#ece2ca'), domeC = C('#343a42'), domeHi = C('#4a515a');
+  for (const e of edges(P)) { if (e.len < .3) continue; rect(e, 0, e.len, 0, 5, 0, rustic, T.lime); rect(e, 0, e.len, 5, 15.7, 0, stone, T.lime); if (e.len < 3) continue;
+    bays(e, 3.9, sc => { for (const [y, h, w] of [[1.55, 2.05, 1.3], [6.25, 3.6, 1.6], [11.15, 1.85, 1.3]]) pane(e, sc - w / 2, sc + w / 2, y, y + h, .12); }, .5); }
+  ring(clean(P, 1.2), 14.05, 14.8, .75, trim); roof(P, 15);
+  const e = edge([cx - 8.1, zN], [cx + 8.1, zN]); for (let i = 0; i < 6; i++) cyl(cx - 7.45 + i * 2.98, zN - 1.05, .5, .45, 5.7, 13.7, trim, 5); slab(e, -.6, 16.8, 13.7, 15.35, 0, 1.9, trim); gable(e, 8.1, 17.2, 15.35, 3.7, -1, 1.85, trim);
+  const sq = r => rectP(cx - r, zC - r, cx + r, zC + r); walls(rectP(cx - 16.4, zN + 3.25, cx + 16.4, zN + 18), 14.6, 18.2, stone, T.lime); roof(rectP(cx - 16.4, zN + 3.25, cx + 16.4, zN + 18), 18.2);
+  walls(sq(10.2), 14.6, 21.4, stone, T.lime); ring(sq(10.2), 21, 21.8, .7, trim); roof(sq(10.2), 21.82); for (const f of edges(sq(10.2))) bays(f, 3.4, sc => pane(f, sc - .6, sc + .6, 17.6, 19.8, .1), 1.6);
+  cyl(cx, zC, 8.3, 8.3, 21.8, 31, stone, 12, T.lime); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, f = tangent(cx, zC, a, 8.45, 4.2); for (const s of [.9, 2.1, 3.3]) pane(f, s - .4, s + .4, 23.8, 28.2, .02); g.box(cx + Math.sin(a + .39) * 8.7, zC - Math.cos(a + .39) * 8.7, 1.5, 1.5, 21.8, 31.6, a + .39, trim, T.plain, SNOW, T.snow); }
+  cyl(cx, zC, 9.2, 9.2, 30.6, 31.8, trim, 14); disc(cx, zC, 9.2, 31.8, SNOW, 14, T.snow); cyl(cx, zC, 8.2, 8.5, 31.8, 35.3, stone, 14, T.lime);
+  const rad = t => 8.3 * Math.pow(Math.max(0, Math.cos(t * 1.36)), .72); for (let i = 0; i < 6; i++) cyl(cx, zC, rad(i / 6), rad((i + 1) / 6), 35.3 + 12.6 * i / 6, 35.3 + 12.6 * (i + 1) / 6, domeC, 14);
+  cyl(cx, zC, 2.6, 2.6, 47.6, 48.4, domeHi, 10); cyl(cx, zC, 1.8, 1.8, 48.4, 51.7, domeC, 8); cyl(cx, zC, 2.4, .4, 51.7, 54.3, domeHi, 8); cyl(cx, zC, .3, .05, 54.3, 58, domeHi, 4);
 }
 const xz = (f, s, d) => { const p = f.P(s, 0, d); return [p[0] - .12, p[2] - .12, p[0] + .12, p[2] + .12]; };
 // short facade tangent to a circle at angle a
