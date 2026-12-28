@@ -183,7 +183,7 @@ export class Multi {
   }
   packParked() {
     return this.myParked.map(c => {
-      const t = c.kit?.t;
+      const t = c.kit?.t, wet = this.G.water?.cars.has(c), r = (v, s) => Math.round(v / s) * s; /* in the lake: rounded, so drifting does not send it every tick */ if (wet) return [c.uid, c.id, t?.col ? PAINTS.findIndex(p => p[0] === t.col) : -1, t?.glow ? GLOWS.findIndex(p => p[0] === t.glow) : 0, r(c.x, .5), r(c.z, .5), +r(c.yaw, .1).toFixed(1), c.v?.col ?? -1, packLook(t), [+r(c.y, .2).toFixed(1), +r(c.pitch, .1).toFixed(1), +r(c.lean, .1).toFixed(1)]];
       return [c.uid, c.id, t?.col ? PAINTS.findIndex(p => p[0] === t.col) : -1, t?.glow ? GLOWS.findIndex(p => p[0] === t.glow) : 0, +c.x.toFixed(2), +c.z.toFixed(2), +c.yaw.toFixed(3), c.v?.col ?? -1, packLook(t)];
     });
   }
@@ -201,7 +201,7 @@ export class Multi {
     const list = [];
     for (const a of d.c.slice(0, 2)) {
       if (!Array.isArray(a) || !Object.hasOwn(VEHICLES, a[1])) continue;
-      list.push([clamp(Math.floor(num(a[0])), 0, 1e9), a[1], PAINTS[a[2]] ? a[2] : -1, GLOWS[a[3]] ? a[3] : 0, clamp(num(a[4]), -8000, 8000), clamp(num(a[5]), -8000, 8000), num(a[6]), COLORS[a[7]] ? a[7] : -1, typeof a[8] === 'string' && a[8].length <= 220 ? a[8] : '']);
+      list.push([clamp(Math.floor(num(a[0])), 0, 1e9), a[1], PAINTS[a[2]] ? a[2] : -1, GLOWS[a[3]] ? a[3] : 0, clamp(num(a[4]), -8000, 8000), clamp(num(a[5]), -8000, 8000), num(a[6]), COLORS[a[7]] ? a[7] : -1, typeof a[8] === 'string' && a[8].length <= 220 ? a[8] : '', Array.isArray(a[9]) ? [clamp(num(a[9][0]), -8, 2), clamp(num(a[9][1]), -2, 2), clamp(num(a[9][2]), -2, 2)] : 0]);
     }
     o.pk = list; o.pkSeen = performance.now();
   }
@@ -216,7 +216,7 @@ export class Multi {
     const G = this.G, T = G.traffic, F = G.focus, night = G.U.night.value, keep = new Set();
     for (const [id, o] of this.others) {
       if (!Array.isArray(o.pk)) continue;
-      for (const [u, vid, p, g, x, z, yaw, vc, lk] of o.pk) {
+      for (const [u, vid, p, g, x, z, yaw, vc, lk, wet] of o.pk) {
         const k = `${id}:${u}`, d = Math.hypot(x - F.x, z - F.z), cur = this.pkCars.get(k);
         if (d > (cur ? 265 : 250)) continue;
         keep.add(k);
@@ -235,7 +235,7 @@ export class Multi {
           T.cars.push(c);
           this.pkCars.set(k, e = { c, owner: id, u, vkey, g });
         }
-        e.c.x = x; e.c.z = z; e.c.yaw = yaw; e.c.vx = e.c.vz = 0; e.c.dist = d;
+        if (wet && G.water) G.water.adrift(e.c, x, z, yaw, wet); else { e.c.x = x; e.c.z = z; e.c.yaw = yaw; e.c.vx = e.c.vz = 0; } e.c.dist = d;
         if (e.c.v.glow) e.c.v.glow.material.opacity = .3 + .7 * night;
         e.c.sync(0);
       }
