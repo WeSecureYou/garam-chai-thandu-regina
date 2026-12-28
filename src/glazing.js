@@ -172,11 +172,13 @@ export const GLAZE_GLSL = /* glsl */`
     float glow=(on+dayOn)*(.62+.5*fract(warm*7.7));
     in_=day*vec3(.013,.016,.020)*(.6+b3)+glow*lc*mix(.10,.36,smoothstep(.0,.9,yn))*(.72+.5*b2);
     #ifdef ROOMS
-      if(near>.01&&V>.01&&cu<.9&&fr<.95){ vec3 S3,p; vec2 rid;
+      // an unlit room is black by night, and by day nothing of it can be made out from across the street: neither is furnished
+      float nr=glow>.004?near:day>.02?near*(1.-smoothstep(22.,34.,ds)):0.;
+      if(nr>.01&&V>.01&&cu<.9&&fr<.95){ vec3 S3,p; vec2 rid;
         if(office>.5){ S3=vec3(cs.x*3.,cs.y-.42,6.4); p=vec3((mod(cel.x,3.)+.5)*cs.x+c.x,c.y,0.); rid=vec2(floor(cel.x/3.),cel.y)+l_seed(l); }
         else if(w.kind==4){ S3=vec3(max(cs.x+2.2,3.6),2.55,4.4); p=vec3((S3.x-cs.x)*(.25+.5*b2)+cs.x*.5+c.x,min(c.y+.95,2.5),0.); rid=cel; }
         else { S3=vec3(cs.x,cs.y-.32,4.6); p=vec3(cs.x*.5+c.x,c.y,0.); rid=cel+l_seed(l); }
-        vec3 ro=room(p,r,S3,office,rid,glow,lc,day,1.-smoothstep(16.,34.,ds)); in_=mix(in_,ro,near); }
+        vec3 ro=room(p,r,S3,office,rid,glow,lc,day,1.-smoothstep(16.,34.,ds)); in_=mix(in_,ro,nr); }
     #endif
     if(w.kind==3) in_=mix(vec3(.018,.022,.027)*day*(.8+.4*vColor.rgb),in_,V); // the panel hiding each floor
     vec2 hot=vec2((cc.x-(b3-.5)*w.hw*1.2)/1.1,(cc.y-mix(w.y0,w.y1,.62))/.8); vec3 cg=cl*lc*glow*thin*(.30+1.9*exp(-dot(hot,hot)*1.3)); // lit from behind
