@@ -11,7 +11,7 @@ export function encounterHint(G) {
     if (q.out > 0) return en ? 'Climbing out of the window…' : 'બારીમાંથી બહાર નીકળી રહ્યા છીએ…';
     if (Math.abs(c.speed) > 6) return en ? 'Car in water · Wait for it to slow' : 'ગાડી પાણીમાં છે · ધીમી થવા દો';
     const exit = G.pad ? (en ? 'Get out' : 'ઉતરો') : keyName('KeyF');
-    return en ? `Car sinking · Press ${exit} now` : `ગાડી ડૂબે છે · હમણાં ${exit} દબાવો`;
+    return en ? `Car sinking · ${exit} now` : `ગાડી ડૂબે છે · ${exit} દબાવો`;
   }
   if (W?.ice.frozen) {
     const en = G.set.lang === 'en';
@@ -43,7 +43,7 @@ export function encounterHint(G) {
   }
   if (c && P.daze > 0) {
     const en = G.set.lang === 'en';
-    return c.dead ? (en ? 'Dazed · You’ll climb out when stopped' : 'ચક્કર આવે છે · ગાડી અટકતાં બહાર નીકળશો')
+    return c.dead ? (en ? 'Dazed · You’ll get out at a stop' : 'ચક્કર આવે છે · અટકતાં ઊતરશો')
       : (en ? 'Dazed · Steering will return shortly' : 'ચક્કર આવે છે · થોડી વારમાં ગાડી ચલાવી શકશો');
   }
   if (c?.dead && !G.race.on) {

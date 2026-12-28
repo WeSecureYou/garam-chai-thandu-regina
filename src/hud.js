@@ -180,6 +180,12 @@ export class Hud {
       this.ui.classList.toggle('rescue', rescue);
       this.notes.classList.toggle('rescue', rescue);
     }
+    // Spoken reactions share the compact prompt slot. Keep the action readable.
+    const guiding = !G.talk && (!!advice || k === 'P');
+    if (guiding !== this.guiding) {
+      this.guiding = guiding;
+      this.ui.classList.toggle('guiding', guiding);
+    }
     if (advice !== null) {
       if (advice) this.put('prompt', esc(advice));
       if (this.prompt.hidden !== !advice) this.prompt.hidden = !advice;

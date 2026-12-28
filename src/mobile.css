@@ -160,3 +160,9 @@ body:has(#phone,.inv,#ring,.sheet) #passenger{visibility:hidden}
 #touch.flood #aux{bottom:calc(28px + var(--sb))!important}
 #touch.flood #aux [data-k=KeyF]{background:var(--flare);color:var(--on-flare)}
 #ui.rescue #nav,#notes.rescue .nt{visibility:hidden}
+@media (pointer:coarse),(max-width:760px),(max-height:560px){
+  #ui.guiding #sub{visibility:hidden}
+}
+@media(orientation:landscape) and (max-height:560px){
+  body.touch.t-car #ui.guiding #prompt{bottom:calc(116px + var(--sb))!important}
+}
