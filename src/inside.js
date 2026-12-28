@@ -375,7 +375,7 @@ export class Inside {
   }
   // the last touches that need the finished room, still behind the dark screen
   finish() { return mirrors(this); }
-  dispose() { const G = this.G; this.snd?.stop(); G.scene.remove(this.g); for (const s of this.seg) G.walls.remove(s); for (const n of this.npc) { G.scene.remove(n.c.group); n.c.group.position.y = 0; G.giveChar(n.c); } for (const j of this.junk) j.dispose?.(); for (const l of G.pl) { l.intensity = 0; l.distance = 17; } }
+  dispose() { const G = this.G; this.snd?.stop(); G.scene.remove(this.g); for (const s of this.seg) G.walls.remove(s); for (const n of this.npc) { G.scene.remove(n.c.group); n.c.group.position.y = 0; G.giveChar(n.c); } for (const j of this.junk) if (!(this.o.warm && j.isMaterial)) j.dispose?.(); /* throwing a material away throws its shader away too: the loading room is there to keep them */ for (const l of G.pl) { l.intensity = 0; l.distance = 17; } }
 }
 // Going in with the screen dark: the room is built a few milliseconds per frame. Rooms of the old kind are built by enterNow.
 export async function inStages(G, kind, o) {
