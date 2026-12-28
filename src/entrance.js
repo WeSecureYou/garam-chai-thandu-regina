@@ -12,7 +12,7 @@ export const bodyOf = (l, col) => l === L.brick || l === L.arch ? [dim(col, .62)
 // the wall a (as GB.wall takes it) with the ground floor of one bay missing. Returns the opening in metres, or nothing
 export function wallWithDoor(g, a, le, H, col, l, cw, fh, ou, ov) {
   const [nu, nv] = grid(le, H, cw, fh), cu = le / nu, cv = H / nv, c = nu >> 1, tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le, X = s => a[0] + tx * s, Z = s => a[1] + tz * s;
-  const s1 = le - c * cu, s0 = s1 - cu, top = Math.min(3.05, cv - .3), [bc, bl] = bodyOf(l, col);
+  const s1 = le - c * cu, s0 = s1 - cu, top = Math.min(3.05, cv - .3), [bc, bl] = bodyOf(Math.floor(l), col);
   if (nv > 1) g.wall(...a, cv, H, col, l, cw, fh, ou, ov + 1, nv - 1);
   if (s0 > .05) g.wall(a[0], a[1], X(s0), Z(s0), 0, cv, col, l, cu, cv, ou + c + 1, ov, 1);
   if (c) g.wall(X(s1), Z(s1), a[2], a[3], 0, cv, col, l, cu, cv, ou, ov, 1);

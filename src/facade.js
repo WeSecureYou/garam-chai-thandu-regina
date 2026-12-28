@@ -97,6 +97,8 @@ export function addWindowRelief(g, a, le, nx, nz, { w, skip, door, top, k, col, 
       const s = le - (c + .5) * cu, p = at(s, .06);
       g.box(p[0], p[1], W.hw * 2 + .24, .20, lo - .11, lo, ry, sillC, L.plain, SNOW, L.snow);
       if (l !== L.arch && l !== L.apt && !(many && c % 2)) { const q = at(s, .035); g.box(q[0], q[1], W.hw * 2 + .22, .13, hi, hi + .20, ry, headC, L.plain, SNOW, L.snow); }
+      // a moulded surround, so that the opening casts a real shadow
+      if (l !== L.arch && l !== L.apt && nv <= 4 && !many) for (const e of [-1, 1]) { const q = at(s + e * (W.hw + .06), .045); g.box(q[0], q[1], .13, .15, lo, hi, ry, headC, L.plain); }
       if (l === L.arch && !many) { // a round hood of five stones
         const cy = hi - W.hw, R = W.hw + .10; for (let q = 0; q < 6; q++) { const t = Math.PI * (q + .5) / 6, u = at(s + Math.cos(t) * R, .04), vy = cy + Math.sin(t) * R; g.box(u[0], u[1], .20 + .12 * Math.sin(t), .15, vy - .13, vy + .13, ry, sillC, L.plain); } }
     }
