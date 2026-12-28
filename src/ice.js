@@ -20,19 +20,26 @@ function crackTex() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
-// a torn edge of radius 1: the water, and round it a rim of slush and wet snow with a height of its own
-const edgeAt = (a, s) => 1 + .13 * sin(a * 3 + s) + .09 * sin(a * 7 + s * 2.3) + .05 * sin(a * 13 + s * 5.1);
-function waterGeo(s) { const p = [0, 0, 0], ix = [], n = 44; for (let i = 0; i < n; i++) { const a = i / n * 2 * PI, r = edgeAt(a, s); p.push(sin(a) * r, 0, cos(a) * r); ix.push(0, i + 1, (i + 1) % n + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; }
-function rimGeo(s) {
-  const p = [], col = [], ix = [], n = 66, L = [[.93, .004, .16], [.99, .05, .62], [1.07, .075, .86], [1.2, .03, .8], [1.42, .006, .74]];
-  for (let i = 0; i < n; i++) { const a = i / n * 2 * PI, e = edgeAt(a, s); L.forEach(([r, y, k], j) => { const q = h2(i, j, s), w = e * r + (q - .5) * .06, c = k * (.86 + q * .2); p.push(sin(a) * w, y * (.4 + q * 1.1), cos(a) * w); col.push(c * .86, c * .95, c); }); }
-  for (let i = 0; i < n; i++) for (let j = 0; j < L.length - 1; j++) { const a = i * L.length + j, b = (i + 1) % n * L.length + j; ix.push(a, a + 1, b, b, a + 1, b + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
+// The outline of a hole r metres wide: ice breaks in straight pieces with corners, never in a smooth ring. [x, z] all round
+function outline(r, s) {
+  const n = 8 + Math.round(r * 2.4), C = [], out = []; for (let i = 0; i < n; i++) { const a = (i + (h2(i, 1, s) - .5) * .7) / n * 2 * PI, q = r * (.9 + h2(i, 2, s) * .22); C.push([sin(a) * q, cos(a) * q]); }
+  for (let i = 0; i < n; i++) { const [x0, z0] = C[i], [x1, z1] = C[(i + 1) % n], m = max(2, Math.round(hypot(x1 - x0, z1 - z0) / .22)); for (let k = 0; k < m; k++) { const t = k / m, j = k ? .035 : 0; out.push([x0 + (x1 - x0) * t + (h2(i, k, s + 3) - .5) * j, z0 + (z1 - z0) * t + (h2(k, i, s + 5) - .5) * j]); } }
+  return out;
 }
-// one broken slab about a metre across, snow on top and blue-green on the broken side
+function waterGeo(P) { const p = [0, 0, 0], ix = [], n = P.length; P.forEach(([x, z], i) => { p.push(x, 0, z); ix.push(0, i + 1, (i + 1) % n + 1); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; }
+// round it, in metres whatever the size of the hole: the broken edge, dark and wet; crumbs and slush thrown out; then nothing
+function rimGeo(P, s) {
+  const p = [], col = [], ix = [], n = P.length, L = [[-.05, -.01, .20, 1], [.015, .02, .42, 1], [.09, .034, .66, .95], [.22, .022, .80, .8], [.42, .01, .86, .4], [.75, .004, .88, 0]];
+  P.forEach(([x, z], i) => { const l = hypot(x, z) || 1, ux = x / l, uz = z / l, wide = .55 + .9 * noise(x * 1.7, z * 1.7, s); L.forEach(([d, y, k, al], j) => { const q = h2(i, j, s), w = d * (j > 1 ? wide : 1) + (j ? (q - .5) * .05 : 0), c = k * (.82 + q * .3), wet = 1 - k; p.push(x + ux * w, y * (.3 + q * 1.4), z + uz * w); col.push(c * (.95 - wet * .28), c, c * (1 + wet * .1), al * (j > 2 ? .6 + .4 * q : 1)); }); });
+  for (let i = 0; i < n; i++) for (let j = 0; j < L.length - 1; j++) { const a = i * L.length + j, b = (i + 1) % n * L.length + j; ix.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(ix); g.computeVertexNormals(); return g;
+}
+// one broken slab about a metre across: bare grey-blue ice with old snow left on part of it, a wet green edge
 function slabGeo() {
-  const n = 7, R = i => .42 + h2(i % n, 5, 2) * .22, A = i => (i % n + (h2(i % n, 8, 4) - .5) * .5) / n * 2 * PI, p = [], c = [], put = (x, y, z, q) => { p.push(x, y, z); c.push(...q); }, top = [.84, .92, .97], side = [.30, .55, .62], low = [.16, .34, .40];
-  for (let i = 0; i < n; i++) { const a = A(i), b = A(i + 1) + (i === n - 1 ? 2 * PI : 0), r = R(i), s = R(i + 1), x = sin(a) * r, z = cos(a) * r, X = sin(b) * s, Z = cos(b) * s; for (const v of [[0, .06, 0, top], [x, .05, z, top], [X, .05, Z, top], [x, .05, z, side], [x * .94, -.06, z * .94, low], [X, .05, Z, side], [X, .05, Z, side], [x * .94, -.06, z * .94, low], [X * .94, -.06, Z * .94, low]]) put(...v); }
+  const V = [[-.52, -.18], [-.31, -.47], [.12, -.39], [.55, -.22], [.40, .16], [.16, .44], [-.20, .33]], n = V.length, p = [], c = [], ice = [.50, .64, .71], snow = [.80, .85, .89], side = [.23, .42, .47], low = [.09, .20, .23], put = (x, y, z, q) => { p.push(x, y, z); c.push(...q); };
+  const mid = [.06, -.05], half = V.map(([x, z]) => [mid[0] + (x - mid[0]) * .55 + (h2(x * 9, z, 1) - .5) * .12, mid[1] + (z - mid[1]) * .55 + (h2(z * 9, x, 2) - .5) * .12]), tint = i => i % 7 > 3 ? snow : ice;
+  for (let i = 0; i < n; i++) { const k = (i + 1) % n, [x, z] = V[i], [X, Z] = V[k], [hx, hz] = half[i], [HX, HZ] = half[k], A = tint(i), B = tint(k);
+    for (const v of [[mid[0], .062, mid[1], snow], [HX, .058, HZ, snow], [hx, .058, hz, snow], [hx, .056, hz, snow], [HX, .056, HZ, snow], [x, .05, z, A], [x, .05, z, A], [HX, .056, HZ, snow], [X, .05, Z, B], [x, .05, z, side], [X, .05, Z, side], [x * .93, -.06, z * .93, low], [X, .05, Z, side], [X * .93, -.06, Z * .93, low], [x * .93, -.06, z * .93, low]]) put(...v); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); return g;
 }
 
@@ -40,11 +47,11 @@ export class Ice {
   constructor(G, lake) {
     this.G = G; this.lake = lake; this.t = 0; this.load = 0; this.at0 = { x: 0, z: 0 }; this.said = 0; this.holes = []; this.n = 0;
     const lift = k => ({ polygonOffset: true, polygonOffsetFactor: -k, polygonOffsetUnits: -k * 2 });
-    const water = new THREE.MeshStandardMaterial({ color: 0x04100f, roughness: .06, metalness: 0, envMapIntensity: .8, ...lift(3) }), rim = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, ...lift(4) }), slab = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .38 }), sg = slabGeo();
+    const water = new THREE.MeshStandardMaterial({ color: 0x04100f, roughness: .06, metalness: 0, envMapIntensity: .8, ...lift(3) }), rim = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: .8, ...lift(4) }), slab = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, side: THREE.DoubleSide }), sg = slabGeo();
     const star = new THREE.MeshStandardMaterial({ map: crackTex(), transparent: true, depthWrite: false, roughness: .5, ...lift(2) }), pg = new THREE.PlaneGeometry(2, 2); pg.rotateX(-PI / 2);
     this.star = new THREE.Mesh(pg, star); this.star.position.y = .012; this.star.renderOrder = 2; this.star.visible = false; this.star.name = 'ice-crack'; G.scene.add(this.star);
     this.pool = Array.from({ length: HOLES }, (_, i) => {
-      const g = new THREE.Group(), w = new THREE.Mesh(waterGeo(i * 2.1), water), r = new THREE.Mesh(rimGeo(i * 2.1), rim), s = new THREE.InstancedMesh(sg, slab, SLABS); w.position.y = .014; r.position.y = .006; s.castShadow = r.receiveShadow = s.receiveShadow = w.receiveShadow = true; s.frustumCulled = false; g.name = 'ice-hole'; g.add(w, r, s); g.visible = false; G.scene.add(g);
+      const g = new THREE.Group(), P = outline(1.2, i), w = new THREE.Mesh(waterGeo(P), water), r = new THREE.Mesh(rimGeo(P, i), rim), s = new THREE.InstancedMesh(sg, slab, SLABS); w.position.y = .014; r.position.y = .016; r.renderOrder = 2; s.castShadow = r.receiveShadow = s.receiveShadow = w.receiveShadow = true; s.frustumCulled = false; g.name = 'ice-hole'; g.add(w, r, s); g.visible = false; G.scene.add(g);
       return { on: 0, x: 0, z: 0, r: 1, g, w, rim: r, s, bits: Array.from({ length: SLABS }, () => ({ a: 0, d: 0, y: 0, yaw: 0, k: 1, t: 0, tx: 0, tz: 0, sit: 0 })), t: 0 };
     });
     this.o = new THREE.Object3D(); this.o.rotation.order = 'YXZ';
@@ -58,12 +65,13 @@ export class Ice {
   depth(x, z) { return this.holes.length && this.hole(x, z) ? max(2.2, this.deep(x, z)) : 0; }
   deep(x, z) { const s = this.lake.shore.dist(x, z, 16); return s <= 0 ? 0 : min(5, .4 + max(0, s - 2) * .354); }
 
+  shape(h, r) { h.r = r; const s = random() * 90, P = outline(r, s); h.w.geometry.dispose(); h.rim.geometry.dispose(); h.w.geometry = waterGeo(P); h.rim.geometry = rimGeo(P, s); }
   // it gives way here
   open(x, z, r, quiet) {
-    const G = this.G, near = this.hole(x, z, r * .4); if (near) { near.r = max(near.r, min(4.6, r)); near.t = 0; return near; }
+    const G = this.G, near = this.hole(x, z, r * .4); if (near) { if (r > near.r + .3) this.shape(near, min(4.6, r)); near.t = 0; return near; }
     const h = this.pool.find(q => !q.on) || this.holes[0]; if (this.holes.includes(h)) this.holes.splice(this.holes.indexOf(h), 1);
-    Object.assign(h, { on: 1, x, z, r, t: 0, age: 0 }); this.holes.push(h); h.g.position.set(x, 0, z); h.g.rotation.y = random() * 6.28; h.w.scale.set(r, 1, r); h.rim.scale.set(r, min(2.2, .7 + r * .4), r); h.g.visible = true;
-    const S = min(1.5, .55 + r * .26); h.bits.forEach((b, i) => { b.sit = i < 6 ? 1 : 0; b.a = b.sit ? (i + random() * .6) / 6 * 6.28 : random() * 6.28; b.d = b.sit ? r * rnd(1.02, 1.12) : r * Math.sqrt(random()) * .8; b.yaw = random() * 6.28; b.k = S * (b.sit ? rnd(.5, .9) : rnd(.35, .95)); b.t = random() * 6; b.tx = b.sit ? rnd(-.12, -.5) : 0; b.tz = rnd(-.12, .12); b.v = rnd(-.12, .12); });
+    Object.assign(h, { on: 1, x, z, t: 0 }); this.shape(h, r); this.holes.push(h); h.g.position.set(x, 0, z); h.g.rotation.y = random() * 6.28; h.g.visible = true;
+    const S = min(1.5, .55 + r * .26); h.bits.forEach((b, i) => { b.sit = i < 6 ? 1 : 0; b.a = b.sit ? (i + random() * .6) / 6 * 6.28 : random() * 6.28; b.d = b.sit ? r * rnd(1.02, 1.12) : r * Math.sqrt(random()) * .8; b.yaw = random() * 6.28; b.k = S * (b.sit ? rnd(.35, .7) : rnd(.22, .95)); b.w = rnd(.6, 1.25); b.t = random() * 6; b.tx = b.sit ? rnd(-.12, -.5) : 0; b.tz = rnd(-.12, .12); b.v = rnd(-.12, .12); });
     this.star.visible = false; this.load = 0; if (!quiet && !G.demo) { G.sfx('ice_break', { x, z, vx: 0, vz: 0 }); G.water.spray(x, z, 26, 2.6 + r * .4, 1.1 + r * .3, 0, 0, .06); }
     return h;
   }
@@ -85,11 +93,11 @@ export class Ice {
   update(dt, x, z) {
     this.t += dt; if (!this.frozen) { if (this.holes.length) { for (const h of this.holes) { h.on = 0; h.g.visible = false; } this.holes.length = 0; } this.star.visible = false; this.load = 0; return; }
     for (let i = this.holes.length; i--;) {
-      const h = this.holes[i], d = hypot(h.x - x, h.z - z); h.t += dt; h.age += dt;
+      const h = this.holes[i], d = hypot(h.x - x, h.z - z); h.t += dt;
       if (d > 130 || h.t > 150 && d > 60) { h.on = 0; h.g.visible = false; this.holes.splice(i, 1); continue; }
       // the slabs rock and drift, and get out of the way of whatever is in the water
       const o = this.o; for (let k = 0; k < SLABS; k++) { const b = h.bits[k]; if (!b.sit) { b.a += b.v * dt / max(.6, b.d); const bx = h.x + sin(b.a) * b.d, bz = h.z + cos(b.a) * b.d, q = hypot(bx - x, bz - z); if (q < .75) b.d = min(h.r * .86, b.d + dt * .9); }
-        const w = b.sit ? 0 : sin(this.t * 1.3 + b.t), ey = h.g.rotation.y; o.position.set(sin(b.a - ey) * b.d, b.sit ? .07 + b.k * .1 : .02 + w * .012, cos(b.a - ey) * b.d); o.rotation.set(b.sit ? b.tx : w * .05, b.sit ? b.a - ey : b.yaw + this.t * b.v * .3, b.sit ? b.tz : sin(this.t * 1.1 + b.t * 2) * .06); o.scale.set(b.k, max(.7, b.k), b.k); o.updateMatrix(); h.s.setMatrixAt(k, o.matrix); }
+        const w = b.sit ? 0 : sin(this.t * 1.3 + b.t), ey = h.g.rotation.y; o.position.set(sin(b.a - ey) * b.d, b.sit ? .03 + b.k * .07 : .012 + w * .012, cos(b.a - ey) * b.d); o.rotation.set(b.sit ? b.tx : w * .05, b.sit ? b.a - ey : b.yaw + this.t * b.v * .3, b.sit ? b.tz : sin(this.t * 1.1 + b.t * 2) * .06); o.scale.set(b.k, .55 + b.k * .5, b.k * b.w); o.updateMatrix(); h.s.setMatrixAt(k, o.matrix); }
       h.s.instanceMatrix.needsUpdate = true;
     }
   }
