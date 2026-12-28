@@ -9,7 +9,7 @@ including the race invitation and arrest. It did not create an account or join a
 | Priority | When | What got in the way | Change and evidence |
 | --- | --- | --- | --- |
 | 1 | 2 min | Opening the phone covered both thumbs while the car kept moving. The X inside an app only returned home. | Keep the steering and pedals exposed. In both orientations all three centres went from blocked to usable. A single tap now dismisses Settings. |
-| 2 | 90 s | In two touch layouts the caption crossed the speedometer. The street element was already hidden there. A driver had no lock control. | Reserve the dial's height for captions and prompts. The test caption no longer intersected the dial. Add a latch and a remappable O key. The first portrait test caught the lock notice intercepting another tap. |
+| 2 | 90 s | In two touch layouts the caption crossed the speedometer. The street element was already hidden there. A driver had no lock control. | Reserve the dial's height for captions and prompts. The test caption no longer intersected the dial. Add a latch and a remappable O key. Moved the lock notice clear of the button and verified a second tap unlocks it. |
 | 3 | 0 s | The load screen spent much of its time near the end of the progress indicator. Texture and tree requests waited for the map. | Fetch independent resources together. Keep the prewarm before play. See timings below. |
 | 4 | 30 s | A welcome banner, a stall prompt and dialogue could all land at spawn. At the stall the player needs the order action first. | Yield to the nearest interaction, then offer walking and driving help until the player uses the controls. Show one transient notice. |
 | 5 | 4 min | A new friend's code was hidden behind a server form. In landscape the name and portrait picker crowded the form's buttons. | New players see room code entry and hosting first. Existing server members keep their list. Enter in the solo name field starts play. Direct room invitations retain their own Join button. |
@@ -51,3 +51,26 @@ network benchmark. The city, weather and shader work can vary between launches.
 On the laptop the first map, scan and tree requests began at 130, 331 and 416 ms
 on live and at 127, 127 and 128 ms on the candidate. Independent requests now start
 together. This accounts for only part of the difference in total time.
+
+### Driving checks
+
+The adjusted caption cleared the speedometer and driving buttons in all three views.
+The mirrored touch layouts also passed with English and Gujarati shown together.
+Remapping the latch to I changed both the displayed key and the working shortcut.
+Forced exit cleared the lock in all three views. Passenger reconnection still needs a
+two-client check with the network changes. In portrait the phone obscures the road
+above the controls until dismissed.
+
+Five-second sunny drives at 844 × 390 and device pixel ratio 2 compared the live
+build with the candidate before the last caption placement adjustment. All runs
+reported 60–61 fps and no new shader programs. Longest frames in milliseconds were
+
+| Browser | Low live → branch | Medium live → branch | High live → branch |
+| --- | ---: | ---: | ---: |
+| Chromium | 25 → 24 | 25 → 24 | 24 → 24 |
+| WebKit | 31 → 25 | 26 → 33 | 29 → 25 |
+
+Two more WebKit Medium pairs gave 30 → 29 ms with the branch first and 29 → 33 ms
+with live first. Median frames stayed at 17 ms. The branch had the longer worst
+frame in two of three pairs, so this setting did not consistently meet the target.
+Both builds logged a resource 404 without a URL in the timing harness.
