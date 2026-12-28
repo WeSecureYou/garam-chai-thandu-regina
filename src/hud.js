@@ -57,6 +57,7 @@ export class Hud {
     this.note({ gu: amount, en: amount }, d > 0 ? 'ok' : 'msg');
   }
   note(o, k = 'ok') {
+    if (o.en === 'Reconnecting…') this.G.cloud?.badge();
     const queue = this.pendingNotes ||= [];
     // Connection and latch state can change again before a queued notice appears.
     const transient = o.en === 'Reconnecting…' || /^Doors (locked|unlocked)$/.test(o.en);
