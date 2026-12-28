@@ -17,7 +17,10 @@ export class Invites {
   get busy() { const G = this.G; return !!(G.life.s.jail || G.dying || G.race.on || G.inside?.job || G.demo); }
   // o: icon, title, sub, yes, no, key (one at a time per key), ttl, on(answer)
   ask(o) {
-    if (o.key && (this.cur?.o.key === o.key || this.q.some(q => q.key === o.key))) return; if (this.q.length > 3) return o.on?.(0); this.q.push(o); if (!this.cur) this.next();
+    if (o.key && (this.cur?.o.key === o.key || this.q.some(q => q.key === o.key))) return; if (o.first) { // someone is waiting on the start line for this answer: it goes ahead of the card that is up, which comes back after
+      const c = this.cur; this.q.unshift(o); if (c && !c.o.first) { clearInterval(c.tm); c.d.remove(); this.cur = null; this.q.splice(1, 0, { ...c.o, ttl: Math.max(8, Math.ceil((c.end - performance.now()) / 1000)) }); } if (!this.cur) this.next(); return;
+    }
+    if (this.q.length > 3) return o.on?.(0); this.q.push(o); if (!this.cur) this.next();
   }
   next() {
     const o = this.q.shift(); if (!o) return; const G = this.G, ttl = o.ttl || 22, d = document.createElement('div'), k = !document.body.classList.contains('touch'); d.className = 'inv'; d.setAttribute('role', 'alertdialog');
