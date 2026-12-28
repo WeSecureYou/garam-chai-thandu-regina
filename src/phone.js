@@ -156,6 +156,7 @@ export class Phone {
     this.el = s; this.held = 0; this.drag(s); if (G.playing && !G.demo) { G.paused = false; G.keys = held; } // life goes on while you look at the phone, with your foot where it was
     s.onclick = e => {
       if (e.target === s) return this.close();
+      if (this.touch && G.player.car && e.target.closest('.shut')) return this.close();
       if (e.target.closest('.bar,.shut')) {
         if (this.call) return this.hang();
         if (this.app && !this.s.jail) {
@@ -388,7 +389,7 @@ export class Phone {
 
   render() {
     if (!this.el || this.call) return;
-    this.el.querySelector('.shut path').setAttribute('d', this.app ? 'M4 11l8-7 8 7v9h-5v-6H9v6H4z' : 'M7 7l10 10M17 7L7 17');
+    this.el.querySelector('.shut path').setAttribute('d', this.app && !(this.touch && this.G.player.car) ? 'M4 11l8-7 8 7v9h-5v-6H9v6H4z' : 'M7 7l10 10M17 7L7 17');
     const G = this.G, s = this.s, h = G.sky.time;
     const tm = `${Math.floor(h)}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`;
     this.el.querySelector('.stat b').textContent = tm;
