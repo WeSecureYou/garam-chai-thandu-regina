@@ -115,7 +115,21 @@ export class Lobby {
     if (jn) {
       const code = jn.querySelector('#lcode');
       code.value = this.codeDraft || '';
-      const alert = s.querySelector('#room-error');
+      let alert = s.querySelector('#room-error');
+      const showIssue = message => {
+        if (!alert) {
+          alert = document.createElement('p');
+          alert.id = 'room-error';
+          alert.className = 'bad';
+          alert.setAttribute('role', 'alert');
+          s.querySelector('h1').after(alert);
+        }
+        alert.textContent = message;
+        code.setAttribute('aria-describedby', alert.id);
+        code.setAttribute('aria-invalid', 'true');
+        code.focus({ preventScroll: true });
+        alert.scrollIntoView({ block: 'nearest' });
+      };
       if (issue) {
         code.setAttribute('aria-describedby', 'room-error');
         code.setAttribute('aria-invalid', 'true');
@@ -131,8 +145,9 @@ export class Lobby {
       code.oninput = () => {
         this.codeDraft = code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
         code.removeAttribute('aria-invalid');
+        code.removeAttribute('aria-describedby');
         alert?.remove();
-        code.setCustomValidity('');
+        alert = null;
       };
       code.onpaste = e => {
         const raw = e.clipboardData?.getData('text')?.trim();
@@ -140,8 +155,7 @@ export class Lobby {
         const value = /[?&]room=([a-z0-9]{5})(?:[&#\s]|$)/i.exec(raw)?.[1] || raw.replace(/[\s-]/g, '');
         e.preventDefault();
         if (!/^[a-z0-9]{5}$/i.test(value)) {
-          code.setCustomValidity(t('રૂમનો પાંચ અક્ષરનો કોડ નાખો', 'Paste the five-character code or the room link.'));
-          code.reportValidity();
+          showIssue(t('રૂમનો પાંચ અક્ષરનો કોડ નાખો', 'Paste the five-character code or the room link.'));
           return;
         }
         code.value = value;
@@ -150,9 +164,7 @@ export class Lobby {
       jn.onsubmit = e => {
         e.preventDefault();
         if (!navigator.onLine) {
-          code.setCustomValidity(t('ઑફલાઇન છો. ફરી જોડાઈને પ્રયાસ કરો.', 'You’re offline. Reconnect and try again.'));
-          code.reportValidity();
-          code.setCustomValidity('');
+          showIssue(t('ઑફલાઇન છો. ફરી જોડાઈને પ્રયાસ કરો.', 'You’re offline. Reconnect and try again.'));
           return;
         }
         this.joining = true;
