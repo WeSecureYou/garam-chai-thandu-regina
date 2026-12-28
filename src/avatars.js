@@ -131,6 +131,7 @@ function loadAvatar(id) {
 // a new face used to stop the game for up to 80 ms. One picture per frame, so the title stays smooth too.
 import { motionPose } from './moves.js';
 import { plant } from './feet.js';
+import { joint } from './joints.js';
 import { carry, walkStyle } from './walks.js';
 import { fallPose } from './getup.js';
 import { carPose } from './carentry.js';
@@ -449,15 +450,16 @@ const _vB = new THREE.Vector3();
 // Apply a rotation expressed in character-local space (+X left, +Y up, +Z forward) on top of the current animated pose.
 function applyCharRot(bone, root, qChar) {
   if (!bone || !bone.parent) return;
-  root.updateMatrixWorld(false);
-  bone.parent.getWorldQuaternion(_qA);
+  if (joint.old) root.updateMatrixWorld(false);
+  joint.fresh(bone); // the joints from here up to the street; the rest of the body has no say in this turn
+  joint.turn(bone.parent, _qA);
   // root world rotation
-  root.getWorldQuaternion(_qB);
+  joint.turn(root, _qB);
   // Convert qChar from char-local space into world space: qW = rootQ * qChar * rootQ^-1
   _qC.copy(_qB).invert();
   _qD.copy(_qB).multiply(qChar).multiply(_qC);
   // Current bone world quat
-  bone.getWorldQuaternion(_qB);
+  joint.turn(bone, _qB);
   // New bone world quat = qW * currentWorld
   _qD.multiply(_qB);
   // Convert back into bone parent space
@@ -960,9 +962,9 @@ export class RealisticAvatar {
 
   // two-bone reach: puts the hand of one arm at world point T with the elbow hanging down and out
   ik(side, T, out, leg = 0) {
-    const B = this.bones, U = B.get(`Bip01_${side}_${leg ? 'Thigh' : 'UpperArm'}`), F = B.get(`Bip01_${side}_${leg ? 'Calf' : 'Forearm'}`), H = B.get(`Bip01_${side}_${leg ? 'Foot' : 'Hand'}`); if (!U || !F || !H) return; U.updateWorldMatrix(true, true); const S = U.getWorldPosition(IK[0]), E = F.getWorldPosition(IK[1]), P = H.getWorldPosition(IK[2]), a = S.distanceTo(E), b = E.distanceTo(P), D = IK[3].copy(T).sub(S), d = clamp(D.length(), abs(a - b) + .01, (a + b) * (leg ? .9995 : .995)); D.normalize(); const ca = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1), n = IK[4].copy(out).addScaledVector(D, -out.dot(D)).normalize(), E2 = IK[5].copy(S).addScaledVector(D, a * ca).addScaledVector(n, a * sqrt(1 - ca * ca)), T2 = IK[6].copy(S).addScaledVector(D, d);
-    const turn = (bone, from, to) => { IQ[0].setFromUnitVectors(from.normalize(), to.normalize()); bone.getWorldQuaternion(IQ[1]); bone.parent.getWorldQuaternion(IQ[2]).invert(); bone.quaternion.copy(IQ[2].multiply(IQ[0]).multiply(IQ[1])); bone.updateWorldMatrix(false, true); };
-    turn(U, E.sub(S), IK[7].copy(E2).sub(S)); F.getWorldPosition(E); H.getWorldPosition(P); turn(F, P.sub(E), IK[7].copy(T2).sub(E));
+    const B = this.bones, U = B.get(`Bip01_${side}_${leg ? 'Thigh' : 'UpperArm'}`), F = B.get(`Bip01_${side}_${leg ? 'Calf' : 'Forearm'}`), H = B.get(`Bip01_${side}_${leg ? 'Foot' : 'Hand'}`); if (!U || !F || !H) return; U.updateWorldMatrix(true, true); const S = joint.at(U, IK[0]), E = joint.at(F, IK[1]), P = joint.at(H, IK[2]), a = S.distanceTo(E), b = E.distanceTo(P), D = IK[3].copy(T).sub(S), d = clamp(D.length(), abs(a - b) + .01, (a + b) * (leg ? .9995 : .995)); D.normalize(); const ca = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1), n = IK[4].copy(out).addScaledVector(D, -out.dot(D)).normalize(), E2 = IK[5].copy(S).addScaledVector(D, a * ca).addScaledVector(n, a * sqrt(1 - ca * ca)), T2 = IK[6].copy(S).addScaledVector(D, d);
+    const turn = (bone, from, to) => { IQ[0].setFromUnitVectors(from.normalize(), to.normalize()); joint.turn(bone, IQ[1]); joint.turn(bone.parent, IQ[2]).invert(); bone.quaternion.copy(IQ[2].multiply(IQ[0]).multiply(IQ[1])); bone.updateWorldMatrix(false, true); };
+    turn(U, E.sub(S), IK[7].copy(E2).sub(S)); joint.at(F, E); joint.at(H, P); turn(F, P.sub(E), IK[7].copy(T2).sub(E));
   }
   // feet on the pedals: legs stretched forward and always above the car's floor, however low the seat is
   pedals(seat) {

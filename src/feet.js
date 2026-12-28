@@ -2,6 +2,7 @@
 // to its spot in the world (the ball of the foot is the pivot, so heel and toe still roll), a foot in the air eases
 // back to the clip, someone standing steps round when the body turns, and a foot that crosses a kerb lifts over it.
 import * as THREE from 'three';
+import { joint } from './joints.js';
 
 const { min, max, abs, sin, atan2, hypot, exp, sqrt, PI } = Math;
 const wrap = a => atan2(sin(a), Math.cos(a));
@@ -23,8 +24,8 @@ export function plant(av, dt, group, crouch = 0, stance = false) {
   const legs = av.legs ||= ['L', 'R'].map(s => ({ s, hip: bones.get(`Bip01_${s}_Thigh`), knee: bones.get(`Bip01_${s}_Calf`), foot: bones.get(`Bip01_${s}_Foot`), toe: bones.get(`Bip01_${s}_Toe0`) }));
   if (!bip || !pelvis || !legs[0].toe || !legs[1].toe || dt <= 0) return;
   R.updateWorldMatrix(true, true);
-  group.getWorldPosition(P0); group.getWorldQuaternion(q1); FW.set(0, 0, 1).applyQuaternion(q1);
-  pelvis.getWorldPosition(PEL); const high = PEL.y - P0.y;
+  joint.at(group, P0); joint.turn(group, q1); FW.set(0, 0, 1).applyQuaternion(q1);
+  joint.at(pelvis, PEL); const high = PEL.y - P0.y;
   let S = av.feet;
   const jump = S ? hypot(P0.x - S.px, P0.z - S.pz) : 1e9;
   if (!S || jump > 1.2) S = av.feet = { px: P0.x, pz: P0.z, v: 0, dx: FW.x, dz: FW.z, drop: 0, slow: 0, gone: 0, still: 9, tall: av.tall || high, going: false, f: [foot(), foot()], fresh: true };
@@ -37,7 +38,7 @@ export function plant(av, dt, group, crouch = 0, stance = false) {
   S.gone = moving ? S.gone + raw * dt : 0; S.still = moving ? 0 : S.still + dt;
   if (!moving) { // standing: remember how high the hips and the balls of the feet are
     if (!stance) S.tall += (high - S.tall) * min(1, dt * 3); av.tall = S.tall;
-    if (S.still > .5 && !stance) { legs[0].toe.getWorldPosition(B); let y = B.y; legs[1].toe.getWorldPosition(B); av.ball = clamp(min(y, B.y) - P0.y, 0, .06); }
+    if (S.still > .5 && !stance) { joint.at(legs[0].toe, B); let y = B.y; joint.at(legs[1].toe, B); av.ball = clamp(min(y, B.y) - P0.y, 0, .06); }
   }
   const least = .68 - .14 * sm(1.4, 2.4, S.v);
   const reach = stance || S.still > .7 ? 1 : !moving || S.slow > 0 && S.v < 3.2 ? least : least + (1 - least) * sm(.5, 1.6, S.gone);
@@ -49,7 +50,7 @@ export function plant(av, dt, group, crouch = 0, stance = false) {
 
   for (let i = 0; i < 2; i++) {
     const L = legs[i], W = LEG[i];
-    L.toe.getWorldPosition(W.toe); L.foot.getWorldPosition(W.ank); L.foot.getWorldQuaternion(W.rot);
+    joint.at(L.toe, W.toe); joint.at(L.foot, W.ank); joint.turn(L.foot, W.rot);
     W.yaw = atan2(W.toe.x - W.ank.x, W.toe.z - W.ank.z);
     // how far along the direction of travel the clip holds this foot
     const al = (W.toe.x - P0.x) * S.dx + (W.toe.z - P0.z) * S.dz, sh = (reach - 1) * al;
@@ -119,7 +120,7 @@ export function plant(av, dt, group, crouch = 0, stance = false) {
       f.hop += dt * min(4.5, 2.2 + S.v * .4); if (f.hop >= 1) f.hop = 0; else { W.lift += sin(PI * f.hop) * f.hopH; rise = max(rise, sin(PI * f.hop)); }
     }
     // the ankle keeps its offset from the ball of the foot, turned with the foot; a foot left behind lifts its heel
-    const L = legs[i]; L.hip.getWorldPosition(HIP); L.knee.getWorldPosition(KNEE);
+    const L = legs[i]; joint.at(L.hip, HIP); joint.at(L.knee, KNEE);
     const len = (HIP.distanceTo(KNEE) + KNEE.distanceTo(W.ank)) * .999;
     REL.copy(W.ank).sub(W.toe).applyAxisAngle(UP, W.dy);
     const place = th => { W.aim.copy(REL).applyAxisAngle(SIDE, th); W.aim.x += tx; W.aim.y += W.toe.y + W.lift; W.aim.z += tz; const flat = hypot(W.aim.x - HIP.x, W.aim.z - HIP.z); return HIP.y - W.aim.y - sqrt(max(0, len * len - flat * flat)); };
@@ -137,18 +138,18 @@ export function plant(av, dt, group, crouch = 0, stance = false) {
 
   if (abs(sink) > .002) {
     if (!av.shifted) { (av.hip ||= V()).copy(bip.position); av.shifted = true; }
-    bip.getWorldPosition(B); B.y -= sink; bip.parent.worldToLocal(B); bip.position.copy(B); bip.updateWorldMatrix(false, true);
+    joint.at(bip, B); B.y -= sink; bip.parent.worldToLocal(B); bip.position.copy(B); bip.updateWorldMatrix(false, true);
   }
   for (let i = 0; i < 2; i++) {
     const L = legs[i], W = LEG[i];
-    L.foot.getWorldPosition(B);
+    joint.at(L.foot, B);
     if (B.distanceToSquared(W.aim) < 4e-6 && abs(W.dy) < .01 && W.th < .01) continue;
     // the knee keeps pointing where the clip had it, with a little forward bias so it never folds backwards
-    L.hip.getWorldPosition(HIP); L.knee.getWorldPosition(KNEE); POLE.copy(HIP).add(B).multiplyScalar(-.5).add(KNEE).addScaledVector(FW, .12);
+    joint.at(L.hip, HIP); joint.at(L.knee, KNEE); POLE.copy(HIP).add(B).multiplyScalar(-.5).add(KNEE).addScaledVector(FW, .12);
     av.ik(L.s, W.aim, POLE, 1);
-    L.foot.parent.getWorldQuaternion(q1).invert(); q2.setFromAxisAngle(UP, W.dy).multiply(W.rot); if (W.th > .01) q2.premultiply(q3.setFromAxisAngle(SIDE, W.th)); L.foot.quaternion.copy(q1.multiply(q2)); L.foot.updateWorldMatrix(false, true);
+    joint.turn(L.foot.parent, q1).invert(); q2.setFromAxisAngle(UP, W.dy).multiply(W.rot); if (W.th > .01) q2.premultiply(q3.setFromAxisAngle(SIDE, W.th)); L.foot.quaternion.copy(q1.multiply(q2)); L.foot.updateWorldMatrix(false, true);
     if (W.th > .01) { // the toes stay down while the heel comes up
-      L.toe.getWorldQuaternion(q2); q2.premultiply(q3.setFromAxisAngle(SIDE, -W.th)); L.toe.parent.getWorldQuaternion(q1).invert(); L.toe.quaternion.copy(q1.multiply(q2)); L.toe.updateWorldMatrix(false, true);
+      joint.turn(L.toe, q2); q2.premultiply(q3.setFromAxisAngle(SIDE, -W.th)); joint.turn(L.toe.parent, q1).invert(); L.toe.quaternion.copy(q1.multiply(q2)); L.toe.updateWorldMatrix(false, true);
     }
   }
 }
