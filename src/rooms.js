@@ -17,6 +17,7 @@ import { homeRoom } from './room-home.js';
 import { giftRoom, dollarRoom, receptionRoom } from './room-gift.js';
 import { bankRoom } from './room-bank.js';
 import { miniRoom } from './room-mini.js';
+import { pubRoom } from './room-pub.js';
 
 const ROOM = { coffee: timsRoom, pharmacy: pharmacyRoom, fuelshop: gasRoom, electronics: techRoom, restaurant: restaurantRoom, fastfood: fastRoom, pizza: pizzaRoom, bigbox: barnRoom, furniture: homeRoom };
 const DOLLAR = /dollar|giant tiger|party|bulk barn|toys/i, DESK = /realty|insur|clinic|dental|dentist|law|legal|account|tax|financ|travel|agency|consult|physio|chiro|optical|medical|centre for|services?\b|studio|school|academy|fitness|gym|yoga/i;
@@ -24,6 +25,7 @@ const SALON = /barber|salon|hair|beauty|nail|\bspa\b|lash|brow|tattoo|cabello|cu
 // what sells things over a counter, against offices, clinics, halls and flats, which get a reception
 const SHOP = /shop|store|gift|books?\b|comic|records|music|gallery|art\b|arts\b|antique|curio|collect|goods|umbrella|florals?|flower|pets?\b|paws|cannabis|canna|vape|weed|hydro|cards?\b|jewel|bead|candle|chocolat|candy|deli|gourmet|outfitters|optical|spex|quilt|wool|yarn|sewing|craft|hobby|game|supplement|boss|treasure|emporium|house of|traditions|design/i, CLINIC = /dental|clinic|medical specialists|health|therapeutic|medicine unit|association|authority/i, DRUGS = /drug|pharm|rx\b|shoppe|supplies/i;
 // the map files some offices, libraries and clinics under shops and restaurants; and small food markets under gas stations
+const PUB = /\bpub\b|tavern|brewing|brewery|saloon|irish|jolly roger|krib|rugby/i;
 const PUBLIC = /passport office|hall of fame|administration centre|performance centre|public library|trustee|barrister|medical clinic|health authority|public relations|parish|^dr\.? |phoenix group|\bhospital\b|transit garage/i, BEAUTY = /beauty bar|grooming/i;
 const MARKET = /made market|smart store|crescent market|fresh fish|halal|seoul mart|butcher|organic market|farmers.? market|marketplace|fine foods|independent grocer|food mart|foodservice|\bmeats?\b(?!:)|fashion foods|filipino market|spice bazaar|mini.?mart/i, GIFTS = /bead store|weed store|vintique|pet market/i;
 export function roomFor(theme, kind, o) {
@@ -39,5 +41,6 @@ export function roomFor(theme, kind, o) {
   if (AUTO.test(name) && !/canadian tire/i.test(name) && /boutique|bigbox|fuelshop|supermarket/.test(theme)) return autoRoom;
   if (theme === 'coffee') return /tim horton|robin|donut|doughnut/i.test(name) ? timsRoom : cafeRoom;
   if (theme === 'boutique') return SALON.test(name) ? salonRoom : menu === 'office' || DESK.test(name) || !b?.chain && !SHOP.test(name) ? receptionRoom : giftRoom;
+  if (theme === 'restaurant' && PUB.test(name)) return pubRoom;
   return ROOM[theme] || null;
 }
