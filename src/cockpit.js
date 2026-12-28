@@ -1309,7 +1309,7 @@ export class Cockpit {
     }
     if (car && this._wait(car, dt)) { if (this._on) { this._setHead(false); this._restoreCam(); this._on = false; } return false; }
     if (!car) { this.fx.reset(); this._warm(this._next(dt), dt); }
-    this._on = true; this._low(!!SIT[car.id]);
+    this._on = true; this._low(!!(car && SIT[car.id]));
     const wantFov = C.aspect < .8 ? 68 : 72;
     G.cp = clamp(G.cp || 0, -1.3, 1.3);
     let handled = false;
