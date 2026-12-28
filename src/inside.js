@@ -12,6 +12,7 @@ import { Kit, sharedMats } from './storefront.js';
 import { buildVaultRoom } from './vaultroom.js';
 import { roomFor } from './rooms.js';
 import { known } from './room-names.js';
+import { Air } from './roomair.js';
 import { RoomKit, lookOut, mirrors } from './roomkit.js';
 import { roomLit } from './roomlight.js';
 import { RoomSound } from './roomsound.js';
@@ -38,12 +39,12 @@ export class Inside {
     this.G = G; this.kind = kind; this.o = o; this.g = new THREE.Group(); this.g.position.set(OX, 0, OZ); this.seg = []; this.st = []; this.npc = []; this.geo = new Map(); this.junk = []; this.t = 0; this.heat = 0; this.inst = new Map(); G.scene.add(this.g); this.night = G.sky.U.night.value > .4; this.lights = [];
     const theme = o.theme || { food: 'restaurant', cafe: 'coffee', pharm: 'pharmacy', tech: 'electronics', wear: 'clothing' }[kind];
     const R = roomFor(theme, kind, o); if (R) { this.few = LEAN || G.set?.q === 'low' || !!o.warm; /* warm: built once while loading, only for its shaders */ this.view = slow?.view; this.steps = this.raise(R, o); if (!slow) for (const _ of this.steps); return; }
-    this[THEMES.includes(theme) ? theme : kind](o); this.flush();
+    this[THEMES.includes(theme) ? theme : kind](o); if (!this.camClip && !o.warm) { this.air = new Air(this); for (const _ of this.air.fill()); } this.flush();
   }
   // the rooms of rooms.js: built a step at a time, lit by their own lamps
   *raise(R, o) {
     this.b = o.brand || brandFor(o.name || 'Cafe', 2); const kn = !o.fake && known(o.name); if (kn) this.b = { ...this.b, menu: kn[1] }; this.basket = []; this.name = o.name || this.b.name; const K = new RoomKit(this, o.seed || 7); yield* R(this, o, K); yield;
-    const look = this.look || {}; yield* K.shine(look); yield* this.flushing(); yield* K.flush(); const lv = look.level || 3, c = new THREE.Color(look.air || '#fff4e4');
+    const look = this.look || {}; yield* K.shine(look); if (!o.warm) { const air = new Air(this); yield* air.fill(); this.air = air; } yield* this.flushing(); yield* K.flush(); const lv = look.level || 3, c = new THREE.Color(look.air || '#fff4e4');
     // people and their shadows still use the game's own sun and sky: here they stand for the lamps overhead
     this.light = (S, scene) => { S.cascade.rest(); S.sun.target.position.set(OX, 0, OZ); S.sun.position.set(OX + 2.5, 16, OZ + 4); S.sun.color.copy(c); S.sun.intensity = lv * (look.sun ?? .2); S.hemi.color.copy(c); S.hemi.groundColor.set(look.ground || '#8f7d68'); S.hemi.intensity = lv * .42; scene.fog.density = 0; scene.environmentIntensity = .12; K.grid.use(this.g.position, K.mirror, !this.few); };
   }
