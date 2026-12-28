@@ -1187,6 +1187,10 @@ export function openBigMap(hud, back) {
     legEl.style.setProperty('--visible-h', viewport.height + 'px');
     legEl.style.setProperty('--keyboard', Math.max(0, innerHeight - viewport.height - viewport.offsetTop) + 'px');
   }
+  // Keep the keyboard still until the tap reaches the intended result.
+  bodyEl.addEventListener('mousedown', e => {
+    if (legEl.classList.contains('typing')) e.preventDefault();
+  });
   qEl.addEventListener('focus', fitSearch);
   qEl.addEventListener('blur', fitSearch);
   viewport?.addEventListener('resize', fitSearch);
