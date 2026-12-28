@@ -48,9 +48,9 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - Driving frames are GPU-bound: in snow the ground shader under 2x MSAA is over half the scene. Start there, not on CPU.
 - Triangle and call counts swing with the shadow pass: compare min and max over 60 frames, one shot per run.
 - Editing `src/` during a capture reloads the page and kills it. Take before shots from a second worktree.
-- A shader built mid-drive: wrap renderBufferDirect to name the object; a late instanceColor or castShadow makes one.
-- A stop the CDP profile calls idle may be a promise callback: a trace with `v8.cpu_profiler` names it.
 - The first seconds of Play swing with the Mac (one build: 1 to 11 stops): compare builds alternated, in one go.
 - Changed the wall painter in `src/citytex.js`? Run `node tools/facades.mjs`, or the build fails.
 - From the phone chase view the speedometer covers the rear wheels: judge spray and smoke from the side too.
 - A damper on a light wheel blows up when c/mu*H > 2 (F1 gave NaN): solve it implicitly, as `src/suspension.js` does.
+- Ground gone white or black with no console error is a shader compile error: capture with `Q='high&shaders'`.
+- Queued Mac jobs wait 10-60 min: run them from a frozen copy of the tree and keep editing meanwhile.
