@@ -72,7 +72,7 @@
 .picks button:hover:not(:disabled){background:var(--veil-2)}.picks button:hover:not(:disabled) canvas{transform:none}
 .picks button.on{background:var(--t0);color:var(--on-light)}.picks .on canvas{transform:none}
 .picks button:focus-visible{outline-offset:-2px}
-body:not(.touch):has(.sheet.lob) #notes{top:calc(var(--my,30px) + 60px)!important;bottom:auto;left:auto;right:4.4vw}
+body:has(.sheet.lob) #notes{visibility:hidden}
 @media(max-height:560px) and (orientation:landscape){
   .sheet.lob{--my:10px;gap:var(--s2) var(--s4)}
   .lob-main{gap:var(--s2);width:min(430px,56vw)}
