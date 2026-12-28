@@ -68,7 +68,7 @@ stood beside it. Signs and logos are missing on purpose until there is one free 
 | Darke Hall | | only an old picture of the inside found (Darke Hall.jpg, public domain) | not compared yet | outside look has no open photograph |
 | MacKenzie Art Gallery | | none found on Wikimedia Commons | not compared yet | source of the look not written down |
 | Conexus Arts Centre |  | The Conexus Arts Centre, Regina, SK.jpg, Tintaggon, CC BY-SA 3.0; Conexus Arts Centre Flytower (8235706489).jpg, Daryl Mitchell, CC BY-SA 2.0 | no, compared 28 December | sloped fly tower and finned base agree; the front has tall solid piers and the blocks behind it stand differently in the photograph; stone too grey |
-| Saskatchewan Science Centre | | 2017 08 11d Sask Science Center 1 (35896286503).jpg and 52 (36706455145).jpg, Blake Handley, CC BY 2.0 | not compared yet | brick is now the dark brown of the photograph; the white entrance with its round glass roof is missing |
+| Saskatchewan Science Centre | | 2017 08 11d Sask Science Center 1 (35896286503).jpg and 52 (36706455145).jpg, Blake Handley, CC BY 2.0 | no, not looked at yet | rebuilt from both photographs: flat-roofed hall with round-headed windows, two-storey south wing, metal and glass entrance; which side the entrance is on is guessed from the outline; banner and sign missing |
 | Kramer IMAX | | Kramer IMAX Theatre.jpg, Yakky97, CC BY 4.0 | not compared yet | only the panel by the door is visible in it; sign missing |
 | Brandt Centre | | only the inside (Brandt 2.jpg, Asessippi41, CC BY-SA 4.0) | not compared yet | outside look has no open photograph |
 | First Nations University |  | First Nations University 4.jpg, Nadiatalent, CC BY-SA 3.0 | no, compared 28 December | plan agrees; separate small windows where the photograph has unbroken bands of glass, tipi too thin and pale: rebuilt, not looked at in the game yet; north end should stand higher |
@@ -92,9 +92,10 @@ stood beside it. Signs and logos are missing on purpose until there is one free 
 | Yellow brick flats | south of Victoria Avenue, Lorne Street | A | no, not looked at yet | windows counted only as far as the trees allow |
 | Flats with the red roof | beside them | A | no, not looked at yet | low part only seen from above |
 | Saskatchewan Government Telephones | 2340 Albert Street | 2340Albert Regina Government Telephone.jpg, Mpeel, CC BY-SA 4.0 | no, not looked at yet | back guessed |
+| Warehouse, now flats and shops | 2206 Dewdney Avenue | Heritage-1001.jpg, Grahampurse, CC BY-SA 4.0 | no, not looked at yet | sides and back guessed; signs, banners and side balconies missing |
 | Cooper Place | 2350 Albert Street | same picture | no, not looked at yet | 11 storeys (open list of tall buildings); top not in the picture |
 
-**Score: 2 matches (City Hall and Avord Tower, both without their signs or flags), 17 compared and still off, 32 modelled earlier and not compared, 19 modelled on 28 December and not looked at in the game yet, of 95,812.**
+**Score: 2 matches (City Hall and Avord Tower, both without their signs or flags), 17 compared and still off, 31 modelled earlier and not compared, 21 modelled on 28 December and not looked at in the game yet, of 95,812.**
 
 ## Street by street
 Footprints are the open map's everywhere. Measured floors and heights are in `tools/measured.json`, with the source of each.
