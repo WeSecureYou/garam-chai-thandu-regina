@@ -55,3 +55,5 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - People can be tested without a browser: `studio/motion/people/{gait,fight-test,enter-test,steps-test,fp-test}.mjs` run the real bodies in plain node in seconds.
 - Never judge longest frames in a run that also takes pictures: each picture stops the game. Time first, picture after.
 - To hide part of the player's body from one camera only, shorten `drawRange` in `onBeforeRender`: no new shader, and the shadow stays whole.
+- One prop model that throws stops the game loading: build every `*_KINDS` model in node (vite ssrLoadModule) first.
+- Hiding one object to count its draw calls swings with shadow updates: time whole frames into a render target instead.

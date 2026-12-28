@@ -26,10 +26,27 @@ function boards(col) {
 }
 function chainLink() {
   const L = [];
-  for (const x of [-1.2, 1.2]) L.push(cy(.03, .03, 1.22, x, .61, 0, '#9aa1a7', STEEL, 8), ball(.035, x, 1.23, 0, '#9aa1a7', STEEL));
-  L.push(cy(.022, .022, 2.4, 0, 1.17, 0, '#9aa1a7', STEEL, 8, 0, 0, H), decal(2.38, .59, 'link', 0, .32, 0, 0, [.45, .7, 0], 0, 0, true), decal(2.38, .59, 'link', 0, .88, 0, 0, [.45, .7, 0], 0, 0, true), snow(2.4, .1, .4, 0, 0, 0, 0, 6));
+  for (const x of [-1.2, 1.2]) L.push(cy(.024, .024, 1.22, x, .61, 0, '#7f8489', STEEL, 8), ball(.035, x, 1.23, 0, '#7f8489', STEEL));
+  L.push(cy(.016, .016, 2.4, 0, 1.17, 0, '#7f8489', STEEL, 8, 0, 0, H), decal(2.38, .59, 'link', 0, .32, 0, 0, [.45, .7, 0], 0, 0, true), decal(2.38, .59, 'link', 0, .88, 0, 0, [.45, .7, 0], 0, 0, true), snow(2.4, .1, .4, 0, 0, 0, 0, 6));
   return L;
 }
+// the front gate, left half open
+function walkGate() {
+  const c = '#6d7277', L = [...[-.62, .62].flatMap(x => [cy(.03, .03, 1.3, x, .65, 0, c, STEEL, 8), ball(.042, x, 1.31, 0, c, STEEL)])];
+  const G = [cy(.016, .016, 1.1, .55, 1.06, 0, c, STEEL, 6, 0, 0, H), cy(.016, .016, 1.1, .55, .2, 0, c, STEEL, 6, 0, 0, H), cy(.016, .016, .9, .02, .63, 0, c, STEEL, 6), cy(.016, .016, .9, 1.1, .63, 0, c, STEEL, 6), decal(1.08, .84, 'link', .55, .63, 0, 0, [.45, .7, 0], 0, 0, true)];
+  for (const g of G.flat()) if (g) L.push(g.rotateY(-.7).translate(-.6, 0, 0));
+  return L;
+}
+// a street hockey net: red pipe frame, netting on the back and sides
+function hockeyNet() {
+  const r = '#a8322a', L = [];
+  for (const x of [-.9, .9]) L.push(tube([[x, 0, 0], [x, 1.18, 0]], .026, r, PAINT, 2), tube([[x, 1.18, 0], [x * .8, .9, -.4], [x * .75, .04, -.75]], .02, r, PAINT, 6), tube([[x, .03, 0], [x * .75, .04, -.75]], .02, r, PAINT, 2));
+  L.push(tube([[-.9, 1.18, 0], [.9, 1.18, 0]], .026, r, PAINT, 2), tube([[-.68, .04, -.75], [.68, .04, -.75]], .02, r, PAINT, 2));
+  L.push(decal(1.5, 1.05, 'link', 0, .55, -.52, 0, [.8, 0, 0], .3, 0, true), snow(1.7, .07, .2, 0, 1.19, -.02, 0, 2));
+  return L;
+}
+// a chair left out by the door all winter
+const porchChair = () => [...lawnChair(), snow(.55, .09, .4, 0, .37, .08, 0, 5)];
 // a clipped hedge: green and full in summer, a thicket of bare twigs under a snow cap in winter
 function hedge(green) {
   const L = [];
@@ -145,7 +162,7 @@ function stakes() {
 
 export const YARD_KINDS = {
   picket: [() => picket('#e4e0d6'), 110, 140, { near: 24, shade: .35, low: true }], picketB: [() => picket('#8a5a3a'), 110, 80, { near: 24, shade: .35 }],
-  boards: [() => boards('#8a6c4e'), 120, 170, { near: 24, low: true }], chain: [chainLink, 90, 100, { near: 24, shade: .2 }],
+  boards: [() => boards('#8a6c4e'), 120, 170, { near: 24, low: true }], chain: [chainLink, 90, 140, { near: 24, shade: .2 }], walkGate: [walkGate, 70, 16, { near: 22, shade: .2 }], hockeyNet: [hockeyNet, 90, 10, {}], porchChair: [porchChair, 55, 20, { when: 'snow' }],
   hedgeW: [() => hedge(false), 70, 60, { near: 18, when: 'snow' }], hedgeG: [() => hedge(true), 90, 60, { near: 22, when: 'bare', low: true }],
   shedA: [() => shed('#8e9aa3', '#3d4248', '#e4e0d6'), 160, 24, { low: true, near: 34 }], shedB: [() => shed('#9c4a38', '#2f3338', '#d9d2c0'), 160, 24, { near: 34 }],
   hoop2: [hoop, 110, 14], mailbank: [communityBox, 90, 10, { low: true }],
