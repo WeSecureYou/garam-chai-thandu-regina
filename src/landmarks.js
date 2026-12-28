@@ -441,7 +441,7 @@ function hotelsask(b) {
 
 // ---------------------------------------------------------------- Casino Regina (1912 Union Station) and its hall
 function casino(b) {
-  const P = pts(b.p), stone = C('#cdc1a6'), trim = C('#e4dac2'), green = C('#1f5a46'), dk = C('#3a3f43'), hall = C('#beb29a');
+  const P = pts(b.p), stone = C('#cbc4b5'), trim = C('#dfd8ca'), green = C('#1f5a46'), dk = C('#3a3f43'), hall = C('#bdb6a7');
   // station front: the south facing edge of the head house
   const mids = edges(P).map((e, i) => ({ e, i, d: Math.hypot((e.a[0] + e.c[0]) / 2 - 309, (e.a[1] + e.c[1]) / 2 + 536) })).sort((a, b) => a.d - b.d);
   const fe = mids[0].e;
@@ -1130,7 +1130,7 @@ function willoughby(b) {
 
 // Trust & Loan Company Building, 1965 Hamilton Street: a small bank of brown brick with two stone columns under a heavy cornice
 function trustloan(b) {
-  const P = pts(b.p), bb = bbox(P), brick = C('#8b705b'), stone = C('#c3b8a2'), stoneD = C('#a89c84'), wood = C('#4a2a1e'), dk = C('#2a2422'), H = 8.6;
+  const P = pts(b.p), bb = bbox(P), brick = C('#99644f'), stone = C('#c3b8a2'), stoneD = C('#a89c84'), wood = C('#4a2a1e'), dk = C('#2a2422'), H = 8.6;
   for (const e of edges(P)) { rect(e, 0, e.len, 0, H, 0, brick, T.brick); if (e.nx > -.7) { if (Math.abs(e.nz) > .7) bays(e, 5, sc => win(e, sc, 1.2, 4.9, 1.5, stone), 1.4); slab(e, 0, e.len, 0, .8, 0, .12, stoneD); } }
   const f = edge([bb.x0, bb.z1], [bb.x0, bb.z0]), Le = f.len, c = Le / 2;
   slab(f, 0, Le, 0, .75, -.1, .7, stone, T.lime); slab(f, 0, Le, 6.05, 6.4, 0, .45, stone, T.lime); slab(f, -.25, Le + .25, 7.15, 7.45, 0, .75, stoneD); for (const s of [.2, .9, Le - 1.2, Le - .5]) slab(f, s, s + .3, 6.85, 7.15, 0, .65, stoneD);
