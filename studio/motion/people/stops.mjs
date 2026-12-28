@@ -16,7 +16,7 @@ export default async ({ page, E, wait }) => {
   const windows = [];
   const worst = async (label, ms, from) => {
     await wait(ms);
-    const r = await E(from => { const a = F.filter(v => v[0] - v[1] >= from), b = [...a].sort((x, y) => y[1] - x[1]); return { n: a.length, top: b.slice(0, 4), over: b.filter(v => v[1] > 34).length }; }, from);
+    const r = await E(from => { const a = F.filter(v => v[0] > from), b = [...a].sort((x, y) => y[1] - x[1]); return { n: a.length, top: b.slice(0, 4), over: b.filter(v => v[1] > 34).length }; }, from);
     console.log(`${label}: longest ${r.top.map(v => Math.round(v[1]) + (v[2] ? `(+${v[2]} shaders)` : '')).join(' ')} ms, over 34 ms ${r.over} of ${r.n}`);
     windows.push({ label, from, frames: r.top.filter(v => v[1] > 40).slice(0, 3) });
   };
