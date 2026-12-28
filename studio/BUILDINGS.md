@@ -12,6 +12,83 @@ from Google was opened, traced or used. The photographs were looked at, none is 
 | Wall colour, roof or floors from the open map (data, not a photograph) | 5,588 |
 | of these with a real wall colour | 4,423 |
 | of these with a real number of floors | 4,490 |
-| Look guessed: colour and cladding drawn from the usual ones of Regina | 90,224 |
+| Floors, height or wall read from an open photograph (`tools/measured.json`) | 9, three of them new to the count: 5,591 with data |
+| Look guessed: colour and cladding drawn from the usual ones of Regina | 90,221 |
 
 ## Compared with a photograph
+A and B are two aerial photographs on Wikimedia Commons, both by Quintin Soloviev, CC BY 4.0: A "Regina, Saskatchewan downtown.jpg"
+(22 August 2026, from the south-east), B "Regina skyline.jpg" (3 October 2025, from the north). All other names are files on
+Wikimedia Commons. "Not compared yet" means what it says: the model was built after the picture, but a picture of the game has not
+stood beside it. Signs and logos are missing on purpose until there is one free to use.
+
+| Building | Address | Photograph, author, licence | Match | What is off, as far as known |
+| --- | --- | --- | --- | --- |
+| Saskatchewan Legislative Building | Legislative Drive | Legislative Building (2321995469).jpg, Daniel Paquet, CC BY-SA 2.0 | not compared yet | seen far off it is a lighter model of the same outline |
+| Regina City Hall | 2476 Victoria Avenue | Regina SK City Hall 2019.jpg, Mateus S. Figueiredo, CC BY-SA 4.0; City Hall - Regina (30194611568).jpg, Haydn Blackey, CC BY-SA 2.0 | not compared yet |  |
+| SaskPower Building | 2025 Victoria Avenue | SaskPower Building, Regina.jpg, Daryl Mitchell, CC BY-SA 2.0; A | not compared yet |  |
+| Hotel Saskatchewan | 2125 Victoria Avenue | The Hotel Saskatchewan - Regina (42253506260).jpg, Haydn Blackey, CC BY-SA 2.0; Hotel-Saskatchewan.jpg, Drm310, CC BY-SA 3.0 | not compared yet |  |
+| McCallum Hill Centre, Tower I | 1874 Scarth Street | McCallum Tower I, Regina.jpg, Daryl Mitchell, CC BY-SA 2.0; McCallum Centre Towers, street.jpg, Daryl Mitchell, CC BY-SA 2.0; A | not compared yet | signs missing |
+| McCallum Hill Centre, Tower II | 1881 Scarth Street | McCallum Centre Towers, street.jpg, Daryl Mitchell, CC BY-SA 2.0; A | not compared yet | signs missing |
+| Hill Centre III | 12th Avenue and Hamilton Street | Hill Centre III.png, Gibbs Gage Architects, CC BY-SA 4.0; A | not compared yet | sign missing |
+| FCC Tower | 1800 Hamilton Street | A | not compared yet | in A the glass is much darker and the roof has a blue slope: both wrong in the game |
+| Agriculture Place | 1820 Hamilton Street | A | not compared yet | no model: a plain block of the open map's height and colour; the real one steps down |
+| TD Building | 1914 Hamilton Street | A | not compared yet | sign missing; height read from A, 55 m (open map 58) |
+| Grenfell Tower | 1945 Hamilton Street | A | not compared yet | height read from A, 46.5 m (open map 51) |
+| The Hamilton | 1867 Hamilton Street | A | not compared yet | height read from A, 43.5 m (open map 60) |
+| Leader Building | 1853 Hamilton Street | 1853 Hamilton Leader Bldg-1.jpg, Mpeel, CC BY-SA 4.0; A | not compared yet | carved name missing |
+| Conexus Plaza | 1801 Hamilton Street | A | not compared yet |  |
+| Alvin Hamilton Building | Hamilton Street north of 11th Avenue | A | not compared yet | height read from A, 43 m (open map 60); place of the tower on its base about 4 m either way; glass pyramid on the base and sign missing |
+| Trust and Loan Company Building | 1965 Hamilton Street | Trust and Loan Company Building, now a pub - Regina (42253499640).jpg, Haydn Blackey, CC BY-SA 2.0; A | not compared yet | A shows a red building, the model is brown: to be checked |
+| Avord Tower | 2002 Victoria Avenue | Avord Tower Regina.jpg, Drm310, CC BY-SA 3.0; Regina Avord Tower (9122573004).jpg, Daryl Mitchell, CC BY-SA 2.0; A | not compared yet | A suggests a roof near 48 m, the open map and the game say 61.6 m; sign missing |
+| 1901 Victoria Avenue, cream flats | Victoria Avenue and Rose Street | A | not compared yet | height read from A, 38 m; the dark recess in its east side is missing |
+| Victoria Tower | 1855 Victoria Avenue | A | not compared yet | height read from A, 42 m (the open map has none) |
+| Ramada Plaza | 1818 Victoria Avenue | A | not compared yet | height read from A, 38 m (the open map has none); sign missing |
+| Chateau Tower | 1920 Broad Street | A | not compared yet | height read from A, 50 m (open map 65); signs missing, dishes simplified |
+| DoubleTree | 1975 Broad Street | A | not compared yet | height read from A, 38 and 43 m (the open map has none); length of the slab guessed to 5 m; sign missing |
+| Dominion Government Building | 1975 Scarth Street | Dominion Government Building (536534280).jpg, Sandra Cohen-Rose and Colin Rose, CC BY 2.0 | not compared yet |  |
+| Willoughby and Duncan Building | 1835 Scarth Street | Willoughby and Duncan Building - Regina.jpg, Mpeel, CC BY-SA 4.0 | not compared yet |  |
+| Globe Theatre (Prince Edward Building) | Scarth Street and 11th Avenue | Prince Edward Building.jpg, Drm310, CC BY-SA 3.0 | not compared yet |  |
+| Canada Life Assurance Building | 2201 11th Avenue | Canada Life Assurance Company.jpg, Shanahay, CC BY-SA 3.0 | not compared yet |  |
+| SGI head office | 2260 11th Avenue | Sgi headoffice.jpg, Speasley, public domain; A; B | not compared yet | signs missing |
+| SaskTel head office | 2121 Saskatchewan Drive | A; B | not compared yet | sign missing; slits in the end walls simplified |
+| SaskTel exchange | 1825 Lorne Street | none | not compared yet | no open photograph found |
+| Co-operators Place | 1900 Albert Street | Co-operators Place Building in downtown Regina.jpg, Malle Yeno, CC BY-SA 4.0 | not compared yet | sign missing |
+| Knox Metropolitan United Church | 1978 Lorne Street | Knox-Met Bell Tower.jpg, Scotwood72, CC BY-SA 4.0; Bell-Tower - Clocher (417160745).jpg, Daniel Paquet, CC BY-SA 2.0 | not compared yet |  |
+| Regina Public Library, Central | 2311 12th Avenue | Regina Public Library main branch.JPG, Masalai, public domain | not compared yet |  |
+| Casino Regina (Union Station) | Saskatchewan Drive | Casino Regina.jpg, Drm310, CC BY-SA 3.0 | not compared yet |  |
+| Delta Hotel | 1919 Saskatchewan Drive | Delta Regina.jpg, Drm310, CC BY-SA 3.0; A; B | not compared yet | sign missing |
+| Cornwall Centre | 2102 11th Avenue | A; B, from above only | not compared yet |  |
+| Royal Saskatchewan Museum | 2445 Albert Street | Regina Museum (natural history and indigenous persons).jpg, Grahampurse, CC BY-SA 4.0 | not compared yet |  |
+| Holy Rosary Cathedral | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
+| Government House | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
+| College Building | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
+| Darke Hall | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
+| MacKenzie Art Gallery | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
+| Conexus Arts Centre | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
+| Saskatchewan Science Centre | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
+| Kramer IMAX | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
+| Brandt Centre | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
+| First Nations University | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
+| Dr John Archer Library | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
+| Archer tower flats | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
+
+**Score: 0 matches confirmed, 47 modelled and not compared, 1 without a model, of 95,812.**
+
+## Street by street
+Footprints are the open map's everywhere. Measured floors and heights are in `tools/measured.json`, with the source of each.
+
+### Rose Street and its corners, 11th to south of Victoria Avenue
+| Building | Floors | Roof, m | Source | Match | Open point |
+| --- | --- | --- | --- | --- | --- |
+| 1730 Rose Street, car park | 3 (open map 4) | 10 | A | not compared yet | |
+| 1860 Rose Street, car park | 4 | 12 (map had 8) | A | not compared yet | drawn as a shop block, not as open decks |
+| Rose Street and 11th Avenue, flats over shops | 5 | 14.5 (map had 17.6) | A | not compared yet | cream and orange front not modelled |
+| 1821 Rose Street | 1 | 4.8 | A | not compared yet | |
+| 1919 Rose Street | 3 | 10.8 | open map | not compared yet | A shows only the northern part standing |
+| 2055 Rose Street, The Gardens on Rose | 13 | 43 (map had 45) | open map, A | not compared yet | balconies and stepped roof not modelled |
+| Red brick flats behind Victoria Tower | 3 | 10 (map had 4.8) | A | not compared yet | |
+| Shop beside Victoria Tower | 1 | 5 | A | not compared yet | |
+| Shop on Broad Street south of Victoria Avenue | 1 | 5 | A | not compared yet | |
+
+Empty lots in A that are still buildings in the open map and in the game: 1779 Rose Street, two shops on Broad Street north of
+12th Avenue, and a hall between Hamilton and Rose Street south of Victoria Avenue. They stay until somebody decides.
