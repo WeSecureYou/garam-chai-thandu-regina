@@ -45,9 +45,26 @@ export class Touch {
       this.el.classList.toggle('flood', this.flood);
     }
     if (mode === 'car') { this.set('out', flood ? Math.abs(c.speed) <= 6 && !(flood.out > 0) : Math.abs(c.speed) < 6, this.out); this.set('nos', !!G.tune?.nitro(c), this.nos); this.neu?.classList.toggle('on', !!G.box?.neutral); }
-    else if (mode === 'foot') { const f = !!(G.dial.fly || G.water?.swimming) && !G.inside; const ice = G.water?.swimming && G.water.ice.frozen;
-      this.set('low', f && !ice, this.low);
-      this.set('up', !ice, this.up.parentElement);
-      this.set('fast', !ice, this.fast); if (this.f !== f) { this.f = f; Object.assign(this.up.dataset, f ? { gu: 'ઉપર', en: 'Up' } : { gu: 'કૂદો', en: 'Jump' }); this.up.textContent = this.up.dataset[l]; } this.set('act', !!G.act, this.act); this.set('hit', !!G.fight?.near, this.hit); const near = !G.inside && !!(G.player.ride || G.lift || G.nearCar() || G.parkedCar()); this.set('car', near, this.car); }
+    else if (mode === 'foot') {
+      const W = G.water, swim = W?.swimming && !G.inside, fly = G.dial.fly && !G.inside;
+      const limited = swim && (W.ice.frozen || !!W.weak);
+      this.set('low', !!fly || (swim && !limited), this.low);
+      this.set('up', !limited, this.up.parentElement);
+      this.set('fast', !limited, this.fast);
+      const labels = swim ? 'swim' : fly ? 'fly' : 'walk';
+      if (this.labels !== labels || this.labelLang !== l) {
+        this.labels = labels; this.labelLang = l;
+        const label = (span, gu, en) => {
+          Object.assign(span.dataset, { gu, en });
+          span.parentElement.setAttribute('aria-label', span.textContent = span.dataset[l]);
+        };
+        label(this.up, swim || fly ? 'ઉપર' : 'કૂદો', swim || fly ? 'Up' : 'Jump');
+        label(this.low.querySelector('span'), swim ? 'ડૂબકી' : 'નીચે', swim ? 'Dive' : 'Down');
+        label(this.fast.querySelector('span'), swim ? 'ઝડપથી' : 'દોડો', swim ? 'Fast' : 'Run');
+      }
+      this.set('act', !swim && !!G.act, this.act);
+      this.set('hit', !swim && !!G.fight?.near, this.hit);
+      this.set('car', !swim && !G.inside && !!(G.player.ride || G.lift || G.nearCar() || G.parkedCar()), this.car);
+    }
   }
 }

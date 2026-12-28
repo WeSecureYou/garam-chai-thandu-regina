@@ -374,7 +374,7 @@ export class Water {
     const G = this.G, P = G.player; if (this.dive > .05) return;
     this.weakT += dt; this.breath = Math.min(MAX_BREATH, this.breath + dt * 3);
     if ((this._cough -= dt) < 0) { this._cough = this.weak === 'gasp' ? 1.15 : rnd(3, 6); G.sfx('cough', P); this.spray(P.x + Math.sin(P.yaw) * .3, P.z + Math.cos(P.yaw) * .3, 5, .9, .5, 0, 0, .03); }
-    if (this.weak === 'gasp' && this.weakT > 4) { this.weak = 'weary'; G.hud.note?.({ gu: 'હવા ખૂટી ગઈ. ધીમે ધીમે કિનારે પહોંચીએ.', en: 'Out of air. Take it slowly to the bank.' }, 'warn'); }
+    if (this.weak === 'gasp' && this.weakT > 4) this.weak = 'weary';
     if (this.weakT > 60) this.weak = '';
   }
 
@@ -387,7 +387,7 @@ export class Water {
     if (!this.inWater) { this.inWater = true; if (v > 3 || fall > 1.5) this.splash(P.x, P.z, .5 + v * .08 + fall * .16); else this.spray(P.x, P.z, 8, 1, .6); if (fall > 1.5 && d > SWIM_IN) { this.vd = fall * .55; this.dive = .1; } }
     this._legT -= dt; this._last.x = P.x; this._last.z = P.z; P.stepD = 0;
     const tread = !this.swimming && d > SWIM_IN;
-    if (tread) { this.swimming = true; if (this.dive !== .1) this.dive = this.vd = 0; if (!this.told && !this.ice.frozen) { this.told = 1; if (!G.pad) G.hud.note?.({ gu: 'Shift ઝડપથી તરો, Q ડૂબકી, Space ઉપર', en: 'Shift swims faster, Q dives, Space comes up' }, 'ok'); } }
+    if (tread) { this.swimming = true; if (this.dive !== .1) this.dive = this.vd = 0; }
     else if (this.swimming && d < SWIM_OUT && this.dive < .2) { this.swimming = false; this.dive = this.vd = 0; }
     this.wet = Math.max(this.wet, this.swimming ? 1 : sat(d * 1.1));
     if (this.weak) this._tired(dt);

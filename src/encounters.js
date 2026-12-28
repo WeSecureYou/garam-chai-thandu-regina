@@ -24,5 +24,22 @@ export function encounterHint(G) {
     }
     if (W.ice.load > .05) return en ? 'Ice cracking · Keep moving!' : 'બરફ તૂટે છે · આગળ વધતા રહો!';
   }
+  if (W?.swimming) {
+    const en = G.set.lang === 'en';
+    if (W.weak === 'gasp') return en ? 'Catching your breath…' : 'શ્વાસ લઈ રહ્યા છીએ…';
+    if (W.weak) return G.pad
+      ? (en ? 'Release the stick to swim ashore' : 'કિનારે જવા સ્ટિક છોડી દો')
+      : (en ? 'Release movement keys to swim ashore' : 'કિનારે જવા ચાલવાની કી છોડી દો');
+    if (W.dive > .35) {
+      G.hud.swimTipEnd = 0;
+      const up = G.pad ? (en ? 'Up' : 'ઉપર') : keyName('Space');
+      return en ? `Release dive · Hold ${up} to surface` : `ડૂબકી છોડો · ઉપર આવવા ${up} દબાવી રાખો`;
+    }
+    G.hud.swimTipEnd ??= G.time + 5;
+    if (G.time >= G.hud.swimTipEnd) return '';
+    if (G.pad) return en ? 'Move with the stick · Hold Dive' : 'સ્ટિકથી તરો · ડૂબકી દબાવી રાખો';
+    const fast = keyName('ShiftLeft'), dive = keyName('KeyQ');
+    return en ? `${fast} to swim faster · Hold ${dive} to dive` : `ઝડપથી તરવા ${fast} · ડૂબકી માટે ${dive} દબાવી રાખો`;
+  }
   return null;
 }
