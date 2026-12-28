@@ -173,9 +173,14 @@ export class Hud {
     };
   }
   settings(back) {
-    const G = this.G, S = G.set, u = UI, seg = (k, l, opts, v) => `<div class="row"><span>${this.t(l, '')}</span><span class="seg">${opts.map(([id, t]) => `<button data-k="${k}" data-v="${id}" class="${id === v ? 'on' : ''}">${esc(t)}</button>`).join('')}</span></div>`;
+    const G = this.G, S = G.set, u = UI, seg = (k, l, opts, v) => `<div class="row"><span>${this.t(l, '')}</span><span class="seg">${opts.map(([id, t]) => `<button data-k="${k}" data-v="${id}" aria-pressed="${id === v}" class="${id === v ? 'on' : ''}">${esc(t)}</button>`).join('')}</span></div>`;
     const vol = (k, gu, en, d, lo = 0, hi = 1) => `<label class="row vol"><span>${this.t({ gu, en }, '')}</span><input type="range" min="${lo}" max="${hi}" step=".05" value="${S[k] ?? d}" data-v="${k}"><b>${Math.round((S[k] ?? d) * 100)}</b></label>`;
-    const dr = () => {
+    const s = this.open('<header><h2></h2></header><nav class="tabs"></nav><div class="rows"></div>');
+    s.classList.add('set');
+    this.back(s, back);
+    s.querySelector('header').prepend(this.bk);
+    const tabs = s.querySelector('.tabs'), rows = s.querySelector('.rows');
+    const dr = (key, value) => {
       const en = this.lang() === 'en', n = o => en ? o.en : o.gu, yn = [['on', n({ gu: 'ચાલુ', en: 'On' })], ['off', n({ gu: 'બંધ', en: 'Off' })]], tab = this.setTab ||= 'pic';
       const T = {
         pic: [{ gu: 'દેખાવ', en: 'Picture' }, () => seg('q', u.quality, [['low', n(u.qualityLow)], ['med', n(u.qualityMedium)], ['high', n(u.qualityHigh)]], S.q) + seg('hz', { gu: 'સ્મૂધનેસ', en: 'Frame rate' }, [['120', '120'], ['60', '60']], S.hz || '120') + vol('mblur', 'ઝડપનો બ્લર', 'Motion blur', coarse ? .35 : .6) + seg('cinema', { gu: 'સિનેમેટિક કેમેરા', en: 'Cinematic camera' }, yn, S.cinema || 'on') + seg('lang', u.subtitles, [['both', 'ગુજ + En'], ['gu', 'ગુજરાતી'], ['en', 'English']], S.lang)],
@@ -184,16 +189,28 @@ export class Hud {
         vox: [{ gu: 'બોલી', en: 'Voices' }, () => vol('vspd', 'બોલવાની ઝડપ', 'Speaking speed', .8, .6, 1.3) + vol('vpit', 'અવાજ ઊંચો કે જાડો', 'Voice pitch', 1, .8, 1.25) + seg('vtone', { gu: 'અવાજનો રંગ', en: 'Voice tone' }, TONES.map(([k, gu, e]) => [k, n({ gu, en: e })]), S.vtone || 'natural')],
         sky: [{ gu: 'દુનિયા', en: 'World' }, () => seg('time', { gu: 'સમય', en: 'Time of day' }, Object.entries(TIMES).map(([id, t]) => [id, n(t)]), periodAt(G.sky.time)) + seg('season', { gu: 'ઋતુ', en: 'Season' }, [['auto', n({ gu: 'આપમેળે', en: 'Auto' })], ...YEAR.map(k => [k, n(SEASONS[k])])], G.multi.on && G.multi.pick || S.season || 'auto') + seg('wx', u.weather, G.sky.kinds.map(k => [k, n(WEATHER[k])]), G.sky.kind)],
       };
-      const s = this.open(`<h2>${n(u.settings)}</h2><div class="tabs">${Object.entries(T).map(([k, [l]]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${esc(n(l))}</button>`).join('')}</div><div class="rows">${T[tab][1]()}</div>`); s.classList.add('set');
-      s.oninput = e => { const k = e.target.dataset.v; if (!k) return; S[k] = +e.target.value; if (k === 'vox') S.voice = S.vox > 0; e.target.nextElementSibling.textContent = Math.round(S[k] * 100); G.levels(); G.persist(); };
-      s.onchange = e => { if (/^v(spd|pit|ox)$/.test(e.target.dataset.v)) G.sample(); };
-      s.onclick = e => {
-        const t = e.target.closest('[data-t]'); if (t) { this.setTab = t.dataset.t; return dr(); } const b = e.target.closest('.seg button'); if (!b) return; const k = b.dataset.k, v = b.dataset.v;
-        if (k === 'q' && S.q !== v) { S.q = v; S.auto = false; G.setQuality(v); } if (k === 'lang') { S.lang = v; this.cache = {}; this.money(); } if (k === 'vtone') { S.vtone = v; G.sample(); } if (k === 'surr' || k === 'glance' || k === 'hz' || k === 'cinema') S[k] = v; if (k === 'time') G.setTime(TIMES[v].hour);
-        if (k === 'wx') { G.sky.set(v, true); G.multi.wish({ w: v }); } if (k === 'season') { S.season = v; G.multi.wish({ s: v }); G.seasons(); } G.persist(); dr();
-      };
-      this.back(s, back);
-    }; dr();
+      document.documentElement.lang = en ? 'en' : 'gu';
+      this.bk.textContent = n(u.back);
+      s.querySelector('h2').textContent = n(u.settings);
+      tabs.innerHTML = Object.entries(T).map(([k, [l]]) =>
+        `<button data-t="${k}" aria-pressed="${k === tab}" class="${k === tab ? 'on' : ''}">${esc(n(l))}</button>`).join('');
+      const scroll = key ? rows.scrollTop : 0;
+      rows.innerHTML = T[tab][1]();
+      rows.scrollTop = scroll;
+      const focus = key && [...rows.querySelectorAll('button')].find(b => b.dataset.k === key && b.dataset.v === value);
+      const target = focus || tabs.querySelector('.on');
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    };
+    dr();
+    s.oninput = e => { const k = e.target.dataset.v; if (!k) return; S[k] = +e.target.value; if (k === 'vox') S.voice = S.vox > 0; e.target.nextElementSibling.textContent = Math.round(S[k] * 100); G.levels(); G.persist(); };
+    s.onchange = e => { if (/^v(spd|pit|ox)$/.test(e.target.dataset.v)) G.sample(); };
+    s.onclick = e => {
+      const t = e.target.closest('[data-t]'); if (t) { this.setTab = t.dataset.t; return dr(); } const b = e.target.closest('.seg button'); if (!b) return; const k = b.dataset.k, v = b.dataset.v;
+      if (k === 'q' && S.q !== v) { S.q = v; S.auto = false; G.setQuality(v); } if (k === 'lang') { S.lang = v; this.cache = {}; this.money(); } if (k === 'vtone') { S.vtone = v; G.sample(); } if (k === 'surr' || k === 'glance' || k === 'hz' || k === 'cinema') S[k] = v; if (k === 'time') G.setTime(TIMES[v].hour);
+      if (k === 'wx') { G.sky.set(v, true); G.multi.wish({ w: v }); } if (k === 'season') { S.season = v; G.multi.wish({ s: v }); G.seasons(); } G.persist(); dr(k, v);
+    };
+
   }
   keys(back) { openControls(this, back, coarse ? 'pad' : 'keys'); }
   pads(back) { openControls(this, back, 'pad'); }
