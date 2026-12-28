@@ -1,3 +1,4 @@
+import { Passenger } from './passenger.js';
 import { Gauges, needsHTML, driveHTML } from './gauges.js';
 import { fit } from './lines.js';
 import { WEATHER } from './sky.js';
@@ -35,6 +36,7 @@ export class Hud {
     <div id="top"><div id="cash"></div><div id="gain"></div><div id="clock"></div><div id="net"></div><div id="stars">${STAR.repeat(5)}</div></div><div id="obj"></div><div id="sub"></div><div id="choose"></div><div id="prompt" hidden></div>${driveHTML}<div id="radio" hidden></div><div id="street"></div><div id="nav"></div><button id="trip"></button><div id="toast" hidden></div>
     ${TOUCH_HTML}`;
     for (const k of ['mini', 'hp', 'warm', 'food', 'nrg', 'cash', 'gain', 'clock', 'stars', 'obj', 'sub', 'choose', 'prompt', 'speed', 'street', 'nav', 'trip', 'toast', 'frost', 'hurt', 'radio']) this[k + (k === 'gain' ? 'El' : '')] = ui.querySelector('#' + k); this.starEl = this.stars; this.starEl.hidden = true; this.stars = n => { this.starEl.hidden = !n; [...this.starEl.children].forEach((s, i) => s.classList.toggle('on', i < n)); }; this.mc = this.mini.querySelector('canvas'); this.sheet = null; this.cache = {}; this.gauges = new Gauges(this);
+    this.passenger = new Passenger(G, ui);
     this.doors = $('<button id="doors" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><kbd></kbd></button>');
     (coarse ? ui.querySelector('#tm') : this.speed).append(this.doors);
     this.doors.onclick = () => { if (!G.paused && !G.typing && !G.dying) this.toggleDoors(); };
@@ -143,6 +145,7 @@ export class Hud {
     const G = this.G, P = G.player, s = G.sky, L = G.life, h = Math.floor(s.time), m = Math.floor(s.time % 1 * 60), m5 = m - m % 5, c = this.lang();
     if (this.driverCar !== P.car) { this.driverCar = P.car; this.showDoors(P.car); }
     this.gauges.tick(dt);
+    if (P.ride || !this.passenger.panel.hidden) this.passenger.update(dt);
     const fr = Math.max(0, 1 - P.warm / 38) * .95, frQ = fr < .002 ? 0 : Math.round(fr * 200) / 200;
     if (this._fr !== frQ) { this._fr = frQ; this.frost.style.opacity = frQ; }
     const hu = Math.max(0, P.hurtT) * .7, huQ = hu < .002 ? 0 : Math.round(hu * 200) / 200;
