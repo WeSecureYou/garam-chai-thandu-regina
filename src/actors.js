@@ -230,7 +230,7 @@ export class Car {
   // what a hard blow does that stays: by where on the car it landed. A repair (setDamage(0)) takes it all away.
   wound(v, x, z) {
     if (v < 8.5) return; const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), X = x - this.x, Z = z - this.z, along = X * sn + Z * cs, side = X * cs - Z * sn, sp = this.spec, H = this.v.hurt ||= { eng: 0, pull: 0, lamps: 0, glass: 0, bonnet: 0, wheel: [0, 0, 0, 0] };
-    if (along > sp.length * .24) { if (v > 10) H.lamps |= 1; if (v > 12.5) H.eng = Math.min(this.G.race?.on ? .4 : 1, Math.max(H.eng, .12) + (v - 12.5) ** 2 * .0045); if (v > 10) H.bonnet = Math.min(1, H.bonnet + (v - 10) * .07); } else if (along < -sp.length * .24 && v > 10) H.lamps |= 2;
+    if (along > sp.length * .24) { if (v > 10) H.lamps |= v > 17 ? 5 : side < 0 ? 4 : 1; if (v > 12.5) H.eng = Math.min(this.G.race?.on ? .4 : 1, Math.max(H.eng, .12) + (v - 12.5) ** 2 * .0045); if (v > 10) H.bonnet = Math.min(1, H.bonnet + (v - 10) * .07); } else if (along < -sp.length * .24 && v > 10) H.lamps |= v > 17 ? 10 : side < 0 ? 8 : 2;
     { const end = Math.abs(along) / sp.length > Math.abs(side) / sp.width; if (v > (end ? along > 0 ? 20 : 17 : 13)) H.glass |= end ? along > 0 ? 1 : 2 : side > 0 ? 4 : 8; } // a windscreen holds in most hits
     if (!sp.twoWheeler && Math.abs(Math.abs(along) - sp.wheelbase / 2) < .95 && Math.abs(side) > sp.width * .2) { const i = (along < 0 ? 2 : 0) + (side < 0 ? 1 : 0); const u = v - 13; if (u > 0) { H.wheel[i] = Math.min(.2, H.wheel[i] + u * .013); H.pull = clamp(H.pull + (side > 0 ? 1 : -1) * u * .01 * (i < 2 ? 1 : .5), -.12, .12); } }
     this._sy = null; this.v.mark = null;

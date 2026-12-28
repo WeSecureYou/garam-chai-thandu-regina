@@ -17,13 +17,14 @@ const local = (s, decl, set) => { s.vertexShader = 'varying vec3 vCar;\n' + decl
 // paint: a continuous salt film, thinning upwards from the sills
 export function paintLook(m) {
   return hook(m, 'salt', s => {
-    local(s, '', '');
+    local(s, 'attribute float aScar;\nvarying float vScar;\n', 'vScar = aScar;'); // aScar: vehicles.js, only on a car that was hit, otherwise 0
     if (LEAN) {
-      s.fragmentShader = 'uniform float uSalt; varying vec3 vCar;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-if (gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.24,.225,.2), .55 * uSalt * (1. - smoothstep(.18,.98,vCar.y)));`);
+      s.fragmentShader = 'uniform float uSalt; varying vec3 vCar; varying float vScar;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+if (gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.24,.225,.2), .55 * uSalt * (1. - smoothstep(.18,.98,vCar.y)));
+if (vScar > .02 && gl_FrontFacing) { float w = vScar + .16 * sin(vCar.y * 210. + 2. * sin(vCar.x * 9. + vCar.z * 7.)) + .14 * sin(vCar.x * 13. + vCar.y * 17. + vCar.z * 11.); diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(.3), smoothstep(.36, .5, w)), vec3(.07), smoothstep(.72, .95, w)); }`);
       return;
     }
-    s.fragmentShader = 'uniform float uSalt;\nvarying vec3 vCar;\n' + NOISE + s.fragmentShader
+    s.fragmentShader = 'uniform float uSalt;\nvarying vec3 vCar;\nvarying float vScar;\n' + NOISE + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
 // Object-space flakes disappear before their spacing falls below a pixel.
 float closeUp = 1. - smoothstep(.7, 2.8, length(vViewPosition));
@@ -35,10 +36,18 @@ float salt = gl_FrontFacing ? uSalt * (1. - smoothstep(.18, .98, vCar.y)) : 0.;
 if (salt > 0.) {
   salt *= .54 + .075 * vn(vCar * vec3(55., 6., 55.));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.24, .225, .20), salt);
+}
+// Where something hit: fine scratches along the car, primer under them, bare and dirty metal where it was worst.
+float worn = 0., bare = 0.;
+if (vScar > .02 && gl_FrontFacing) {
+  float line = vn(vCar * vec3(7., 260., 7.)), wide = vn(vCar * vec3(3., 70., 3.)), blot = vn(vCar * vec3(8., 14., 8.));
+  float w = vScar * 1.25 - .42 * blot - .3 * wide - .34 * line;
+  worn = smoothstep(.0, .09, w); bare = smoothstep(.22, .46, w);
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.34, .34, .33), vec3(.09, .088, .085), bare * (.55 + .45 * line)), worn);
 }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .9, salt);')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1. - salt;')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= 1. - salt;\n#endif');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, .9, salt), .62, worn);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= (1. - salt) * (1. - worn * (1. - .6 * bare));')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= (1. - salt) * (1. - worn);\n#endif');
   });
 }
 // wheels, bumpers and bright work: a light salt film, and on wheel parts a sidewall and tread cut by the distance from the hub

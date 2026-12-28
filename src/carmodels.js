@@ -1,5 +1,7 @@
 // Real car shapes (public/models/cars, credits in public/models/CREDITS.md). They load when first needed and lie over the
 // built-in shape of vehicles.js, which stays as the fallback. Three levels: full, mid, and a sealed skin for far away (carskin.js).
+import LIDS from './lids.json';
+import { lidOf } from './crumple.js';
 import { rimBands, spunWheel, rollWheel } from './spunwheel.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -68,6 +70,7 @@ if (uBroke > .5 && abs(vGn.y) < .93) {
 }`;
 glass.onBeforeCompile = s => { s.uniforms.uBroke = { value: 0 }; s.vertexShader = 'varying vec3 vGp, vGn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGp = position; vGn = normal;'); s.fragmentShader = 'uniform float uBroke;\nvarying vec3 vGp, vGn;\nfloat ch(float n) { return fract(sin(n * 127.1 + 3.7) * 43758.5453); }\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a = mix(' + (RICH ? '.68' : '.76') + ', diffuseColor.a, smoothstep(-.75, -.45, vGp.z));' + BROKE).replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a *= 1. - gone;'); }; // darker behind the front seats, as on real cars
 glassLook(glass);
+const dead = new THREE.MeshStandardMaterial({ color: '#1b1f22', emissive: '#000000', roughness: .5, metalness: .2, envMapIntensity: .7 }); // a lamp with its glass gone
 let kneadT = 0, kneaded = 0; // milliseconds spent on bending metal in this frame, all cars together
 const crazes = new Map(), crazed = k => { let m = crazes.get(k); if (m) return m; m = glass.clone(); m.onBeforeCompile = (s, r) => { glass.onBeforeCompile(s, r); s.uniforms.uBroke = { value: k }; }; m.customProgramCacheKey = glass.customProgramCacheKey; crazes.set(k, m); return m; };
 const trim = grimeLook(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .08, roughness: .6, side: THREE.DoubleSide }));
@@ -113,7 +116,8 @@ const plainColour = g => { const o = new THREE.BufferGeometry(), n = g.toNonInde
 function furnish(name, t, mid) {
   if (name === 'f1') return;
   const g = inside(name, t.body, mid); if (!g) return; const own = t.body.find(p => p.k !== 'tex' && !['paint', 'glass', 'chrome', 'tips', 'head', 'tail'].includes(p.k));
-  let m = own ? mergeGeometries([plainColour(own.g), g]) : g; const n = m.attributes.position.count, I = n > 65535 ? new Uint32Array(n) : new Uint16Array(n); for (let i = 0; i < n; i++) I[i] = i; m.setIndex(new THREE.BufferAttribute(I, 1)); m.computeBoundingSphere();
+  let m = own ? mergeGeometries([plainColour(own.g), g]) : g; const n = m.attributes.position.count, was = own?.g.userData.lid; if (was !== undefined) { const a = own.g.index, r = new Uint8Array(n); if (was) for (let i = 0; i < a.count; i++) r[i] = was[a.getX(i)]; m.userData.lid = was ? r : 0; }
+  const I = n > 65535 ? new Uint32Array(n) : new Uint16Array(n); for (let i = 0; i < n; i++) I[i] = i; m.setIndex(new THREE.BufferAttribute(I, 1)); m.computeBoundingSphere();
   if (own) { own.g.dispose(); own.g = m; } else t.body.push({ g: m, k: 'trim', m: null });
 }
 
@@ -176,12 +180,13 @@ function tyrePatches(wheels) {
   return geometry;
 }
 async function build(name, mid) {
-  const { scene } = await file(name + (mid ? '_m' : '') + '.glb'); leanModel(scene); scene.updateMatrixWorld(true); const t = { body: [], wheels: [], n: 0, at: 0, tex: new Set() }, hubs = new Map();
+  const { scene } = await file(name + (mid ? '_m' : '') + '.glb'); leanModel(scene); scene.updateMatrixWorld(true); const t = { body: [], wheels: [], n: 0, at: 0, tex: new Set(), sheet: 0 }, hubs = new Map(), known = LIDS[name + (mid ? '_m' : '')];
   scene.traverse(o => {
     if (!o.isMesh) return; let w = null; for (let q = o; q; q = q.parent) if (/^(body|wheel_)/.test(q.name)) w = q; /* the outermost name: two wheels may share one shape, and the shape carries the first one's name */ const nm = w?.name.match(/^wheel_([a-z]+)/)?.[1], k = o.material.name; let hub = null;
     if (nm && !(hub = hubs.get(nm))) hubs.set(nm, hub = { nm, parts: [] });
-    const g = bake(o), tex = k.startsWith('tex'); if (tex) for (const q of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) o.material[q] && t.tex.add(o.material[q]);
-    if (tex && LEAN) { o.material.normalMap = null; } (nm ? hub.parts : t.body).push({ g, k: tex ? 'tex' : k, m: tex ? o.material : null });
+    const g = bake(o), tex = k.startsWith('tex'); g.userData.k = k; if (tex) for (const q of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) o.material[q] && t.tex.add(o.material[q]);
+    if (tex && LEAN) { o.material.normalMap = null; } if (known && !nm) { const on = known[t.body.length], m = lidOf(on, g.attributes.position.count); g.userData.lid = m || 0; if (m) t.sheet |= (on[0] ? 1 : 0) | (on[1] ? 2 : 0); }
+    (nm ? hub.parts : t.body).push({ g, k: tex ? 'tex' : k, m: tex ? o.material : null });
   });
   for (const h of hubs.values()) {
     const b = new THREE.Box3();
@@ -248,9 +253,9 @@ const bar = new THREE.BoxGeometry(1, 1, 1);
 // Lamp internals (LED points, DRL signature, indicators, reverse) in one mesh: aCh picks the channel, aDay is how the part looks with the lights off
 // Channels: 0 projector, 1 daytime strip, 2/3 indicators, 4 reversing lamp, 5 light bar. aLed: how many small lamps lie side by side
 // in a piece; those pieces are clear lenses over a row of LEDs, so unlit they all but vanish into the lamp instead of reading as stickers.
-const detailMat = () => new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { uProj: { value: 0 }, uDrl: { value: .3 }, uIndL: { value: 0 }, uIndR: { value: 0 }, uRev: { value: 0 }, uBar: { value: 0 }, uHeadC: { value: new THREE.Color(1, .96, .88) } },
-  vertexShader: 'attribute float aCh,aLed;attribute vec3 aDay;varying float vCh,vLed;varying vec3 vDay;varying vec2 vU;void main(){vCh=aCh;vLed=aLed;vDay=aDay;vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `uniform float uProj,uDrl,uIndL,uIndR,uRev,uBar;uniform vec3 uHeadC;varying float vCh,vLed;varying vec3 vDay;varying vec2 vU;void main(){float i=vCh<.5?uProj:vCh<1.5?uDrl:vCh<2.5?uIndL:vCh<3.5?uIndR:vCh<4.5?uRev:uBar;vec3 g=vCh<.5?uHeadC*3.2:vCh<1.5?mix(vec3(.9,.96,1.),uHeadC,.4)*1.9:vCh<3.5?vec3(1.,.42,.03)*2.6:vCh<4.5?vec3(1.)*1.7:vec3(1.,.045,.02)*1.15;
+const detailMat = () => new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { uProj: { value: 0 }, uDrl: { value: .3 }, uIndL: { value: 0 }, uIndR: { value: 0 }, uRev: { value: 0 }, uBar: { value: 0 }, uOut: { value: new THREE.Vector4(1, 1, 1, 1) }, uHeadC: { value: new THREE.Color(1, .96, .88) } },
+  vertexShader: 'uniform vec4 uOut;attribute float aCh,aLed;attribute vec3 aDay;varying float vCh,vLed,vOn;varying vec3 vDay;varying vec2 vU;void main(){vOn=position.z>0.?(position.x>0.?uOut.x:uOut.z):(position.x>0.?uOut.y:uOut.w);vCh=aCh;vLed=aLed;vDay=aDay;vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `uniform float uProj,uDrl,uIndL,uIndR,uRev,uBar;uniform vec3 uHeadC;varying float vCh,vLed,vOn;varying vec3 vDay;varying vec2 vU;void main(){float i=vOn*(vCh<.5?uProj:vCh<1.5?uDrl:vCh<2.5?uIndL:vCh<3.5?uIndR:vCh<4.5?uRev:uBar);vec3 g=vCh<.5?uHeadC*3.2:vCh<1.5?mix(vec3(.9,.96,1.),uHeadC,.4)*1.9:vCh<3.5?vec3(1.,.42,.03)*2.6:vCh<4.5?vec3(1.)*1.7:vec3(1.,.045,.02)*1.15;
   vec3 c=vDay+g*i;float a=1.;
   if(vCh<.5){float r=length(vU-.5)*2.,h=exp(-dot(vU-vec2(.36,.66),vU-vec2(.36,.66))*70.);c=vDay*(.25+.9*smoothstep(1.,.1,r))+h*.35*(1.-i)+g*i*(.35+.9*exp(-r*r*2.2));c*=mix(1.,.3,smoothstep(.78,.9,r)*(1.-i));a=smoothstep(1.,.93,r);}
   else if(vCh<1.5||vCh>4.5){if(vLed>.5){float y=abs(vU.y-.5)*2.,e=min(vU.x,1.-vU.x);c*=.55+.6*(1.-y*y);a=smoothstep(1.,.62,y)*smoothstep(0.,vCh>4.5?.07:.8/vLed,e);}}
@@ -261,8 +266,8 @@ const detailMat = () => new THREE.ShaderMaterial({ side: THREE.DoubleSide, trans
 #include <colorspace_fragment>
 }` });
 // Soft glare in one merged mesh; each quad fades in only when the viewer is in front of (or behind) its lamp
-const glareMat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uHead: { value: 0 }, uTail: { value: 0 }, uIndL: { value: 0 }, uIndR: { value: 0 }, uHeadC: { value: new THREE.Color(1, .94, .82) } },
-  vertexShader: 'attribute float aKind;attribute float aDir;attribute vec3 aCol;varying vec2 vUv;varying float vKind,vFade;varying vec3 vCol;void main(){vUv=uv;vKind=aKind;vCol=aCol;vec4 wp=modelMatrix*vec4(position,1.);vec3 n=normalize(mat3(modelMatrix)*vec3(0.,0.,aDir));float d=max(dot(n,normalize(cameraPosition-wp.xyz)),0.);vFade=pow(smoothstep(.3,.96,d),1.6);gl_Position=projectionMatrix*viewMatrix*wp;}',
+const glareMat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uHead: { value: 0 }, uTail: { value: 0 }, uIndL: { value: 0 }, uIndR: { value: 0 }, uOut: { value: new THREE.Vector4(1, 1, 1, 1) }, uHeadC: { value: new THREE.Color(1, .94, .82) } },
+  vertexShader: 'uniform vec4 uOut;attribute float aKind;attribute float aDir;attribute vec3 aCol;varying vec2 vUv;varying float vKind,vFade;varying vec3 vCol;void main(){vUv=uv;vKind=aKind;vCol=aCol;vec4 wp=modelMatrix*vec4(position,1.);vec3 n=normalize(mat3(modelMatrix)*vec3(0.,0.,aDir));float d=max(dot(n,normalize(cameraPosition-wp.xyz)),0.);vFade=pow(smoothstep(.3,.96,d),1.6)*(position.z>0.?(position.x>0.?uOut.x:uOut.z):(position.x>0.?uOut.y:uOut.w));gl_Position=projectionMatrix*viewMatrix*wp;}',
   fragmentShader: `uniform float uHead,uTail,uIndL,uIndR;uniform vec3 uHeadC;varying vec2 vUv;varying float vKind,vFade;varying vec3 vCol;void main(){float r=length(vUv-.5)*2.,a=pow(max(1.-r,0.),2.4);float u=vKind<.5?uHead:vKind<1.5?uTail:vKind<2.5?uIndL:uIndR;vec3 c=vKind<.5?uHeadC:vCol;gl_FragColor=vec4(c,a*u*vFade);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
@@ -364,7 +369,7 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
       const w = { g, s, h, disc }; S.wheels.push(w);
       rollWheel(w, ((h.front ? turn : rearTurn) / h.r) % (2 * Math.PI), h.front ? frontSpeed : rearSpeed);
     }
-    if (lamps) for (const m of Object.values(lamps)) m.dispose(); lamps = lights(t); S.lamps = lamps; if (S.headCol) S.setHeadCol(S.headCol); S.box = t.box; S.on = true; S.made = made; S.update(); if (dmg) S.damage(dmg, 1); S.onDress?.(S); onReady();
+    if (lamps) for (const m of Object.values(lamps)) m.dispose(); lamps = lights(t); S.lamps = lamps; S.sheet = held.t.sheet; S.known = !!LIDS[name]; for (const q of lampM) if (LIDS[name]) q.base.userData.lid = 0; if (S.headCol) S.setHeadCol(S.headCol); S.box = t.box; S.on = true; S.made = made; S.update(); if (dmg) S.damage(dmg, 1); S.onDress?.(S); onReady();
   };
   S.baseCol = carCol; S.police = police; S.deform = deform;
   S.setPaintMat = m => { S.paintMat = m || null; const use = m || paint(carCol, police); for (const q of made) if (q.m.userData.k === 'paint') q.m.material = use; };
@@ -386,15 +391,21 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
   };
   let state = {}; S.set = s => { state = s; S.update(); };
   const _rp = new THREE.Vector3(), _rf = new THREE.Vector3(), _rq = new THREE.Quaternion(); let lastP = null, lastT = 0, revSm = 0;
-  S.update = () => { const t = performance.now() / 1000, bl = t * 2.6 % 2 < 1.2, i = state.indicator || 0, indL = bl && (i === -1 || i === 2), indR = bl && (i === 1 || i === 2); const bf = state.broke & 1, br = state.broke & 2; mats.head.emissiveIntensity = state.head && !bf ? .5 : 0; mats.tail.emissiveIntensity = br ? 0 : state.brake ? 1.7 : state.head ? .5 : .03;
+  S.update = () => { const t = performance.now() / 1000, bl = t * 2.6 % 2 < 1.2, i = state.indicator || 0, indL = bl && (i === -1 || i === 2), indR = bl && (i === 1 || i === 2); const bk = state.broke || 0, bf = (bk & 5) === 5, br = (bk & 10) === 10; mats.head.emissiveIntensity = state.head && !bf ? .5 : 0; mats.tail.emissiveIntensity = br ? 0 : state.brake ? 1.7 : state.head ? .5 : .03;
     let rev = state.rev || state.reverse ? 1 : 0; // no reverse flag reaches here, so read it off the car's own motion
     if (root.parent) { root.getWorldPosition(_rp); if (lastP) { const dt = t - lastT; if (dt > .005 && dt < .25) { root.getWorldQuaternion(_rq); _rf.set(0, 0, 1).applyQuaternion(_rq); const sp = ((_rp.x - lastP.x) * _rf.x + (_rp.z - lastP.z) * _rf.z) / dt; if (Math.abs(sp) < 9) revSm += ((sp < -.4 ? 1 : 0) - revSm) * .35; } } else lastP = new THREE.Vector3(); lastP.copy(_rp); lastT = t; }
-    if (!lamps) return; const u = lamps.det?.uniforms; if (u) { u.uProj.value = state.head && !bf ? 1 : 0; u.uDrl.value = bf ? 0 : state.head ? 1 : .3; u.uIndL.value = indL ? 1 : 0; u.uIndR.value = indR ? 1 : 0; u.uRev.value = Math.max(rev, revSm > .5 ? 1 : 0); u.uBar.value = br ? 0 : state.brake ? 1 : state.head ? .45 : .12; }
+    if (!lamps) return; for (const m of [lamps.det, lamps.glare]) m?.uniforms.uOut.value.set(bk & 1 ? 0 : 1, bk & 2 ? 0 : 1, bk & 4 ? 0 : 1, bk & 8 ? 0 : 1); const u = lamps.det?.uniforms; if (u) { u.uProj.value = state.head && !bf ? 1 : 0; u.uDrl.value = bf ? 0 : state.head ? 1 : .3; u.uIndL.value = indL ? 1 : 0; u.uIndR.value = indR ? 1 : 0; u.uRev.value = Math.max(rev, revSm > .5 ? 1 : 0); u.uBar.value = br ? 0 : state.brake ? 1 : state.head ? .45 : .12; }
     const g = lamps.glare?.uniforms; if (g) { g.uHead.value = state.head && !bf ? .5 : 0; g.uTail.value = br ? 0 : state.brake ? .6 : state.head ? .3 : 0; g.uIndL.value = indL ? .55 : 0; g.uIndR.value = indR ? .55 : 0; }
     if (lamps.a) { const f = t * 8 % 8, on = a => state.beacon ? a && Math.floor(f) % 2 === 0 ? 5 : .5 : .05; lamps.a.emissiveIntensity = on(f < 4); lamps.b.emissiveIntensity = on(f >= 4); } };
   // The metal goes in part by part over a few frames, never in one: the old shape stays until the new one is ready. now: all at once.
   let job = null, again = null;
-  const plain = q => { if (q.m.geometry !== q.base) q.m.geometry.dispose(); q.m.geometry = q.base; };
+  const plain = q => { if (q.m.geometry !== q.base) q.m.geometry.dispose(); q.m.geometry = q.base; whole(q); }, whole = q => { if (Array.isArray(q.m.material)) q.m.material = q.m.material[0]; };
+  // a smashed lamp on one side: its half of the lens goes dark, the other half stays as it was
+  const smash = q => {
+    const k = q.m.userData.k; if (k !== 'head' && k !== 'tail') return; whole(q); const b = (state.broke || 0) >> (k === 'head' ? 0 : 1) & 5, g = q.m.geometry; if (!b || g === q.base || !g.index) return;
+    const I = g.index, P = g.attributes.position, on = [], off = []; for (let i = 0; i < I.count; i += 3) { const a = I.getX(i); (b & (P.getX(a) > 0 ? 1 : 4) ? off : on).push(a, I.getX(i + 1), I.getX(i + 2)); }
+    g.setIndex([...on, ...off]); g.clearGroups(); g.addGroup(0, on.length, 0); g.addGroup(on.length, off.length, 1); q.m.material = [q.m.material, dead];
+  };
   S.damage = (d, now) => {
     if (d && made.length && shown === made && !S.stale) return; S.stale = 0; dmg = d; shown = made; for (const q of made) if (q.m.userData.k === 'glass') q.m.material = d > .02 && S.crazed ? crazed(S.crazed) : S.glassMat || glass;
     const all = [...made, ...lampM, ...(S.onDamage?.(d) || [])]; if (!(d > .02)) { job = again = null; all.forEach(plain); return; }
@@ -405,7 +416,7 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
     while (job) {
       const q = job.all[job.k]; if (!q) { job = null; if (again) { job = { all: again, k: 0, d: dmg, shape: deform.shot(dmg), part: null }; again = null; } break; }
       job.part ||= deform(q.base, job.d, undefined, job.shape, 1); if (!job.part.knead(now ? 0 : t + 2.5 - kneaded)) break;
-      const g = job.part.g; job.part = null; job.k++; if (q.m.geometry !== q.base) q.m.geometry.dispose(); q.m.geometry = g; if (!now && performance.now() - t + kneaded > 2.5) break;
+      const g = job.part.g; job.part = null; job.k++; if (q.m.geometry !== q.base) q.m.geometry.dispose(); q.m.geometry = g; smash(q); if (!now && performance.now() - t + kneaded > 2.5) break;
     }
     kneaded += performance.now() - t;
   };

@@ -125,8 +125,8 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
     const t = performance.now() / 1000;
     const blink = (t * 2.6) % 2 < 1.2;
     const l = uLamp.value, ind = state.indicator;
-    l[HEAD] = state.broke & 1 ? 0 : state.head ? 2.6 : 0.12;
-    l[TAIL] = state.broke & 2 ? 0 : state.brake ? 3.2 : state.head ? 0.9 : 0.12;
+    l[HEAD] = (state.broke & 5) === 5 ? 0 : state.head ? 2.6 : 0.12;
+    l[TAIL] = (state.broke & 10) === 10 ? 0 : state.brake ? 3.2 : state.head ? 0.9 : 0.12;
     l[INDL] = blink && (ind === -1 || ind === 2) ? 3.0 : 0.1;
     l[INDR] = blink && (ind === 1 || ind === 2) ? 3.0 : 0.1;
     const f = (t * 8) % 8, on = (a) => (a ? (Math.floor(f) % 2 === 0 ? 2.5 : 0.55) : 0.1);
@@ -211,8 +211,10 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
   const bend = (base, d, off = shell.position, M = shot(), sliced = 0) => {
     if (!base.boundingBox) base.computeBoundingBox(); const bb = base.boundingBox;
     if (!dents.length || !M.near(bb.min.x + off.x, bb.max.x + off.x, bb.min.z + off.z, bb.max.z + off.z)) return sliced ? { g: base, knead: () => true } : base;
-    const g = base.clone(), p = g.attributes.position, n = g.attributes.normal; let i = 0;
-    const knead = until => { for (; i < p.count; i++) { if (!(i & 127) && i && until && performance.now() > until) { bendOne(M, i++, p, n, off.x, off.y, off.z); return false; } bendOne(M, i, p, n, off.x, off.y, off.z); } g.computeBoundingSphere(); return true; };
+    const g = base.clone(), p = g.attributes.position, n = g.attributes.normal, on = base.userData.lid, lid = on && on.length ? j => on[j] : () => on; let i = 0; g.userData = {};
+    const hurt = base.userData.k === 'paint' ? new Float32Array(p.count) : null; if (hurt) g.setAttribute('aScar', new THREE.BufferAttribute(hurt, 1)); // where the paint is scratched off, for paintLook
+    const one = j => { if (hurt) hurt[j] = M.scar(p.getX(j) + off.x, p.getY(j) + off.y, p.getZ(j) + off.z); bendOne(M, j, p, n, off.x, off.y, off.z, lid(j)); };
+    const knead = until => { for (; i < p.count; i++) { if (!(i & 127) && i && until && performance.now() > until) { one(i++); return false; } one(i); } g.computeBoundingSphere(); return true; };
     if (sliced) return { g, knead }; knead(0); return g;
   };
   bend.shot = shot;
@@ -272,7 +274,7 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
     scar(t, amount = .4) {
       dents = []; this.hurt = this.squash = this.mark = null; if (typeof t !== 'string' || !/^[0-9a-z]{9}(?:[0-4][0-9a-z]{12}){0,4}$/.test(t)) return this.setDamage(0);
       const c = i => parseInt(t[i], 36) / 35, f = (i, a, b) => a + parseInt(t.slice(i, i + 2), 36) / 1295 * (b - a);
-      this.hurt = { lamps: parseInt(t[0], 36) & 3, glass: parseInt(t[1], 36) & 15, bonnet: c(2), eng: c(3), pull: Math.abs(c(4) - .5) < .02 ? 0 : (c(4) - .5) * .28, wheel: [5, 6, 7, 8].map(i => c(i) * .24) }; const S = this.squash = [0, 0, 0, 0, 0, 0];
+      this.hurt = { lamps: parseInt(t[0], 36) & 15, glass: parseInt(t[1], 36) & 15, bonnet: c(2), eng: c(3), pull: Math.abs(c(4) - .5) < .02 ? 0 : (c(4) - .5) * .28, wheel: [5, 6, 7, 8].map(i => c(i) * .24) }; const S = this.squash = [0, 0, 0, 0, 0, 0];
       for (let i = 9; i < t.length; i += 13) { const face = +t[i] - 1, a = f(i + 7, -3.1416, 3.1416), q = { x: f(i + 1, -2, 2), y: f(i + 3, 0, 3), z: f(i + 5, -7, 7), nx: Math.sin(a), nz: Math.cos(a), r: 0, k: Math.min(.55, f(i + 11, 0, 1)) }; if (face >= 0) { q.face = face; q.w = f(i + 9, 0, 3) || .1; if (q.w > spec.width * .225) S[face] = Math.max(S[face], q.k * .9); if (face < 2) S[4 + face] = Math.max(S[4 + face], q.k * .9); } else q.r = f(i + 9, 0, 3) || .3; dents.push(q); }
       if (real) real.stale = 1; this.setDamage(Math.max(.05, amount));
     },
