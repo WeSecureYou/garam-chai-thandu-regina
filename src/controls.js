@@ -256,7 +256,7 @@ export function openControls(hud, back, mode = 'keys') {
       ${heading(X('ટચ કંટ્રોલ્સ', 'Touch controls'), saved)}
       ${banner}
       <div class="pad-demo"><div class="pad-tabs" role="tablist"><button type="button" role="tab" aria-selected="${pvTab === 'foot'}" class="${pvTab === 'foot' ? 'on' : ''}" data-pv="foot">${shortOf(hud, X('ચાલતી વખતે', 'On foot'))}</button><button type="button" role="tab" aria-selected="${pvTab === 'car'}" class="${pvTab === 'car' ? 'on' : ''}" data-pv="car">${shortOf(hud, X('ગાડીમાં', 'In a car'))}</button></div>
-      
+
         <div class="pad-stage${p.left ? ' left' : ''}" style="--pad-scale:${(p.size / 100).toFixed(2)};--pad-op:${(p.opacity / 100).toFixed(2)}">
 
           ${stageInner}

@@ -178,8 +178,12 @@ export function sanitizeKeys(raw) {
     if (s && (s === m || claimed.has(s))) s = '';
     if (!m && s) { m = s; s = ''; }
     if (!m) {
-      // Fallback to original default main if somehow stripped, or keep empty until diff check
-      m = a.def[0];
+      // An older save may already use a newly introduced default (e.g. O for the horn).
+      // Prefer a key freed by that save. Never steal another action's primary or alternate.
+      const reserved = new Set(Object.values(out).flat());
+      const freed = ACTIONS.flatMap(action => action.def);
+      const extra = Array.from({ length: 12 }, (_, i) => 'F' + (i + 1));
+      m = [...freed, ...extra].find(code => code && !claimed.has(code) && !reserved.has(code));
     }
     out[a.code] = [m, s];
     claimed.add(m);
