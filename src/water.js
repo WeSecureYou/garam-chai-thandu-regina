@@ -462,7 +462,9 @@ export class Water {
         if (o.wY === undefined) { o.wY = 0; o.wP = 0; o.wR = 0; const v = Math.hypot(o.vx, o.vz), dx = v > .5 ? o.vx / v : Math.sin(o.yaw), dz = v > .5 ? o.vz / v : Math.cos(o.yaw); this.fx.impact(o.x + dx * S.L * .42, o.z + dz * S.L * .42, dx, dz, v, 1.5, S.m, S.W, S.L * .5); this.lake.push(o.x, o.z, 1.6, -.09); this.G.sfx('splash_car', o); o.wUnder = false; }
         const k = Math.min(1, dt * 8); o.wY += (d.wy - o.wY) * k; o.wP += (d.wp - o.wP) * k; o.wR += (d.wr - o.wR) * k;
         g.position.y = o.wY; g.rotation.set(o.wP, o.yaw, o.wR, 'YXZ');
-        const roof = o.wY + S.H * .93;
+        const roof = o.wY + S.H * .93, P = this.G.player;
+        // I sit in it: out through the window before the roof goes under, whatever the driver does
+        if (roof < .5 && P.ride && P.ride === o.f) { this.G.multi.getOff(); this._outOfCar({ y: o.wY }); this.G.hud.note?.({ gu: 'ગાડી ડૂબે છે. બારીમાંથી બહાર નીકળ્યા.', en: 'The car is going down. Out through the window.' }, 'warn'); }
         if (roof > -.2) { if (Math.random() < dt * 14) this.lake.push(o.x + rnd(-1, 1), o.z + rnd(-1.5, 1.5), .6, rnd(-.012, .012)); }
         else { if (!o.wUnder) { o.wUnder = true; this.fx.boil(o.x, o.z, S.W, S.L * .6, 2.3); this.bubble(o.x, roof, o.z, 50, S.W); this.G.sfx('water_gulp', o); } else if (Math.random() < dt * 9) this.bubble(o.x, roof - .2, o.z, 3, S.W); }
       } else if (o.wY !== undefined) { o.wY = undefined; g.rotation.set(0, o.yaw, 0); }
