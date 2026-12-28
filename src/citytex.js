@@ -868,8 +868,8 @@ export function facadeMaterial(aniso, U, ready) {
           #endif
           if(win) glaze(wl,vWp,wnG,normalize(vWp-cameraPosition),distance(vWp,cameraPosition),diffuseColor.rgb);
         }`)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n if(abs(vNy)<.5) reflectedLight.directDiffuse*=mix(smoothstep(.02,.24,dot(normalize(vWn),uSunDir)),1.,uNight); /* light skimming along a wall only shows the grain of the shadow picture */\n reflectedLight.indirectSpecular*=mix(.10,1.,gSky)*mix(1.,min(1./max(envMapIntensity,.25),1.9),gG);')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor=mix(material.specularColor,vec3(gF0),gG);')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n if(abs(vNy)<.5) reflectedLight.directDiffuse*=mix(smoothstep(.02,.24,dot(normalize(vWn),uSunDir)),1.,uNight); /* light skimming along a wall only shows the grain of the shadow picture */\n reflectedLight.indirectSpecular*=mix(.10,1.,gSky)*mix(1.,min(1./max(envMapIntensity,.25),1.9)*gEnv/1.9,gG);')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor=mix(material.specularColor,vec3(gF0),gG); material.specularF90=mix(material.specularF90,gF9,gG);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=(gAux.r>.5)?clamp(gAux.g*.75,.04,.22):clamp((gAux.g-grain*.19+gRough*.8)*mix(1.,.38,gWet),.11,1.); roughnessFactor=mix(roughnessFactor,.03,gG);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gAux.r>.5?.42*(1.-gAux.g):0.;')
       .replace('#include <normal_fragment_maps>', 'if(abs(vNy)<.98){vec3 upv=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);vec3 T=normalize(cross(upv,normal));vec3 Bn=cross(normal,T);vec2 nn=(gAux.ba-.502)*2.+vec2(gSN.x,gSN.y)+gLap;normal=normalize(normal+T*nn.x*1.05+Bn*nn.y*1.05);}else if(dot(gSN,gSN)>1e-5){vec3 T=normalize((viewMatrix*vec4(1.,0.,0.,0.)).xyz);vec3 Bn=normalize((viewMatrix*vec4(0.,0.,1.,0.)).xyz);normal=normalize(normal+T*gSN.x*.85+Bn*gSN.y*.85);}')
@@ -893,6 +893,6 @@ export function facadeMaterial(aniso, U, ready) {
         #endif
       `);
   };
-  m.customProgramCacheKey = () => 'fac23' + (U.rooms ? 'r' : 'f') + (LITE ? 'l' : 'h');
+  m.customProgramCacheKey = () => 'fac24' + (U.rooms ? 'r' : 'f') + (LITE ? 'l' : 'h');
   return m;
 }

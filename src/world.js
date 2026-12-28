@@ -1460,6 +1460,8 @@ function porch(g, { x0, z0, dx, dz, le, nx, nz, ry, r, r2, y, dt, col, trim, rc,
 }
 // neighbouring office blocks are different stone and metal: warm limestone, buff, grey, bronze, plain
 const TOWER = ['#ffffff', '#f1e2c8', '#d9c3a6', '#c9cdd2', '#b9a797', '#e8ded0'].map(lin);
+// house numbers climb by a hundred a block, away from the middle of town, as Regina's do
+const houseNo = b => { const v = Math.abs(Math.abs(b.x) > Math.abs(b.z) ? b.x : b.z); return 100 * (1 + Math.floor(v / 120)) + 1 + Math.floor(v % 120 / 1.3); };
 function block(g, b, r, r2, name, meta, mid = !!meta) {
   const p = b.p, n = p.length / 2, k = b.k; const mc = /McCallum Hill Centre - Tower/.test(name), ley = k === 2 ? (r2 > .72 ? L.arch : L.brick) : k === 3 ? (r < .5 ? L.apt : r < .62 ? L.ribbon : L.brick) : k === 4 ? (mc || r < .2 ? L.bluglass : r < .45 ? L.curtain : r < .62 ? L.glass : r < .85 ? L.ribbon : L.apt) : k === 5 ? L.metal : L.stone;
   let col = k === 2 ? BC[Math.floor(r * BC.length)] : k === 3 ? (ley === L.apt ? HC[Math.floor(r2 * HC.length)] : BC[Math.floor(r2 * BC.length)]) : k === 5 ? lin(['#c8d0d4', '#9fb3c4', '#d8cdb8', '#a8b8a6'][Math.floor(r * 4)]) : k === 6 ? STONE : mc ? lin('#9fc4d4') : ley === L.ribbon || ley === L.glass || ley === L.curtain ? TOWER[Math.floor(r2 * TOWER.length)] : WHITE;
@@ -1476,7 +1478,7 @@ function block(g, b, r, r2, name, meta, mid = !!meta) {
     else if (k === 2 && H < 6) { g.wall(...a, 0, H, col, r2 < .5 ? L.plain : L.metal, cw, fh); if (meta && le > 6) { const ry = Math.atan2(nx, nz), tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le, at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d], bn = Math.min(6, Math.max(1, Math.floor(le / 8))); for (let q = 0; q <= bn; q++) { const p2 = at(.35 + (le - .7) * q / bn, .09); g.box(p2[0], p2[1], .34, .2, 0, H - .1, ry, col.map(v => v * .76), L.plain); } const pm = at(le * .5, .05); g.box(pm[0], pm[1], le, .12, 0, Math.min(.55, H * .18), ry, lin('#4c5258'), L.plain); if (le > 8 && H > 3.2) { const ds = le * (.25 + r2 * .45), pd = at(ds, .06); g.box(pd[0], pd[1], 1.25, .12, 0, 2.28, ry, DARK, L.plain); g.box(pd[0], pd[1], .96, .15, .02, 2.15, ry, lin('#3d4349'), L.plain); const pc = at(ds, .46); g.box(pc[0], pc[1], 1.65, .92, 2.38, 2.52, ry, DARK, L.plain, SNOW, L.snow); const pe = at(ds + 1.35, .12); g.box(pe[0], pe[1], .54, .22, 1.15, 1.85, ry, lin('#8c949c'), L.plain, SNOW, L.snow); const pv = at(le * .78, .08); g.box(pv[0], pv[1], 1.3, .16, H - 1.9, H - 1.2, ry, lin('#363c42'), L.metal, SNOW, L.snow); } } }
     else if (wayIn) door = wallWithDoor(g, a, le, H, col, styled(ley, style), cw, fh, ou, ov);
     else g.wall(...a, 0, H, col, styled(ley, style), cw, fh, ou, ov);
-    if (door) entrance(g, a, le, nx, nz, door, { k, r, r2 });
+    if (door) entrance(g, a, le, nx, nz, door, { k, r, r2, H, no: houseNo(b) });
     if (!LEAN && !LITE && (k === 5 || (k === 2 && H < 6)) && le > 1) {
       // where this wall's own doors already are, so the snow bank leaves them clear
       const nd = k === 5 ? Math.min(5, Math.floor(le / 12)) : 0, doors = Array.from({ length: nd }, (_, q) => [le * (q + .5) / nd, 2.3]);

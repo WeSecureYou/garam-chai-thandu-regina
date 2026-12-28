@@ -43,6 +43,7 @@
     { "id": "wall-shop", "at": { "x": 2309.6, "z": -1949.0, "yaw": 1.57, "cp": -0.06 }, "hour": 14, "weather": "clear" },
     { "id": "wall-night", "at": { "x": 104.4, "z": 380.7, "yaw": 3.14, "cp": -0.06 }, "hour": 20.5, "weather": "clear" },
     { "id": "wall-housenight", "at": { "x": 1412.0, "z": -213.5, "yaw": 0, "cp": -0.06 }, "hour": 20.5, "weather": "clear" },
+    { "id": "wall-storm", "at": { "x": 104.4, "z": 380.7, "yaw": 3.14, "cp": -0.06 }, "hour": 21, "weather": "storm", "season": "summer" },
     { "id": "wall-porch", "at": { "x": 1409.5, "z": -205, "yaw": -1.0, "cp": -0.02 }, "hour": 14.5, "weather": "clear" },
     { "id": "wall-entry", "at": { "x": 919.6, "z": 2507.1, "yaw": -1.75, "cp": -0.02 }, "hour": 14, "weather": "clear" },
     { "id": "wall-aptdry", "at": { "x": -3491.8, "z": 4658.4, "yaw": -1.56, "cp": -0.06 }, "hour": 14, "weather": "sunny", "season": "summer" }

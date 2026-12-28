@@ -4,7 +4,7 @@ import { L } from './citytex.js';
 import { grid } from './glazing.js';
 import { lin, SNOW, DARK, STONE, TRIM } from './facade.js';
 
-const FRAME = ['#2b2e32', '#8d9296', '#3a2c22', '#1f3a33'].map(lin), WOOD = ['#5a2f1d', '#2a4438', '#22334a', '#3c2417'].map(lin), LAMP = lin('#ffe2b0'), STEP = lin('#8f8b84'), BRASS = lin('#b08d4a');
+const FRAME = ['#2b2e32', '#8d9296', '#3a2c22', '#1f3a33'].map(lin), WOOD = ['#5a2f1d', '#2a4438', '#22334a', '#3c2417'].map(lin), PIPE = lin('#6d7377'), LAMP = lin('#ffe2b0'), STEP = lin('#8f8b84'), BRASS = lin('#b08d4a');
 const dim = (c, k) => c.map(v => v * k);
 // what the sides of an opening are made of, for each kind of wall
 export const bodyOf = (l, col) => l === L.brick || l === L.arch ? [dim(col, .62), L.bare] : l === L.stone ? [dim(col, .75), L.lime] : l === L.apt || l === L.stucco ? [dim(col, .72), L.render] : l === L.ribbon ? [dim(col, .72), L.slab] : [dim(STONE, .6), L.slab];
@@ -20,7 +20,15 @@ export function wallWithDoor(g, a, le, H, col, l, cw, fh, ou, ov) {
   return { s0, s1, top, c, cv, bc, bl };
 }
 
-export function entrance(g, a, le, nx, nz, { s0, s1, top, bc, bl }, { k, r, r2 }) {
+// the house number as raised metal figures. Each figure is seven strokes, on or off
+const SEG = ['1110111', '0010010', '1011101', '1011011', '0111010', '1101011', '1101111', '1010010', '1111111', '1111011'];
+function number(box, sc, d, y, h, no, col) {
+  const t = String(no), w = h * .52, b = h * .17, gap = h * .24, half = (h - b) / 2; let s = sc + (t.length * (w + gap) - gap) / 2 - w / 2; // read from the street the figures run the other way
+  for (const c of t) { const q = SEG[+c]; for (const [i, y0] of [[0, h - b], [3, half], [6, 0]]) if (q[i] === '1') box(s, d, w, .03, y + y0, y + y0 + b, col);
+    for (const [i, e, y0] of [[1, 1, half], [2, -1, half], [4, 1, 0], [5, -1, 0]]) if (q[i] === '1') box(s + e * (w - b) / 2, d, b, .03, y + y0, y + y0 + half + b, col); s -= w + gap; }
+}
+
+export function entrance(g, a, le, nx, nz, { s0, s1, top, bc, bl }, { k, r, r2, H, no }) {
   const tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le, ry = Math.atan2(nx, nz), at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d], sc = (s0 + s1) / 2, W = s1 - s0, D = 1.35;
   const box = (s, d, w, dp, y0, y1, col, l = L.plain, cap = col, cl = l) => { const p = at(s, d); g.box(p[0], p[1], w, dp, y0, y1, ry, col, l, cap, cl); };
   const pane = (x0, x1, y0, y1, d, id) => { const q = [[x1, y0, .98, .02], [x0, y0, .02, .02], [x0, y1, .02, .98], [x1, y1, .98, .98]].map(([s, y, u, v]) => { const p = at(s, d); return g.v(p[0], y, p[1], nx, 0, nz, [1, 1, 1], id + u, (id * 7 % 13) + v, L.pane); }); g.i.push(q[0], q[1], q[2], q[0], q[2], q[3]); };
@@ -43,12 +51,15 @@ export function entrance(g, a, le, nx, nz, { s0, s1, top, bc, bl }, { k, r, r2 }
     if (leaf) { const e = sc + Math.sign(m - sc) * .13; box(e, z + .11, .035, .035, fl + .95, fl + 1.45, k === 6 ? BRASS : lin('#c4c9cc')); } }
   // lamp in the ceiling, one on each side outside
   box(sc, -D * .45, .5, .5, top - .05, top + .01, LAMP, L.clock);
-  for (const s of [s0 - .28, s1 + .28]) if (s > .2 && s < le - .2) { box(s, .06, .13, .10, 1.98, 2.36, DARK); box(s, .12, .09, .08, 2.04, 2.30, LAMP, L.clock); }
-  if (k === 6 || (k === 3 && r < .45)) { // stone surround with a small gable
+  const stone = k === 6 || (k === 3 && r < .45), off = stone ? .56 : .34;
+  for (const s of [s0 - off, s1 + off]) if (s > .2 && s < le - .2) { box(s, .05, .20, .10, 1.86, 2.46, DARK); box(s, .15, .15, .13, 1.94, 2.36, LAMP, L.clock); box(s, .15, .19, .18, 2.36, 2.42, DARK); }
+  // the drainpipe from the roof with its brackets, a letter box row's width away from the door
+  { const s = s1 + 1.05 < le - .3 ? s1 + 1.05 : s0 - 1.05; if (s > .3) { const p = at(s, .13); g.cyl(p[0], p[1], .06, .06, .15, H - .35, PIPE, L.plain, 7); box(s, .14, .26, .22, H - .62, H - .30, DARK); for (let y = 1.2; y < H - 1; y += 2.2) box(s, .09, .19, .14, y, y + .06, DARK); box(s, .24, .12, .3, .08, .2, PIPE); } }
+  if (stone) { // stone surround with a small gable
     for (const s of [s0 - .02, s1 + .02]) { box(s, .10, .42, .26, 0, .5, dim(STONE, .72), L.lime); box(s, .08, .34, .20, .5, top, dim(STONE, .85), L.lime); box(s, .11, .46, .28, top - .22, top, dim(STONE, .85), L.lime); }
-    box(sc, .12, W + .55, .32, top, top + .34, dim(STONE, .85), L.lime, SNOW, L.snow); box(sc, .18, W + .75, .46, top + .34, top + .46, dim(STONE, .85), L.plain, SNOW, L.snow);
+    box(sc, .12, W + .55, .32, top, top + .34, dim(STONE, .85), L.lime, SNOW, L.snow); box(sc, .18, W + .75, .46, top + .34, top + .46, dim(STONE, .85), L.plain, SNOW, L.snow); number(box, sc, .29, top + .06, .22, no, DARK);
   } else { // a slab canopy on two steel ties
-    const cd = 1.5, cw = W + .5; box(sc, cd / 2, cw, cd, top + .04, top + .24, DARK, L.plain, SNOW, L.snow); box(sc, cd - .02, cw + .04, .06, top, top + .28, fc);
+    const cd = 1.5, cw = W + .5; box(sc, cd / 2, cw, cd, top + .04, top + .24, DARK, L.plain, SNOW, L.snow); box(sc, cd - .02, cw + .04, .06, top - .04, top + .32, fc); number(box, sc, cd + .02, top + .02, .24, no, lin('#d9dcdc'));
     g.quad([Q(sc - cw / 2, 0, top + .03), Q(sc + cw / 2, 0, top + .03), Q(sc + cw / 2, cd, top + .03), Q(sc - cw / 2, cd, top + .03)], dim(TRIM, .5), L.plain);
     for (const s of [-1, 1]) box(sc + s * cw * .3, .75, .3, .3, top, top + .035, LAMP, L.clock);
     for (const s of [-1, 1]) { const e = sc + s * (cw / 2 - .2), p = Q(e - .02, 1.3, top + .24), q = Q(e + .02, 1.3, top + .24), u = Q(e + .02, .02, top + 1.15), v = Q(e - .02, .02, top + 1.15); g.quad([p, q, u, v], DARK, L.plain); g.quad([v, u, q, p], DARK, L.plain); }
