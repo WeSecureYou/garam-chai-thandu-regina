@@ -14,6 +14,16 @@ async function world(seed) {
   const o = { c, dist: 6, d: { v: 0, o: 0, os: 0, i: 0, wm: 0, y: 0 }, x: 0, z: 0, y: 0, yaw: 0, vx: 0, vz: 0 }; M.others.set('a', o); return { scene, q, c, car, G, M, o, spec };
 }
 const step = (W, r) => { W.scene.updateMatrixWorld(true); const h = hip(W.q); if (r.h) { const d = h.distanceTo(r.h); if (d > r.max) { r.max = d; r.at = r.t; } } r.h = h; r.t += DT; };
+{ // ----- the driver climbs out
+  const W = await world(1), { G, M, o, c, spec } = W, f = W.car(3, 5, .7), sd = Math.sign(spec.driver.x), n = f.r + .55; f.v.group.add(c.group); c.group.position.set(spec.driver.x, spec.driver.y, spec.driver.z); for (let i = 0; i < 20; i++) c.update(DT, { state: 'drive', speed: 0 });
+  o.v = f.v; o.f = f; const r = { max: 0, t: 0 }; step(W, r); Object.assign(o.d, { x: f.x + Math.cos(f.yaw) * n * sd, z: f.z - Math.sin(f.yaw) * n * sd }); say(S.climbsOut(M, 'a', o), 'the driver climbs out'); let pk = null, shown = 9, two = 0, end = 0;
+  for (let i = 0; i < 60 * 6; i++) {
+    const k = Math.min(1, i / 9); o.x = f.x + (o.d.x - f.x) * k; o.z = f.z + (o.d.z - f.z) * k; o.yaw = f.yaw; if (i === 5) { pk = W.car(3.1, 5.05, .7); M.pkCars.set('a:1', { c: pk, owner: 'a' }); }
+    if (!(o.left && G.entry.has(c))) { if (c.group.parent !== W.scene) W.scene.add(c.group); c.group.position.set(o.x, 0, o.z); c.group.rotation.set(0, o.yaw, 0); c.update(DT, { state: 'idle', speed: 0 }); end ||= i * DT; }
+    S.leaving(M, DT); G.entry.update(DT); const cars = [f.v.group.parent && f.v.group.visible, pk && pk.v.group.visible].filter(Boolean).length; shown = Math.min(shown, cars); two = Math.max(two, cars); step(W, r);
+  }
+  say(r.max < .09, `hips move at most ${F(r.max * 100, 1)} cm a frame (at ${F(r.at)} s); without this they jump ${F(n - Math.abs(spec.driver.x))} m at once`); say(shown === 1 && two === 1, `cars in sight: never fewer than ${shown}, never more than ${two}`); say(end > 2.4 && end < 3.6 && !M.lefts.size && !o.left && !W.scene.getObjectByName('door'), `on their feet after ${F(end)} s, the door is shut, nothing is left behind`);
+}
 { // ----- the fall: on the owner's screen and, a moment later, on the friend's
   const A = await person('m_dhruvil', { height: 1.78 }, 3), W = await world(3), { o, c } = W; W.scene.add(c.group); const own = new THREE.Group(); own.add(A.group); const N = 10, CW = 200, CH = 210, pic = out && new Still(CW * N, CH * 4, 235);
   for (const [row, push] of [[0, -3.2], [1, 5]]) {

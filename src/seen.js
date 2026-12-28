@@ -17,3 +17,31 @@ export function fallOf(o, dt) {
   if (soft) { r.t = max(r.t + dt, q[1]); r.s = q[2]; r.e = q[3]; return r; }
   const k = 1 - exp(-dt * 20); r.t += dt; r.a += (q[1] - r.a) * k; r.e += (q[2] - r.e) * k; r.up += (q[3] - r.up) * k; r.roll += (q[4] - r.roll) * k; r.limp = !!q[5]; if (r.up < .004) r.up = 0; return r;
 }
+
+// ----- out of the driver's seat. The car a friend has left comes back a moment later as a parked car: until the driver
+// stands beside it, the one they sat in stays, with its door, and the parked one waits unseen in the same place.
+export function climbsOut(M, id, o) {
+  const G = M.G, { c, v, f, d } = o; if (o.left) drop(M, o.left);
+  if (!c || !v || !f || !(o.dist < 30) || d.i || d.o || d.wm || d.wy !== undefined || d.rg || abs(d.y) > .5 || c.group.parent !== v.group || hypot(f.vx, f.vz) > 3) return false;
+  const x = d.x - f.x, z = d.z - f.z; if (hypot(x, z) > f.r + 2.2 || (x * cos(f.yaw) - z * sin(f.yaw)) * (Math.sign(f.spec.driver.x) || 1) <= 0) return false; // put somewhere else, or out on the far side: no way through the door
+  if (G.player.ride === f) M.getOff();
+  o.eng?.stop(); o.eng = null; v.setLights?.({ head: 0, brake: 0, indicator: 0, beacon: 0 }); f.vx = f.vz = 0;
+  G.entry.start(f, c, true).to = o; o.left = { id, o, c, v, f, x: d.x, z: d.z, t: 0, park: null }; (M.lefts ||= new Set()).add(o.left); o.v = o.f = null; return true;
+}
+export function drop(M, L) {
+  const E = M.G.entry; for (const a of E.list.filter(a => a.group === L.v.group)) { E.list.splice(E.list.indexOf(a), 1); if (a.g.parent === L.v.group) E.end(a); else E.restore(a); }
+  if (L.c.group.parent === L.v.group) L.v.group.remove(L.c.group);
+  if (L.park && !L.park.gone) L.park.v.group.visible = true;
+  M.scrap(L.v, L.f.spec); M.lefts.delete(L); if (L.o.left === L) L.o.left = null;
+}
+// after the parked cars of friends have been put in their places
+export function leaving(M, dt) {
+  if (!M.lefts?.size) return;
+  for (const L of M.lefts) {
+    const { o, f, v, c } = L, E = M.G.entry; L.t += dt; const all = E.list.filter(a => a.group === v.group), out = all.find(a => a.person === c);
+    if (!L.park || L.park.gone) { L.park = null; for (const e of M.pkCars.values()) if (e.owner === L.id && e.c.id === f.id && !e.c.gone && hypot(e.c.x - f.x, e.c.z - f.z) < 4) L.park = e.c; }
+    if (M.others.get(L.id) !== o || o.c !== c || o.v || !all.length && (L.park || L.t > 5)) { drop(M, L); continue; }
+    const off = hypot(o.x - L.x, o.z - L.z); if (off < .2) L.there = 1; else if (out && L.there && off > .5) out.rush = true; // they are walking off already
+    const p = L.park; if (p) { const k = 1 - exp(-dt * 8); p.v.group.visible = false; f.x += (p.x - f.x) * k; f.z += (p.z - f.z) * k; f.yaw += atan2(sin(p.yaw - f.yaw), cos(p.yaw - f.yaw)) * k; v.group.position.x = f.x; v.group.position.z = f.z; v.group.rotation.y = f.yaw; }
+  }
+}

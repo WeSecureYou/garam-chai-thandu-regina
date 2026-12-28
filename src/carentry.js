@@ -1004,7 +1004,7 @@ export class CarEntry {
     // the door does not move before it is cut out
     if (a.S.door && !a.cut && (a.need || a.gen) && a.hold < .5 && (a.out ? a.p > .97 : a.p >= .1 && !a.after)) { a.hold += dt; return; }
     // a driver who is thrown out is on their own feet at once, where the car is now: it may still be rolling
-    if (a.to && a.p <= 0) { const w = a.group.localToWorld(W[4].set(a.stand.x, 0, a.stand.z)); a.to.x = w.x; a.to.z = w.z; a.to.yaw = a.group.rotation.y + a.stand.yaw; a.done = true; return; }
+    if (a.to && a.keep && a.p <= 0) { const w = a.group.localToWorld(W[4].set(a.stand.x, 0, a.stand.z)); a.to.x = w.x; a.to.z = w.z; a.to.yaw = a.group.rotation.y + a.stand.yaw; a.done = true; return; }
     if (!a.out) { if (a.walk < 1) a.walk = min(1, a.walk + dt / a.walkT); else if (!(a.after && this.list.includes(a.after))) a.p = min(1, a.p + dt / a.time); a.done = a.p >= 1; }
     else { if (a.p > 0) a.p = max(0, a.p - dt / (a.time * .94)); else a.walk = min(1, a.walk + dt / a.walkT); a.done = a.walk >= 1; }
   }
