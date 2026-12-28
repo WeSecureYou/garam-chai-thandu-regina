@@ -1685,12 +1685,12 @@ body.touch.t-car:has(#phone) :is(#tm,#aux,#notes){visibility:hidden}
   body.touch.t-car:has(#phone) #ui :is(#nav,#trip){top:calc(var(--drive-phone-h) + 8px)}
   body.touch.t-car.nav:has(#phone) #ui #trip{visibility:hidden}
   body.touch.t-car #phone .homescr .dock{margin:0;bottom:8px;padding:6px}
-  body.touch.t-car #phone .homescr .pg{padding-bottom:6px;margin-bottom:clamp(68px,calc(var(--drive-phone-h) - var(--st) - 190px),98px)}
+  body.touch.t-car #phone .homescr .pg{padding-bottom:6px;--dock-space:clamp(68px,calc(var(--drive-phone-h) - var(--st) - 190px),98px)}
 }
 body.touch.t-car #phone .ap i.med{width:44px!important;height:44px!important}
 body.touch.t-car #phone .in-home :is(.nav,.dock-blur){display:none}
 body.touch.t-car #phone .ph{border-radius:var(--r3);overflow:hidden}
-body.touch.t-car #phone .homescr .pg{display:flex;flex-direction:column;gap:16px;margin-bottom:68px}
+body.touch.t-car #phone .homescr .pg{display:flex;flex-direction:column;gap:16px;margin-bottom:var(--dock-space,72px)}
 body.touch.t-car #phone .homescr .pg>*{flex:none}
 body.touch.t-car #phone .homescr .bento{order:2;grid-template-columns:repeat(2,minmax(0,1fr))}
 body.touch.t-car #phone .homescr .lock-hero{order:1}
