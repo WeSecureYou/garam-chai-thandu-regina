@@ -601,6 +601,7 @@ export function openBigMap(hud, back) {
   }
 
   function setSheet(open) {
+    if (!open) qEl.blur();
     sheetOpen = !!open;
     legEl.classList.toggle('open', sheetOpen);
     handleEl.setAttribute('aria-expanded', String(sheetOpen));
@@ -687,25 +688,23 @@ export function openBigMap(hud, back) {
     const q = searchQ.trim().toLowerCase();
     qClr.hidden = !q;
     if (q) {
+      // "Park" should find Victoria Park before a business on Park Street.
       const hits = [];
       for (const p of allPois) {
-        const cat = CAT[p.cat];
-        if (
-          p.en.toLowerCase().includes(q) ||
-          p.gu.toLowerCase().includes(q) ||
-          (p.sub && p.sub.toLowerCase().includes(q)) ||
-          cat.en.toLowerCase().includes(q) ||
-          cat.gu.toLowerCase().includes(q)
-        ) {
-          hits.push(p);
-        }
+        const cat = CAT[p.cat], en = p.en.toLowerCase(), gu = p.gu.toLowerCase();
+        const rank = en === q || gu === q ? 0
+          : en.split(/\s+/).includes(q) || gu.split(/\s+/).includes(q) ? 1
+          : en.includes(q) || gu.includes(q) ? 2
+          : cat.en.toLowerCase().includes(q) || cat.gu.toLowerCase().includes(q) ? 3
+          : p.sub?.toLowerCase().includes(q) ? 4 : -1;
+        if (rank >= 0) hits.push({ p, rank, distance: Math.hypot(p.x - me.x, p.z - me.z) });
       }
-      hits.sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
+      hits.sort((a, b) => a.rank - b.rank || a.distance - b.distance);
       const shown = hits.slice(0, 80);
       bodyEl.innerHTML = shown.length
         ? `<div class="fm-rcnt">${hits.length} ${esc(t(X('પરિણામ', 'results')))}</div>` +
-          shown.map((p, i) => {
-            const d = dist(Math.hypot(p.x - me.x, p.z - me.z));
+          shown.map(({ p, distance }, i) => {
+            const d = dist(distance);
             return `<button class="fm-row fm-res${legendFocus === i ? ' foc' : ''}" type="button" data-pid="${esc(p.id)}" role="listitem">
               ${iconSvg(p.cat, 26)}
               <span class="fm-rn"><b>${bothOf(lang(), p)}</b><em>${esc(p.sub)}</em></span>
@@ -1061,6 +1060,7 @@ export function openBigMap(hud, back) {
   };
 
   qEl.addEventListener('input', () => {
+    bodyEl.scrollTop = 0;
     searchQ = qEl.value;
     legendFocus = -1;
     renderLegend();
