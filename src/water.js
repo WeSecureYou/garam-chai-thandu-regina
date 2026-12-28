@@ -489,7 +489,8 @@ export class Water {
     const G = this.G, lake = this.lake, under = this.under = lake.under, sky = G.sky;
     this.el.style.opacity = under ? '1' : '0';
     this.deep.visible = under;
-    for (const m of [lake.near.material, lake.far[0]?.material]) if (m) m.blendAlpha = under ? 1 : .3;
+    // (Low draws straight to the page, where Safari shows a see-through pixel as black: there the water leaves none)
+    for (const m of [lake.near.material, lake.far[0]?.material]) if (m) m.blendAlpha = under || !G.comp ? 1 : .3;
     if (!under) return;
     const cam = G.cam.position, dep = Math.max(0, Math.min(6, this.surfaceY(cam.x, cam.z) - cam.y)), day = 1 - (G.U?.night.value || 0) * .88;
     const f = G.scene.fog; f.color.setRGB(.016, .095, .092).multiplyScalar(day * Math.exp(-dep * .22)); f.density = .14 + dep * .012;

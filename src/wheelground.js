@@ -49,7 +49,7 @@ export class Near {
     if (E && E.c <= 3 && edge < 1.4) {
       const M = G.M, len = E.len, clear = Math.min(ES - (M.nr[E.a] || 0), len - (M.nr[E.b] || 0) - ES);
       // the concrete kerb stone, dropped at junctions
-      if (edge > -.3 && edge < .24) h += .085 * bump((edge + .03) / .25) * smooth((clear - .1) / .6);
+      if (edge > -.3 && edge < .24 && !E.rural) h += .085 * bump((edge + .03) / .25) * smooth((clear - .1) / .6);
       // the ploughed ridge: soft, so the wheel only climbs part of it
       if (snow > .7 && edge > -.45 && clear > 6) {
         const s = Math.floor(ES / 4) * 4, f = (ES - s) / 4, seed = E.id * 1.7 + side, high = q => { const d = hash(seed, q / 4); return d < .22 ? 0 : .085 + .2 * d; };
