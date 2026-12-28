@@ -32,7 +32,7 @@ stood beside it. Signs and logos are missing on purpose until there is one free 
 | Hill Centre III | 12th Avenue and Hamilton Street | Hill Centre III.png, Gibbs Gage Architects, CC BY-SA 4.0; A | no, compared 28 December | shape, floors and blue mirror glass now agree; the photograph is deeper blue still; lit rooms of the lower storeys not copied; sign missing |
 | FCC Tower | 1800 Hamilton Street | A; B | not compared yet | roof 58 m; its north-west side is not visible in either picture and is guessed; sign missing |
 | Agriculture Place | 1820 Hamilton Street | A | not compared yet | lengths of the four parts read by eye, street side not seen |
-| BMO building | beside the Canada Life building | A; B | not compared yet | sign missing |
+| BMO building | Scarth Street and 11th Avenue | F.W. Hill Mall (2829974028).jpg, Daryl Mitchell, CC BY-SA 2.0; A; B | no, not looked at yet | open arcade, brick band, glass band and the glass bridge over 11th Avenue now as in the street photograph; signs, banner and the traffic lights hung on the bridge missing |
 | TD Building | 1914 Hamilton Street | A | not compared yet | sign missing; height read from A, 55 m (open map 58) |
 | Grenfell Tower | 1945 Hamilton Street | A | not compared yet | height read from A, 46.5 m (open map 51) |
 | The Hamilton | 1867 Hamilton Street | A | not compared yet | height read from A, 43.5 m (open map 60) |
@@ -51,6 +51,7 @@ stood beside it. Signs and logos are missing on purpose until there is one free 
 | Dominion Government Building | 1975 Scarth Street | Dominion Government Building (536534280).jpg, Sandra Cohen-Rose and Colin Rose, CC BY 2.0 | not compared yet |  |
 | Willoughby and Duncan Building | 1835 Scarth Street | Willoughby and Duncan Building - Regina.jpg, Mpeel, CC BY-SA 4.0 | no, compared 28 December | windows, awnings, dormers and green roof agree; walls showed big stone blocks: now brick, not looked at again yet; boards with shop names hide the lettering band |
 | Globe Theatre (Prince Edward Building) | Scarth Street and 11th Avenue | Prince Edward Building.jpg, Drm310, CC BY-SA 3.0 | no, compared 28 December | clock tower (top of the dome 28.6 m, read from the photograph), round pediments, half columns and green roof now agree; balconies over the corner doors missing; shop signs of the night market hang on it, and there are none in the photograph |
+| Northern Bank | 1821 Scarth Street | The Old Northern Bank - Regina (43344224454).jpg, Haydn Blackey, CC BY-SA 2.0; F.W. Hill Mall (2829974028).jpg, Daryl Mitchell, CC BY-SA 2.0 | no, not looked at yet | was part of the Globe in the open map; heights read against the Globe, 19.4 m; top storey and back guessed; carved name and figures missing |
 | Canada Life Assurance Building | 2201 11th Avenue | Canada Life Assurance Company.jpg, Shanahay, CC BY-SA 3.0 | not compared yet |  |
 | SGI head office | 2260 11th Avenue | Sgi headoffice.jpg, Speasley, public domain; A; B | no, compared 28 December | shape, height, black sides, glass and white base agree; upright shop signs of the night market hang on the base, the real sign is missing; joints between the panes hardly show |
 | SaskTel head office | 2121 Saskatchewan Drive | A; B | not compared yet | sign missing; slits in the end walls simplified |
@@ -95,7 +96,7 @@ stood beside it. Signs and logos are missing on purpose until there is one free 
 | Warehouse, now flats and shops | 2206 Dewdney Avenue | Heritage-1001.jpg, Grahampurse, CC BY-SA 4.0 | no, not looked at yet | sides and back guessed; signs, banners and side balconies missing |
 | Cooper Place | 2350 Albert Street | same picture | no, not looked at yet | 11 storeys (open list of tall buildings); top not in the picture |
 
-**Score: 2 matches (City Hall and Avord Tower, both without their signs or flags), 17 compared and still off, 31 modelled earlier and not compared, 21 modelled on 28 December and not looked at in the game yet, of 95,812.**
+**Score: 2 matches (City Hall and Avord Tower, both without their signs or flags), 17 compared and still off, 30 modelled earlier and not compared, 23 modelled on 28 December and not looked at in the game yet, of 95,812.**
 
 ## Street by street
 Footprints are the open map's everywhere. Measured floors and heights are in `tools/measured.json`, with the source of each.

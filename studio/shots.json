@@ -77,6 +77,8 @@
     {"id": "bld-science", "at": {"x": 1206, "z": 1628, "yaw": 0.822, "cp": 0}, "cam": {"from": [1206, 3, 1628], "to": [1262, 9, 1680]}, "hour": 11, "weather": "sunny", "season": "summer"},
     {"id": "bld-science2", "at": {"x": 1206, "z": 1722, "yaw": 2.0, "cp": 0}, "cam": {"from": [1212, 2, 1724], "to": [1262, 7, 1697]}, "hour": 14, "weather": "sunny", "season": "summer"},
     {"id": "bld-2206", "at": {"x": -20, "z": -770, "yaw": 3.0, "cp": 0}, "cam": {"from": [-20, 2, -770], "to": [-27, 9, -801]}, "hour": 13, "weather": "sunny", "season": "summer"},
+    {"id": "bld-scarth", "at": {"x": 100, "z": -279, "yaw": 0.04, "cp": 0}, "cam": {"from": [100, 1.7, -281], "to": [102, 10, -230], "fov": 52}, "hour": 13, "weather": "sunny", "season": "summer"},
+    {"id": "bld-nbank", "at": {"x": 97, "z": -209, "yaw": 1.4, "cp": 0}, "cam": {"from": [96, 1.7, -207], "to": [111, 9, -205], "fov": 70}, "hour": 16, "weather": "sunny", "season": "summer"},
     {"id": "bld-college", "at": {"x": 104, "z": 800, "yaw": -0.050, "cp": 0}, "cam": {"from": [104, 3, 800], "to": [100, 9, 880]}, "hour": 11, "weather": "sunny", "season": "summer"},
     {"id": "bld-blessed", "at": {"x": 88, "z": 140, "yaw": 0.858, "cp": 0}, "cam": {"from": [88, 2, 140], "to": [132, 13, 178]}, "hour": 16, "weather": "sunny", "season": "summer"},
     {"id": "bld-cross", "at": {"x": 402, "z": -262, "yaw": -2.650, "cp": 0}, "cam": {"from": [402, 18, -262], "to": [379, 5, -305]}, "hour": 16, "weather": "sunny", "season": "summer"},

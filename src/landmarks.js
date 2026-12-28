@@ -17,7 +17,7 @@ const NAMED = [
   ['alvin', /^Alvin Hamilton Building$/], ['agriculture', /^Agriculture Place$/], ['ramada', /^Ramada Plaza Regina/], ['blessed', /^Blessed Sacrament/], ['gardens', /^The Gardens on Rose$/], ['canadapost', /^Canada Post - Regina Distribution/], ['nco', /^NCO Building$/], ['cooper', /^Cooper Place$/], ['court', /^Regina Local Registrar/], ['stpaul', /^St\. Paul's Cathedral$/], ['trianon', /^The Trianon Tower$/], ['parkade', /^Cornwall Centre ExpressPark$/], ['broadcross', /^Broad Street Crossing$/], ['doubletree', /^DoubleTree by Hilton Hotel & Conference/],
 ];
 // heights the open map lacks or has wrong, read off the aerial photograph (studio/BUILDINGS.md); the roof, in metres
-export const HEIGHT = { 'Cooper Place': 40, 13258: 12.4, 22787: 19.4, 13201: 17, 13202: 12.5, 13348: 8.4, 13208: 20, 13229: 46, 13288: 13, 13228: 35, 13234: 29, 'Avord Tower': 48.5, 'Regina City Hall': 59.5, Sasktel: 50.7, 'The Hamilton': 43.5, 'Victoria Tower': 42, 'Chateau Tower': 50, 'Grenfell Tower': 46.5, 'TD Building': 55, 'Alvin Hamilton Building': 43, 'Ramada Plaza Regina Downtown': 38, 'Broad Street Crossing': 11, 'DoubleTree by Hilton Hotel & Conference Centre Regina': 43 };
+export const HEIGHT = { 'Cooper Place': 40, 13258: 12.4, 22787: 19.4, 13201: 17, 13202: 12.5, 13348: 8.4, 13208: 20, 13485: 19.4, 13229: 46, 13288: 13, 13228: 35, 13234: 29, 'Avord Tower': 48.5, 'Regina City Hall': 59.5, Sasktel: 50.7, 'The Hamilton': 43.5, 'Victoria Tower': 42, 'Chateau Tower': 50, 'Grenfell Tower': 46.5, 'TD Building': 55, 'Alvin Hamilton Building': 43, 'Ramada Plaza Regina Downtown': 38, 'Broad Street Crossing': 11, 'DoubleTree by Hilton Hotel & Conference Centre Regina': 43 };
 export const LANDMARK_NAMES = new RegExp(NAMED.map(n => n[1].source).join('|'), 'i');
 // unnamed footprints: a point (metres) that lies inside each
 const UNNAMED = [['casino', 309, -550], ['globe', 130, -224], ['archertower', 1554, 3245], ['willoughby', 125, -170], ['leader', 230, -160], ['trustloan', 226, 47], ['vic1901', 280, 128], ['bmo', 72, -231], ['canlifetower', 128, -42], ['fnuniv', 2100, 3205], ['fnuniv', 2115, 3205], ['parkade', -150, -356], ['parkade', 278, -351], ['parkade', 270, -140], ['smithwhite', -184, 6], ['ribbed', -338, -10], ['landtitles', -32, 130], ['yellowflats', -154, 140], ['redroof', -131, 175], ['telephone', -440, 715], ['hail', -29, 305], ['dewdney2206', -27, -817]];
@@ -541,6 +541,26 @@ function museum(b) {
 }
 
 // ---------------------------------------------------------------- Science Centre: the old brick powerhouse
+// The Northern Bank, 1906: stone portico, four storeys of red brick over it
+function northernBank(P) {
+  const brick = C('#94482f'), stone = C('#cbb795'), pale = C('#d8c6a5'), dk = C('#54402f'), frame = C('#a77a4d'), H = 19.4;
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, H - .9, 0, brick, T.bare); if (e.nx > -.7) { if (e.nx > .7) for (const y of [2, 7.3, 10.6, 13.6, 16.4]) bays(e, 3.4, sc => win(e, sc, 1.2, y, 1.7, null)); continue; }
+    const at = u => e.tz > 0 ? u : e.len - u, S = (u0, u1, y0, y1, d0, d1, c, l = T.plain) => slab(e, Math.min(at(u0), at(u1)), Math.max(at(u0), at(u1)), y0, y1, d0, d1, c, l), G = (u, w, y, h, d = .06) => { pane(e, at(u) - w / 2, at(u) + w / 2, y, y + h, d); if (!LOW) { for (const k of [-.5, .5]) rect(e, at(u) + k * w - .05, at(u) + k * w + .05, y, y + h, d + .03, frame); for (const v of [0, h * .5, h]) rect(e, at(u) - w / 2, at(u) + w / 2, y + v - .05, y + v + .05, d + .03, frame); } };
+    const W = e.len, c = W / 2;
+    // ground: rusticated stone, windows between brackets, paired columns under the pediment
+    rect(e, 0, W, 0, 5.4, .15, stone, T.slab); for (const y of [.7, 1.4, 2.1]) rect(e, 0, W, y, y + .07, .18, dk); S(0, W, 2.3, 2.5, .15, .4, pale);
+    for (const u of [1.6, W - 1.6]) G(u, 1.5, 2.6, 2.4, .2); for (const k of [-1.5, -.5, .5, 1.5]) { G(c + k * 1.75, 1.35, 2.6, 2.4, .2); if (k !== 0) rect(e, at(c + k * 1.75) - .6, at(c + k * 1.75) + .6, .5, 1.9, .2, C('#2b3036')); } for (const k of [-1, 0, 1]) S(c + k * 1.75 - .14, c + k * 1.75 + .14, 3.6, 5.2, .15, .55, pale);
+    for (const k of [-4.75, -3.95, 3.95, 4.75]) { const q = e.P(at(c + k), 0, .62); cyl(q[0], q[2], .36, .3, .5, 4.85, pale, LOW ? 7 : 12); S(c + k - .42, c + k + .42, 0, .5, .15, 1.02, stone, T.slab); S(c + k - .46, c + k + .46, 4.8, 5.2, .15, 1.08, pale); if (!LOW) for (const v of [-.4, .4]) { const w = e.P(at(c + k + v), 4.95, 0); poly(Array.from({ length: 8 }, (_, i) => e.P(at(c + k + v) + Math.cos(i * .785) * .2, 4.93 + Math.sin(i * .785) * .2, 1.12)), N(e), stone, T.plain); } }
+    S(0, W, 5.2, 6.3, .1, .5, stone, T.slab); S(0, W, 6.3, 6.6, .1, .8, pale); S(c - 5.5, c + 5.5, 5.2, 6.35, .1, 1.05, stone, T.slab); S(c - 5.8, c + 5.8, 6.7, 7, .1, 1.45, pale);
+    if (!LOW) for (let u = c - 5.6; u < c + 5.6; u += .5) S(u, u + .24, 6.42, 6.7, 1, 1.32, pale);
+    { const w = 5.8, pk = 2.5, Q = (u, y, d) => e.P(at(u), y, d); poly([Q(c - w, 7, .9), Q(c + w, 7, .9), Q(c, 7 + pk, .9)], N(e), stone, T.lime); for (const k of [-1, 1]) { const a = [c + k * w, 7], z = [c, 7 + pk], up = .42; poly([Q(...a, 1.45), Q(...z, 1.45), Q(z[0], z[1] + up, 1.45), Q(a[0], a[1] + up, 1.45)], N(e), pale, T.plain); poly([Q(...a, .9), Q(...z, .9), Q(...z, 1.45), Q(...a, 1.45)], [0, -1, 0], dk, T.plain); poly([Q(a[0], a[1] + up, 0), Q(z[0], z[1] + up, 0), Q(z[0], z[1] + up, 1.45), Q(a[0], a[1] + up, 1.45)], [0, 1, 0], SNOW, T.snow); } }
+    // brick storeys: a narrow bay on each side, two pairs of windows between
+    const rows = [[7.6, 1.8], [10.8, 1.9], [13.7, 1.8], [16.2, 1.7]];
+    rows.forEach(([y, h], f) => { for (const u of [1.45, W - 1.45]) { if (f < 2) { archWin(e, at(u), 1.3, y, y + 1.3, null, .04, 7); } else G(u, 1.3, y, h); S(u - .85, u + .85, y - .18, y, 0, .14, stone); }
+      for (const k of [-1, 1]) { const m = c + k * 2.35; S(m - 1.9, m + 1.9, y - .2, y, 0, .2, stone); S(m - 1.9, m + 1.9, y + h, y + h + .28, 0, .16, stone); for (const v of [-.93, .93]) G(m + v, 1.5, y, h); for (const v of [-1.8, 0, 1.8]) S(m + v - .13, m + v + .13, y, y + h, 0, .18, pale); if (f) S(m - 1.6, m + 1.6, y - .95, y - .4, 0, .08, dk, T.bare); } });
+    S(2.7, W - 2.7, 10.1, 10.35, 0, .3, pale); S(0, W, 15.7, 15.95, 0, .22, stone); }
+  ring(P, H - 1.1, H - .75, .35, stone); ring(P, H - .75, H - .4, .7, pale); parapet(P, H - .4, H, brick, T.bare); roof(P, H - .6);
+}
 // the old power house: one long flat-roofed hall with tall round-headed windows, two-storey wing on the south, metal and glass entrance on the north
 function science(b) {
   const P = pts(b.p), bb = bbox(P), brick = C('#5d4438'), brickD = C('#523b31'), trim = C('#cfc4b0'), metal = C('#a4abb0'), bar = C('#c9ccc8'), H = 15, x = v => bb.x0 + v, z = v => bb.z0 + v;
@@ -624,8 +644,11 @@ function brandt(b) {
 }
 
 // ---------------------------------------------------------------- Globe Theatre: the old post office and its clock tower
+// the map gives one outline for two buildings: the Northern Bank takes its south end
+const BANKZ = -212.4;
 function globe(b) {
-  const P = pts(b.p), bb = bbox(P), stone = C('#c9baa2'), rustic = C('#b7a78f'), trim = C('#d9ccb6'), copper = C('#5e9484'), copperD = C('#44756a'), slate = C('#34423d'), dk = C('#2b2a28'), face = C('#f6f3e8');
+  northernBank(rectP(111.2, BANKZ, 148.7, -197.5));
+  const P = pts(b.p).map(([x, z]) => [x, Math.min(z, BANKZ)]), bb = bbox(P), stone = C('#c9baa2'), rustic = C('#b7a78f'), trim = C('#d9ccb6'), copper = C('#5e9484'), copperD = C('#44756a'), slate = C('#34423d'), dk = C('#2b2a28'), face = C('#f6f3e8');
   for (const e of edges(P)) {
     rect(e, 0, e.len, 0, 5, 0, rustic, T.lime); rect(e, 0, e.len, 5, 13.6, 0, stone, T.lime);
     for (const y of [1, 1.9, 2.8, 3.7]) rect(e, 0, e.len, y, y + .1, .03, C('#877b63'));
@@ -643,7 +666,7 @@ function globe(b) {
     bays(e, 4.6, sc => { slab(e, sc - .9, sc + .9, 14, 15.8, -1.6, -.1, slate); gable(e, sc, 2.2, 15.8, .9, -2, -.04, slate, T.plain, slate, T.plain); win(e, sc, .9, 14.3, 1.2, null, -.09); }, 2.6); }
   ring(M, 16.8, 17.2, .25, trim); roof(M, 17.22);
   // gabled centre pieces
-  for (const e of [facing(P, 0, -1), facing(P, -1, 0)]) { if (e.len < 16) continue; const m = e.len / 2 + 2; slab(e, m - 3.6, m + 3.6, 13.8, 15.6, -1.5, .2, stone, T.lime); gable(e, m, 8, 15.6, 2.4, -2.2, .25, trim); win(e, m, 2.2, 13.95, 1.4, trim, .24); }
+  for (const [e, d] of [[facing(P, 0, -1), 33.5], [facing(P, -1, 0), 18], [facing(P, -1, 0), 31.5]]) { const m = Math.hypot(e.a[0] - bb.x0, e.a[1] - bb.z0) < 2 ? d : e.len - d; slab(e, m - 3.6, m + 3.6, 13.8, 15.6, -1.5, .2, stone, T.lime); gable(e, m, 8, 15.6, 2.4, -2.2, .25, trim); win(e, m, 2.2, 13.95, 1.4, trim, .24); }
   // clock tower at the 11th Avenue / Scarth Street corner (north-west)
   const r = 3.8, tx = bb.x0 + r + .1, tz = bb.z0 + r + .1, sq = k => rectP(tx - k, tz - k, tx + k, tz + k);
   // levels read from Prince Edward Building.jpg against the known height of the cornice: clock 21.8 m, foot of the dome 24.2, its top 28.6
@@ -743,11 +766,16 @@ function fcc(b) { // black glass with thin pale lines: a tall slab from the sout
 }
 // BMO building: a tan frame, blank with slots at the top, round green black glass
 function bmo(b) {
-  const P = pts(b.p), H = 41.4, tan = C('#b08d69'), tint = C('#6f8a86'), dk = C('#232a2c');
-  for (const e of edges(P)) { rect(e, 0, e.len, 0, H - 6, 0, dk); if (e.len < 9) { slab(e, 0, e.len, 0, H, 0, .3, tan, T.slab); continue; }
-    curtain(e, 1.8, e.len - 1.8, 5, H - 6, 1.6, 3.8, { tint, span: C('#465a58'), bar: C('#9aa5a3'), sh: .3, bars: .02 }); pane(e, 2, e.len - 2, .3, 4.6, .05); for (const q of [0, e.len * .3, e.len * .7 - 1, e.len - 1.8]) slab(e, q, q + (q === 0 || q === e.len - 1.8 ? 1.8 : 1), 0, H - 6, 0, .7, tan, T.slab);
+  const F = pts(b.p), P = offset(F, -1.3), H = 41.4, tan = C('#98704f'), tint = C('#7f97a3'), dk = C('#232a2c'), silver = C('#8d979d'), span = C('#465a58'), bar = C('#2c3336'), B = 9.6;
+  // the lowest storeys, as in the photograph down the mall: open arcade, a band of brick, a band of glass
+  for (const e of edges(F)) { rect(e, 0, e.len, 0, 4.2, -1.5, C('#5d4231'), T.bare); bays(e, 5.2, (sc, w, i) => { pane(e, sc - 1.6, sc + 1.6, .4, 3.7, -1.44); slab(e, sc - w / 2 + (i ? -.35 : 0), sc - w / 2 + (i ? .35 : .7), 0, 4.2, -1.5, -.05, tan, T.bare); }, .1); slab(e, e.len - .7, e.len, 0, 4.2, -1.5, -.05, tan, T.bare); rect(e, 0, e.len, 4.2, 5.8, 0, tan, T.bare); curtain(e, 0, e.len, 5.8, B, 1.5, 1.9, { tint, span, bar, sh: 0, bars: .04 }); }
+  soffit(F, 4.2, C('#4a3a2f')); ring(F, B - .1, B + .35, .06, silver); roof(F, B + .3);
+  for (const e of edges(P)) { rect(e, 0, e.len, B, H - 6, 0, dk); if (e.len < 9) { slab(e, 0, e.len, B, H, 0, .3, tan, T.slab); continue; }
+    curtain(e, 1.8, e.len - 1.8, B, H - 6, 1.6, 3.8, { tint: C('#6f8a86'), span, bar: C('#9aa5a3'), sh: .3, bars: .02 }); for (const q of [0, e.len * .3, e.len * .7 - 1, e.len - 1.8]) slab(e, q, q + (q === 0 || q === e.len - 1.8 ? 1.8 : 1), B, H - 6, 0, .7, tan, T.slab);
     slab(e, 0, e.len, H - 6, H, 0, .8, tan, T.slab); for (let i = 0; i < 11; i++) { const q = e.len * .5 + (i - 5) * 1.3; rect(e, q - .25, q + .25, H - 4.4, H - 1.4, .82, C('#3b2f24')); } }
   roof(P, H - .2); const bb = bbox(P); box(bb.cx - 5, bb.cz - 4, bb.cx + 5, bb.cz + 4, H - .2, H + 4, C('#b9bdba'), T.metal);
+  // the glass bridge over 11th Avenue to the Cornwall Centre
+  const Q = rectP(84.5, -269.8, 91.2, -250.6); for (const e of edges(Q)) if (Math.abs(e.nx) > .7) { rect(e, 0, e.len, 5, B, -.1, dk); curtain(e, 0, e.len, 6.2, B - .2, 1.5, 3.2, { tint, span, bar, sh: 0, bars: .04 }); slab(e, 0, e.len, 5, 6.2, -.2, .22, silver, T.metal); slab(e, 0, e.len, B - .2, B + .6, -.2, .22, silver, T.metal); } soffit(Q, 5, C('#3c4043')); roof(Q, B + .5);
 }
 // Agriculture Place, 1820 Hamilton Street: dark glass in bands, low at the south, a tower with a tilted lid, then two steps down towards FCC Tower
 function agriculture(b) {
