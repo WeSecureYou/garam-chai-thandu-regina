@@ -2,7 +2,7 @@
 // Kirti Seth's kind sells spices, dal, sweets and kites under a small shrine; a butcher or fishmonger has white tiles, a cold
 // slab and sausages on a rail; the rest are farm markets in wood with crates down one side.
 import * as THREE from 'three';
-import { P, gondola, wallBay, fridges, crate, board, register } from './roomparts.js';
+import { P, gondola, endcap, wallBay, fridges, crate, board, register } from './roomparts.js';
 import { MENUS } from './brands.js';
 import { LEAN } from './lean.js';
 
@@ -25,6 +25,7 @@ export function* miniRoom(I, o, K) {
   board(K, 2.6, .34, desi ? 'મસાલા · દાળ · SPICES' : slab ? 'DRY GOODS' : 'JAMS · HONEY · PICKLES', C, G2 === '#f4efe6' ? '#fff' : G2, -w / 2 + .03, 2.72, -.7, Math.PI / 2, .1); yield;
   // ----- the one run of shelves down the middle
   gondola(K, -1.75, -3.5, 2.7, { h: 1.62, levels: 5, depth: .4, steel: WD, back: 'paint:#8a7a60', foot: '#33261a', rail: '#efe3b8', want: (s, l) => s > 0 ? l > 2 ? P.crisps : l ? P.bread.concat(P.cereal) : P.paper : l > 2 ? P.can.concat(P.jar) : l ? P.bottle : P.house }); yield;
+  endcap(K, -1.75, 2.74, desi ? P.crisps : P.jar, { w: .8, levels: 4, h: 1.62, steel: 'gloss:#d9d3c2', text: desi ? 'આજની ઑફર' : 'THIS WEEK', bg: '#ffe14a', fg: '#b01217' });
   for (const [i, t] of (desi ? [['ખાખરા', '$2.99'], ['ગાંઠિયા', '2 / $5']] : [['FRESH', '$3.49'], ['LOCAL', '2 / $5']]).entries()) board(K, .3, .22, t, '#ffe14a', '#b01217', -1.33, 1.76, -2 + i * 3, Math.PI / 2, .1);
 
   // ----- by the window: sacks of flour and rice on a pallet, or baskets of apples
