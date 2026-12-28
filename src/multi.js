@@ -328,14 +328,14 @@ export class Multi {
     if (d.t === 'jny' || d.t === 'jnn') { const q = this.asks; if (q?.id !== id || performance.now() - q.t > 45000) return; this.asks = null; if (d.t === 'jnn' || this.busy()) return G.hud.note(X(`${n} પાસે હમણાં નહીં જવાય`, `You cannot join ${n} right now`), 'warn'); if (!G.player.car) this.aboard = { id, until: performance.now() + 9000 }; return this.hop(id); }
     if (d.t === 'rinv' && C) this.askedToRace(id, n, C, Math.floor(num(d.k)));
     else if (d.t === 'rgot') this.lobby?.got.add(id);
-    else if (d.t === 'rok') this.sentGo?.ok.add(id);
-    // the caller has stopped waiting: a card still on the screen would lead nowhere
-    else if (d.t === 'rend') { G.inv.drop('race:' + id, true); if (this.raceSaid?.by === id && this.raceSaid.v) G.hud.note(X('રેસ શરૂ થઈ ગઈ, આ વખતે રહી ગયું', 'That race has already started'), 'warn'); this.raceSaid = null; }
+    else if (d.t === 'rgok') this.sentGo?.ok.add(id);
+    // the caller has stopped waiting (rok and rend belong to the phone calls): a card still on the screen would lead nowhere
+    else if (d.t === 'rgone') { G.inv.drop('race:' + id, true); if (this.raceSaid?.by === id && this.raceSaid.v) G.hud.note(X('રેસ શરૂ થઈ ગઈ, આ વખતે રહી ગયું', 'That race has already started'), 'warn'); this.raceSaid = null; }
     else if (d.t === 'radd') { const R = G.race.on, q = String(d.p).slice(0, 60); if (R?.mates && R.lead === id && this.others.has(q) && !R.mates.includes(q)) { const f = this.others.get(q); f.fin = 0; R.mates.push(q); } }
     else if (d.t === 'ryes' && !this.lobby) this.lateRacer(id);
     else if ((d.t === 'ryes' || d.t === 'rno') && this.lobby) { const L = this.lobby; if (!L.wait.delete(id)) return; if (d.t === 'ryes') { L.in.add(id); G.hud.note(X(`${n} તૈયાર`, `${n} is in`), 'ok'); } else if (d.b) G.hud.note(X(`${n} હમણાં બીજા કામમાં છે`, `${n} is busy right now`), 'warn'); else G.hud.note(X(`${n}એ ના પાડી`, `${n} said no`), 'warn'); if (!L.wait.size) this.flag(); }
-    else if (d.t === 'rgo' && G.race.on?.mates && G.race.on.lead === id && G.race.on.aiSeed === Math.floor(num(d.seed))) this.tell('rok', {}, id); // sent again because our answer had not arrived yet
-    else if (d.t === 'rgo' && C && Array.isArray(d.ids)) { const ok = this.raceOk.get(C.id); if (!ok || performance.now() - ok.at > 60000 || (ok.by && ok.by !== id)) return; this.raceOk.delete(C.id); const ids = [...new Set(d.ids.slice(0, 8).map(String))], me = ids.indexOf(this.me); this.raceSaid = null; this.tell('rok', {}, id); if (me >= 0) this.grid(C.id, ids, clamp(Math.floor(num(d.ai)), 0, 6), clamp(Math.floor(num(d.seed, 1)), 1, 1e6), d.sl == null ? me : clamp(Math.floor(num(d.sl)), 0, 7)); }
+    else if (d.t === 'rgo' && G.race.on?.mates && G.race.on.lead === id && G.race.on.aiSeed === Math.floor(num(d.seed))) this.tell('rgok', {}, id); // sent again because our answer had not arrived yet
+    else if (d.t === 'rgo' && C && Array.isArray(d.ids)) { const ok = this.raceOk.get(C.id); if (!ok || performance.now() - ok.at > 60000 || (ok.by && ok.by !== id)) return; this.raceOk.delete(C.id); const ids = [...new Set(d.ids.slice(0, 8).map(String))], me = ids.indexOf(this.me); this.raceSaid = null; this.tell('rgok', {}, id); if (me >= 0) this.grid(C.id, ids, clamp(Math.floor(num(d.ai)), 0, 6), clamp(Math.floor(num(d.seed, 1)), 1, 1e6), d.sl == null ? me : clamp(Math.floor(num(d.sl)), 0, 7)); }
     else if (d.t === 'start' && (id === 'host' || this.srv)) { const ids = ['host', ...this.others.keys()].filter((q, i, a) => a.indexOf(q) === i && q !== this.me), m = ['free', 'loud', 'quiet', 'race'].includes(d.m) ? d.m : 'free', h = num(d.h, -1); if (h >= 0 && h < 24) { G.sky.time = h; G.life.last = h; } if (m === 'race') this.allowRace(COURSES[0].id, id); G.lobby.begin(m, { x: clamp(num(d.x), -8000, 8000), z: clamp(num(d.z), -8000, 8000) }, 1 + [this.me, ...ids].sort().indexOf(this.me)); }
     else if (d.t === 'crew' && G.life.s.heist) this.crew.add(id);
     else if (d.t === 'hst') this.gotHeist(id, { t: d.h, m: d.m, p: d.p });
@@ -360,7 +360,7 @@ export class Multi {
     const ring = () => { if (this.lobby !== L) return; for (const id of L.wait) if (!L.got.has(id)) this.tell('rinv', { c, trk, k: seed }, id); L.r = setTimeout(ring, 2200); }; ring();
     G.hud.note(X(`${L.wait.size} મિત્રને આમંત્રણ મોકલ્યું. જવાબની રાહ…`, `Invitation sent to ${L.wait.size} ${L.wait.size === 1 ? 'friend' : 'friends'}. Waiting for answers…`), 'ok');
   }
-  closeLobby() { const L = this.lobby; if (!L) return; clearTimeout(L.t); clearTimeout(L.r); this.lobby = null; for (const id of L.wait) this.tell('rend', {}, id); return L; }
+  closeLobby() { const L = this.lobby; if (!L) return; clearTimeout(L.t); clearTimeout(L.r); this.lobby = null; for (const id of L.wait) this.tell('rgone', {}, id); return L; }
   flag() {
     const G = this.G, L = this.closeLobby(); if (!L) return; const ids = [...L.in].filter(id => this.others.has(id)); if (!ids.length) return G.hud.note(X('કોઈ આવ્યું નહીં. હરીફો સાથે રમી લે.', 'Nobody could make it. Try the rivals instead.'), 'warn');
     const ai = G.race.aiCount(ids.length + 1, L.ai); if (!G.race.start(L.c, ids, 0, L.c === 'gp', { ai, seed: L.seed, lead: this.me })) { for (const id of ids) this.tell('rcancel', {}, id); return; }
@@ -370,7 +370,7 @@ export class Multi {
   sendGo(c, ids, ai, seed, late = {}, ok = new Set()) { const S = this.sentGo = { c, ids, ai, seed, late, ok, n: 0 }, trk = this.G.race.pack(c), go = () => { if (this.sentGo !== S || !this.on) return; let left = 0; for (const id of S.ids) if (id !== this.me && !S.ok.has(id) && this.others.has(id)) { left++; this.tell('rgo', { c, ids: S.ids, ai, seed, trk, sl: S.late[id] }, id); } if (left && ++S.n < 7) setTimeout(go, 800); }; go(); }
   // said yes just after the flag: still let in during the first seconds, else told so
   lateRacer(id) {
-    const R = this.G.race.on, S = this.sentGo; if (S?.ids.includes(id)) return; if (!S || !R?.mates || !R.isLead || R.aiSeed !== S.seed || R.t > 6 || S.ids.length + S.ai > 7) return this.tell('rend', {}, id);
+    const R = this.G.race.on, S = this.sentGo; if (S?.ids.includes(id)) return; if (!S || !R?.mates || !R.isLead || R.aiSeed !== S.seed || R.t > 6 || S.ids.length + S.ai > 7) return this.tell('rgone', {}, id);
     const o = this.others.get(id); if (!o) return; for (const q of S.ids) if (q !== this.me) this.tell('radd', { p: id }, q); o.fin = 0; R.mates.push(id); this.sendGo(S.c, [...S.ids, id], S.ai, S.seed, { ...S.late, [id]: S.ids.length + S.ai }, S.ok);
   }
   // k: which call this is. The same call can arrive more than once; a new one replaces an old card.
