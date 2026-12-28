@@ -38,20 +38,20 @@ export const GLAZE_GLSL = /* glsl */`
   struct Win{ float hw,y0,y1,d,np,rail; int kind; };
   Win winOf(int l,float st,float cx,vec2 cs){
     float v=mod(st,4.), odd=mod(cx,2.); Win w=Win(.9,.9,2.4,.2,2.,0.,0); float nom=3.4;
-    if(l==16) return Win(cs.x*.5,0.,cs.y,0.,1.,0.,4);
+    if(l==16) return Win(cs.x*.5,0.,cs.y,.11,1.,0.,4);
     if(l==1){ if(v<.5) w=Win(.95,.85,2.45,.22,2.,.5,0); else if(v<1.5) w=Win(.58,.75,2.60,.24,1.,.5,0); else if(v<2.5) w=Win(1.2,.90,2.40,.20,3.,0.,0); else w=Win(.8,.80,2.55,.24,2.,.70,0); }
     else if(l==15) w=Win(.62,.70,2.70,.26,1.,.48,1);
     else if(l==3){ if(odd>.5) w=Win(1.15,.07,2.25,.18,2.,0.,0); else w=Win(v<1.5?.8:1.05,.95,2.30,.16,v<1.5?2.:3.,0.,0); }
     else if(l==6){ nom=4.2; if(v<1.5) w=Win(.62,.90,3.10,.34,1.,.66,0); else w=Win(.95,.90,3.05,.30,2.,.70,0); }
     else if(l==10) w=Win(1.0,1.05,2.35,.15,2.,0.,0);
     else { nom=3.5; if(l==13) w=Win(9.,.95,2.72,.24,2.,0.,2); else if(l==4) w=Win(9.,.62,2.95,.14,2.,.78,2); else if(l==12) w=Win(9.,.70,3.02,.10,2.,0.,3); else w=Win(9.,.46,2.90,.07,2.,0.,3); }
-    float k=cs.y/nom; w.y0*=k; w.y1*=k; w.hw=w.kind<2?min(w.hw,cs.x*.5-.38):cs.x*.5; return w;
+    float k=cs.y/nom; w.y0*=k; w.y1*=k; w.hw=w.kind<2?min(w.hw,cs.x*.5-.38):cs.x*.5; if(w.kind<2) w.d*=1.35; return w;
   }
   // how much of a pixel lies below the edge
   float below(float edge,float x,float f){ return clamp((edge-x)/f+.5,0.,1.); }
   float bar(float half_,float x,float f){ return clamp((half_-abs(x))/f+.5,0.,1.)*min(1.,2.*half_/f+.25); }
   float opening(Win w,vec2 p,vec2 f,float in_){
-    float Y=below(w.y1-in_,p.y,f.y)*below(-w.y0-in_,-p.y,f.y); if(w.kind>1) return Y;
+    float Y=below(w.y1-in_,p.y,f.y)*below(-w.y0-in_,-p.y,f.y); if(w.kind==2||w.kind==3) return Y;
     float hw=w.hw; if(w.kind==1){ float k=max(0.,p.y-(w.y1-w.hw))/w.hw; hw*=sqrt(max(0.,1.-k*k)); }
     return Y*below(hw-in_,abs(p.x),f.x);
   }
@@ -112,7 +112,7 @@ export const GLAZE_GLSL = /* glsl */`
         vec2 l=vec2(q.x-sx-(a3<.5?-1.45:1.45),q.y); float shd=step(abs(l.x),.19-.10*(l.y-1.3))*step(abs(l.y-1.45),.16), pole=step(abs(l.x),.02)*step(l.y,1.3); // a standing lamp
         m=max(m,max(shd,pole)); fc=mix(fc,vec3(.62,.52,.38),shd); em+=shd*lit*1.5; if(pole>.5||shd>.5){ lp.x=q.x; lp.y=1.5; } }
       if(m>.5){ c=fc; h=q; if(em>.0&&office<.5) c*=1.; } }
-    vec3 dl=h-lp; vec3 L=lit*lc*(.13+.95/(1.+.55*dot(dl,dl)))+day*vec3(.86,.94,1.05)*(.34*exp(-h.z*.62)+.035);
+    vec3 dl=h-lp; vec3 L=lit*lc*(.13+.95/(1.+.55*dot(dl,dl)))+day*vec3(.86,.94,1.05)*(.115*exp(-h.z*.55)+.012);
     return c*L+em*lc;
   }
   #endif
@@ -123,17 +123,17 @@ export const GLAZE_GLSL = /* glsl */`
     float fh=h21(vec2(st,4.7)); vec3 fc=home>.5?(fh<.42?vec3(.66,.65,.62):fh<.78?vec3(.030,.032,.036):vec3(.055,.085,.075)):(fh<.4?vec3(.36,.38,.40):fh<.75?vec3(.045,.05,.055):vec3(.13,.095,.065));
     float W=2.*w.hw/w.np, O=1.,O2=1.,fr=0.,V=1.; vec2 c=C+sl*w.d; float lum=dot(a,vec3(.3,.59,.11));
     float px=(c.x+w.hw)/W, pi=floor(px); vec2 wid=cel;
-    if(w.kind<3){
+    if(w.kind!=3){
       O=opening(w,C,f,0.); O2=opening(w,c,f,0.);
       // stone sill and head, the shadow under them, and the dirt that runs down from the sill's ends
       if(w.kind<2){ float sx=below(w.hw+.10,abs(C.x),f.x), s0=sx*below(w.y0,C.y,f.y);
         float sill=s0*below(-w.y0+.11,-C.y,f.y), head=sx*below(w.y1+.20,C.y,f.y)*(1.-below(w.y1,C.y,f.y))*(w.kind==1||l==3?0.:1.);
         a*=1.-.45*s0*below(-w.y0+.20,-C.y,f.y); a=mix(a,mix(vec3(.46,.43,.38),vec3(.30),step(.6,fh)*.3),sill); a=mix(a,vec3(.40,.37,.32)*(.55+lum),head*.85); a*=1.-.35*head*below(w.y1+.035,C.y,f.y);
         float run=cn2(vec2((C.x+cel.x*3.)*5.,P.y*.7)); a*=1.-.42*smoothstep(.38,.75,run)*sx*smoothstep(w.hw*.45,w.hw,abs(C.x))*step(C.y,w.y0-.1)*smoothstep(w.y0-1.1,w.y0-.1,C.y); }
-      else { a*=1.-.40*below(w.y0,C.y,f.y)*below(-w.y0+.12,-C.y,f.y); }
+      else if(w.kind==2) { a*=1.-.40*below(w.y0,C.y,f.y)*below(-w.y0+.12,-C.y,f.y); }
       if(O<.004) return;
       // the wall turning in: lit or shaded by where the sun stands, darker the deeper
-      bool side=w.kind<2&&abs(c.x)>w.hw; float dp=side?(w.hw-abs(C.x))/max(abs(sl.x)*w.d,1e-3):c.y<w.y0?(C.y-w.y0)/max(-sl.y*w.d,1e-3):(w.y1-C.y)/max(sl.y*w.d,1e-3);
+      bool side=w.kind!=2&&abs(c.x)>w.hw; float dp=side?(w.hw-abs(C.x))/max(abs(sl.x)*w.d,1e-3):c.y<w.y0?(C.y-w.y0)/max(-sl.y*w.d,1e-3):(w.y1-C.y)/max(sl.y*w.d,1e-3);
       vec3 rv=a*(side?(S.x*c.x<0.&&S.z>-.2?.85:.40):.26); if(!side&&c.y<w.y0) rv=mix(vec3(.42,.39,.35),vec3(.80,.84,.90),uSno); rv*=mix(1.,.42,clamp(dp,0.,1.)); a=mix(a,rv,O);
       float E=O2*(1.-opening(w,c,f,w.d>0.?.07:0.)); if(w.kind==4) E=0.;
       fr=max(E,O2*step(1.5,w.np)*bar(.036,(px-floor(px+.5))*W,f.x)); if(w.kind==2) fr=max(fr,O2*bar(.035,(px-floor(px+.5))*W,f.x));
@@ -145,13 +145,13 @@ export const GLAZE_GLSL = /* glsl */`
       float hz=max(bar(.035,C.y-w.y0,f.y),bar(.035,C.y-w.y1,f.y)); fr=max(max(fin,sd),hz); fc*=mix(1.,.45,sd*(1.-fin)); if(l==11) fr=max(sd*.5,max(fin,hz)); }
     float G=O2*(1.-fr);
     // where the sun is kept off the frame and the curtains by the depth of the opening
-    float sh=1.; if(w.kind<3&&w.d>0.&&S.z>.04) sh=.30+.70*opening(w,c+S.xy/S.z*w.d,f,0.);
+    float sh=1.; if(w.kind!=3&&w.d>0.&&S.z>.04) sh=.30+.70*opening(w,c+S.xy/S.z*w.d,f,0.);
     a=mix(a,fc*sh,fr); if(G<.004) return;
     // ----- the glass itself, no two panes hung quite alike
     vec2 pid=vec2(cel.x*4.+pi,cel.y+(w.rail>0.&&c.y>mix(w.y0,w.y1,w.rail)?.5:0.)+(w.kind==3?floor(V+.5)*.25:0.)); float big=w.kind>1&&w.kind<4?1.:0., keep=1.-smoothstep(.25,.7,max(f.x/W,f.y/1.6));
     vec2 tl=((vec2(h21(pid+3.1),h21(pid*1.3+8.7))-.5)*mix(.010,.017,big)+vec2(fract(px)-.5,(c.y-w.y0)/(w.y1-w.y0)-.5)*vec2(.016,.010))*keep;
     vec3 pn=normalize(n+gTg*gFlip*tl.x+up*tl.y), R=reflect(vd,pn); vec4 ac=across(P,R,n,home,day,max(f.y,f.x)/max(ds,1.));
-    gF0=w.kind==3?.20:w.kind==2?.12:.07; float fs=gF0+(1.-gF0)*pow(1.-r.z,5.);
+    gF0=w.kind==3?.12:w.kind==2?.075:.045; float fs=min(gF0+(1.-gF0)*pow(1.-r.z,5.),w.kind==3?.6:.42);
     vec3 tint=w.kind<2||w.kind==4?vec3(.93,.97,.95):fh<.3?vec3(.62,.80,.86):fh<.6?vec3(.72,.80,.76):vec3(.86,.72,.56); if(l==11) tint=vec3(.55,.78,.90);
     // ----- curtains and blinds just behind it, then the room
     float office=1.-home, yn=(c.y-w.y0)/(w.y1-w.y0); vec2 bid=big>.5?vec2(cel.x*4.+pi,cel.y):cel; float b1=h21(bid*1.3+st+2.3), b2=h21(bid*2.1+7.9), b3=h21(bid*3.7+1.1);
@@ -163,9 +163,9 @@ export const GLAZE_GLSL = /* glsl */`
       else if(b1<.62){ float dn=1.-mix(.12,.70,b2*b2); cu=below(-dn,-cn,f.y/1.5); cl=b3<.5?vec3(.66,.62,.53):vec3(.50,.53,.55); if(b3<.45) cl*=mix(.85,.62+.38*smoothstep(.1,.5,abs(fract(cc.y*24.)-.5)*2.),fs2); }
     } else if(b1<.46){ float dn=1.-(b2<.4?.16:b2<.7?.34:b2<.88?.60:.97); cu=below(-dn,-cn,f.y/1.8); thin=.25; cl=vec3(.52,.53,.52)*mix(.88,.62+.38*smoothstep(.1,.5,abs(fract(cc.y*26.)-.5)*2.),fs2); }
     cu*=V; float warm=h21(occ*3.3+6.1); vec3 lc=office>.5?mix(vec3(.80,.92,1.),vec3(1.,.88,.68),step(.55,warm)):mix(vec3(1.,.60,.27),vec3(1.,.80,.55),warm);
-    float onT=fract(h21(occ+.7)*19.53)*.5, on=lit*smoothstep(onT,onT+.42,uNight), dayOn=office*step(.45,h21(occ*2.7+3.3))*.28*day; vec3 in_;
+    float onT=fract(h21(occ+.7)*19.53)*.5, on=lit*smoothstep(onT,onT+.42,uNight), dayOn=office*step(.45,h21(occ*2.7+3.3))*.28*day+home*step(.80,h21(occ*2.7+3.3))*.15*day; vec3 in_;
     float glow=(on+dayOn)*(.62+.5*fract(warm*7.7));
-    in_=day*vec3(.024,.029,.036)*(.6+b3)+glow*lc*mix(.10,.36,smoothstep(.0,.9,yn))*(.72+.5*b2);
+    in_=day*vec3(.013,.016,.020)*(.6+b3)+glow*lc*mix(.10,.36,smoothstep(.0,.9,yn))*(.72+.5*b2);
     #ifdef ROOMS
       if(near>.01&&V>.01&&cu<.99){ vec3 S3,p; vec2 rid;
         if(office>.5){ S3=vec3(cs.x*3.,cs.y-.42,6.4); p=vec3((mod(cel.x,3.)+.5)*cs.x+c.x,c.y,0.); rid=vec2(floor(cel.x/3.),cel.y)+l_seed(l); }
@@ -173,11 +173,11 @@ export const GLAZE_GLSL = /* glsl */`
         else { S3=vec3(cs.x,cs.y-.32,4.6); p=vec3(cs.x*.5+c.x,c.y,0.); rid=cel+l_seed(l); }
         vec3 ro=room(p,r,S3,office,rid,glow,lc,day,1.-smoothstep(16.,34.,ds)); in_=mix(in_,ro,near); }
     #endif
-    if(w.kind==3) in_=mix(vec3(.030,.036,.042)*day*(.8+.4*vColor.rgb),in_,V); // the panel hiding each floor
+    if(w.kind==3) in_=mix(vec3(.018,.022,.027)*day*(.8+.4*vColor.rgb),in_,V); // the panel hiding each floor
     vec2 hot=vec2((cc.x-(b3-.5)*w.hw*1.2)/1.1,(cc.y-mix(w.y0,w.y1,.62))/.8); vec3 cg=cl*lc*glow*thin*(.30+1.9*exp(-dot(hot,hot)*1.3)); // lit from behind
     in_=mix(in_,cg,cu); a=mix(a,cl*cu*sh*(1.-fs)*.36*tint,G);
     // dust and frost gather in the lower corners
-    float edge=min(xe,(c.y-w.y0)); if(w.kind!=3) in_+=day*vec3(.05,.055,.06)*uSno*smoothstep(.22,.0,edge)*near*(.4+.6*cn2(c*9.));
+    float edge=min(xe,(c.y-w.y0)); if(w.kind!=3) in_+=day*vec3(.03,.033,.037)*uSno*smoothstep(.22,.0,edge)*near*(.4+.6*cn2(c*9.));
     gG=G; gSky=mix(1.,ac.a,G); gSN=mix(gSN,vec2(tl.x*gFlip,tl.y)*.95,G); gLap*=1.-G; gRough*=1.-G;
     gIn=G*(in_*tint*(1.-fs)+ac.rgb*fs*mix(vec3(1.),tint,.35*big));
   }
