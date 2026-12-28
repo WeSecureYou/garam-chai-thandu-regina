@@ -248,7 +248,8 @@ body .over:has(#ws), body.touch .over:has(#ws) { display: block; padding: 0; bac
 }
 #ws .ws-sw.on { background: var(--t0); color: var(--on-light); }
 #ws .ws-sw.on em { color: var(--on-light); opacity: 0.78; }
-#ws .ws-sw.due { background: var(--g2); outline-color: var(--warn); }
+#ws .ws-sw.due { background: var(--g2); color: var(--t0); outline-color: var(--warn); }
+#ws .ws-sw.on.due em { color: var(--warn); opacity: 1; }
 
 .ws-any {
   display: flex;
