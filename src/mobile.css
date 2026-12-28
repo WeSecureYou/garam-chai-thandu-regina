@@ -95,3 +95,15 @@ body.t-ride #touch [data-k=KeyC],body.t-ride #touch [data-k=KeyF]{display:grid!i
   body.touch #tm button{width:44px;height:44px}
   body.touch.t-car.nav #tm [data-k=KeyM]{display:none}
 }
+
+/* A dismissible note must never capture a tap aimed at the driver's controls. */
+#notes .nt{justify-self:start;width:fit-content;max-width:100%;padding:8px 12px;gap:8px;background:var(--smoke-2);border-radius:var(--r1);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;text-shadow:none;animation-duration:var(--mid)}
+#notes .nt p{min-width:0;overflow-wrap:anywhere}
+#notes .nt i{width:22px;height:22px;background:none}
+@media(orientation:portrait){
+  body.touch #notes{left:calc(14px + var(--sl));right:calc(78px + var(--sr));width:auto;transform:none}
+}
+body.touch #ui #prompt{border-radius:var(--r1);min-height:44px;padding:10px 16px;line-height:1.4}
+#ui #nav{border-radius:var(--r2);background:var(--smoke-2);color:var(--t0);box-shadow:none}
+#ui #nav em{color:var(--t1)}
+#ui #nav i{color:var(--flare)}
