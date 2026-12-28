@@ -274,12 +274,12 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
     // the state of the wreck in a short string for friends and for the garage, and back again
     scars() {
       if (this.mark) return this.mark; const H = this.hurt || NOHURT, c = v => Math.round(Math.max(0, Math.min(1, v)) * 35).toString(36), f = (v, a, b) => Math.round(Math.max(0, Math.min(1, (v - a) / (b - a))) * 1295).toString(36).padStart(2, '0');
-      return this.mark = H.lamps.toString(36) + (H.glass ? 1 : 0) + c(H.bonnet) + c(H.eng) + c(H.pull / .28 + .5) + H.wheel.map(w => c(w / .24)).join('') + dents.slice().sort((a, b) => b.k - a.k).slice(0, 4).map(q => (q.w ? q.face + 1 : 0) + f(q.x, -2, 2) + f(q.y, 0, 3) + f(q.z, -7, 7) + f(Math.atan2(q.nx, q.nz), -3.1416, 3.1416) + f(q.w || q.r, 0, 3) + f(q.k, 0, 1)).join('');
+      return this.mark = H.lamps.toString(36) + (H.glass & 15).toString(36) + c(H.bonnet) + c(H.eng) + c(H.pull / .28 + .5) + H.wheel.map(w => c(w / .24)).join('') + dents.slice().sort((a, b) => b.k - a.k).slice(0, 4).map(q => (q.w ? q.face + 1 : 0) + f(q.x, -2, 2) + f(q.y, 0, 3) + f(q.z, -7, 7) + f(Math.atan2(q.nx, q.nz), -3.1416, 3.1416) + f(q.w || q.r, 0, 3) + f(q.k, 0, 1)).join('');
     },
     scar(t, amount = .4) {
       dents = []; this.hurt = this.squash = this.mark = null; scarred = 0; if (typeof t !== 'string' || !/^[0-9a-z]{9}(?:[0-4][0-9a-z]{12}){0,4}$/.test(t)) return this.setDamage(0);
       const c = i => parseInt(t[i], 36) / 35, f = (i, a, b) => a + parseInt(t.slice(i, i + 2), 36) / 1295 * (b - a); scarred = 1;
-      this.hurt = { lamps: parseInt(t[0], 36) & 3, glass: +t[1] ? 1 : 0, bonnet: c(2), eng: c(3), pull: Math.abs(c(4) - .5) < .02 ? 0 : (c(4) - .5) * .28, wheel: [5, 6, 7, 8].map(i => c(i) * .24) }; const S = this.squash = [0, 0, 0, 0, 0, 0];
+      this.hurt = { lamps: parseInt(t[0], 36) & 3, glass: parseInt(t[1], 36) & 15, bonnet: c(2), eng: c(3), pull: Math.abs(c(4) - .5) < .02 ? 0 : (c(4) - .5) * .28, wheel: [5, 6, 7, 8].map(i => c(i) * .24) }; const S = this.squash = [0, 0, 0, 0, 0, 0];
       for (let i = 9; i < t.length; i += 13) { const face = +t[i] - 1, a = f(i + 7, -3.1416, 3.1416), q = { x: f(i + 1, -2, 2), y: f(i + 3, 0, 3), z: f(i + 5, -7, 7), nx: Math.sin(a), nz: Math.cos(a), r: 0, k: Math.min(.75, f(i + 11, 0, 1)) }; if (face >= 0) { q.face = face; q.w = f(i + 9, 0, 3) || .1; if (q.w > spec.width * .225) S[face] = Math.max(S[face], q.k * .9); if (face < 2) S[4 + face] = Math.max(S[4 + face], q.k * .9); } else q.r = f(i + 9, 0, 3) || .3; dents.push(q); }
       if (real) real.stale = 1; this.setDamage(Math.max(.05, amount));
     },

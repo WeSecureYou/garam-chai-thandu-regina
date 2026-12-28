@@ -52,6 +52,19 @@ export default async ({ page, E, wait }) => {
     for (const [i, n] of [[2, 6], [3, 18], [4, 48], [5, 108]]) { await E(n => step(n), n); await shot(`${kind}-${kmh}-${i}`); }
     console.log(`${kind} ${kmh} km/h: ` + await E(() => tell()));
   }
+  // CLOSE=1: the broken side from close by, what a friend would get told, whether a repair clears it, and shader programs made on the way
+  if (V.CLOSE) {
+    const n0 = await E(() => G.r.info.programs.length);
+    for (const [kind, who, a, far] of [['head', 'C', .5, 4.6], ['rear', 'D', Math.PI - .5, 4.8], ['side', 'D', Math.PI / 2 + .3, 4.6]]) {
+      await E(([k]) => { setup(k, 100); step(150); }, [kind]);
+      const r = await E(([who, a, far]) => { const c = window[who]; if (who === 'D' && S.sb !== undefined && c.v.hurt?.glass & 8) a = -a; G.camera = () => { G.cam.position.set(c.x + Math.sin(c.yaw + a) * far, 1.75, c.z + Math.cos(c.yaw + a) * far); G.cam.lookAt(c.x, .85, c.z); G.cam.fov = 42; G.cam.updateProjectionMatrix(); }; step(2); const t = c.v.scars(), g = c.v.hurt?.glass, q = c.v.squash.slice(); return { t, g, q }; }, [who, a, far]);
+      await shot(`close-${kind}`);
+      const b = await E(([who, r]) => { const c = window[who]; c.v.setDamage(0); step(2); const clean = !c.v.hurt && !c.v.squash; c.v.scar(r.t, .4); step(2); const o = { clean, glass: c.v.hurt.glass, q: c.v.squash.map((v, i) => Math.abs(v - r.q[i])), same: c.v.scars() === r.t }; return o; }, [who, r]);
+      await shot(`close-${kind}-told`); await E(who => { window[who].v.setDamage(0); step(2); }, who); await shot(`close-${kind}-repaired`);
+      console.log(`CLOSE ${kind}: glass ${r.g} | string ${r.t.length} letters | repair clears it ${b.clean} | friend gets glass ${b.glass}, crush off by at most ${(Math.max(...b.q) * 100).toFixed(1)} cm, same string ${b.same}`);
+    }
+    console.log(`shader programs ${n0} before, ${await E(() => G.r.info.programs.length)} after`);
+  }
   if (V.NOHOSPITAL) return;
   // hurt already, then flat out into the pole: does the screen go black, and where does the player end up?
   await E(() => { setup('pole', 100); free(); G.player.hp = 30; window.LOG = { fade: 0, dying: 0, at: [G.player.x, G.player.z] }; });

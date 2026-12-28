@@ -82,10 +82,10 @@ export default async ({ E, wait }) => {
   }
   if (!part.includes('show')) return;
   // three takeovers of 90 s each at night, at junctions downtown
-  await E(() => { G.sky.time = 23; });
+  await E(() => { G.sky.time = 23; G.U.night.value = 1; });
   const show = { showHits: 0, showTraffic: 0, intruded: 0, spinning: 0, beside: 0, open: 0 };
   for (let i = 0; i < 3; i++) {
-    const ok = await E(i => { place(0); go(600); window.SHOW = 1; G.nights.tT = G.nights.rT = G.nights.qT = 1e9; G.cy = i * 2.1; const ok = G.nights.open(40, 0) || G.nights.open(0, 0); if (G.nights.show) G.nights.show.end = 1e9; return ok; }, i);
+    const ok = await E(i => { place(0); go(600); window.SHOW = 1; G.nights.tT = G.nights.rT = G.nights.qT = 1e9; G.cy = i * 2.1; G.U.night.value = 1; const ok = i === 2 ? G.nights.open(40, 1) : G.nights.open(40, 0) || G.nights.open(0, 0); if (G.nights.show) G.nights.show.end = 1e9; return ok; }, i);
     if (!ok) continue; show.open++;
     for (let t = 0; t < 90; t += 15) await E(() => go(450));
     const r = await E(() => ({ ...S, roots: null })); for (const f of ['showHits', 'showTraffic', 'intruded', 'spinning', 'beside']) show[f] += r[f];

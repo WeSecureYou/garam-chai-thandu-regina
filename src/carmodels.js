@@ -48,10 +48,27 @@ const lined = m => { m.onBeforeCompile = s => { s.fragmentShader = lining(s.frag
 const paint = (hex, police) => { const k = hex + '|' + !!police; let m = paints.get(k); if (m) return m; const froz = hex === 0x1e382a; m = new Paint({ color: hex, metalness: froz ? .5 : .58, roughness: froz ? .4 : .21, envMapIntensity: 1.55, side: THREE.DoubleSide, shadowSide: THREE.BackSide }); if (RICH) { m.clearcoat = froz ? .7 : 1; m.clearcoatRoughness = froz ? .2 : .03; } lined(m); if (police) livery(m); paintLook(m); if (paints.size > 40) paints.delete(paints.keys().next().value); paints.set(k, m); return m; };
 export const glass = new Paint({ color: '#0b0f12', metalness: 0, roughness: .075, transparent: true, opacity: .51, envMapIntensity: 1.5, side: THREE.DoubleSide, forceSinglePass: true });
 if (RICH) glass.opacity = .41;
-glass.onBeforeCompile = s => { s.vertexShader = 'varying float vBack;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBack = position.z;'); s.fragmentShader = 'varying float vBack;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a = mix(' + (RICH ? '.68' : '.76') + ', diffuseColor.a, smoothstep(-.75, -.45, vBack));'); }; // darker behind the front seats, as on real cars
+// Broken glass is drawn here too (uBroke: 1 windscreen, 2 rear, 4 left, 8 right), so nothing new is compiled when it first shows.
+// A windscreen is laminated: it stars and stays. The other windows are tempered: they fall out.
+const BROKE = `
+float gone = 0.; vec2 fine = fwidth(vGp.xy);
+if (uBroke > .5 && abs(vGn.y) < .93) {
+  bool side = abs(vGn.x) > .62; float bit = side ? (vGp.x > 0. ? 4. : 8.) : (vGp.z > 0. ? 1. : 2.);
+  if (mod(floor(uBroke / bit + .01), 2.) > .5) {
+    if (bit > 1.5) gone = 1.;
+    else {
+      vec2 q = vec2(vGp.x + .28, (vGp.y - 1.2) * 1.7); float r = length(q), w = (fine.x + fine.y) * .7, thin = clamp(.005 / (w + .001), .3, 1.);
+      float a = atan(q.y, q.x) * 2.5465 + .3 * sin(r * 11.) + .1 * sin(r * 37.), id = mod(floor(a), 16.), h = ch(id), f = fract(a);
+      float ray = (1. - smoothstep(w * .3, w + .0022, abs(f - .2 - .6 * h) * r * .3927)) * step(r, .3 + 1.1 * ch(id + 7.)) * thin;
+      float g = r * (1. - .05 * sin(f * 3.1416)) / .07 + h * .7, ring = (1. - smoothstep(w * .3, w + .002, abs(fract(g) - .5) * .07)) * step(r, .36) * step(.4, ch(id + floor(g) * 13.)) * thin;
+      float star = max(max(ray, ring * .8), (1. - smoothstep(.015, .06, r)) * .85);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .55, .57), max(star, .1 * (1. - smoothstep(.05, .5, r)))); diffuseColor.a = mix(diffuseColor.a, .92, star);
+    }
+  }
+}`;
+glass.onBeforeCompile = s => { s.uniforms.uBroke = { value: 0 }; s.vertexShader = 'varying vec3 vGp, vGn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGp = position; vGn = normal;'); s.fragmentShader = 'uniform float uBroke;\nvarying vec3 vGp, vGn;\nfloat ch(float n) { return fract(sin(n * 127.1 + 3.7) * 43758.5453); }\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a = mix(' + (RICH ? '.68' : '.76') + ', diffuseColor.a, smoothstep(-.75, -.45, vGp.z));' + BROKE).replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a *= 1. - gone;'); }; // darker behind the front seats, as on real cars
 glassLook(glass);
-// a broken window: the same shader, so nothing new is compiled when it first shows
-const crazed = glass.clone(); crazed.onBeforeCompile = glass.onBeforeCompile; crazed.customProgramCacheKey = glass.customProgramCacheKey; crazed.color.set('#9fadb3'); crazed.opacity = .84; crazed.roughness = .55;
+const crazes = new Map(), crazed = k => { let m = crazes.get(k); if (m) return m; m = glass.clone(); m.onBeforeCompile = (s, r) => { glass.onBeforeCompile(s, r); s.uniforms.uBroke = { value: k }; }; m.customProgramCacheKey = glass.customProgramCacheKey; crazes.set(k, m); return m; };
 const trim = grimeLook(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .08, roughness: .6, side: THREE.DoubleSide }));
 const chrome = grimeLook(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .94, roughness: .18, envMapIntensity: 1.3 }));
 
@@ -374,7 +391,7 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
     if (!lamps) return; const u = lamps.det?.uniforms; if (u) { u.uProj.value = state.head && !bf ? 1 : 0; u.uDrl.value = bf ? 0 : state.head ? 1 : .3; u.uIndL.value = indL ? 1 : 0; u.uIndR.value = indR ? 1 : 0; u.uRev.value = Math.max(rev, revSm > .5 ? 1 : 0); u.uBar.value = br ? 0 : state.brake ? 1 : state.head ? .45 : .12; }
     const g = lamps.glare?.uniforms; if (g) { g.uHead.value = state.head && !bf ? .5 : 0; g.uTail.value = br ? 0 : state.brake ? .6 : state.head ? .3 : 0; g.uIndL.value = indL ? .55 : 0; g.uIndR.value = indR ? .55 : 0; }
     if (lamps.a) { const f = t * 8 % 8, on = a => state.beacon ? a && Math.floor(f) % 2 === 0 ? 5 : .5 : .05; lamps.a.emissiveIntensity = on(f < 4); lamps.b.emissiveIntensity = on(f >= 4); } };
-  S.damage = d => { if (d && made.length && shown === made && !S.stale) return; S.stale = 0; dmg = d; shown = made; for (const q of made) { if (q.m.userData.k === 'glass') q.m.material = d > .02 && S.crazed ? crazed : S.glassMat || glass; if (q.m.geometry !== q.base) q.m.geometry.dispose(); q.m.geometry = q.base; if (d > .02) { q.m.geometry = deform(q.base, d); } } for (const q of lampM) { if (q.m.geometry !== q.base) q.m.geometry.dispose(); q.m.geometry = d > .02 ? deform(q.base, d) : q.base; } S.onDamage?.(d); };
+  S.damage = d => { if (d && made.length && shown === made && !S.stale) return; S.stale = 0; dmg = d; shown = made; for (const q of made) { if (q.m.userData.k === 'glass') q.m.material = d > .02 && S.crazed ? crazed(S.crazed) : S.glassMat || glass; if (q.m.geometry !== q.base) q.m.geometry.dispose(); q.m.geometry = q.base; if (d > .02) { q.m.geometry = deform(q.base, d); } } for (const q of lampM) { if (q.m.geometry !== q.base) q.m.geometry.dispose(); q.m.geometry = d > .02 ? deform(q.base, d) : q.base; } S.onDamage?.(d); };
   S.dispose = () => { gone = true; clear(); for (const m of Object.values(mats)) m.dispose(); if (lamps) for (const m of Object.values(lamps)) m.dispose(); root.removeFromParent(); };
   return S;
 }
