@@ -17,7 +17,7 @@ const sheet = few => canvasTex(few ? 1024 : 2048, few ? 512 : 1024, (g, W) => {
 
 export function* casinoRoom(I, o, K) {
   const w = 21, d = 18, h = 4.8, r = K.r, few = K.few, brass = I.mat('#d3a13c', .2, .95), black = I.mat('#14141a', .3, .4), chrome = I.mat('#cfd3d6', .15, .95), DK = 'wood:#4a2415', felt = 'fabric:#176645', MAR = 'marble:#e6dccb:#a08a70';
-  I.sound = 'casino'; I.look = { level: 2.3, bounce: .5, tint: '#ffc890', air: '#ffcf9a', ground: '#5a2430', mirror: 2, sun: .2 };
+  I.sound = 'casino'; I.look = { level: 3.2, bounce: .5, tint: '#ffc890', air: '#ffcf9a', ground: '#5a2430', mirror: 2, sun: .4 };
   K.shell({ w, d, h, floor: 'carpet:#5e1424:#d59a35:#1d2a55', walls: { all: 'paint:#5b2a2c', n: 'paint:#4a1f26' }, ceil: 'paint:#8b745c', base: '#2a120c', open: true }); K.storefront({ frame: '#7a5a24', sill: 1, top: 2.6, door: 2, panes: [], mat: '#2a1a1c' });
   // panelling, the coffered station ceiling, and marble columns down both sides of the main aisle
   for (const s of [-1, 1]) { K.box(.06, 1.2, d - .2, DK, s * (w / 2 - .04), .1, 0, 0, 0); I.box(.09, .05, d - .2, brass, s * (w / 2 - .06), 1.3, 0, 0, .01); } for (let x = -9; x <= 9; x += 4.5) K.box(.34, .3, d - .1, 'paint:#a58c6c', x, h - .3, 0, 0, .02); for (let z = -7.5; z <= 7.5; z += 3.75) K.box(w - .1, .22, .3, 'paint:#a58c6c', 0, h - .22, z, 0, .02); yield;
