@@ -185,7 +185,7 @@ async function build(name, mid) {
     if (!o.isMesh) return; let w = null; for (let q = o; q; q = q.parent) if (/^(body|wheel_)/.test(q.name)) w = q; /* the outermost name: two wheels may share one shape, and the shape carries the first one's name */ const nm = w?.name.match(/^wheel_([a-z]+)/)?.[1], k = o.material.name; let hub = null;
     if (nm && !(hub = hubs.get(nm))) hubs.set(nm, hub = { nm, parts: [] });
     const g = bake(o), tex = k.startsWith('tex'); g.userData.k = k; if (tex) for (const q of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) o.material[q] && t.tex.add(o.material[q]);
-    if (tex && LEAN) { o.material.normalMap = null; } if (known && !nm) { const on = known[t.body.length], m = lidOf(on, g.attributes.position.count); g.userData.lid = m || 0; if (m) t.sheet |= (on[0] ? 1 : 0) | (on[1] ? 2 : 0); }
+    if (tex && LEAN) { o.material.normalMap = null; } if (known && !nm) { const on = known[t.body.length], m = lidOf(known, t.body.length, g.attributes.position.array, k); g.userData.lid = m || 0; if (on) t.sheet |= (on[0] ? 1 : 0) | (on[1] ? 2 : 0); }
     (nm ? hub.parts : t.body).push({ g, k: tex ? 'tex' : k, m: tex ? o.material : null });
   });
   for (const h of hubs.values()) {

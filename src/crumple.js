@@ -8,7 +8,7 @@ export const crush = (v, end, thin) => v < 4.2 ? 0 : Math.min(end ? thin ? .55 :
 // a second blow on the same spot: the energies add up, but metal that has already been folded is hard, and small knocks hardly add
 export const add = (a, b) => Math.max(a, b) + Math.min(a, b) * (Math.min(a, b) < .04 ? .12 : .6);
 // spec: the car's size; cowl: [height, z] of the foot of the windscreen; D: the dents. Gives push(X, Y, Z, out, lid) and near(box)
-// lid: 1 on the bonnet, 2 on the front bumper, 0 beside them (each moves as a panel of its own and a gap opens around it), left out if not known
+// lid: 1 on the bonnet, 2 on the front bumper, 3 and 4 on a grille, which goes back in one piece, 0 beside them (each moves as a panel of its own and a gap opens around it), left out if not known
 export function metal(spec, cowl, D) {
   const L = spec.length / 2, W = spec.width / 2, H = spec.height, cy = cowl?.[0] ?? H * .66, C = clamp(L - (cowl?.[1] ?? spec.length * .22), .45, 1.7);
   const Q = D.map(q => {
@@ -22,10 +22,10 @@ export function metal(spec, cowl, D) {
       const e = (q.end ? L : W) - q.sd * (q.end ? Z : X); if (e >= q.zone) continue; const t = 1 - clamp((e - .1) / (q.zone - .1), 0, 1);
       if (q.end) {
         // the whole nose goes back; a narrow thing (a pole, another car's corner) pulls its own part of it in further
-        const d = Math.abs(X - q.x), lat = q.thin ? .34 + .66 * (1 - smooth(q.w * .7, q.w + .75, d)) : q.w > W * .9 ? 1 : .3 + .7 * (1 - smooth(q.w, q.w + .8, d)), m = q.k * t * lat; mz -= q.sd * m;
+        const d = Math.abs((lid > 2 ? 0 : X) - q.x), lat = q.thin ? .34 + .66 * (1 - smooth(q.w * .7, q.w + .75, d)) : q.w > W * .9 ? 1 : .3 + .7 * (1 - smooth(q.w, q.w + .8, d)), m = q.k * t * lat; mz -= q.sd * m;
         // one fold, straight across the lid, half way along; its front edge stands a little open
         if (lid !== undefined && q.front) { if (lid === 1) { const u = Math.max(0, e / q.zone), f = .5; my += (.55 + .45 * lat) * (q.up * (1 - u) + q.h * (u < f ? u / f : (1 - u) / (1 - f))); }
-          else if (lid === 2 && q.sag) { const s = X * q.at / W; my -= q.sag * (.45 + .55 * s); mx += q.at * q.sag * .5 * smooth(.3, 1, s); } } // torn off its clips on the side that was hit
+          else if ((lid === 2 || lid === 4) && q.sag) { const s = X * q.at / W; my -= q.sag * (.45 + .55 * s); mx += q.at * q.sag * .5 * smooth(.3, 1, s); } } // torn off its clips on the side that was hit
         else if (q.h > .002) { const u = e / q.zone, on = smooth(-.075, .015, Y - (q.front ? cy * (.79 + .19 * clamp(u, 0, 1)) : cy * .9)) * (1 - smooth(W * .6, W * .9, Math.abs(X))), f = .5; if (on > 0 && u < 1) my += q.h * on * (.55 + .45 * lat) * (u < f ? .3 + .7 * Math.max(0, u) / f : (1 - u) / (1 - f)); }
       } else { // a door is pushed in between the sill and the window line, deepest at bumper height
         const d = Math.abs(Z - q.z), lat = 1 - smooth(q.w, q.w + .6, d), up = smooth(.12, .42, Y) * (1 - smooth(cy * .62, cy * .98, Y)); mx -= q.sd * q.k * t * lat * up;
@@ -52,9 +52,11 @@ export function bendOne(M, i, p, n, ox, oy, oz, lid) {
   const u = n.getX(i), v = n.getY(i), w = n.getZ(i), A = (J[4] * J[8] - J[5] * J[7]) * u + (J[5] * J[6] - J[3] * J[8]) * v + (J[3] * J[7] - J[4] * J[6]) * w, B = (J[2] * J[7] - J[1] * J[8]) * u + (J[0] * J[8] - J[2] * J[6]) * v + (J[1] * J[6] - J[0] * J[7]) * w, G = (J[1] * J[5] - J[2] * J[4]) * u + (J[2] * J[3] - J[0] * J[5]) * v + (J[0] * J[4] - J[1] * J[3]) * w, l = Math.hypot(A, B, G);
   if (l > 1e-6) n.setXYZ(i, A / l, B / l, G / l);
 }
-// the panels of a model as tools/lids.mjs found them, each as runs of corners, not on it and on it in turn: 1 bonnet, 2 front bumper
-export function lidOf(runs, count) {
-  if (!runs) return null; const m = new Uint8Array(count);
-  for (let w = 0; w < 2; w++) if (runs[w]) { let i = 0; for (let k = 0; k < runs[w].length; k++) { if (k & 1) m.fill(w + 1, i, i + runs[w][k]); i += runs[w][k]; } if (i !== count) return null; }
+// The panels of a model as tools/lids.mjs found them, each as runs of corners, not on it and on it in turn: 1 bonnet, 2 front bumper;
+// and by where they are: 3 grille, 4 grille on the bumper. P: the corners, kind: what they are made of. null: nothing of it is a panel
+export function lidOf(known, part, P, kind) {
+  const runs = known[part], n = P.length / 3; let m = null;
+  for (let w = 0; w < 2; w++) if (runs?.[w]) { m ||= new Uint8Array(n); let i = 0; for (let k = 0; k < runs[w].length; k++) { if (k & 1) m.fill(w + 1, i, i + runs[w][k]); i += runs[w][k]; } if (i !== n) return null; }
+  const g = known.g; if (g && !/paint|glass|head/.test(kind)) for (let i = 0; i < n; i++) if (P[i * 3 + 2] > g[1] && Math.abs(P[i * 3]) < g[0] && m?.[i] !== 1) for (let k = 2; k < g.length; k += 2) if (P[i * 3 + 1] > g[k] && P[i * 3 + 1] < g[k + 1]) { m ||= new Uint8Array(n); m[i] = m[i] === 2 ? 4 : 3; break; }
   return m;
 }

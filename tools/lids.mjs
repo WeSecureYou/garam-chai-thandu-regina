@@ -1,7 +1,7 @@
 // Which corners of each car model belong to the bonnet and which to the front bumper, so that in a crash the one can lift and fold and
 // the other can sag and hang askew, each as one stiff panel, and real gaps open along the shut lines. The panel is found by walking over the metal from the middle of the bonnet until the surface turns down into the
 // gap around it. Only a panel of believable size and symmetry is kept; a model without one bends as a whole, as before.
-// usage: node tools/lids.mjs [write] [names]    writes src/lids.json: model -> { part number: [bonnet, bumper] }, each [skip, take, skip, take, ...] corners
+// usage: node tools/lids.mjs [write] [names]    writes src/lids.json: model -> { part number: [bonnet, bumper], g: grille [half width, from z, y from, y to, ...] }, each [skip, take, skip, take, ...] corners
 import fs from 'node:fs'; import { car } from '../studio/motion/carload.mjs';
 const src = fs.readFileSync(new URL('../src/carmodels.js', import.meta.url), 'utf8'), COWL = n => src.match(new RegExp('\\b' + n + ': \\{ eye: \\[[^\\]]*\\], cowl: \\[([^\\]]*)\\]'))?.[1].split(',').map(Number);
 export function panel(P, I, zN, cw, hw, low) {
@@ -20,7 +20,7 @@ export function panel(P, I, zN, cw, hw, low) {
     for (const bend of [.3, .6, .8, .9, .95]) { const seen = walk(t => C[t * 3 + 2] > zN - .3 && C[t * 3 + 1] < cw[0] * .55 && C[t * 3 + 1] > .2 && N[t * 3 + 2] > .3, bend); let A = 0, z0 = 9, y1 = -9, x0 = 9, x1 = -9; for (let t = 0; t < T; t++) if (seen[t]) { A += ar[t]; z0 = Math.min(z0, C[t * 3 + 2]); y1 = Math.max(y1, C[t * 3 + 1]); x0 = Math.min(x0, C[t * 3]); x1 = Math.max(x1, C[t * 3]); } if (A > .7 && z0 > zN - .95 && y1 < cw[0] * .86 && x1 > hw * .8 && Math.abs(x0 + x1) < .06) return { bend, A, z0, y1, seen }; }
     return null;
   }
-  for (const bend of [.88, .92, .95, .97, .98, .985, .99]) {
+  for (const bend of [.4, .55, .7, .8, .88, .92, .95, .97, .98, .985, .99]) {
     const seen = walk(t => Math.abs(C[t * 3]) < .35 && Math.abs(N[t * 3 + 1]) > .8 && C[t * 3 + 2] > cw[1] + .2 && C[t * 3 + 2] < zN - .45 && C[t * 3 + 1] > cw[0] * .72, bend, true);
     let A = 0, x0 = 9, x1 = -9, y0 = 9, z0 = 9, z1 = -9; for (let t = 0; t < T; t++) if (seen[t]) { A += ar[t]; for (let k = 0; k < 3; k++) { const i = I[t * 3 + k] * 3; x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y0 = Math.min(y0, P[i + 1]); z0 = Math.min(z0, P[i + 2]); z1 = Math.max(z1, P[i + 2]); } }
     const ok = A > .55 && x1 - x0 > hw * .95 && x1 < hw * .97 && Math.abs(x0 + x1) < .05 && y0 > cw[0] * .52 && z0 > cw[1] - .35 && z1 - z0 > .5;
@@ -46,6 +46,10 @@ if (process.argv[1]?.endsWith('lids.mjs')) {
       const all = new Map(); for (let i = 0; i < par.length; i++) { const r = find(i), e = all.get(r) || all.set(r, [0, 0, 0]).get(r), y = lid.top.get(Math.round(P[i * 3] * 50) * 1000 + Math.round(P[i * 3 + 2] * 50)); e[0]++; if (y !== undefined && P[i * 3 + 1] > y - .045 && P[i * 3 + 1] < y + .03) e[1]++; if (bum && P[i * 3 + 2] > bum.z0 - .02 && P[i * 3 + 1] < bum.y1 + .02) e[2]++; }
       let n = 0; for (let i = 0; i < par.length; i++) { const e = all.get(find(i)); const to = e[1] > e[0] * .9 ? 1 : e[2] === e[0] ? 2 : 0; if (to && !q.m?.[i]) { (q.m ||= new Uint8Array(par.length))[i] = to; n++; } } if (n) console.log(' '.repeat(12), 'with it:', n, 'of', par.length, q.k);
     }
+    // A grille is often one large flat sheet with fine bars before it. Bent corner by corner the bars would sink through the sheet, so
+    // everything in the middle of the nose that lies where such a sheet is goes back in one piece.
+    const S = []; for (const q of B) if (!/paint|glass|head/.test(q.k)) { const P = q.g.attributes.position.array, I = q.g.index.array; for (let t = 0; t < I.length; t += 3) { const c = [0, 1, 2].map(k => I[t + k] * 3), x = c.map(i => P[i]), y = c.map(i => P[i + 1]), z = Math.min(...c.map(i => P[i + 2])); if (z > zN - .45 && Math.max(...x) - Math.min(...x) > .16 && Math.max(...x.map(Math.abs)) < hw * .72) S.push([Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)]); } }
+    if (S.length) { const f = v => +v.toFixed(3), Y = S.map(s => [s[2] - .03, s[3] + .03]).sort((a, b) => a[0] - b[0]), M = []; for (const y of Y) { const l = M.at(-1); if (l && y[0] <= l[1]) l[1] = Math.max(l[1], y[1]); else M.push(y); } (out[n] ||= {}).g = [f(Math.max(...S.map(s => s[1])) + .03), f(zN - .45), ...M.flat().map(f)]; console.log(' '.repeat(12), 'grille', out[n].g.join(' ')); }
     for (const [j, q] of B.entries()) if (q.m) (out[n] ||= {})[j] = [1, 2].map(w => { const R = []; let on = false, c = 0; for (const v of q.m) { if ((v === w) === on) c++; else { R.push(c); on = !on; c = 1; } } R.push(c); return R.length > 1 ? R : 0; });
     if (!done) console.log(n.padEnd(12), 'none');
   }
