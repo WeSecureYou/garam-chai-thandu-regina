@@ -47,8 +47,57 @@ export class Hud {
   put(k, v, el = this[k]) { if (this.cache[k] !== v) { this.cache[k] = v; el.innerHTML = v; } }
   cool(v) { if (this._c !== v) { this._c = v; this.starEl.classList.toggle('cool', v); } }
   money(d) { const L = this.G.life, s = L?.s; this.put('cash', `<b>${this.G.save.cash < 0 ? '−' : ''}$${Math.abs(Math.floor(this.G.save.cash)).toLocaleString('en-CA')}</b>${s?.bank ? `<span>${esc(L.bank.short)} $${Math.floor(s.chq).toLocaleString('en-CA')}</span>` : ''}`); if (d) this.gain(d); }
-  gain(d, label = '') { this.money(); d = Math.round(d * 100) / 100; this.gainEl.innerHTML = `${d > 0 ? '+' : '−'}$${Math.abs(d).toLocaleString('en-CA')}${label ? ` <small>${esc(label)}</small>` : ''}`; this.gainEl.className = d > 0 ? 'on up' : 'on'; clearTimeout(this.mt); this.mt = setTimeout(() => this.gainEl.className = '', 2400); }
-  note(o, k = 'ok') { const n = $(`<div class="nt ${k}"><i>${{ ok: '<path d="M6 12l4 4 8-9"/>', warn: '<path d="M12 6v8M12 17.500v.5"/>', bad: '<path d="M7 7l10 10M17 7L7 17"/>', msg: '<path d="M4 6h16v10H10l-4 4v-4H4z"/>' }[k].replace(/^/, '<svg viewBox="0 0 24 24">') + '</svg>'}</i><p>${this.t(o)}</p></div>`); this.notes.replaceChildren(n); n.onpointerdown = e => { const y = e.clientY; n.setPointerCapture(e.pointerId); n.onpointermove = v => { n.style.transform = `translateY(${Math.min(8, v.clientY - y)}px)`; }; n.onpointerup = n.onpointercancel = () => { n.onpointermove = null; n.classList.add('out'); setTimeout(() => n.remove(), 250); }; }; const ms = coarse ? (document.body.classList.contains('nav') ? 2600 : 3400) : 3000 + Math.min(4200, (o.en || '').length * 45); setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 300); }, ms); }
+  gain(d, label = '') {
+    this.money();
+    d = Math.round(d * 100) / 100;
+    const amount = `${d > 0 ? '+' : '−'}$${Math.abs(d).toLocaleString('en-CA')}${label ? ' ' + label : ''}`;
+    this.note({ gu: amount, en: amount }, d > 0 ? 'ok' : 'msg');
+  }
+  note(o, k = 'ok') {
+    const queue = this.pendingNotes ||= [];
+    // Connection and latch state can change again before a queued notice appears.
+    const transient = o.en === 'Reconnecting…' || /^Doors (locked|unlocked)$/.test(o.en);
+    if (transient || this.currentNote?.transient) {
+      clearTimeout(this.noteTimer);
+      this.currentNote = null;
+      this.notes.replaceChildren();
+      for (let i = queue.length - 1; i >= 0; --i) if (queue[i].transient) queue.splice(i, 1);
+    }
+    // Discard superseded feedback, but retain distinct events during a call or invitation.
+    if (queue.length >= 1 && queue.at(-1).o.en === o.en) return;
+    if (!queue.length && this.currentNote?.o.en === o.en) return;
+    if (queue.length >= 4) queue.shift();
+    const message = { o, k, transient, until: performance.now() + (transient ? 3000 : 15000) };
+    if (transient) queue.unshift(message);
+    else queue.push(message);
+    if (!this.currentNote) this.nextNote();
+  }
+  nextNote() {
+    clearTimeout(this.noteTimer);
+    const queue = this.pendingNotes;
+    while (queue.length && queue[0].until < performance.now()) queue.shift();
+    if (!queue.length) return;
+    if (this.G.phone?.el?.isConnected || this.G.inv?.cur || this.G.phone?.bell || !this.toast.hidden) {
+      this.noteTimer = setTimeout(() => this.nextNote(), 300);
+      return;
+    }
+    const { o, k } = this.currentNote = queue.shift();
+    const n = $(`<div class="nt ${k}"><i>${{ ok: '<path d="M6 12l4 4 8-9"/>', warn: '<path d="M12 6v8M12 17.500v.5"/>', bad: '<path d="M7 7l10 10M17 7L7 17"/>', msg: '<path d="M4 6h16v10H10l-4 4v-4H4z"/>' }[k].replace(/^/, '<svg viewBox="0 0 24 24">') + '</svg>'}</i><p>${this.t(o)}</p></div>`);
+    this.notes.replaceChildren(n);
+    const finish = () => {
+      if (!n.isConnected || n.classList.contains('out')) return;
+      clearTimeout(this.noteTimer);
+      n.classList.add('out');
+      this.noteTimer = setTimeout(() => { n.remove(); this.currentNote = null; this.nextNote(); }, 250);
+    };
+    n.onpointerdown = e => {
+      const y = e.clientY;
+      n.setPointerCapture(e.pointerId);
+      n.onpointermove = v => { n.style.transform = `translateY(${Math.min(8, v.clientY - y)}px)`; };
+      n.onpointerup = n.onpointercancel = finish;
+    };
+    this.noteTimer = setTimeout(finish, Math.min(4600, 1900 + (o.en || '').length * 32));
+  }
   nowPlaying(tr) { if (!tr?.t || this.notes.querySelector('.nt:not(.now)')) return; const n = $(`<div class="nt now msg"><i>${tr.pic ? `<img src="${esc(tr.pic).replace(/"/g, '&quot;')}" alt="" style="width:30px;height:30px;border-radius:50%;object-fit:cover;display:block" onerror="this.remove()">` : '<svg viewBox="0 0 24 24"><path d="M9 17.5A2.8 2.8 0 1 1 6.2 14.7c.5 0 1 .1 1.4.3V4.8L20 2.5v12.7a2.8 2.8 0 1 1-2.8-2.8c.5 0 1 .1 1.4.3V5.6L9.6 7.3v10.2z" fill="currentColor"/></svg>'}</i><p>${esc(tr.t)}<small>${esc(tr.by || 'YouTube')} · YouTube</small></p></div>`); this.notes.replaceChildren(n); setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 300); }, 3000); }
   toggleDoors() {
     const G = this.G, car = G.player.car;

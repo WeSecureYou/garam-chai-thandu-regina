@@ -110,3 +110,25 @@ body.touch #ui #prompt{border-radius:var(--r1);min-height:44px;padding:10px 16px
 
 /* A drive can end directly inside a building, before navigation gets another outdoor tick. */
 body.in #ui #nav{display:none}
+
+/* Calls take the answer keys first. Invitations keep their actual deadline. */
+body:has(#ring) :is(.inv,#nav,#prompt),
+body:has(#phone,#ring,.inv,#oncall) :is(#notes,#chat:not(.op)),
+body:has(.inv,#ring) #oncall:not(.vid){visibility:hidden}
+body:has(#oncall) #nav{visibility:hidden}
+body:has(#phone) :is(.inv,#ring,#oncall:not(.vid)){
+  left:max(14px,var(--sl));transform:none;max-width:min(390px,42vw)
+}
+@media(orientation:landscape){
+  body.touch:has(#phone):not(.pad-left.t-car) :is(.inv,#ring,#oncall:not(.vid)){
+    left:auto;right:max(14px,var(--sr))
+  }
+  body.touch:not(.t-car):has(.inv,#ring,#oncall:not(.vid)) .over:has(#phone){right:46vw}
+}
+@media(orientation:portrait){
+  body:has(#phone) :is(.inv,#ring,#oncall:not(.vid)){
+    left:14px;width:calc(100% - 28px);max-width:none;max-height:150px;overflow:auto
+  }
+  body:not(.t-car):has(.inv,#ring,#oncall:not(.vid)) .over:has(#phone){top:calc(var(--st) + 170px)}
+  body.touch.t-car:has(#phone) :is(.inv,#ring,#oncall:not(.vid)){top:calc(var(--drive-phone-h) + 8px)}
+}

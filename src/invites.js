@@ -29,7 +29,7 @@ export class Invites {
   }
   answer(v, late, silent) { const c = this.cur; if (!c) return; clearInterval(c.tm); this.cur = null; c.d.classList.add('out'); setTimeout(() => c.d.remove(), 260); if (v && !late && !silent) this.G.sfx('bell'); if (!silent) c.o.on?.(v); setTimeout(() => !this.cur && this.next(), 500); }
   // Y or N while a card is up
-  key(k) { if (!this.cur || k !== 'KeyY' && k !== 'KeyN') return false; this.answer(k === 'KeyY' ? 1 : 0); return true; }
+  key(k) { if (this.G.phone.bell || !this.cur || k !== 'KeyY' && k !== 'KeyN') return false; this.answer(k === 'KeyY' ? 1 : 0); return true; }
   drop(key, silent) { this.q = this.q.filter(q => q.key !== key); if (this.cur?.o.key === key) this.answer(0, 1, silent); }
   dropFrom(id) { const suf = ':' + id; this.q = this.q.filter(q => !(q.key && q.key.endsWith(suf))); if (this.cur?.o.key?.endsWith(suf)) this.answer(0, 1, true); }
   dropRoom() { const re = /^(meet|chase|race|job):|^(heist|ev)$/; this.q = this.q.filter(q => !(q.key && re.test(q.key))); if (this.cur?.o.key && re.test(this.cur.o.key)) this.answer(0, 1, true); }
