@@ -566,7 +566,7 @@ export class Water {
     // where to let the eye see through the surface to what is just under it
     const see = lake.U.uSee.value;
     see[0].set(P.x, P.z, this.inWater ? 1.5 : 0, .1);
-    let n = 1; for (const c of this.cars.keys()) { if (n > 2) break; see[n++].set(c.x, c.z, c.spec.length * .75, c.spec.length * .36); }
+    let n = 1; for (const c of this.cars.keys()) { if (n > 2) break; see[n++].set(c.x, c.z, c.spec.length * .75, c.spec.length * .2); }
     if (n < 3 && G.multi?.others) for (const o of G.multi.others.values()) { if (n > 2) break; if (o.d?.wm && !o.v && o.dist < 40) see[n++].set(o.x, o.z, 1.5, .1); } // friends too
     while (n < 3) see[n++].set(0, 0, 0, 0);
 
