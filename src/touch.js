@@ -27,7 +27,7 @@ export class Touch {
     const s = q('#steer'), kn = s.querySelector('i'); let id = null; const sv = e => { const r = s.getBoundingClientRect(), sens = (G.set.pad?.steer ?? 100) / 100, v = clamp((e.clientX - r.left - r.width / 2) / (r.width * .40) * sens, -1, 1); this.want = -Math.sign(v) * Math.pow(Math.abs(v), 1.35); kn.style.transform = `translateX(${v * (s.offsetWidth || r.width) * .30}px)`; s.classList.toggle('l', v < -.12); s.classList.toggle('r', v > .12); };
     s.onpointerdown = e => { id = e.pointerId; s.setPointerCapture(id); sv(e); }; s.onpointermove = e => e.pointerId === id && sv(e); s.onpointerup = s.onpointercancel = () => { id = null; this.want = 0; kn.style.transform = ''; s.classList.remove('l', 'r'); }; this.reset = () => { id = sid = null; this.want = this.x = this.gas = this.brake = 0; this.dash = false; G.stick = null; nub.style.transform = kn.style.transform = ''; s.classList.remove('l', 'r'); for (const e of T.querySelectorAll('.on')) e.classList.remove('on'); };
     document.getElementById('mini').addEventListener('pointerdown', e => { e.preventDefault(); press('KeyM'); });
-    document.getElementById('prompt').addEventListener('pointerdown', e => { const k = document.querySelector('#prompt kbd'), c = k?.dataset.k || (k?.textContent && 'Key' + k.textContent); if (/^Key[EFH]$/.test(c)) { e.preventDefault(); press(c); G.keys[c] = 0; } });
+    document.getElementById('prompt').addEventListener('pointerdown', e => { const k = document.querySelector('#prompt kbd'), c = k?.dataset.k || (k?.textContent && 'Key' + k.textContent); if (/^Key[EFHP]$/.test(c)) { e.preventDefault(); press(c); G.keys[c] = 0; } });
   }
   set(k, v, e, c = 'off') { if (this.c[k] !== v) { this.c[k] = v; e.classList.toggle(c, !v); } }
   // [turn, go] while driving: the wheel moves smoothly, and with the thumb off it the car settles along its lane
@@ -64,7 +64,8 @@ export class Touch {
       }
       this.set('act', !swim && !!G.act, this.act);
       this.set('hit', !swim && !!G.fight?.near, this.hit);
-      this.set('car', !swim && !G.inside && !!(G.player.ride || G.lift || G.nearCar() || G.parkedCar()), this.car);
+      const nearby = !swim && !G.inside && !G.lift && G.nearCar();
+      this.set('car', !swim && !G.inside && !!(G.lift || (nearby ? !nearby.dead : G.parkedCar())), this.car);
     }
   }
 }

@@ -41,5 +41,19 @@ export function encounterHint(G) {
     const fast = keyName('ShiftLeft'), dive = keyName('KeyQ');
     return en ? `${fast} to swim faster · Hold ${dive} to dive` : `ઝડપથી તરવા ${fast} · ડૂબકી માટે ${dive} દબાવી રાખો`;
   }
+  if (c && P.daze > 0) {
+    const en = G.set.lang === 'en';
+    return c.dead ? (en ? 'Dazed · You’ll climb out when stopped' : 'ચક્કર આવે છે · ગાડી અટકતાં બહાર નીકળશો')
+      : (en ? 'Dazed · Steering will return shortly' : 'ચક્કર આવે છે · થોડી વારમાં ગાડી ચલાવી શકશો');
+  }
+  if (c?.dead && !G.race.on) {
+    const en = G.set.lang === 'en';
+    if (P.out > 0) return en ? 'Wrecked · Waiting for the car to stop' : 'ગાડી ઠપ · ગાડી અટકે ત્યાં સુધી રાહ જુઓ';
+    if (Math.abs(c.speed) < 6) {
+      const exit = G.pad ? (en ? 'Get out' : 'ઉતરો') : keyName('KeyF');
+      return en ? `Wrecked · ${exit} to leave` : `ગાડી ઠપ · બહાર નીકળવા ${exit} દબાવો`;
+    }
+    return '';
+  }
   return null;
 }
