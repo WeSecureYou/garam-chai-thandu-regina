@@ -112,7 +112,20 @@ export class Hud {
   big(a, b, bad, t = 3.6) { a = this.me(a); this.toast.hidden = true; void this.toast.offsetWidth; this.toast.className = 'sh' + (bad ? ' bad' : ''); this.toast.innerHTML = `<div class="a">${esc(this.lang() === 'en' ? a.en : a.gu)}</div><div class="b">${b || ''}</div>`; this.toast.hidden = false; clearTimeout(this.bt); this.bt = setTimeout(() => this.toast.hidden = true, t * 1000); }
   close() { this.tip = null; this.showDoors(this.G.player.car); this.sheet?.remove(); this.sheet = null; this.bk = null; const f = this.onClose; this.onClose = null; f?.(); }
   // a centred panel over the game; lock hides the close button until the task is finished
-  card({ title, sub, body = '', close, cls = '', lock }) { const s = this.raw(`<div class="card ${cls}" role="dialog"><header><h3>${typeof title === 'string' ? esc(title) : this.t(title, '')}</h3>${lock ? '' : '<button class="x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'}</header>${sub ? `<div class="sub">${sub}</div>` : ''}${body}</div>`, close || (() => this.G.play())); s.locked = lock; const x = s.querySelector('.x'); if (x) x.onclick = () => this.close(); s.onclick = e => { if (e.target === s && !lock) this.close(); }; return s; }
+  card({ title, sub, body = '', close, cls = '', lock }) {
+    const cancel = this.lang() === 'en' ? 'Close' : 'બંધ કરો';
+    const s = this.raw(`<div class="card ${cls}" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+      <header><h3 id="dialog-title">${typeof title === 'string' ? esc(title) : this.t(title, '')}</h3>
+        ${lock ? '' : `<button class="x" aria-label="${cancel}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`}
+      </header>
+      ${sub ? `<div class="sub">${sub}</div>` : ''}${body}</div>`, close || (() => this.G.play()));
+    s.locked = lock;
+    const x = s.querySelector('.x');
+    if (x) x.onclick = () => this.close();
+    s.onclick = e => { if (e.target === s && !lock) this.close(); };
+    (x || s.querySelector('button:enabled'))?.focus({ preventScroll: true });
+    return s;
+  }
   raw(html, onClose) { const s = this.open(html, onClose); s.className = 'over'; document.activeElement?.blur(); return s; }
   escape(code) { const s = this.sheet; if (!s) return; if (s._esc?.(code)) return; if (this.bk?.isConnected) this.bk.click(); else if (s.locked) return; else if (s.className === 'over') this.close(); }
   open(html, onClose) { this.sheet?.remove(); document.documentElement.lang = this.lang() === 'en' ? 'en' : 'gu'; this.sheet = $(`<div class="sheet">${html}</div>`); document.body.append(this.sheet); this.onClose = onClose; this.bk = null;

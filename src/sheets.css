@@ -63,3 +63,14 @@
 .sheet.order .rows .row{margin-left:0;gap:var(--s3);min-height:62px}
 .sheet.order .rows .p{font:750 26px/1.1 var(--f)}
 .sheet.order .row:focus-visible{outline-offset:-2px}
+
+.over .card[aria-modal]{width:min(560px,100%);padding:0 clamp(16px,3vw,32px) 20px;border-radius:var(--r2);background:var(--g1);box-shadow:none;overscroll-behavior:contain}
+.over .card[aria-modal]>header{position:sticky;top:0;z-index:1;align-items:center;background:var(--g1);padding:16px 0 10px}
+.over .card[aria-modal] h3{font:760 clamp(25px,3.4vw,42px)/1.16 var(--f);font-stretch:80%;overflow-wrap:anywhere;min-width:0}
+.over .card[aria-modal] .x{width:44px;height:44px;border-radius:var(--r1);background:var(--veil)}
+.over .card[aria-modal] .sub{margin:0;color:var(--t1);font:500 17px/1.4 var(--f)}
+.over .card[aria-modal] .list{gap:2px}
+.over .card[aria-modal] .item{min-height:48px;border-radius:var(--r1);background:none;color:var(--t0);line-height:1.35}
+.over .card[aria-modal] :is(.item,.x):hover:enabled{background:var(--veil-2)}
+.over .card[aria-modal] :focus-visible{outline:2px solid var(--t0);outline-offset:-2px}
+@media(max-height:480px){.over .card[aria-modal]>header{padding:6px 0}}
