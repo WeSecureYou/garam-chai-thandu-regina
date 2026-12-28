@@ -119,7 +119,14 @@ export class Lobby {
       if (issue) {
         code.setAttribute('aria-describedby', 'room-error');
         code.setAttribute('aria-invalid', 'true');
-        if (this.joining) { code.focus({ preventScroll: true }); code.select(); }
+        // A full room reports a connection failure and then the specific reason
+        // in the same turn. Focusing the first draw would block the second one.
+        if (this.joining) queueMicrotask(() => {
+          if (!code.isConnected) return;
+          code.focus({ preventScroll: true });
+          code.select();
+          alert.scrollIntoView({ block: 'nearest' });
+        });
       }
       code.oninput = () => {
         this.codeDraft = code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
