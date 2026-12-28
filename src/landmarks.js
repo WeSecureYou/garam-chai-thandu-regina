@@ -13,10 +13,14 @@ const NAMED = [
   ['sasktel', /^Sask[Tt]el$/], ['avord', /^Avord Tower$/], ['canadalife', /Canada Life Assurance/], ['govhouse', /^Government House$/], ['mackenzie', /^Mackenzie Art Gallery$/i],
   ['fnuniv', /First Nations University/], ['archer', /Dr John Archer Library/],
   ['sgi', /^SGI$/], ['hill3', /^Hill Centre III$/], ['cooperators', /^Co-operators/], ['dominion', /^Government of Canada Building$/],
+  ['victower', /^Victoria Tower$/], ['chateau', /^Chateau Tower$/], ['grenfell', /^Grenfell Tower$/], ['tdtower', /^TD Building$/], ['thehamilton', /^The Hamilton$/], ['conexusplaza', /^Conexus Plaza$/],
+  ['alvin', /^Alvin Hamilton Building$/], ['ramada', /^Ramada Plaza Regina/], ['doubletree', /^DoubleTree by Hilton Hotel & Conference/],
 ];
+// heights the open map lacks or has wrong, read off the aerial photograph (studio/BUILDINGS.md); the roof, in metres
+export const HEIGHT = { Sasktel: 50.7, 'The Hamilton': 43.5, 'Victoria Tower': 42, 'Chateau Tower': 50, 'Grenfell Tower': 46.5, 'TD Building': 55, 'Alvin Hamilton Building': 43, 'Ramada Plaza Regina Downtown': 38, 'DoubleTree by Hilton Hotel & Conference Centre Regina': 43 };
 export const LANDMARK_NAMES = new RegExp(NAMED.map(n => n[1].source).join('|'), 'i');
 // unnamed footprints: a point (metres) that lies inside each
-const UNNAMED = [['casino', 309, -550], ['globe', 130, -224], ['archertower', 1554, 3245], ['willoughby', 125, -170], ['leader', 230, -160], ['trustloan', 226, 47]];
+const UNNAMED = [['casino', 309, -550], ['globe', 130, -224], ['archertower', 1554, 3245], ['willoughby', 125, -170], ['leader', 230, -160], ['trustloan', 226, 47], ['vic1901', 280, 128]];
 
 let g, L, lin, SNOW, pip, hash, deck, T; // set per call
 const within = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; }; // works before the first call too
@@ -800,14 +804,13 @@ function sasktelHQ(b) {
   const F = clean(pts(b.p), 2.5), FH = 3.9, H = 13 * FH, frame = C('#b9c6d2'), band = C('#dfe7ee'), navy = C('#1d2f55'), dk = C('#39434c'), stone = C('#c9c7c0'), white = C('#f1f3f5'), blind = C('#d9d6cc');
   // stepped corners, following the footprint
   const P = []; F.forEach((v, i) => { const a = F[(i + F.length - 1) % F.length], c = F[(i + 1) % F.length], u = q => { const l = Math.hypot(q[0] - v[0], q[1] - v[1]) || 1, k = Math.min(2.6, l * .25) / l; return [v[0] + (q[0] - v[0]) * k, v[1] + (q[1] - v[1]) * k]; }; const p = u(a), q = u(c); P.push(p, [p[0] + q[0] - v[0], p[1] + q[1] - v[1]], q); });
+  const cream = C('#ddd3bb'), gold = C('#d89a3c'), bronze = C('#4a3317');
   for (const e of edges(P)) {
-    rect(e, 0, e.len, 2 * FH, H, 0, frame);
-    const n = Math.max(1, Math.round(e.len / 2.4)), w = e.len / n;
-    for (let f = 2; f < 13; f++) {
-      const y = f * FH;
-      rect(e, 0, e.len, y, y + .16, .09, band); rect(e, 0, e.len, y + .16, y + .95, .04, C('#5d7ba6'));
-      for (let i = 0; i < n; i++) { const s0 = i * w + .05, s1 = (i + 1) * w - .05, r = hash(i + e.a[0], f + e.a[1]); pane(e, s0, s1, y + 1, y + FH - .05, .05, C(r < .5 ? '#86aee0' : '#7aa0d4')); rect(e, (i + .5) * w - .02, (i + .5) * w + .02, y + 1, y + FH - .05, .07, frame); if (LOW && r > .72) rect(e, s0 + .04, s1 - .04, y + FH - .1 - (r - .72) * 6, y + FH - .1, .065, blind); }
-    }
+    rect(e, 0, e.len, 2 * FH, H, 0, frame); if (e.len < 4) { plain(e, 0, e.len, 2 * FH, H, cream); continue; }
+    if (Math.abs(e.nx) > .7) { plain(e, 0, e.len, 2 * FH, H, cream); for (const k of [.2, .4, .6, .8]) for (let f = 2; f < 13; f++) pane(e, e.len * k - .35, e.len * k + .35, f * FH + .9, f * FH + 3, .37, C('#4b4438')); continue; }
+    const n = Math.max(1, Math.round(e.len / 2)), w = e.len / n;
+    for (let f = 2; f < 13; f++) { const y = f * FH; glass([e.P(0, y, .05), e.P(e.len, y, .05), e.P(e.len, y + 1.2, .05), e.P(0, y + 1.2, .05)], N(e), C('#b77f30')); for (let i = 0; i < n; i++) pane(e, i * w + .03, (i + 1) * w - .03, y + 1.2, y + FH, .05, gold); rect(e, 0, e.len, y - .04, y + .04, .08, bronze); }
+    for (let i = 0; i <= n; i += 4) slab(e, Math.max(0, i * w - .14), Math.min(e.len, i * w + .14), 2 * FH, H, .05, .3, bronze, T.metal);
   }
   // two-storey glazed lobby, set back behind columns
   const I = offset(F, -1.6);
@@ -993,14 +996,11 @@ function sgi(b) {
     ring(P, 7.5, H + .5, .7, black, { l: T.metal }); roof(P, H + .5); return;
   }
   for (const e of edges(P)) {
-    const south = e.nz > .7, west = e.nx < -.7, end = south || e.nz < -.7; // which end of the wall is black: the one at the north-west or south-east corner
-    const cut = e.len * .27, a0 = end ? cut : 0, a1 = end ? e.len : e.len - cut;
-    rect(e, 0, e.len, 0, H, 0, bar);
-    curtain(e, a0, a1, 7, H - .9, 1.5, 3.6, { tint: gold, span: goldS, bar, sh: .36 });
-    const c0 = end ? 0 : a1, c1 = end ? cut : e.len; rect(e, c0, c1, 0, H - .1, .12, black, T.metal);
-    for (let i = 0; i <= 4; i++) { const q = c0 + (c1 - c0) * i / 4; rect(e, Math.max(c0, q - .04), Math.min(c1, q + .04), 0, H - .1, .16, blackL); }
-    for (let y = 3.6; y < H; y += 3.6) rect(e, c0, c1, y - .03, y + .03, .15, blackL);
-    rect(e, a0, a1, 0, 7, .06, stone, T.lime);
+    const south = e.nz > .7, west = e.nx < -.7, cut = e.len * .27; // the north and east sides are black with one upright strip of gold; so is the east end of the south side
+    const golds = west ? [[0, e.len - cut]] : south ? [[cut, e.len]] : [e.nx > .7 ? [e.len * .36, e.len * .63] : [e.len * .48, e.len * .7]];
+    rect(e, 0, e.len, 0, H, 0, bar); let from = 0;
+    const dark = (c0, c1) => { if (c1 - c0 < .2) return; rect(e, c0, c1, 0, H - .1, .12, black, T.metal); const k = Math.max(1, Math.round((c1 - c0) / 2.4)); for (let i = 0; i <= k; i++) { const q = c0 + (c1 - c0) * i / k; rect(e, Math.max(c0, q - .04), Math.min(c1, q + .04), 0, H - .1, .16, blackL); } for (let y = 3.6; y < H; y += 3.6) rect(e, c0, c1, y - .03, y + .03, .15, blackL); };
+    for (const [a0, a1] of golds) { dark(from, a0); curtain(e, a0, a1, 7, H - .9, 1.5, 3.6, { tint: gold, span: goldS, bar, sh: .36 }); rect(e, a0, a1, 0, 7, .06, stone, T.lime); from = a1; } dark(from, e.len);
   }
   ring(P, H - .9, H + .2, .16, black, { l: T.metal }); roof(P, H + .2);
   const bb = bbox(P); box(bb.cx - 8, bb.cz - 6, bb.cx + 8, bb.cz + 6, H + .2, H + 3.4, blackL, T.metal);
@@ -1135,7 +1135,103 @@ function trustloan(b) {
   for (const q of [-1.75, 0, 1.75]) win(f, c + q, 1.15, 4.75, 1.25, null, .04); slab(f, c - 2.6, c + 2.6, 4.58, 4.72, 0, .2, stone); roof(P, H); parapet(P, H, H + .35, brick, T.brick);
 }
 
+// ---------------------------------------------------------------- towers measured from the aerial photograph of 22 August 2026 (studio/BUILDINGS.md)
+// a flat wall of dark glass behind slabs and piers that stand out of it: windows with real depth for two boxes a line
+function lattice(e, s0, s1, y0, y1, nf, bay, ww, wh, col, { d = .32, tint = C('#59636b'), back = C('#23282c'), l = T.lime, sill = .5, cut = 1 } = {}) {
+  const n = Math.max(1, Math.round((s1 - s0) / bay)), w = (s1 - s0) / n, h = (y1 - y0) / nf, p = (w - ww) / 2, g0 = (h - wh) * sill; rect(e, s0, s1, y0, y1, 0, back);
+  for (let f = 0; f < nf; f++) for (let i = 0; i < n * cut; i++) { const q = w / cut, m = i % cut; pane(e, s0 + i * q + (m ? 0 : p), s0 + (i + 1) * q - (m === cut - 1 ? p : 0), y0 + f * h + g0, y0 + f * h + g0 + wh, .04, tint); }
+  for (let f = 0; f <= nf; f++) { const a = f ? y0 + (f - 1) * h + g0 + wh : y0, c = f < nf ? y0 + f * h + g0 : y1; slab(e, s0, s1, a, c, 0, d, col, l, col, l); }
+  if (ww < w - .05) for (let i = 0; i <= n; i++) slab(e, i ? s0 + i * w - p : s0, i < n ? s0 + i * w + p : s1, y0, y1, 0, d + .02, col, l, col, l);
+}
+// storeys as bands: a parapet of concrete, a ribbon of glass, thin bars in the glass
+function ribbons(e, s0, s1, y0, y1, nf, wh, col, { d = .3, bay = 1.6, tint = C('#59636b'), bar = C('#2c3135') } = {}) {
+  lattice(e, s0, s1, y0, y1, nf, 1e3, s1 - s0, wh, col, { d, tint, sill: .72, cut: Math.max(1, Math.round((s1 - s0) / 3.2)) }); const h = (y1 - y0) / nf, g0 = (h - wh) * .72, n = Math.round((s1 - s0) / bay);
+  if (!LOW) for (let f = 0; f < nf; f++) for (let i = 1; i < n; i++) { const q = s0 + (s1 - s0) * i / n; rect(e, q - .04, q + .04, y0 + f * h + g0, y0 + f * h + g0 + wh, .07, bar); }
+}
+const plain = (e, s0, s1, y0, y1, col) => slab(e, s0, s1, y0, y1, 0, .34, col, T.lime, col, T.lime);
+const mast = (x0, z0, x1, z1, y, h, col) => box(x0, z0, x1, z1, y, y + h, col, T.metal);
+
+// Victoria Tower, 1855 Victoria Avenue: twelve storeys, each a band of ribbed beige concrete over a brown ribbon of glass
+function victower(b) {
+  const P = pts(b.p), bb = bbox(P), beige = C('#c9bfa6'), H = 42;
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, 4.2, 0, C('#a89f8b'), T.lime); bays(e, 4, (sc, w) => pane(e, sc - w / 2 + .5, sc + w / 2 - .5, .5, 3.3, .05), 2); ribbons(e, 0, e.len, 4.2, H, 12, 1.25, beige, { tint: C('#6f665a'), bar: C('#3b352e') }); }
+  roof(P, H); mast(bb.x0 + 3, bb.z0 + 3, bb.x1 - 4, bb.z1 - 6, H, 3.6, C('#d9d9d2')); mast(bb.cx - 2, bb.cz - 3, bb.cx + 2, bb.cz + 1, H + 3.6, 2.2, C('#7e868a'));
+}
+// Chateau Tower, 1920 Broad Street: a car park in stripes, over it cream bands and black ribbons between blank corner strips
+function chateau(b) {
+  const P = pts(b.p), bb = bbox(P), cream = C('#e2dccb'), sand = C('#b8ab90'), black = C('#2b2b2b'), H = 50, Q = rectP(bb.x0 + 2.5, bb.z0 + 1, bb.x1 - 1, bb.z1 - 4);
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, 11.5, 0, sand, T.lime); if (e.len < 9) continue; if (e.nx > .7) ribbons(e, 0, e.len, 0, 11.5, 4, 1.15, cream, { tint: C('#33383b'), bay: 6 }); else for (const y of [2.9, 5.8, 8.7]) rect(e, 0, e.len, y, y + .08, .03, C('#8a7f6a')); }
+  ring(P, 11.2, 12.3, .15, sand, { l: T.lime }); roof(P, 11.5);
+  for (const e of edges(Q)) { rect(e, 0, e.len, 11.5, 14, -.8, black); const c = e.len * .13; ribbons(e, c, e.len - (Math.abs(e.nz) > .7 ? c : 0), 14, H, 13, 1.35, cream, { tint: C('#41464a') }); plain(e, 0, c, 11.5, H, sand); if (Math.abs(e.nz) > .7) plain(e, e.len - c, e.len, 11.5, H, sand); }
+  ring(Q, H - .3, H + .9, .36, sand, { l: T.lime }); roof(Q, H); mast(bb.x0 + 9, bb.z0 + 8, bb.x0 + 24, bb.z0 + 20, H, 3, C('#9b978c')); for (const [x, z] of [[27, 12], [30, 18], [25, 24]]) { cyl(bb.x0 + x, bb.z0 + z, .12, .12, H, H + 2.2, black, 6); cyl(bb.x0 + x, bb.z0 + z, 1.3, .3, H + 2.2, H + 2.7, cream, 10); }
+}
+// Grenfell Tower, 1945 Hamilton Street: nine storeys of square windows in beige concrete, on legs over a car park
+function grenfell(b) {
+  const P = pts(b.p), bb = bbox(P), beige = C('#cabfa8'), pale = C('#d6ccb6'), dk = C('#2c2d2c'), H = 46.5, Q = rectP(bb.x0 + 1.5, bb.z0 + 9.5, bb.x1 - 2, bb.z1 - 3.5);
+  for (const e of edges(P)) { if (e.nx > .7) lattice(e, 0, e.len, 0, 12.4, 4, e.len / 11, 1.35, .95, beige, { d: .15, tint: dk, back: dk }); else if (e.nz > .7 || e.nx < -.7) ribbons(e, 0, e.len, 0, 12.4, 4, 1.2, beige, { tint: dk, bay: 7, bar: beige }); else rect(e, 0, e.len, 0, 12.4, 0, beige, T.lime); }
+  ring(P, 12.1, 13.2, .12, beige, { l: T.lime }); roof(P, 12.4);
+  soffit(Q, 16, beige); walls(rectP(bb.cx - 6, bb.cz - 5, bb.cx + 6, bb.cz + 8), 12.4, 16, beige, T.lime); for (const e of edges(Q)) { const n = 4; for (let i = 0; i < n; i++) { const q = e.P(.7 + (e.len - 1.4) * i / (n - 1), 0, -.7); box(q[0] - .6, q[2] - .6, q[0] + .6, q[2] + .6, 12.4, 16, pale, T.lime); }
+    lattice(e, 0, e.len, 16, H, 9, 2.75, 1.75, 1.75, beige, { tint: C('#4c5459') }); }
+  ring(Q, H - .2, H + .5, .34, beige, { l: T.lime }); roof(Q, H); mast(bb.cx - 8, bb.cz - 3, bb.cx + 8, bb.cz + 6, H, 3.4, beige);
+}
+// TD Building, 1914 Hamilton Street: brown black metal, ribbons with pale blinds, two blank storeys at the top. Its sign is not shown: no free picture of it
+function tdtower(b) {
+  const P = pts(b.p), bb = bbox(P), brown = C('#3b342f'), H = 55;
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, 8, 0, C('#1f1e1d')); bays(e, 4.6, (sc, w) => { pane(e, sc - w / 2 + .3, sc + w / 2 - .3, .4, 7.2, .05); slab(e, sc - w / 2 - .3, sc - w / 2 + .3, 0, 8, 0, .5, brown, T.metal); });
+    ribbons(e, 0, e.len, 8, H - 6.4, 11, 1.5, brown, { tint: C('#8c8672'), d: .18, bay: 1.5, bar: C('#1f1c1a') }); slab(e, 0, e.len, H - 6.4, H, 0, .2, C('#2e2926'), T.metal); if (!LOW) for (let q = 1.5; q < e.len; q += 1.5) rect(e, q - .05, q + .05, H - 6.4, H, .23, C('#171514')); }
+  roof(P, H); ring(P, H - .3, H + .4, .2, C('#2e2926'), { l: T.metal }); mast(bb.cx - 8, bb.cz - 6, bb.cx + 8, bb.cz + 6, H, 2.4, C('#6d675e'));
+}
+// The Hamilton, 1867 Hamilton Street: a ribbed three storey base, ten white bands, a white strip in the middle of the east side
+function thehamilton(b) {
+  const P = pts(b.p), bb = bbox(P), white = C('#e9e8e3'), rib = C('#9d917c'), dk = C('#2a2a2a'), H = 43.5;
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, 3.6, 0, dk); bays(e, 4.3, (sc, w) => { pane(e, sc - w / 2 + .3, sc + w / 2 - .3, .3, 3.2, .05); }); slab(e, 0, e.len, 3.6, 12, 0, .1, rib, T.lime); for (let q = .4; q < e.len; q += LOW ? 1.6 : .8) slab(e, q - .12, q + .12, 3.6, 12, .1, .32, C('#b3a78f'), T.plain, rib, T.plain);
+    const m = e.len / 2; if (Math.abs(e.nx) > .7) { ribbons(e, 0, m - 2, 12, H, 10, 1.45, white); ribbons(e, m + 2, e.len, 12, H, 10, 1.45, white); plain(e, m - 2, m + 2, 12, H, white); for (let f = 0; f < 10; f++) pane(e, m - .3, m + .3, 13.3 + f * 3.15, 14.3 + f * 3.15, .37); } else ribbons(e, 0, e.len, 12, H, 10, 1.45, white); }
+  roof(P, H); ring(P, H - .2, H + .4, .34, white, { l: T.lime }); mast(bb.x0 + 14, bb.z0 + 3, bb.x0 + 32, bb.z0 + 13, H, 6, C('#dcd8cd'));
+}
+// 1901 Victoria Avenue: a cream slab of flats, pairs of windows between flat piers, a dark ground floor
+function vic1901(b) {
+  const P = pts(b.p), bb = bbox(P), cream = C('#d9d1bd'), H = 38;
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, 4.4, 0, C('#3a3733')); bays(e, 4, (sc, w) => pane(e, sc - w / 2 + .4, sc + w / 2 - .4, .5, 3.7, .05)); slab(e, 0, e.len, 4.4, 5.2, 0, .4, cream, T.lime); const c = Math.abs(e.nz) > .7 ? 3.4 : 1; plain(e, 0, c, 5.2, H, cream); plain(e, e.len - c, e.len, 5.2, H, cream); lattice(e, c, e.len - c, 5.2, H, 10, 3.4, 2.1, 1.75, cream, { d: .3 }); }
+  roof(P, H); ring(P, H - .2, H + .7, .34, cream, { l: T.lime }); mast(bb.cx - 3, bb.cz + 6, bb.cx + 3, bb.cz + 12, H, 3.6, C('#e4e0d4'));
+}
+// Conexus Plaza, 1801 Hamilton Street: a cut-cornered tower in a grid of red granite, its top storey all glass; a low red wing beside it
+function conexusplaza(b) {
+  const F = pts(b.p), red = C('#8d4a3b'), dk = C('#1f2528'), H = 41.4, Q = clean([[214, -206], [213, -236.1], [226.1, -248.6], [238.9, -249.9], [250.7, -249.9], [251.2, -208.7], [244.7, -202.1]]), A = pts(Q.flat());
+  for (const e of edges(F)) { rect(e, 0, e.len, 0, 8, 0, red, T.lime); if (e.len > 6) bays(e, 4, (sc, w) => pane(e, sc - w / 2 + .5, sc + w / 2 - .5, .6, 3.6, .05), 1); } roof(F, 8); ring(F, 7.6, 8.6, .12, red, { l: T.lime });
+  for (const e of edges(A)) { lattice(e, 0, e.len, .4, H - 4.6, 9, 3.6, 2.7, 2.3, red, { d: .35, tint: C('#4d5a62'), back: dk }); rect(e, 0, e.len, H - 4.6, H, -.4, dk); curtain(e, 0, e.len, H - 4.5, H - .2, 1.8, 4.3, { tint: C('#4d5a62'), span: dk, bar: dk, sh: .2, d: -.3 }); }
+  roof(A, H - 4.6, C('#6d3d32'), T.lime); ring(A, H - .3, H + .3, .05, C('#8b9296'), { l: T.metal }); roof(A, H); const bb = bbox(A); mast(bb.cx - 7, bb.cz - 5, bb.cx + 7, bb.cz + 5, H, 3, C('#aab4bc'));
+}
+// Alvin Hamilton Building, 1783 Hamilton Street: a square tower of green glass in bands with a grey crown, in the south-west of a long two storey block
+function alvin(b) {
+  const P = pts(b.p), bb = bbox(P), grey = C('#a7abab'), dk = C('#20302e'), H = 43, Q = rectP(bb.x0 + 9, bb.z0 + 3, bb.x0 + 41, bb.z0 + 34);
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, 9, 0, C('#8f9494'), T.lime); if (e.len > 5) for (const y of [.8, 5.2]) { rect(e, .6, e.len - .6, y, y + 2.6, .02, dk); bays(e, 3, (sc, w) => pane(e, sc - w / 2 + .06, sc + w / 2 - .06, y + .05, y + 2.55, .05, C('#7fa39a')), .6); } } ring(P, 8.4, 9.5, .15, grey, { l: T.lime }); roof(P, 9);
+  for (const e of edges(Q)) { ribbons(e, 0, e.len, 9, H - 5, 8, 2.3, C('#b3c3bb'), { tint: C('#7fb0a2'), d: .12, bay: 1.6, bar: dk }); slab(e, 0, e.len, H - 5, H, 0, .2, grey, T.metal); }
+  roof(Q, H); mast(bb.x0 + 18, bb.z0 + 10, bb.x0 + 32, bb.z0 + 22, H, 3, C('#8e9495'));
+}
+// Ramada Plaza, 1818 Victoria Avenue: a thin slab between white end walls, brown bays between white fins, a blank lift shaft; red sloped canopies on the street
+function ramada(b) {
+  const P = pts(b.p), bb = bbox(P), white = C('#e3e0d6'), brown = C('#8f7a5d'), grey = C('#55565a'), red = C('#a8201f'), H = 38, Q = rectP(339, 53, 383, 70), y0 = 7;
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, y0 - 1, 0, e.nx > .7 ? grey : C('#6b665e'), T.lime); if (e.nz > .7) { bays(e, 4.4, (sc, w, i, n) => { if (i < 4) return; pane(e, sc - w / 2 + .4, sc + w / 2 - .4, .4, 2.9, .05); }); bays(e, 5.2, (sc, w, i, n) => { if (i < 4 || i > n - 3) return; poly([e.P(sc - w / 2 + .5, 3.1, 1.9), e.P(sc + w / 2 - .5, 3.1, 1.9), e.P(sc + w / 2 - .5, 6.6, .1), e.P(sc - w / 2 + .5, 6.6, .1)], [e.nx, .5, e.nz], red, T.metal); for (const k of [-1, 1]) { const s = sc + k * (w / 2 - .5); poly([e.P(s, 3.1, 0), e.P(s, 3.1, 1.9), e.P(s, 6.6, .1)], [e.tx * k, 0, e.tz * k], red, T.metal); } }); } }
+  roof(P, y0 - 1); ring(P, y0 - 1.4, y0 - .5, .1, C('#8d877b'), { l: T.lime });
+  for (const e of edges(Q)) { if (Math.abs(e.nx) > .7) { plain(e, 0, e.len, y0 - 1, H, white); slab(e, e.len * .36, e.len * .64, y0 - 1, H - 4, .3, .4, grey, T.metal); continue; }
+    lattice(e, 0, e.len, y0, H, 11, e.len / 10, 2.6, 1.35, brown, { d: .16, tint: C('#5b6064') }); for (let i = 0; i <= 10; i++) { const q = e.len * i / 10; slab(e, Math.max(0, q - .2), Math.min(e.len, q + .2), y0 - 1, H - 7, 0, 1, white, T.lime); slab(e, Math.max(0, q - .25), Math.min(e.len, q + .25), H - 7, H, 0, 1.5, white, T.lime); }
+    for (let i = 0; i < 10; i++) for (const y of [H - 6.2, H - 3.2]) slab(e, e.len * i / 10 + .3, e.len * (i + 1) / 10 - .3, y, y + 1, .2, 1.2, brown, T.lime);
+    if (e.nz > .7) slab(e, e.len * .5 - 2.6, e.len * .5 + 2.6, y0 - 1, H + 3, -1, 2, white, T.lime); }
+  roof(Q, H); ring(Q, H - .2, H + .4, .34, white, { l: T.lime }); mast(358.4, 62, 363.6, 69, H, 3, white);
+}
+// DoubleTree, 1975 Broad Street: a slab whose rooms look out sideways like the teeth of a saw, a mauve and cream stair tower at its east end, low wings
+function doubletree(b) {
+  const P = pts(b.p), mauve = C('#93808f'), cream = C('#d5ccb8'), dk = C('#3a3836'), H = 38, y0 = 8, low = C('#6d6668');
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, 6.4, 0, low, T.lime); if (e.len > 6) { bays(e, 3.4, (sc, w) => pane(e, sc - w / 2 + .5, sc + w / 2 - .5, .7, 3, .05), 1); slab(e, 0, e.len, 3.6, 4.2, 0, .25, mauve, T.plain); } } roof(P, 6.4); ring(P, 5.9, 7, .12, mauve);
+  const Q = rectP(428, 51.5, 458, 70), n = 11, nf = 11, fh = (H - y0) / nf;
+  for (const e of edges(Q)) { rect(e, 0, e.len, 6.4, H, 0, dk); if (Math.abs(e.nz) < .7) { plain(e, 0, e.len, 6.4, H, cream); continue; }
+    const w = e.len / n; for (let i = 0; i < n; i++) { const a = i * w, c = a + w, q = a + w * .3; for (let f = 0; f < nf; f++) { const y = y0 + f * fh, A = e.P(a, y, .1), B = e.P(q, y, 1.7), D = e.P(c, y, .1), up = (p, h) => [p[0], p[1] + h, p[2]], nn = (p, r) => { const x = r[0] - p[0], z = r[2] - p[2], k = e.nx * z - e.nz * x > 0 ? 1 : -1; const m = [z, 0, -x]; return m[0] * e.nx + m[2] * e.nz > 0 ? m : [-z, 0, x]; };
+        poly([A, B, up(B, fh), up(A, fh)], nn(A, B), cream, T.lime); poly([B, D, up(D, .95), up(B, .95)], nn(B, D), f & 1 ? cream : cream.map(v => v * .93), T.lime); glass([up(B, .95), up(D, .95), up(D, fh - .3), up(B, fh - .3)], nn(B, D), C('#5b6064')); poly([up(B, fh - .3), up(D, fh - .3), up(D, fh), up(B, fh)], nn(B, D), dk, T.plain); } } 
+    slab(e, 0, e.len, H - .1, H + 1.1, 0, 1.5, mauve); slab(e, 0, e.len, 6.4, y0, 0, 1.2, dk); }
+  roof(Q, H); const K = rectP(456, 50, 468.5, 71.5), KH = H + 5; for (const e of edges(K)) { rect(e, 0, e.len, 0, KH, 0, cream, T.lime); const m = 5; for (let i = 0; i < m; i++) if (i % 2 === 0) slab(e, e.len * (i + .15) / m, e.len * (i + .85) / m, 0, KH - 7, 0, .25, mauve, T.lime); slab(e, 0, e.len, KH - 7, KH, 0, .26, mauve, T.lime); } roof(K, KH); mast(459, 54, 465, 60, KH, 1.8, C('#c9ccce')); mast(436, 55, 444, 60, H, 2, C('#b9bdc0'));
+}
+
 const BUILD = {
-  hidden: () => true, archertower, legis, cityhall, rosary, hotelsask, casino, saskpower, museum, science, imax, brandt, globe, cornwall, conexus, fcc, delta, knox, darke, college, library, sasktel, avord, canadalife, govhouse, mackenzie, fnuniv, archer, sgi, hill3, cooperators, dominion, leader, willoughby, trustloan,
+  hidden: () => true, archertower, legis, cityhall, rosary, hotelsask, casino, saskpower, museum, science, imax, brandt, globe, cornwall, conexus, fcc, delta, knox, darke, college, library, sasktel, avord, canadalife, govhouse, mackenzie, fnuniv, archer, sgi, hill3, cooperators, dominion, leader, willoughby, trustloan, victower, chateau, grenfell, tdtower, thehamilton, vic1901, conexusplaza, alvin, ramada, doubletree,
   mc1: (b, o) => mccallum(b, o, [[1, 1], [-1, -1]]), mc2: (b, o) => mccallum(b, o, [[-1, 1], [1, 1]]),
 };

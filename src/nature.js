@@ -340,10 +340,12 @@ export class FarWood {
     if (this.cx !== cx || this.cz !== cz || this.R !== R) { this.cx = cx; this.cz = cz; this.R = R; this.hide.uThin.value.set(R * .35, R * .95); this.queue = []; const n = Math.ceil(R / 250);
       for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const k = (cx + i) + ',' + (cz + j), d = Math.hypot(i, j); if (d * 250 <= R && !this.tiles.has(k) && this.job?.k !== k) this.queue.push([d, k]); }
       this.queue.sort((a, b) => a[0] - b[0]); for (const [k, m] of this.tiles) { const [i, j] = k.split(',').map(Number); if (Math.hypot(i - cx, j - cz) * 250 > R + 600) { if (m) { this.group.remove(m); m.geometry.dispose(); m.dispose(); } this.tiles.delete(k); } } }
-    if (this.busy) { const end = performance.now() + (whole ? 250 : .7); do {
+    const C = G.city, wait = !(whole &&= !this.full) && (C.beyond.busy || C.job || C.back?.length || C.queue.length) && (C.beyond.worked || (this.turn = (this.turn || 0) + 1) % 5); // one kind of work a frame, the near streets first
+    if (this.busy && !wait) { const end = performance.now() + (whole ? 250 : .7); do {
       if (!this.job) { const [, k] = this.queue.shift(); this.job = { k, it: this.props.gen(k, true) }; }
       const r = this.job.it.next(); if (r.done) { this.plant(this.job.k, r.value); this.job = null; this.n = 0; if (!this.queue.length) break; }
     } while (performance.now() < end); }
+    if (!this.busy) this.full = true;
     if (this.n++ % 6) return; const fog = G.scene.fog?.density || 0, S = Math.min(R, fog ? 2.3 / fog : 1e9), N = 520 * G.q.props - 30;
     for (const [, m] of this.tiles) if (m) { const [i, j] = m.userData.at, ax = i * 250, az = j * 250, dx = Math.max(ax - x, 0, x - ax - 250), dz = Math.max(az - z, 0, z - az - 250), fx = Math.max(Math.abs(x - ax), Math.abs(x - ax - 250)), fz = Math.max(Math.abs(z - az), Math.abs(z - az - 250)); m.visible = dx * dx + dz * dz < S * S && fx * fx + fz * fz > N * N; }
   }

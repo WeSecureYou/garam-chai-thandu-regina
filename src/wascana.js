@@ -11,7 +11,7 @@ export const bare = (x, z) => inR(x, z, MID - 122, 1425, MID + 122, 1716);
 // how thick the wood on the shore is, by place, and how tall. In front of the building the trees are low and rounded, so both
 // wings stand clear of them from across the water; past its ends they are old and tall
 const low = (x, z) => x > MID - 118 && x < MID + 118 && z > 1400 && z < 1716;
-const thick = (x, z) => x < 60 && z > 1430 && z < 2150 ? .86 : z < 1260 ? .16 : .42;
+const thick = (x, z) => low(x, z) ? .5 : x < 60 && z > 1430 && z < 2150 ? .86 : z < 1260 ? 0 : .42; // none on the north shore: that is where people stand and look
 let plan = null;
 function draw(M) {
   plan = new Map(); const put = (id, x, z, s) => { const k = Math.floor(x / TILE) + ',' + Math.floor(z / TILE); (plan.get(k) || plan.set(k, []).get(k)).push({ id, x, z, ry: hash(x, z, 3) * 6.28, s }); };

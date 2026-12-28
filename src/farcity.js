@@ -63,8 +63,10 @@ export class FarCity {
       for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const k = (cx + i) + ',' + (cz + j), d = Math.hypot(i, j); if (d * TILE <= R && !this.tiles.has(k) && this.job?.k !== k && c.T.has(k)) this.queue.push([d, k]); }
       this.queue.sort((a, b) => a[0] - b[0]); for (const [k, m] of this.tiles) { const [i, j] = k.split(',').map(Number); if (Math.hypot(i - cx, j - cz) * TILE > R + 600) { if (m) { this.group.remove(m); m.geometry.dispose(); } this.tiles.delete(k); } }
       this.n = 0; }
-    // about half a millisecond a frame; while the game opens, all that is near and no longer than a blink
-    if (this.busy) { const end = performance.now() + (whole ? 60 : .5); do this.step(end); while (whole && this.busy && performance.now() < end); this.n = 0; }
+    // about half a millisecond a frame, and hardly ever while the streets near by are being built: those come first.
+    // While the game opens, all that is near and no longer than a blink
+    this.turn = (this.turn || 0) + 1; this.worked = false; const wait = !whole && (c.job || c.back?.length || c.queue.length) && this.turn % 5;
+    if (this.busy && !wait) { this.worked = true; const end = performance.now() + (whole ? 60 : .5); do this.step(end); while (whole && this.busy && performance.now() < end); this.n = 0; }
     if (this.n++ % 6) return; const fog = c.group.parent?.fog?.density || 0, S = Math.min(R, fog ? 2.5 / fog : 1e9); // past this the air hides everything
     for (const [k, m] of this.tiles) if (m) { const [i, j] = m.userData.at, dx = Math.max(i * TILE - x, 0, x - (i + 1) * TILE), dz = Math.max(j * TILE - z, 0, z - (j + 1) * TILE); m.visible = !c.tiles.has(k) && dx * dx + dz * dz < S * S; }
   }
