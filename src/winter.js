@@ -14,7 +14,7 @@ export const BAFFLE = .115;
 /* ------------------------------------------------------------ reading a body */
 const CACHE = new Map();
 // some bodies come in two or three meshes (body, head, hair): they are read as one person
-function read(meshes) {
+function* read(meshes) { // (a generator, so that a big body is read over several frames)
   const sk = meshes[0].skeleton, B = sk.bones;
   const at = {}, idx = {}; const m4 = new THREE.Matrix4();
   B.forEach((b, i) => { const k = b.name.replace('Bip01_', ''); idx[k] = i; at[k] = new THREE.Vector3().setFromMatrixPosition(m4.copy(sk.boneInverses[i]).invert()); });
@@ -41,6 +41,7 @@ function read(meshes) {
     const g = mesh.geometry, P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, base = V.length, mine = mesh.skeleton.bones.map(b => idx[b.name.replace('Bip01_', '')] ?? 0);
     from.push(base);
     for (let i = 0; i < P.count; i++) {
+      if (i % 600 === 599) yield;
       V.push(loc(v.fromBufferAttribute(P, i).applyMatrix4(mesh.bindMatrix)));
       let best = -1, bk = 0; const w = [];
       for (let j = 0; j < 4; j++) { const x = SW.getComponent(i, j), k = mine[SI.getComponent(i, j)]; if (x > 0) w.push([k, x]); if (x > best) { best = x; bk = k; } }
@@ -110,7 +111,7 @@ const bulge = q => sqrt(abs(sin(PI * q / BAFFLE)));
 function* build(R, o) {
   const { V, C, W, I, J, idx, n } = R, S = new Shell(R), fine = o.detail, low = o.detail === 0, q = (a, b, c) => (fine === 2 ? a : fine === 1 ? b : c);
   // points spread over the skin, so that sparse triangles still give a full silhouette
-  const pts = []; for (let t = 0; t < I.length; t += 3) { const a = V[I[t]], b = V[I[t + 1]], c = V[I[t + 2]], cl = C[I[t]];
+  const pts = []; for (let t = 0; t < I.length; t += 3) { if (t % 1200 === 0) yield; const a = V[I[t]], b = V[I[t + 1]], c = V[I[t + 2]], cl = C[I[t]];
     for (const [u, v] of [[1, 0], [0, 1], [0, 0], [.5, .5], [.5, 0], [0, .5], [.33, .33]]) pts.push([a.x * u + b.x * v + c.x * (1 - u - v), a.y * u + b.y * v + c.y * (1 - u - v), a.z * u + b.z * v + c.z * (1 - u - v), cl, C[I[t]] === 'arm' ? (a.x > 0 ? 1 : -1) : 0]); }
   const neck = J.Neck.y, hem = -.15, ankle = min(J.L_Foot.y, J.R_Foot.y), knownW = i => [[idx[i], 1]];
   yield;
@@ -121,9 +122,10 @@ function* build(R, o) {
   yield;
   /* torso: rings up the body */
   const NY = q(50, 24, 11), NA = q(60, 26, 14), top = neck + .005, cy = [], step = (top - hem) / (NY - 1);
-  for (let r = 0; r < NY; r++) { const y = hem + step * r; let a = 9, b = -9; for (const p of pts) if (p[3] !== 'arm' && abs(p[1] - y) < .05) { a = min(a, p[2]); b = max(b, p[2]); } cy.push(a < 9 ? (a + b) / 2 : 0); }
+  for (let r = 0; r < NY; r++) { if (r % 4 === 3) yield; const y = hem + step * r; let a = 9, b = -9; for (const p of pts) if (p[3] !== 'arm' && abs(p[1] - y) < .05) { a = min(a, p[2]); b = max(b, p[2]); } cy.push(a < 9 ? (a + b) / 2 : 0); }
   for (let k = 0; k < 4; k++) for (let r = 1; r < NY - 1; r++) cy[r] = (cy[r - 1] + cy[r] * 2 + cy[r + 1]) / 4;
   const ang = c => c / NA * PI * 2, shoulder = abs(J.L_UpperArm.x);
+  yield;
   const TR = reach(NY, NA, put => { for (const p of pts) { if (p[3] === 'arm' || p[3] === 'head' || p[3] === 'hand' || abs(p[0]) > shoulder) continue; const r0 = (p[1] - hem) / step; for (let r = Math.ceil(r0 - .04 / step); r <= r0 + .04 / step; r++) { if (r < 0 || r >= NY) continue; const z = p[2] - cy[r]; put(r, round(atan2(p[0], z) / (PI * 2) * NA), Math.hypot(p[0], z)); } } }, .14);
   let nr = 0; for (const p of pts) if (p[3] === 'neck' && p[1] > neck + .02 && p[1] < neck + .06) nr = max(nr, Math.hypot(p[0], p[2] - J.Neck.z - .005));
   const collar = clamp(nr, .058, .078) + .016;
@@ -145,6 +147,7 @@ function* build(R, o) {
     const A = J[side + '_UpperArm'], E = J[side + '_Forearm'], H = J[side + '_Hand'], u = E.clone().sub(A), f = H.clone().sub(E), a = u.length(), b = f.length(); u.normalize(); f.normalize();
     const len = a + b - .012, s0 = -.012, at = s => { const k = smooth(a - .07, a + .07, s), d = u.clone().lerp(f, k).normalize(), c = s < a ? A.clone().addScaledVector(u, s) : E.clone().addScaledVector(f, s - a); c.y -= .022 * smooth(.14, 0, s); const round_ = max(0, 1 - abs(s - a) / .07); c.lerp(E.clone().addScaledVector(u.clone().multiplyScalar(-1).add(f).normalize(), .012), round_ * .5); return { c, d }; };
     const frame = d => { const e1 = new THREE.Vector3(0, 0, 1).addScaledVector(d, -d.z).normalize(); return [e1, d.clone().cross(e1)]; };
+    yield;
     yield;
     const AR = reach(N, M, put => { const t = new THREE.Vector3(); for (const p of pts) { if (p[4] !== sg) continue; t.set(p[0], p[1], p[2]); let s = t.clone().sub(A).dot(u), c = A.clone().addScaledVector(u, clamp(s, 0, a)), d = u; if (s > a - .02) { const s2 = t.clone().sub(E).dot(f); if (s2 > -.02) { s = a + s2; c = E.clone().addScaledVector(f, clamp(s2, 0, b)); d = f; } } const [e1, e2] = frame(d), v = t.sub(c), r0 = (s - s0) / (len - s0) * (N - 1); for (let r = Math.floor(r0 - 1); r <= r0 + 1.99; r++) put(r, round(atan2(v.dot(e2), v.dot(e1)) / (PI * 2) * M), Math.hypot(v.dot(e1), v.dot(e2))); } }, .045);
     const weights = s => { const k = smooth(a - .065, a + .065, s), sh = smooth(.1, -.02, s); return [[idx[side + '_UpperArm'], (1 - k) * (1 - sh * .55)], [idx[side + '_Forearm'], k], [idx[side + '_Clavicle'], sh * .4], [idx.Spine2, sh * .15]].filter(x => x[1] > .001); };
@@ -179,11 +182,13 @@ function* build(R, o) {
   if (o.toque && J.LEye) {
     const eye = J.LEye, c0 = new THREE.Vector3(0, eye.y + .022, eye.z - .085);
     cut = z => eye.y + .052 + (z - eye.z - .015) * .42;
+    yield;
     const head = []; for (const p of pts) if (p[3] === 'head') { const d = new THREE.Vector3(p[0] - c0.x, p[1] - c0.y, p[2] - c0.z); if (d.length() < .14) head.push(d); }
     const NA2 = q(40, 22, 12), NE = q(16, 9, 5), dir = new THREE.Vector3();
     const base = []; for (let c = 0; c < NA2; c++) { const a = c / NA2 * PI * 2; let e = .2; for (let k = 0; k < 8; k++) { const z = c0.z + cos(e) * cos(a) * .11, yy = cut(z); e = Math.asin(clamp((yy - c0.y) / .112, -.7, .8)); } base.push(e); }
     const rows = []; for (let r = 0; r < NE; r++) { const t = r / (NE - 1); rows.push(t); }
     const far = []; for (let r = 0; r < NE; r++) { for (let c = 0; c < NA2; c++) { const a = c / NA2 * PI * 2, e = base[c] + (PI / 2 - base[c]) * rows[r]; dir.set(cos(e) * sin(a), sin(e), cos(e) * cos(a)); let m = 0; for (const d of head) { const k = d.dot(dir); if (k > m && k > d.length() * .93) m = k; } far.push(min(m, .117)); } yield; }
+    yield;
     const rad = reach(NE, NA2, put => { for (let k = 0; k < far.length; k++) put(k / NA2 | 0, k % NA2, far[k]); }, .1);
     const w = knownW('Head');
     yield* S.grid(NE + 1, NA2, (r, c) => { const a = c / NA2 * PI * 2, t = r ? rows[r - 1] : 0, e = base[c] + (PI / 2 - base[c]) * t, R0 = rad[(r ? r - 1 : 0) * NA2 + c];
@@ -218,7 +223,9 @@ function* build(R, o) {
     const mine = pts.filter(p => (p[3] === 'foot' || p[3] === 'leg') && p[0] * sg > 0 && p[1] < ankle + .2), feet = mine.filter(p => p[1] < ankle + .03);
     let z0 = 9, z1 = -9, low0 = 9, cx = 0; for (const p of feet) { z0 = min(z0, p[2]); z1 = max(z1, p[2]); low0 = min(low0, p[1]); cx += p[0]; } cx /= feet.length || 1;
     const shins = []; for (let i = 0; i < n; i++) if ((C[i] === 'foot' || C[i] === 'leg') && V[i].y < ankle + .25) shins.push(i);
+    yield;
     const near2 = skinNear(V, W, shins, 4, .0004);
+    yield;
     const put = (x, y, z, part, qa = 0) => S.vert(x, y, z, part, qa, near2(x, y, z));
     const NZ = q(18, 11, 7), NR2 = q(20, 12, 8), top1 = low0 + .01;
     const sec = []; for (let r = 0; r < NZ; r++) { const z = z0 + (z1 - z0) * r / (NZ - 1); let w = .02, h = low0 + .045, x0 = 9, x1 = -9; for (const p of feet) if (abs(p[2] - z) < (z1 - z0) / NZ + .006) { x0 = min(x0, p[0]); x1 = max(x1, p[0]); h = max(h, p[1]); } if (x0 < 9) { w = (x1 - x0) / 2; } sec.push([z, x0 < 9 ? (x0 + x1) / 2 : cx, w, min(h, ankle + .025)]); }
@@ -243,10 +250,11 @@ function* build(R, o) {
   yield;
   /* gloves: the hand itself, pushed out; the covered skin goes */
   const key = i => `${round(V[i].x * 2000)},${round(V[i].y * 2000)},${round(V[i].z * 2000)}`, NR = new Map();
-  for (let t = 0; t < I.length; t += 3) { const [a, b, c] = [V[I[t]], V[I[t + 1]], V[I[t + 2]]], f = b.clone().sub(a).cross(c.clone().sub(a)); for (let k = 0; k < 3; k++) { const h = key(I[t + k]); (NR.get(h) || NR.set(h, new THREE.Vector3()).get(h)).add(f); } }
+  for (let t = 0; t < I.length; t += 3) { if (t % 900 === 0) yield; const [a, b, c] = [V[I[t]], V[I[t + 1]], V[I[t + 2]]], f = b.clone().sub(a).cross(c.clone().sub(a)); for (let k = 0; k < 3; k++) { const h = key(I[t + k]); (NR.get(h) || NR.set(h, new THREE.Vector3()).get(h)).add(f); } }
   const gone = new Uint8Array(I.length / 3), made = new Map();
   const skin = i => { let k = made.get(i); if (k !== undefined) return k; const v = V[i], nn = NR.get(key(i)).clone().normalize(); k = S.vert(v.x + nn.x * .0042, v.y + nn.y * .0042, v.z + nn.z * .0042, GLOVE, 0, W[i]); made.set(i, k); return k; };
   for (let t = 0, j = 0; t < I.length; t += 3, j++) {
+    if (j % 500 === 499) yield;
     const a = I[t], b = I[t + 1], c = I[t + 2], all = f => f(a) && f(b) && f(c);
     if (all(i => C[i] === 'hand')) { gone[j] = 1; S.i.push(skin(a), skin(b), skin(c)); continue; }
     if (all(i => (C[i] === 'foot' || C[i] === 'leg') && V[i].y < ankle + .035)) gone[j] = 1; // inside the boot
@@ -256,12 +264,13 @@ function* build(R, o) {
   yield;
   // the trouser leg hangs loose over the top of the boot, and tucks in below it
   const drape = [];
-  for (let i = 0; i < n; i++) { const v = V[i]; if ((C[i] !== 'leg' && C[i] !== 'foot') || v.y > ankle + .3 || v.y < ankle + .02) continue;
+  for (let i = 0; i < n; i++) { if (i % 1000 === 999) yield; const v = V[i]; if ((C[i] !== 'leg' && C[i] !== 'foot') || v.y > ankle + .3 || v.y < ankle + .02) continue;
     const side = v.x > 0 ? 'L' : 'R', K = J[side + '_Calf'], F = J[side + '_Foot'], k = clamp((v.y - F.y) / (K.y - F.y), 0, 1), dx = v.x - (F.x + (K.x - F.x) * k), dz = v.z - (F.z + (K.z - F.z) * k), l = Math.hypot(dx, dz) || 1;
     const y = max(v.y, ankle + .085), r = min(max(l, .052), .075), ux = dx / l, uz = dz / l, [bx, bz, rx, rz] = shaft[side], out = (bx - F.x) * ux + (bz - F.z) * uz + 1 / Math.hypot(ux / (rx + .006), uz / (rz + .007)), push = (.018 + .004 * sin(y * 130 + dx * 60)) * smooth(ankle + .3, ankle + .15, y), to = v.y < ankle + .16 ? max(out + .011, y > v.y ? r + push : l + push) : l + push;
     drape.push([i, F.x + (K.x - F.x) * k + dx / l * to, y, F.z + (K.z - F.z) * k + dz / l * to]);
   }
   const keep = []; for (let j = 0; j < gone.length; j++) if (!gone[j]) keep.push(I[j * 3], I[j * 3 + 1], I[j * 3 + 2]);
+  yield;
   return { shell: S.geometry(), keep, drape };
 }
 
@@ -338,9 +347,9 @@ export function wardrobe(look, meta, seed) {
 const keyOf = (meta, style, low, lite) => { const detail = low ? 0 : style.hero && !lite ? 2 : 1; return { detail, ck: [meta.id, detail, +style.toque, +style.scarf, +style.hood, style.bag].join('|') }; };
 // cuts them out of its skin: 30 to 100 ms of sums, in steps
 function* make(group, meta, style, detail) {
-  const R = read(group); if (!R) return null; yield;
+  const R = yield* read(group); if (!R) return null; yield;
   const B = yield* build(R, { detail, toque: style.toque, scarf: style.scarf, hood: style.hood, bag: style.bag });
-  const trims = group.map((mesh, n) => {
+  const trims = []; for (const [n, mesh] of group.entries()) { yield;
     const a = R.from[n], b = R.from[n + 1], trim = new THREE.BufferGeometry(); for (const k in mesh.geometry.attributes) trim.setAttribute(k, mesh.geometry.attributes[k]);
     trim.setIndex(B.keep.filter(i => i >= a && i < b).map(i => i - a));
     const mine = B.drape.filter(d => d[0] >= a && d[0] < b);
@@ -348,7 +357,7 @@ function* make(group, meta, style, detail) {
       for (let i = 0; i < P.count; i++) v.fromBufferAttribute(P, i).toArray(moved, i * 3);
       for (const [i, x, y, z] of mine) R.world(x, y, z).applyMatrix4(back).toArray(moved, (i - a) * 3);
       trim.setAttribute('position', new THREE.BufferAttribute(moved, 3)); }
-    return trim; });
+    trims.push(trim); }
   return { trims, shell: B.shell };
 }
 

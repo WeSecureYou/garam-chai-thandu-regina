@@ -1,5 +1,6 @@
 // First-person view: on foot at head height, and a real built cabin in every driven vehicle.
 // Exported maths (needle/wheel) stay pure so they can be unit-tested in Node without a DOM.
+import { FootCam } from './footcam.js';
 import * as THREE from 'three';
 import { carView } from './carreflection.js';
 import { GLASS } from './lights.js';
@@ -335,7 +336,7 @@ export class Cockpit {
   // Restore every borrowed thing: head bones, shell visibility, camera near plane, cabin geometry.
   leave() {
     const P = this.G?.player, car = P && (P.car || (P.ride?.v ? P.ride : null));
-    if (car && car === this._car && this._int && !this._int.f1) this._park(); else this._clearCar(); this._setHead(false); this._restoreCam(); this._on = false;
+    if (car && car === this._car && this._int && !this._int.f1) this._park(); else this._clearCar(); this._setHead(false); this._restoreCam(); if (this.foot) this.foot.fresh = true; this._on = false;
     if (this.G?.me?.group) this.G.me.group.visible = true;
   }
   // Back to the outside view: the finished cabin stays with the car, out of sight, so looking inside again costs nothing.
@@ -1333,8 +1334,9 @@ export class Cockpit {
   _footCam(dt, P, C) {
     const G = this.G;
     if (this._car && !this._parked && this._car !== this._soon) this._clearCar(); else if (this._car && !this._parked && this._int) this._park();
-    this._setHead(true);
     if (G.me?.group) G.me.group.visible = true;
+    this._setHead(false); if ((this.foot ||= new FootCam(this)).update(dt, P, C)) return true; // the plain view below is for a body that has not loaded
+    this._setHead(true);
     const speed = Math.hypot(P.vx || 0, P.vz || 0);
     // turn the body to face the look once the neck would have to twist past sixty degrees
     if (speed < .4 && !P.rag && !G.dial?.fly && !G.talk) {
