@@ -79,7 +79,7 @@ function loadAnims() {
       const clips = {}, meta = {}, add = (gltf) => { for (const c of gltf.animations) clips[c.name] = c; Object.assign(meta, gltf.parser?.json?.asset?.extras?.anims); };
       loader.load(BASE + 'anims.glb' + __PEOPLE__, (gltf) => {
         add(gltf);
-        loader.load(BASE + 'walks.glb' + __PEOPLE__, (more) => { add(more); resolve({ clips, meta }); }, undefined, () => resolve({ clips, meta }));
+        loader.load(BASE + 'walks.glb' + __PEOPLE__, (more) => { add(more); resolve({ clips, meta }); setTimeout(() => loader.load(BASE + 'fight.glb' + __PEOPLE__, add, undefined, () => {}), 6000); /* the first punch is a while away */ }, undefined, () => resolve({ clips, meta }));
       }, undefined, (e) => { animsP = null; reject(e); });
     });
   }
@@ -134,6 +134,7 @@ import { plant } from './feet.js';
 import { carry, walkStyle } from './walks.js';
 import { fallPose } from './getup.js';
 import { carPose } from './carentry.js';
+import { fightMix, fightClock, fightPose } from './fight.js';
 
 export async function warmPeople(r) {
   if (LEAN || LITE) return; const seen = new Set(), rest = () => new Promise(ok => requestAnimationFrame(() => setTimeout(ok, 8)));
@@ -624,7 +625,7 @@ export class RealisticAvatar {
   }
 
   action(k) {
-    let a = this.actions[k]; if (a !== undefined) return a; const c = this.anims.clips, clip = c[this.sex + k] || c['f_' + k] || c['m_' + k]; if (!clip) return this.actions[k] = null;
+    let a = this.actions[k]; if (a !== undefined && (a || !k.startsWith('fg_'))) return a; const c = this.anims.clips, clip = c[this.sex + k] || c['f_' + k] || c['m_' + k]; if (!clip) return this.actions[k] = null;
     a = this.mixer.clipAction(clip); a.enabled = true; a.setEffectiveWeight(0); a.play(); a.time = GAITS.has(k) ? 0 : (this.t || 0) * 1.3 % clip.duration; a.info = this.anims.meta[clip.name] || {}; return this.actions[k] = a;
   }
   // eases every clip towards its wanted share; the shares always add up to one
@@ -673,7 +674,7 @@ export class RealisticAvatar {
     this.headY = _vA.y + 0.08 * this.scale;
   }
 
-  update(dt, { speed = 0, state = "idle", talking = false, look, prop, prog = 0, rag, cabin, motion, car } = {}, parentGroup) {
+  update(dt, { speed = 0, state = "idle", talking = false, look, prop, prog = 0, rag, cabin, motion, car, fight } = {}, parentGroup) {
     dt = min(dt, 0.1);
     this.t += dt;
     this.accDt += dt;
@@ -705,6 +706,7 @@ export class RealisticAvatar {
     const isSeated = SEATED.has(state), T = this.want; for (const k in T) delete T[k];
     const moving = speed > .12, sd = (this.t * .13 + this.fidT) | 0;
     if (state === 'car') { if (car.sit > .001) T.sit = car.sit; if (car.sit < .999) { this.gaits(speed, stepDt); for (const k in T) if (k !== 'sit') T[k] *= 1 - car.sit; } }
+    else if (state === 'fight') fightMix(this, fight, stepDt, speed);
     else if (state === 'jump') this.gaits(speed, 0); // the stride is held in the air
     else if (isSeated) T.sit = 1;
     else if (state === 'talk') T[sd % 3 === 1 ? 'talk2' : 'talk'] = 1;
@@ -718,7 +720,7 @@ export class RealisticAvatar {
         if (this.fid) { for (const k in T) T[k] *= .05; T[this.fid] = 1; }
       }
     } else T[this.stand] = 1; // the hand-made poses start from standing
-    this.blend(state === 'car' || isSeated && (this.stateT < .1 || !this.posed) ? 1 : 1 - exp(-stepDt * (isSeated ? 30 : moving ? 9 : 6))); // whoever is put in a seat sits at once
+    this.blend(state === 'car' || isSeated && (this.stateT < .1 || !this.posed) ? 1 : 1 - exp(-stepDt * (isSeated ? 30 : state === 'fight' && fight.clip ? 22 : moving ? 9 : 6))); if (state === 'fight') fightClock(this, fight); // whoever is put in a seat sits at once
     if (isSeated && this.actions.sit) { const still = state !== 'sit'; this.actions.sit.timeScale = still ? 0 : 1; if (still) this.actions.sit.time = 0; } // hands stay on the wheel, no chatting gestures while driving
     // The mixer leaves a bone alone while its clip holds still, so last frame's hand-made turns are taken off first;
     // otherwise they pile up and arms and heads slowly wind round.
@@ -829,9 +831,10 @@ export class RealisticAvatar {
     }
 
     if (this.lodLevel < 2 && parentGroup) this.relax(stepDt, parentGroup, state === 'idle' && speed < .12 && !this.fid);
-    if (parentGroup && this.lodLevel < 2 && FREE.has(state)) this.strafe(stepDt, speed, parentGroup); else this.backing = false;
+    if (parentGroup && this.lodLevel < 2 && (FREE.has(state) || state === 'fight' && !fight.clip)) this.strafe(stepDt, speed, parentGroup); else this.backing = false;
     if (parentGroup && this.lodLevel < 2 && FREE.has(state) || state === 'jump' && !motion && parentGroup) motion ||= this.derive(stepDt, speed, state, parentGroup);
     if (motion && parentGroup && this.lodLevel < 2) motionPose(this, stepDt, motion);
+    if (state === 'fight' && parentGroup) fightPose(this, fight, stepDt, parentGroup, speed);
     if (car) { carPose(this, car); if (car.sit > .98 && !car.two && this.lodLevel < 2 && parentGroup) this.pedals(parentGroup); }
     if ((state === 'eat' || state === 'drinkchai') && this.reach && this.lodLevel < 2) this.feed(this.reach);
     // Toggle chai cup prop
@@ -897,7 +900,7 @@ export class RealisticAvatar {
     if (parentGroup && this.lodLevel === 0 && PLANT.has(state) && state !== 'eat' && state !== 'drinkchai') this.easeHands();
 
     // feet held to the ground, for those near enough to see them
-    if (this.lodLevel === 0 && parentGroup && !car && PLANT.has(state) && !(motion?.air)) plant(this, stepDt, parentGroup, motion?.crouch); else this.feet = null;
+    if (this.lodLevel === 0 && parentGroup && !car && (PLANT.has(state) || state === 'fight') && !(motion?.air)) plant(this, stepDt, parentGroup, state === 'fight' ? .02 : motion?.crouch, state === 'fight' && (fight.clip || speed < .6)); else this.feet = null;
 
     if (this.locks && this.lodLevel === 0) { // trails behind, swings out of turns, settles with a small overshoot
       const p = this.locks.m.userData.sway, v = this.locks.v, h = min(stepDt, .033), fast = min(speed, 6);

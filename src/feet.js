@@ -15,7 +15,9 @@ export function setKerb(f) { kerb = f; }
 
 const foot = () => ({ on: false, x: 0, z: 0, yaw: 0, ox: 0, oz: 0, oy: 0, al: 0, th: 0, step: 0, pin: 0, lx: 0, lz: 0, px: null, pz: 0, up: 0, sx: 0, sz: 0, syaw: 0, hop: 0, hopH: 0 });
 
-export function plant(av, dt, group, crouch = 0) {
+// `stance`: fists up or striking. The body may be moved as fast as it likes, the feet follow in quick steps, a foot the
+// clip lifts is let go, and one that turns on its ball may turn.
+export function plant(av, dt, group, crouch = 0, stance = false) {
   const bones = av.bones, R = av.root;
   const bip = bones.get('Bip01'), pelvis = bones.get('Bip01_Pelvis');
   const legs = av.legs ||= ['L', 'R'].map(s => ({ s, hip: bones.get(`Bip01_${s}_Thigh`), knee: bones.get(`Bip01_${s}_Calf`), foot: bones.get(`Bip01_${s}_Foot`), toe: bones.get(`Bip01_${s}_Toe0`) }));
@@ -29,16 +31,16 @@ export function plant(av, dt, group, crouch = 0) {
   const vx = (P0.x - S.px) / dt, vz = (P0.z - S.pz) / dt, raw = hypot(vx, vz); S.px = P0.x; S.pz = P0.z;
   S.v += (raw - S.v) * min(1, dt * 20);
   if (raw > .15) { S.dx += (vx / raw - S.dx) * min(1, dt * 20); S.dz += (vz / raw - S.dz) * min(1, dt * 20); }
-  const moving = S.v > .22, k = av.scale;
+  const moving = !stance && S.v > .22, k = av.scale;
   // setting off and pulling up take short quick steps: the clip's reach is drawn in, and the clock runs faster for it
   S.slow = raw < S.v - .06 ? .25 : max(0, S.slow - dt);
   S.gone = moving ? S.gone + raw * dt : 0; S.still = moving ? 0 : S.still + dt;
   if (!moving) { // standing: remember how high the hips and the balls of the feet are
-    S.tall += (high - S.tall) * min(1, dt * 3); av.tall = S.tall;
-    if (S.still > .5) { legs[0].toe.getWorldPosition(B); let y = B.y; legs[1].toe.getWorldPosition(B); av.ball = clamp(min(y, B.y) - P0.y, 0, .06); }
+    if (!stance) S.tall += (high - S.tall) * min(1, dt * 3); av.tall = S.tall;
+    if (S.still > .5 && !stance) { legs[0].toe.getWorldPosition(B); let y = B.y; legs[1].toe.getWorldPosition(B); av.ball = clamp(min(y, B.y) - P0.y, 0, .06); }
   }
   const least = .68 - .14 * sm(1.4, 2.4, S.v);
-  const reach = S.still > .7 ? 1 : !moving || S.slow > 0 && S.v < 3.2 ? least : least + (1 - least) * sm(.5, 1.6, S.gone);
+  const reach = stance || S.still > .7 ? 1 : !moving || S.slow > 0 && S.v < 3.2 ? least : least + (1 - least) * sm(.5, 1.6, S.gone);
   av.short = reach;
   if (moving && !S.going && !S.fresh) { const f = S.f[S.f[0].al < S.f[1].al ? 0 : 1]; if (!f.hop && S.v < 3) { f.hop = .001; f.hopH = .045; } }
   S.going = moving;
@@ -65,7 +67,7 @@ export function plant(av, dt, group, crouch = 0) {
     // left behind: the clip has swung this foot on, or the other one has gone too far ahead of it
     const trail = moving && front > held && (front - held > apart || f.on && W.al - held > .14 * k);
     const hold = S.v < .45;
-    const want = !moving ? f.on || hypot(f.ox, f.oz) < .03 : !trail && (hold ? h < (f.on ? .13 : .085) * k : f.on ? h < .12 * k && back > S.v * .1 : h < .085 * k && back > S.v * .45);
+    const want = stance ? h < (f.on ? .13 : .09) * k && (f.on || hypot(f.ox, f.oz) < .06) : !moving ? f.on || hypot(f.ox, f.oz) < .03 : !trail && (hold ? h < (f.on ? .13 : .085) * k : f.on ? h < .12 * k && back > S.v * .1 : h < .085 * k && back > S.v * .45);
     if (f.on && (!want || hypot(f.x - W.toe.x, f.z - W.toe.z) > (moving ? .42 : .9))) { // let go: ease from here back to the clip
       f.ox = f.x - W.toe.x; f.oz = f.z - W.toe.z; f.oy = wrap(f.yaw - W.yaw); f.on = false; if (moving && !f.step) { f.pin = .001; f.lx = f.x; f.lz = f.z; } f.step = 0;
       if (moving && kerb && !f.hop) { // a swing that will land across the kerb goes up and over it
@@ -80,30 +82,32 @@ export function plant(av, dt, group, crouch = 0) {
 
   // standing: a foot left too far behind, or turned too far from the body, takes a step; one at a time, the rear one first
   if (!moving) {
-    let worst = -1, we = 1;
-    if (!S.f[0].step && !S.f[1].step) for (let i = 0; i < 2; i++) { const f = S.f[i]; if (!f.on) continue; let e = max(hypot(f.x - LEG[i].toe.x, f.z - LEG[i].toe.z) / .055, abs(wrap(f.yaw - LEG[i].yaw)) / .6); if (e > 1 && along(f.x, f.z) < along(S.f[1 - i].x, S.f[1 - i].z) - .1) e += 100; if (e > we) { we = e; worst = i; } }
+    let worst = -1, we = 1; if (stance) for (let i = 0; i < 2; i++) { const f = S.f[i]; if (f.on && !f.step) f.yaw = LEG[i].yaw; }
+    if (!S.f[0].step && !S.f[1].step) for (let i = 0; i < 2; i++) { const f = S.f[i]; if (!f.on) continue; let e = max(hypot(f.x - LEG[i].toe.x, f.z - LEG[i].toe.z) / (stance ? .1 : .055), abs(wrap(f.yaw - LEG[i].yaw)) / .6); if (e > 1 && along(f.x, f.z) < along(S.f[1 - i].x, S.f[1 - i].z) - .1) e += 100; if (e > we) { we = e; worst = i; } }
     if (worst >= 0) { const f = S.f[worst]; f.step = .001; f.sx = f.x; f.sz = f.z; f.syaw = f.yaw; }
   }
 
   // how far the hips may sit below standing height, and how much of that the clip has used already
-  const low = (crouch > .01 ? .3 : .034 + .018 * sm(1.6, 2.4, S.v) + .06 * sm(4, 6, S.v)) * k, used = S.tall - high, room = low - used;
+  const low = (stance ? .13 : crouch > .01 ? .3 : .034 + .018 * sm(1.6, 2.4, S.v) + .06 * sm(4, 6, S.v)) * k, used = S.tall - high, room = low - used;
   let drop = 0, rise = 0;
   SIDE.set(S.dz, 0, -S.dx).normalize(); // turning about this lifts whatever lies behind
   for (let i = 0; i < 2; i++) {
     const f = S.f[i], W = LEG[i]; let tx, tz; W.lift = 0;
+    W.lift = max(0, (moving ? .002 : av.ball || .025) - (W.toe.y - P0.y)); // the ball of the foot never goes into the ground
     if (f.on && f.step) { // the arc of one small step
-      f.step = min(1, f.step + dt / .25); const c = max(0, min(1, (f.step - .2) / .66)), u = c * c * (3 - 2 * c);
-      f.x = f.sx + (W.toe.x - f.sx) * u; f.z = f.sz + (W.toe.z - f.sz) * u; f.yaw = f.syaw + wrap(W.yaw - f.syaw) * u; W.lift = Math.sqrt(sin(PI * f.step)) * .078 * k;
+      f.step = min(1, f.step + dt / (stance ? .17 : .25)); const c = max(0, min(1, (f.step - .2) / .66)), u = c * c * (3 - 2 * c);
+      let nx = f.sx + (W.toe.x - f.sx) * u, nz = f.sz + (W.toe.z - f.sz) * u; const far = hypot(nx - f.x, nz - f.z), most = 5 * dt; // the pose may change at once, a foot may not
+      if (far > most) { nx = f.x + (nx - f.x) * most / far; nz = f.z + (nz - f.z) * most / far; } f.x = nx; f.z = nz; f.yaw = f.syaw + wrap(W.yaw - f.syaw) * u; W.lift += Math.sqrt(sin(PI * f.step)) * .078 * k;
       if (f.step >= 1) f.step = 0;
     }
     if (f.on) { tx = f.x; tz = f.z; W.dy = wrap(f.yaw - W.yaw); }
     else if (f.pin) { // lift-off: the ball of the foot comes straight up off its spot before it goes anywhere
       f.pin = min(1, f.pin + dt / .09); const up = (av.ball || .025) + .033 * k - (W.toe.y - P0.y);
-      tx = f.lx; tz = f.lz; W.dy = f.oy; W.lift = max(0, up) * min(1, f.pin * 1.6);
+      tx = f.lx; tz = f.lz; W.dy = f.oy; W.lift = max(W.lift, max(0, up) * min(1, f.pin * 1.6));
       f.ox = f.lx - W.toe.x; f.oz = f.lz - W.toe.z; if (f.pin >= 1 || up <= 0 && f.pin > .3 || !moving) f.pin = 0;
     } else { // a foot still on the floor is picked up while it makes its way back, never dragged
       const e = exp(-dt * (moving ? 7 + S.v * 3 : 11)); f.ox *= e; f.oz *= e; f.oy *= e; tx = W.toe.x + f.ox; tz = W.toe.z + f.oz; W.dy = f.oy;
-      W.lift = max(0, min(.06, hypot(f.ox, f.oz) * .4) - max(0, W.toe.y - P0.y - .025)) * k;
+      W.lift = max(W.lift, max(0, min(.06, hypot(f.ox, f.oz) * .4) - max(0, W.toe.y - P0.y - .025)) * k);
     }
     // a foot on its way forward clears the floor; it never scuffs along it
     if (!f.on && !f.pin) W.lift = max(W.lift, max(0, (av.ball || .025) + .034 * k - (W.toe.y - P0.y)) * W.swing);
@@ -124,12 +128,12 @@ export function plant(av, dt, group, crouch = 0) {
     let th = f.th, need = place(th);
     if ((f.on || f.pin) && behind > 0) while (need > room && th < 1.05) need = place(th += .07);
     W.th = th; drop = max(drop, need);
-    if ((f.on || f.pin) && moving && need > room + .03) { f.pin = 0; f.ox = f.x - W.toe.x; f.oz = f.z - W.toe.z; f.oy = wrap(f.yaw - W.yaw); f.on = false; } // out of reach
+    if ((f.on || f.pin) && (moving || stance) && need > room + .03) { f.pin = 0; f.ox = f.x - W.toe.x; f.oz = f.z - W.toe.z; f.oy = wrap(f.yaw - W.yaw); f.on = false; } // out of reach
   }
   const top = max(0, room);
   S.drop += (min(drop, top) - S.drop) * min(1, dt * (drop > S.drop ? 28 : 9));
   // a clip that squats further than a person would is lifted back up
-  const sink = min(S.drop, top) - (S.v > .5 ? max(0, -room) : 0) - rise * .022;
+  const sink = min(S.drop, top) - (stance ? max(0, -room - .05 * k) : S.v > .5 ? max(0, -room) : 0) - rise * .022;
 
   if (abs(sink) > .002) {
     if (!av.shifted) { (av.hip ||= V()).copy(bip.position); av.shifted = true; }
