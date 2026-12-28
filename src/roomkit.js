@@ -130,7 +130,7 @@ const softTex = () => canvasTex(128, 128, (g) => { for (let i = 0; i < 28; i++) 
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), M = new THREE.Matrix4(), S = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
 
 export class RoomKit {
-  constructor(I, seed = 1) { this.I = I; I.kit = this; this.few = I.few; this.r = rng(seed * 977 + 5); this.parts = new Map(); this.items = new Map(); this.shad = []; this.mats = new Map(); this.sheet = new Map(); this.tubes = []; }
+  constructor(I, seed = 1) { this.I = I; I.kit = this; this.few = I.few; this.r = rng(seed * 977 + 5); this.parts = new Map(); this.items = new Map(); this.shad = []; this.mats = new Map(); this.sheet = new Map(); this.tubes = []; this.mirrors = new Map(); }
   keep(...x) { this.I.junk.push(...x); return x[0]; }
   // a texture goes up to the graphics chip when it is made, not all together on the first frame
   up(t) { this.I.G.r.initTexture?.(t); return this.keep(t); }
@@ -164,6 +164,8 @@ export class RoomKit {
   }
   // a small round downlight sunk in the ceiling
   pot(x, y, z, color = '#ffe7c2', i = 1, down = 1) { const I = this.I; I.put(new THREE.CylinderGeometry(.095, .095, .02, 16), I.mat('#efece4', .5), x, y - .01, z); I.put(new THREE.CylinderGeometry(.065, .065, .012, 16), I.mat(color, 1, 0, 2.2), x, y - .024, z); this.tubes.push([x, z, .16, .16, color]); this.light(x, y - .06, z, color, i, down); }
+  // a mirror; mirrors() puts the picture in once the room stands
+  mirror(w, h, x, y, z, ry) { const I = this.I; this.mirrorMat ||= this.keep(new THREE.MeshBasicMaterial({ color: '#7d8488', map: this.up(canvasTex(4, 4, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 4, 4); })) })); const g = this.keep(new THREE.PlaneGeometry(w, h)), q = new THREE.Mesh(g, this.mirrorMat); q.position.set(x, y, z); q.rotation.y = ry; I.g.add(q); const k = ry.toFixed(1), M = this.mirrors.get(k) || this.mirrors.set(k, { x, y, z: 0, ry, list: [] }).get(k); M.list.push([q, Math.sin(ry) ? z * -Math.sin(ry) : x, w, h]); }
   // many little lit screens as one mesh
   screens(list, mt) { this.lit = [list, roomLit(mt)]; }
   // floor, walls, ceiling and the way out, which is always in the south wall
@@ -253,10 +255,22 @@ function street(g, r, W, H, night) {
 
 // The street as it is right now, seen from the door: the game camera is turned round for a moment while the screen is
 // dark, and what it draws is kept as the view beyond the glass. Nothing new is compiled for it.
-export async function lookOut(G, o) {
-  const at = o.hall || o.door || o, eye = (at.y || 0) + 1.6; if (at.x === undefined || at.yaw === undefined || G.inside && !o.hall || G.plane?.on || !G.frame) return null;
-  const own = Object.hasOwn(G, 'camera') && G.camera, C = G.cam, fov = 64, sn = Math.sin(at.yaw), cs = Math.cos(at.yaw), seen = G.me.group.visible, canvas = document.createElement('canvas'); let n = 0;
-  G.camera = () => { G.me.group.visible = false; C.position.set(at.x + sn * .3, eye, at.z + cs * .3); C.fov = fov; C.lookAt(at.x + sn * 9, eye, at.z + cs * 9); C.updateProjectionMatrix(); C.updateMatrixWorld(); };
-  const ok = await new Promise(done => { const k = setTimeout(() => { delete G.frame; done(0); }, 900); G.frame = function (...a) { Object.getPrototypeOf(G).frame.apply(G, a); if (++n < 4) return; clearTimeout(k); delete G.frame; const c = G.r.domElement; canvas.width = Math.min(1024, Math.round(1024 * c.width / c.height)); canvas.height = Math.round(canvas.width * c.height / c.width); try { canvas.getContext('2d').drawImage(c, 0, 0, canvas.width, canvas.height); done(1); } catch { done(0); } }; });
+// the game's own camera put somewhere for a few frames while the screen is dark, and the picture kept: a window's view, a mirror
+async function snap(G, at, fov = 64, px = 1024) {
+  const own = Object.hasOwn(G, 'camera') && G.camera, C = G.cam, sn = Math.sin(at.yaw), cs = Math.cos(at.yaw), seen = G.me.group.visible, canvas = document.createElement('canvas'); let n = 0;
+  G.camera = () => { G.me.group.visible = false; C.position.set(at.x + sn * .3, at.y, at.z + cs * .3); C.fov = fov; C.lookAt(at.x + sn * 9, at.y, at.z + cs * 9); C.updateProjectionMatrix(); C.updateMatrixWorld(); };
+  const ok = await new Promise(done => { const k = setTimeout(() => { delete G.frame; done(0); }, 900); G.frame = function (...a) { Object.getPrototypeOf(G).frame.apply(G, a); if (++n < 4) return; clearTimeout(k); delete G.frame; const c = G.r.domElement; canvas.width = Math.min(px, Math.round(px * c.width / c.height)); canvas.height = Math.round(canvas.width * c.height / c.width); try { canvas.getContext('2d').drawImage(c, 0, 0, canvas.width, canvas.height); done(1); } catch { done(0); } }; });
   if (own) G.camera = own; else delete G.camera; G.me.group.visible = seen; return ok ? { canvas, fov, aspect: canvas.width / canvas.height } : null;
+}
+export async function lookOut(G, o) {
+  const at = o.hall || o.door || o; if (at.x === undefined || at.yaw === undefined || G.inside && !o.hall || G.plane?.on || !G.frame) return null;
+  return snap(G, { x: at.x, y: (at.y || 0) + 1.6, z: at.z, yaw: at.yaw });
+}
+// fills the room's mirrors, one picture per wall they hang on
+export async function mirrors(I) {
+  const G = I.G; for (const { x, y, z, ry, list } of I.kit?.mirrors.values() || []) {
+    if (G.inside !== I || !G.frame) return; const v = await snap(G, { x: I.g.position.x + x, y, z: I.g.position.z + z, yaw: ry }, 60, 640); if (!v || G.inside !== I) return;
+    const map = new THREE.CanvasTexture(v.canvas); map.colorSpace = THREE.SRGBColorSpace; I.kit.up(map); I.kit.mirrorMat.map = map; const m = I.kit.keep(I.kit.mirrorMat.clone()); m.map = map; m.color.setScalar(1.15);
+    for (const [q, u, w, h] of list) { const a = q.geometry.attributes.uv, H = .78, W = H * w / h / v.aspect, mid = Math.min(1 - W / 2, Math.max(W / 2, .5 + u * .09)); for (let k = 0; k < a.count; k++) a.setXY(k, mid + (.5 - a.getX(k)) * W, .5 + (a.getY(k) - .5) * H - .03); a.needsUpdate = true; q.material = m; }
+  }
 }

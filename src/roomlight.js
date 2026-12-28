@@ -48,7 +48,7 @@ export class LightGrid {
   }
   // something that stands in the way of light; y is its underside. Thin boards count as whole ones.
   block(w, h, d, x, y, z, ry = 0) {
-    const s = [w, h, d].sort((a, b) => b - a); if (s[1] < .14 || s[0] < .2) return; const { c, nx, ny, nz } = this, cs = Math.cos(ry), sn = Math.sin(ry), ex = (Math.abs(cs) * w + Math.abs(sn) * d) / 2, ez = (Math.abs(sn) * w + Math.abs(cs) * d) / 2;
+    const s = [w, h, d].sort((a, b) => b - a); if (s[1] < .14 || s[0] < .2 || h < .22 && y + h > this.h - .3 && y < this.h - .01) return; const { c, nx, ny, nz } = this, cs = Math.cos(ry), sn = Math.sin(ry), ex = (Math.abs(cs) * w + Math.abs(sn) * d) / 2, ez = (Math.abs(sn) * w + Math.abs(cs) * d) / 2;
     const i0 = Math.max(0, (x - ex - this.x0) / c | 0), i1 = Math.min(nx - 1, (x + ex - this.x0) / c | 0), j0 = Math.max(0, (y - this.y0) / c | 0), j1 = Math.min(ny - 1, (y + h - this.y0) / c | 0), k0 = Math.max(0, (z - ez - this.z0) / c | 0), k1 = Math.min(nz - 1, (z + ez - this.z0) / c | 0);
     const thin = Math.min(w, h, d), over = (a, b, lo) => Math.max(0, Math.min(b, lo + c) - Math.max(a, lo)) / c, turned = Math.abs(sn * cs) > .02;
     for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
@@ -76,6 +76,8 @@ export class LightGrid {
       }
       if (k % 2) yield;
     }
+    // one cell's rounding must not show as a stripe on a wall: average each free cell with its free neighbours
+    for (const T of [D, F]) for (const [st, len, a, na, b, nb] of [[1, nx, nx, ny, S, nz], [nx, ny, 1, nx, S, nz], [S, nz, 1, nx, nx, ny]]) { for (let q = 0; q < nb; q++) for (let p = 0; p < na; p++) for (let h = 0; h < 3; h++) { let was = 0, on = 0; for (let t = 0, o = p * a + q * b; t < len; t++, o += st) { const w = solid[o] > .85 ? 0 : 1, v = T[o * 3 + h], nx1 = t + 1 < len && solid[o + st] <= .85; if (w) T[o * 3 + h] = (v * 2 + (on ? was : v) + (nx1 ? T[(o + st) * 3 + h] : v)) / 4; was = v; on = w; } } yield; }
     // what the walls, floor and goods throw back: the direct light spread wide, little of it reaching closed corners
     // and what has bounced round the whole room, which is what lights a ceiling
     const all = [0, 0, 0]; let free = 0; for (let o = 0; o < N; o++) if (solid[o] < .3) { free++; for (let h = 0; h < 3; h++) all[h] += D[o * 3 + h]; } const shell = (i, j, k) => i < lo[0] || i > hi[0] || j < lo[1] || j > hi[1] || k < lo[2] || k > hi[2];

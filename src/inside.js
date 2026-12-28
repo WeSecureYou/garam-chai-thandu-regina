@@ -11,7 +11,7 @@ import { brandFor, drawSign, word, MENUS, THEMES } from './brands.js';
 import { Kit, sharedMats } from './storefront.js';
 import { buildVaultRoom } from './vaultroom.js';
 import { roomFor } from './rooms.js';
-import { RoomKit, lookOut } from './roomkit.js';
+import { RoomKit, lookOut, mirrors } from './roomkit.js';
 import { roomLit } from './roomlight.js';
 import { RoomSound } from './roomsound.js';
 export const OX = 9000, OZ = 9000;
@@ -373,6 +373,8 @@ export class Inside {
     if (this.sound && G.audio.ready) (this.snd ||= new RoomSound(G.audio, this.sound, [this.till_ ? [OX + this.till_[0], OZ + this.till_[1]] : [OX, OZ], ...(this.stockSpots || [])])).tick(dt);
     if (this.job) this.job(dt); this.anim?.(dt); if (this.ready) this.ready.t -= dt; if (this.kind === 'jail') return; if (G.police.stars) { this.heat += dt; if (this.kind === 'home') { G.police.hide += dt * 1.2; if (G.police.hide > 4 + G.police.stars * .8) { G.police.hide = 0; G.police.stars--; G.police.heat = G.police.stars; G.hud.stars(G.police.stars); } } else if (this.heat > 34) { G.busted(); this.heat = -99; } else if (this.heat > 20 && !this.warned) { this.warned = 1; G.hud.note({ gu: 'પોલીસ દરવાજે આવી ગઈ. ભાગ!', en: 'Police are at the door. Run!' }, 'bad'); } }
   }
+  // the last touches that need the finished room, still behind the dark screen
+  finish() { return mirrors(this); }
   dispose() { const G = this.G; this.snd?.stop(); G.scene.remove(this.g); for (const s of this.seg) G.walls.remove(s); for (const n of this.npc) { G.scene.remove(n.c.group); n.c.group.position.y = 0; G.giveChar(n.c); } for (const j of this.junk) j.dispose?.(); for (const l of G.pl) { l.intensity = 0; l.distance = 17; } }
 }
 // Going in with the screen dark: the room is built a few milliseconds per frame. Rooms of the old kind are built by enterNow.

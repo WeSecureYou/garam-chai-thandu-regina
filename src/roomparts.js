@@ -34,6 +34,11 @@ export function gondola(K, x, z0, z1, { h = 1.85, levels = 5, depth = .42, steel
   }
   K.solid(x, zc, sides.length > 1 ? depth * 2 + .06 : depth + .06, len);
 }
+// the end of a run of shelves, facing south at z: four short shelves of what is on offer
+export function endcap(K, x, z, list, { w = .86, levels = 4, h = 1.9, steel = 'gloss:#e3e5e4', text, bg = '#ffd91f', fg = '#b01217' } = {}) {
+  const I = K.I, r = K.r; K.box(w, .14, .44, 'gloss:#3c4043', x, 0, z + .22, 0, 0); for (let l = 0; l < levels; l++) { const p = list[l % list.length], gap = (h - .2) / levels, y = .16 + l * gap; if (l) K.box(w, .022, .42, steel, x, y - .022, z + .21, 0, 0); const n = Math.floor((w - .04) / (p[2] + .008)); for (let k = 0; k < n; k++) for (let j = 0; j < Math.min(p[5], Math.floor((gap - .04) / p[3])); j++) K.goods(p[0], p[1], x + (k - (n - 1) / 2) * (p[2] + .008), y + j * p[3], z + .42 - p[4] / 2 - .02, p[2], p[3], p[4], p[0] === 'box' ? (r() - .5) * .06 : r() * 6); }
+  for (const s of [-1, 1]) K.box(.025, h, .44, steel, x + s * (w / 2 + .012), 0, z + .22, 0, 0); if (text) board(K, w + .04, .24, text, bg, fg, x, h + .1, z + .43, 0, .1); K.solid(x, z + .22, w + .05, .46);
+}
 // shelves against a wall: ry is the way they face
 export function wallBay(K, x, z, len, ry, { h = 2.1, levels = 5, depth = .4, steel = 'gloss:#e3e5e4', back = 'paint:#c9cccb', foot = '#3a3d40', want, rail = '#d9dbda', glow, tags = true }) {
   const I = K.I, c = Math.cos(ry), s = Math.sin(ry), at = (u, out) => [x + u * c + out * s, z - u * s + out * c], b = (w, hh, d, m, u, y, out, kit, r = 0) => { const [a, e] = at(u, out); (kit ? K : I).box(w, hh, d, m, a, y, e, ry, r); };
