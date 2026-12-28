@@ -30,8 +30,9 @@ stood beside it. Signs and logos are missing on purpose until there is one free 
 | McCallum Hill Centre, Tower I | 1874 Scarth Street | McCallum Tower I, Regina.jpg, Daryl Mitchell, CC BY-SA 2.0; McCallum Centre Towers, street.jpg, Daryl Mitchell, CC BY-SA 2.0; A | not compared yet | signs missing |
 | McCallum Hill Centre, Tower II | 1881 Scarth Street | McCallum Centre Towers, street.jpg, Daryl Mitchell, CC BY-SA 2.0; A | not compared yet | signs missing |
 | Hill Centre III | 12th Avenue and Hamilton Street | Hill Centre III.png, Gibbs Gage Architects, CC BY-SA 4.0; A | not compared yet | sign missing |
-| FCC Tower | 1800 Hamilton Street | A | not compared yet | in A the glass is much darker and the roof has a blue slope: both wrong in the game |
-| Agriculture Place | 1820 Hamilton Street | A | not compared yet | no model: a plain block of the open map's height and colour; the real one steps down |
+| FCC Tower | 1800 Hamilton Street | A; B | not compared yet | roof 58 m; its north-west side is not visible in either picture and is guessed; sign missing |
+| Agriculture Place | 1820 Hamilton Street | A | not compared yet | lengths of the four parts read by eye, street side not seen |
+| BMO building | beside the Canada Life building | A; B | not compared yet | sign missing |
 | TD Building | 1914 Hamilton Street | A | not compared yet | sign missing; height read from A, 55 m (open map 58) |
 | Grenfell Tower | 1945 Hamilton Street | A | not compared yet | height read from A, 46.5 m (open map 51) |
 | The Hamilton | 1867 Hamilton Street | A | not compared yet | height read from A, 43.5 m (open map 60) |
@@ -72,7 +73,7 @@ stood beside it. Signs and logos are missing on purpose until there is one free 
 | Dr John Archer Library | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
 | Archer tower flats | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
 
-**Score: 0 matches confirmed, 47 modelled and not compared, 1 without a model, of 95,812.**
+**Score: 0 matches confirmed, 49 modelled and not compared, of 95,812.**
 
 ## Street by street
 Footprints are the open map's everywhere. Measured floors and heights are in `tools/measured.json`, with the source of each.
