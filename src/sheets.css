@@ -10,6 +10,8 @@
 .sheet>.back{margin-top:var(--s5);background:var(--veil);color:var(--t0);font:640 18px/1 var(--f);padding:0 var(--s5);min-height:48px}
 .sheet>.back:hover{background:var(--veil-2)}
 .sheet.set{display:grid!important;grid-template:auto minmax(0,1fr)/minmax(165px,220px) minmax(0,700px);gap:clamp(10px,3dvh,28px) 5vw;align-items:stretch}
+/* Controls reach the far edge on landscape phones, even against bright snow. */
+.sheet.set:not(.main){background:linear-gradient(90deg,var(--g0),var(--smoke-2) 44%)}
 .sheet.set>header{grid-column:1/-1;display:flex;align-items:center;gap:var(--s4);margin:0!important}
 .sheet.set header h2{font:800 clamp(32px,5vw,72px)/1.15 var(--f);font-stretch:78%;margin:0}
 .sheet.set header .back{margin:0;min-height:44px;background:var(--veil);border-radius:var(--r1);color:var(--t0)}
