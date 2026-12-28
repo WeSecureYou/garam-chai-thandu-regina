@@ -54,3 +54,5 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - A damper on a light wheel blows up when c/mu*H > 2 (F1 gave NaN): solve it implicitly, as `src/suspension.js` does.
 - Ground gone white or black with no console error is a shader compile error: capture with `Q='high&shaders'`.
 - Queued Mac jobs wait 10-60 min: run them from a frozen copy of the tree and keep editing meanwhile.
+- One prop model that throws stops the game loading: build every `*_KINDS` model in node (vite ssrLoadModule) first.
+- Hiding one object to count its draw calls swings with shadow updates: time whole frames into a render target instead.
