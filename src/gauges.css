@@ -51,3 +51,12 @@
 @media (max-width:760px) and (orientation:portrait){
   #ui:has(#speed:not([hidden])) :is(#sub,#prompt){bottom:calc(38px + var(--sb) + 104px * var(--pad-scale,1) + min(28vw,115px))!important}
 }
+
+/* Six auxiliary buttons occupy the pedal side. Keep speech above the steering thumb. */
+@media(orientation:landscape){
+  body.touch.t-car #ui :is(#sub,#prompt){
+    left:calc(18px + var(--sl));right:auto;transform:none;
+    max-width:min(46vw,calc(100% - 48px - var(--sl) - var(--sr) - 398px * var(--pad-scale,1)))!important;
+  }
+  body.touch.pad-left.t-car #ui :is(#sub,#prompt){left:auto;right:calc(18px + var(--sr))}
+}
