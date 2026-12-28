@@ -123,6 +123,7 @@ export class CinematicPass extends Pass {
                 rc = min(rc, vec3(7.));
                 float edge = smoothstep(0., .05, hu.x) * (1. - smoothstep(.95, 1., hu.x)) * (1. - smoothstep(.90, 1., hu.y));
                 float fr = mix(.24, .15, uNight) + mix(.76, .85, uNight) * pow(1. - clamp(-wv.y, 0., 1.), mix(3., 4.2, uNight)); fr *= mix(1.5, 1., uNight);
+                if(!lake) rc = mix(vec3(dot(rc, vec3(.3, .59, .11))), rc, mix(.4, 1., uNight)); // by day a wet road shows a tree as a dark shape, not in full colour
                 rc -= vec3(dot(uSky, vec3(.3, .59, .11))) * uSkyK * (lake ? 2.94 : 1.); // the ground already mirrors its share of open sky (.34 wet, all of it on ice and the lake), so only the difference counts: a tree or a wall darkens it
                 ssr = rc * edge * fr * (1. - smoothstep(lake ? 600. : 120., lake ? 900. : 190., p.z)) * uSSR;
                 ssr *= mix(1., .30 + 1.45 * vn(wp.xz * 2.6 + 11.), thin);

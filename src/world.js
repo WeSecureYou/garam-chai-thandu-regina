@@ -392,7 +392,7 @@ vec2 pudRip(vec2 p,float t,float pool){
           if(l==1.) tone=mix(tone,step(.5,fract(vW.x/9.)),.42);
           gc=mix(uGA,uGB,tone)*(.78+.44*n1.b)*mix(clamp(gd,vec3(.32),vec3(1.75)),vec3(1.),gFar*.55);
           { // no lawn is one green: straw where it dried out, deep green where water stands, seen from any distance
-            float dry=smoothstep(.50,.74,n1.r*.5+big*.3+n2.g*.2)*(l==1.?.3:1.), lush=smoothstep(.52,.72,n1.g*.6+n3.b*.4)*(1.-dry);
+            float dry=smoothstep(.45,.62,n1.r*.5+big*.3+n2.g*.2)*(l==1.?.3:1.), lush=smoothstep(.46,.62,n1.g*.6+n3.b*.4)*(1.-dry);
             gc=mix(gc,gc*vec3(1.75,1.28,1.25)+vec3(.018,.013,.004),dry*.75); gc*=mix(vec3(1.),vec3(.72,.88,.70),lush*.7);
           }
           if(uLit>.01){
