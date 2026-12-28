@@ -58,3 +58,6 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - Traffic numbers swing with the seed (one build: 0 to 6 collisions). Compare at least four seeds of `studio/motion/traffic-test.mjs`, the live build on the same ones.
 - Rebuilding a car's metal is 15 ms a blow: hand it to `S.damage`, which bends it in slices of 2.5 ms a frame, never `deform` in one go during play.
 - A test that steps the game by hand does not move the sky: set `G.U.night.value` too, or night things close as if by day.
+- three.js drops a shader with its last material: a warm-up room must keep its materials, or the first real use builds them again.
+- A lone material mix (glow picture without `map`) is a new shader and froze one shop entry for 213 ms: copy a mix the warm-up room has.
+- Which shops exist, by door and with the room each opens: `NAMES=1 node studio/shopcheck.mjs $PWD`; `map.json` also names places without a door.
