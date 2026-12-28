@@ -89,14 +89,14 @@ function chamfer(w, h, d, r) {
 const tiny = (...d) => LO && Math.max(...d) < .13;
 export const bx = (w, h, d, x, y, z, col, surf = PAINT, rx, ry, rz) => {
   if (tiny(w, h, d)) return null;
-  const small = Math.max(w, h, d) < .09 || Math.min(w, h, d) < .012;
+  const small = Math.max(w, h, d) < .12 || Math.min(w, h, d) < .034;
   const g = LO || small ? new THREE.BoxGeometry(w, h, d) : chamfer(w, h, d, Math.min(.02, Math.min(w, h, d) * .3));
   return paint(place(g, x, y, z, rx, ry, rz), col, surf);
 };
 // a plank: the same, with wood grain along its longest side
 export const plank = (w, h, d, x, y, z, col, rx, ry, rz, seed = 0) => {
   if (tiny(w, h, d)) return null;
-  const g = LO ? new THREE.BoxGeometry(w, h, d) : chamfer(w, h, d, Math.min(.01, Math.min(w, h, d) * .3));
+  const g = LO || Math.min(w, h, d) < .034 ? new THREE.BoxGeometry(w, h, d) : chamfer(w, h, d, Math.min(.01, Math.min(w, h, d) * .3));
   const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2), [u0, v0, us, vs] = uvBox('wood'), size = [w, h, d], long = size.indexOf(Math.max(...size)), off = hash(seed, x * 7 + y * 13 + z * 5);
   for (let i = 0; i < p.count; i++) {
     const at = [p.getX(i), p.getY(i), p.getZ(i)], nn = [Math.abs(n.getX(i)), Math.abs(n.getY(i)), Math.abs(n.getZ(i))], face = nn.indexOf(Math.max(...nn));
@@ -107,13 +107,13 @@ export const plank = (w, h, d, x, y, z, col, rx, ry, rz, seed = 0) => {
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return paint(place(g, x, y, z, rx, ry, rz), col, WOOD, 'own');
 };
-export const cy = (rt, rb, h, x, y, z, col, surf = PAINT, seg = 12, rx, ry, rz) => tiny(rt * 2, rb * 2, h) ? null : paint(place(new THREE.CylinderGeometry(rt, rb, h, LO ? Math.min(seg, Math.max(rt, rb) < .08 ? 4 : 7) : seg), x, y, z, rx, ry, rz), col, surf);
+export const cy = (rt, rb, h, x, y, z, col, surf = PAINT, seg = 12, rx, ry, rz) => tiny(rt * 2, rb * 2, h) ? null : paint(place(new THREE.CylinderGeometry(rt, rb, h, LO ? Math.min(seg, Math.max(rt, rb) < .08 ? 4 : 7) : Math.min(seg, Math.max(rt, rb) < .02 ? 4 : Math.max(rt, rb) < .05 ? 6 : seg)), x, y, z, rx, ry, rz), col, surf);
 // a turned shape from [radius, height] pairs
 export const lathe = (pts, x, z, col, surf = PAINT, seg = 14) => paint(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), LO ? 7 : seg).translate(x, 0, z), col, surf);
-export const tube = (pts, r, col, surf = STEEL, seg = 16, sides = 6) => paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'catmullrom', .2), LO ? Math.max(1, Math.ceil(seg / 3)) : seg, r, LO ? 3 : sides), col, surf);
-export const ring = (R, r, x, y, z, col, surf, ry = 0, rx = 0) => tiny(R * 2) ? null : paint(place(new THREE.TorusGeometry(R, r, LO ? 3 : 6, LO ? 8 : 20), x, y, z, rx, ry), col, surf);
-export const ball = (r, x, y, z, col, surf = PAINT, sx = 1, sy = 1, sz = 1) => tiny(r * 2) ? null : paint(new THREE.SphereGeometry(r, LO ? 6 : 14, LO ? 4 : 9).scale(sx, sy, sz).translate(x, y, z), col, surf);
-export const rock = (r, x, y, z, col, surf = STONE, sy = 1) => tiny(r * 2) ? null : paint(new THREE.DodecahedronGeometry(r, 0).scale(1, sy, 1).rotateY(x * 9 + z * 7).translate(x, y, z), col, surf);
+export const tube = (pts, r, col, surf = STEEL, seg = 16, sides = 6) => paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'catmullrom', .2), LO ? Math.max(1, Math.ceil(seg / 3)) : seg, r, LO || r < .012 ? 3 : r < .03 ? Math.min(sides, 5) : sides), col, surf);
+export const ring = (R, r, x, y, z, col, surf, ry = 0, rx = 0) => tiny(R * 2) ? null : paint(place(new THREE.TorusGeometry(R, r, LO || r < .012 ? 3 : 5, LO ? 8 : 16), x, y, z, rx, ry), col, surf);
+export const ball = (r, x, y, z, col, surf = PAINT, sx = 1, sy = 1, sz = 1) => tiny(r * 2) ? null : paint((r < .06 ? new THREE.IcosahedronGeometry(r, 0) : new THREE.SphereGeometry(r, LO ? 6 : r < .12 ? 7 : 12, LO ? 4 : r < .12 ? 5 : 8)).scale(sx, sy, sz).translate(x, y, z), col, surf);
+export const rock = (r, x, y, z, col, surf = STONE, sy = 1) => tiny(r * 2) ? null : paint((r < .045 ? new THREE.OctahedronGeometry(r, 0) : new THREE.DodecahedronGeometry(r, 0)).scale(1, sy, 1).rotateY(x * 9 + z * 7).translate(x, y, z), col, surf);
 // a picture on a flat face, front at +z. both: seen from behind too
 export function decal(w, h, name, x, y, z, ry = 0, surf = PRINT, rx = 0, rz = 0, both = false) {
   const [u0, v0, us, vs] = uvBox(name);
