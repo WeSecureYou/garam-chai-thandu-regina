@@ -42,10 +42,17 @@ export class Race {
   // ----- before the start
   best() { const G = this.G, own = G.life.s.cars.filter(k => VEHICLES[k] && !VEHICLES[k].twoWheeler).sort((a, b) => VEHICLES[b].topSpeed - VEHICLES[a].topSpeed)[0]; return own || 'rickshaw'; }
   start(id, mates = null, slot = 0, f1 = !!mates && id === 'gp', opts = null) {
-    const G = this.G, P = G.player, C = this.course(id), L = C && this.path(C); if (!L || L.len < 200) return false; if (G.uber.on) { G.uber.cancel(); if (G.uber.on) return false; } if (this.on || G.inside || G.dying) { if (G.inside) G.hud.note(X('પહેલાં બહાર નીકળ', 'Go outside first'), 'warn'); return false; } if (G.missions.cur) { G.hud.note(X('પહેલાં મિશન પતાવ', 'Finish the mission first'), 'warn'); return false; } if (G.police.stars) { G.hud.note(X('પહેલાં પોલીસથી છટક', 'Lose the police first'), 'warn'); return false; }
+    const G = this.G, P = G.player, C = this.course(id), L = C && this.path(C); if (!L || L.len < 200) return false; if (mates && !this.on && !G.dying) this.free(); if (G.uber.on) { G.uber.cancel(); if (G.uber.on) return false; } if (this.on || G.inside || G.dying) { if (G.inside) G.hud.note(X('પહેલાં બહાર નીકળ', 'Go outside first'), 'warn'); return false; } if (G.missions.cur) { G.hud.note(X('પહેલાં મિશન પતાવ', 'Finish the mission first'), 'warn'); return false; } if (G.police.stars) { G.hud.note(X('પહેલાં પોલીસથી છટક', 'Lose the police first'), 'warn'); return false; }
     if (!mates && !G.life.spend(this.fee(C), X('રેસની એન્ટ્રી', 'Race entry'))) return false; let c = f1 ? null : P.car && !P.car.net && !P.car.spec.twoWheeler && P.car.id !== 'police' ? P.car : null; if (P.car && !c) G.exit(true); if (f1) { c = G.deliverCar('f1'); c.keep = true; } else if (!c) { const h = G.homeCar && !G.homeCar.gone && !G.homeCar.spec.twoWheeler ? G.homeCar : null; c = h || G.deliverCar(this.best()); c.mine = 1; G.homeCar = c; }
     const ai = mates ? this.aiCount(mates.length + 1, opts?.ai ?? 0) : 0, seed = clamp(Math.floor(num(opts?.seed, 1 + Math.floor(Math.random() * 999999))), 1, 1e6), lead = mates ? (opts?.lead || G.multi.me) : null;
     this.on = { C, L, win: this.win(C), t: 0, hold: 1, cd: 4.6, all: [], aiCars: [], cp: 0, mates, stuck: 0, done: 0, aiCount: ai, aiSeed: seed, lead, isLead: !mates || lead === G.multi.me, aiT: 0 }; G.waypoint = null; for (const id of mates || []) { const o = G.multi.others.get(id); if (o) { o.fin = 0; o.d.q = 0; } } G.lifeui.fade(() => this.on && this.setup(c, slot)); return true;
+  }
+  // Friends said yes, so everyone goes to the same start line whatever they were doing: riding along in somebody's car,
+  // indoors, on a mission, in a taxi or running from the police. Before, any of these left a player where they stood.
+  free() {
+    const G = this.G, P = G.player, M = G.missions; G.uber.end(); G.thru?.clear(); if (P.ride) G.multi.getOff(); if (G.plane.on) G.plane.exit(); if (G.rail?.riding) { G.rail.riding = null; G.life.s.rail = null; G.me.group.visible = true; }
+    if (G.inside) G.leaveNow(true); if (M.cur) M.leave();
+    G.police.clear(); G.phone.close(); if (G.lobby.up) G.hud.close(); if (G.paused) { G.hud.close(); G.play(); }
   }
   placeAt(L, c, n) { const q = this.at(L, 26 - Math.floor(n / 2) * 8, n % 2 ? 1.9 : -1.9); c.x = q.x; c.z = q.z; c.yaw = q.yaw; c.vx = c.vz = c.yr = c.steer = 0; c.dead = 0; c.sync(0); }
   setup(c, slot) {

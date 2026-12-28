@@ -322,6 +322,7 @@ const SIT = { rickshaw: [-.1, -.1, .13], scooter: [.05, -.22, .27], bike: [.05, 
 const _size = new THREE.Vector3(), _eye = { x: 0, z: 0 };
 const _v = new THREE.Vector3(), _t = new THREE.Vector3(), _c = new THREE.Color();
 
+const _mv = new THREE.Matrix4(), _mf = new THREE.Frustum(), _ms = new THREE.Sphere();
 export class Cockpit {
   constructor(G) {
     this.G = G; this._on = false; this._car = null; this._int = null; this._shell = null;
@@ -1207,8 +1208,10 @@ export class Cockpit {
     const normal = new THREE.Vector3(), out = new THREE.Vector3();
     group.updateMatrixWorld(true);
     this._fr = 0;
+    const glass = group.userData.glass = [];
     group.traverse(o => {
       if (o.material !== mat) return;
+      glass.push(o);
       if (o.userData.keep) {
         o.geometry = o.geometry.clone();
         o.userData.keep = false;
@@ -1260,6 +1263,20 @@ export class Cockpit {
       m.customProgramCacheKey = () => 'mir-screen';
     }
     return m;
+  }
+  // The mirror picture is the whole street drawn once more. A rickshaw has no mirror glass at all, and looking to the
+  // side leaves none on screen: then there is nothing to draw it for.
+  _seesMirror(it, C) {
+    const g = it?.group?.userData.glass; if (!g) return true;
+    if (!g.length) return false;
+    C.updateMatrixWorld(); it.group.updateWorldMatrix(true, false);
+    _mv.multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse); _mf.setFromProjectionMatrix(_mv);
+    for (const o of g) {
+      const G0 = o.geometry; if (!G0.boundingSphere) G0.computeBoundingSphere();
+      o.updateWorldMatrix(true, false); _ms.copy(G0.boundingSphere).applyMatrix4(o.matrixWorld); _ms.radius += .04;
+      if (_mf.intersectsSphere(_ms)) return true;
+    }
+    return false;
   }
   _rearView(car) {
     const G = this.G;
@@ -1418,7 +1435,7 @@ export class Cockpit {
         w.pv.rotation.z = lerp(w.sx * -1.42, w.sx * .22, sweep);
       }
       if ((this._scrT -= dt) <= 0) { this._scrT = 1 / 15; this._drawScreens(car); }
-      if (this._rt && this._fr++ % (G.set.q === 'low' ? 6 : G.ft > 19 ? 4 : 3) === 0) this._rearView(car); // the mirrors give way first when time is short
+      if (this._rt) { if (!this._seesMirror(it, C)) this._fr = 0; else if (this._fr++ % (G.set.q === 'low' ? 6 : G.ft > 19 ? 4 : 3) === 0) this._rearView(car); } // the mirrors give way first when time is short
     }
     return true;
   }
