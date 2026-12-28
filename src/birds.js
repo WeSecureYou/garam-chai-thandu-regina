@@ -242,13 +242,16 @@ export class Birds {
 
   update(dt, x, z) {
     this.t += dt; this.u.value = this.t; const G = this.G, car = G.player?.car, V = car || G.player || { vx: 0, vz: 0 }, vx = V.vx || 0, vz = V.vz || 0, fast = hypot(vx, vz) > 6, F = this.flocks, up = G.plane?.on;
-    if ((this.shoreT -= dt) < 0) { this.shoreT = 1.5; const b = SZ.sno.value > .3 ? null : G.water?._bankNear(x, z); this.shore = b ? hypot(b.x - x, b.z - z) : 999; }
+    if (hypot(x - (this.lx ?? x), z - (this.lz ?? z)) > 40) this.shoreT = 0; this.lx = x; this.lz = z; // carried across town
+    if ((this.shoreT -= dt) <= 0) { this.shoreT = 1.5; const b = SZ.sno.value > .3 ? null : G.water?._bankNear(x, z); this.shore = b ? hypot(b.x - x, b.z - z) : 999; }
     this.turn = (this.turn + 1) % F.length;
     for (const f of F) {
       if (f.st === 'none') { if ((f.wait -= dt) < 0 && f.i === this.turn && !up && !G.demo) this.settle(f, x, z, vx, vz); continue; }
       const K = KINDS[f.kind], d = hypot(f.x - x, f.z - z);
       if (f.st === 'down') {
-        if (d > KEEP || d > 170 && !this.sees(f.x, f.z)) { f.st = 'none'; f.wait = 0; continue; }
+        // at the lake the first three flocks are lake birds: crows that were here before make room once nobody looks
+        const swap = f.i < 3 && this.shore < 120 && SZ.sno.value < .3 && now.id !== 'winter' && !LAKE.includes(f.kind) && d > 45 && !this.sees(f.x, f.z);
+        if (swap || d > KEEP || d > 170 && !this.sees(f.x, f.z)) { f.st = 'none'; f.wait = 0; continue; }
         const R = K.flee * (fast ? 1.8 : hypot(vx, vz) > 3.5 ? 1.3 : 1); let near = !this.may(f.kind) && random() < dt * .3; for (const b of f.birds) if (b.on && (b.x - x) ** 2 + (b.z - z) ** 2 < R * R) near = true; if (near) this.flush(f, x, z);
       } else {
         let all = true, gone = true; for (const b of f.birds) { if (!b.on) continue; if (b.st) all = false; if (hypot(b.x - x, b.z - z) < max(230, K.span * 200)) gone = false; }
@@ -265,7 +268,7 @@ export class Birds {
     let pitch = 0, roll = 0; b.dy = 0;
     if (b.st === 2 && (b.d -= dt) < 0) { b.st = 1; b.air = 0; b.v = 3; b.vy = 2.6; if (!f.wet) b.y = .1; }
     if (b.st === 1) {
-      b.air += dt; const dx = b.tx - b.x, dz = b.tz - b.z, d = hypot(dx, dz), land = f.st === 'in', slow = land ? clamp(d / 22, .22, 1) : 1, w = atan2(dx, dz), r = (d < 25 ? 3.4 : 1.1) * dt, e = turn(b.yaw, w);
+      b.air += dt; const dx = b.tx - b.x, dz = b.tz - b.z, d = hypot(dx, dz), land = f.st === 'in', slow = land ? clamp(d / 22, .22, 1) : 1, scare = b.air < 1.1 && hypot(b.x - x, b.z - z) < 25, w = scare ? atan2(b.x - x, b.z - z) : atan2(dx, dz), r = (scare ? 7 : d < 25 ? 3.4 : 1.1) * dt, /* first of all away from you */ e = turn(b.yaw, w);
       b.yaw += clamp(e, -r, r); b.roll += (clamp(e * -1.2, -.6, .6) - b.roll) * min(1, dt * 3); b.v += (K.v * slow - b.v) * min(1, dt * 1.8);
       // a house in the way: over it
       if ((b.look = (b.look || random()) - dt) < 0) { b.look = .6; const h = this.G.walls.ray(b.x, b.z, sin(b.yaw), cos(b.yaw), 34) < 33; if (h && b.y < 60) b.over = 1.4; } b.over = max(0, (b.over || 0) - dt);
