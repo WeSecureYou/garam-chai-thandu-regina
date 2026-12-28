@@ -527,7 +527,6 @@ export function openBigMap(hud, back) {
   let routeInfo = null; // { len, time } for current G.waypoint
   let sheetOpen = false;
   let searchQ = '';
-  let legendFocus = -1;
   let activeCatJump = null;
   let drawList = []; // hit-test list of { x, y, r, poi?, cluster? }
 
@@ -703,9 +702,9 @@ export function openBigMap(hud, back) {
       const shown = hits.slice(0, 80);
       bodyEl.innerHTML = shown.length
         ? `<div class="fm-rcnt">${hits.length} ${esc(t(X('પરિણામ', 'results')))}</div>` +
-          shown.map(({ p, distance }, i) => {
+          shown.map(({ p, distance }) => {
             const d = dist(distance);
-            return `<button class="fm-row fm-res${legendFocus === i ? ' foc' : ''}" type="button" data-pid="${esc(p.id)}" role="listitem">
+            return `<button class="fm-row fm-res" type="button" data-pid="${esc(p.id)}" role="listitem">
               ${iconSvg(p.cat, 26)}
               <span class="fm-rn"><b>${bothOf(lang(), p)}</b><em>${esc(p.sub)}</em></span>
               <span class="fm-rd">${esc(t(d))}</span>
@@ -716,14 +715,14 @@ export function openBigMap(hud, back) {
     }
 
     const rows = CATS.filter(c => (byCat.get(c.id)?.length || 0) > 0);
-    bodyEl.innerHTML = rows.map((c, i) => {
+    bodyEl.innerHTML = rows.map(c => {
       const list = byCat.get(c.id);
       const off = hiddenSet.has(c.id);
       const d = dist(Math.hypot(list[0].x - me.x, list[0].z - me.z));
       const eye = off
         ? '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M6.7 6.7C4.7 8 3.2 9.8 2 12c2.2 4 5.9 6.5 10 6.5 1.8 0 3.5-.4 5-1.3M10 5.7A9.7 9.7 0 0 1 12 5.5c4.1 0 7.8 2.5 10 6.5-.7 1.3-1.6 2.4-2.7 3.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
         : '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M2 12s3.7-6.5 10-6.5S22 12 22 12s-3.7 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.8" fill="currentColor"/></svg>';
-      return `<div class="fm-lrow${off ? ' off' : ''}${activeCatJump === c.id ? ' act' : ''}${legendFocus === i ? ' foc' : ''}" role="listitem">
+      return `<div class="fm-lrow${off ? ' off' : ''}${activeCatJump === c.id ? ' act' : ''}" role="listitem">
         <button class="fm-cat" type="button" data-cat="${c.id}">
           ${iconSvg(c.id, 26)}
           <span class="fm-rn"><b>${esc(t(c))}</b>${lang() === 'both' ? `<em>${esc(c.en)}</em>` : ''}</span>
@@ -1042,6 +1041,7 @@ export function openBigMap(hud, back) {
   };
 
   // Legend & search interactions
+  qEl.addEventListener('blur', () => bodyEl.querySelector('.foc')?.classList.remove('foc'));
   qEl.addEventListener('focus', () => { if (isMobile()) setSheet(true); });
   let dragged = false;
   handleEl.onclick = e => { if (!dragged || !e.detail) setSheet(!sheetOpen); dragged = false; };
@@ -1062,13 +1062,11 @@ export function openBigMap(hud, back) {
   qEl.addEventListener('input', () => {
     bodyEl.scrollTop = 0;
     searchQ = qEl.value;
-    legendFocus = -1;
     renderLegend();
   });
   qClr.onclick = () => {
     searchQ = '';
     qEl.value = '';
-    legendFocus = -1;
     renderLegend();
     qEl.focus();
   };
@@ -1112,27 +1110,34 @@ export function openBigMap(hud, back) {
   function onKey(e) {
     if (hud.sheet !== s) return;
     const inInput = e.target === qEl;
+    if (e.isComposing) return;
+    if (e.target.closest('#fm-leg') && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      const rows = [...bodyEl.querySelectorAll('.fm-res,.fm-lrow')];
+      if (!rows.length || !bodyEl.getClientRects().length) return;
+      e.preventDefault(); e.stopPropagation();
+      const current = inInput ? bodyEl.querySelector('.foc') : e.target.closest('.fm-res,.fm-lrow');
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      const i = current ? rows.indexOf(current) : step > 0 ? -1 : 0;
+      const next = rows[(i + step + rows.length) % rows.length];
+      current?.classList.remove('foc');
+      if (inInput) next.classList.add('foc');
+      else (next.querySelector('.fm-cat') || next).focus({ preventScroll: true });
+      next.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     if (inInput) {
       if (e.key === 'Escape') {
         e.preventDefault(); e.stopPropagation();
-        if (qEl.value) { searchQ = ''; qEl.value = ''; legendFocus = -1; renderLegend(); }
+        if (qEl.value) { searchQ = ''; qEl.value = ''; renderLegend(); }
         else qEl.blur();
-      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        const items = [...bodyEl.querySelectorAll('.fm-res,.fm-cat')];
-        if (!items.length) return;
-        e.preventDefault();
-        legendFocus = (legendFocus + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-        renderLegend();
-        bodyEl.querySelector('.foc')?.scrollIntoView({ block: 'nearest' });
       } else if (e.key === 'Enter') {
-        const foc = bodyEl.querySelector('.foc');
-        const first = foc || bodyEl.querySelector('.fm-res,.fm-cat');
+        const row = bodyEl.querySelector('.foc') || bodyEl.querySelector('.fm-res,.fm-lrow');
+        const first = row?.querySelector('.fm-cat') || row;
         if (first) { e.preventDefault(); first.click(); qEl.blur(); }
       }
       return;
     }
 
-    const inLeg = !!e.target.closest('#fm-leg');
     if (e.key === 'Escape') {
       e.preventDefault(); e.stopPropagation();
       if (selected) { selectPoi(null, false); return; }
@@ -1160,21 +1165,6 @@ export function openBigMap(hud, back) {
     if (e.key === '/' ) {
       e.preventDefault();
       qEl.focus();
-      return;
-    }
-
-    if (inLeg && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-      const items = [...bodyEl.querySelectorAll('.fm-res,.fm-cat')];
-      if (!items.length) return;
-      e.preventDefault(); e.stopPropagation();
-      legendFocus = (legendFocus + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-      renderLegend();
-      bodyEl.querySelector('.foc')?.scrollIntoView({ block: 'nearest' });
-      return;
-    }
-    if (inLeg && e.key === 'Enter') {
-      const foc = bodyEl.querySelector('.foc');
-      if (foc) { e.preventDefault(); foc.click(); }
       return;
     }
 
