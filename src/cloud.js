@@ -12,7 +12,7 @@ import { Trouble } from './trouble.js';
 const X = (gu, en) => ({ gu, en });
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode or full */ } } };
 const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(36).padStart(2, '0')).join(''), nap = t => new Promise(r => setTimeout(r, t));
-const KEEP = ['vol', 'radio', 'fx', 'music', 'vox', 'vspd', 'vpit', 'vtone', 'lang', 'name', 'season', 'seat', 'live', 'voice', 'mblur', 'surr', 'glance', 'keys', 'pad'], MAX = 6;
+const KEEP = ['vol', 'radio', 'fx', 'music', 'vox', 'vspd', 'vpit', 'vtone', 'lang', 'name', 'season', 'seat', 'live', 'voice', 'mblur', 'surr', 'glance', 'bob', 'keys', 'pad'], MAX = 6;
 const num = (v, d = 0) => Number.isFinite(v) ? v : d;
 const ERR = {
   name: X('નામ ૩ થી ૨૦ અક્ષરનું, જગ્યા વગર', 'A name needs 3 to 20 letters or numbers, no spaces'), pass: X('પાસવર્ડ ઓછામાં ઓછો ૬ અક્ષરનો', 'The password needs at least 6 characters'), taken: X('આ નામ કોઈએ લઈ લીધું છે', 'That name is taken'), login: X('નામ કે પાસવર્ડ ખોટો છે', 'Wrong name or password'), code: X('નામ કે કોડ ખોટો છે', 'Wrong name or recovery code'),
@@ -115,7 +115,20 @@ export class Cloud {
   }
   // who is on this server right now, and what somebody chose for its weather, season or hour (wx: what this player just chose)
   // always on the screen: which game this is, and how many are in it
-  badge() { const G = this.G, M = G.multi, el = this.bel ||= document.getElementById('net'); if (!el || !M) return; const S = M.srv || this.slot.srv, n = M.others.size + 1, t = S || M.on ? `${S ? S.name : M.code} · ${this.b(M.on ? X(`${n} ઑનલાઇન`, `${n} online`) : X('જોડાય છે…', 'connecting…'))}` : this.b(X('એકલા રમે છે', 'Solo game')); if (el.textContent !== t) el.textContent = t; }
+  badge() {
+    const G = this.G, M = G.multi, el = this.bel ||= document.getElementById('net');
+    if (!el || !M) return;
+    const S = M.srv || this.slot.srv, n = M.others.size + 1;
+    const linked = M.on && (M.hosting || M.up?.open);
+    const name = S?.name || M.code || this.roomName;
+    const waiting = M.state === 'wait' || M.on && !linked || S && !M.on;
+    if (linked) this.roomName = name;
+    else if (!waiting) this.roomName = null;
+    const text = linked ? `${name} · ${this.b(X(`${n} ઑનલાઇન`, `${n} online`))}`
+      : waiting ? [name, this.b(this.roomName ? X('ફરી જોડાય છે…','Reconnecting…') : X('જોડાય છે…','Connecting…'))].filter(Boolean).join(' · ')
+      : this.b(X('એકલા રમે છે', 'Solo game'));
+    if (el.textContent !== text) el.textContent = text;
+  }
   async now(wx) {
     this.badge();
     const G = this.G, M = G.multi, S = M?.srv; if (!S && M) this.rejoin(); if (!S || !this.tok || G.demo && !wx || this.nowB && !wx) return; this.nowB = 1; const r = await this.call('now', { srv: S.id, wx }); this.nowB = 0; if (r.error || M.srv !== S || !Array.isArray(r.who)) return;
@@ -194,9 +207,10 @@ export class Cloud {
     const signed = mode === 'in', log = mode === 'log', rec = mode === 'rec', create = mode === 'new';
     const label = log ? t('સાઇન ઇન','Sign in') : create ? t('એકાઉન્ટ બનાવો','Create account') : t('પાસવર્ડ બદલો','Reset password');
     const field = (name, title, type, auto, hint = '') =>
-      `<label><span>${title}${hint ? `<small>${hint}</small>` : ''}</span>
+      `<div class="accountField"><label><span>${title}${hint ? `<small>${hint}</small>` : ''}</span>
         <input type="${type}" name="${name}" autocomplete="${auto}" autocapitalize="off" spellcheck="false" required
-          maxlength="${name === 'pass' ? 100 : 24}" aria-describedby="account-error"></label>`;
+          maxlength="${name === 'pass' ? 100 : 24}" aria-describedby="account-error"></label>
+        ${type === 'password' ? `<button type="button" data-a="reveal">${t('બતાવો', 'Show')}</button>` : ''}</div>`;
     const finish = () => G.roomLink || G.serverLink ? G.lobby.open() : h.title(!G.playing);
     const language = `<button type="button" class="quiet" data-a="lang">${en ? 'ગુજરાતી' : 'English'}</button>`;
     let body;
@@ -215,7 +229,8 @@ export class Cloud {
           <button type="button" class="quiet" data-a="out">${t('સાઇન આઉટ','Sign out')}</button>
         </div>`;
     } else {
-      body = `<h1>${label}</h1>
+      body = `<div class="accountHeading"><h1>${label}</h1>
+        ${log && !this.lapsed ? `<button type="button" class="quiet" data-a="m:new">${t('એકાઉન્ટ બનાવો','Create account')}</button>` : ''}</div>
         ${guest && create ? `<p>${t('એકાઉન્ટ બનાવવાથી તારી અત્યારની ગેમ પણ સાચવાશે.', 'Create an account to keep the game on this device.')}</p>` : ''}
         <form class="ac">
           ${field('name',t('નામ','Name'),'text','username', create ? t('૩–૨૦ અક્ષર, જગ્યા વગર','3–20 characters, no spaces') : '')}
@@ -225,7 +240,6 @@ export class Cloud {
           <button type="submit" class="go primary">${label}</button>
         </form>
         <div class="accountOptions">
-          ${log && !this.lapsed ? `<button type="button" data-a="m:new">${t('એકાઉન્ટ બનાવો','Create account')}</button>` : ''}
           ${log ? `<button type="button" data-a="m:rec">${t('પાસવર્ડ ભૂલી ગયો?', 'Forgot password?')}</button>` : `<button type="button" data-a="m:log">${t('સાઇન ઇન','Sign in')}</button>`}
         </div>`;
     }
@@ -270,6 +284,12 @@ export class Cloud {
       const b = e.target.closest('[data-a]');
       if (!b || b.disabled) return;
       const [a, x] = b.dataset.a.split(':');
+      if (a === 'reveal') {
+        const input = f.elements.pass, show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        b.textContent = show ? t('છુપાવો', 'Hide') : t('બતાવો', 'Show');
+        return;
+      }
       if (a === 'm' || a === 'lang') {
         const v = f && new FormData(f);
         if (a === 'lang') { G.set.lang = en ? 'gu' : 'en'; G.persist(); }

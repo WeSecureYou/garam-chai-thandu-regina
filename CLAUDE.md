@@ -43,14 +43,25 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 
 ## Lessons
 - Run builds, captures and speed tests through `sh studio/mac.sh`: one at a time, all threads.
-- Run `studio/mac.sh` from inside the repo: elsewhere it waits 15 min for a lock it cannot take.
 - Time GPU work by reading back the target you drew into: timer queries and canvas readback gave wrong numbers here.
 - Driving frames are GPU-bound: in snow the ground shader under 2x MSAA is over half the scene. Start there, not on CPU.
-- Triangle and call counts swing with the shadow pass: compare min and max over 60 frames, one shot per run.
 - Editing `src/` during a capture reloads the page and kills it. Take before shots from a second worktree.
 - The first seconds of Play swing with the Mac (one build: 1 to 11 stops): compare builds alternated, in one go.
 - Changed the wall painter in `src/citytex.js`? Run `node tools/facades.mjs`, or the build fails.
+- Ground gone white or black with no console error is a shader compile error: capture with `Q='high&shaders'`.
 - From the phone chase view the speedometer covers the rear wheels: judge spray and smoke from the side too.
 - A damper on a light wheel blows up when c/mu*H > 2 (F1 gave NaN): solve it implicitly, as `src/suspension.js` does.
-- Ground gone white or black with no console error is a shader compile error: capture with `Q='high&shaders'`.
+- A shader that fails to compile draws nothing (ground: white or black), with no error: capture with `Q='high&shaders'` or set `G.r.debug.checkShaderErrors`.
+- Water is drawn before the ground and writes depth: what should show at its edge (wet sand, swash) must lie above 0.14.
 - Queued Mac jobs wait 10-60 min: run them from a frozen copy of the tree and keep editing meanwhile.
+- People can be tested without a browser: `studio/motion/people/{gait,fight-test,enter-test,steps-test,fp-test}.mjs` run the real bodies in plain node in seconds.
+- Never judge longest frames in a run that also takes pictures: each picture stops the game. Time first, picture after.
+- To hide part of the player's body from one camera only, shorten `drawRange` in `onBeforeRender`: no new shader, and the shadow stays whole.
+- One prop model that throws stops the game loading: build every `*_KINDS` model in node (vite ssrLoadModule) first.
+- Hiding one object to count its draw calls swings with shadow updates: time whole frames into a render target instead.
+- Traffic numbers swing with the seed (one build: 0 to 6 collisions). Compare at least four seeds of `studio/motion/traffic-test.mjs`, the live build on the same ones.
+- Rebuilding a car's metal is 15 ms a blow: hand it to `S.damage`, which bends it in slices of 2.5 ms a frame, never `deform` in one go during play.
+- A test that steps the game by hand does not move the sky: set `G.U.night.value` too, or night things close as if by day.
+- three.js drops a shader with its last material: a warm-up room must keep its materials, or the first real use builds them again.
+- A lone material mix (glow picture without `map`) is a new shader and froze one shop entry for 213 ms: copy a mix the warm-up room has.
+- Which shops exist, by door and with the room each opens: `NAMES=1 node studio/shopcheck.mjs $PWD`; `map.json` also names places without a door.

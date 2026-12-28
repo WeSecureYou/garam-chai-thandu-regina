@@ -1188,14 +1188,17 @@ vec2 pudRip(vec2 p,float t,float pool){
           float wetSpec=specBase*(.55+graz*1.25)*(1.-gSnow*.85);
           vec3 Pw=vec3(vW.x,0.,vW.y), Vw=normalize(cameraPosition-Pw), Nw=normalize(vec3(gWN.x*.55,1.,gWN.z*.55));
           float film=max(max(gWet*.85,gPud),gIce)*(1.-gSnow), sheen=(.07+film)*(1.-gSnow*.9), gl=mix(.34,mix(.16,.065,max(gPud,gIce)),film);
-          vec3 mir=vec3(0.);
-          for(int i=0;i<uLN;i++){
+          vec3 mir=vec3(0.); float shL=sheen;
+          #ifndef SNOW_LAMPS
+          shL*=smoothstep(.010,.020,sheen); // deep snow has no mirror image of a lamp worth the sum over all of them
+          #endif
+          if(shL>0.) for(int i=0;i<uLN;i++){
             vec4 lp=uLP[i], lc=uLC[i]; vec3 dl=lp.xyz-Pw; float k=lp.w;
             if(lc.w<8.){ vec3 dn=normalize(dl); k*=smoothstep(.05,.6,-dot(dn.xz,vec2(sin(lc.w),cos(lc.w)))); } // a signal only shines the way it faces
             if(k>.001) mir+=lc.rgb*k*wspec(dl,Vw,Nw,gl);
           }
           mir*=mix(1.,clamp(.95+gGrain*.9+(n3.g-.5)*1.6,.15,2.),film*(1.-gPud)*(1.-gFar));
-          totalEmissiveRadiance+=mir*sheen*uNight*(330.+film*165.);
+          totalEmissiveRadiance+=mir*shL*uNight*(330.+film*165.);
           for(int i=0;i<8;i++){
             vec4 cp=uCarP[i], cc=uCarC[i];
             if(cc.x+cc.y+cc.z<.01) continue;

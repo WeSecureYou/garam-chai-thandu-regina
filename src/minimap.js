@@ -7,11 +7,11 @@ export class Router {
   constructor(M, roads) { this.M = M; this.roads = roads; const n = M.adj.length; this.g = new Float64Array(n); this.from = new Int32Array(n); this.via = new Array(n); this.stamp = new Int32Array(n); this.done = new Int32Array(n); this.run = 0; }
   near(x, z) { for (const R of [1, 3, 7]) { const q = this.roads.near(x, z, e => e.main, R); if (q) return q; } return null; }
   slice(e, a, b, out) { const f = b >= a, n = e.cum.length; out.push(...pt(e, a)); if (f) { for (let i = 0; i < n; i++) if (e.cum[i] > a && e.cum[i] < b) out.push(e.p[i * 2], e.p[i * 2 + 1]); } else for (let i = n - 1; i >= 0; i--) if (e.cum[i] < a && e.cum[i] > b) out.push(e.p[i * 2], e.p[i * 2 + 1]); out.push(...pt(e, b)); }
-  route(x0, z0, x1, z1, free, yaw) {
+  route(x0, z0, x1, z1, free, yaw, shun) {
     const A = this.near(x0, z0), B = this.near(x1, z1); if (!A || !B) return null; const M = this.M, N = M.nodes; if (A.e === B.e && (free || !A.e.one || B.s >= A.s)) { const o = []; this.slice(A.e, A.s, B.s, o); return { pts: new Float32Array(o), len: Math.abs(B.s - A.s), legs: [{ e: A.e, dir: B.s >= A.s ? 1 : -1, a: A.s, b: B.s }] }; }
     const run = ++this.run, h = i => Math.hypot(N[i * 2] - B.x, N[i * 2 + 1] - B.z) * .82, heap = []; const push = (f, i) => { let k = heap.length; heap.push([f, i]); while (k) { const p = (k - 1) >> 1; if (heap[p][0] <= f) break; heap[k] = heap[p]; k = p; } heap[k] = [f, i]; }, pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { let k = 0; const n = heap.length; for (;;) { let c = k * 2 + 1; if (c >= n) break; if (c + 1 < n && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= l[0]) break; heap[k] = heap[c]; k = c; } heap[k] = l; } return t; };
     const cost = [.84, .86, .93, 1.12], open = (i, g, f, e) => { if (this.stamp[i] === run && this.g[i] <= g) return; this.stamp[i] = run; this.g[i] = g; this.from[i] = f; this.via[i] = e; push(g + h(i), i); }; const ea = A.e, eb = B.e; let pf = 0, pb = 0; if (yaw !== undefined) { const u = pt(ea, Math.max(0, A.s - 2)), v = pt(ea, Math.min(ea.len, A.s + 2)), k = Math.sin(yaw) * (v[0] - u[0]) + Math.cos(yaw) * (v[1] - u[1]); if (k > .8) pb = 260; else if (k < -.8) pf = 260; } open(ea.b, (ea.len - A.s) * cost[ea.c] + pf, -1, null); if (free || !ea.one) open(ea.a, A.s * cost[ea.c] + pb, -1, null); let best = 1e18, end = -1;
-    while (heap.length) { const [f, i] = pop(); if (f >= best) break; if (this.done[i] === run) continue; this.done[i] = run; const g = this.g[i]; if (i === eb.a) { const t = g + B.s * cost[eb.c]; if (t < best) { best = t; end = i; } } if (i === eb.b && (free || !eb.one)) { const t = g + (eb.len - B.s) * cost[eb.c]; if (t < best) { best = t; end = i; } } for (const e of M.adj[i]) { if (!e.main) continue; if (e.a === i) open(e.b, g + e.len * cost[e.c] + 4, i, e); if (e.b === i && (free || !e.one)) open(e.a, g + e.len * cost[e.c] + 4, i, e); } }
+    while (heap.length) { const [f, i] = pop(); if (f >= best) break; if (this.done[i] === run) continue; this.done[i] = run; const g = this.g[i]; if (i === eb.a) { const t = g + B.s * cost[eb.c]; if (t < best) { best = t; end = i; } } if (i === eb.b && (free || !eb.one)) { const t = g + (eb.len - B.s) * cost[eb.c]; if (t < best) { best = t; end = i; } } for (const e of M.adj[i]) { if (!e.main) continue; const more = shun && shun.includes(e) ? 700 : 4; if (e.a === i) open(e.b, g + e.len * cost[e.c] + more, i, e); if (e.b === i && (free || !e.one)) open(e.a, g + e.len * cost[e.c] + more, i, e); } }
     if (end < 0) return null; const ch = []; let i = end; while (this.via[i]) { ch.push([this.via[i], i]); i = this.from[i]; } const out = [], legs = [{ e: ea, dir: i === ea.b ? 1 : -1, a: A.s, b: i === ea.b ? ea.len : 0 }]; this.slice(ea, A.s, i === ea.b ? ea.len : 0, out); for (let k = ch.length - 1; k >= 0; k--) { const [e, to] = ch[k]; legs.push(e.b === to ? { e, dir: 1, a: 0, b: e.len } : { e, dir: -1, a: e.len, b: 0 }); e.b === to ? this.slice(e, 0, e.len, out) : this.slice(e, e.len, 0, out); } this.slice(eb, end === eb.a ? 0 : eb.len, B.s, out); legs.push({ e: eb, dir: end === eb.a ? 1 : -1, a: end === eb.a ? 0 : eb.len, b: B.s }); let len = 0; for (let k = 2; k < out.length; k += 2) len += Math.hypot(out[k] - out[k - 2], out[k + 1] - out[k - 1]); return { pts: new Float32Array(out), len, legs };
   }
 }
@@ -55,7 +55,7 @@ export class MapView {
   // sharp picture of the 2.4 km around you for the round radar; redrawn when you get near its edge
   local(x, z) { let L = this.loc; const N = 2400; if (L && Math.abs(x - L.x) < 480 && Math.abs(z - L.z) < 480) return L; const s = this.LS; if (!L) { L = this.loc = { c: document.createElement('canvas'), s }; L.c.width = L.c.height = Math.round(N * s); } L.x = x; L.z = z; L.x0 = x - N / 2; L.z0 = z - N / 2; const g = L.c.getContext('2d'); this.draw(g, -L.x0 * s, -L.z0 * s, s, [L.c.width, L.c.height]); return L; }
   // the next picture is drawn a little per frame while the old one is still in use
-  ahead(x, z) { const N = 2400, L = this.loc, s = this.LS; if (!L) return; if (!this.nx) { if (Math.abs(x - L.x) < 300 && Math.abs(z - L.z) < 300) return; const c = this.spare || document.createElement('canvas'); c.width = c.height = Math.round(N * s); const n = this.nx = { c, s, x, z, x0: x - N / 2, z0: z - N / 2 }; n.it = this.steps(c.getContext('2d'), -n.x0 * s, -n.z0 * s, s, [c.width, c.height]); } const end = performance.now() + 2; let r; do r = this.nx.it.next(); while (!r.done && performance.now() < end); if (r.done) { this.spare = L.c; this.loc = this.nx; this.nx = null; } }
+  ahead(x, z) { const N = 2400, L = this.loc, s = this.LS; if (!L) return; if (!this.nx) { if (Math.abs(x - L.x) < 300 && Math.abs(z - L.z) < 300) return; const c = this.spare || document.createElement('canvas'); c.width = c.height = Math.round(N * s); const n = this.nx = { c, s, x, z, x0: x - N / 2, z0: z - N / 2 }; n.it = this.steps(c.getContext('2d'), -n.x0 * s, -n.z0 * s, s, [c.width, c.height]); } const end = performance.now() + 1; let r; do r = this.nx.it.next(); while (!r.done && performance.now() < end); if (r.done) { this.spare = L.c; this.loc = this.nx; this.nx = null; } }
   paint(s) { const [x0, z0, x1, z1] = this.b, c = document.createElement('canvas'); c.width = Math.ceil((x1 - x0) * s); c.height = Math.ceil((z1 - z0) * s); const g = c.getContext('2d'); this.draw(g, -x0 * s, -z0 * s, s, null); return { c, s }; }
   draw(...a) { for (const _ of this.steps(...a)); }
   *steps(g, ox, oy, s, clip) { const M = this.M, X = v => v * s + ox, Y = v => v * s + oy, vis = (x, z, r) => !clip || (X(x + r) > 0 && X(x - r) < clip[0] && Y(z + r) > 0 && Y(z - r) < clip[1]); g.fillStyle = COL.bg; g.fillRect(0, 0, clip ? clip[0] : g.canvas.width, clip ? clip[1] : g.canvas.height); const P = p => { g.moveTo(X(p[0]), Y(p[1])); for (let i = 2; i < p.length; i += 2) g.lineTo(X(p[i]), Y(p[i + 1])); };
@@ -108,8 +108,16 @@ export class MapView {
     const k = snap ? 1 : 1 - Math.exp(-dt * (brake ? 13 : 7));
     this.zoom = (this.zoom ?? zoom) * (1 - k) + zoom * k;
     this.lead = (this.lead || 0) * (1 - k) + lead * k;
-    if (q === this.lastSample && Math.abs(p.x - this.px) + Math.abs(p.z - this.pz) < .15 &&
-      Math.abs(this.angle - this.lastAngle) < .002 && Math.abs(this.zoom - this.lastZoom) < .5 && Math.abs(this.lead - this.lastLead) < .002) return;
+    // At driving zoom a metre can be less than half a canvas pixel. Accumulate
+    // movement from the last paint, but always draw new markers and turns.
+    const dx = p.x - this.px, dz = p.z - this.pz;
+    const step = 1.5 * this.zoom / this.mini.width;
+    const still = car ? dx*dx + dz*dz < step*step : Math.abs(dx) + Math.abs(dz) < .15;
+    if (q === this.lastSample && still &&
+      Math.abs(this.angle - this.lastAngle) < .002 && Math.abs(this.zoom - this.lastZoom) < .5 && Math.abs(this.lead - this.lastLead) < .002) {
+      if (this.nx) this.ahead(p.x, p.z);
+      return;
+    }
     this.px = p.x; this.pz = p.z; this.lastSample = q;
     this.moveMini(p, this.lastAngle = this.angle, this.lastZoom = this.zoom, this.lastLead = this.lead, G.set.lang);
   }

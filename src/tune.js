@@ -15,8 +15,7 @@ import { Workshop } from './workshop.js';
 import {
   BODY_CATS, FINISHES, STRIPES, EXTRA_PAINTS, RIMS,
   TINTS, HEAD_COLS, RIDE_STEPS, SPACERS, LOOK_NEW, cleanPlate, cleanHex,
-  applyParts, bodyPrice, lookLow, SUS_LOW,
-} from './parts.js';
+  applyParts, bodyPrice, lookLow, SUS_LOW, measureAhead } from './parts.js';
 const TOP_GAIN = 0.095; // shared top-speed factor: max tune gains ~7.1% (GT 63 S ~339 km/h)
 const EXHAUST_MAP = { m3: 'm3c', x5m: 'm5', sedan: 'accord', suv: 'explorer', police: 'explorer', pickup: 'f150', hatch: 'nano', bike: 'bullet', citybus: 'bus', plow: 'truck' };
 const SOUND_LABELS = {
@@ -235,6 +234,8 @@ export class Tune {
   fit(c) {
     const G = this.G;
     if (!c?.v || c.net || !(c.mine || c === G.homeCar || c === G.player.car)) return;
+    // your own car brought to you again is the same car: its damage comes with it (towed and started, if it was dead)
+    if (c.mine && !c.met) { c.met = 1; const o = G.traffic.cars.find(q => q !== c && q.mine && q.id === c.id && q.dmg > .05 && q.v.hurt), w = o ? [o.v.scars(), o.dmg] : G.scars?.[c.id]; if (w && !c.dmg) { c.dmg = Math.min(.9, w[1]); c.v.scar(w[0], c.dmg); if (c.v.hurt) c.v.hurt.eng = Math.min(.7, c.v.hurt.eng); } if (G.scars) delete G.scars[c.id]; }
     const t = this.of(c.id), look = this.pv?.id === c.id ? { ...t, ...this.pv.patch } : t;
     const k = this.configure(c, look);
     if (G.player.car === c && !this.pv) G.eng?.mod?.(this.mod(c, 1));
@@ -256,7 +257,7 @@ export class Tune {
     }
   }
   grip(c, snow = SZ.sno.value) { const t = c.kit?.t; if (!t) return; const w = snow, d = [1, .97, 1.1, 1.2][t.tyr], s = [1, 1.3, .94, .8][t.tyr]; c.kit.grip = (d + (s - d) * w) * [1, 1.02, 1.06][t.sus]; }
-  repaint(c, col) { const G = this.G, old = c.v, v = createVehicle(c.id, { color: col || undefined, seed: 7 }), kids = [G.me.group, c.driver?.group].filter(g => g && g.parent === old.group); G.scene.remove(old.group); for (const g of kids) v.group.add(g); underglow(old, c.spec, ''); c.v = v; v.solo = 1; v.setDamage(c.dmg); G.scene.add(v.group); c.lk = null; c.lit = undefined; c._sy = null; c.sync?.(0); old.dispose(); }
+  repaint(c, col) { const G = this.G, old = c.v, v = createVehicle(c.id, { color: col || undefined, seed: 7 }), kids = [G.me.group, c.driver?.group].filter(g => g && g.parent === old.group); G.scene.remove(old.group); for (const g of kids) v.group.add(g); underglow(old, c.spec, ''); c.v = v; v.solo = 1; c.dmg > .02 && old.hurt ? v.scar(old.scars(), c.dmg) : v.setDamage(c.dmg); G.scene.add(v.group); c.lk = null; c.lit = undefined; c._sy = null; c.sync?.(0); old.dispose(); }
   note(c) {
     const t = c.kit?.t, mapped = EXHAUST_MAP[c.id];
     const own = SOUNDS.includes(c.id) ? c.id : mapped && SOUNDS.includes(mapped) ? mapped : c.spec.engine;
@@ -375,6 +376,9 @@ export class Tune {
   update(dt) {
     const G = this.G, P = G.player, c = P.car, F = G.focus;
     this.flames?.update(dt);
+    // the car about to be got into is measured a little each frame, so getting in does not stop the picture
+    const near = !c && G.cockpit?._soon;
+    if (near?.v?.real?.on && near.v.real.level < 2 && !near.net && !near.gone) measureAhead(near.v.real, near.id, 2);
     // Attach real exhaust flame triggers to nearby multiplayer cars
     if (G.multi?.others?.size) for (const o of G.multi.others.values()) if (o.eng && !o.eng._fh && o.f) { o.eng._fh = 1; o.eng.onPop = p => o.f && this.flame(o.f, p); }
     this.trafficAudio();

@@ -10,9 +10,9 @@ const HORN_KIND = { rickshaw: 'rickshaw', car: 'car', hatch: 'car', sedan: 'car'
 export const HORN_IDS = Object.keys(HORN_KIND);
 export const ENGINE_IDS = ['rickshaw', 'scooter', 'bike', 'car', 'truck', 'bus'];
 export const SFX_NAMES = ['nos',
-  'step_snow', 'step_soft', 'thunder', 'step_floor', 'door', 'crash', 'punch', 'coin', 'chai_pour', 'slurp', 'munch', 'sizzle', 'skid', 'splash', 'splash_car', 'swim_stroke',
+  'step_snow', 'step_soft', 'thunder', 'step_floor', 'door', 'crash', 'punch', 'coin', 'chai_pour', 'slurp', 'munch', 'sizzle', 'skid', 'splash', 'splash_car', 'swim_stroke', 'cough', 'breath_in', 'ice_crack', 'ice_break', 'gurgle', 'water_gulp',
   'siren_start', 'siren_stop', 'phone', 'mission_pass', 'mission_fail', 'bell',
-  'step_concrete', 'step_grass', 'step_tile', 'step_wood', 'door_heavy', 'door_truck', 'door_bus', 'door_rick', 'thump', 'tick',
+  'step_concrete', 'step_ice', 'step_grass', 'step_tile', 'step_wood', 'door_heavy', 'door_truck', 'door_bus', 'door_rick', 'thump', 'tick',
 ];
 
 /* ------------------------------------------------------------------ utils */
@@ -602,69 +602,43 @@ function loadSkid(ctx, kind) {
   return null;
 }
 
-// Real footstep recordings (Kenney "Impact Sounds" CC0; BigSoundBank 0179 tiling and 3363 snow, CC0).
-// Loaded once in idle time after unlock, decoded once and reused; a surface with no buffer yet keeps the old synthesis.
-export const STEP_SETS = { snow: 5, snowcold: 5, concrete: 5, tile: 5, grass: 5, wood: 5 };
-const STEP_GAIN = { snow: 0.6, snowcold: 1.05, concrete: 1.9, tile: 0.8, grass: 2.0, wood: 0.9 };
-const stepBufs = {}, stepLoad = {}, stepLast = {}, stepLog = []; let stepLogOn = false;
+// Real footsteps and blows, CC0 (sources in public/models/CREDITS.md, cut by studio/motion/people/steps-cut.mjs): one small
+// file a ground with twelve takes, left and right by turns, .6 s apart. Loaded once in idle time after unlock; until a
+// file is there the old synthesis plays.
+export const STEP_SETS = { asphalt: 12, snow: 12, ice: 12, grass: 12, floor: 12, hit: 12 };
+const SLOT = .6, stepBufs = {}, stepLoad = {}, stepLast = {}, stepLog = []; let stepLogOn = false;
 function loadSteps(ctx, only) {
   const out = [];
   for (const kind of only ? [only] : Object.keys(STEP_SETS)) {
     if (stepBufs[kind]) continue;
-    if (!stepLoad[kind]) {
-      stepLoad[kind] = Promise.all(Array.from({ length: STEP_SETS[kind] }, (_, i) =>
-        fetch(`engine/steps/${kind}_${i}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => ctx.decodeAudioData(b)).catch(() => null)))
-        .then(list => { const ok = list.filter(Boolean); if (ok.length) stepBufs[kind] = ok; delete stepLoad[kind]; });
-    }
-    out.push(stepLoad[kind]);
+    out.push(stepLoad[kind] ||= fetch(`engine/steps/walk_${kind}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => ctx.decodeAudioData(b)).then(buf => {
+      const x = buf.getChannelData(0), R = buf.sampleRate, at = []; // where each take really starts: decoders put different silence in front
+      for (let i = 0; i < STEP_SETS[kind]; i++) { let j = i * SLOT * R | 0; const end = Math.min(x.length, j + R * .3); while (j < end && Math.abs(x[j]) < .006) j++; at.push(Math.max(0, j / R - .003)); }
+      stepBufs[kind] = { buf, at };
+    }).catch(() => { setTimeout(() => { delete stepLoad[kind]; }, 20000); }));
   }
   return out;
 }
-function stepSurface(name) {
-  return name === 'step_snow' ? 'snow' : name === 'step_concrete' ? 'concrete' : name === 'step_tile' ? 'tile'
-    : name === 'step_grass' || name === 'step_soft' ? 'grass' : name === 'step_wood' || name === 'step_floor' ? 'wood' : null;
-}
-// One recorded footstep: never the same take twice running, small pitch and level change per step,
-// and a different take/rate/weight for walking, running and landing.
+const STEP_KIND = { step_snow: 'snow', step_ice: 'ice', step_concrete: 'asphalt', step_tile: 'floor', step_floor: 'floor', step_wood: 'floor', step_grass: 'grass', step_soft: 'grass', punch: 'hit' };
+const stepSurface = name => STEP_KIND[name] || null;
+// One recorded step or blow: each foot has its own takes, none of the last three comes again, small changes of pitch and level.
 function playStep(kit, v, out, t, name, motion) {
-  const { ctx } = kit, surface = stepSurface(name);
-  if (!surface) return false;
-  const kinds = surface === 'snow' ? ['snow', 'snowcold'] : [surface];
-  for (const k of kinds) if (!stepBufs[k]?.length && !stepLoad[k]) loadSteps(ctx, k);
-  const avail = kinds.filter(k => stepBufs[k]?.length);
-  if (!avail.length) return false;
-  const prev = stepLast[surface] || (stepLast[surface] = []);
-  const mode = motion?.mode || 'walk', vol = clamp(num(motion?.gain, 1), 0.25, 1.7);
-  let pick = null;
-  for (let k = 0; k < 8 && !pick; k++) {
-    const kind = avail[Math.floor(kit.rand() * avail.length)], list = stepBufs[kind], i = Math.floor(kit.rand() * list.length);
-    if (!prev.includes(kind + i)) pick = { kind, buf: list[i], id: kind + i };
-  }
-  if (!pick) { // every take in reach was just used: take any other one
-    const kind = avail[Math.floor(kit.rand() * avail.length)], list = stepBufs[kind];
-    const i = list.findIndex((_, j) => !prev.includes(kind + j));
-    const j = i >= 0 ? i : Math.floor(kit.rand() * list.length);
-    pick = { kind, buf: list[j], id: kind + j };
-  }
-  prev.push(pick.id); if (prev.length > 2) prev.shift();
-  const rate = ({ walk: 0.97, run: 1.1, land: 0.86 })[mode] * (1 + (kit.rand() - 0.5) * 0.065) * (pick.kind === 'snowcold' ? 1.04 : 1);
-  const loud = ({ walk: 0.78, run: 1.12, land: 1.45 })[mode] * (STEP_GAIN[pick.kind] || 0.7) * Math.pow(10, (kit.rand() - 0.5) * 3 / 20) * vol;
-  if (stepLogOn) stepLog.push({ surface, id: pick.id, mode, rate: +rate.toFixed(3), loud: +loud.toFixed(3) });
-  const bs = reg(v, ctx.createBufferSource()), g = reg(v, gn(ctx, clamp(loud, 0.0002, 2.4)));
-  bs.buffer = pick.buf; bs.playbackRate.value = rate; bs.connect(g); g.connect(out);
-  src(v, bs, t, t + pick.buf.duration / rate + 0.02);
-  if (mode === 'land') { // the weight of the body behind the foot
-    const o = reg(v, osc(ctx, 'sine', 76)), og = reg(v, gn(ctx, 0));
-    o.frequency.setValueAtTime(76, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.12);
-    perc(og.gain, t, 0.2 * vol, 0.004, 0.11);
-    o.connect(og); og.connect(out); src(v, o, t, t + 0.18);
-  }
+  const { ctx } = kit, kind = stepSurface(name), S = kind && stepBufs[kind];
+  if (!S) { if (kind && !stepLoad[kind]) loadSteps(ctx, kind); return false; }
+  const hit = kind === 'hit', prev = stepLast[kind] ||= [], mode = motion?.mode || 'walk', foot = motion?.foot, L = [];
+  for (let i = 0; i < S.at.length; i++) if (!prev.includes(i) && (hit || foot === undefined || (i & 1) === foot)) L.push(i);
+  const i = L[Math.floor(kit.rand() * L.length) % L.length]; prev.push(i); if (prev.length > 3) prev.shift();
+  const rate = ({ walk: 1, run: 1.06, land: .88 })[mode] * (1 + (kit.rand() - .5) * .07), loud = clamp((hit ? 3.2 : ({ walk: .62, run: .95, land: 1.5 })[mode]) * clamp(num(motion?.gain, 1), .1, 1.7) * Math.pow(10, (kit.rand() - .5) * 3 / 20), .0002, 4);
+  if (stepLogOn) stepLog.push({ surface: kind, id: kind + i, mode, foot, rate: +rate.toFixed(3), loud: +loud.toFixed(3) });
+  const bs = reg(v, ctx.createBufferSource()), g = reg(v, gn(ctx, loud)), dur = Math.min(SLOT - .05, S.buf.duration - S.at[i]); bs.buffer = S.buf; bs.playbackRate.value = rate; bs.connect(g);
+  g.connect(out);
+  src(v, bs, t, t + dur / rate, S.at[i]);
   return true;
 }
 
 function scheduleSfx(kit, out, t, name, intensity, motion) {
   const { ctx } = kit, v = V();
-  if (name.startsWith('step_') && playStep(kit, v, out, t, name, motion)) return v;
+  if ((name.startsWith('step_') || name === 'punch') && playStep(kit, v, out, t, name, motion)) return v;
   const noise = (type, f, q, peak, attack, dec, rate = 1) => {
     const ns = reg(v, noiseSrc(kit));
     ns.playbackRate.value = rate;
@@ -897,6 +871,43 @@ function scheduleSfx(kit, out, t, name, intensity, motion) {
       bp.frequency.exponentialRampToValueAtTime(420, t + 0.36);
       perc(g.gain, t, 0.14, 0.05, 0.32);
       ns.connect(bp); bp.connect(g); g.connect(out); src(v, ns, t, t + 0.42, kit.rand() * 1.5);
+      break;
+    }
+    case 'cough': {
+      // air forced past a closed throat: a hard start, a rough tail, the voice cracking under it. Two or three in a row
+      const n = 2 + (kit.rand() < .5 ? 1 : 0);
+      for (let i = 0; i < n; i++) { const at = t + i * (.26 + kit.rand() * .08), k = 1 - i * .22, f = 700 + kit.rand() * 260;
+        for (const [fr, q, pk] of [[f, 1.6, .34], [f * 2.3, 1.9, .2], [f * 4.4, .8, .1]]) { const ns = reg(v, noiseSrc(kit)), bp = reg(v, bq(ctx, 'bandpass', fr, q)), g = reg(v, gn(ctx, 0)); bp.frequency.setValueAtTime(fr * 1.25, at); bp.frequency.exponentialRampToValueAtTime(fr * .72, at + .17); perc(g.gain, at, pk * k, .006, .13 + kit.rand() * .05); ns.connect(bp); bp.connect(g); g.connect(out); src(v, ns, at, at + .22, kit.rand() * 1.5); }
+        const o = reg(v, osc(ctx, 'sawtooth', 190)), lp = reg(v, bq(ctx, 'bandpass', 620, 1.4)), g = reg(v, gn(ctx, 0)); o.frequency.setValueAtTime(210 + kit.rand() * 40, at); o.frequency.exponentialRampToValueAtTime(105, at + .13); perc(g.gain, at + .012, .10 * k, .01, .1); o.connect(lp); lp.connect(g); g.connect(out); src(v, o, at, at + .16); }
+      break;
+    }
+    case 'ice_crack': case 'ice_break': {
+      // a sheet of ice sings: the high part of the crack arrives first and slides down; then the snap; going through adds a wet crunch
+      const br = name === 'ice_break', o = reg(v, osc(ctx, 'sine', 2600)), g = reg(v, gn(ctx, 0)), f0 = 2200 + kit.rand() * 1400; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(130 + kit.rand() * 60, t + .24); perc(g.gain, t, .22, .003, .3); o.connect(g); g.connect(out); src(v, o, t, t + .4);
+      for (let i = 0, n = br ? 9 : 3; i < n; i++) { const at = t + (br ? kit.rand() * .5 : i * .05 + kit.rand() * .05), ns = reg(v, noiseSrc(kit)), bp = reg(v, bq(ctx, 'bandpass', 900 + kit.rand() * 3600, 2.2)), h = reg(v, gn(ctx, 0)); perc(h.gain, at, (br ? .34 : .2) * (.5 + kit.rand() * .5), .001, .03 + kit.rand() * .07); ns.connect(bp); bp.connect(h); h.connect(out); src(v, ns, at, at + .13, kit.rand() * 1.5); }
+      if (br) { const ns = reg(v, noiseSrc(kit)), lp = reg(v, bq(ctx, 'lowpass', 520, .8)), h = reg(v, gn(ctx, 0)); perc(h.gain, t + .06, .5, .02, .6); ns.connect(lp); lp.connect(h); h.connect(out); src(v, ns, t, t + .8, kit.rand()); }
+      break;
+    }
+    case 'breath_in': {
+      // a mouthful of air after a dive
+      const ns = reg(v, noiseSrc(kit)), bp = reg(v, bq(ctx, 'bandpass', 900, 1.3)), g = reg(v, gn(ctx, 0)); bp.frequency.setValueAtTime(800, t); bp.frequency.exponentialRampToValueAtTime(2300, t + .42);
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.2, t + .2); g.gain.exponentialRampToValueAtTime(.0001, t + .5); ns.connect(bp); bp.connect(g); g.connect(out); src(v, ns, t, t + .52, kit.rand() * 1.5);
+      break;
+    }
+    case 'gurgle': {
+      // water finding its way into the cabin: a run of small rising blips over a wet trickle
+      noise('bandpass', 1700, 1.1, .09, .08, .7);
+      for (let k = 0; k < 9; k++) { const o = reg(v, osc(ctx, 'sine', 200)), g = reg(v, gn(ctx, 0)), at = t + k * .11 + kit.rand() * .07, f = 170 + kit.rand() * 260;
+        o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * 2.3, at + .07); perc(g.gain, at, .1, .006, .08); o.connect(g); g.connect(out); src(v, o, at, at + .11); }
+      break;
+    }
+    case 'water_gulp': {
+      // the roof goes under: a deep swallow, the air bursting out, then big bubbles
+      tone('sine', 96, 34, .55, .02, .5, .4);
+      noise('lowpass', 520, .8, .42, .02, .6);
+      noise('bandpass', 2100, .9, .16, .05, .45);
+      for (let k = 0; k < 12; k++) { const o = reg(v, osc(ctx, 'sine', 120)), g = reg(v, gn(ctx, 0)), at = t + .18 + k * .13 + kit.rand() * .08, f = 90 + kit.rand() * 170;
+        o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * 2.6, at + .1); perc(g.gain, at, .2 * (1 - k / 16), .008, .12); o.connect(g); g.connect(out); src(v, o, at, at + .16); }
       break;
     }
     case 'phone': {
@@ -1572,6 +1583,16 @@ export class GameAudio {
     w.dLap.gain.setTargetAtTime(lapTarget * 0.45, now, 0.18);
     w.gWind.gain.setTargetAtTime(windTarget, now, 0.2);
     w.gUnder.gain.setTargetAtTime(underTarget, now, under ? 0.06 : 0.05);
+    // single slaps of water on the shore, only close to it: what tells it apart from wind
+    if (prox > .25 && now >= (this._lapT || 0)) {
+      this._lapT = now + .5 + Math.random() * 1.6;
+      const n = ctx.createBufferSource(), f = bq(ctx, 'bandpass', 380 + Math.random() * 700, 1.3), g = gn(ctx, 0), at = now + .01;
+      n.buffer = this._noise; f.frequency.setValueAtTime(f.frequency.value, at); f.frequency.exponentialRampToValueAtTime(f.frequency.value * .45, at + .3);
+      perc(g.gain, at, prox * prox * (.05 + Math.random() * .08), .05, .34);
+      n.connect(f); f.connect(g); g.connect(w.pan);
+      const v = V(); v.nodes.push(n, f, g); src(v, n, at, at + .45, Math.random() * 1.5);
+      this._armVoice(v);
+    }
     if (under && now >= (this._bubPopT || 0)) {
       this._bubPopT = now + 0.18 + Math.random() * 0.35;
       const o = osc(ctx, 'sine', 240 + Math.random() * 260), g = gn(ctx, 0);
@@ -1729,10 +1750,10 @@ export class GameAudio {
       const bus = gn(ctx, sp.gain), pan = ctx.createStereoPanner();
       pan.pan.value = sp.pan; const place = this.sur?.on && sp.dist > 3 ? this.sur.at(o.x - this._listener.x, o.z - this._listener.z) : null;
       bus.connect(pan); if (place) { pan.pan.value = 0; pan.connect(place); } else pan.connect(this.master.input);
-      let motion;
+      let motion = name === 'punch' ? { gain: num(o.intensity, 1) } : undefined;
       if (name.startsWith('step_')) {
         const v = Math.hypot(num(o.vx, 0), num(o.vz, 0)), land = !!o.rag;
-        motion = { mode: land ? 'land' : v > 3.4 ? 'run' : 'walk', gain: num(o.intensity, 1) * (o.rag && o.rag.lie > 1.2 ? 1.12 : 1) };
+        motion = { foot: o.foot, mode: land ? 'land' : v > 3.4 ? 'run' : 'walk', gain: num(o.intensity, 1) * (o.rag && o.rag.lie > 1.2 ? 1.12 : 1) };
       }
       const voice = scheduleSfx(this._kit, bus, now, name, o.intensity ?? o.v ?? (name === 'crash' && sp.dist < 5 ? clamp((this._drvSpeed || 5) / 22, .18, 1) : undefined), motion);
       voice.nodes.push(bus, pan); if (place) voice.nodes.push(place);

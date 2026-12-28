@@ -23,9 +23,13 @@ export class Nights {
   pool() { return FAST.filter(k => VEHICLES[k]); }
   free_(c) { if (!c || c.gone || c === this.G.player.car) { if (c) c.keep = false; return; } c.brain = null; c.keep = false; c.raged = 0; c.kit = null; c.burn = c.slip = c.ds = 0; c.mode = 'loose'; c.t = 2; c.path = 1; }
   update(dt) {
-    const G = this.G; if (G.demo) return; const T = this.show, R = this.race; if (T) this.takeover(T, dt); else if (this.free && this.downtown && (this.qT -= dt) < 0) { this.qT = 6; if (this.open(70, 1)) this.qT = LEAN ? rnd(110, 70) : rnd(60, 30); } else if (this.dark && this.free && (this.tT -= dt) < 0) { this.tT = 9; if (this.open()) this.tT = rnd(260, 150); }
+    const G = this.G; if (G.demo) return; this.smoke(); const T = this.show, R = this.race; if (T) this.takeover(T, dt); else if (this.free && this.downtown && (this.qT -= dt) < 0) { this.qT = 6; if (this.open(70, 1)) this.qT = LEAN ? rnd(110, 70) : rnd(60, 30); } else if (this.dark && this.free && (this.tT -= dt) < 0) { this.tT = 9; if (this.open()) this.tT = rnd(260, 150); }
     if (R) this.racing(R, dt); else if (this.free && !T && (this.rT -= dt * (this.dark ? 1 : .3)) < 0) { this.rT = 8; if (this.go()) this.rT = rnd(150, 70); }
   }
+  // where tyres are smoking: traffic stops short of it and walkers turn to film (actors.js)
+  smoke() { const G = this.G, T = this.show, me = G.player.car, Z = this.zones ||= []; Z.length = 0; if (T && !T.raid) Z.push(T.ring ||= { x: T.x, z: T.z, r: T.R + 1 }); if (me?.burn > .4) Z.push({ x: me.x, z: me.z, r: 6 }); for (const o of G.multi.others.values()) if (o.v && o.f?.burn > .4) Z.push({ x: o.x, z: o.z, r: 6 }); G.smoke = G.M.smoke = Z.length ? Z : null; }
+  // anybody who is not part of the show, inside the ring
+  comes(T) { const G = this.G, P = G.player, near = (o, r) => Math.hypot(o.x - T.x, o.z - T.z) < r; return near(P, T.R) || G.traffic.cars.some(c => c.mode !== 'race' && c !== P.car && near(c, T.R + c.spec.length / 2)) || G.peds.list.some(p => near(p, T.R - 1.5)) || [...G.multi.others.values()].some(o => near(o, T.R)); }
   // ----- a junction taken over
   open(at, red = 0) {
     const G = this.G, M = G.M, F = G.focus, V = G.player, sn = S(G.cy), cs = C(G.cy); let best = null, bs = 1e9; const n = M.nodes.length / 2;
@@ -36,14 +40,14 @@ export class Nights {
     // Queue cars and crowd so takeover builds smoothly (one car and one person per frame)
     T.carQueue = []; T.starQueue = []; T.folkQueue = [];
     for (const { a, w } of dirs) for (const o of w > 13 && !LEAN && !red ? [-.24, .24] : [0]) { const r = R + 6, q = a + o; T.carQueue.push([pick(P), x + S(q) * r, z + C(q) * r, q + Math.PI + rnd(.5, -.5) + (o ? 0 : .7), glow()]); }
-    const ns = red ? LEAN ? 2 : 3 : LEAN ? 1 : 2; for (let i = 0; i < ns; i++) { const a = dirs[0].a + .8 + i * 6.283 / ns; T.starQueue.push([P[(i * 3 + Math.floor(rnd(P.length))) % P.length], x + S(a) * (R - 3.2), z + C(a) * (R - 3.2), a + Math.PI, glow(), a, i]); }
+    const ns = red ? LEAN ? 2 : 3 : LEAN ? 1 : 2; for (let i = 0; i < ns; i++) { const a = dirs[0].a + .8 + i * 6.283 / ns; T.starQueue.push([P[(i * 3 + Math.floor(rnd(P.length))) % P.length], x + S(a) * (R - 1.9), z + C(a) * (R - 1.9), a + Math.PI, glow(), a, i]); }
     const m = LEAN ? 8 : red ? 16 : 20; for (let i = 0; i < m; i++) { const a = i / m * 6.283 + rnd(.12, -.12); if (dirs.some(d => Math.abs(angd(d.a, a)) < .12)) continue; const r = R + rnd(1.6, .2); T.folkQueue.push({ a, r, x: x + S(a) * r, z: z + C(a) * r, seed: Math.floor(rnd(1e6)), yaw: a + Math.PI }); }
     G.hud.note(red ? X('લાલ સિગ્નલ પર ડોનટ ચાલુ! જોવા જા', 'Donuts at the red light up ahead!') : X('નજીકમાં સ્ટ્રીટ ટેકઓવર! ગાડીઓ ઘૂમે છે', 'Street takeover nearby! Cars are spinning'), 'msg'); this.hype = 0; return true;
   }
-  spin(q, T, dt, on) { // donuts: the nose points in, the tail hangs out and smokes
-    const c = q.c; if (c === this.G.player.car || c.gone) return; q.k = clamp(q.k + (on ? dt / 1.8 : -dt / 1.8), 0, 1); if (q.k <= 0) { c.burn = c.slip = c.vx = c.vz = 0; c.brake = true; return; }
-    const w = 2.25 * q.dir * ease(q.k); q.a += w * dt; const r = 3.7 + .5 * S(this.G.time * .7 + q.home), e = ease(q.k), hx = T.x + S(q.home) * (T.R - 3.2), hz = T.z + C(q.home) * (T.R - 3.2), ox = c.x, oz = c.z; c.x = hx + (T.x + S(q.a) * r - hx) * e; c.z = hz + (T.z + C(q.a) * r - hz) * e;
-    c.yaw = q.a + q.dir * (Math.PI / 2 + .95); if (q.k < 1) c.yaw = q.home + Math.PI + angd(q.home + Math.PI, c.yaw) * e; c.vx = (c.x - ox) / Math.max(dt, .004); c.vz = (c.z - oz) / Math.max(dt, .004); c.steer = -q.dir * .5; c.lean = q.dir * .045 * e; c.burn = e; c.slip = 7 * e; c.brake = false; c.v.spin(c.speed * dt, dt, 14 * dt);
+  spin(q, T, dt, on, stop) { // donuts: the nose points in, the tail hangs out and smokes
+    const c = q.c; if (c === this.G.player.car || c.gone) return; q.go = clamp((q.go ?? 1) + (stop ? -dt / .35 : dt), 0, 1); if (!stop) q.k = clamp(q.k + (on ? dt / 1.8 : -dt / 1.8), 0, 1); /* somebody there: the driver stops where the car is */ if (q.k <= 0) { c.burn = c.slip = c.vx = c.vz = 0; c.brake = true; return; }
+    const w = 2.25 * q.dir * ease(q.k) * q.go; q.a += w * dt; const r = 2.8 + .3 * S(this.G.time * .7 + q.home), e = ease(q.k), hx = T.x + S(q.home) * (T.R - 1.9), hz = T.z + C(q.home) * (T.R - 1.9), ox = c.x, oz = c.z; c.x = hx + (T.x + S(q.a) * r - hx) * e; c.z = hz + (T.z + C(q.a) * r - hz) * e;
+    c.yaw = q.a + q.dir * (Math.PI / 2 + .95); if (q.k < 1) c.yaw = q.home + Math.PI + angd(q.home + Math.PI, c.yaw) * e; c.vx = (c.x - ox) / Math.max(dt, .004); c.vz = (c.z - oz) / Math.max(dt, .004); c.steer = -q.dir * .5; c.lean = q.dir * .045 * e; c.burn = e * q.go; c.slip = 7 * e * q.go; c.brake = q.go < 1; c.v.spin(c.speed * dt, dt, 14 * dt);
   }
   takeover(T, dt) {
     const G = this.G, P = G.player, me = P.car, d = Math.hypot(P.x - T.x, P.z - T.z); T.t += dt; if (d > 420 || !this.dark && T.red === undefined && T.t > 20 || G.inside && T.t > 200) return this.close();
@@ -52,7 +56,8 @@ export class Nights {
     if (T.folkQueue?.length) { const q = T.folkQueue.shift(), ch = G.takeChar(null, q.seed, l => (l.age || 30) < 42), p = { ch, a: q.a, r: q.r, x: q.x, z: q.z, st: 'film', t: 0, v: 0, yaw: q.yaw }; ch.group.position.set(p.x, 0, p.z); G.scene.add(ch.group); T.folk.push(p); }
     const inRing = me && Math.hypot(me.x - T.x, me.z - T.z) < T.R - 1, mine = inRing && (me.burn > .4 || me.ds); T.mine = clamp((T.mine || 0) + (inRing ? dt : -dt * .4), 0, 6); if (mine) this.hype += dt;
     // at a red light the crew goes one after another for as long as it stays red, and everybody waits through the green
-    if (!T.raid && T.red !== undefined) { const left = redLeft(G, T.red, 0), k = Math.floor((21 - left) / 21 * T.stars.length), on = left > 1.2; if (on && !T.on && d < 90) G.sfx('mission_pass'); T.on = on; T.stars.forEach((q, i) => this.spin(q, T, dt, on && i === k && T.mine < .5)); const w = T.stars[Math.floor(G.time / 5) % T.stars.length]; if (!on && w && w.k <= 0 && w.c !== me && G.time % 5 < 3.6) { w.c.burn = .75; w.c.slip = 4.5; w.c.v.spin(0, dt, 13 * dt); } } else if (!T.raid) { if ((T.tt -= dt) < 0) { T.turn++; T.tt = rnd(17, 11); } T.stars.forEach((q, i) => this.spin(q, T, dt, T.mine < .5 && (T.turn % 3 === 2 || T.turn % T.stars.length === i))); } else T.stars.forEach(q => this.spin(q, T, dt, false));
+    if (!T.raid && T.red !== undefined) { const left = redLeft(G, T.red, 0), k = Math.floor((21 - left) / 21 * T.stars.length), on = left > 1.2; if (on && !T.on && d < 90) G.sfx('mission_pass'); T.on = on; const stop = this.comes(T); T.stars.forEach((q, i) => this.spin(q, T, dt, on && i === k && T.mine < .5, stop)); const w = T.stars[Math.floor(G.time / 5) % T.stars.length]; if (!on && w && w.k <= 0 && w.c !== me && G.time % 5 < 3.6) { w.c.burn = .75; w.c.slip = 4.5; w.c.v.spin(0, dt, 13 * dt); } } else if (!T.raid) { if ((T.tt -= dt) < 0) { T.turn++; T.tt = rnd(17, 11); } const stop = this.comes(T), cur = T.turn % T.stars.length; // one car has the middle at a time: the next starts when the last is home
+      T.stars.forEach((q, i) => { this.spin(q, T, dt, T.mine < .5 && i === cur && T.stars.every(o => o === q || o.k <= 0), stop); if (q.k <= 0 && i !== cur && !stop && (G.time + i * 2) % 7 < 1.6) { q.c.burn = .75; q.c.slip = 4.5; q.c.v.spin(0, dt, 13 * dt); } }); } else T.stars.forEach(q => this.spin(q, T, dt, false));
     // the crowd
     for (const p of T.folk) {
       const g = p.ch.group, pd = Math.hypot(p.x - G.cam.position.x, p.z - G.cam.position.z); let sp = 0, st = p.st, yaw = Math.atan2(T.x - p.x, T.z - p.z); if ((p.t -= dt) < 0) { p.t = rnd(9, 4); p.st = pick(mine || T.stars.some(q => q.k > .6) ? ['cheer', 'cheer', 'film', 'film', 'clap', 'dance', 'dance2', 'laugh'] : ['film', 'idle', 'idle', 'talk', 'dance', 'laugh', 'text']); }

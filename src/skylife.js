@@ -2,7 +2,7 @@
 // 1. aircraftMesh  - High-altitude airliners, YQR runway approach jet, small prop planes, downtown helicopter + night strobes
 // 2. trailsMesh    - Dual-core spreading/fading contrails + helicopter night searchlight cone
 // 3. birdsMesh     - Sculpted 3D geese in V-formations, dusk starling/crow murmuration, soaring prairie hawks
-// 4. leisureMesh   - Ribbed hot-air balloons (summer morning/evening) + bowed park kites with waving tails
+// 4. leisureMesh   - Ribbed hot-air balloons (summer morning/evening)
 // 5. motesMesh     - Summer drifting cottonwood seeds / winter low-sun ice-crystal diamond dust glitter
 // 6. pillarMesh    - Rare winter low-sun vertical sun pillar
 //
@@ -298,11 +298,11 @@ function buildBirdGeometry() {
   return toGeometry(out);
 }
 
-// --- 4. Hot-Air Balloon + Bowed Delta Kite Geometry (packed into 1 InstancedMesh) ---
+// --- 4. Hot-Air Balloon Geometry (1 InstancedMesh) ---
 function buildLeisureGeometry() {
   const out = { pos: [], norm: [], uv: [], kind: [], part: [] };
 
-  // == Kind 0: Hot-air balloon (real ~21m tall envelope, ~16m wide) ==
+  // Hot-air balloon (real ~21m tall envelope, ~16m wide)
   const K0 = 0;
   const rings = [
     [0.0, 21.5],
@@ -355,20 +355,6 @@ function buildLeisureGeometry() {
     addBox(out, sx, 1.45, sz, 0.08, 1.6, 0.08, K0, 2);
   }
 
-  // == Kind 1: Bowed Delta Kite with keel & streaming ribbon tail ==
-  const K1 = 1;
-  // Slightly dihedral wings so it reads as a real 3D kite catching the wind
-  pushTri(out, 0, 0.95, 0.14, 1.35, -0.45, -0.18, 0, -0.35, 0.18, K1, 0);
-  pushTri(out, 0, 0.95, 0.14, 0, -0.35, 0.18, -1.35, -0.45, -0.18, K1, 1);
-  // Keel fin underneath spine
-  pushTri(out, 0, 0.72, 0.14, 0, -0.25, -0.35, 0, -0.25, 0.16, K1, 2);
-  // Flowing 5-segment ribbon tail (part 4 = animated wave in vertex shader!)
-  for (let i = 0; i < 5; i++) {
-    const y0 = -0.35 - i * 0.62, y1 = -0.35 - (i + 1) * 0.62;
-    const w = 0.11 * (1 - i * 0.11);
-    pushQuad(out, -w, y0, 0.12, w, y0, 0.12, w, y1, 0.08, -w, y1, 0.08, K1, 4);
-  }
-
   return toGeometry(out);
 }
 
@@ -398,15 +384,6 @@ const BALLOON_PALETTES = [
   [new THREE.Color('#b82532'), new THREE.Color('#f4f2ee')], // Crimson & ivory
   [new THREE.Color('#1f7d6e'), new THREE.Color('#e88a2c')], // Teal & amber
   [new THREE.Color('#6b3b8c'), new THREE.Color('#f4d150')], // Plum & saffron
-];
-
-const KITE_COLORS = [
-  new THREE.Color('#e63a2e'),
-  new THREE.Color('#f5be2c'),
-  new THREE.Color('#1e88e5'),
-  new THREE.Color('#2ea45c'),
-  new THREE.Color('#f26e1d'),
-  new THREE.Color('#b5369a'),
 ];
 
 export class SkyLife {
@@ -960,38 +937,40 @@ export class SkyLife {
 
           if (aBKind < 0.5) {
             // Geese in V-formation: strong in summer & fall/transition, lighter in spring/winter
-            float seasonVis = max(max(uSummer, uFall), max(uSpring * 0.9, uWinter * 0.65));
+            float seasonVis = max(max(uSummer * .8, uFall), uSpring); // on their way in spring and fall, gone in winter
             vis = seasonVis * (1.0 - uRain * 0.85) * smoothstep(0.04, 0.32, uDay + uDusk * 0.6);
             float alt = aBGroup.x;
             yaw = aBGroup.y;
             float speed = aBGroup.z;
-            float span = 620.0;
-            float u = fract(aBGroup.w + (uTime * speed) / span) * span - span * 0.5;
+            // the flock has its own line across the city; the lines repeat far beyond what the eye can make out
+            const vec2 span = vec2(2400.0, 1500.0);
             vec2 fwd = vec2(sin(yaw), cos(yaw));
             vec2 rgt = vec2(cos(yaw), -sin(yaw));
+            vec2 at = fract((vec2(aBGroup.w * 2400.0 + uTime * speed, aBGroup.w * 5200.0) - vec2(dot(uCamPos.xz, fwd), dot(uCamPos.xz, rgt))) / span + .5) * span - span * .5;
+            float u = at.x;
             float sway = sin(uTime * 0.5 + aBData.w) * 0.8;
             basePos = vec3(
-              uCamPos.x + fwd.x * (u + aBData.z) + rgt.x * (aBData.x),
+              uCamPos.x + fwd.x * (u + aBData.z) + rgt.x * (at.y + aBData.x),
               alt + aBData.y + sway,
-              uCamPos.z + fwd.y * (u + aBData.z) + rgt.y * (aBData.x)
+              uCamPos.z + fwd.y * (u + aBData.z) + rgt.y * (at.y + aBData.x)
             );
-            sc = 1.55;
+            sc = 1.0;
             // Rhythmic goose wingbeat with outer wing lag
             float beat = uTime * 5.2 + aBData.w;
             flap = sin(beat) * 0.52;
             if (aPart > 2.5) flap = sin(beat - 0.55) * 0.72;
             p.y += abs(p.x) * flap;
-            // Soft silhouette fade near wrap edges
-            vis *= smoothstep(span * 0.5, span * 0.42, abs(u));
+            sc *= smoothstep(750.0, 620.0, length(at));
           } else if (aBKind < 1.5) {
             // Loose flock of starlings / crows at dusk (and faint in morning/day)
-            float duskBoost = clamp(uDusk * 1.4 + uDay * 0.48, 0.0, 1.0);
-            vis = duskBoost * (1.0 - uRain * 0.8);
+            float duskBoost = clamp(uDusk * 1.4, 0.0, 1.0);
+            vis = duskBoost * (1.0 - uRain * 0.8) * max(uFall, uSummer * .6); // the big flocks gather in the evening, late in the year
             float gAng = uTime * 0.14 + aBGroup.w;
+            vec2 home = floor(uCamPos.xz / 1500.0 + .5) * 1500.0 + vec2(180.0, -240.0);
             vec3 center = vec3(
-              uCamPos.x + cos(gAng) * 115.0 + sin(gAng * 2.1) * 28.0,
+              home.x + cos(gAng) * 115.0 + sin(gAng * 2.1) * 28.0,
               aBGroup.x + sin(uTime * 0.35 + aBGroup.w) * 8.0,
-              uCamPos.z + sin(gAng) * 115.0
+              home.y + sin(gAng) * 115.0
             );
             float swirl = uTime * aBGroup.y * 2.2 + aBData.w;
             vec3 off = vec3(
@@ -1008,19 +987,20 @@ export class SkyLife {
             p.y += abs(p.x) * flap;
           } else {
             // Soaring prairie hawks (wide glide circles, mostly daytime)
-            vis = smoothstep(0.12, 0.45, uDay) * (1.0 - uRain * 0.9);
+            vis = smoothstep(0.12, 0.45, uDay) * (1.0 - uRain * 0.9) * (1.0 - uWinter); // Swainson's hawks winter in Argentina
             float rad = aBData.x;
             float alt = aBData.y + sin(uTime * 0.22 + aBData.w) * 6.0;
             float dir = aBData.z;
             float ang = aBData.w + uTime * aBGroup.z * dir;
+            vec2 own = aBGroup.xy * 5.0, rel = fract((own - uCamPos.xz) / 1300.0 + .5) * 1300.0 - 650.0; // each keeps its own piece of prairie
             basePos = vec3(
-              uCamPos.x + aBGroup.x + cos(ang) * rad,
+              uCamPos.x + rel.x + cos(ang) * rad,
               alt,
-              uCamPos.z + aBGroup.y + sin(ang) * rad
+              uCamPos.z + rel.y + sin(ang) * rad
             );
             yaw = atan(-sin(ang) * dir, cos(ang) * dir);
             roll = -dir * 0.26;
-            sc = aBGroup.w;
+            sc = aBGroup.w * .72 * smoothstep(640.0, 540.0, max(abs(rel.x), abs(rel.y)));
             // Mostly soaring glides with occasional slow flaps
             float soar = smoothstep(0.75, 0.98, sin(uTime * 0.35 + aBData.w * 2.0));
             flap = 0.08 + soar * sin(uTime * 4.5 + aBData.w) * 0.38;
@@ -1033,6 +1013,7 @@ export class SkyLife {
             return;
           }
 
+          sc *= smoothstep(0.02, 0.3, vis);
           mat3 m = rotY(yaw) * rotZ(roll);
           vec3 wp = basePos + m * (p * sc);
           vN = normalize(m * normal);
@@ -1074,56 +1055,27 @@ export class SkyLife {
   }
 
   _buildLeisure(rng) {
-    // Hot-air balloons far out (High: 5, Low: 2) + Kites over parks (High: 12, Low: 5)
-    const nBalloons = this.isLow ? 2 : 5;
-    const parkNames = ['victoriapark', 'legislature', 'wascanalake', 'university'];
-    const parks = parkNames.map(k => this.G.places?.[k]).filter(Boolean);
-    const kitePerPark = this.isLow ? 2 : 3;
-    const nKites = parks.length * kitePerPark;
-    const total = nBalloons + nKites;
-    if (total === 0) return;
-
-    const aIKind = new Float32Array(total);
+    // Hot-air balloons far out (High: 5, Low: 2)
+    const total = this.isLow ? 2 : 5;
     const aPos = new Float32Array(total * 4);  // x, y, z, scale
     const aAnim = new Float32Array(total * 4); // phase, driftSpeed, yaw, seed
     const aColA = new Float32Array(total * 3);
     const aColB = new Float32Array(total * 3);
 
-    let idx = 0;
     // Hot-air balloons floating gracefully around the outer horizon / lake vista
     const bAngles = [0.58, 1.52, 2.48, 3.85, 5.12];
-    for (let i = 0; i < nBalloons; i++) {
+    for (let i = 0; i < total; i++) {
       const ang = bAngles[i % bAngles.length] + (rng() - 0.5) * 0.18;
       const dist = 420 + i * 115 + rng() * 65;
       const y = 74 + (i % 3) * 34 + rng() * 14;
       const pal = BALLOON_PALETTES[i % BALLOON_PALETTES.length];
-      aIKind[idx] = 0;
-      aPos.set([Math.cos(ang) * dist, y, Math.sin(ang) * dist, 1.15 + rng() * 0.25], idx * 4);
-      aAnim.set([rng() * 6.28, 0.04 + rng() * 0.03, rng() * 6.28, i * 1.9], idx * 4);
-      aColA.set([pal[0].r, pal[0].g, pal[0].b], idx * 3);
-      aColB.set([pal[1].r, pal[1].g, pal[1].b], idx * 3);
-      idx++;
-    }
-
-    // Bowed delta kites above the real parks
-    for (const p of parks) {
-      for (let k = 0; k < kitePerPark; k++) {
-        const a = (k / kitePerPark) * 6.28 + rng() * 0.8;
-        const r = 16 + rng() * 34;
-        const y = 22 + rng() * 26;
-        const cA = KITE_COLORS[(idx) % KITE_COLORS.length];
-        const cB = KITE_COLORS[(idx + 2) % KITE_COLORS.length];
-        aIKind[idx] = 1;
-        aPos.set([p.x + Math.cos(a) * r, y, p.z + Math.sin(a) * r, 2.3 + rng() * 0.6], idx * 4);
-        aAnim.set([rng() * 6.28, 0.65 + rng() * 0.35, rng() * 6.28, idx * 1.3], idx * 4);
-        aColA.set([cA.r, cA.g, cA.b], idx * 3);
-        aColB.set([cB.r, cB.g, cB.b], idx * 3);
-        idx++;
-      }
+      aPos.set([Math.cos(ang) * dist, y, Math.sin(ang) * dist, 1.15 + rng() * 0.25], i * 4);
+      aAnim.set([rng() * 6.28, 0.04 + rng() * 0.03, rng() * 6.28, i * 1.9], i * 4);
+      aColA.set([pal[0].r, pal[0].g, pal[0].b], i * 3);
+      aColB.set([pal[1].r, pal[1].g, pal[1].b], i * 3);
     }
 
     const geo = buildLeisureGeometry();
-    geo.setAttribute('aIKind', new THREE.InstancedBufferAttribute(aIKind, 1));
     geo.setAttribute('aPos', new THREE.InstancedBufferAttribute(aPos, 4));
     geo.setAttribute('aAnim', new THREE.InstancedBufferAttribute(aAnim, 4));
     geo.setAttribute('aColA', new THREE.InstancedBufferAttribute(aColA, 3));
@@ -1133,61 +1085,35 @@ export class SkyLife {
       uniforms: this.u,
       side: THREE.DoubleSide,
       vertexShader: /* glsl */`
-        attribute float aKind;
         attribute float aPart;
-        attribute float aIKind;
         attribute vec4 aPos;
         attribute vec4 aAnim;
         attribute vec3 aColA;
         attribute vec3 aColB;
-        uniform float uTime, uDay, uDusk, uGold, uSummer, uSpring, uFall, uRain, uOvercast;
+        uniform float uTime, uDay, uDusk, uGold, uSummer, uRain, uOvercast;
         uniform vec3 uCamPos;
         varying vec3 vN, vWorld, vColA, vColB;
-        varying float vPart, vKind, vSeed, vVis;
+        varying float vPart, vSeed, vVis;
 
         mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c,0,-s, 0,1,0, s,0,c); }
-        mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1,0,0, 0,c,s, 0,-s,c); }
         mat3 rotZ(float a) { float c = cos(a), s = sin(a); return mat3(c,s,0, -s,c,0, 0,0,1); }
 
         void main() {
-          if (abs(aKind - aIKind) > 0.25) {
-            gl_Position = vec4(0.0, 0.0, 0.0, 0.0);
-            vVis = 0.0;
-            return;
-          }
           vec3 p = position;
           vec3 basePos = aPos.xyz;
           float sc = aPos.w;
-          float yaw = aAnim.z, pitch = 0.0, roll = 0.0, vis = 1.0;
+          float yaw = aAnim.z;
 
-          if (aIKind < 0.5) {
-            // Hot-air balloons: clear/partly cloudy summer mornings & evenings (grounded in overcast/rain)
-            float morningEve = clamp(uDusk * 1.6 + uGold * 1.4, 0.0, 1.0);
-            vis = uSummer * (1.0 - uRain) * smoothstep(0.55, 0.22, uOvercast) * max(morningEve, uDay * 0.72);
-            // Anchor gently around camera region so they frame the horizon from lake & downtown
-            float ph = aAnim.x + uTime * aAnim.y * 0.12;
-            basePos.x = uCamPos.x + aPos.x * cos(ph * 0.25) - aPos.z * sin(ph * 0.25);
-            basePos.z = uCamPos.z + aPos.x * sin(ph * 0.25) + aPos.z * cos(ph * 0.25);
-            basePos.y += sin(uTime * 0.24 + aAnim.x) * 9.0;
-            yaw += uTime * 0.04;
-            roll = sin(uTime * 0.35 + aAnim.x) * 0.03;
-          } else {
-            // Kites over parks: summer, spring, crisp fall
-            vis = max(uSummer, max(uSpring * 0.85, uFall * 0.55)) * (1.0 - uRain) * smoothstep(0.18, 0.5, uDay);
-            float q = uTime * aAnim.y + aAnim.x;
-            basePos.x += sin(q * 0.8) * 3.8;
-            basePos.y += sin(q * 1.35) * 2.1;
-            basePos.z += cos(q * 0.65) * 3.2;
-            pitch = 0.48 + sin(q * 1.1) * 0.16;
-            roll = sin(q * 1.6) * 0.32;
-            yaw = aAnim.z + sin(q * 0.35) * 0.45;
-            // Animate sinuous waving kite tail
-            if (aPart > 3.5) {
-              float d = max(0.0, -0.35 - p.y);
-              p.x += sin(uTime * 4.8 - d * 2.2 + aAnim.x) * d * 0.28;
-              p.z -= d * 0.38;
-            }
-          }
+          // Hot-air balloons: clear/partly cloudy summer mornings & evenings (grounded in overcast/rain)
+          float morningEve = clamp(uDusk * 1.6 + uGold * 1.4, 0.0, 1.0);
+          float vis = uSummer * (1.0 - uRain) * smoothstep(0.55, 0.22, uOvercast) * max(morningEve, uDay * 0.72);
+          // Anchor gently around camera region so they frame the horizon from lake & downtown
+          float ph = aAnim.x + uTime * aAnim.y * 0.12;
+          basePos.x = uCamPos.x + aPos.x * cos(ph * 0.25) - aPos.z * sin(ph * 0.25);
+          basePos.z = uCamPos.z + aPos.x * sin(ph * 0.25) + aPos.z * cos(ph * 0.25);
+          basePos.y += sin(uTime * 0.24 + aAnim.x) * 9.0;
+          yaw += uTime * 0.04;
+          float roll = sin(uTime * 0.35 + aAnim.x) * 0.03;
 
           if (vis < 0.04) {
             gl_Position = vec4(0.0, 0.0, 0.0, 0.0);
@@ -1195,14 +1121,13 @@ export class SkyLife {
             return;
           }
 
-          mat3 m = rotY(yaw) * rotX(pitch) * rotZ(roll);
+          mat3 m = rotY(yaw) * rotZ(roll);
           vec3 wp = basePos + m * (p * sc);
           vN = normalize(m * normal);
           vWorld = wp;
           vColA = aColA;
           vColB = aColB;
           vPart = aPart;
-          vKind = aIKind;
           vSeed = aAnim.w;
           vVis = vis;
           gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
@@ -1212,14 +1137,14 @@ export class SkyLife {
         uniform vec3 uSunDir, uSunCol, uHorCol;
         uniform float uTime, uDay, uDusk, uNight, uOvercast;
         varying vec3 vN, vWorld, vColA, vColB;
-        varying float vPart, vKind, vSeed, vVis;
+        varying float vPart, vSeed, vVis;
 
         void main() {
           if (vVis < 0.04) discard;
           vec3 N = normalize(vN);
           vec3 albedo = vColA;
           if (vPart > 0.5 && vPart < 1.5) albedo = vColB;
-          else if (vPart > 1.5 && vPart < 2.5) albedo = vec3(0.28, 0.19, 0.12); // wicker basket / keel
+          else if (vPart > 1.5 && vPart < 2.5) albedo = vec3(0.28, 0.19, 0.12); // wicker basket
           else if (vPart > 2.5 && vPart < 3.5) {
             // Balloon burner glow pulses warmly at dawn/dusk
             float pulse = pow(0.5 + 0.5 * sin(uTime * 1.1 + vSeed * 3.0), 4.0);
@@ -1234,7 +1159,7 @@ export class SkyLife {
           vec3 amb = mix(uHorCol * 0.5, vec3(0.55, 0.65, 0.82), hemi) * mix(0.25, 0.7, uDay);
           vec3 lit = albedo * (amb + uSunCol * ndl * mix(0.15, 1.1, uDay) * (1.0 - uOvercast * 0.5));
           // Slight warm translucent glow on balloon fabric near dusk when burner fires
-          if (vKind < 0.5 && vPart < 1.5) {
+          if (vPart < 1.5) {
             float bPulse = pow(0.5 + 0.5 * sin(uTime * 1.1 + vSeed * 3.0), 4.0);
             float bGlow = bPulse * clamp(uDusk * 1.2 + uNight * 0.8, 0.0, 1.0);
             lit += vec3(0.95, 0.45, 0.12) * bGlow * 0.34;

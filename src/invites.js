@@ -2,14 +2,8 @@
 // friends into what you are starting. The game keeps running; nothing covers the road. Y and N answer from the keyboard.
 import { X } from './talk.js';
 import { esc } from './hud.js';
+import { keyName } from './keys.js';
 import { COURSES } from './race.js';
-const ICON = {
-  heist: '<path d="M4 9c3-1.500 13-1.500 16 0l-1.500 6c-2 1.500-4.500.5-6.500-1.500-2 2-4.500 3-6.500 1.500z"/><path d="M8 11.500h2M14 11.500h2"/>',
-  race: '<path d="M6 21V4M6 5c4-2 8 2 13 0v9c-5 2-9-2-13 0"/>',
-  mission: '<path d="M12 3l2.600 5.600 6 .7-4.500 4.100 1.200 6L12 16.400 6.700 19.400l1.200-6L3.400 9.300l6-.7z"/>',
-  meet: '<path d="M12 21s7-6.500 7-11.500a7 7 0 0 0-14 0C5 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.300"/>',
-  chase: '<path d="M4 16v-3l2-5h12l2 5v3zM7 16v2M17 16v2M9 5h2M13 5h2"/>',
-};
 export class Invites {
   constructor(G) { this.G = G; this.q = []; this.cur = null; this.t = 8; this.evT = 260; this.offered = {}; }
   b(o) { return esc(this.G.hud.lang() === 'en' ? o.en : o.gu); }
@@ -24,12 +18,24 @@ export class Invites {
   }
   next() {
     const o = this.q.shift(); if (!o) return; const G = this.G, ttl = o.ttl || 22, d = document.createElement('div'), k = !document.body.classList.contains('touch'); d.className = 'inv'; d.setAttribute('role', 'alertdialog');
-    d.innerHTML = `<i class="${o.icon}"><svg viewBox="0 0 24 24">${ICON[o.icon] || ICON.meet}</svg></i><div class="tx"><b>${this.b(o.title)}</b>${o.sub ? `<span>${this.b(o.sub)}</span>` : ''}</div><div class="bt"><button data-v="0">${this.b(o.no || X('હમણાં નહીં', 'Not now'))}${k ? '<kbd>N</kbd>' : ''}<em></em></button><button class="y" data-v="1">${this.b(o.yes || X('ચાલ!', 'Join'))}${k ? '<kbd>Y</kbd>' : ''}</button></div>`;
-    document.body.append(d); const c = this.cur = { o, d, end: performance.now() + ttl * 1000 }; d.onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v !== undefined) this.answer(+v); }; G.sfx('phone'); const em = d.querySelector('em'); c.tm = setInterval(() => { const l = Math.ceil((c.end - performance.now()) / 1000); em.textContent = l < 100 ? l : ''; if (l <= 0) this.answer(0, 1); }, 250);
+    const shortcut = code => k ? `<kbd>${esc(keyName(code))}</kbd>` : '';
+    const seconds = n => `${n} ${G.hud.lang() === 'en' ? 's' : 'સે.'}`;
+    const race = o.key?.startsWith('race:');
+    const late = race ? this.b(X('મોડી એન્ટ્રી માટે જગ્યા જોઈએ.', 'Late entry depends on space.')) : '';
+    d.innerHTML = `<div class="tx"><b>${this.b(o.title)}</b>${o.sub ? `<span>${this.b(o.sub)}${late ? ' · ' + late : ''}</span>` : ''}</div>
+      <em role="timer">${seconds(ttl)}</em>
+      <div class="bt"><button data-v="0">${shortcut('KeyN')}${this.b(o.no || X('હમણાં નહીં', 'Not now'))}</button>
+        <button class="y" data-v="1">${shortcut('KeyY')}${this.b(o.yes || X('ચાલ!', 'Join'))}</button></div>`;
+    d.setAttribute('aria-label', G.hud.lang() === 'en' ? o.title.en : o.title.gu);
+    document.body.append(d); const c = this.cur = { o, d, end: performance.now() + ttl * 1000 }; d.onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v !== undefined) this.answer(+v); }; G.sfx('phone'); const em = d.querySelector('em'); c.tm = setInterval(() => { const l = Math.ceil((c.end - performance.now()) / 1000); if (l > 0 && em.textContent !== seconds(l)) em.textContent = seconds(l); if (l <= 0) this.answer(0, 1); }, 250);
   }
-  answer(v, late, silent) { const c = this.cur; if (!c) return; clearInterval(c.tm); this.cur = null; c.d.classList.add('out'); setTimeout(() => c.d.remove(), 260); if (v && !late && !silent) this.G.sfx('bell'); if (!silent) c.o.on?.(v); setTimeout(() => !this.cur && this.next(), 500); }
+  answer(v, late, silent) { const c = this.cur; if (!c) return; clearInterval(c.tm); this.cur = null; c.d.classList.add('out'); setTimeout(() => c.d.remove(), 260); if (v && !late && !silent) this.G.sfx('bell'); if (!silent) c.o.on?.(v);
+    if (v && !silent && c.o.key?.startsWith('race:') && this.G.multi.raceSaid?.v) {
+      this.waitForGrid = { by: c.o.key.slice(5), until: c.end + 6000 };
+    }
+    setTimeout(() => !this.cur && this.next(), 500); }
   // Y or N while a card is up
-  key(k) { if (!this.cur || k !== 'KeyY' && k !== 'KeyN') return false; this.answer(k === 'KeyY' ? 1 : 0); return true; }
+  key(k) { if (this.G.phone.bell || !this.cur || k !== 'KeyY' && k !== 'KeyN') return false; this.answer(k === 'KeyY' ? 1 : 0); return true; }
   drop(key, silent) { this.q = this.q.filter(q => q.key !== key); if (this.cur?.o.key === key) this.answer(0, 1, silent); }
   dropFrom(id) { const suf = ':' + id; this.q = this.q.filter(q => !(q.key && q.key.endsWith(suf))); if (this.cur?.o.key?.endsWith(suf)) this.answer(0, 1, true); }
   dropRoom() { const re = /^(meet|chase|race|job):|^(heist|ev)$/; this.q = this.q.filter(q => !(q.key && re.test(q.key))); if (this.cur?.o.key && re.test(this.cur.o.key)) this.answer(0, 1, true); }
@@ -50,7 +56,7 @@ export class Invites {
     // a race put on for the whole server: whoever says yes in time is on the grid
     if (d.t === 'ev' && id === 'host') return this.event(d.c); if (d.t === 'evy' && M.hosting && this.ev) this.ev.in.add(id);
   }
-  event(c) { const C = COURSES.find(q => q.id === c), G = this.G; if (!C || this.busy || G.missions.cur || G.uber.on || G.police.stars || G.player.ride) return; this.ask({ icon: 'race', key: 'ev', ttl: 20, title: X('સર્વર રેસ શરૂ થાય છે', 'A server race is starting'), sub: X(`${C.gu} · એન્ટ્રી મફત`, `${C.en} · free entry`), on: v => { if (!v) return; if (this.busy || G.missions.cur || G.uber.on || G.police.stars || G.player.ride) return G.hud.note(X('હમણાં રેસમાં નહીં જોડાય', 'Cannot join the race right now'), 'warn'); const M = G.multi; M.allowRace(c, 'host'); if (M.hosting) { if (this.ev?.c === c) this.ev.in.add('host'); } else M.tell('evy', {}, 'host'); G.hud.note(X('નામ લખાયું. થોડી વારમાં શરૂ!', 'You are on the list. Starting shortly!'), 'ok'); } }); }
+  event(c) { const C = COURSES.find(q => q.id === c), G = this.G; if (!C || this.busy || G.missions.cur || G.uber.on || G.police.stars || G.player.ride) return; this.ask({ icon: 'race', key: 'ev', ttl: 20, title: X('સર્વર રેસ શરૂ થાય છે', 'A server race is starting'), sub: X(`${C.gu}, એન્ટ્રી મફત`, `${C.en}, free entry`), on: v => { if (!v) return; if (this.busy || G.missions.cur || G.uber.on || G.police.stars || G.player.ride) return G.hud.note(X('હમણાં રેસમાં નહીં જોડાય', 'Cannot join the race right now'), 'warn'); const M = G.multi; M.allowRace(c, 'host'); if (M.hosting) { if (this.ev?.c === c) this.ev.in.add('host'); } else M.tell('evy', {}, 'host'); G.hud.note(X('નામ લખાયું. થોડી વારમાં શરૂ!', 'You are on the list. Starting shortly!'), 'ok'); } }); }
   // called about once a second by the frame
   update(dt) {
     if ((this.t -= dt) > 0) return; this.t = 1; const G = this.G, M = G.multi, on = M.on && M.others.size; if (!on) { if (this.ev) { this.ev = null; this.drop('ev', true); } return; }

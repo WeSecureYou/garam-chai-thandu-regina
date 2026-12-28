@@ -1,6 +1,7 @@
 // Streamed Regina winter clutter: lived-in streets, utility poles + sagging wires, yards, parking lots,
 // dead prairie grass, shrubs, rocks, fences, distant horizon treeline/grain elevators/silos/pylons,
-// festive string lights, steam/chimney/manhole plumes, and wheeling winter birds.
+// festive string lights, steam/chimney/manhole plumes. Birds are in birds.js.
+import { Birds } from './birds.js';
 import { onTrack, inVenue } from './track.js';
 import { SZ, SEASONS, onSeason, bareCaps } from './season.js';
 import * as THREE from 'three';
@@ -555,7 +556,6 @@ export class Clutter {
     // Distant horizon skyline: treeline ring, grain elevators, silos, power pylons, gentle snow berms
     this.buildHorizon(A, vm, nat);
 
-    // Wheeling winter birds (ravens & Canada geese)
     this.buildBirds();
   }
 
@@ -684,348 +684,21 @@ export class Clutter {
     this.group.add(pwm);
   }
 
-  // airliners high up with their white trails, and Uttarayan kites over the parks on dry, mild days
+  // airliners high up with their white trails
   buildSkyLife() {
     const G = this.G, trail = new THREE.PlaneGeometry(1, 1, 1, 24).rotateX(-Math.PI / 2).translate(0, 0, -.5);
     this.trailM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uA: { value: 1 }, uC: { value: new THREE.Color(1, 1, 1) } }, vertexShader: 'varying vec2 u; void main(){ u = uv; vec3 p = position; p.x *= mix(.35, 1.6, uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }', fragmentShader: 'varying vec2 u; uniform float uA; uniform vec3 uC; void main(){ float s = 1. - abs(u.x * 2. - 1.), n = .75 + .25 * sin(u.y * 190. + sin(u.y * 61.) * 3.); float a = smoothstep(0., .8, s) * n * (1. - u.y) * smoothstep(0., .012, u.y) * uA * .8; if(a < .01) discard; gl_FragColor = vec4(uC, a);\n#include <colorspace_fragment>\n}' });
     const body = mergeGeometries([new THREE.CylinderGeometry(2.6, 1.6, 52, 8).rotateX(Math.PI / 2), new THREE.BoxGeometry(56, .8, 7).translate(0, 0, -2), new THREE.BoxGeometry(20, .6, 4).translate(0, 1, -23), new THREE.BoxGeometry(.7, 9, 5).translate(0, 5, -23)].map(g => { g.deleteAttribute('uv'); return g; })), bm = new THREE.MeshBasicMaterial({ color: '#e9eef4', fog: false });
     this.jets = [0, 1].map(i => { const g = new THREE.Group(), t = new THREE.Mesh(trail, this.trailM); t.scale.set(26, 1, 2100); t.position.z = -30; t.renderOrder = -5; const b = new THREE.Mesh(body, bm); b.scale.setScalar(1.25); g.add(b, t); g.traverse(o => { o.frustumCulled = false; }); this.group.add(g); return { g, u: i * 5200, h: .7 + i * 2.1, off: i ? -700 : 500 }; });
-    const kp = [0, .62, 0, .5, 0, 0, 0, -.62, 0, 0, .62, 0, 0, -.62, 0, -.5, 0, 0, .03, -.6, 0, .10, -1.7, .1, -.03, -.6, 0], kg = new THREE.BufferGeometry(); kg.setAttribute('position', new THREE.Float32BufferAttribute(kp, 3)); kg.computeVertexNormals();
-    const col = ['#e6322e', '#ffd23c', '#1f8fe0', '#26a35a', '#ff7a1a', '#c2309a'], P = ['victoriapark', 'legislature', 'wascanalake', 'university'].map(k => G.places[k]).filter(Boolean); this.kites = new THREE.InstancedMesh(kg, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), P.length * 7); this.kites.frustumCulled = false; this.kiteAt = [];
-    for (const p of P) for (let i = 0; i < 7; i++) { this.kites.setColorAt(this.kiteAt.length, new THREE.Color(col[i % 6])); this.kiteAt.push([p.x + Math.sin(i * 2.4) * (18 + i * 9), 24 + (i * 13) % 34, p.z + Math.cos(i * 2.4) * (18 + i * 9), i * 1.7]); } this.group.add(this.kites);
   }
   skyLife(dt, x, z) {
     const S = this.G.sky, w = S.w, clear = Math.max(0, 1 - Math.max(w.rain * 3, w.fog * 160, Math.max(0, w.cloud - .55) * 3)), t = this.wireTime; this.trailM.uniforms.uA.value = clear * (.25 + .75 * S.day); this.trailM.uniforms.uC.value.set('#8fa0c0').lerp(_kc.set('#ffffff'), S.day).multiplyScalar(.35 + .75 * S.day);
     for (const j of this.jets) { j.u = (j.u + dt * 95) % 10400; j.g.visible = clear > .05; const s = j.u - 5200, a = Math.sin(j.h), b = Math.cos(j.h); j.g.position.set(x + a * s + b * j.off, 1150, z + b * s - a * j.off); j.g.rotation.y = j.h; }
-    const on = this.kites.visible = S.day > .3 && w.rain < .05 && S.temp > 4; if (on) this.kiteAt.forEach((k, i) => { const q = t * .7 + k[3]; E.set(.5 + Math.sin(q * 1.3) * .2, k[3] + Math.sin(q * .4) * .8, Math.sin(q * 1.9) * .45); Q.setFromEuler(E); this.kites.setMatrixAt(i, M4.compose(V.set(k[0] + Math.sin(q) * 4, k[1] + Math.sin(q * 1.7) * 2.2, k[2] + Math.cos(q * .8) * 4), Q, S1.setScalar(2.1))); }); if (on) this.kites.instanceMatrix.needsUpdate = true;
   }
 
   buildBirds() {
-    const N = 10; // the ravens; geese live in skylife.js
-    // Simple sculpted raven/goose V-wing silhouette (2 angled triangles per wing + body)
-    const p = [
-      // Left wing
-      0, 0, .18, -.95, .08, -.1, 0, 0, -.25,
-      // Right wing
-      0, 0, .18, 0, 0, -.25, .95, .08, -.1,
-      // Tail
-      0, 0, -.18, -.16, 0, -.52, .16, 0, -.52,
-    ];
-    const bg = new THREE.BufferGeometry();
-    bg.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-    bg.computeVertexNormals();
-    this.bUni = { uT: { value: 0 } };
-    const bm = new THREE.MeshBasicMaterial({ color: '#1b1d20', side: THREE.DoubleSide });
-    bm.onBeforeCompile = sh => {
-      sh.uniforms.uT = this.bUni.uT;
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uT;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat ph = float(gl_InstanceID)*1.9; transformed.y += abs(transformed.x)*sin(uT*5.2+ph)*0.42;');
-    };
-    this.birds = new THREE.InstancedMesh(bg, bm, N);
-    this.birds.frustumCulled = false;
-    this.birdData = Array.from({ length: N }, (_, i) => ({
-      a: i * 1.15,
-      flock: i < 10 ? 0 : 1 + (i - 10) % 2, k: Math.floor((i - 10) / 2),
-      r: 35 + (i % 5) * 28,
-      y: 26 + (i % 4) * 11,
-      spd: .06 + (i % 3) * .025,
-      s: .85 + (i % 3) * .35,
-      ox: (i % 2 ? 1 : -1) * 20,
-      oz: (i % 3 - 1) * 25,
-    }));
-    this.group.add(this.birds);
-    this.buildGroundBirds();
+    this.birds = new Birds(this.G, this.group, this.tier);
     this.buildSkyLife();
-  }
-
-  // Procedural bird geometry (~280-340 tris, smooth normals, vertex colours, real sizes).
-  // pose: 'stand' (folded wings) or 'fly' (two-joint outstretched wings, flaps in vertex shader).
-  _makeBirdGeo(kind, flying) {
-    const pos = [], col = [], wing = [];
-    const tmpC = new THREE.Color();
-    const pushTri = (ax, ay, az, bx, by, bz, cx, cy, cz, cHex, w0 = 0, w1 = 0, w2 = 0) => {
-      tmpC.set(cHex);
-      pos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
-      col.push(tmpC.r, tmpC.g, tmpC.b, tmpC.r, tmpC.g, tmpC.b, tmpC.r, tmpC.g, tmpC.b);
-      wing.push(w0, w1, w2);
-    };
-    const pushQuad = (a, b, c, d, cHex, wA = 0, wB = 0, wC = 0, wD = 0) => {
-      pushTri(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], cHex, wA, wB, wC);
-      pushTri(a[0], a[1], a[2], c[0], c[1], c[2], d[0], d[1], d[2], cHex, wA, wC, wD);
-    };
-    const L = kind === 'duck' ? 0.55 : kind === 'gull' ? 0.48 : 0.45;
-    const span = kind === 'gull' ? 1.20 : kind === 'crow' ? 0.95 : 0.90;
-    const s = L / 0.48;
-    const legH = kind === 'duck' ? (flying ? 0.02 : 0.0) : 0.14 * s;
-    const bodyY = flying ? 0 : kind === 'duck' ? -0.035 : legH + 0.07 * s;
-
-    const palette = kind === 'crow'
-      ? { body: '#141822', back: '#1d2536', chest: '#12151e', neck: '#161c28', ring: '#161c28', head: '#11151d', beak: '#0f1116', wingIn: '#182030', wingOut: '#10141c', tip: '#0c0f15', tail: '#121620', leg: '#1a1c20' }
-      : kind === 'gull'
-        ? { body: '#eef2f6', back: '#9aa6b4', chest: '#f4f7fa', neck: '#f2f5f8', ring: '#f2f5f8', head: '#f5f8fb', beak: '#e5b920', wingIn: '#8e9ba8', wingOut: '#7e8c9a', tip: '#1a1d22', tail: '#edf1f5', leg: '#d98f76' }
-        : { body: '#a6a8a2', back: '#6d7068', chest: '#5d3221', neck: '#1c5a37', ring: '#f2f2ec', head: '#165232', beak: '#d6b428', wingIn: '#5a5f58', wingOut: '#3f4b52', tip: '#1d2638', tail: '#282a26', leg: '#d96c24' };
-
-    // 1. Body loft: 9 oval rings (z from front chest + to rump -)
-    const rings = [
-      { z: 0.15 * s, y: 0.04 * s, rx: 0.042 * s, ry: 0.044 * s, c: palette.chest },
-      { z: 0.11 * s, y: 0.025 * s, rx: 0.068 * s, ry: 0.066 * s, c: palette.chest },
-      { z: 0.06 * s, y: 0.012 * s, rx: 0.084 * s, ry: 0.078 * s, c: palette.chest },
-      { z: 0.00 * s, y: 0.005 * s, rx: 0.088 * s, ry: 0.080 * s, c: palette.body },
-      { z: -0.06 * s, y: 0.008 * s, rx: 0.082 * s, ry: 0.072 * s, c: palette.body },
-      { z: -0.12 * s, y: 0.018 * s, rx: 0.066 * s, ry: 0.058 * s, c: palette.body },
-      { z: -0.17 * s, y: 0.028 * s, rx: 0.046 * s, ry: 0.040 * s, c: palette.body },
-      { z: -0.21 * s, y: 0.036 * s, rx: 0.028 * s, ry: 0.024 * s, c: palette.tail },
-      { z: -0.24 * s, y: 0.040 * s, rx: 0.012 * s, ry: 0.010 * s, c: palette.tail },
-    ];
-    const segs = 8;
-    const ringPt = (r, k) => {
-      const a = (k / segs) * Math.PI * 2;
-      return [Math.cos(a) * r.rx, bodyY + r.y + Math.sin(a) * r.ry, r.z];
-    };
-    for (let i = 0; i < rings.length - 1; i++) {
-      const r0 = rings[i], r1 = rings[i + 1];
-      for (let k = 0; k < segs; k++) {
-        const k1 = (k + 1) % segs;
-        const a = Math.sin(((k + 0.5) / segs) * Math.PI * 2);
-        const cHex = a > 0.35 && i >= 2 && i <= 6 ? palette.back : r0.c;
-        pushQuad(ringPt(r0, k), ringPt(r0, k1), ringPt(r1, k1), ringPt(r1, k), cHex, 0, 0, 0, 0);
-      }
-    }
-
-    // 2. Neck + round head loft (4 rings)
-    const headBase = flying ? { z: 0.18 * s, y: 0.03 * s } : { z: 0.155 * s, y: 0.088 * s };
-    const nRings = [
-      { z: 0.13 * s, y: 0.042 * s, rx: 0.042 * s, ry: 0.042 * s, c: palette.neck },
-      { z: headBase.z - 0.008 * s, y: headBase.y - 0.018 * s, rx: 0.038 * s, ry: 0.038 * s, c: palette.ring },
-      { z: headBase.z, y: headBase.y + 0.012 * s, rx: 0.044 * s, ry: 0.042 * s, c: palette.head },
-      { z: headBase.z + 0.025 * s, y: headBase.y + 0.022 * s, rx: 0.036 * s, ry: 0.035 * s, c: palette.head },
-      { z: headBase.z + 0.044 * s, y: headBase.y + 0.016 * s, rx: 0.016 * s, ry: 0.016 * s, c: palette.head },
-    ];
-    for (let i = 0; i < nRings.length - 1; i++) {
-      const r0 = nRings[i], r1 = nRings[i + 1];
-      for (let k = 0; k < 6; k++) {
-        const k1 = (k + 1) % 6;
-        const p0 = r => { const a = (k / 6) * Math.PI * 2; return [Math.cos(a) * r.rx, bodyY + r.y + Math.sin(a) * r.ry, r.z]; };
-        const p1 = r => { const a = (k1 / 6) * Math.PI * 2; return [Math.cos(a) * r.rx, bodyY + r.y + Math.sin(a) * r.ry, r.z]; };
-        pushQuad(p0(r0), p1(r0), p1(r1), p0(r1), r0.c, 0, 0, 0, 0);
-      }
-    }
-
-    // 3. Beak (species-specific)
-    const bz0 = headBase.z + 0.036 * s, by0 = bodyY + headBase.y + 0.014 * s;
-    const bLen = kind === 'duck' ? 0.068 * s : kind === 'gull' ? 0.056 * s : 0.062 * s;
-    const bW = kind === 'duck' ? 0.026 * s : 0.014 * s;
-    const bH = kind === 'duck' ? 0.011 * s : 0.015 * s;
-    const bDrop = kind === 'gull' ? -0.018 * s : kind === 'crow' ? -0.012 * s : -0.004 * s;
-    const tipPt = [0, by0 + bDrop, bz0 + bLen];
-    pushTri(-bW, by0, bz0, bW, by0, bz0, tipPt[0], tipPt[1], tipPt[2], palette.beak);
-    pushTri(bW, by0, bz0, 0, by0 + bH, bz0, tipPt[0], tipPt[1], tipPt[2], palette.beak);
-    pushTri(0, by0 + bH, bz0, -bW, by0, bz0, tipPt[0], tipPt[1], tipPt[2], palette.beak);
-
-    // 4. Eyes (small dark glints on sides of head)
-    for (const sd of [-1, 1]) {
-      const ex = sd * 0.035 * s, ey = bodyY + headBase.y + 0.026 * s, ez = headBase.z + 0.022 * s;
-      pushTri(ex, ey - 0.006, ez, ex, ey + 0.006, ez, ex, ey, ez + 0.010, '#050608');
-    }
-
-    // 5. Wedge tail
-    const tz0 = -0.19 * s, ty0 = bodyY + 0.036 * s, tLen = kind === 'crow' ? 0.16 * s : 0.12 * s;
-    for (const sd of [-1, 1]) {
-      pushQuad(
-        [0, ty0, tz0], [sd * 0.045 * s, ty0 - 0.004, tz0 - 0.02 * s],
-        [sd * 0.075 * s, ty0 - 0.012, tz0 - tLen * 0.85], [0, ty0 - 0.008, tz0 - tLen],
-        palette.tail, 0, 0, 0, 0,
-      );
-    }
-
-    // 6. Wings (folded on standing bird, two-joint outstretched on flying bird)
-    if (!flying) {
-      for (const sd of [-1, 1]) {
-        const w0 = [sd * 0.072 * s, bodyY + 0.048 * s, 0.08 * s];
-        const w1 = [sd * 0.090 * s, bodyY + 0.018 * s, 0.00 * s];
-        const w2 = [sd * 0.068 * s, bodyY + 0.022 * s, -0.17 * s];
-        const w3 = [sd * 0.036 * s, bodyY + 0.066 * s, -0.01 * s];
-        const w4 = [sd * 0.028 * s, bodyY + 0.052 * s, -0.18 * s];
-        const w5 = [sd * 0.014 * s, bodyY + 0.036 * s, -0.25 * s];
-        pushQuad(w0, w1, w2, w3, palette.wingIn);
-        pushQuad(w3, w2, w5, w4, palette.wingOut);
-      }
-    } else {
-      const half = span * 0.5;
-      const mid = half * 0.48;
-      for (const sd of [-1, 1]) {
-        // Inner arm (joint 1: aWing = 1)
-        const s0 = [sd * 0.05 * s, bodyY + 0.04 * s, 0.08 * s];
-        const s1 = [sd * 0.05 * s, bodyY + 0.03 * s, -0.09 * s];
-        const m0 = [sd * mid, bodyY + 0.06 * s, 0.06 * s];
-        const m1 = [sd * mid, bodyY + 0.04 * s, -0.10 * s];
-        pushQuad(s0, m0, m1, s1, palette.wingIn, 0, 1, 1, 0);
-        // Outer hand (joint 2: aWing = 2)
-        const t0 = [sd * half * 0.92, bodyY + 0.05 * s, -0.02 * s];
-        const t1 = [sd * half * 0.90, bodyY + 0.035 * s, -0.12 * s];
-        pushQuad(m0, t0, t1, m1, palette.wingOut, 1, 2, 2, 1);
-        // Wing tip / crow finger feathers
-        const fingers = kind === 'crow' ? 4 : 2;
-        for (let f = 0; f < fingers; f++) {
-          const frac = fingers === 1 ? 0 : f / (fingers - 1);
-          const fz = -0.01 - frac * 0.095;
-          const fx = half * (kind === 'crow' ? 1.06 - frac * 0.08 : 1.02);
-          pushTri(
-            t0[0], t0[1], t0[2] + (f - 0.5) * 0.018,
-            t1[0], t1[1], t1[2] + (f + 0.5) * 0.012,
-            sd * fx, bodyY + 0.048 * s + (kind === 'crow' ? 0.018 * (1 - frac) : 0), fz,
-            palette.tip, 2, 2, 2,
-          );
-        }
-      }
-    }
-
-    // 7. Two thin legs + toes (standing only; tucked when flying)
-    if (!flying && kind !== 'duck') {
-      for (const sd of [-1, 1]) {
-        const lx = sd * 0.034 * s, lz = -0.015 * s;
-        pushQuad(
-          [lx - 0.005, legH + 0.02, lz], [lx + 0.005, legH + 0.02, lz],
-          [lx + 0.004, 0.004, lz], [lx - 0.004, 0.004, lz],
-          palette.leg,
-        );
-        // 3 toes splayed slightly forward
-        for (const a of [-0.45, 0, 0.45]) {
-          pushTri(lx, 0.006, lz, lx + Math.sin(a) * 0.01, 0.004, lz, lx + Math.sin(a) * 0.042, 0.004, lz + Math.cos(a) * 0.045, palette.leg);
-        }
-      }
-    }
-
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.setAttribute('aWing', new THREE.Float32BufferAttribute(wing, 1));
-    g.computeVertexNormals();
-    // round bodies: corners that meet share one normal, except over sharp edges such as wing rims and beaks
-    const N = g.attributes.normal, near = new Map(), src = N.array.slice();
-    for (let i = 0; i < N.count; i++) { const k = `${Math.round(pos[i * 3] * 2e3)},${Math.round(pos[i * 3 + 1] * 2e3)},${Math.round(pos[i * 3 + 2] * 2e3)}`; (near.get(k) || near.set(k, []).get(k)).push(i); }
-    for (const l of near.values()) for (const i of l) { let x = 0, y = 0, z = 0; for (const j of l) { const d = src[i * 3] * src[j * 3] + src[i * 3 + 1] * src[j * 3 + 1] + src[i * 3 + 2] * src[j * 3 + 2]; if (d > .15) { x += src[j * 3]; y += src[j * 3 + 1]; z += src[j * 3 + 2]; } } const m = Math.hypot(x, y, z) || 1; N.setXYZ(i, x / m, y / m, z / m); }
-    return g;
-  }
-
-  // Player-centered flock pool: crows (downtown/parks), gulls (lake shore), ducks (on open water).
-  // 3 species x 2 poses = 6 instanced draw calls total.
-  buildGroundBirds() {
-    this.gbUni = { uT: { value: 0 } };
-    const mkMat = (flying) => {
-      const m = new THREE.MeshStandardMaterial({
-        vertexColors: true, roughness: 0.62, metalness: 0.08, side: THREE.DoubleSide,
-      });
-      if (flying) {
-        m.onBeforeCompile = sh => {
-          sh.uniforms.uT = this.gbUni.uT;
-          sh.vertexShader = sh.vertexShader
-            .replace('#include <common>', '#include <common>\nuniform float uT;\nattribute float aWing;')
-            .replace('#include <begin_vertex>', `#include <begin_vertex>
-              if (aWing > 0.5) {
-                float ph = float(gl_InstanceID) * 2.1;
-                float cyc = mod(uT * 1.15 + ph * 0.3, 4.6);
-                float amp = cyc < 3.4 ? 1.0 : 0.12; // gliding pause
-                float flap = sin(uT * 10.5 + ph);
-                float fold = max(0.0, flap) * 0.14 * (aWing - 0.5);
-                transformed.x *= (1.0 - fold * amp);
-                transformed.y += abs(transformed.x) * (flap * 0.48 * amp + (aWing > 1.5 ? flap * 0.22 * amp : 0.0));
-              }`);
-        };
-        m.customProgramCacheKey = () => 'bird-fly-2j';
-      } else {
-        m.customProgramCacheKey = () => 'bird-stand-v1';
-      }
-      return m;
-    };
-
-    const standMat = mkMat(false);
-    const flyMat = mkMat(true);
-    const cap = this.tier === 2 ? 24 : this.tier === 1 ? 15 : 12; // every group can be crows: a count above the buffer draws nothing at all
-    this.gbMeshes = {};
-    this.gbCounts = { crow: 0, gull: 0, duck: 0 };
-    for (const kind of ['crow', 'gull', 'duck']) {
-      const sMesh = new THREE.InstancedMesh(this._makeBirdGeo(kind, false), standMat, cap);
-      const fMesh = new THREE.InstancedMesh(this._makeBirdGeo(kind, true), flyMat, cap);
-      sMesh.frustumCulled = fMesh.frustumCulled = false; sMesh.castShadow = fMesh.castShadow = this.tier > 0; sMesh.receiveShadow = true;
-      this.group.add(sMesh, fMesh);
-      this.gbMeshes[kind] = { stand: sMesh, fly: fMesh, cap };
-    }
-
-    this.gbGroups = [];
-    this.gbData = [];
-    this._birdCallT = 2.5 + Math.random() * 4;
-    this._gbSpawned = false;
-  }
-
-  _placeGroup(grp, kind, cx, cz, n, isWater) {
-    grp.kind = kind; grp.cx = cx; grp.cz = cz; grp.isWater = isWater;
-    for (let i = 0; i < grp.birds.length; i++) {
-      const b = grp.birds[i];
-      b.kind = kind;
-      if (i >= n) { b.active = false; continue; }
-      const ang = (i / n) * 6.283 + Math.random() * 0.6;
-      const rad = 0.8 + Math.random() * (isWater ? 4.5 : 3.2);
-      b.active = true;
-      b.x = cx + Math.cos(ang) * rad;
-      b.z = cz + Math.sin(ang) * rad;
-      b.y = isWater ? 0.02 : 0;
-      b.yaw = Math.random() * 6.283;
-      b.st = 0; b.delay = 0; b.t = Math.random() * 3;
-      b.mode = i % 4; // 0=stand/look, 1=walk, 2=peck, 3=hop/preen
-      b.vx = b.vy = b.vz = 0;
-      b.landX = b.x; b.landZ = b.z;
-    }
-  }
-
-  _initGroundGroups(px, pz) {
-    this._gbSpawned = true;
-    const G = this.G;
-    const gN = this.tier === 2 ? 4 : 3;
-    const perGrp = this.tier === 2 ? 6 : this.tier === 1 ? 5 : 4;
-    for (let gi = 0; gi < gN; gi++) {
-      const birds = [];
-      for (let i = 0; i < perGrp; i++) {
-        const b = { kind: 'crow', active: true, x: px, y: 0, z: pz, yaw: 0, vx: 0, vy: 0, vz: 0, st: 0, delay: 0, t: 0, mode: i % 4, landX: px, landZ: pz, grp: gi };
-        birds.push(b);
-        this.gbData.push(b);
-      }
-      const grp = { kind: 'crow', cx: px, cz: pz, isWater: false, birds };
-      this.gbGroups.push(grp);
-      this._relocateGroup(grp, px, pz, gi);
-    }
-  }
-
-  _relocateGroup(grp, px, pz, seed = 0) {
-    const G = this.G, winter = SZ.sno.value > 0.5;
-    // Try to find a nearby open lake shore for gull/duck groups in summer
-    let shore = null;
-    if (!winter && G.water?.nearestShore && (seed % 3 !== 0)) {
-      const sh = G.water.nearestShore(px, pz);
-      if (sh && sh.d < 140) shore = sh;
-    }
-    if (shore && !winter) {
-      const isDuck = seed % 2 === 1;
-      let gx = shore.x, gz = shore.z;
-      if (isDuck) {
-        // Nudge slightly into water
-        const dx = shore.x - px, dz = shore.z - pz, dl = Math.hypot(dx, dz) || 1;
-        gx = shore.x + (dx / dl) * 6;
-        gz = shore.z + (dz / dl) * 6;
-      }
-      this._placeGroup(grp, isDuck ? 'duck' : 'gull', gx, gz, grp.birds.length, isDuck);
-      return;
-    }
-    // Crow group near player (16-55 m away), avoiding driving lane if possible
-    let gx = px + 22, gz = pz + 16;
-    for (let k = 0; k < 10; k++) {
-      const a = Math.random() * 6.283, r = 14 + Math.random() * 38;
-      const cx = px + Math.cos(a) * r, cz = pz + Math.sin(a) * r;
-      const sf = G.surface?.(cx, cz)?.k;
-      if (sf !== 'road' && sf !== 'water') { gx = cx; gz = cz; break; }
-    }
-    this._placeGroup(grp, 'crow', gx, gz, winter ? Math.max(2, grp.birds.length - 2) : grp.birds.length, false);
   }
 
   *genTile(k) { let step = 0;
@@ -1143,10 +816,11 @@ export class Clutter {
 
         // Cars parked along the kerb
         const shopSide = sd => { const x = q.x - q.dz * sd * (e.w / 2 + 7), z = q.z + q.dx * sd * (e.w / 2 + 7); return fronts.some(b => Math.hypot(b.x - x, b.z - z) < b.r + 4); };
+        const mine = G.player?.car; // you may be standing here already, after a jump across town
         const busy = e.c >= 1 && e.c <= 3 && (shopSide(1) || shopSide(-1)); // the kerb is full outside shops
         if (e.main && e.c >= 1 && e.c <= 3 && e.w >= 9 && e.w < 16 && (busy || (e.c > 1 && e.w < 12 && !e.one)) && i % 2 === 0 && s > r0 + 5 && s < e.len - r1 - 5) for (const sd of [-1, 1]) {
           if (hash(e.id * 1.9 + sd, i, 83) > (busy ? .72 : e.c === 2 ? .42 : .34)) continue;
-          const o = e.w / 2 - .55, px = q.x - q.dz * sd * o, pz = q.z + q.dx * sd * o; if (G.occupied(px, pz, 4) || this.carAt(px, pz, 6) || G.walls.push({ x: px, z: pz }, 1.2)) continue;
+          const o = e.w / 2 - .55, px = q.x - q.dz * sd * o, pz = q.z + q.dx * sd * o; if (G.occupied(px, pz, 4) || mine && Math.hypot(mine.x - px, mine.z - pz) < mine.spec.length / 2 + 3 || this.carAt(px, pz, 6) || G.walls.push({ x: px, z: pz }, 1.2)) continue;
           this.putCar(items, px, pz, Math.atan2(q.dx * sd, q.dz * sd) + (hash(px, pz) - .5) * .05);
         }
         for (const sd of [-1, 1]) {
@@ -1555,150 +1229,7 @@ export class Clutter {
       su.uOver.value = sk.w?.cloud || 0;
     }
 
-    // Animate birds wheeling slowly overhead (30 Hz update is smooth in the sky)
-    this.bUni.uT.value = this.wireTime;
-    this._bdt = (this._bdt || 0) + dt;
-    if ((this._bf = ((this._bf || 0) + 1) & 1) === 0) {
-      const bdt = this._bdt; this._bdt = 0;
-      const bx0 = x, bz0 = z;
-      for (let i = 0; i < this.birdData.length; i++) {
-        const b = this.birdData[i];
-        b.a += bdt * b.spd;
-        let px = bx0 + b.ox + Math.cos(b.a) * b.r, pz = bz0 + b.oz + Math.sin(b.a) * b.r, py = b.y + Math.sin(b.a * 2.1 + i) * 2.4;
-        E.set(0, -b.a + Math.PI, Math.sin(b.a) * .22);
-        if (b.flock) { // geese in a V, crossing the sky and coming back from another side
-          const T = this.wireTime * 11 + b.flock * 410, leg = Math.floor(T / 900), u = T % 900 - 450, h = leg * 2.4 + b.flock * 1.3, dx = Math.sin(h), dz = Math.cos(h), side = b.k % 2 ? 1 : -1, row = Math.ceil(b.k / 2), off = (b.flock === 1 ? 50 : -130) + side * row * 3.1 + Math.sin(T * .02 + b.k) * .7, al = u - row * 3.4 + Math.cos(T * .03 + b.k * 2) * .6;
-          px = bx0 + dx * al + dz * off; pz = bz0 + dz * al - dx * off; py = 62 + b.flock * 22 + Math.sin(T * .015 + b.k * .5) * 1.4; E.set(0, h, 0);
-        }
-        Q.setFromEuler(E);
-        M4.compose(V.set(px, py, pz), Q, S.setScalar(b.s));
-        this.birds.setMatrixAt(i, M4);
-      }
-      this.birds.instanceMatrix.needsUpdate = true;
-    }
-    // Ground / park / lake birds update + random 3D bird calls
-    if (this.gbMeshes) {
-      if (!this._gbSpawned) this._initGroundGroups(x, z);
-      this.gbUni.uT.value = this.wireTime;
-      const winter = SZ.sno.value > 0.5;
-      const pc = this.G.player?.car;
-      const tx = pc ? pc.x : x, tz = pc ? pc.z : z;
-      const fast = pc ? Math.hypot(pc.vx || 0, pc.vz || 0) > 6 : false;
-      const trigR2 = fast ? 144 : 36; // 12 m when fast, 6 m otherwise
-
-      // Relocate groups further than 110 m from player
-      for (let gi = 0; gi < this.gbGroups.length; gi++) {
-        const grp = this.gbGroups[gi];
-        const gd2 = (grp.cx - tx) * (grp.cx - tx) + (grp.cz - tz) * (grp.cz - tz);
-        if (gd2 > 110 * 110) this._relocateGroup(grp, tx, tz, gi + Math.floor(this.wireTime));
-        // Check if any bird in this group is startled -> stagger whole group takeoff
-        let spook = false;
-        for (const b of grp.birds) {
-          if (!b.active || b.st !== 0) continue;
-          const d2 = (b.x - tx) * (b.x - tx) + (b.z - tz) * (b.z - tz);
-          if (d2 < trigR2) { spook = true; break; }
-        }
-        if (spook) {
-          const outBase = Math.atan2(grp.cx - tx, grp.cz - tz);
-          for (let i = 0; i < grp.birds.length; i++) {
-            const b = grp.birds[i];
-            if (!b.active || b.st !== 0) continue;
-            b.st = 2; // waiting for staggered takeoff
-            b.delay = i * 0.075 + Math.random() * 0.04;
-            b.yaw = outBase + (Math.random() - 0.5) * 0.6;
-          }
-          this.G.audio?.birdCall?.(grp.kind === 'duck' ? 'goose' : grp.kind, grp.cx, grp.cz);
-        }
-      }
-
-      const sIdx = { crow: 0, gull: 0, duck: 0 };
-      const fIdx = { crow: 0, gull: 0, duck: 0 };
-      for (let i = 0; i < this.gbData.length; i++) {
-        const b = this.gbData[i];
-        if (!b.active || (winter && b.kind !== 'crow')) continue;
-        let pitch = 0, roll = 0;
-        if (b.st === 2) {
-          b.delay -= dt;
-          if (b.delay <= 0) {
-            b.st = 1; b.t = 0;
-            const spd = b.kind === 'gull' ? 9.5 : 8.0;
-            b.vx = Math.sin(b.yaw) * spd; b.vz = Math.cos(b.yaw) * spd; b.vy = 4.2 + (i % 3) * 0.5;
-            b.landX = b.x + Math.sin(b.yaw) * (25 + Math.random() * 25);
-            b.landZ = b.z + Math.cos(b.yaw) * (25 + Math.random() * 25);
-          }
-        }
-        if (b.st === 1) {
-          b.t += dt;
-          if (b.t < 2.2) {
-            b.x += b.vx * dt; b.z += b.vz * dt; b.y += b.vy * dt;
-            b.vy -= 1.2 * dt;
-          } else {
-            // Circle slightly then descend to landing spot
-            const dx = b.landX - b.x, dz = b.landZ - b.z, dl = Math.hypot(dx, dz) || 1;
-            const spd = b.kind === 'gull' ? 7.5 : 6.5;
-            b.vx = (dx / dl) * spd; b.vz = (dz / dl) * spd;
-            b.yaw = Math.atan2(b.vx, b.vz);
-            b.x += b.vx * dt; b.z += b.vz * dt;
-            b.y = Math.max(b.kind === 'duck' ? 0.02 : 0, b.y - 2.4 * dt);
-            if (b.y <= (b.kind === 'duck' ? 0.03 : 0.02)) {
-              b.y = b.kind === 'duck' ? 0.02 : 0; b.st = 0; b.vx = b.vy = b.vz = 0; b.t = 0;
-            }
-          }
-          pitch = Math.max(-0.35, Math.min(0.35, -b.vy * 0.06));
-          roll = Math.sin(this.wireTime * 2 + i) * 0.08;
-        } else {
-          b.t += dt;
-          if (b.t > 2.2 + (i % 5) * 0.65) {
-            b.t = 0; b.mode = (b.mode + 1) % 4;
-            if (b.mode === 0 || b.mode === 3) b.yaw += (Math.random() - 0.5) * 1.4;
-          }
-          if (b.kind === 'duck') {
-            b.y = -0.01 + Math.sin(this.wireTime * 2.2 + i) * 0.018; // sit IN the water with gentle bob
-          } else if (b.mode === 1) { // walk with head bob
-            b.x += Math.sin(b.yaw) * 0.28 * dt; b.z += Math.cos(b.yaw) * 0.28 * dt;
-            pitch = Math.sin(this.wireTime * 8 + i) * 0.09;
-            b.y = 0;
-          } else if (b.mode === 2) { // peck
-            pitch = Math.max(0, Math.sin(this.wireTime * 6 + i)) * 0.42;
-            b.y = 0;
-          } else if (b.mode === 3) { // hop / preen
-            b.y = Math.abs(Math.sin(this.wireTime * 4.5 + i)) * 0.06;
-            roll = Math.sin(this.wireTime * 3 + i) * 0.14;
-          } else {
-            b.y = 0;
-          }
-        }
-        E.set(pitch, b.yaw, roll);
-        Q.setFromEuler(E);
-        M4.compose(V.set(b.x, b.y, b.z), Q, S.setScalar(1));
-        const pair = this.gbMeshes[b.kind];
-        if (b.st === 1) {
-          const idx = fIdx[b.kind]++;
-          if (idx < pair.cap) pair.fly.setMatrixAt(idx, M4);
-        } else {
-          const idx = sIdx[b.kind]++;
-          if (idx < pair.cap) pair.stand.setMatrixAt(idx, M4);
-        }
-      }
-      for (const kind of ['crow', 'gull', 'duck']) {
-        const pair = this.gbMeshes[kind];
-        pair.stand.count = Math.min(pair.cap, sIdx[kind]); pair.stand.instanceMatrix.needsUpdate = true;
-        pair.fly.count = Math.min(pair.cap, fIdx[kind]); pair.fly.instanceMatrix.needsUpdate = true;
-      }
-
-      // Occasional 3D bird calls (never annoying or constantly repeating)
-      this._birdCallT -= dt;
-      if (this._birdCallT <= 0 && this.G.audio?.birdCall) {
-        const day = this.G.sky?.day ?? 0.5;
-        const morning = !winter && day > 0.3 && (this.G.sky?.time ?? 12) < 11;
-        this._birdCallT = (winter ? 11 : morning ? 4.5 : 7.5) + Math.random() * 8;
-        const grp = this.gbGroups[Math.floor(Math.random() * this.gbGroups.length)];
-        if (grp && !(winter && grp.kind !== 'crow')) {
-          const kind = morning && Math.random() < 0.45 ? 'song' : grp.kind === 'duck' ? 'goose' : grp.kind;
-          this.G.audio.birdCall(kind, grp.cx, grp.cz);
-        }
-      }
-    }
+    this.birds.update(dt, x, z);
     this.skyLife(dt, x, z);
     this.dress.update(x, z);
     for (const r of this.rings || []) { r.position.x = x; r.position.z = z; }

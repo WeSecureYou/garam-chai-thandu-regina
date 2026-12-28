@@ -1,247 +1,187 @@
-// Open-water physics, car sinking, player wading/swimming, splashes, and underwater tint.
-// In winter the lake surface is 'ice' and this module stays completely idle.
+// What happens in the water: wading, swimming and diving, a car that floats, fills and goes down, splashes and wakes,
+// bubbles, the light under the surface. Nobody drowns: out of air you come up coughing and make it to the bank, weak
+// and cold. lake.js draws the lake, float.js is the car's physics, splash.js the thrown water, swim.js the strokes.
 import * as THREE from 'three';
 import { pip, boxOf } from './world.js';
 import { SZ } from './season.js';
+import { Lake, LEVEL } from './lake.js';
+import { Splash } from './splash.js';
+import { floatSpec, floatStart, floatStep, COLUMNS, BED } from './float.js';
+import { Swimmer, MODES, soak } from './swim.js';
+import { Ice } from './ice.js';
 
-const MAX_DEPTH = 5.0;      // metres at deep water
-const SHORE_SPAN = 15.0;    // metres from shore to reach MAX_DEPTH
-const FLOAT_TIME = 2.6;     // seconds car floats nose-heavy before sinking
-const SINK_TIME = 7.0;      // seconds car takes to sink completely
-const MAX_BREATH = 20.0;    // seconds of breath in deep water / head under
-const WADE_DEPTH = 1.2;     // chest depth where wading turns into swimming
-const CAR_FLOAT_D = 0.55;   // water depth where a car stops touching bottom and starts floating
+const MAX_BREATH = 20.0;    // seconds of air with the head under
+const SWIM_IN = 1.38, SWIM_OUT = 1.16; // water this deep: the feet leave the bed; this shallow: they find it again
+const CAR_FLOAT_D = .62;    // water this deep at the middle of a car and it is afloat
+const BUBBLES = 256;
 
-const RING_POOL = 8;
-const DROP_POOL = 220;
-const BUBBLE_POOL = 64;
-
-const DROWNED_TITLE = { gu: 'ડૂબી ગયા', en: 'Drowned', wet: 1 };
-const DROWNED_SUB = { gu: 'કોઈએ તમને તળાવમાંથી બહાર કાઢ્યા.', en: 'Someone pulled you out of the lake.' };
-
-// a ragged ring of foam, thin outside and broken up, drawn once
-function foamRing() {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-  for (let i = 0; i < 1500; i++) {
-    const a = i * 2.39996, n = Math.sin(a * 3 + 1) * .5 + Math.sin(a * 7 + 2) * .3, u = (i * .61803) % 1, q = 92 + n * 7 + (u - .5) * (u > .5 ? 34 : 60), s = 1 + ((i * .7548) % 1) * 3.4;
-    g.fillStyle = `rgba(255,255,255,${(.08 + .32 * (1 - Math.abs(u - .5) * 2)).toFixed(3)})`;
-    g.beginPath(); g.arc(128 + Math.cos(a) * q, 128 + Math.sin(a) * q, s, 0, 7); g.fill();
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
+const sat = v => v < 0 ? 0 : v > 1 ? 1 : v, mix = (a, b, k) => a + (b - a) * k, rnd = (a, b) => a + Math.random() * (b - a), sm = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+// wading: how high the water stands on the body [m], how much of the pace is left, the fastest anybody gets through it
+const WADE = [[0, 1, 9], [.16, .92, 5.4], [.50, .64, 2.5], [.95, .42, 1.15], [1.30, .28, .72]];
+const wade = (h, k) => { let i = 1; while (i < WADE.length - 1 && WADE[i][0] < h) i++; const a = WADE[i - 1], b = WADE[i]; return mix(a[k], b[k], sat((h - a[0]) / (b[0] - a[0]))); };
 
 // one round bubble: a bright rim and a small glint
 function bubbleDot() {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 4, 32, 32, 30);
-  q.addColorStop(0, 'rgba(255,255,255,.12)'); q.addColorStop(.7, 'rgba(255,255,255,.25)'); q.addColorStop(.9, 'rgba(255,255,255,.95)'); q.addColorStop(1, 'rgba(255,255,255,0)');
+  q.addColorStop(0, 'rgba(255,255,255,.08)'); q.addColorStop(.7, 'rgba(255,255,255,.18)'); q.addColorStop(.9, 'rgba(255,255,255,.9)'); q.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = q; g.fillRect(0, 0, 64, 64); g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(24, 23, 4, 0, 7); g.fill();
   return new THREE.CanvasTexture(c);
 }
 
-// The shore: a strip along every lake edge. Wet mud outside, a sandy shallow that fades into deep water, thin foam lines that roll in.
-function shoreStrip(lakes, U) {
-  const pos = [], at = [], idx = [], seen = new Set(), key = (a, b) => [a, b].sort().join('|');
-  for (const a of lakes) for (let i = 0, p = a.p, n = p.length; i < n; i += 2) { const j = (i + 2) % n, k = key(p[i].toFixed(1) + ',' + p[i + 1].toFixed(1), p[j].toFixed(1) + ',' + p[j + 1].toFixed(1)); if (seen.has(k)) seen.add('2' + k); seen.add(k); }
-  for (const a of lakes) {
-    const p = a.p, n = p.length / 2; let area = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n; area += p[i * 2] * p[j * 2 + 1] - p[j * 2] * p[i * 2 + 1]; }
-    const sg = area > 0 ? 1 : -1, nor = i => { const j = (i + 1) % n, x = p[j * 2] - p[i * 2], z = p[j * 2 + 1] - p[i * 2 + 1], l = Math.hypot(x, z) || 1; return [-z / l * sg, x / l * sg, l]; };
-    let s = 0; const first = pos.length / 3;
-    for (let q = 0; q <= n; q++) {
-      const i = q % n, A = nor((i + n - 1) % n), B = nor(i), mx = A[0] + B[0], mz = A[1] + B[1], ml = Math.hypot(mx, mz) || 1, m = 1 / Math.max(.6, ml / 2), x = mx / ml * m, z = mz / ml * m;
-      let w = 9; while (w > 1 && !pip(p[i * 2] + x * w * 1.6, p[i * 2 + 1] + z * w * 1.6, p)) w *= .6;
-      for (const d of [-1.3, 0, w]) { pos.push(p[i * 2] + x * d, .015, p[i * 2 + 1] + z * d); at.push(d < 0 ? -1 : d / w, w); }
-      if (q < n) { const j = (i + 1) % n, k = key(p[i * 2].toFixed(1) + ',' + p[i * 2 + 1].toFixed(1), p[j * 2].toFixed(1) + ',' + p[j * 2 + 1].toFixed(1)); const o = first + q * 3; if (!seen.has('2' + k)) for (const e of [0, 1]) idx.push(o + e, o + e + 1, o + e + 3, o + e + 1, o + e + 4, o + e + 3); s += B[2]; }
-    }
+// what hangs in the water round the eye: drifting specks and shafts of light from the surface
+function deepThings(noise, thin) {
+  const uni = { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uLit: { value: 1 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, tN: { value: noise } };
+  const group = new THREE.Group(); group.name = 'under-water';
+  const N = thin ? 160 : 450, off = new Float32Array(N * 3); for (let i = 0; i < off.length; i++) off[i] = Math.random() * 40;
+  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(off, 3));
+  const specks = new THREE.Points(pg, new THREE.ShaderMaterial({
+    uniforms: uni, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float uT; uniform vec3 uCam; varying float vA;
+      void main(){ vec3 box=vec3(9.,5.,9.); vec3 p=uCam+mod(position+vec3(uT*-.11,sin(uT*.3+position.x)*.15,uT*-.03)-uCam,box)-box*.5;
+        vec4 mv=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv; float d=-mv.z;
+        gl_PointSize=clamp((6.+mod(position.x*7.,9.))/max(d,.3),1.,9.);
+        vA=p.y>${(LEVEL - .1).toFixed(2)}?0.:smoothstep(.2,.8,d)*(1.-smoothstep(2.5,4.5,d)); }`,
+    fragmentShader: `uniform float uLit; varying float vA; void main(){ float r=length(gl_PointCoord-.5)*2.; float a=(1.-smoothstep(.2,1.,r))*vA*.32*uLit; if(a<.004) discard; gl_FragColor=vec4(.55,.75,.62,a); }`,
+  }));
+  specks.frustumCulled = false; specks.renderOrder = 8;
+  const S = thin ? 10 : 22, q = new THREE.PlaneGeometry(1, 1, 1, 6); q.translate(0, -.5, 0);
+  const sg = new THREE.InstancedBufferGeometry(); sg.index = q.index; sg.setAttribute('position', q.attributes.position);
+  const so = new Float32Array(S * 4); for (let i = 0; i < S; i++) so.set([Math.random() * 40, Math.random() * 40, rnd(.18, .7), Math.random() * 6.28], i * 4);
+  sg.setAttribute('at', new THREE.InstancedBufferAttribute(so, 4)); sg.instanceCount = S;
+  const shafts = new THREE.Mesh(sg, new THREE.ShaderMaterial({
+    uniforms: uni, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute vec4 at; uniform float uT; uniform vec3 uCam, uSun; varying vec2 vU; varying float vA; varying float vP;
+      void main(){ vec2 box=vec2(14.); vec2 c=uCam.xz+mod(at.xy+vec2(uT*-.09,0.)-uCam.xz,box)-box*.5;
+        float len=4.5; vec3 axis=normalize(vec3(-uSun.x*.6,-1.,-uSun.z*.6));
+        vec3 top=vec3(c.x,${LEVEL.toFixed(2)},c.y), p=top+axis*(-position.y)*len;
+        vec3 side=normalize(cross(axis,p-uCam)); p+=side*position.x*at.z*(1.+(-position.y)*.9);
+        vec4 mv=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv; vU=vec2(position.x+.5,-position.y); vP=at.w;
+        vA=smoothstep(.8,2.5,-mv.z)*(1.-smoothstep(5.,7.,length(c-uCam.xz))); }`,
+    fragmentShader: `uniform float uT, uLit; uniform sampler2D tN; varying vec2 vU; varying float vA; varying float vP;
+      void main(){ float x=abs(vU.x-.5)*2.; float a=(1.-x*x)*(1.-x*x)*(1.-vU.y)*(1.-vU.y)*vA*uLit;
+        a*=.35+.9*texture2D(tN,vec2(vU.x*.35+vP,uT*.06+vU.y*.08)).a*(.6+.4*sin(uT*1.7+vP*5.));
+        if(a<.003) discard; gl_FragColor=vec4(.45,.85,.72,a*.17); }`,
+  }));
+  shafts.frustumCulled = false; shafts.renderOrder = 8;
+  // the deep itself: beyond the bed there is only dark water, never the sky or the land
+  const back = new THREE.Mesh(new THREE.SphereGeometry(36, 16, 10), new THREE.MeshBasicMaterial({ color: 0x03100f, side: THREE.BackSide }));
+  back.frustumCulled = false; back.renderOrder = 4.5;
+  group.add(back, shafts, specks); group.visible = false; group.userData.uni = uni; group.userData.back = back; return group;
+}
+
+// The bank: sand and mud on the land side of every shore, and the swash: each wave that arrives runs a thin sheet up
+// the sand with a torn lip of foam, slides back, and leaves the sand dark until the next. lake.js draws the water.
+function shoreStrip(lake) {
+  const pos = [], at = [], idx = [];
+  for (const [x0, z0, x1, z1] of lake.shore.edges) {
+    const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz); if (l < .05) continue;
+    let nx = -dz / l, nz = dx / l; if (lake.shore.inside((x0 + x1) / 2 + nx * .3, (z0 + z1) / 2 + nz * .3)) { nx = -nx; nz = -nz; } // now points at the land
+    const o = pos.length / 3, ux = dx / l, uz = dz / l;
+    // a little long at both ends, so the bends close up
+    for (const [x, z, e] of [[x0, z0, -.7], [x1, z1, .7]]) for (const [d, y] of [[-.5, .17], [.55, .15], [2.4, .012]]) { pos.push(x + ux * e + nx * d, y, z + uz * e + nz * d); at.push(d, e < 0 ? e : l + e); }
+    idx.push(o, o + 1, o + 3, o + 3, o + 1, o + 4, o + 1, o + 2, o + 4, o + 4, o + 2, o + 5);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('shore', new THREE.Float32BufferAttribute(at, 2)); g.setIndex(idx);
   const N = new Float32Array(pos.length); for (let i = 1; i < N.length; i += 3) N[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
   const m = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), open = { value: 1 };
   m.onBeforeCompile = sh => {
-    sh.uniforms.uT = U.time; sh.uniforms.uOpen = open;
+    const U = lake.U; sh.uniforms.uT = U.uT; sh.uniforms.tN = U.tN; sh.uniforms.uAmp = U.uAmp; sh.uniforms.uSkyC = U.uSkyC; sh.uniforms.uOpen = open;
     sh.vertexShader = 'attribute vec2 shore; varying vec2 vS; varying vec2 vP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vS=shore; vP=position.xz;');
-    sh.fragmentShader = `varying vec2 vS; varying vec2 vP; uniform float uT; uniform float uOpen;
+    sh.fragmentShader = `varying vec2 vS; varying vec2 vP; uniform float uT, uOpen, uAmp; uniform sampler2D tN; uniform vec3 uSkyC;
       float sh1(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
       float sn1(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(sh1(i),sh1(i+vec2(1,0)),f.x),mix(sh1(i+vec2(0,1)),sh1(i+vec2(1,1)),f.x),f.y); }
       ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        float big=sn1(vP*.45), mid=sn1(vP*1.7), fin=sn1(vP*7.), far=length(vViewPosition);
-        float d=vS.x<0.?vS.x*1.3:vS.x*vS.y;                       // metres from the edge, minus is on land
-        float w=d+(big-.5)*1.3+(mid-.5)*.5+sin(uT*.7+big*6.)*.16; // the waterline wanders and laps
-        vec3 mud=mix(vec3(.085,.070,.048),vec3(.16,.135,.095),fin), sand=mix(vec3(.15,.150,.085),vec3(.055,.10,.080),smoothstep(0.,4.,w));
-        float onLand=1.-smoothstep(-.12,.10,w), al=mix((1.-smoothstep(.0,min(vS.y,7.5),w))*.88,1.,onLand)*smoothstep(-1.25,-.55,d+(fin-.5)*.5+(mid-.5)*.4);
-        float lace=smoothstep(.38,.72,sn1(vP*3.1+vec2(uT*.12,0.))*.6+fin*.4), roll=fract(w*.30+uT*.11+big*.6);
-        float foam=smoothstep(.86,.97,roll)*(1.-smoothstep(.985,1.,roll))*(1.-smoothstep(1.,6.,w))*lace*.75;
-        foam=max(foam,(1.-smoothstep(.05,.34,abs(w-.16)))*(.35+.65*lace)*.8)*(1.-smoothstep(60.,170.,far)*.7);
-        diffuseColor.rgb=mix(mix(sand,mud,onLand),vec3(.80,.85,.86),foam*(1.-onLand)); diffuseColor.a=max(al,foam*(1.-onLand))*uOpen;`).replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);');
+        float big=texture2D(tN,vP*.021+uT*vec2(.006,.003)).a, mid=sn1(vP*1.3), fin=sn1(vP*7.), peb=sn1(vP*19.);
+        // the same clock as the foam lines on the water: one arrives, runs up fast, slides back slowly
+        float cyc=uT*.19+big*1.3-.8, ph=fract(cyc), nth=floor(cyc);
+        float top=(.5+.8*sn1(vP*.21+nth*3.7))*(.7+.3*min(uAmp,2.4));
+        float up=ph<.3?sin(ph*5.236):pow(max(0.,1.-(ph-.3)/.7),1.5);
+        float d=vS.x+(sn1(vP*.45)-.5)*.5;                    // metres up the bank
+        float rag=(mid-.5)*.3+(fin-.5)*.09;
+        float front=.12+up*top+rag;
+        float film=1.-smoothstep(front-.05,front+.01,d);
+        float soaked=ph<.3?front:.12+top+rag;
+        float wet=max((1.-smoothstep(soaked-.03,soaked+.12,d))*(ph<.3?1.:1.-(ph-.3)*.8), 1.-smoothstep(.1,.6,d));
+        vec3 dry=mix(vec3(.17,.14,.095),vec3(.29,.245,.165),fin)*(.85+.3*peb);
+        vec3 col=mix(dry,vec3(.062,.052,.036)*(.8+.5*peb),wet);
+        col=mix(col,vec3(.085,.068,.042)+uSkyC*.055,film*.6);    // a film of water keeps the sand brown and takes a little sky
+        vec2 q=vP+(vec2(sn1(vP*1.9),sn1(vP*2.3+7.))-.5)*.5;
+        float c=texture2D(tN,q*.85).b*.55+texture2D(tN,q*2.5+.3).b*.45;
+        // thick here, gone there: the lip is never one even line
+        float patchy=smoothstep(.28,.72,sn1(vP*.8+nth*1.7));
+        float lip=(1.-smoothstep(.02,.08+.16*patchy,abs(d-front+.08)))*smoothstep(.30,.70,c+(fin-.5)*.55)*(.35+.65*smoothstep(.02,.3,up))*(.35+.65*patchy);
+        float left=film*smoothstep(.70,.95,c+(sn1(vP*2.7)-.5)*.6)*patchy*(ph>.3?max(0.,1.-(ph-.3)*1.3):.55);
+        float foam=clamp(lip*1.15+left*.8,0.,1.);
+        diffuseColor.rgb=mix(col,vec3(.66,.70,.70),foam);
+        // sand only on the land side; out over the lake there is nothing of this but the thinning sheet and its foam
+        float sandA=(1.-smoothstep(.75,2.1,d+(fin-.5)*.55))*smoothstep(.02,.4,vS.x+(mid-.5)*.2);
+        float a=max(sandA, max(film*mix(.08,.5,smoothstep(0.,.5,vS.x)), foam*.92));
+        diffuseColor.a=a*smoothstep(-.5,-.05,vS.x)*(1.-smoothstep(2.0,2.35,vS.x))*uOpen;`).replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);');
   };
-  m.customProgramCacheKey = () => 'shore2';
-  const mesh = new THREE.Mesh(g, m); mesh.name = 'lake-shore'; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.matrixAutoUpdate = false; mesh.userData.open = open; return mesh;
+  m.customProgramCacheKey = () => 'shore6';
+  const mesh = new THREE.Mesh(g, m); mesh.name = 'lake-shore'; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.renderOrder = 2; g.computeBoundingSphere(); mesh.userData.open = open; return mesh;
 }
 
 export class Water {
   constructor(G) {
     this.G = G;
-    this.cars = new Map();     // Car -> { st, t, splashT, bubbleT, bobPh, y0 }
+    this.cars = new Map();     // Car -> what the water is doing to it
     this.breath = MAX_BREATH;
-    this.inWater = false;
-    this.swimming = false;
-    this.sinking = false;
-    this.sinkY = 0;
-    this.under = false;
-    this.depthNow = 0;
-    this.wasCarWater = false;
+    this.inWater = this.swimming = this.under = this.rise = false;
+    this.dive = this.vd = this.depthNow = this.camY = this.wet = this.chill = this.weakT = this.fall = 0;
+    this.weak = '';            // '' | 'gasp' just up from the last of the air | 'weary' making for the bank
+    this.slow = 1; this.cap = 99; // what the water leaves of a walk
+    this.body = new Swimmer(); this.bank = null; this._bankT = 0; this._last = { x: 0, z: 0 };
+    this.eyeY = null;
     this.t = 0;
-    this._dummy = new THREE.Object3D();
-    this._rings = [];
-    this._drops = [];
-    this._bubbles = [];
-    this._ringIdx = 0;
-    this._dropIdx = 0;
-    this._bubIdx = 0;
     this._shore = { d: 999, x: 0, z: 0, inWater: false };
-    this._shoreT = 0;
-    this._swimSfxT = 0;
+    this._shoreT = this._swimSfxT = this._legT = this._bubT = 0;
     this._wasUnder = false;
+    this._a = {}; this._b = {}; this._c = new THREE.Color();
 
-    this.group = new THREE.Group();
-    this.group.name = 'water-fx';
-    this.group.frustumCulled = false;
+    const lake = this.lake = new Lake(G); this.ice = lake.ice = new Ice(G, lake); this.hold = 0;
+    this.fx = new Splash(G.scene, lake.U.tN.value, G.thin);
+    if (G.ices?.length) { this.shore = shoreStrip(lake); G.scene.add(this.shore); }
 
-    // Pooled ring waves (expanding flat rings on the water surface)
-    const rGeo = new THREE.PlaneGeometry(2, 2);
-    rGeo.rotateX(-Math.PI / 2);
-    const rMat = new THREE.MeshBasicMaterial({
-      color: 0xdff4ff,
-      transparent: true,
-      opacity: 0.8,
-      depthWrite: false,
-      map: foamRing(),
-    });
-    this.ringMesh = new THREE.InstancedMesh(rGeo, rMat, RING_POOL);
-    this.ringMesh.frustumCulled = false;
-    this.ringMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    for (let i = 0; i < RING_POOL; i++) {
-      this._rings.push({ active: false, x: 0, z: 0, age: 0, life: 1, s0: 1, s1: 4 });
-      this._hideInstance(this.ringMesh, i);
-    }
-    this.group.add(this.ringMesh);
+    this._bub = Array.from({ length: BUBBLES }, () => ({ x: 0, y: -999, z: 0, vy: .8, age: 0, life: 0 })); this._bubI = 0; this._bubLive = 0;
+    const bg = new THREE.BufferGeometry(); this._bubPos = new Float32Array(BUBBLES * 3).fill(-999); bg.setAttribute('position', new THREE.BufferAttribute(this._bubPos, 3));
+    this.bubbles = new THREE.Points(bg, new THREE.PointsMaterial({ color: 0xcff5ff, size: .085, map: bubbleDot(), transparent: true, opacity: .7, depthWrite: false }));
+    this.bubbles.frustumCulled = false; this.bubbles.renderOrder = 8; this.bubbles.visible = false; G.scene.add(this.bubbles);
+    this.deep = deepThings(lake.U.tN.value, G.thin); G.scene.add(this.deep);
 
-    // Pooled splash drops / foam crown
-    const dGeo = new THREE.IcosahedronGeometry(0.032, 1);
-    const dMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0.7,
-      depthWrite: false,
-    });
-    this.dropMesh = new THREE.InstancedMesh(dGeo, dMat, DROP_POOL);
-    this.dropMesh.frustumCulled = false;
-    this.dropMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    for (let i = 0; i < DROP_POOL; i++) {
-      this._drops.push({ active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 0.7, s: 1 });
-      this._hideInstance(this.dropMesh, i);
-    }
-    this.group.add(this.dropMesh);
-
-    // Pooled underwater bubbles / drifting specks
-    const bGeo = new THREE.BufferGeometry();
-    this._bubPos = new Float32Array(BUBBLE_POOL * 3);
-    for (let i = 0; i < BUBBLE_POOL; i++) {
-      this._bubPos[i * 3 + 1] = -999;
-      this._bubbles.push({ active: false, x: 0, y: -999, z: 0, vy: 0.8, age: 0, life: 2.0 });
-    }
-    bGeo.setAttribute('position', new THREE.BufferAttribute(this._bubPos, 3));
-    const bMat = new THREE.PointsMaterial({
-      color: 0xcff5ff,
-      size: 0.1,
-      map: bubbleDot(),
-      transparent: true,
-      opacity: 0.72,
-      depthWrite: false,
-      sizeAttenuation: true,
-    });
-    this.bubblePts = new THREE.Points(bGeo, bMat);
-    this.bubblePts.frustumCulled = false;
-    this.group.add(this.bubblePts);
-
-    G.scene.add(this.group); if (G.ices?.length) { this.shore = shoreStrip(G.ices, G.U); G.scene.add(this.shore); }
-
-    // Underwater DOM tint overlay (no render target, no side/accent borders)
+    // the edges of the eye under water: no render target, nothing on any side
     this.el = document.createElement('div');
     this.el.id = 'underwater';
-    this.el.style.cssText =
-      'position:fixed;inset:0;pointer-events:none;opacity:0;' +
-      'transition:opacity 0.18s linear;' +
-      'background:radial-gradient(ellipse at 50% 0%, rgba(74,168,164,0.62) 0%, rgba(14,78,90,0.86) 48%, rgba(3,24,34,0.98) 100%);';
+    this.el.style.cssText = 'position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity 0.18s linear;' +
+      'background:radial-gradient(ellipse at 50% 40%, rgba(20,110,110,0.10) 25%, rgba(8,62,70,0.38) 70%, rgba(2,22,30,0.78) 100%);';
     this.breathEl = document.createElement('div');
     this.breathEl.id = 'water-breath';
-    this.breathEl.style.cssText =
-      'position:fixed;left:50%;top:36%;transform:translateX(-50%);pointer-events:none;z-index:9;' +
-      'display:none;color:#e6f9ff;font:600 13px/1.2 "Hind Vadodara",system-ui,sans-serif;' +
-      'text-shadow:0 1px 4px rgba(0,0,0,0.75);letter-spacing:0.03em;';
+    this.breathEl.style.cssText = 'position:fixed;left:50%;top:36%;transform:translateX(-50%);pointer-events:none;z-index:9;display:none;' +
+      'color:#e6f9ff;font:600 13px/1.2 "Hind Vadodara",system-ui,sans-serif;text-shadow:0 1px 4px rgba(0,0,0,0.75);letter-spacing:0.03em;';
     // right above the picture and under every text of the game
     G.r.domElement.after(this.el); document.body.append(this.breathEl);
   }
 
-  _hideInstance(mesh, i) {
-    this._dummy.position.set(0, -999, 0);
-    this._dummy.scale.set(0.0001, 0.0001, 0.0001);
-    this._dummy.updateMatrix();
-    mesh.setMatrixAt(i, this._dummy.matrix);
-    mesh.instanceMatrix.needsUpdate = true;
-  }
+  // metres of water at (x, z); 0 on land, on a bridge, indoors and when the lake is ice
+  depth(x, z) { return this.G.inside ? 0 : this.lake.depth(x, z); }
+  surfaceY(x, z) { return this.lake.sample(x, z, this._a).y; }
 
-  // Distance to nearest edge of the water polygon containing (x, z), in metres.
-  // Returns 0 if not in open water (or if frozen 'ice' in winter).
-  depth(x, z) {
-    const G = this.G;
-    if (G.inside) return 0;
-    const sf = G.surface(x, z);
-    if (!sf || sf.k !== 'water') return 0;
-    let minD = SHORE_SPAN;
-    for (const a of G.ices || []) {
-      const b = boxOf(a);
-      if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) continue;
-      if (!pip(x, z, a.p)) continue;
-      const p = a.p;
-      const n = p.length;
-      for (let i = 0; i < n; i += 2) {
-        const j = (i + 2) % n;
-        const x0 = p[i], z0 = p[i + 1];
-        const dx = p[j] - x0, dz = p[j + 1] - z0;
-        const len2 = dx * dx + dz * dz || 1;
-        let t = ((x - x0) * dx + (z - z0) * dz) / len2;
-        if (t < 0) t = 0; else if (t > 1) t = 1;
-        const d = Math.hypot(x - (x0 + dx * t), z - (z0 + dz * t));
-        if (d < minD) minD = d;
-      }
-      return Math.min(MAX_DEPTH, (minD / SHORE_SPAN) * MAX_DEPTH);
-    }
-    return 0;
-  }
-
-  // Nearest edge point of any open-water polygon in G.ices. Reuses `out` (zero allocations).
+  // Nearest edge point of any open water. Reuses `out` (zero allocations).
   nearestShore(x, z, out = this._shore) {
     out.d = 999; out.x = x; out.z = z; out.inWater = false;
     const G = this.G;
-    if (G.inside || SZ.sno.value > 0.85 || !G.ices?.length) return out;
+    if (G.inside || SZ.sno.value > .5 || !G.ices?.length) return out;
     let minD2 = 999 * 999;
     for (const a of G.ices) {
       const b = boxOf(a);
-      const cx = x < b[0] ? b[0] : x > b[2] ? b[2] : x;
-      const cz = z < b[1] ? b[1] : z > b[3] ? b[3] : z;
-      const bx = x - cx, bz = z - cz;
-      if (bx * bx + bz * bz > minD2) continue;
+      const cx = x < b[0] ? b[0] : x > b[2] ? b[2] : x, cz = z < b[1] ? b[1] : z > b[3] ? b[3] : z;
+      if ((x - cx) ** 2 + (z - cz) ** 2 > minD2) continue;
       const p = a.p, n = p.length;
       if (pip(x, z, p)) out.inWater = true;
       for (let i = 0; i < n; i += 2) {
-        const j = (i + 2) % n;
-        const x0 = p[i], z0 = p[i + 1];
-        const dx = p[j] - x0, dz = p[j + 1] - z0;
-        const len2 = dx * dx + dz * dz || 1;
-        let t = ((x - x0) * dx + (z - z0) * dz) / len2;
-        if (t < 0) t = 0; else if (t > 1) t = 1;
-        const px = x0 + dx * t, pz = z0 + dz * t;
-        const ex = x - px, ez = z - pz, d2 = ex * ex + ez * ez;
+        const j = (i + 2) % n, x0 = p[i], z0 = p[i + 1], dx = p[j] - x0, dz = p[j + 1] - z0;
+        const t = sat(((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1)), px = x0 + dx * t, pz = z0 + dz * t, d2 = (x - px) ** 2 + (z - pz) ** 2;
         if (d2 < minD2) { minD2 = d2; out.x = px; out.z = pz; }
       }
     }
@@ -249,352 +189,437 @@ export class Water {
     return out;
   }
 
-  splash(x, z, power = 1, isCar = false) {
-    const p = Math.max(0.4, Math.min(2.4, power));
-    // Ring wave
-    const r = this._rings[this._ringIdx++ % RING_POOL];
-    r.active = true; r.x = x; r.z = z; r.age = 0;
-    r.life = 0.8 + p * 0.45;
-    r.s0 = isCar ? 1.0 : 0.45;
-    r.s1 = isCar ? (3.2 + p * 2.4) : (1.4 + p * 1.1);
-
-    // Crown of drops
-    const count = Math.min(90, Math.round((isCar ? 44 : 10) * p));
-    for (let i = 0; i < count; i++) {
-      const d = this._drops[this._dropIdx++ % DROP_POOL];
-      const ang = (i / count) * Math.PI * 2 + Math.random() * 0.35;
-      const spd = (isCar ? 2.4 : 1.1) * p * (0.65 + Math.random() * 0.65);
-      d.active = true;
-      d.x = x + Math.cos(ang) * (isCar ? 0.8 : 0.25);
-      d.y = 0.12;
-      d.z = z + Math.sin(ang) * (isCar ? 0.8 : 0.25);
-      d.vx = Math.cos(ang) * spd;
-      d.vy = (isCar ? 3.6 : 1.6) * p * (0.7 + Math.random() * 0.6);
-      d.vz = Math.sin(ang) * spd;
-      d.age = 0;
-      d.life = 0.9 + Math.random() * 0.7;
-      d.s = (isCar ? 1.25 : 0.65) * (0.7 + Math.random() * 0.6);
-    }
-
-    // a sheet of spray thrown up and out, from the game's own soft particles
-    const fx = this.G.fx, m = Math.round((isCar ? 60 : 8) * p);
-    for (let i = 0; i < m; i++) { const a = Math.random() * 6.283, o = isCar ? .5 + Math.random() * .8 : .2, v = (isCar ? 2.6 : .8) * p * (.4 + Math.random());
-      fx.emit(x + Math.cos(a) * o, .15, z + Math.sin(a) * o, Math.cos(a) * v, (isCar ? 3.4 : 1.7) * p * (.35 + Math.random() * .75), Math.sin(a) * v, isCar ? .3 + Math.random() ** 2 * .9 : .14 + Math.random() * .14, isCar ? 1 : .6, .7, 4, 6.5); }
-
-    // Sound: distinct car splash (deep thump + spray) vs person splash
-    if (!this.G.demo) {
-      this.G.sfx(isCar ? 'splash_car' : 'splash', { x, z, vx: 0, vz: 0 });
-    }
+  // drops thrown up where something small strikes the surface
+  spray(x, z, n, up, out, vx = 0, vz = 0, big = .06) {
+    const y = LEVEL + .03;
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, q = out * (.3 + Math.random() * .7);
+      this.fx.drop(x + Math.cos(a) * .1, y, z + Math.sin(a) * .1, Math.cos(a) * q + vx, up * (.35 + Math.random() * .65), Math.sin(a) * q + vz, i % 5 ? rnd(.015, big) : rnd(.08, .2), rnd(.45, .9), i % 5 ? 0 : 1); }
   }
 
-  bubble(x, y, z, count = 1) {
-    for (let i = 0; i < count; i++) {
-      const b = this._bubbles[this._bubIdx++ % BUBBLE_POOL];
-      b.active = true;
-      b.x = x + (Math.random() - 0.5) * 0.8;
-      b.y = y + (Math.random() - 0.5) * 0.25;
-      b.z = z + (Math.random() - 0.5) * 0.8;
-      b.vy = 0.55 + Math.random() * 0.85;
-      b.age = 0;
-      b.life = 1.1 + Math.random() * 1.4;
-    }
+  // a person, or anything that size, hits the water
+  splash(x, z, power = 1) {
+    const p = Math.max(.3, Math.min(2.4, power));
+    this.lake.push(x, z, .45, -.05 * p);
+    this.fx.impact(x, z, 0, 0, p * 1.5, p * 2.5, 80, .5, .5);
+    if (!this.G.demo) this.G.sfx('splash', { x, z, vx: 0, vz: 0 });
   }
 
-  drown() {
-    const G = this.G;
-    if (G.dying) return;
-    this.sinking = true;
-    G.hosp.whiteout(DROWNED_TITLE, DROWNED_SUB);
+  bubble(x, y, z, count = 1, spread = .8) {
+    for (let i = 0; i < count; i++) {
+      const b = this._bub[this._bubI++ % BUBBLES];
+      b.x = x + (Math.random() - .5) * spread; b.y = y + (Math.random() - .5) * .25; b.z = z + (Math.random() - .5) * spread;
+      b.vy = .55 + Math.random() * .85; b.age = 0; b.life = 1.2 + Math.random() * 2.2;
+      this._bubLive = Math.max(this._bubLive, b.life);
+    }
   }
 
   reset() {
     this.breath = MAX_BREATH;
-    this.inWater = false;
-    this.swimming = false;
-    this.sinking = false;
-    this.sinkY = 0;
-    this.under = false;
-    this.depthNow = 0;
-    this.wasCarWater = false;
+    this.inWater = this.swimming = this.under = this.rise = false; this.weak = '';
+    this.dive = this.vd = this.depthNow = this.camY = this.chill = this.fall = 0; this.eyeY = null; this.wet = 0; this.slow = 1; this.cap = 99; this.body.on = this.body.wade = 0;
     this.el.style.opacity = '0';
     this.breathEl.style.display = 'none';
+    this._stand();
     const P = this.G.player;
-    if (P) { P.y = 0; }
-    this.camY = 0;
+    if (P) P.y = 0;
     // a car that is in the lake stays lost: the player steps out of it first
     for (const c of [...this.cars.keys()]) this._removeCar(c);
   }
+
+  _stand() { const g = this.G.me?.group; if (g && (g.rotation.x || g.rotation.z) && !this.G.player?.car) g.rotation.set(0, g.rotation.y, 0); if (this.G.me) soak(this.G.me, Math.round(this.wet * 10) / 10); }
 
   _removeCar(c) {
     const G = this.G;
     this.cars.delete(c);
     if (G.homeCar === c) G.homeCar = null;
-    if (G.player.car === c) {
-      G.exit(true);
-    }
-    if (G.traffic?.cars) {
-      const i = G.traffic.cars.indexOf(c);
-      if (i >= 0) G.traffic.cars.splice(i, 1);
-    }
+    if (G.player.car === c) G.exit(true);
+    if (G.traffic?.cars) { const i = G.traffic.cars.indexOf(c); if (i >= 0) G.traffic.cars.splice(i, 1); }
     if (!c.gone) c.remove();
-    this.cars.delete(c);
+  }
+
+  // ---------- cars ----------
+  _enter(c) {
+    const G = this.G, S = floatSpec(c.spec), v = Math.hypot(c.vx, c.vz), s = floatStart(S, v, c.y);
+    const q = { S, s, st: 'float', open: c.spec.open ? 2 : (c.dmg || 0) > 40 ? 1 : 0, yr: (c.yr || 0) * .5, t: 0, fizz: 0, tail: v > 4 ? .28 : 0, under: 0, told: 0, inside: G.player.car === c, key: 1 };
+    this.cars.set(c, q);
+    c.dead = 1; c.wet = 1; if (q.inside) G.eng?.stop?.();
+    const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), dx = v > .5 ? c.vx / v : sn, dz = v > .5 ? c.vz / v : cs;
+    const nx = c.x + dx * S.L * .42, nz = c.z + dz * S.L * .42;
+    this.fx.impact(nx, nz, dx, dz, v, -s.vy, S.m, S.W, S.L * .5);
+    for (let i = -1; i <= 1; i++) this.lake.push(nx + cs * i * S.W * .4, nz - sn * i * S.W * .4, 1.3, -.05 - Math.min(.07, v * .004));
+    if (!G.demo) { G.sfx('splash_car', { x: nx, z: nz, vx: 0, vz: 0 }); G.jolt?.(3 + v * .8, -dx, -dz); }
+    if (q.inside && q.open !== 2) G.hud.note?.({ gu: 'ગાડી તરે છે. F દબાવીને બહાર નીકળ, Space થી બારી ખોલ.', en: 'The car is floating. F to get out, Space to open the windows.' }, 'warn');
+    return q;
+  }
+
+  _car(c, q, dt) {
+    const G = this.G, lake = this.lake, { S, s } = q, P = G.player, inside = P.car === c;
+    if (q.inside && !inside) { q.inside = false; if (!q.byWindow) q.open = 2; this._outOfCar(c, q); } // a door opened on the way out stays open
+    if (inside && q.out > 0 && (q.out -= dt) <= 0) { q.byWindow = 1; G.exit(true); return; }
+    if (inside) { q.inside = true; const k = !!G.keys?.Space; if (k && !q.key && !q.open) { q.open = 1; G.sfx('door', c); G.hud.note?.({ gu: 'બારી ખુલ્લી: પાણી ઝડપથી અંદર આવશે.', en: 'Windows down: the water comes in faster.' }); } q.key = k; }
+    q.t += dt;
+    const here = lake.sample(c.x, c.z, this._a), surf = here.y, wet = Math.min(1, (s.wet || 0) * 3 + .25);
+    // the water holds it back hard, and the current takes what is left
+    const v = Math.hypot(c.vx, c.vz);
+    if (v > .01) { const k = Math.max(0, v - (.075 * v * v + .6 * v) * dt * wet) / v; c.vx *= k; c.vz *= k; }
+    if (s.bed) { c.vx *= Math.exp(-dt * 4); c.vz *= Math.exp(-dt * 4); q.yr *= Math.exp(-dt * 4); }
+    else { const k = dt * .3 * wet; c.vx += (here.fx * .5 - c.vx) * k; c.vz += (here.fz * .5 - c.vz) * k; }
+    c.x += c.vx * dt; c.z += c.vz * dt; c.yaw += q.yr * dt; q.yr *= Math.exp(-dt * .9);
+    G.walls?.push(c, c.r * .8);
+    if (SZ.sno.value > .5) { const h = this.ice.hole(c.x, c.z, 3); if (h) { h.t = 0; const X = c.x - h.x, Z = c.z - h.z, l = Math.hypot(X, Z), m = Math.max(.2, h.r - S.L * .5); if (l > m) { c.x = h.x + X / l * m; c.z = h.z + Z / l * m; c.vx *= .5; c.vz *= .5; } } }
+    const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw);
+    const spot = (lx, lz) => [c.x + sn * lz + cs * lx, c.z + cs * lz - sn * lx];
+    const events = floatStep(S, s, dt, q.open, i => { const [a, b] = COLUMNS[i], [x, z] = spot(a * S.W * .36, b * S.L * .33), d = lake.depth(x, z); return [d > 0 ? lake.sample(x, z, this._b).y : -20, d]; });
+    c.y = s.y; c.pitch = s.pitch; c.lean = s.roll; c.frequency = 0; c.bp = c.bl = c.heave = c.hopHeight = 0; c.dead = 1; c.speedShown = 0;
+    if (inside) { P.x = c.x; P.z = c.z; P.vx = c.vx; P.vz = c.vz; }
+
+    // the back comes down a moment after the nose
+    if (q.tail > 0 && (q.tail -= dt) <= 0) { const [x, z] = spot(0, -S.L * .4); this.fx.impact(x, z, sn, cs, 2, 1.8, S.m * .35, S.W, 1); lake.push(x, z, 1.1, -.05); }
+    // waves off the body while any of it is at the surface
+    const roof = s.y + S.H * .93, afloat = roof > surf - .15;
+    if (afloat) for (const [lx, lz, ph] of [[-.5, .45, 0], [.5, .45, 2], [-.5, -.45, 4], [.5, -.45, 1]]) { const [x, z] = spot(lx * S.W, lz * S.L); lake.push(x, z, .55, -(.0035 + Math.min(.02, Math.abs(s.vy) * .03)) * Math.sin(q.t * 5.3 + ph) - .002 * Math.min(4, v)); }
+    // air leaving the engine bay and the cabin
+    q.fizz -= dt;
+    if (q.fizz <= 0) {
+      q.fizz = .12;
+      if (s.engine < .98 && s.engine > .02) { const [x, z] = spot(rnd(-.3, .3) * S.W, S.L * rnd(.42, .56)); this.fx.boil(x, z, .4, .4, .35); lake.push(x, z, .45, rnd(-.035, .035)); this.bubble(x, Math.min(surf - .2, s.y + .4), z, 2, .5); }
+      if (afloat && s.cabin > .05 && s.cabin < .98) { const [x, z] = spot((Math.random() < .5 ? -.55 : .55) * S.W, rnd(-.2, .15) * S.L); this.fx.boil(x, z, .15, .7, .3); lake.push(x, z, .4, rnd(-.03, .03)); }
+      if (!afloat && q.under < 9) { const [x, z] = spot(rnd(-.45, .45) * S.W, rnd(-.3, .3) * S.L); this.bubble(x, roof - .2, z, 4, .4); if (q.under < 4) this.fx.boil(x, z, .5, .5, .55 * (1 - q.under / 5)); }
+    }
+    if (s.under) q.under += dt;
+    for (const e of events) {
+      if (e === 'sill') G.sfx('gurgle', c);
+      if (e === 'gulp') { this.fx.boil(c.x, c.z, S.W, S.L * .6, 2.3); lake.push(c.x, c.z, 1.6, .07); this.bubble(c.x, s.y + S.H * .8, c.z, 60, S.W); G.sfx('water_gulp', c); }
+      if (e === 'bed') { this.bubble(c.x, s.y + S.H * .5, c.z, 30, S.L * .8); G.sfx('thump', c); }
+    }
+    q.st = s.cabin > .42 || s.y < -(.95 + S.H * .05) ? 'sink' : 'float';
+    // grazed the shallows and drove out again, still dry
+    if (inside && q.t > .6 && s.cabin < .12 && s.engine < .35 && lake.depth(c.x, c.z) < .34 && lake.depth(...spot(0, S.L * .4)) < .45 && lake.depth(...spot(0, -S.L * .4)) < .45) {
+      c.y = 0; c.pitch = 0; c.lean = 0; c.dead = 0; c.wet = 0; this.cars.delete(c); c.sync(dt); return;
+    }
+    c.sync(dt);
+    // the driver: air runs short once the head is under
+    if (inside) {
+      const head = s.y + (c.spec.driver?.y ?? .8) + .5;
+      this.short = head < surf && s.cabin > .5;
+      if (this.short) { this.breath = Math.max(0, this.breath - dt * 1.3); if (Math.random() < dt * 5) this.bubble(c.x, head, c.z, 2, .5); if (this.breath <= 0) { q.open ||= 1; q.byWindow = 1; G.exit(true); this._spent(); } }
+    } else if (s.under && (Math.hypot(c.x - P.x, c.z - P.z) > 150 || q.under > 120)) this._removeCar(c);
+  }
+
+  // F in a car that is in the water. Afloat, the water holds the door shut: the window goes down and the driver climbs
+  // out through it. Once the cabin is full the pressure is even and the door opens. True: the water sees to it.
+  holds(c) {
+    const q = this.cars.get(c), G = this.G; if (!q) return false;
+    if (q.open === 2 || LEVEL - (q.s.y + .3) < .12 || q.s.cabin > .82) { G.exit(true); return true; }
+    if (!(q.out > 0)) { if (!q.open) { q.open = 1; G.sfx('door', c); } q.out = 1.5; G.hud.note?.({ gu: 'પાણી દરવાજો દબાવે છે. બારીમાંથી બહાર નીકળે છે.', en: 'The water holds the door shut. Climbing out of the window.' }, 'warn'); }
+    return true;
+  }
+  _outOfCar(c, q) {
+    const P = this.G.player, d = this.depth(P.x, P.z); if (d < SWIM_IN) return;
+    const surf = this.surfaceY(P.x, P.z); this.inWater = this.swimming = this.rise = true; this.body.on = .6; this.dive = Math.max(0, surf - .3 - (c.y + .9)); this.vd = 0; this.wet = 1; this._last.x = P.x; this._last.z = P.z;
+    this.eyeY = null; if (this.dive > .5) this.bubble(P.x, surf - this.dive, P.z, 14, .5); else this.splash(P.x, P.z, .5);
+  }
+
+  // ---------- the player on foot ----------
+  // what the water, or the cold after it, leaves of a pace on foot (asked by walk() in main.js)
+  pace(sp) { this.pushed = sp > 0; return Math.min(sp * this.slow, this.cap); }
+
+  // Swimming: walk() hands over to this while the feet are off the bed. x, y: the stick, as for walking.
+  swim(dt, [x, y]) {
+    const G = this.G, P = G.player, K = G.keys, B = this.body, l = Math.min(1, Math.hypot(x, y)), fast = !!(K.ShiftLeft || K.ShiftRight || G.pad?.dash), weak = this.weak;
+    const here = this.lake.sample(P.x, P.z, this._a), surf = here.y, v = Math.hypot(P.vx, P.vz), d = Math.max(this.depthNow, .5);
+    P.punch = P.jumpT = P.landT = P.vy = 0; if (P.eat > 0) P.eat = 0;
+    const hole = SZ.sno.value > .5 ? this.ice.hole(P.x, P.z, .6) : null, below = this.dive > .35, down = !weak && !hole && K.KeyQ, up = !weak && K.Space;
+    let go = l, head = G.cy + Math.atan2(x, y), top = below ? (fast ? 1.6 : 1.15) : fast ? 2.1 : 1.15;
+    if (weak === 'gasp') top = .2;
+    else if (weak) {
+      top = .95; // too tired to choose much: without a push of the stick the body makes for the nearest bank by itself
+      if ((this._bankT -= dt) < 0) { this._bankT = .5; this.bank = this._bankNear(P.x, P.z); }
+      if (l < .05 && this.bank) { go = 1; head = Math.atan2(this.bank.x - P.x, this.bank.z - P.z); }
+    }
+    if (hole) top = Math.min(top, .7);
+    // a body in water turns slowly, gathers way with each stroke and glides on
+    const err = go > .05 ? turn(P.yaw, head) : 0, sp = go > .05 ? top * go * Math.max(.2, Math.cos(err)) * B.surge : 0, k = 1 - Math.exp(-dt * (sp > v ? 2.4 : 1.1));
+    P.yaw += Math.max(-2.3, Math.min(2.3, err * 3.2)) * dt;
+    P.vx += (Math.sin(P.yaw) * sp - P.vx) * k; P.vz += (Math.cos(P.yaw) * sp - P.vz) * k;
+    // up and down. Under water the way is where the camera looks; let go and you rise by yourself, slowly
+    const want = weak || this.rise && !down ? -1.5 : down ? 1.15 : up ? -1.4 : below && l > .05 ? Math.sin(G.cp - .16) * v * 1.1 : below ? -.45 : -.8;
+    this.vd += (want - this.vd) * (1 - Math.exp(-dt * 3.2));
+    const room = Math.max(0, surf - B.off - (BED(d) + .42)), was = this.dive; this.dive = Math.min(room, this.dive + this.vd * dt);
+    if (this.dive <= 0) { this.dive = 0; if (this.vd < 0) { if (was > 0 && this.vd < -.6) { this.spray(P.x, P.z, 16, 1.6, 1); this.lake.push(P.x, P.z, .6, .05); if (this.gulp) G.sfx('breath_in', P); } this.vd = 0; this.gulp = 0; } this.rise = false; }
+    else if (this.dive >= room && this.vd > 0) this.vd = 0;
+    if (this.dive > .6) this.gulp = 1;
+    P.x += (P.vx + here.fx * .6) * dt; P.z += (P.vz + here.fz * .6) * dt; G.walls.push(P, .34, P.y);
+    for (const [c, q] of this.cars) { // not through a car that is still up here
+      const X = P.x - c.x, Z = P.z - c.z, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), H = q.S.L / 2 + .3, W = q.S.W / 2 + .3; let f = X * sn + Z * cs, r = X * cs - Z * sn; const hip = surf - B.off - this.dive;
+      if (Math.abs(f) < H && Math.abs(r) < W && hip < c.y + q.S.H && hip > c.y - .3) { if (H - Math.abs(f) < W - Math.abs(r)) f = Math.sign(f) * H; else r = Math.sign(r) * W; P.x = c.x + sn * f + cs * r; P.z = c.z + cs * f - sn * r; }
+    }
+    // out of a hole in the ice: arms up on the edge, kick, and roll out. It takes a moment, and the edge breaks once more
+    if (hole) {
+      hole.t = 0; const X = P.x - hole.x, Z = P.z - hole.z, r = Math.hypot(X, Z) || 1, m = hole.r - .32, out = r > m - .12 && go > .05 && (Math.sin(head) * X + Math.cos(head) * Z) / r > .3 && this.dive < .1;
+      if (r > m) { P.x = hole.x + X / r * m; P.z = hole.z + Z / r * m; }
+      this.hold = out ? this.hold + dt : Math.max(0, this.hold - dt * 2);
+      if (out && (this._kick = (this._kick || 0) - dt) < 0) { this._kick = .34; this.spray(P.x - X / r * .8, P.z - Z / r * .8, 9, 1.7, .6, 0, 0, .05); if (!G.demo) G.sfx('swim_stroke', { x: P.x, z: P.z, vx: 0, vz: 0 }); }
+      if (this.hold > 1.7) { this.hold = 0; this.weak ||= 'weary'; const q = hole.r * 1.16 + .5; P.x = hole.x + X / r * q; P.z = hole.z + Z / r * q; P.vx = P.vz = 0; P.y = -.55; this.depthNow = 0; }
+    }
+    G.anim = 'idle'; G.me.update(dt, { speed: 0, state: 'swim' });
+  }
+  _bankNear(x, z) { const h = SZ.sno.value > .5 && this.ice.hole(x, z, 1); if (h) { const X = x - h.x, Z = z - h.z, r = Math.hypot(X, Z), a = r > .15 ? Math.atan2(X, Z) : this.G.player.yaw; return { x: h.x + Math.sin(a) * (h.r + 2), z: h.z + Math.cos(a) * (h.r + 2) }; } let b = null, bd = 1e9; for (const e of this.lake.shore.edges) { const dx = e[2] - e[0], dz = e[3] - e[1], t = sat(((x - e[0]) * dx + (z - e[1]) * dz) / (dx * dx + dz * dz || 1)), px = e[0] + dx * t, pz = e[1] + dz * t, d = (x - px) ** 2 + (z - pz) ** 2; if (d < bd) { bd = d; b = { x: px, z: pz }; } } return b; }
+
+  // the last of the air is gone: up, coughing, then to the bank. No black screen, nobody is carried anywhere.
+  _spent() {
+    if (this.weak) return; this.weak = 'gasp'; this.weakT = 0; this._cough = 0; this.breath = .01;
+    const P = this.G.player; this.bubble(P.x, P.y + 1.5, P.z, 26, .4);
+  }
+  _tired(dt) {
+    const G = this.G, P = G.player; if (this.dive > .05) return;
+    this.weakT += dt; this.breath = Math.min(MAX_BREATH, this.breath + dt * 3);
+    if ((this._cough -= dt) < 0) { this._cough = this.weak === 'gasp' ? 1.15 : rnd(3, 6); G.sfx('cough', P); this.spray(P.x + Math.sin(P.yaw) * .3, P.z + Math.cos(P.yaw) * .3, 5, .9, .5, 0, 0, .03); }
+    if (this.weak === 'gasp' && this.weakT > 4) { this.weak = 'weary'; G.hud.note?.({ gu: 'હવા ખૂટી ગઈ. ધીમે ધીમે કિનારે પહોંચીએ.', en: 'Out of air. Take it slowly to the bank.' }, 'warn'); }
+    if (this.weakT > 60) this.weak = '';
+  }
+
+  _foot(dt, d) {
+    const G = this.G, P = G.player, lake = this.lake, B = this.body;
+    // jumped in: still in the air
+    if (!this.inWater && P.y > .03 && P.vy < 0) { this.fall = P.vy; return; }
+    if (!this.inWater && P.y > .03) return;
+    const here = lake.sample(P.x, P.z, this._a), surf = here.y, v = Math.hypot(P.vx, P.vz), sn = Math.sin(P.yaw), cs = Math.cos(P.yaw), fall = -this.fall; this.fall = 0;
+    if (!this.inWater) { this.inWater = true; if (v > 3 || fall > 1.5) this.splash(P.x, P.z, .5 + v * .08 + fall * .16); else this.spray(P.x, P.z, 8, 1, .6); if (fall > 1.5 && d > SWIM_IN) { this.vd = fall * .55; this.dive = .1; } }
+    this._legT -= dt; this._last.x = P.x; this._last.z = P.z; P.stepD = 0;
+    const tread = !this.swimming && d > SWIM_IN;
+    if (tread) { this.swimming = true; if (this.dive !== .1) this.dive = this.vd = 0; if (!this.told) { this.told = 1; if (!G.pad) G.hud.note?.({ gu: 'Shift ઝડપથી તરો, Q ડૂબકી, Space ઉપર', en: 'Shift swims faster, Q dives, Space comes up' }, 'ok'); } }
+    else if (this.swimming && d < SWIM_OUT && this.dive < .2) { this.swimming = false; this.dive = this.vd = 0; }
+    this.wet = Math.max(this.wet, this.swimming ? 1 : sat(d * 1.1));
+    if (this.weak) this._tired(dt);
+    if (P.warm > 40) P.warm -= dt * (SZ.sno.value > .5 ? 4 : .5); // a prairie lake is never warm
+    if (!this.swimming) {
+      // wading: feet on the bed, slower the higher the water stands on the legs
+      const h = LEVEL - BED(d), y = Math.min(0, BED(d)); P.y += Math.max(-4 * dt, Math.min(2.4 * dt, y - P.y)); P.jumpT = P.landT = P.vy = 0;
+      this.slow = wade(h, 1) * (this.weak ? .7 : 1); this.cap = wade(h, 2) * (this.weak ? .6 : 1); this.breath = Math.min(MAX_BREATH, this.breath + dt * 5); this.short = false;
+      // still worn out: with the feet on the bottom the body keeps on to the bank by itself
+      if (this.weak === 'weary' && !this.pushed && !G.talk) { if ((this._bankT -= dt) < 0 || !this.bank) { this._bankT = .5; this.bank = this._bankNear(P.x, P.z); } const b = this.bank; if (b) { const w = Math.atan2(b.x - P.x, b.z - P.z), go = Math.min(.62, this.cap) + 15 * dt; /* walk() brakes a body without a stick by 15 m/s2 */ P.yaw += Math.max(-1.6 * dt, Math.min(1.6 * dt, turn(P.yaw, w))); P.vx = Math.sin(w) * go; P.vz = Math.cos(w) * go; } }
+      if (v > .25) {
+        lake.push(P.x + sn * .15, P.z + cs * .15, .3, -.011 * Math.min(2.5, v));
+        if (this._legT <= 0) { this._legT = Math.max(.2, .62 - v * .09); const sd = (this._foot_ = -(this._foot_ || 1)); this.spray(P.x + cs * .14 * sd + sn * .2, P.z - sn * .14 * sd + cs * .2, Math.round(3 + v * 3), .5 + v * .42, .4 + v * .25, P.vx * .5, P.vz * .5, .045); if (!G.demo) G.sfx('swim_stroke', { x: P.x, z: P.z, vx: 0, vz: 0 }); }
+      }
+      B.step(dt, '', v); this._place(P.y + .3); B.stand(G.me, dt, d, v);
+      this._eye(dt, Math.max(.75, P.y + 1.52)); return;
+    }
+    // afloat
+    const under = this.dive > .3, moving = v > .22, steep = Math.atan2(this.vd, Math.max(v, .3));
+    const mode = this.weak || (this.dive > .35 || this.vd > .35 ? (moving || Math.abs(this.vd) > .3 ? 'under' : 'tread') : v > 1.3 ? 'crawl' : moving ? 'breast' : 'tread');
+    B.step(dt, mode, v, 1.5 + Math.max(-1.15, Math.min(1.05, steep)));
+    const bob = Math.sin(this.t * 2.7) * .03 * (B.w.tread + B.w.gasp) * (1 - sat(this.dive)), hip = Math.max(BED(d) + .42, surf - B.off - this.dive + bob);
+    P.y = hip - .95; this._place(hip);
+    this._eye(dt, mix(surf + .62, hip + .25, sm(.2, .9, this.dive)));
+    // hands and feet at the surface
+    if (!under) {
+      lake.push(P.x + sn * .25, P.z + cs * .25, .42, -.005 - .004 * Math.min(2, v) - .004 * Math.sin(B.ph * 12.57));
+      if (B.beat && mode !== 'tread') {
+        const sd = Math.floor(B.ph * 2) & 1 ? 1 : -1, cr = B.w.crawl;
+        if (cr > .5) { const hx = P.x + sn * 1.0 + cs * .2 * sd, hz = P.z + cs * 1.0 - sn * .2 * sd; this.spray(hx, hz, 7, 1.1, .6, P.vx * .5, P.vz * .5, .04); lake.push(hx, hz, .3, -.035); this.spray(P.x - sn * .85, P.z - cs * .85, 8, 1.5, .5, 0, 0, .05); }
+        else this.spray(P.x + sn * .5, P.z + cs * .5, 4, .6, .7, P.vx, P.vz, .035);
+        if (!G.demo && (cr > .5 || sd > 0)) G.sfx('swim_stroke', { x: P.x, z: P.z, vx: 0, vz: 0 });
+      }
+    }
+    // air
+    this.short = under && !this.weak; this._bubT -= dt;
+    if (this.short) {
+      this.breath = Math.max(0, this.breath - dt * (v > 1.3 ? 1.4 : 1));
+      if (this._bubT <= 0) { this._bubT = this.breath < 5 ? rnd(.1, .3) : rnd(.7, 1.5); this.bubble(P.x + sn * .6, hip + .15 + .3 * Math.cos(B.q[0]), P.z + cs * .6, this.breath < 5 ? 6 : 4, .18); }
+      if (this.breath <= 0) this._spent();
+    } else if (!this.weak) this.breath = Math.min(MAX_BREATH, this.breath + dt * 6);
+  }
+  // the body where it swims, or where it stands while the last stroke fades out
+  _place(hip) { const P = this.G.player, B = this.body; if (B.on > 0) B.pose(this.G.me, P.x, hip, P.z, P.yaw, this.swimming ? hip - .95 : P.y); }
+  _eye(dt, y) { if (this.eyeY === null) this.eyeY = this.G.player.y > -.3 ? 1.52 + this.G.player.y : y; this.eyeY += (y - this.eyeY) * (1 - Math.exp(-dt * 5)); }
+
+  // out of the water: up the bank, or up the side of a road that crosses the lake
+  _ashore(dt) {
+    const G = this.G, P = G.player;
+    if (this.inWater) {
+      if (this.dive > .6 && this.swimming) { P.x = this._last.x; P.z = this._last.z; P.vx *= -.2; P.vz *= -.2; this.depthNow = this.depth(P.x, P.z); return this._foot(dt, this.depthNow); } // a causeway goes all the way down
+      this.inWater = this.swimming = this.rise = this.short = false; this.dive = this.vd = 0; this.gulp = 0;
+      if (this.weak) { this.weak = ''; this.chill = 1; this.out = SZ.sno.value > .5 ? 0 : 1.7; P.warm = Math.min(P.warm, 26); G.sfx('cough', P); G.hud.note?.({ gu: 'બહાર આવી ગયા. ભીના, ઠંડા અને થાકેલા.', en: 'Out of the water: wet, cold and worn out.' }, 'warn'); }
+    }
+    if (P.y < 0) { P.y = Math.min(0, P.y + dt * 1.5); this.slow = .35; this.cap = 1; } else { const k = 1 - sm(.25, 1, this.chill); this.slow = .45 + .55 * k; this.cap = this.chill > 0 ? 1.3 + 7 * k : 99; }
+    if (this.out > 0) { this.out -= dt; if (this.pushed || G.talk) this.out = 0; else { const go = .7 + 15 * dt; P.vx = Math.sin(P.yaw) * go; P.vz = Math.cos(P.yaw) * go; } } // a few steps on, out of the wash
+    if (this.chill > 0) { this.chill = Math.max(0, this.chill - dt / 24); if (this.chill > .7 && (this._cough -= dt) < 0) { this._cough = rnd(1.6, 3); G.sfx('cough', P); } }
+    this.breath = Math.min(MAX_BREATH, this.breath + dt * 6);
+    const B = this.body; if (B.on > 0 || B.wade > .01 || this.chill > 0) { B.step(dt, '', 0); this._place(P.y + .5); if (B.wade > .01) B.stand(G.me, dt, 0, 0); if (this.chill > 0) B.shiver(G.me, sm(0, .35, this.chill)); }
+    if (this.eyeY !== null) { this._eye(dt, P.y + 1.52); if (Math.abs(this.eyeY - P.y - 1.52) < .02) this.eyeY = null; }
+  }
+
+  // ---------- other players ----------
+  carState(c) { return this.cars.has(c) ? { wy: +c.y.toFixed(2), wp: +c.pitch.toFixed(3), wr: +c.lean.toFixed(3) } : null; }
+  // a car a friend has left in the water, as they last told it: [height, nose down, roll]. It goes on sinking here too
+  adrift(c, x, z, yaw, w) {
+    const dt = this.dt || 0, k = c._adrift ? 1 - Math.exp(-dt * 2.5) : 1, H = (c.spec.height || 1.45) * .93, was = c.y; c._adrift = 1;
+    c.x += (x - c.x) * k; c.z += (z - c.z) * k; c.yaw += turn(c.yaw, yaw) * k; c.y += (w[0] - c.y) * k; c.pitch += (w[1] - c.pitch) * k; c.lean += (w[2] - c.lean) * k; c.vx = c.vz = 0; c.dead = c.wet = 1;
+    if (SZ.sno.value > .5) { const h = this.ice.hole(x, z, 1) || this.lake.shore.dist(x, z, 16) > 0 && this.ice.open(x, z, 3.6, 1); if (h) h.t = 0; }
+    if (c.y + H > -.2) { if (Math.random() < dt * 10) this.lake.push(c.x + rnd(-1, 1), c.z + rnd(-1.5, 1.5), .6, rnd(-.01, .01)); }
+    else if (was + H > -.2) { this.fx.boil(c.x, c.z, c.spec.width, c.spec.length * .6, 2.3); this.bubble(c.x, c.y + H, c.z, 50, c.spec.width); this.G.sfx('water_gulp', c); }
+  }
+  // called by multi.js after it has placed another player: o their record, d what they last sent
+  other(o, d, dt) {
+    if (SZ.sno.value > .5) { const car = d.wy !== undefined && d.wy < -.25; if ((car || d.wm > 1) && o.dist < 120) { const h = this.ice.hole(o.x, o.z, .4) || this.ice.lake.shore.dist(o.x, o.z, 16) > 0 && this.ice.open(o.x, o.z, car ? 3.6 : 1.15); if (h) h.t = 0; } }
+    if (o.v) {
+      const g = o.v.group;
+      if (d.wy !== undefined) {
+        const S = o.wS?.id === d.v ? o.wS : (o.wS = { id: d.v, ...floatSpec(o.f.spec) });
+        if (o.wY === undefined) { o.wY = 0; o.wP = 0; o.wR = 0; const v = Math.hypot(o.vx, o.vz), dx = v > .5 ? o.vx / v : Math.sin(o.yaw), dz = v > .5 ? o.vz / v : Math.cos(o.yaw); this.fx.impact(o.x + dx * S.L * .42, o.z + dz * S.L * .42, dx, dz, v, 1.5, S.m, S.W, S.L * .5); this.lake.push(o.x, o.z, 1.6, -.09); this.G.sfx('splash_car', o); o.wUnder = false; }
+        const k = Math.min(1, dt * 8); o.wY += (d.wy - o.wY) * k; o.wP += (d.wp - o.wP) * k; o.wR += (d.wr - o.wR) * k;
+        g.position.y = o.wY; g.rotation.set(o.wP, o.yaw, o.wR, 'YXZ');
+        const roof = o.wY + S.H * .93, P = this.G.player;
+        // I sit in it: out through the window before the roof goes under, whatever the driver does
+        if (roof < .5 && P.ride && P.ride === o.f) { this.G.multi.getOff(); this._outOfCar({ y: o.wY }); this.G.hud.note?.({ gu: 'ગાડી ડૂબે છે. બારીમાંથી બહાર નીકળ્યા.', en: 'The car is going down. Out through the window.' }, 'warn'); }
+        if (roof > -.2) { if (Math.random() < dt * 14) this.lake.push(o.x + rnd(-1, 1), o.z + rnd(-1.5, 1.5), .6, rnd(-.012, .012)); }
+        else { if (!o.wUnder) { o.wUnder = true; this.fx.boil(o.x, o.z, S.W, S.L * .6, 2.3); this.bubble(o.x, roof, o.z, 50, S.W); this.G.sfx('water_gulp', o); } else if (Math.random() < dt * 9) this.bubble(o.x, roof - .2, o.z, 3, S.W); }
+      } else if (o.wY !== undefined) { o.wY = undefined; g.rotation.set(0, o.yaw, 0); }
+      return;
+    }
+    if (o.in || !o.c) return;
+    const m = MODES[d.wm] || '', B = o.body; if (!m && !(B && (B.on > 0 || B.wade > .01))) return;
+    const S = o.body ||= new Swimmer(), vy = o.yWas === undefined ? 0 : (o.y - o.yWas) / Math.max(dt, .004); o.yWas = o.y; o.vUp = (o.vUp || 0) + (vy - (o.vUp || 0)) * Math.min(1, dt * 5);
+    S.step(dt, m, o.sp, 1.5 + Math.max(-1.15, Math.min(1.05, Math.atan2(-o.vUp, Math.max(o.sp, .3)))));
+    if (S.on > 0) S.pose(o.c, o.x, o.y + .95, o.z, o.yaw, o.y); S.stand(o.c, dt, m === 'wade' ? this.depth(o.x, o.z) : 0, o.sp);
+    if (o.y > -1.7 && m) { this.lake.push(o.x, o.z, .42, -.004 - .004 * Math.sin(S.ph * 12.57)); if (S.beat && (m === 'crawl' || m === 'wade' && o.sp > .3)) { this.spray(o.x + Math.sin(o.yaw) * .8, o.z + Math.cos(o.yaw) * .8, 7, 1.2, .6, 0, 0, .04); if (o.dist < 40) this.G.sfx('swim_stroke', o); } }
+  }
+  // what friends need to know about me in the water: which stroke
+  meState() { return this.inWater ? { wm: MODES.indexOf(this.swimming ? this.body.mode : 'wade') } : null; }
+
+  // the camera stays off the bed, and never sits half in and half out of the surface
+  clampCam(cam) {
+    if (!this.lake.group.visible) return;
+    const p = cam.position;
+    if (p.y > 1) return;
+    const d = this.depth(p.x, p.z);
+    if (d <= 0) return;
+    const s = this.surfaceY(p.x, p.z), bed = Math.min(s - .25, BED(d) + .3);
+    if (p.y < bed) p.y = bed;
+    // well under or clear above: just under the surface the flat ground beyond the lake would show as a slab
+    if (p.y < s + .13 && p.y > s - .45) p.y = p.y < s - .12 && bed <= s - .45 ? s - .45 : s + .13;
+    cam.updateMatrixWorld();
   }
 
   update(dt) {
-    if (this.shore) { const o = Math.max(0, 1 - SZ.sno.value * 2); this.shore.userData.open.value = o; this.shore.visible = o > 0; }
+    this.lake.update(Math.max(0, dt || 0));
+    if (this.shore) { const o = Math.max(0, Math.min(1, (.5 - SZ.sno.value) * 12)); /* the sand is there as soon as the water is, or a bare strip shows between them all through the thaw */ this.shore.userData.open.value = o; this.shore.visible = o > 0; }
     if (!(dt > 0)) return;
-    const G = this.G;
-    this.t += dt;
+    const G = this.G, P = G.player, lake = this.lake;
+    this.t += dt; this.dt = dt;
 
-    // 1. Track player's car if in water (AI cars never sink)
-    const pc = G.player?.car;
-    if (pc && !G.inside && !G.demo) {
+    // 1. the player's car drives into the water (computer cars never do)
+    const pc = P?.car, cold = SZ.sno.value > .5; if (P) this.ice.update(dt, P.x, P.z);
+    // the ice under a car, or under the feet
+    if (cold && P && !G.inside && !G.demo && !G.paused && !this.inWater && !G.plane?.on && !G.rail?.riding && !P.ride && !(pc && this.cars.has(pc))) {
+      if (pc ? (pc.y || 0) < .3 : P.y < .05) { const m = pc ? floatSpec(pc.spec) : null; this.ice.press(dt, P.x, P.z, m ? m.m + 90 : 85, Math.hypot(P.vx, P.vz), m ? m.L * .78 : 1.15); }
+    }
+    if (pc && !G.inside && !G.demo && !this.cars.has(pc)) {
       const d = this.depth(pc.x, pc.z);
-      if (d > 0.12 && !this.cars.has(pc)) {
-        const spd = Math.hypot(pc.vx, pc.vz);
-        const noseX = pc.x + Math.sin(pc.yaw) * (pc.spec.length * 0.42);
-        const noseZ = pc.z + Math.cos(pc.yaw) * (pc.spec.length * 0.42);
-        this.splash(noseX, noseZ, Math.max(0.7, spd / 8), true);
-        if (d > CAR_FLOAT_D) {
-          this.cars.set(pc, { st: 'float', t: 0, bubbleT: 0, splashT: 0.35, bobPh: Math.random() * 6.28 });
-          pc.dead = 1; pc.wet = 1;
-          G.eng?.stop?.();
+      if (d > CAR_FLOAT_D && (pc.y || 0) < .5) this._enter(pc);
+      else if (d > .06) {
+        // the shallows drag at the wheels, which throw water out to the sides
+        const k = Math.exp(-dt * (.7 + d * 2.4)); pc.vx *= k; pc.vz *= k;
+        const v = Math.hypot(pc.vx, pc.vz);
+        if (v > 1.5) for (const sd of [-1, 1]) {
+          const x = pc.x + Math.cos(pc.yaw) * sd * pc.spec.width * .48 + Math.sin(pc.yaw) * pc.spec.length * .3, z = pc.z - Math.sin(pc.yaw) * sd * pc.spec.width * .48 + Math.cos(pc.yaw) * pc.spec.length * .3;
+          lake.push(x, z, .5, -.008 * Math.min(5, v));
+          if (Math.random() < dt * 40) this.spray(x, z, Math.min(8, v | 0), .5 + v * .3, .4 + v * .12, pc.vx * .4 + Math.cos(pc.yaw) * sd * v * .2, pc.vz * .4 - Math.sin(pc.yaw) * sd * v * .2);
         }
-      } else if (d > 0.12 && d <= CAR_FLOAT_D && !this.cars.has(pc)) {
-        // Shallow edge: strong drag, still drivable back out
-        const k = Math.exp(-dt * (1.1 + d * 2.2));
-        pc.vx *= k; pc.vz *= k;
       }
-      this.depthNow = d;
-      this.wasCarWater = d > 0.12;
     }
 
-    // 2. Update all floating / sinking cars
-    for (const [c, s] of this.cars) {
+    // 2. every car in the water
+    for (const [c, q] of this.cars) {
       if (c.gone) { this.cars.delete(c); continue; }
-      const d = this.depth(c.x, c.z);
-      // If somehow driven back onto shallow land while still floating
-      if (s.st === 'float' && d <= 0.1) {
-        c.y = 0; c.pitch = 0; c.wet = 0;
-        this.cars.delete(c);
-        continue;
-      }
-
-      s.t += dt;
-      // Heavy water drag
-      const drag = Math.exp(-dt * (s.st === 'float' ? .55 : 1.6));
-      c.vx *= drag; c.vz *= drag;
-      c.x += c.vx * dt; c.z += c.vz * dt;
-      c.dead = 1;
-      if (G.player.car === c) {
-        G.player.x = c.x; G.player.z = c.z;
-        G.player.vx = c.vx; G.player.vz = c.vz;
-      }
-
-      s.bubbleT -= dt;
-      s.splashT -= dt;
-      const noseX = c.x + Math.sin(c.yaw) * (c.spec.length * 0.35);
-      const noseZ = c.z + Math.cos(c.yaw) * (c.spec.length * 0.35);
-
-      const v = Math.hypot(c.vx, c.vz);
-      if (v > 2.5 && !c.gone) for (const sd of [-1, 1]) for (let n = Math.min(4, Math.ceil(v * dt * 14)); n--;) {
-        const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), o = c.spec.width * .5, f = c.spec.length * (.46 - Math.random() * .3), q = v * (.22 + Math.random() * .2);
-        G.fx.emit(c.x + sn * f + cs * o * sd, .1, c.z + cs * f - sn * o * sd, c.vx * .5 + cs * sd * q, v * (.18 + Math.random() * .22), c.vz * .5 - sn * sd * q, .26 + Math.random() ** 2 * .7, .8, .7, 4, 6.5);
-      }
-
-      if (s.st === 'float') {
-        const bob = Math.sin(this.t * 2.5 + s.bobPh) * 0.08;
-        c.y = -0.28 + bob;
-        c.pitch = 0.22 + Math.sin(this.t * 1.9 + s.bobPh) * 0.04;
-        if (s.splashT <= 0) {
-          s.splashT = 0.55;
-          this.splash(noseX, noseZ, 0.55, true);
-        }
-        if (s.t >= FLOAT_TIME) {
-          s.st = 'sink';
-          s.t = 0;
-          this.splash(c.x, c.z, 0.85, true);
-        }
-      } else {
-        // Sinking nose first (~6 s to be gone)
-        const p = Math.min(1, s.t / SINK_TIME);
-        const eased = p * p * 0.65 + p * 0.35;
-        c.y = -0.28 - eased * Math.max(4.6, d + 0.6);
-        c.pitch = 0.22 + eased * 0.42;
-        if (s.bubbleT <= 0) {
-          s.bubbleT = 0.14;
-          this.bubble(noseX, c.y + 0.55, noseZ, 3);
-        }
-        if (p >= .72 && G.player.car === c) this.drown();
-        if (p >= 1) {
-          if (G.player.car === c) { c.sync(dt); continue; }   // gone when the screen is dark, see reset()
-          this._removeCar(c);
-          continue;
-        }
-      }
-      c.sync(dt);
+      if (SZ.sno.value > .5 && !this.ice.hole(c.x, c.z, 3)) { this._removeCar(c); continue; } // frozen over
+      this._car(c, q, dt);
     }
 
-    // 3. Player on foot in water
-    const P = G.player;
-    if (P && !P.car && !G.inside && !G.demo && !G.plane?.on && !G.rail?.riding) {
-      const d = this.depth(P.x, P.z);
-      this.depthNow = d;
-      if (d > 0.05) {
-        const wasIn = this.inWater;
-        this.inWater = true;
-        if (!wasIn) this.splash(P.x, P.z, 0.8, false);
-
-        if (d < WADE_DEPTH) {
-          // Wading: slow down with depth, feet on bed
-          this.swimming = false;
-          this.breath = Math.min(MAX_BREATH, this.breath + dt * 4);
-          const slow = Math.max(0.45, 1 - (d / WADE_DEPTH) * 0.52);
-          P.vx *= slow; P.vz *= slow;
-          P.y = -d * 0.78;
-        } else {
-          // Deep water: swim slowly at surface with bob
-          this.swimming = true;
-          P.vx *= 0.68; P.vz *= 0.68;
-          const bob = Math.sin(this.t * 2.8) * 0.08;
-          if (!this.sinking) {
-            P.y = -WADE_DEPTH * 0.88 + bob;
-            this.breath = Math.max(0, this.breath - dt);
-            if (Math.random() < dt * 2.2) this.bubble(P.x, P.y + 0.9, P.z, 1);
-            if (this.breath <= 0) this.drown();
-          } else {
-            this.sinkY -= dt * 0.85;
-            P.y = -WADE_DEPTH * 0.88 + this.sinkY;
-            if (Math.random() < dt * 8) this.bubble(P.x, P.y + 1.1, P.z, 2);
-          }
-        }
-        G.me.group.position.set(P.x, P.y, P.z);
-      } else {
-        if (this.inWater) {
-          this.inWater = false;
-          this.swimming = false;
-          this.breath = MAX_BREATH;
-          if (!this.sinking) P.y = 0;
-        }
-      }
-    } else if (pc && this.cars.has(pc)) {
-      const s = this.cars.get(pc);
-      if (s.st === 'sink') {
-        this.breath = Math.max(0, this.breath - dt * (pc.y < -1.1 ? 2.5 : 0.6));
-      }
-    } else if (!this.inWater) {
-      this.breath = Math.min(MAX_BREATH, this.breath + dt * 6);
-    }
-
-    const sunk = pc && this.cars.has(pc) ? Math.max(pc.y - 1.6, Math.min(0, pc.y + .7) * 2.4) : this.sinking && this.swimming ? this.sinkY - 1.1 : 0;
-    this.camY = (this.camY || 0) + (sunk - (this.camY || 0)) * (1 - Math.exp(-dt * 3));
-
-    // 4. Underwater camera tint & breath indicator
-    const camY = G.cam?.position?.y ?? 2;
-    const inLakeCam = this.depthNow > 0.08 && camY < 0.02;
-    this.under = inLakeCam;
-    if (inLakeCam) {
-      const k = Math.min(1, Math.max(0.8, 0.8 + (0.02 - camY) / 12));
-      this.el.style.opacity = k.toFixed(2);
-      if (Math.random() < dt * 10) {
-        this.bubble(G.cam.position.x + (Math.random() - 0.5) * 4, camY - 1.2, G.cam.position.z + (Math.random() - 0.5) * 4, 1);
-      }
+    // 3. the player on foot
+    let d = 0;
+    if (P && !P.car && !P.ride && !G.inside && !G.demo && !G.plane?.on && !G.rail?.riding) {
+      d = this.depthNow = this.depth(P.x, P.z);
+      if (d > .05) this._foot(dt, d); else this._ashore(dt);
     } else {
-      this.el.style.opacity = '0';
+      if (this.inWater) { this.inWater = this.swimming = false; this.dive = this.vd = 0; if (P.car) G.me.group.rotation.set(0, 0, 0); }
+      this.eyeY = null; this.weak = ''; this.body.on = this.body.wade = 0; this.slow = 1; this.cap = 99; if (!P?.car) this.short = false;
+      if (!P?.car || !this.cars.has(pc)) this.breath = Math.min(MAX_BREATH, this.breath + dt * 6);
     }
+    this.depthNow = pc ? this.depth(pc.x, pc.z) : d;
 
-    // 4b. Lake ambience sound (nearest shore computed at most 4 Hz; underwater flip is immediate)
+    // the cold after a swim slows and shakes you, it does not carry you off: no hospital from the water, not even an hour later by frost
+    if (this.swimming) this.soaked = 240; else if (this.soaked > 0) this.soaked = P.warm > 50 ? 0 : this.soaked - dt;
+    if (this.soaked > 0 && P.warm < 9) P.warm = 9;
+
+    // wet clothes dry in a minute and a half
+    if (!this.inWater) this.wet = Math.max(0, this.wet - dt / 90);
+    if (G.me) soak(G.me, Math.ceil(this.wet * 10) / 10);
+    if (this.wet > .5 && !this.inWater && !P.car && Math.random() < dt * 7 * (this.wet - .4)) this.fx.drop(P.x + rnd(-.2, .2), P.y + rnd(.4, 1.4), P.z + rnd(-.2, .2), 0, -.2, 0, .02, .5, 0);
+
+    const car = pc && this.cars.get(pc);
+    const sunk = car ? Math.min(0, pc.y + .6) * 2.6 : this.swimming && this.eyeY !== null ? Math.min(0, this.eyeY - .6) : 0;
+    this.camY += ((cold ? 0 : sunk) - this.camY) * (1 - Math.exp(-dt * 3));
+
+    // where to let the eye see through the surface to what is just under it
+    const see = lake.U.uSee.value;
+    see[0].set(P.x, P.z, this.inWater ? 1.5 : 0, .1);
+    let n = 1; for (const c of this.cars.keys()) { if (n > 2) break; see[n++].set(c.x, c.z, c.spec.length * .75, c.spec.length * .2); }
+    if (n < 3 && G.multi?.others) for (const o of G.multi.others.values()) { if (n > 2) break; if (o.d?.wm && !o.v && o.dist < 40) see[n++].set(o.x, o.z, 1.5, .1); } // friends too
+    while (n < 3) see[n++].set(0, 0, 0, 0);
+
+    this._below(dt);
+    this._bubbleStep(dt);
+    this.fx.update(dt, G.sky.sun.color, Math.min(1.6, G.sky.sun.intensity * .5), lake.U.uSkyC.value);
+
+    // the lake is heard whenever it is near (nearest shore worked out at most 4 times a second)
     this._shoreT -= dt;
-    const underFlip = inLakeCam !== this._wasUnder;
-    this._wasUnder = inLakeCam;
-    if ((this._shoreT <= 0 || underFlip) && G.audio?.setWater) {
-      this._shoreT = 0.25;
-      const fx = G.focus?.x ?? P?.x ?? 0, fz = G.focus?.z ?? P?.z ?? 0;
-      const sh = this.nearestShore(fx, fz, this._shore);
-      G.audio.setWater({ d: sh.inWater ? 0 : sh.d, x: sh.x, z: sh.z, under: inLakeCam, swimming: this.swimming, winter: SZ.sno.value > 0.85 });
-    }
-    if (this.swimming && !this.sinking && !inLakeCam && !G.demo) {
-      this._swimSfxT -= dt;
-      if (this._swimSfxT <= 0) {
-        this._swimSfxT = 0.85;
-        G.sfx('swim_stroke', { x: P.x, z: P.z, vx: 0, vz: 0 });
-      }
-    } else {
-      this._swimSfxT = 0.2;
+    const flip = lake.under !== this._wasUnder; this._wasUnder = lake.under;
+    if ((this._shoreT <= 0 || flip) && G.audio?.setWater) {
+      this._shoreT = .25;
+      const fx = G.focus?.x ?? P.x, fz = G.focus?.z ?? P.z, sh = this.nearestShore(fx, fz, this._shore);
+      G.audio.setWater({ d: sh.inWater ? 0 : sh.d, x: sh.x, z: sh.z, under: lake.under, swimming: this.swimming, winter: SZ.sno.value > .5 });
     }
 
-    if ((this.swimming || (pc && this.cars.has(pc) && this.breath < MAX_BREATH - 0.5)) && !G.dying) {
+    // the air that is left is only shown with the head under water
+    if (this.short && this.breath < MAX_BREATH - .5) {
       this.breathEl.style.display = 'block';
       const sec = Math.ceil(this.breath);
       this.breathEl.textContent = G.set?.lang === 'en' ? `Breath ${sec}s` : `શ્વાસ ${sec} સે`;
-    } else {
-      this.breathEl.style.display = 'none';
-    }
+    } else this.breathEl.style.display = 'none';
+  }
 
-    // 5. Animate pooled rings
-    let ringDirty = false;
-    for (let i = 0; i < RING_POOL; i++) {
-      const r = this._rings[i];
-      if (!r.active) continue;
-      ringDirty = true;
-      r.age += dt;
-      if (r.age >= r.life) {
-        r.active = false;
-        this._hideInstance(this.ringMesh, i);
-        continue;
-      }
-      const p = r.age / r.life;
-      const sc = r.s0 + (r.s1 - r.s0) * p;
-      this._dummy.position.set(r.x, 0.06, r.z);
-      this._dummy.rotation.set(0, 0, 0);
-      this._dummy.scale.set(sc, 1, sc);
-      this._dummy.updateMatrix();
-      this.ringMesh.setMatrixAt(i, this._dummy.matrix);
-    }
-    if (ringDirty) this.ringMesh.instanceMatrix.needsUpdate = true;
+  // the eye under the surface: the light goes green and dim the deeper it is, the air is full of specks
+  _below(dt) {
+    const G = this.G, lake = this.lake, under = this.under = lake.under, sky = G.sky;
+    this.el.style.opacity = under ? '1' : '0';
+    this.deep.visible = under;
+    // (Low draws straight to the page, where Safari shows a see-through pixel as black: there the water leaves none)
+    for (const m of [lake.near.material, lake.far[0]?.material]) if (m) m.blendAlpha = under || !G.comp ? 1 : .3;
+    if (!under) return;
+    const cam = G.cam.position, dep = Math.max(0, Math.min(6, this.surfaceY(cam.x, cam.z) - cam.y)), day = 1 - (G.U?.night.value || 0) * .88;
+    const f = G.scene.fog; f.color.setRGB(.016, .095, .092).multiplyScalar(day * Math.exp(-dep * .22)); f.density = .14 + dep * .012;
+    sky.sun.intensity *= Math.exp(-dep * .3); sky.hemi.intensity *= .95 * Math.exp(-dep * .14);
+    sky.hemi.color.lerp(this._c.setRGB(.12, .55, .55), .65); sky.hemi.groundColor.lerp(this._c.setRGB(.03, .16, .14), .7);
+    this.deep.userData.back.position.copy(cam);
+    const u = this.deep.userData.uni; u.uT.value = this.t; u.uCam.value.copy(cam); u.uSun.value.copy(sky.sunDir); u.uLit.value = day * Math.exp(-dep * .2) * (.35 + .65 * sat(sky.sunDir.y * 2) * (1 - (sky.w?.cloud ?? .3) * .7));
+    lake.U.uSkyC.value.multiplyScalar(day);
+  }
 
-    // 6. Animate pooled splash drops
-    let dropDirty = false;
-    for (let i = 0; i < DROP_POOL; i++) {
-      const d = this._drops[i];
-      if (!d.active) continue;
-      dropDirty = true;
-      d.age += dt;
-      if (d.age >= d.life || d.y < -0.2) {
-        d.active = false;
-        this._hideInstance(this.dropMesh, i);
-        continue;
-      }
-      d.vy -= 9.8 * dt;
-      d.x += d.vx * dt;
-      d.y += d.vy * dt;
-      d.z += d.vz * dt;
-      const sc = d.s * (1 - d.age / d.life * 0.5);
-      this._dummy.position.set(d.x, d.y, d.z);
-      this._dummy.scale.set(sc, sc, sc);
-      this._dummy.updateMatrix();
-      this.dropMesh.setMatrixAt(i, this._dummy.matrix);
+  _bubbleStep(dt) {
+    if (this._bubLive <= 0) { this.bubbles.visible = false; return; }
+    this._bubLive -= dt; this.bubbles.visible = true;
+    const P = this._bubPos;
+    for (let i = 0; i < BUBBLES; i++) {
+      const b = this._bub[i];
+      if (b.age >= b.life) continue;
+      b.age += dt; b.y += b.vy * dt; b.x += Math.sin(this.t * 4 + i) * dt * .2; b.z += Math.cos(this.t * 3.3 + i) * dt * .14;
+      // one that reaches the top pops
+      if (b.age >= b.life || b.y > LEVEL - .06) { b.age = b.life = 0; P[i * 3 + 1] = -999; continue; }
+      P[i * 3] = b.x; P[i * 3 + 1] = b.y; P[i * 3 + 2] = b.z;
     }
-    if (dropDirty) this.dropMesh.instanceMatrix.needsUpdate = true;
-
-    // 7. Animate pooled bubbles
-    let bubDirty = false;
-    for (let i = 0; i < BUBBLE_POOL; i++) {
-      const b = this._bubbles[i];
-      if (!b.active) continue;
-      bubDirty = true;
-      b.age += dt;
-      if (b.age >= b.life || b.y > 0.05) {
-        b.active = false;
-        this._bubPos[i * 3 + 1] = -999;
-        continue;
-      }
-      b.y += b.vy * dt;
-      b.x += Math.sin(this.t * 4 + i) * dt * 0.18;
-      this._bubPos[i * 3] = b.x;
-      this._bubPos[i * 3 + 1] = b.y;
-      this._bubPos[i * 3 + 2] = b.z;
-    }
-    if (bubDirty) this.bubblePts.geometry.attributes.position.needsUpdate = true;
+    this.bubbles.geometry.attributes.position.needsUpdate = true;
   }
 }
