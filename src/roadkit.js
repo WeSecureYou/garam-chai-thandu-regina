@@ -45,7 +45,7 @@ function atlas() {
   cell('deer', (w, h) => { fill('#f5c518', 0, 0, w, h); g.strokeStyle = '#111'; g.lineWidth = 7; g.strokeRect(9, 9, w - 18, h - 18); g.fillStyle = '#111'; g.fillRect(36, 58, 52, 22); for (const x of [38, 48, 74, 84]) g.fillRect(x, 76, 6, 34); g.beginPath(); g.moveTo(80, 62); g.lineTo(96, 34); g.lineTo(108, 40); g.lineTo(92, 74); g.fill(); g.lineWidth = 4; g.beginPath(); g.moveTo(96, 34); g.lineTo(84, 18); g.moveTo(92, 28); g.lineTo(100, 16); g.moveTo(102, 36); g.lineTo(112, 20); g.stroke(); });
   cell('stickers', (w, h) => { fill('#8a9095', 0, 0, w, h); const c = ['#e63946', '#ffd166', '#06d6a0', '#f4f1de', '#118ab2', '#111']; for (let k = 0; k < 14; k++) { g.save(); g.translate(hash(k, 1) * 108 + 10, hash(k, 2) * 108 + 10); g.rotate((hash(k, 3) - .5) * 1.1); fill(c[k % 6], -16, -9, 26 + hash(k, 4) * 14, 14 + hash(k, 5) * 8); lines(-12, -4, 22, 2, c[(k + 3) % 6], 6); g.restore(); } });
   cell('welcome', (w, h) => { fill('#0f4c3a', 0, 0, w, h); g.strokeStyle = '#e9dcc0'; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20); text('WELCOME TO', 128, 56, 24, '#e9dcc0'); text('REGINA', 128, 108, 60, '#fff', 800); text('રેજાઈના', 128, 162, 40, '#ffd166', 800); text('THE QUEEN CITY', 128, 210, 21, '#e9dcc0'); });
-  cell('link', (w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = '#c4c9cd'; g.lineWidth = 7; for (let k = -256; k <= 512; k += 32) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 256, 256); g.moveTo(k, 0); g.lineTo(k - 256, 256); g.stroke(); } });
+  cell('link', (w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = '#787f85'; g.lineWidth = 5.5; for (let k = -256; k <= 512; k += 32) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 256, 256); g.moveTo(k, 0); g.lineTo(k - 256, 256); g.stroke(); } });
   cell('closed', (w, h) => { fill('#f07f1e', 0, 0, w, h); g.strokeStyle = '#111'; g.lineWidth = 5; g.strokeRect(6, 6, w - 12, h - 12); text('SIDEWALK CLOSED', 128, 48, 29, '#111', 800, 232); text('USE OTHER SIDE  ➜', 128, 90, 21, '#111'); });
   cell('work', (w, h) => { fill('#f07f1e', 0, 0, w, h); for (let k = -2; k < 9; k++) { g.fillStyle = '#111'; g.beginPath(); g.moveTo(k * 40, 30); g.lineTo(k * 40 + 20, 30); g.lineTo(k * 40 + 40, 0); g.lineTo(k * 40 + 20, 0); g.fill(); } text('ROAD WORK', 128, 66, 38, '#111', 800); text('CITY OF REGINA', 128, 106, 18, '#111'); });
   cell('wood', (w, h) => { fill('#d9d4cc', 0, 0, w, h); for (let k = 0; k < 70; k++) { g.strokeStyle = `rgba(${60 + hash(k) * 70},${50 + hash(k, 2) * 55},${40 + hash(k, 3) * 40},${.18 + hash(k, 4) * .35})`; g.lineWidth = 1 + hash(k, 5) * 4; const y = hash(k, 6) * 256; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(80, y + (hash(k, 7) - .5) * 14, 170, y + (hash(k, 8) - .5) * 14, 256, y); g.stroke(); } for (let k = 0; k < 7; k++) { g.fillStyle = 'rgba(70,50,35,.45)'; g.beginPath(); g.ellipse(hash(k, 9) * 256, hash(k, 10) * 256, 7, 3.5, 0, 0, 7); g.fill(); } });
@@ -89,14 +89,14 @@ function chamfer(w, h, d, r) {
 const tiny = (...d) => LO && Math.max(...d) < .13;
 export const bx = (w, h, d, x, y, z, col, surf = PAINT, rx, ry, rz) => {
   if (tiny(w, h, d)) return null;
-  const small = Math.max(w, h, d) < .09 || Math.min(w, h, d) < .012;
+  const small = Math.max(w, h, d) < .12 || Math.min(w, h, d) < .034;
   const g = LO || small ? new THREE.BoxGeometry(w, h, d) : chamfer(w, h, d, Math.min(.02, Math.min(w, h, d) * .3));
   return paint(place(g, x, y, z, rx, ry, rz), col, surf);
 };
 // a plank: the same, with wood grain along its longest side
 export const plank = (w, h, d, x, y, z, col, rx, ry, rz, seed = 0) => {
   if (tiny(w, h, d)) return null;
-  const g = LO ? new THREE.BoxGeometry(w, h, d) : chamfer(w, h, d, Math.min(.01, Math.min(w, h, d) * .3));
+  const g = LO || Math.min(w, h, d) < .034 ? new THREE.BoxGeometry(w, h, d) : chamfer(w, h, d, Math.min(.01, Math.min(w, h, d) * .3));
   const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2), [u0, v0, us, vs] = uvBox('wood'), size = [w, h, d], long = size.indexOf(Math.max(...size)), off = hash(seed, x * 7 + y * 13 + z * 5);
   for (let i = 0; i < p.count; i++) {
     const at = [p.getX(i), p.getY(i), p.getZ(i)], nn = [Math.abs(n.getX(i)), Math.abs(n.getY(i)), Math.abs(n.getZ(i))], face = nn.indexOf(Math.max(...nn));
@@ -107,13 +107,13 @@ export const plank = (w, h, d, x, y, z, col, rx, ry, rz, seed = 0) => {
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return paint(place(g, x, y, z, rx, ry, rz), col, WOOD, 'own');
 };
-export const cy = (rt, rb, h, x, y, z, col, surf = PAINT, seg = 12, rx, ry, rz) => tiny(rt * 2, rb * 2, h) ? null : paint(place(new THREE.CylinderGeometry(rt, rb, h, LO ? Math.min(seg, Math.max(rt, rb) < .08 ? 4 : 7) : seg), x, y, z, rx, ry, rz), col, surf);
+export const cy = (rt, rb, h, x, y, z, col, surf = PAINT, seg = 12, rx, ry, rz) => tiny(rt * 2, rb * 2, h) ? null : paint(place(new THREE.CylinderGeometry(rt, rb, h, LO ? Math.min(seg, Math.max(rt, rb) < .08 ? 4 : 7) : Math.min(seg, Math.max(rt, rb) < .02 ? 4 : Math.max(rt, rb) < .05 ? 6 : seg)), x, y, z, rx, ry, rz), col, surf);
 // a turned shape from [radius, height] pairs
 export const lathe = (pts, x, z, col, surf = PAINT, seg = 14) => paint(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), LO ? 7 : seg).translate(x, 0, z), col, surf);
-export const tube = (pts, r, col, surf = STEEL, seg = 16, sides = 6) => paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'catmullrom', .2), LO ? Math.max(1, Math.ceil(seg / 3)) : seg, r, LO ? 3 : sides), col, surf);
-export const ring = (R, r, x, y, z, col, surf, ry = 0, rx = 0) => tiny(R * 2) ? null : paint(place(new THREE.TorusGeometry(R, r, LO ? 3 : 6, LO ? 8 : 20), x, y, z, rx, ry), col, surf);
-export const ball = (r, x, y, z, col, surf = PAINT, sx = 1, sy = 1, sz = 1) => tiny(r * 2) ? null : paint(new THREE.SphereGeometry(r, LO ? 6 : 14, LO ? 4 : 9).scale(sx, sy, sz).translate(x, y, z), col, surf);
-export const rock = (r, x, y, z, col, surf = STONE, sy = 1) => tiny(r * 2) ? null : paint(new THREE.DodecahedronGeometry(r, 0).scale(1, sy, 1).rotateY(x * 9 + z * 7).translate(x, y, z), col, surf);
+export const tube = (pts, r, col, surf = STEEL, seg = 16, sides = 6) => paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'catmullrom', .2), LO ? Math.max(1, Math.ceil(seg / 3)) : seg, r, LO || r < .012 ? 3 : r < .03 ? Math.min(sides, 5) : sides), col, surf);
+export const ring = (R, r, x, y, z, col, surf, ry = 0, rx = 0) => tiny(R * 2) ? null : paint(place(new THREE.TorusGeometry(R, r, LO || r < .012 ? 3 : 5, LO ? 8 : 16), x, y, z, rx, ry), col, surf);
+export const ball = (r, x, y, z, col, surf = PAINT, sx = 1, sy = 1, sz = 1) => tiny(r * 2) ? null : paint((r < .06 ? new THREE.IcosahedronGeometry(r, 0) : new THREE.SphereGeometry(r, LO ? 6 : r < .12 ? 7 : 12, LO ? 4 : r < .12 ? 5 : 8)).scale(sx, sy, sz).translate(x, y, z), col, surf);
+export const rock = (r, x, y, z, col, surf = STONE, sy = 1) => tiny(r * 2) ? null : paint((r < .045 ? new THREE.OctahedronGeometry(r, 0) : new THREE.DodecahedronGeometry(r, 0)).scale(1, sy, 1).rotateY(x * 9 + z * 7).translate(x, y, z), col, surf);
 // a picture on a flat face, front at +z. both: seen from behind too
 export function decal(w, h, name, x, y, z, ry = 0, surf = PRINT, rx = 0, rz = 0, both = false) {
   const [u0, v0, us, vs] = uvBox(name);

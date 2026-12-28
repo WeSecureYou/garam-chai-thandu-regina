@@ -1,5 +1,6 @@
 // First-person view: on foot at head height, and a real built cabin in every driven vehicle.
 // Exported maths (needle/wheel) stay pure so they can be unit-tested in Node without a DOM.
+import { FootCam } from './footcam.js';
 import * as THREE from 'three';
 import { carView } from './carreflection.js';
 import { GLASS } from './lights.js';
@@ -335,7 +336,7 @@ export class Cockpit {
   // Restore every borrowed thing: head bones, shell visibility, camera near plane, cabin geometry.
   leave() {
     const P = this.G?.player, car = P && (P.car || (P.ride?.v ? P.ride : null));
-    if (car && car === this._car && this._int && !this._int.f1) this._park(); else this._clearCar(); this._setHead(false); this._restoreCam(); this._on = false;
+    if (car && car === this._car && this._int && !this._int.f1) this._park(); else this._clearCar(); this._setHead(false); this._restoreCam(); if (this.foot) this.foot.fresh = true; this._on = false;
     if (this.G?.me?.group) this.G.me.group.visible = true;
   }
   // Back to the outside view: the finished cabin stays with the car, out of sight, so looking inside again costs nothing.
@@ -395,7 +396,9 @@ export class Cockpit {
   ready(dt) { const G = this.G, P = G.player; if (!P.car && !P.ride?.v) this.fx.reset(); else { this.fx.hud.hide(); if (P.car && P.car.dm === undefined) P.car.dm = carCfg(G, P.car).dm; } if (!G.demo && !G.talk) this._warm(this._next(dt), dt); }
   _shut(q) { q[0].layers.mask = 0; q[0].frustumCulled = q[2]; q[0].geometry.setDrawRange(0, Infinity); }
   _endWarm() { const w = this._w; if (!w || w.n > 5) return; if (w.cur) this._shut(w.cur); if (w.list) { for (const [o, m] of w.list) o.layers.mask = m; if (this._int && this._parked) this._int.group.visible = false; } w.list = w.cur = null; w.n = 9; }
-  _restoreCam() { const C = this.G?.cam; if (C && Math.abs(C.near - .12) > 1e-4) { C.near = .12; C.updateProjectionMatrix(); } }
+  // a round meter low in the middle of the view: the key hint moves up, clear of it
+  _low(on) { if (this._lowOn !== on) document.body.classList.toggle('bars', this._lowOn = on); }
+  _restoreCam() { this._low(false); const C = this.G?.cam; if (C && Math.abs(C.near - .12) > 1e-4) { C.near = .12; C.updateProjectionMatrix(); } }
   _headBones() {
     const me = this.G?.me, out = [];
     const b = me?.rig?.bones?.find(x => x.name === 'head'); if (b) out.push(b);
@@ -1307,7 +1310,7 @@ export class Cockpit {
     }
     if (car && this._wait(car, dt)) { if (this._on) { this._setHead(false); this._restoreCam(); this._on = false; } return false; }
     if (!car) { this.fx.reset(); this._warm(this._next(dt), dt); }
-    this._on = true;
+    this._on = true; this._low(!!(car && SIT[car.id]));
     const wantFov = C.aspect < .8 ? 68 : 72;
     G.cp = clamp(G.cp || 0, -1.3, 1.3);
     let handled = false;
@@ -1331,8 +1334,9 @@ export class Cockpit {
   _footCam(dt, P, C) {
     const G = this.G;
     if (this._car && !this._parked && this._car !== this._soon) this._clearCar(); else if (this._car && !this._parked && this._int) this._park();
-    this._setHead(true);
     if (G.me?.group) G.me.group.visible = true;
+    this._setHead(false); if ((this.foot ||= new FootCam(this)).update(dt, P, C)) return true; // the plain view below is for a body that has not loaded
+    this._setHead(true);
     const speed = Math.hypot(P.vx || 0, P.vz || 0);
     // turn the body to face the look once the neck would have to twist past sixty degrees
     if (speed < .4 && !P.rag && !G.dial?.fly && !G.talk) {

@@ -165,6 +165,8 @@ function* clip(geo, kind, matrix, box, two, surf) {
     if (i % 30000 === 29999) yield;
   }
   const at = (v, k) => { if (v < N) return P[v * 3 + k]; const [i, j, t] = extra[v - N]; return lerp(at(i, k), at(j, k), t); };
+  // well inside the opening, clear of the seat, everything belongs to the door: its inner skin, armrest and window channel
+  const inside = (x, y, z) => x > box.seat && z > box.z0 + .05 && z < box.z1 - .16 && y > box.y0 + .035 && y < box.y1 - .1;
   const planes = [[0, box.x, 1], [1, box.y0, 1], [1, box.y1, -1], [2, box.z0, 1], [2, box.z1, -1]];
   const fan = (to, poly) => { for (let i = 1; i < poly.length - 1; i++) to.push(poly[0], poly[i], poly[i + 1]); };
 
@@ -174,7 +176,7 @@ function* clip(geo, kind, matrix, box, two, surf) {
     const ax = at(a, 0), ay = at(a, 1), az = at(a, 2);
     const bx = at(b, 0), by = at(b, 1), bz = at(b, 2);
     const cx = at(c, 0), cy = at(c, 1), cz = at(c, 2);
-    const mx = (ax + bx + cx) / 3, my = (ay + by + cy) / 3, mz = (az + bz + cz) / 3;
+    const mx = (ax + bx + cx) / 3, my = (ay + by + cy) / 3, mz = (az + bz + cz) / 3; if (inside(mx, my, mz)) return true;
     const sx = surf.surfAt(my, mz);
     if (sx === null) return false;
     const depth = sx - mx;
@@ -219,7 +221,7 @@ function* clip(geo, kind, matrix, box, two, surf) {
     for (let i = 0; i < poly.length; i++) { px += at(poly[i], 0); py += at(poly[i], 1); pz += at(poly[i], 2); }
     const m = poly.length;
     const sx = surf.surfAt(py / m, pz / m);
-    if (sx === null || sx - px / m > maxDepth) { out.push(t[0], t[1], t[2]); continue; }
+    if ((sx === null || sx - px / m > maxDepth) && !inside(px / m, py / m, pz / m)) { out.push(t[0], t[1], t[2]); continue; }
 
     const cand = [];
     fan(cand, poly);
@@ -752,7 +754,7 @@ function shape(spec, id, model) {
   const y0 = tall ? max(.55, d.y - .55) : truck ? max(.46, d.y - .18) : max(.34, d.y - .13);
   return {
     side, hw,
-    x: hw * .62,
+    x: hw * .62, seat: max(abs(d.x) + .26, hw * .68),
     y0,
     y1: tall ? d.y + 1.2 : min(spec.height - .08, d.y + .93),
     z0: d.z + (DOORS[model]?.[0] ?? -.14),
@@ -806,7 +808,7 @@ function* cutAll(group, skip, S) {
   for (const [m, mx, kind] of candidates) {
     const g = m.geometry;
     // one shape can be used twice in a car (left and right), so its place is part of the key
-    const key = `v3 ${S.side} ${S.y0.toFixed(3)} ${S.z0.toFixed(3)} ${kind} ${mx.elements.map(v => v.toFixed(3))}`;
+    const key = `v4 ${S.side} ${S.y0.toFixed(3)} ${S.z0.toFixed(3)} ${kind} ${mx.elements.map(v => v.toFixed(3))}`;
     let M = cuts.get(g); if (!M) cuts.set(g, M = new Map());
     let c = M.get(key);
     if (!c) M.set(key, c = (yield* clip(g, kind, mx, S, m.material.side === THREE.FrontSide, surf)) || {});
@@ -827,28 +829,17 @@ function* cutAll(group, skip, S) {
   return { cut: found, mats, extras };
 }
 
-// ---- door swing angle (radians): quick start, soft stop with ~2.5 deg rebound, fast snap shut at the end
+// ---- door swing angle (radians). Getting in: a slow start (it weighs something), a soft stop with a small rebound, drawn
+// half shut by the hand while its owner sits down, then pulled to with a quick last part. Getting out is the same turned round.
+const HALF = 40 * PI / 180;
 function doorSwingAngle(a, p) {
   if (!a.S.door) return 0;
-  if (a.keep) {
-    const open = sm(0, .1, p);
-    const closeV = clamp((p - .80) / .18, 0, 1);
-    const shut = 1 - pow(closeV, 2.2);
-    return (p < .5 ? open : 1) * shut * MAX_OPEN;
-  }
-  if (p < .12) return 0;
-  if (p <= .38) {
-    const u = clamp((p - .12) / .26, 0, 1);
-    const ease = 1 - pow(1 - u, 3); // quick start, soft stop
-    const bounce = u > .52 ? sin((u - .52) / .48 * PI) * REBOUND : 0;
-    return ease * MAX_OPEN + bounce;
-  }
-  if (p < .80) return MAX_OPEN;
-  if (p <= .98) {
-    const v = clamp((p - .80) / .18, 0, 1);
-    return (1 - pow(v, 2.3)) * MAX_OPEN; // short fast last part into the latch
-  }
-  return 0;
+  const half = MAX_OPEN - (MAX_OPEN - HALF) * sm(.68, .8, p);
+  if (p > .8) { const v = clamp((p - .8) / .155, 0, 1); return HALF * (a.out ? 1 - sm(0, 1, v) : 1 - pow(v, 2.2)); }
+  if (p >= .36 || a.keep || a.held) return half;
+  const u = clamp((p - .1) / .26, 0, 1);
+  if (a.out) return MAX_OPEN * (1 - pow(1 - u, 2.2)); // pushed shut from outside
+  return MAX_OPEN * sm(0, 1, pow(u, 1.15)) + (u > .8 ? sin((u - .8) / .2 * PI) * REBOUND : 0);
 }
 
 // ---- the person
@@ -859,12 +850,14 @@ export function carPose(av, c) {
   const B = av.bones, R = av.root;
   if (c.duck > .01) { applyCharEuler(B.get('Bip01_Spine1'), R, .42 * c.duck, 0, 0); applyCharEuler(B.get('Bip01_Spine2'), R, .25 * c.duck, 0, 0); applyCharEuler(B.get('Bip01_Head'), R, .1 * c.duck, 0, 0); }
   if (c.wheel > .01) { const w = c.wheel; for (const [s, k] of [['L', 1], ['R', -1]]) { applyCharEuler(B.get(`Bip01_${s}_UpperArm`), R, -.52 * w, .14 * k * w, .12 * k * w); applyCharEuler(B.get(`Bip01_${s}_Forearm`), R, -.45 * w, -.25 * k * w, 0); } }
+  if (c.roll) { applyCharEuler(B.get('Bip01_Spine'), R, 0, 0, c.roll * .5); applyCharEuler(B.get('Bip01_Spine1'), R, 0, 0, c.roll * .5); applyCharEuler(B.get('Bip01_Head'), R, 0, 0, -c.roll * .4); }
+  if (c.back) { applyCharEuler(B.get('Bip01_Spine1'), R, -c.back, 0, 0); }
   if (c.look) { applyCharEuler(B.get('Bip01_Neck'), R, 0, c.look * .4, 0); applyCharEuler(B.get('Bip01_Head'), R, 0, c.look * .5, 0); }
   R.updateWorldMatrix(true, true); R.getWorldQuaternion(Q[0]);
   for (const [s, i, k] of [['L', 0, 1], ['R', 1, -1]]) {
     const h = B.get(`Bip01_${s}_Hand`), f = B.get(`Bip01_${s}_Foot`);
     if (h && c.hw[i] > .01) { h.getWorldPosition(W[0]).lerp(c.hand[i], c.hw[i]); av.ik(s, W[0], W[1].set(k * .7, -1, -.4).applyQuaternion(Q[0])); }
-    if (f && c.fw[i] > .01) { f.getWorldQuaternion(Q[1]); f.getWorldPosition(W[2]).lerp(c.foot[i], c.fw[i]); av.ik(s, W[2], W[3].set(k * .15, .2, 1).applyQuaternion(Q[0]), 1); const inv = f.parent.getWorldQuaternion(new THREE.Quaternion()).invert(); f.quaternion.copy(inv.multiply(Q[1])); }
+    if (f && c.fw[i] > .01) { f.getWorldQuaternion(Q[1]); f.getWorldPosition(W[2]).lerp(c.foot[i], c.fw[i]); av.ik(s, W[2], W[3].set(k * .15, c.knee || .2, 1).applyQuaternion(Q[0]), 1); const inv = f.parent.getWorldQuaternion(new THREE.Quaternion()).invert(); f.quaternion.copy(inv.multiply(Q[1])); }
   }
 }
 
@@ -878,11 +871,13 @@ export class CarEntry {
     const old = this.list.find(a => a.person === person), was = { x: person.group.position.x, z: person.group.position.z, yaw: person.group.rotation.y }; this.stop(person);
     const spec = car.spec || car.v.spec, S = shape(spec, car.id || car.v.spec.id, car.v.real?.name || car.id || car.v.spec.id), g = person.group, d = spec.driver, group = car.v.group;
     const a = { car, person, group, g, S, d, out, p: out ? 1 : 0, walk: 0, walkT: 0, t: 0, age: 0, hold: 0, quick: false, cut: null, mats: null, extras: null, gen: null, pivot: null, jamb: null, need: 0, tries: 0, pose: { sit: 0, duck: 0, wheel: 0, look: 0, speed: 0, hw: [0, 0], fw: [0, 0], hand: [new THREE.Vector3(), new THREE.Vector3()], foot: [new THREE.Vector3(), new THREE.Vector3()] } };
-    a.stand = { x: S.side * (S.hw + (S.door ? .46 : .36)), z: S.two ? d.z : S.z0 - .02, yaw: S.two ? 0 : -S.side * .75 };
+    a.stand = { x: S.side * (S.hw + (S.door ? .46 : .36)), z: S.two ? d.z : S.z0 - .05, yaw: S.two ? 0 : -S.side * (S.door ? 1.1 : .75) };
+    const G = this.G, me = person === G.me, P = G.player; a.time = S.door ? 2.4 : 1.7; a.rush = me ? !!(G.keys.ShiftLeft || G.keys.ShiftRight || G.pad?.dash || hypot(P.vx, P.vz) > 4.2 || G.police?.stars > 0) : false;
     if (!out) {
       group.updateWorldMatrix(true, false); const l = group.worldToLocal(new THREE.Vector3(from.x, group.position.y, from.z));
-      if (l.x * S.side < 0 && abs(l.z) < spec.length / 2) l.z = l.z > 0 ? spec.length / 2 + .4 : -spec.length / 2 - .4; // round the end, not through the car
-      a.from = { x: l.x, z: l.z, yaw: fromYaw - group.rotation.y }; a.walkT = clamp(hypot(l.x - a.stand.x, l.z - a.stand.z) / 3, .12, .65);
+      a.from = { x: l.x, z: l.z, yaw: fromYaw - group.rotation.y }; a.way = [[l.x, l.z]];
+      if (l.x * S.side < S.hw * .5) { const e = spec.length / 2 + .4, w = S.side * (S.hw + .45), len = k => abs(l.z - k * e) + abs(a.stand.z - k * e), k = len(1) < len(-1) ? 1 : -1; if (abs(l.z) < e) a.way.push([min(-S.hw - .4, l.x * S.side) * S.side, k * e]); a.way.push([w, k * e]); } // round the end, not through the car
+      a.way.push([a.stand.x, a.stand.z]); a.len = 0; for (let i = 1; i < a.way.length; i++) a.len += hypot(a.way[i][0] - a.way[i - 1][0], a.way[i][1] - a.way[i - 1][1]); a.walkT = clamp(a.len / clamp(a.len / 1.3, a.rush ? 4 : 1.9, 4.6), .15, 2.4);
     } else {
       a.walkT = .45;
       if (old && !old.out) { // changed their mind half way: back out from where they are
@@ -931,7 +926,8 @@ export class CarEntry {
   // somebody is pulled out: they climb out first and leave the door open, then the player gets in
   pull(car, ped, mine) {
     const a = this.start(car, ped.c, true); a.to = ped; a.keep = true; mine.after = a;
-    mine.stand.x = mine.S.side * (mine.S.hw + .8); mine.stand.z = mine.S.z0 - .45;
+    mine.stand.x = mine.S.side * (mine.S.hw + .5); mine.stand.z = mine.S.z0 - .5; a.stand.x = a.S.side * (a.S.hw + 1.3); a.stand.z = a.d.z - .02; a.stand.yaw = a.S.side * 1.3;
+    mine.way[mine.way.length - 1] = [mine.stand.x, mine.stand.z];
   }
 
   swing(a) {
@@ -984,16 +980,16 @@ export class CarEntry {
       // anything that takes the player elsewhere ends it at once
       if (a.g.parent !== a.group) { this.restore(a); this.list.splice(i, 1); continue; }
       if (me && (G.inside || P.rag || G.dying || (a.out ? P.car || hypot(P.x - a.px, P.z - a.pz) > .6 : P.car !== a.car))) { this.end(a); this.list.splice(i, 1); continue; }
-      if (me && !a.quick) { const k = G.keys, [x, y] = G.axes(0); if (k.ShiftLeft || k.ShiftRight || G.pad?.dash || (a.t > .25 && (abs(x) > .3 || abs(y) > .3))) a.quick = true; }
-      this.cutting(a); if ((a.age += dt) > 8) a.done = true; // whatever happens, nobody is stuck in a doorway
-      this.advance(a, dt * (a.quick || a.after?.quick || (me && a.car.speed > 3) ? 3 : 1));
+      if (me && !a.quick) { const k = G.keys, [x, y] = G.axes(0); if (k.ShiftLeft || k.ShiftRight || G.pad?.dash || 0) a.rush = true; a.push = abs(x) > .3 || abs(y) > .3 ? (a.push || 0) + dt : 0; if (a.push > .5) a.quick = true; }
+      this.cutting(a); if ((a.age += dt) > 12) a.done = true; // whatever happens, nobody is stuck in a doorway
+      this.advance(a, dt * (me && a.car.speed > 3 ? 2.4 : a.rush || a.keep || a.after ? 1.7 : a.quick ? 1.3 : 1));
       if (a.done) {
         const next = this.list.find(b => b.after === a);
         if (next) {
           next.after = null;
           if (a.pivot) {
             next.pivot = a.pivot; next.jamb = a.jamb; next.cut = a.cut; next.mats = a.mats; next.extras = a.extras;
-            next.gen = null; next.need = 0; next.p = .38; next.walk = 1;
+            next.gen = null; next.need = 0; next.p = .12; next.held = true; next.walk = 1;
             a.pivot = null; a.jamb = null; a.cut = null; a.mats = null; a.extras = null;
           }
         }
@@ -1009,28 +1005,72 @@ export class CarEntry {
     if (a.S.door && !a.cut && (a.need || a.gen) && a.hold < .5 && (a.out ? a.p > .97 : a.p >= .1 && !a.after)) { a.hold += dt; return; }
     // a driver who is thrown out is on their own feet at once, where the car is now: it may still be rolling
     if (a.to && a.p <= 0) { const w = a.group.localToWorld(W[4].set(a.stand.x, 0, a.stand.z)); a.to.x = w.x; a.to.z = w.z; a.to.yaw = a.group.rotation.y + a.stand.yaw; a.done = true; return; }
-    if (!a.out) { if (a.walk < 1) a.walk = min(1, a.walk + dt / a.walkT); else if (!(a.after && this.list.includes(a.after))) a.p = min(1, a.p + dt / 1.12); a.done = a.p >= 1; }
-    else { if (a.p > 0) a.p = max(0, a.p - dt / .98); else a.walk = min(1, a.walk + dt / a.walkT); a.done = a.walk >= 1; }
+    if (!a.out) { if (a.walk < 1) a.walk = min(1, a.walk + dt / a.walkT); else if (!(a.after && this.list.includes(a.after))) a.p = min(1, a.p + dt / a.time); a.done = a.p >= 1; }
+    else { if (a.p > 0) a.p = max(0, a.p - dt / (a.time * .94)); else a.walk = min(1, a.walk + dt / a.walkT); a.done = a.walk >= 1; }
+  }
+
+  // the walk up to the door, round the end of the car if need be: where, facing which way, how fast
+  stroll(a) {
+    const f = a.from, s0 = a.stand, w = a.way, u = lerp(a.walk, sm(0, 1, a.walk), .7) * a.len; let l = 0, i = 1; while (i < w.length - 1 && l + hypot(w[i][0] - w[i - 1][0], w[i][1] - w[i - 1][1]) < u) { l += hypot(w[i][0] - w[i - 1][0], w[i][1] - w[i - 1][1]); i++; }
+    const dx = w[i][0] - w[i - 1][0], dz = w[i][1] - w[i - 1][1], L = hypot(dx, dz) || 1, k = clamp((u - l) / L, 0, 1), head = a.len > .3 ? atan2(dx, dz) : s0.yaw; a.head = a.head === undefined ? f.yaw : turn(a.head, head, .16);
+    return [w[i - 1][0] + dx * k, w[i - 1][1] + dz * k, turn(a.head, s0.yaw, sm(.7, 1, a.walk)), a.len / a.walkT * (.3 + .7 * min(1.5, 6 * a.walk * (1 - a.walk)))];
+  }
+
+  // A car with a door, step by step: hand to the handle, a step back as the door comes, round its edge, the inner leg over
+  // the sill, hips in and down under the roof, the outer leg after them, and the hand on the door brings it shut.
+  // While they stand and step, the feet are held to the ground as in any walk; from the sill on, each foot has its own path.
+  steps(a, dt, ang) {
+    const { S, d, g, pose: c, stand: s0 } = a, p = a.p, sd = S.side, dx = abs(d.x), I = sd > 0 ? 1 : 0, O = 1 - I, G = this.G;
+    const back = { x: s0.x + sd * .06, z: s0.z - .12, yaw: -sd * .75 }, gap = { x: sd * (S.hw + .22), z: min(d.z + .1, S.z1 - (S.z1 - S.z0) * cos(MAX_OPEN) - .24), yaw: sd * .1 }, b = sm(.12, .3, p), r = sm(.3, .47, p), h = sm(.5, .76, p), sit = sm(.52, .78, p);
+    let x = lerp(lerp(s0.x, back.x, b), gap.x, r), z = lerp(lerp(s0.z, back.z, b), gap.z, r), yaw = turn(turn(s0.yaw, back.yaw, b), gap.yaw, r), walk = false;
+    if (a.walk < 1 && !a.out) { [x, z, yaw] = this.stroll(a); walk = true; }
+    else if (a.out && p <= 0) { // the step away, to where the game has put the player
+      const P = a.person === G.me ? G.player : a.to;
+      if (P) { const w = a.group.worldToLocal(W[4].set(P.x, a.group.position.y, P.z)), u = sm(0, 1, a.walk); if (!a.timed) { a.timed = 1; a.walkT = clamp(hypot(w.x - s0.x, w.z - s0.z) / 1.4, a.walkT, 1.4); } x = lerp(s0.x, w.x, u); z = lerp(s0.z, w.z, u); yaw = turn(s0.yaw, P.yaw - a.group.rotation.y, u); }
+    }
+    x = lerp(x, d.x, h); z = lerp(z, d.z, h); yaw = turn(yaw, 0, h); const lift = sin(PI * sm(.5, .8, p)), y = d.y * sit; z += .05 * lift; // the hips clear the sill and the pillar behind the door
+    if (dt > 0 && a.lx !== undefined) { const v = hypot(x - a.lx, z - a.lz) / dt; a.v = lerp(a.v || 0, v, min(1, dt * 14)); } a.lx = x; a.lz = z;
+    const feet = p < .45; c.plant = feet; c.sit = sit; c.two = false; c.speed = feet ? a.v || 0 : 0;
+    g.position.set(x, y, z); g.rotation.set(0, yaw, 0); g.updateWorldMatrix(true, false);
+    const under = sm(.5, .64, p) * (1 - sm(.74, .88, p)); c.duck = under * (S.y1 - d.y < 1.05 ? 1 : .6); c.roll = -sd * .42 * under; c.back = .14 * sm(.1, .2, p) * (1 - sm(.24, .34, p)) - .1 * sm(0, .08, p) * (1 - sm(.1, .16, p));
+    c.wheel = sm(.92, 1, p); c.look = a.out ? sin(PI * 2 * sm(0, .5, 1 - p)) * (p > .5 ? .9 : 0) : 0; c.knee = lerp(.2, 1.1, sm(.45, .6, p));
+
+    // hands: the near one on the outer handle, the far one on the door's edge and then its pull, both moving with the door
+    const px = sd * (a.extras?.hingeX ?? (S.hw * .93)), th = -sd * ang, on = (q, X, Y, Z) => { const rx = X - px, rz = Z - S.z1; a.group.localToWorld(q.set(px + rx * cos(th) + rz * sin(th), Y, S.z1 - rx * sin(th) + rz * cos(th))); };
+    c.hw[0] = c.hw[1] = 0; if (!walk && !(a.out && p <= 0)) {
+      on(c.hand[I], sd * (S.hw + .05), min(d.y + .42, 1.5), S.z0 + .14); c.hw[I] = a.held || a.keep ? 0 : sm(0, .09, p) * (1 - sm(.27, .36, p));
+      const pull = sm(.6, .78, p); on(c.hand[O], sd * (S.hw - lerp(.02, .13, pull)), lerp(min(d.y + .56, 1.3), d.y + .3, pull), lerp(S.z0 + .16, S.z0 + .36, pull)); c.hw[O] = sm(.36, .46, p) * (1 - sm(.94, .99, p));
+    }
+    // feet: from where they stood, up and over the sill, down to the floor in front of the seat
+    c.fw[0] = c.fw[1] = 0; if (feet) { if (a.out && a.stood) for (const i of [0, 1]) { c.foot[i].set(...a.stood[i]); a.group.localToWorld(c.foot[i]); c.fw[i] = 1; } a.stood = null; } // one frame more: the walk takes the feet over where they stand
+    else {
+      const sole = max(.27, d.y - .04) + .125, top = max(S.y0 + .26, sole + .03);
+      if (!a.stood) { a.stood = [0, 1].map(i => [gap.x + (i ? -.1 : .1), .09, gap.z]); if (!a.out && a.person._avatar) for (const [i, s] of [[0, 'L'], [1, 'R']]) { const f = a.person._avatar.bones.get(`Bip01_${s}_Foot`); if (f) { a.group.worldToLocal(f.getWorldPosition(W[5])); a.stood[i] = [W[5].x, W[5].y, W[5].z]; } } }
+      for (const [i, t0, t1] of [[I, .45, .61], [O, .61, .77]]) {
+        const u = clamp((p - t0) / (t1 - t0), 0, 1), q = a.stood[i], deep = sm(.62, .9, p), fx = sd * (i === I ? lerp(dx + .1, dx - .12, deep) : dx + .12), fz = d.z + (i === I ? lerp(.4, .7, deep) : lerp(.45, .7, deep)), over = sm(.2, .85, u);
+        c.foot[i].set(lerp(q[0], fx, over), u < .45 ? lerp(q[1], top, sm(0, .45, u)) : lerp(top, sole, sm(.6, 1, u)), lerp(q[2], fz, sm(.1, .95, u))); a.group.localToWorld(c.foot[i]); c.fw[i] = 1;
+      }
+    }
+    a.person.update(dt || .016, { speed: c.speed, state: 'car', car: c }, a.g);
   }
 
   place(a, dt) {
     const { S, d, g, pose: c, stand: s0 } = a, p = a.p, sd = S.side;
-    if (a.cut && !a.pivot && p > (a.keep ? 0 : .1) && p < .95) this.swing(a);
+    if (a.cut && !a.pivot && p > (a.keep ? 0 : .1) && p < .955) this.swing(a);
     const doorAng = doorSwingAngle(a, p);
     const doorNorm = doorAng / MAX_OPEN;
     if (a.pivot) a.pivot.rotation.y = -sd * doorAng;
     if (doorNorm > .05 && !a.opened) { a.opened = 1; this.G.sfx('door', a.car); }
-    if (!a.keep && doorNorm < .03 && a.opened === 1 && (a.out ? p < .2 : p > .9)) { a.opened = 2; this.G.sfx('door', a.car); }
+    if (!a.keep && doorNorm < .03 && a.opened === 1 && (a.out ? p < .2 : p > .93)) { a.opened = 2; this.G.sfx('door', a.car); }
 
     // where the hips are: beside the door, in the gap by the sill, then on the seat
+    if (S.door) return this.steps(a, dt, doorAng);
     const in1 = sm(.36, .62, p), sit = sm(.52, .84, p), x1 = sd * max(abs(d.x) + .34, S.hw - (S.two ? .25 : .06));
     let x = lerp(s0.x, x1, in1), z = lerp(s0.z, d.z + .14, in1), yaw = turn(s0.yaw, 0, sm(.32, .58, p));
     x = lerp(x, d.x, sit); z = lerp(z, d.z, sit);
     let y = lerp(0, d.y, sit), speed = 0;
     if (a.walk < 1 && !a.out) { // the walk up to the door
-      const f = a.from, u = sm(0, 1, a.walk), dx = s0.x - f.x, dz = s0.z - f.z, l = hypot(dx, dz);
-      x = f.x + dx * u; z = f.z + dz * u; speed = l / a.walkT * min(1.3, 6 * a.walk * (1 - a.walk));
-      const head = l > .3 ? atan2(dx, dz) : s0.yaw; yaw = turn(turn(f.yaw, head, sm(0, .3, a.walk)), s0.yaw, sm(.65, 1, a.walk));
+      [x, z, yaw, speed] = this.stroll(a);
     } else if (a.out && a.p <= 0) { // the step away, to where the game has put the player
       const G = this.G, P = a.person === G.me ? G.player : a.to;
       if (P) {

@@ -35,6 +35,15 @@ put('lights_fragment_begin', sunShadow, `
 		${call}
 		#endif` + s.slice(i + call.length); }
 
+// A lamp that is off, out of reach or in full shadow adds nothing: skip its sums. By day that is five street lamps and the
+// headlight for every pixel of every surface. Everything RE_Direct adds is a multiple of the light's colour, so the picture is
+// the same to the bit. (ALL_LIGHTS in a material's defines brings the old way back, to time one against the other.)
+{ const call = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );', s = chunks.lights_fragment_begin;
+  if (s.includes(call)) chunks.lights_fragment_begin = s.replaceAll(call, `#ifndef ALL_LIGHTS
+		if ( directLight.color.r + directLight.color.g + directLight.color.b > 0. )
+		#endif
+		${call}`); else console.error('cascade: three.js changed, dark lamps are worked out again'); }
+
 const f = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), c = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 
 export class Cascade {
