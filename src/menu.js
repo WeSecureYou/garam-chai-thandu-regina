@@ -161,7 +161,7 @@ export function home(h, first) {
         h.close(); return G.play();
       case 'saves': return C.list();
       case 'acct': return C.account();
-      case 'host': G.lobby.open(); return M.host();
+      case 'host': return G.lobby.open('host');
       case 'mp': return G.lobby.open();
       case 'who': return G.lobby.open('solo');
       case 'heist': return G.lobby.open('heist');

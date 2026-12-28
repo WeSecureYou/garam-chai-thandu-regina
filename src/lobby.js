@@ -66,7 +66,18 @@ export class Lobby {
       await new Promise(r => setTimeout(r, 0));
     }
   }
-  open(mode = 'mp') { const G = this.G; if (!G.hud.requireAccount()) return; this.mode = mode; this.codeDraft = ''; this.joining = false; G.demo = G.demo || !G.playing; this.draw(); this.el.querySelector('#lcode')?.focus({ preventScroll: true }); if (G.roomLink && mode === 'mp') this.invite = G.roomLink; }
+  open(mode = 'mp') {
+    const G = this.G;
+    if (!G.hud.requireAccount()) return;
+    this.mode = mode === 'host' ? 'mp' : mode;
+    this.codeDraft = '';
+    this.joining = false;
+    G.demo = G.demo || !G.playing;
+    this.draw();
+    if (mode === 'host') return G.multi.host();
+    this.el.querySelector('#lcode')?.focus({ preventScroll: true });
+    if (G.roomLink && mode === 'mp') this.invite = G.roomLink;
+  }
   draw() {
     const G = this.G, M = G.multi, h = G.hud, C = G.cloud, S = M.srv, sl = G.serverLink, link = G.roomLink;
     const me = G.set.char || 0, solo = this.mode === 'solo', keep = this.up ? this.el.querySelector('.lob-main')?.scrollTop : 0, keepX = this.up ? this.el.querySelector('.picks')?.scrollLeft : null;
