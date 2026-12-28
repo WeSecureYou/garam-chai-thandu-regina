@@ -93,7 +93,7 @@ export function* yards(G, { x0, z0, d, place, carAt }) {
     // garden lights up the walk
     if (h(13) < .28) for (let o = 1.2; o < front - .6; o += 1.6) { put('gardenLight', ...at(door - .85, o), o, .08); put('gardenLight', ...at(door + .85, o + .5), o, .08); }
     // what is out on the lawn: in groups, away from the walk
-    const side = h(14) < .5 ? -1 : 1, lawn = (k, o) => at(door + side * (1.9 + hash(b.x, k, 74) * Math.max(.5, le / 2 - 1.2)), Math.max(1.3, Math.min(front - 1, o)));
+    const side = h(14) < .5 ? -1 : 1, lawn = (k, o) => at(door + side * (1.9 + hash(b.x, k, 74) * Math.max(.5, le / 2 - 1.2)), Math.max(2.9, Math.min(front - 1, o)));
     if (h(15) < .28) put('snowman', ...lawn(1, 2 + h(16) * 2), out + (h(17) - .5), .45);
     if (h(18) < .34) put('sled', ...lawn(2, 1.5 + h(19) * 2), h(20) * 6.28, .65);
     if (h(21) < .14) put('trike', ...lawn(3, 2.2), h(22) * 6.28, .35);

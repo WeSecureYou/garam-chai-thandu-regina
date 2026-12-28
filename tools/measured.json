@@ -1,0 +1,24 @@
+{
+ "about": "Floors and heights read from open pictures where the open map has none or is wrong. i: number of the building in public/map.json. height: roof in metres, about 1.5 m either way, from the camera of the picture solved with corners of the open map (rms 11 pixels of 3840). gone: an empty lot in the picture, still a building in the open map and in the game; tools/looks.mjs leaves it alone.",
+ "sources": { "A": "Regina, Saskatchewan downtown.jpg, Quintin Soloviev, 22 August 2026, CC BY 4.0, Wikimedia Commons" },
+ "buildings": [
+  { "i": 13292, "at": "1860 Rose Street", "floors": 4, "height": 12, "wall": "beige", "use": "parking", "src": "A" },
+  { "i": 13453, "at": "Rose Street and 11th Avenue, flats over shops", "floors": 5, "height": 14.5, "src": "A" },
+  { "i": 13483, "at": "1730 Rose Street", "floors": 3, "height": 10, "src": "A" },
+  { "i": 13463, "at": "1821 Rose Street", "floors": 1, "height": 4.8, "wall": "red", "use": "commercial", "src": "A" },
+  { "i": 17881, "at": "2055 Rose Street, The Gardens on Rose", "floors": 13, "height": 43, "wall": "grey", "use": "apartments", "src": "A" },
+  { "i": 16495, "at": "behind Victoria Tower, west of Broad Street", "floors": 3, "height": 10, "wall": "red", "use": "apartments", "src": "A" },
+  { "i": 13280, "at": "beside Victoria Tower", "floors": 1, "height": 5, "wall": "beige", "use": "retail", "src": "A" },
+  { "i": 13437, "at": "Broad Street, south of Victoria Avenue", "floors": 1, "height": 5, "wall": "beige", "use": "retail", "src": "A" },
+  { "i": 13206, "at": "Victoria Avenue and Rose Street, cream flats", "floors": 11, "height": 38, "wall": "beige", "use": "apartments", "src": "A" },
+  { "i": 13625, "at": "1779 Rose Street", "floors": 1, "height": 4, "wall": "grey", "use": "commercial", "src": "A" },
+  { "i": 13489, "at": "1771 Rose Street", "floors": 2, "height": 7.4, "wall": "beige", "use": "commercial", "src": "A" },
+  { "i": 13278, "at": "1822 Broad Street", "floors": 1, "height": 5, "wall": "white", "use": "commercial", "src": "A" },
+  { "i": 13626, "at": "1810 Broad Street", "floors": 2, "height": 6.5, "wall": "white", "use": "commercial", "src": "A" },
+  { "i": 13207, "at": "2041 Hamilton Street", "floors": 2, "height": 8, "wall": "orange", "use": "office", "src": "A" },
+  { "i": 13438, "at": "2065 Hamilton Street, hall", "floors": 1, "height": 6.5, "wall": "orange", "src": "A" },
+  { "i": 13276, "at": "Broad Street, north of 12th Avenue", "gone": true, "src": "A" },
+  { "i": 13277, "at": "Broad Street, north of 12th Avenue, Saigon By Night", "gone": true, "src": "A" },
+  { "i": 15759, "at": "Hamilton to Rose Street, south of Victoria Avenue", "gone": true, "src": "A" }
+ ]
+}

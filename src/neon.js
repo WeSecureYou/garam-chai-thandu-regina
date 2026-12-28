@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { LEAN, leanTex } from './lean.js';
 import { hash } from './world.js';
+import { keyOf } from './landmarks.js';
 import { Boards, market, WIDE, TALL } from './boards.js';
 const FLAT = [['ગરમ ચા 24H', '#ff8a1f'], ['OPEN LATE', '#ff2f6d'], ['ફાફડા જલેબી', '#ffd21f'], ['BAR & GRILL', '#ff3b30'], ['KARAOKE', '#b45cff'], ['PIZZA SLICE', '#29e07a'], ['પાન હાઉસ', '#3ddc84'], ['TATTOO', '#19c8ff'], ['LIVE MUSIC', '#ff4fd8'], ['MOBILE REPAIR', '#4aa8ff'], ['ગરબા CLUB', '#ff5a1f'], ['ARCADE', '#8f6bff']];
 const BLADE = [['HOTEL', '#ff3b30'], ['DINER', '#19c8ff'], ['CLUB', '#ff2fb0'], ['CHAI', '#ff9a1f'], ['PAAN', '#3ddc84'], ['LOANS', '#ffd21f'], ['DHABA', '#ff5a1f'], ['CINEMA', '#b45cff']];
@@ -203,7 +204,7 @@ export class Neon {
     const BD = this.boards = new Boards(G);
     for (const b of M.blds) if (b.h > 4.4 && market(b.x, b.z) || b.h > 4.4 && [0, 1, 2, 3].some(i => market(b.x + [24, -24, 0, 0][i], b.z + [0, 0, 24, -24][i]))) { const p = b.p, m = p.length / 2; for (let f = 0; f < m; f++) { // the night market: every wall on those two streets
       const j = (f + 1) % m, x0 = p[f * 2], z0 = p[f * 2 + 1], le = Math.hypot(p[j * 2] - x0, p[j * 2 + 1] - z0); if (le < 3) continue; const tx = (p[j * 2] - x0) / le, tz = (p[j * 2 + 1] - z0) / le, mx = (x0 + p[j * 2]) / 2 + tz * 7, mz = (z0 + p[j * 2 + 1]) / 2 - tx * 7; if (!market(mx, mz)) continue; const q = G.roads.near(mx, mz, null, 1); if (!q || q.d > 9) continue; BD.wall(x0, z0, tx, tz, le, b.h); } }
-    const L = M.blds.filter(b => (b.k === 2 || b.k === 3 && b.h > 8 || b.k === 4) && b.h > 3.6).map(b => ({ b, d: Math.hypot(b.x - cx, b.z - cz) })).sort((p, q) => p.d - q.d), UP = [0, 1, 0];
+    const L = M.blds.filter(b => (b.k === 2 || b.k === 3 && b.h > 8 || b.k === 4) && b.h > 3.6 && !keyOf(b)).map(b => ({ b, d: Math.hypot(b.x - cx, b.z - cz) })).sort((p, q) => p.d - q.d), UP = [0, 1, 0];
     for (const { b, d } of L) {
       if (n >= max) break; const r = hash(b.x, b.z, 71), r2 = hash(b.z, b.x, 72), p = b.p, m = p.length / 2; if (r > (d < 650 ? .9 : d < 1500 ? .34 : .18)) continue; let wall = 0;
       for (let f = 0; f < m; f++) { const j = (f + 1) % m, x0 = p[f * 2], z0 = p[f * 2 + 1], le = Math.hypot(p[j * 2] - x0, p[j * 2 + 1] - z0); if (le < 5 || wall > 3 || market((x0 + p[j * 2]) / 2 + (p[j * 2 + 1] - z0) / le * 7, (z0 + p[j * 2 + 1]) / 2 - (p[j * 2] - x0) / le * 7) && !(b.k !== 2 && b.h > 22 && le > 13)) continue; if (f !== b.f) { if (d > 900) continue; const ox = (p[j * 2 + 1] - z0) / le, oz = -(p[j * 2] - x0) / le, q = G.roads.near((x0 + p[j * 2]) / 2 + ox * 9, (z0 + p[j * 2 + 1]) / 2 + oz * 9, e => e.main, 1); if (!q || q.d > 11) continue; } wall++;

@@ -4,7 +4,7 @@ import { roadTextures } from './roadtex.js';
 import { LEAN, leanGeo, leanTex } from './lean.js';
 import { LITE } from './power.js';
 import { SZ, SNOW_GLSL } from './season.js';
-import { buildLandmark } from './landmarks.js';
+import { buildLandmark, HEIGHT } from './landmarks.js';
 import * as THREE from 'three';
 import { LAMP_GLSL } from './lights.js';
 import { L, facadeMaterial } from './citytex.js';
@@ -12,12 +12,18 @@ import { Lod, cellFor } from './blocklod.js';
 import { Feed } from './feed.js';
 import helperUrl from './blockwork.js?worker&url';
 import { SCAN_GLSL, scanUniforms } from './scans.js';
-import { addIcicleRow, addWindowRelief, addFireEscape, addDownpipe, addRoofClutter, addHouseDetails, addEntranceRecess, addStreetBase, addWallDetails, addSkylinePlant, roofDeck, dressWall, capColour, addOfficeFrame, inKit } from './facade.js';
+import { styled, grid } from './glazing.js';
+import { entrance, wallWithDoor, footAndBelt } from './entrance.js';
+import { frontPlan, porchKind, veranda, garageFrame } from './houses.js';
+import { addIcicleRow, addWindowRelief, addFireEscape, addDownpipe, addRoofClutter, addHouseDetails, addWallDetails, addSkylinePlant, roofDeck, dressWall, capColour, addOfficeFrame, inKit } from './facade.js';
 import { facadeKit, kitDrop, kitUpdate } from './facadekit.js';
+import { FarCity } from './farcity.js';
+import { lookAt, heightOf, read, siding, brick, roofHue } from './looks.js';
 export const TILE = 250;
 export const hash = (x, z, k = 0) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
 const undelta = a => { const n = a.length / 2, o = new Float32Array(a.length); let x = 0, z = 0; for (let i = 0; i < n; i++) { x += a[i * 2]; z += a[i * 2 + 1]; o[i * 2] = x / 10; o[i * 2 + 1] = z / 10; } return o; };
-const mkBld = (b, i, names) => { const p = undelta(b[4]); let x = 0, z = 0, r = 0; const n = p.length / 2; for (let k = 0; k < n; k++) { x += p[k * 2] / n; z += p[k * 2 + 1] / n; } for (let k = 0; k < n; k++) r = Math.max(r, Math.hypot(p[k * 2] - x, p[k * 2 + 1] - z)); return { i, k: b[0], h: b[1] / 10, f: b[2], n: b[3], name: b[3] >= 0 ? names[b[3]] : '', p, x, z, r }; };
+const mkBld = (b, i, names) => { const p = undelta(b[4]); let x = 0, z = 0, r = 0; const n = p.length / 2; for (let k = 0; k < n; k++) { x += p[k * 2] / n; z += p[k * 2 + 1] / n; } for (let k = 0; k < n; k++) r = Math.max(r, Math.hypot(p[k * 2] - x, p[k * 2 + 1] - z)); return { i, k: b[0], h: heightOf(lookAt(i), b[1] / 10), f: b[2], n: b[3], name: b[3] >= 0 ? names[b[3]] : '', p, x, z, r, look: lookAt(i) }; };
+const outerId = k => { const [i, j] = k.split(',').map(Number); return 1e5 + ((i + 64) * 128 + j + 64) * 1000; }; // the same number for a house whichever way you came
 const pieces = (p, max = 520) => { const o = []; let a = 0, l = 0; for (let i = 1; i < p.length / 2; i++) { l += Math.hypot(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1]); if (l > max || i === p.length / 2 - 1) { o.push(p.slice(a * 2, i * 2 + 2)); a = i; l = 0; } } return o; };
 export const boxOf = o => o.bb ||= (() => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; const p = o.p; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); } return [a, b, c, d]; })();
 // m: the core file. outer: buildings and signs away from the middle, by tile; City unpacks a tile when you get near it.
@@ -170,7 +176,7 @@ let TOWN = null;
 export const paved = (x, z) => { if (!TOWN) return false; const { d, w, h, C, x0, z0 } = TOWN, i = Math.floor((x - x0) / C), j = Math.floor((z - z0) / C); return i >= 0 && j >= 0 && i < w && j < h && d[j * w + i] > 118; };
 function townMap(M) {
   const C = LEAN ? 12 : 6, R = 15, P = M.places.cornwall || { x: 0, z: 0 }, L0 = []; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-  const take = (k, bb, name) => { const mx = (bb[0] + bb[2]) / 2, mz = (bb[1] + bb[3]) / 2, core = Math.abs(mx - P.x) < 720 && Math.abs(mz - P.z) < 620; if (!(k === 2 || k === 4 || core && k > 1) || /Legislat|Rosary|Museum/.test(name || '')) return; L0.push([bb, core ? R + 8 : R]); x0 = Math.min(x0, bb[0]); z0 = Math.min(z0, bb[1]); x1 = Math.max(x1, bb[2]); z1 = Math.max(z1, bb[3]); };
+  const take = (k, bb, name) => { const mx = (bb[0] + bb[2]) / 2, mz = (bb[1] + bb[3]) / 2, core = Math.abs(mx - P.x) < 720 && Math.abs(mz - P.z) < 620; if (!(k === 2 || k === 4 || core && k > 1) || /Legislat|Rosary|Museum|^Government House|College Building|Darke|Mackenzie|Archer|First Nations|Science Centre|IMAX|Arts Centre/i.test(name || '')) return; L0.push([bb, core ? R + 8 : R]); x0 = Math.min(x0, bb[0]); z0 = Math.min(z0, bb[1]); x1 = Math.max(x1, bb[2]); z1 = Math.max(z1, bb[3]); };
   for (const b of M.blds) take(b.k, boxOf(b), b.name); for (const k in M.outer.b) for (const raw of M.outer.b[k]) if (raw[0] === 2 || raw[0] === 4) take(raw[0], boxOf({ p: undelta(raw[4]) }));
   x0 -= 60; z0 -= 60; const w = Math.min(4096, Math.ceil((x1 + 60 - x0) / C)), h = Math.min(4096, Math.ceil((z1 + 60 - z0) / C)), d = new Uint8Array(w * h);
   for (const [b, r] of L0) for (let j = Math.max(0, Math.floor((b[1] - r - z0) / C)); j <= Math.min(h - 1, (b[3] + r - z0) / C); j++) for (let i = Math.max(0, Math.floor((b[0] - r - x0) / C)); i <= Math.min(w - 1, (b[2] + r - x0) / C); i++) { const x = x0 + (i + .5) * C, z = z0 + (j + .5) * C, q = Math.max(b[0] - x, x - b[2], b[1] - z, z - b[3], 0), v = 255 * Math.max(0, Math.min(1, 1 - (q - r + 7) / 8)); if (v > d[j * w + i]) d[j * w + i] = v; }
@@ -1327,7 +1333,7 @@ function noiseTex() { const N = 256, d = new Uint8Array(N * N * 4); const oct = 
   for (let c = 0; c < 4; c++) { const o = [8, 16, 32, 64].map((f, i) => oct(f, c * 9 + i)); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let v = 0, a = .5; for (const q of o) { v += q(x, y) * a; a *= .5; } d[(y * N + x) * 4 + c] = Math.min(255, v / .9375 * 255); } }
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; }
 // ---------- mesh builder for facades
-class GB {
+export class GB {
   constructor() { this.p = []; this.n = []; this.c = []; this.t = []; this.i = []; }
   v(x, y, z, nx, ny, nz, col, u, v, l) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.c.push(col[0], col[1], col[2]); this.t.push(u, v, l); return this.p.length / 3 - 1; }
   wall(x0, z0, x1, z1, y0, y1, col, l, cw, fh, ou = 0, ov = 0, vf, col1 = col) { const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz); if (L < .02) return; const nx = dz / L, nz = -dx / L, nu = Math.max(1, Math.round(L / cw)), v1 = vf ?? Math.max(1, Math.round((y1 - y0) / fh)); const a = this.v(x1, y0, z1, nx, 0, nz, col, ou, ov, l), b = this.v(x0, y0, z0, nx, 0, nz, col, ou + nu, ov, l), c = this.v(x0, y1, z0, nx, 0, nz, col1, ou + nu, ov + v1, l), d = this.v(x1, y1, z1, nx, 0, nz, col1, ou, ov + v1, l); this.i.push(a, b, c, a, c, d); }
@@ -1343,7 +1349,7 @@ const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 const HC = ['#ebe4d6', '#c6cfd2', '#a8b7a5', '#d9c6a3', '#8ea1b2', '#f1ede3', '#c8a384', '#869783', '#c8cac7', '#b3866c', '#e2d2ad', '#758b9a', '#be9688', '#6f7d71', '#69727a', '#bd9a66', '#94564a', '#546475'].map(lin), BC = ['#a5583f', '#8d4a38', '#b97a5a', '#9c6a50', '#c2a184', '#7c4638', '#d2c0a4', '#6d4a40'].map(lin), WHITE = lin('#ffffff'), SNOW = lin('#f7faff'), SLUSH_SNOW = lin('#aeb5be'), TRIM = lin('#f3f1ec'), DARK = lin('#4d5156'), STONE = lin('#f3e9d2');
 const CONC = lin('#8f8d88');
 const DOOR = ['#8b2f2a', '#2f5d50', '#2c4a6e', '#6a4a2f', '#e0a526', '#5b2f55'].map(lin);
-function obb(p) { const n = p.length / 2; let best = null; for (let i = 0; i < n; i++) { const j = (i + 1) % n, dx = p[j * 2] - p[i * 2], dz = p[j * 2 + 1] - p[i * 2 + 1], l = Math.hypot(dx, dz); if (l < 1) continue; const ux = dx / l, uz = dz / l; let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (let k = 0; k < n; k++) { const a = p[k * 2] * ux + p[k * 2 + 1] * uz, b = -p[k * 2] * uz + p[k * 2 + 1] * ux; a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); } const A = (a1 - a0) * (b1 - b0); if (!best || A < best.A) best = { A, ux, uz, a0, a1, b0, b1 }; } return best; }
+export function obb(p) { const n = p.length / 2; let best = null; for (let i = 0; i < n; i++) { const j = (i + 1) % n, dx = p[j * 2] - p[i * 2], dz = p[j * 2 + 1] - p[i * 2 + 1], l = Math.hypot(dx, dz); if (l < 1) continue; const ux = dx / l, uz = dz / l; let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (let k = 0; k < n; k++) { const a = p[k * 2] * ux + p[k * 2 + 1] * uz, b = -p[k * 2] * uz + p[k * 2 + 1] * ux; a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); } const A = (a1 - a0) * (b1 - b0); if (!best || A < best.A) best = { A, ux, uz, a0, a1, b0, b1 }; } return best; }
 // One real window: a pane set back inside a deep casing with shadow jambs, drip cap and sill
 function pane3(g, x, z, tx, tz, nx, nz, y0, w, h, trim, id, { bars = 1, rail = 1, lite = 0 } = {}) {
   const at = (s, y, d) => [x + tx * s + nx * d, y, z + tz * s + nz * d], hw = w / 2, y1 = y0 + h, F = .095, O = .085, q = (a, b, c, d, col = trim) => g.quad([a, b, c, d], col, L.plain, 3);
@@ -1354,15 +1360,21 @@ function pane3(g, x, z, tx, tz, nx, nz, y0, w, h, trim, id, { bars = 1, rail = 1
   box(-hw - F, -hw, y0 - F, y1 + F, O, jamb); box(hw, hw + F, y0 - F, y1 + F, O, jamb); box(-hw - F - .04, hw + F + .04, y1, y1 + F + .05, O + .035, jamb); box(-hw - F - .06, hw + F + .06, y0 - F, y0, O + .085, jamb);
   for (let i = 1; i <= bars; i++) { const s = -hw + w * i / (bars + 1); box(s - .022, s + .022, y0, y1, .036, jamb); } if (rail) box(-hw, hw, y0 + h * .5 - .022, y0 + h * .5 + .022, .038, jamb);
 }
-function house(g, b, r, r2, meta) {
-  const p = b.p, n = p.length / 2, st = Math.max(1, Math.round(b.h / 2.9)), y = b.h, h3 = hash(b.x, b.z, 21 + (b.i || 0) * .13), h4 = hash(b.z, b.x, 33 + (b.i || 0) * .29), fine = !!meta && !LEAN && !LITE;
+// what a house is clad in. The far city (farcity.js) asks too, so a street keeps its colours when you come near
+export function houseSkin(b, r, r2, h3, h4) {
   const age = hash(b.x, b.z, 41), ageShade = 1.0 - age * .13;
   const rawCol = HC[Math.floor((r * 7.3 + (b.i || 0) * .37) % 1 * HC.length)];
-  const bcol = BC[Math.floor(h4 * BC.length)].map(v => v * (.92 + .12 * (1 - age)));
+  const q = read(b.look), w = q.wall, earth = w === 3 || w === 10 || w === 11;
+  const bcol = (earth || w === 2 ? brick(w, h4) : BC[Math.floor(h4 * BC.length)]).map(v => v * (.92 + .12 * (1 - age)));
   // Varied Regina neighbourhood cladding: full brick, brick lower + siding, lapped siding, stucco, board & batten
-  const fullBrick = h3 > .80 && r2 >= .16;
+  const fullBrick = q.mat === 1 || (w && !earth && w !== 2 ? false : h3 > (earth ? .55 : .80) && r2 >= .16);
   const l = fullBrick ? L.bare : r2 < .14 ? L.render : h3 < .66 ? L.lap : h3 < .80 ? L.batten : L.lap;
-  const col = fullBrick ? bcol : rawCol.map(v => v * ageShade);
+  // roof: how far its ends slope in (a share of the width), and which shingle the shader picks
+  return { age, bcol, fullBrick, l, col: fullBrick ? bcol : (w ? siding(w, h4) : rawCol).map(v => v * ageShade), hipK: q.shape === 3 ? .5 : q.shape === 2 || q.shape === 4 ? 0 : r < .35 ? .35 : 0, hue: roofHue(q, hash(b.x, b.z, 9)) };
+}
+function house(g, b, r, r2, meta) {
+  const p = b.p, n = p.length / 2, st = Math.max(1, Math.round(b.h / 2.9)), y = b.h, h3 = hash(b.x, b.z, 21 + (b.i || 0) * .13), h4 = hash(b.z, b.x, 33 + (b.i || 0) * .29), fine = !!meta && !LEAN && !LITE;
+  const { age, bcol, fullBrick, l, col, hipK, hue } = houseSkin(b, r, r2, h3, h4);
   const base = !fullBrick && h3 > .66 && r2 >= .14 ? (st > 1 ? .45 + 2.75 : 1.25) : 0;
   const trim = h4 < .62 ? TRIM.map(v => v * (1 - age * .08)) : h4 < .82 ? lin('#2f3237') : lin('#5e4939');
   const sh = h4 > .28 && h4 < .62 ? DOOR[Math.floor((h3 * 97 + (b.i || 0))) % DOOR.length].map(v => v * .55) : null;
@@ -1384,16 +1396,17 @@ function house(g, b, r, r2, meta) {
     if (base && fine && le > 1.5) g.box((ax + bx) / 2 + nx * .035, (az + bz) / 2 + nz * .035, le, .11, base - .05, base + .06, Math.atan2(nx, nz), trim);
     else if (fine && le > 2.2) g.box((ax + bx) / 2 + nx * .025, (az + bz) / 2 + nz * .025, le, .08, .42, .50, Math.atan2(nx, nz), trim);
     if (fine) { g.box(ax, az, .18, .18, .45, y, Math.atan2(nx, nz), trim); if (le > 3) g.box((ax + bx) / 2 + nx * .025, (az + bz) / 2 + nz * .025, le, .08, y - .24, y - .04, Math.atan2(nx, nz), trim); }
+    if (fine && le > 4.5 && !front) for (const u of le > 8 ? [.24, .72] : [.4]) { const s = le * u; pane3(g, ax + tx * s + nx * .01, az + tz * s + nz * .01, tx, tz, nx, nz, .11, .74, .27, trim, Math.floor(hash(ax + u, az, 13) * 97), { lite: 1 }); }
     if (le < 2.2) continue; const nb = Math.max(1, Math.round(le / (front ? 2.9 : 3.5))), bw = le / nb;
     for (let f = 0; f < st; f++) {
       let sideCount = 0;
       for (let k = 0; k < nb; k++) {
-        const s = (k + .5) * bw, q = hash(b.x + i * 7.3 + k * 1.9, b.z + f * 3.1, 5), y0 = .45 + f * (y - .45) / st + .95, h = Math.min(1.3, (y - .45) / st - 1.35); if (h < .6 || y0 + h > y - .32) continue;
+        const s = (k + .5) * bw, q = hash(b.x + i * 7.3 + k * 1.9, b.z + f * 3.1, 5), pic = fine && front && f === 0, y0 = .45 + f * (y - .45) / st + (pic ? .72 : .95), h = Math.min(pic ? 1.52 : 1.3, (y - .45) / st - (pic ? 1.12 : 1.35)); if (h < .6 || y0 + h > y - .32) continue;
         if (front && f === 0 && (Math.abs(s - fdt) < 1.35 || taken && Math.abs(s - ffar) < 2.1)) continue;
         // Guarantee at least one framed window on side walls instead of blank dark panels
         const forceSide = !front && fine && le >= 3.8 && sideCount === 0 && k === nb - 1;
         if (!front && !forceSide && q < (fine ? .26 : .34)) continue;
-        const w = Math.min(bw - .7, front && f === 0 ? 1.9 : q > .78 ? 1.45 : 1.05); if (w < .5) continue; const X = ax + tx * s, Z = az + tz * s, id = Math.floor(hash(X, Z, 11) * 97);
+        const w = Math.min(bw - .7, front && f === 0 ? (fine ? 2.2 : 1.9) : q > .78 ? 1.45 : 1.05); if (w < .5) continue; const X = ax + tx * s, Z = az + tz * s, id = Math.floor(hash(X, Z, 11) * 97);
         sideCount++;
         pane3(g, X, Z, tx, tz, nx, nz, y0, w, h, trim, id, { bars: w > 1.6 ? 2 : w > 1.15 ? 1 : 0, rail: w <= 1.15 ? 1 : 0, lite: !fine });
         if (sh && front && fine && w < 1.6) for (const e of [-1, 1]) { const o = e * (w / 2 + .31); g.box(X + tx * o + nx * .03, Z + tz * o + nz * .03, .36, .06, y0 - .06, y0 + h + .06, Math.atan2(nx, nz), sh, L.batten); }
@@ -1401,7 +1414,7 @@ function house(g, b, r, r2, meta) {
     }
   }
   const o = obb(p); if (!o) return; let { ux, uz, a0, a1, b0, b1 } = o; if (a1 - a0 < b1 - b0) { [a0, a1, b0, b1] = [b0, b1, -a1, -a0]; [ux, uz] = [-uz, ux]; }
-  const e = .45, P = (a, h, q) => [a * ux - q * uz, h, a * uz + q * ux], bm = (b0 + b1) / 2, H = Math.min(3.4, (b1 - b0) * (.24 + r2 * .14)), hip = r < .35 ? (b1 - b0) * .35 : 0, y1 = y + H, k = L.shingle, rc = r > .45 ? [SNOW[0], SNOW[1], 1 - .1 * hash(b.x, b.z, 9)] : [.62, .66, .7 - .1 * hash(b.x, b.z, 9)], th = .16;
+  const e = fine ? .6 : .45, P = (a, h, q) => [a * ux - q * uz, h, a * uz + q * ux], bm = (b0 + b1) / 2, H = Math.min(3.4, (b1 - b0) * (.24 + r2 * .14)), hip = (b1 - b0) * hipK, y1 = y + H, k = L.shingle, rc = r > .45 ? [SNOW[0], SNOW[1], 1 - .1 * hue] : [.62, .66, .7 - .1 * hue], th = .16;
   const A = P(a0 - e, y - .1, b0 - e), B = P(a1 + e, y - .1, b0 - e), C = P(a1 + e, y - .1, b1 + e), D = P(a0 - e, y - .1, b1 + e), R0 = P(a0 - e + hip, y1, bm), R1 = P(a1 + e - hip, y1, bm), up = q => [q[0], q[1] + th, q[2]];
   g.quad([up(D), up(C), up(R1), up(R0)], rc, r2 > .35 ? L.snow : k); g.quad([up(B), up(A), up(R0), up(R1)], rc, r2 > .55 ? L.snow : k);
   if (hip) { g.quad([up(A), up(D), up(R0)], rc, L.snow); g.quad([up(C), up(B), up(R1)], rc, L.snow); } else { const E0 = P(a0, y, b0), E1 = P(a0, y, b1), E2 = P(a0, y1 - .05, bm), F0 = P(a1, y, b0), F1 = P(a1, y, b1), F2 = P(a1, y1 - .05, bm); const gl = (l === L.bare || l === L.render) ? l : l === L.lap ? (r2 > .5 ? L.lap : L.batten) : l; g.quad([E0, E1, E2], fine ? eaveAO : col, gl); g.quad([F1, F0, F2], fine ? eaveAO : col, gl);
@@ -1413,16 +1426,21 @@ function house(g, b, r, r2, meta) {
   if (!hip) for (const [q, w] of [[D, R0], [R0, A], [B, R1], [R1, C]]) g.quad([w, q, up(q), up(w)].map(v => [v[0], v[1], v[2]]), trim, L.plain);
   // snow hanging over both eaves (rounded uneven lip built in addHouseDetails)
   if (fine && !meta) for (const q of [b0 - e + .05, b1 + e - .05]) for (let s = 0; s < 3; s++) { const len = (a1 - a0 + e * 2 - hip * .6) / 3, c = P(a0 - e + hip * .3 + len * (s + .5), 0, q), t = .08 + .16 * hash(b.x + s, b.z + q, 63); g.box(c[0], c[2], len + .02, .26 + t * .4, y - .02, y + t, Math.atan2(-uz, ux), SNOW, L.snow + .3); }
-  if (fine) roofTrim(g, b, { P, a0, a1, b0, b1, bm, e, y, y1, H, hip, rc, k, trim, col, l, ux, uz, fl, fj, p, fdt, fle, h3 });
+  // the porch: where it stands, what roof it has, and whether the main roof slopes down to the street behind it
+  const plan = frontPlan(fle, fdt, pk), wide = fine && porchKind(y, fle, r, r2, plan), fnx = (p[fj * 2 + 1] - p[fl * 2 + 1]) / (fle || 1), fnz = -(p[fj * 2] - p[fl * 2]) / (fle || 1), fd = fnx * -uz + fnz * ux;
+  const toStreet = hip > 0 || Math.abs(fd) > .7 && Math.abs((p[fl * 2] * -uz + p[fl * 2 + 1] * ux) - (fd > 0 ? b1 : b0)) < .6;
+  if (fine) roofTrim(g, b, { P, a0, a1, b0, b1, bm, e, y, y1, H, hip, rc, k, trim, col, l, ux, uz, fl, fj, p, fdt, fle, h3, plain: wide === 'gable' });
   if (r > .28) { const c = P(a0 + (a1 - a0) * (.3 + r2 * .4), 0, bm + (b1 - b0) * .12); g.box(c[0], c[2], .78, .64, y, y1 + .75, 0, lin('#8a5240'), L.brick, SNOW, L.snow); g.box(c[0], c[2], .9, .76, y1 + .65, y1 + .8, 0, lin('#4c5055'), L.plain, SNOW, L.snow); }
   const f = b.f, j = (f + 1) % n, x0 = p[f * 2], z0 = p[f * 2 + 1], dx = p[j * 2] - x0, dz = p[j * 2 + 1] - z0, le = Math.hypot(dx, dz) || 1, nx = dz / le, nz = -dx / le, t = .3 + r2 * .4, dx0 = x0 + dx * t, dz0 = z0 + dz * t, ry = Math.atan2(nx, nz);
-  porch(g, { x0, z0, dx: dx / le, dz: dz / le, le, nx, nz, ry, r, r2, y, dt: t * le, col });
-  if (le > 3) { g.box(dx0 + nx * .04, dz0 + nz * .04, 1.25, .16, .45, 2.75, ry, trim); const dc = DOOR[Math.floor(r * 97) % DOOR.length]; g.box(dx0 + nx * .1, dz0 + nz * .1, .95, .14, .5, 2.6, ry, dc); if (fine) { const tx = dx / le, tz = dz / le; for (const s of [-1, 1]) for (const [a, c] of [[.62, 1.15], [1.25, 1.75]]) g.box(dx0 + nx * .175 + tx * s * .22, dz0 + nz * .175 + tz * s * .22, .3, .02, a, c, ry, dc.map(v => v * .72)); pane3(g, dx0 + nx * .175, dz0 + nz * .175, tx, tz, nx, nz, 1.95, .56, .42, dc, Math.floor(r * 90), { bars: 1, rail: 0 }); g.box(dx0 + nx * .2 + tx * .37, dz0 + nz * .2 + tz * .37, .05, .09, 1.42, 1.5, ry, lin('#c9b27a')); } g.box(dx0 + nx * .7, dz0 + nz * .7, 1.95, 1.35, 0, .42, ry, lin('#9a968e'), L.plain, SNOW, L.snow); g.box(dx0 + nx * 1.58, dz0 + nz * 1.58, 1.55, .52, 0, .2, ry, lin('#9a968e'), L.plain, SNOW, L.snow);
-    if (r2 > .18) { g.box(dx0 + nx * .78, dz0 + nz * .78, 2.4, 1.6, 2.86, 3.04, ry, trim, L.plain, SNOW, L.snow); g.box(dx0 + nx * .78, dz0 + nz * .78, 2.46, 1.66, 2.82, 2.88, ry, DARK, L.plain); for (const s of [-1, 1]) { g.box(dx0 + nx * 1.32 + nz * s * 1.0, dz0 + nz * 1.32 - nx * s * 1.0, .13, .13, .4, 2.86, ry, trim); g.box(dx0 + nx * 1.32 + nz * s * 1.0, dz0 + nz * 1.32 - nx * s * 1.0, .20, .20, .4, .54, ry, trim); } } }
-  if (meta) addHouseDetails(g, { x0, z0, dx: dx / le, dz: dz / le, le, nx, nz, ry, y, r, r2, dt: t * le, col, y1, bm, o: { a0, a1, b0, b1, ux, uz }, bulbs: meta.bulbs, plumes: meta.plumes, b, fine });
+  porch(g, { x0, z0, dx: dx / le, dz: dz / le, le, nx, nz, ry, r, r2, y, dt: t * le, col, trim, rc, snowy: r2 > .35 });
+  
+  if (wide) veranda(g, { x0, z0, dx: dx / le, dz: dz / le, nx, nz, ry, r, r2, y, dt: t * le, trim, brick: bcol, col, wall: base ? L.bare : l, roof: rc, snowy: r2 > .35, kind: wide, eave: toStreet ? { slope: (H + .1) / (hip && Math.abs(fd) < .7 ? hip : (b1 - b0) / 2 + e), over: e } : null }, plan);
+  if (le > 3) { g.box(dx0 + nx * .04, dz0 + nz * .04, 1.25, .16, .45, 2.75, ry, trim); const dc = DOOR[Math.floor(r * 97) % DOOR.length]; g.box(dx0 + nx * .1, dz0 + nz * .1, .95, .14, .5, 2.6, ry, dc); if (fine) { const tx = dx / le, tz = dz / le; for (const s of [-1, 1]) for (const [a, c] of [[.62, 1.15], [1.25, 1.75]]) g.box(dx0 + nx * .175 + tx * s * .22, dz0 + nz * .175 + tz * s * .22, .3, .02, a, c, ry, dc.map(v => v * .72)); pane3(g, dx0 + nx * .175, dz0 + nz * .175, tx, tz, nx, nz, 1.95, .56, .42, dc, Math.floor(r * 90), { bars: 1, rail: 0 }); g.box(dx0 + nx * .2 + tx * .37, dz0 + nz * .2 + tz * .37, .05, .09, 1.42, 1.5, ry, lin('#c9b27a')); } if (!wide) { g.box(dx0 + nx * .7, dz0 + nz * .7, 1.95, 1.35, 0, .42, ry, lin('#9a968e'), L.slab, SNOW, L.snow); g.box(dx0 + nx * 1.58, dz0 + nz * 1.58, 1.55, .52, 0, .2, ry, lin('#9a968e'), L.slab, SNOW, L.snow); }
+    if (r2 > .18 && !wide) { g.box(dx0 + nx * .78, dz0 + nz * .78, 2.4, 1.6, 2.86, 3.04, ry, trim, L.plain, SNOW, L.snow); g.box(dx0 + nx * .78, dz0 + nz * .78, 2.46, 1.66, 2.82, 2.88, ry, DARK, L.plain); for (const s of [-1, 1]) { g.box(dx0 + nx * 1.32 + nz * s * 1.0, dz0 + nz * 1.32 - nx * s * 1.0, .13, .13, .4, 2.86, ry, trim); g.box(dx0 + nx * 1.32 + nz * s * 1.0, dz0 + nz * 1.32 - nx * s * 1.0, .20, .20, .4, .54, ry, trim); } } }
+  if (meta) addHouseDetails(g, { x0, z0, dx: dx / le, dz: dz / le, le, nx, nz, ry, y, r, r2, dt: t * le, col, y1, bm, o: { a0, a1, b0, b1, ux, uz }, bulbs: meta.bulbs, plumes: meta.plumes, b, fine, under: wide && y < 4.4 ? plan : null, gable: wide === 'gable' });
 }
 // Eavestroughs with dark lip shadow, ridge cap, vents, and front gable dormer
-function roofTrim(g, b, { P, a0, a1, b0, b1, bm, e, y, y1, H, hip, rc, k, trim, col, l, ux, uz, fl, fj, p, fdt, fle, h3 }) {
+function roofTrim(g, b, { P, a0, a1, b0, b1, bm, e, y, y1, H, hip, rc, k, trim, col, l, ux, uz, fl, fj, p, fdt, fle, h3, plain }) {
   const ry = Math.atan2(-uz, ux), mid = (a0 + a1) / 2, len = a1 - a0 + e * 2, wid = b1 - b0 + e * 2;
   const troughC = trim.map(v => v * .90);
   for (const q of [b0 - e - .06, b1 + e + .06]) {
@@ -1438,35 +1456,53 @@ function roofTrim(g, b, { P, a0, a1, b0, b1, bm, e, y, y1, H, hip, rc, k, trim, 
   }
   const rl = len - hip * 2; if (rl > 1) { const c = P(mid, 0, bm); g.box(c[0], c[2], rl, .26, y1 + .12, y1 + .2, ry, rc.map(v => v * .8), k); }
   for (const u of [.24, .7]) { const c = P(a0 + (a1 - a0) * (u + h3 * .1), 0, bm + (b1 - b0) * .2), yy = y1 - H * .4; g.box(c[0], c[2], .09, .09, yy, yy + .55, ry, DARK); }
-  const x0 = p[fl * 2], z0 = p[fl * 2 + 1], tx = (p[fj * 2] - x0) / fle, tz = (p[fj * 2 + 1] - z0) / fle, nx = tz, nz = -tx, slope = H / ((b1 - b0) / 2 + e); if (fle < 7.5 || Math.abs(nx * ux + nz * uz) > .2 || h3 > .58) return;
+  const x0 = p[fl * 2], z0 = p[fl * 2 + 1], tx = (p[fj * 2] - x0) / fle, tz = (p[fj * 2 + 1] - z0) / fle, nx = tz, nz = -tx, slope = H / ((b1 - b0) / 2 + e); if (fle < 7.5 || Math.abs(nx * ux + nz * uz) > .2 || h3 > .58 || plain) return;
   const side = nx * -uz + nz * ux, wallB = x0 * -uz + z0 * ux, edge = side > 0 ? b1 : -b0; if (Math.abs((side > 0 ? wallB : -wallB) - edge) > .4) return; const w = Math.min(2.3, H / slope * .8), up = w * slope, s = Math.min(fle - w - .3, Math.max(w + .3, fdt)), at = (q, d, yy) => [x0 + tx * (s + q) + nx * d, yy, z0 + tz * (s + q) + nz * d];
   const o = .28, yb = y + .06, W = w + o, u2 = W * slope, back = -(u2 / slope) + e, T = at(0, e + .12, yb + u2), BK = at(0, back, yb + u2);
   g.quad([at(w, .02, y - .05), at(-w, .02, y - .05), at(0, .02, y + up)], col, l === L.lap ? L.batten : l, 3); pane3(g, x0 + tx * s, z0 + tz * s, tx, tz, nx, nz, y + .12, .62, Math.min(.55, up * .42), trim, Math.floor(h3 * 90), { bars: 0, rail: 0 });
   const E0 = at(W, e + .12, yb), E1 = at(-W, e + .12, yb), V0 = at(W, e, yb), V1 = at(-W, e, yb), sn = rc[0] > .9 ? L.snow : k; g.quad([E0, V0, BK, T], rc, sn); g.quad([V1, E1, T, BK], rc, sn); // both slopes
   const dn = q => [q[0], q[1] - .16, q[2]]; g.quad([dn(E0), dn(T), T, E0].reverse(), trim, L.plain); g.quad([dn(T), dn(E1), E1, T].reverse(), trim, L.plain); g.quad([dn(E0), dn(V0), dn(BK), dn(T)].reverse(), trim, L.plain); g.quad([dn(V1), dn(E1), dn(T), dn(BK)].reverse(), trim, L.plain);
 }
-function porch(g, { x0, z0, dx, dz, le, nx, nz, ry, r, r2, y, dt, col }) {
+function porch(g, { x0, z0, dx, dz, le, nx, nz, ry, r, r2, y, dt, col, trim, rc, snowy }) {
   if (le < 7) return; const at = (s, d) => [x0 + dx * s + nx * d, z0 + dz * s + nz * d], far = dt > le / 2 ? dt / 2 - .4 : dt + (le - dt) / 2 + .4, room = Math.abs(dt > le / 2 ? dt : le - dt) - 1.4, k = hash(r * 91, r2 * 47);
   if (k < .3 && room > 4) { const q = at(far, .06); g.box(q[0], q[1], 3.35, .18, 0, 2.52, ry, TRIM); g.box(q[0] + nx * .06, q[1] + nz * .06, 3.45, .12, 2.46, 2.58, ry, DARK); const d = at(far, .10); const gc = k < .15 ? lin('#dcded8') : lin('#5d6870'); g.box(d[0], d[1], 2.9, .14, .02, 2.3, ry, gc); for (let a = 0; a < 4; a++) for (let c = 0; c < 4; c++) { const e = at(far + (c - 1.5) * .69, .175); if (a === 3) pane3(g, e[0], e[1], dx, dz, nx, nz, 1.84, .52, .28, gc, 90 + c, { lite: 1 }); else g.box(e[0], e[1], .56, .035, .12 + a * .56, .52 + a * .56, ry, gc.map(v => v * .74)); } }
   else if (k < .72 && room > 3.2) { const q = at(far, .35); g.box(q[0], q[1], 2.6, .8, .9, 2.55, ry, TRIM, L.plain, SNOW, L.snow); const w = at(far, .77); for (const s of [-1, 0, 1]) pane3(g, w[0] + dx * s * .72 - nx * .01, w[1] + dz * s * .72 - nz * .01, dx, dz, nx, nz, 1.15, .6, 1.2, TRIM, Math.floor(r * 90), { bars: 0, rail: 0 }); g.box(q[0], q[1], 2.3, .7, .45, .9, ry, col); }
+  if (k < .3 && room > 4 && !LEAN && !LITE && y > 2.9) garageFrame(g, at, nx, nz, ry, far, trim, rc, snowy);
+  if (!LEAN && !LITE && porchKind(y, le, r, r2, frontPlan(le, dt, k))) return;
   // Connected porch side railings anchored to house wall and front post
   for (const s of [-1, 1]) { const q = at(dt + s * 1.0, .68); g.box(q[0], q[1], .08, 1.32, .94, 1.03, ry, TRIM); g.box(q[0], q[1], .06, 1.32, .48, .54, ry, TRIM); for (let i = 0; i < 4; i++) { const e = at(dt + s * 1.0, .16 + i * .39); g.box(e[0], e[1], .06, .06, .42, .96, ry, TRIM); } }
 }
 // neighbouring office blocks are different stone and metal: warm limestone, buff, grey, bronze, plain
 const TOWER = ['#ffffff', '#f1e2c8', '#d9c3a6', '#c9cdd2', '#b9a797', '#e8ded0'].map(lin);
-function block(g, b, r, r2, name, meta) {
-  const p = b.p, n = p.length / 2, k = b.k; const mc = /McCallum Hill Centre - Tower/.test(name), ley = k === 2 ? (r2 > .72 ? L.arch : L.brick) : k === 3 ? (r < .5 ? L.apt : r < .62 ? L.ribbon : L.brick) : k === 4 ? (mc || r < .2 ? L.bluglass : r < .45 ? L.curtain : r < .62 ? L.glass : r < .85 ? L.ribbon : L.apt) : k === 5 ? L.metal : L.stone;
+// house numbers climb by a hundred a block, away from the middle of town, as Regina's do
+const houseNo = b => { const v = Math.abs(Math.abs(b.x) > Math.abs(b.z) ? b.x : b.z); return 100 * (1 + Math.floor(v / 120)) + 1 + Math.floor(v % 120 / 1.3); };
+// what a block is made of: wall picture, colour, height of a floor, width of a bay, height of the shop floor
+export function blockSkin(b, r, r2, name) {
+  const k = b.k, H = b.h, q = read(b.look), w = q.wall, mc = /McCallum Hill Centre - Tower/.test(name), earth = w === 3 || w === 10 || w === 11;
+  let ley = k === 2 ? (r2 > .72 ? L.arch : L.brick) : k === 3 ? (r < .5 ? L.apt : r < .62 ? L.ribbon : L.brick) : k === 4 ? (mc || r < .2 ? L.bluglass : r < .45 ? L.curtain : r < .62 ? L.glass : r < .85 ? L.ribbon : L.apt) : k === 5 ? L.metal : L.stone;
+  // what the open map says about it decides the kind of wall: blue and mirrored is all glass, brown and orange is brick
+  if (w && k === 4) ley = q.mat === 2 || w === 7 || w === 12 ? L.bluglass : earth || q.mat === 1 ? L.brick : w === 6 ? L.curtain : q.use === 1 ? L.apt : L.ribbon;
+  if (w && k === 3) ley = earth || q.mat === 1 ? L.brick : L.apt;
   let col = k === 2 ? BC[Math.floor(r * BC.length)] : k === 3 ? (ley === L.apt ? HC[Math.floor(r2 * HC.length)] : BC[Math.floor(r2 * BC.length)]) : k === 5 ? lin(['#c8d0d4', '#9fb3c4', '#d8cdb8', '#a8b8a6'][Math.floor(r * 4)]) : k === 6 ? STONE : mc ? lin('#9fc4d4') : ley === L.ribbon || ley === L.glass || ley === L.curtain ? TOWER[Math.floor(r2 * TOWER.length)] : WHITE;
-  const fh = k === 4 ? 3.5 : k === 6 ? 4.2 : k === 5 ? 4 : 3.4, cw = k === 4 ? 3.2 : k === 6 ? 3.8 : k === 5 ? 6 : 3.6, sh = k === 2 || (k === 4 && b.h > 14) ? Math.min(3.6, b.h - .7) : 0, ov = Math.floor(r2 * 13), H = b.h, par = Math.min(.6, H * .08);
+  if (w && k !== 6) col = ley === L.bluglass ? WHITE : ley === L.brick || ley === L.arch ? brick(w, r2) : siding(w, r2);
   // tall neighbours are never one stone: each takes its own depth of tone
-  if (H > 18) { const t = [1, .74, 1.06, .86, .64][Math.floor(hash(b.x, b.z, 91) * 5)]; col = col.map(v => v * t); }
+  else if (H > 18) { const t = [1, .74, 1.06, .86, .64][Math.floor(hash(b.x, b.z, 91) * 5)]; col = col.map(v => v * t); }
+  const sh = k === 2 || (k === 4 && H > 14) ? Math.min(3.6, H - .7) : 0, fl = q.floors - (sh ? 1 : 0); // the real number of floors, where it is known
+  return { mc, ley, col, fh: fl > 0 && k !== 5 ? Math.max(2.5, Math.min(5, (H - sh) / fl)) : k === 4 ? 3.5 : k === 6 ? 4.2 : k === 5 ? 4 : 3.4, cw: k === 4 ? 3.2 : k === 6 ? 3.8 : k === 5 ? 6 : 3.6, sh, ov: Math.floor(r2 * 31), style: Math.floor(hash(b.x, b.z, 57) * 8) };
+}
+function block(g, b, r, r2, name, meta, mid = !!meta) {
+  const p = b.p, n = p.length / 2, k = b.k, H = b.h, par = Math.min(.6, H * .08), { mc, ley, col, fh, cw, sh, ov, style } = blockSkin(b, r, r2, name);
   let fireDone = false, adDone = false;
   for (let i = 0; i < (inKit(b) ? 0 : n); i++) { const j = (i + 1) % n, a = [p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1]]; const le = Math.hypot(a[2] - a[0], a[3] - a[1]), front = i === b.f || k === 4;
-    const nx = le > 0.01 ? (a[3] - a[1]) / le : 0, nz = le > 0.01 ? -(a[2] - a[0]) / le : 0;
-    if (sh && front && le > 3) { g.wall(...a, 0, sh, WHITE, L.shop, 3.6, 3.6, i, ov, 1); if (H - sh > 2.4) g.wall(...a, sh, H, col, ley, cw, fh, i * 3, ov); else g.wall(...a, sh, H, col, L.plain, cw, fh); g.box((a[0] + a[2]) / 2 + nx * .14, (a[1] + a[3]) / 2 + nz * .14, le, .34, sh, sh + .26, Math.atan2(nx, nz), DARK, L.plain, SNOW, L.snow); }
+    const start = Math.floor(hash(b.x + i * 3.7, b.z, 19) * 32), ou = start, nx = le > 0.01 ? (a[3] - a[1]) / le : 0, nz = le > 0.01 ? -(a[2] - a[0]) / le : 0;
+    // a real way in on the street side of flats, offices and public buildings
+    const wayIn = !LEAN && !LITE && (mid || H > 26) && i === b.f && le > 7 && H > 5 && (k === 3 || k === 4 || k === 6); let door = null;
+    if (sh && front && le > 3) { if (wayIn) door = wallWithDoor(g, a, le, sh, WHITE, L.shop, 3.6, 3.6, i, ov); else g.wall(...a, 0, sh, WHITE, L.shop, 3.6, 3.6, i, ov, 1); if (H - sh > 2.4) g.wall(...a, sh, H, col, styled(ley, style), cw, fh, ou, ov); else g.wall(...a, sh, H, col, L.plain, cw, fh); g.box((a[0] + a[2]) / 2 + nx * .14, (a[1] + a[3]) / 2 + nz * .14, le, .34, sh, sh + .26, Math.atan2(nx, nz), DARK, L.plain, SNOW, L.snow); }
     else if (k === 2 && H < 6 && front && le > 5) { g.wall(...a, 0, H, col, L.brick, cw, 40, 0, 0, .05); g.wall(a[0] + (a[2] - a[0]) * .06 + nx * .06, a[1] + (a[3] - a[1]) * .06 + nz * .06, a[2] - (a[2] - a[0]) * .06 + nx * .06, a[3] - (a[3] - a[1]) * .06 + nz * .06, 0, Math.min(3.1, H - .9), WHITE, L.shop, 3.4, 3.3, i, ov, 1); }
     else if (k === 2 && H < 6) { g.wall(...a, 0, H, col, r2 < .5 ? L.plain : L.metal, cw, fh); if (meta && le > 6) { const ry = Math.atan2(nx, nz), tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le, at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d], bn = Math.min(6, Math.max(1, Math.floor(le / 8))); for (let q = 0; q <= bn; q++) { const p2 = at(.35 + (le - .7) * q / bn, .09); g.box(p2[0], p2[1], .34, .2, 0, H - .1, ry, col.map(v => v * .76), L.plain); } const pm = at(le * .5, .05); g.box(pm[0], pm[1], le, .12, 0, Math.min(.55, H * .18), ry, lin('#4c5258'), L.plain); if (le > 8 && H > 3.2) { const ds = le * (.25 + r2 * .45), pd = at(ds, .06); g.box(pd[0], pd[1], 1.25, .12, 0, 2.28, ry, DARK, L.plain); g.box(pd[0], pd[1], .96, .15, .02, 2.15, ry, lin('#3d4349'), L.plain); const pc = at(ds, .46); g.box(pc[0], pc[1], 1.65, .92, 2.38, 2.52, ry, DARK, L.plain, SNOW, L.snow); const pe = at(ds + 1.35, .12); g.box(pe[0], pe[1], .54, .22, 1.15, 1.85, ry, lin('#8c949c'), L.plain, SNOW, L.snow); const pv = at(le * .78, .08); g.box(pv[0], pv[1], 1.3, .16, H - 1.9, H - 1.2, ry, lin('#363c42'), L.metal, SNOW, L.snow); } } }
-    else g.wall(...a, 0, H, col, ley, cw, fh, i * 3, ov);
+    else if (wayIn) door = wallWithDoor(g, a, le, H, col, styled(ley, style), cw, fh, ou, ov);
+    else g.wall(...a, 0, H, col, styled(ley, style), cw, fh, ou, ov);
+    if (door) entrance(g, a, le, nx, nz, door, { k, r, r2, H, no: houseNo(b) });
     if (!LEAN && !LITE && (k === 5 || (k === 2 && H < 6)) && le > 1) {
       // where this wall's own doors already are, so the snow bank leaves them clear
       const nd = k === 5 ? Math.min(5, Math.floor(le / 12)) : 0, doors = Array.from({ length: nd }, (_, q) => [le * (q + .5) / nd, 2.3]);
@@ -1475,14 +1511,11 @@ function block(g, b, r, r2, name, meta) {
     }
     if (le > 1) { g.box((a[0] + a[2]) / 2, (a[1] + a[3]) / 2, le + .26, .42, H - .04, H + .22, Math.atan2(nx, nz), k === 6 ? STONE : LEAN || LITE ? DARK : capColour(r2), L.plain, LEAN || LITE ? SNOW : capColour(r2), LEAN || LITE ? L.snow : L.plain);
       if (le > 5) {
-        trims(g, a, le, nx, nz, { k, H, sh, front: i === b.f, col, r, r2, ley, i });
-        if (meta && !LEAN && !LITE && (k === 6 || (i === b.f && (k === 3 || (k === 4 && !sh))))) {
-          addStreetBase(g, a, le, nx, nz, { k, H, sh: k === 6 ? Math.min(3.8, H * .34) : sh, col, r, r2, i, front: i === b.f });
-        }
-        if ((k === 3 || k === 4 || k === 6) && i === b.f && (meta || H > 26)) addEntranceRecess(g, a, le, nx, nz, { k, H, front: true, col, sh, r });
-        if ((meta || H > 26) && k === 4 && !mc) addOfficeFrame(g, a, le, nx, nz, { H, sh: sh && front ? sh : 0, fh, r });
+        trims(g, a, le, nx, nz, { k, H, sh, front: i === b.f, col, r, r2, ley, i, start, cw, fh });
+        if (mid && !LEAN && !LITE && (k === 6 || (door && k === 3))) footAndBelt(g, a, le, nx, nz, door || { s0: le + .06, s1: le + .06, cv: H / grid(le, H, cw, fh)[1] }, { k, col });
+        if ((meta || H > 26) && k === 4 && !mc) addOfficeFrame(g, a, le, nx, nz, { H, sh: sh && front ? sh : 0, fh, r, door });
         else if (meta && !LEAN && !LITE && k !== 5 && !(k === 2 && H < 6) && ley !== L.bluglass && ley !== L.curtain && (front || ((k === 2 || k === 3) && r > .45) || k === 6)) {
-          addWindowRelief(g, a, le, nx, nz, { y0: sh && front ? sh + .25 : (k === 6 || k === 3 ? Math.min(3.9, H * .34) : 0), y1: H - .6, cw, fh, k, col, r });
+          addWindowRelief(g, a, le, nx, nz, { w: { l: ley, style, start, y0: sh && front ? sh : 0, y1: H, cw, fh }, skip: sh && front ? sh + .25 : 0, door: door?.c, top: H - .3, k, col, r });
         }
         if (meta && i === b.f && H < 14 && r > .45) {
           addIcicleRow(g, a[0] + nx * .18, a[1] + nz * .18, a[2] + nx * .18, a[3] + nz * .18, H - .12, nx, nz, b.x + i * 7.3, .45, 2.2);
@@ -1517,10 +1550,10 @@ function block(g, b, r, r2, name, meta) {
 }
 // what makes a wall read as a building: cornices, piers, awnings, canopies, balconies
 const AWN = ['#a3262c', '#1f5c46', '#1d3f6e', '#c98414', '#3a3d42', '#6b2447'].map(lin), RAIL = lin('#3a4046');
-function trims(g, a, le, nx, nz, { k, H, sh, front, col, r, r2, ley, i }) {
+function trims(g, a, le, nx, nz, { k, H, sh, front, col, r, r2, ley, i, start, cw, fh }) {
   const ry = Math.atan2(nx, nz), tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le, at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d], mid = at(le / 2, .14), dim = col.map(v => v * .8);
   if ((k === 2 || k === 6 || (k === 3 && ley === L.brick)) && H > 5) { const c = k === 6 ? STONE : r2 < .5 ? TRIM : dim; g.box(mid[0], mid[1], le + .34, .60, H - .55, H - .18, ry, c, L.plain, SNOW, L.snow); g.box(mid[0], mid[1], le + .12, .32, H - .95, H - .55, ry, dim); if (front && le < 45) for (let s = .5; s < le; s += 1.5) { const q = at(s, .32); g.box(q[0], q[1], .22, .32, H - .85, H - .55, ry, c); } }
-  if ((k === 2 || k === 3) && H > 6 && le > 9) { const n = Math.min(9, Math.round(le / 7)); for (let q = 0; q <= n; q++) { const w = at(.35 + (le - .7) * q / n, .11); g.box(w[0], w[1], .62, .26, sh && front ? sh + .25 : 0, H - .95, ry, dim, L.plain); } }
+  if ((k === 2 || k === 3) && H > 6 && le > 9) { const n = Math.min(9, Math.round(le / 7)); for (let q = 0; q <= n; q++) { const nu = grid(le, H, cw, fh)[0], w = at(Math.min(le - .3, Math.max(.3, Math.round(q * nu / n) * le / nu)), .09); g.box(w[0], w[1], .58, .22, sh && front ? sh + .25 : 0, H - .95, ry, dim, L.plain); } }
   if (k === 2 && front) { const c = AWN[Math.floor(r * 53) % AWN.length], n = Math.max(1, Math.round(le / 7.2)), y = Math.min(3, H - 1), w = le / n; for (let q = 0; q < n; q++) {
     if (hash(q, r * 99) < .25) continue;
     const s0 = w * q + .5, span = w - 1, m = Math.max(3, Math.round(span / .55)), y1 = y - .15, y0 = y - .85;
@@ -1540,7 +1573,7 @@ function trims(g, a, le, nx, nz, { k, H, sh, front, col, r, r2, ley, i }) {
     }
   } }
   // Apartment balconies: clean slab + slim handrail + corner posts + mid/picket bars (no solid floating cyan boxes)
-  if (k === 3 && H > 6 && H < 45 && le > 12 && ley === L.apt) { const n = Math.min(4, Math.floor(le / 9)), fl = Math.floor(H / 3.4); for (let q = 0; q < n; q++) for (let f = 1; f < fl; f++) { const s = le * (q + .5) / n, w = at(s, .72), y = f * H / fl, o = at(s, 1.40); g.box(w[0], w[1], 3.3, 1.42, y - .10, y + .06, ry, TRIM, L.plain, SNOW, L.snow); g.box(o[0], o[1], 3.3, .06, y + .98, y + 1.04, ry, RAIL, L.plain); g.box(o[0], o[1], 3.3, .04, y + .16, y + .20, ry, RAIL, L.plain); for (const sd of [-1, 0, 1]) { const ep = at(s + sd * 1.6, 1.40); g.box(ep[0], ep[1], .06, .06, y + .06, y + 1.02, ry, RAIL, L.plain); } } }
+  if (k === 3 && H > 6 && H < 45 && le > 12 && ley === L.apt) { const [nu, fl] = grid(le, H, cw, fh), skip = nu > 14 ? 4 : 2; for (let q = 0; q < nu; q++) if (((start + q) & 1) && (start + q) % skip < 2) for (let f = 1; f < fl; f++) { const s = le - (q + .5) * le / nu, w = at(s, .72), y = f * H / fl, o = at(s, 1.40); g.box(w[0], w[1], 3.3, 1.42, y - .10, y + .06, ry, TRIM, L.plain, SNOW, L.snow); g.box(o[0], o[1], 3.3, .06, y + .98, y + 1.04, ry, RAIL, L.plain); g.box(o[0], o[1], 3.3, .04, y + .16, y + .20, ry, RAIL, L.plain); for (const sd of [-1, 0, 1]) { const ep = at(s + sd * 1.6, 1.40); g.box(ep[0], ep[1], .06, .06, y + .06, y + 1.02, ry, RAIL, L.plain); } } }
   if (k === 5) { // Real paneled steel roll-up loading doors (no L.siding house window!) with hood, bollards & lamp
     const n = Math.min(5, Math.floor(le / 12)), dh = Math.min(3.8, H - .8);
     for (let q = 0; q < n; q++) {
@@ -1565,7 +1598,7 @@ function landmark(g, b, name) { const o = obb(b.p); if (!o) return; const am = (
 const PAL = [['#b3202a', '#fff'], ['#14532d', '#fff8e1'], ['#0f3d73', '#fff'], ['#f3c614', '#1c1a12'], ['#fbf7ee', '#a3221f'], ['#22252b', '#ffd76a'], ['#7a1f4b', '#ffe9c9'], ['#0d6e6e', '#fff'], ['#e4571e', '#fff'], ['#f6f3ea', '#173a5e']];
 // the big flat roofs of the landmarks get the same wind-shaped snow and plant; their own parapets stay
 const deck = LEAN || LITE ? null : (g, p, y) => { const o = obb(p); if (!o || o.A < 250) return false; let x = 0, z = 0; for (let i = 0; i < p.length; i += 2) { x += p[i] * 2 / p.length; z += p[i + 1] * 2 / p.length; } roofDeck(g, { p, x, z, h: y }, o, 0, 0, 0, hash, pip, true, false); return true; };
-const CTX = { L, lin, SNOW, WHITE, DARK, STONE, dome, pip, hash, deck }, named = (g, b) => { const o = obb(b.p); if (!o) return false; const n = [g.p.length, g.n.length, g.c.length, g.t.length, g.i.length]; try { return buildLandmark(g, b, o, CTX); } catch (e) { console.warn('landmark', b.name, e); g.p.length = n[0]; g.n.length = n[1]; g.c.length = n[2]; g.t.length = n[3]; g.i.length = n[4]; return false; } };
+export const CTX = { L, lin, SNOW, WHITE, DARK, STONE, dome, pip, hash, deck }, named = (g, b) => { const o = obb(b.p); if (!o) return false; const n = [g.p.length, g.n.length, g.c.length, g.t.length, g.i.length]; try { return buildLandmark(g, b, o, CTX); } catch (e) { console.warn('landmark', b.name, e); g.p.length = n[0]; g.n.length = n[1]; g.c.length = n[2]; g.t.length = n[3]; g.i.length = n[4]; return false; } };
 // A ploughed curb is dirtier on the road side. Each slice is keyed to its
 // distance along the street, so banks meet even across streamed tile edges.
 const BANK_OFFSETS = [-.74, -.58, -.40, -.22, -.04, .14, .32, .50, .72], BANK_HEIGHTS = [0, .30, .72, .80, 1, .84, .60, .34, 0];
@@ -1630,8 +1663,8 @@ function snowbank(g, e, s, side, A, B, zones) {
 // the heavy part of one square, every wall, roof and snow bank as plain numbers: in small steps here while the game opens,
 // in a background thread (blockwork.js) while you drive
 export function* shape(k, d, nr, allZones, detail) {
-  const g = new GB(), meta = detail >= 2 ? { plumes: [], bulbs: [] } : null;
-  for (const b of d.b) { yield; const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3); if (b.k === 0) house(g, b, r, r2, detail >= 1 ? (meta || { plumes: [], bulbs: [] }) : null); else if (b.k === 1) { const p = b.p, n = p.length / 2, c = HC[Math.floor(r * HC.length)]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.wall(p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1], 0, b.h, c, L.plain, 3, 3); } const o = obb(p); if (o) { const P = (a, h, q) => [a * o.ux - q * o.uz, h, a * o.uz + q * o.ux], m = (o.b0 + o.b1) / 2, e = .25, H = b.h + .9; g.quad([P(o.a0 - e, b.h, o.b1 + e), P(o.a1 + e, b.h, o.b1 + e), P(o.a1 + e, H, m), P(o.a0 - e, H, m)], SNOW, L.snow); g.quad([P(o.a1 + e, b.h, o.b0 - e), P(o.a0 - e, b.h, o.b0 - e), P(o.a0 - e, H, m), P(o.a1 + e, H, m)], SNOW, L.snow); g.quad([P(o.a0, b.h, o.b0), P(o.a0, b.h, o.b1), P(o.a0, H, m)], c, L.plain); g.quad([P(o.a1, b.h, o.b1), P(o.a1, b.h, o.b0), P(o.a1, H, m)], c, L.plain); } } else if (!named(g, b)) { block(g, b, r, r2, b.name, detail >= 2 ? meta : null); landmark(g, b, b.name); } }
+  const g = new GB(), meta = detail >= 2 ? { plumes: [], bulbs: [] } : null; g.plain = detail < 2;
+  for (const b of d.b) { yield; const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3); if (b.k === 0) house(g, b, r, r2, detail >= 1 ? (meta || { plumes: [], bulbs: [] }) : null); else if (b.k === 1) { const p = b.p, n = p.length / 2, c = HC[Math.floor(r * HC.length)]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.wall(p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1], 0, b.h, c, L.plain, 3, 3); } const o = obb(p); if (o) { const P = (a, h, q) => [a * o.ux - q * o.uz, h, a * o.uz + q * o.ux], m = (o.b0 + o.b1) / 2, e = .25, H = b.h + .9; g.quad([P(o.a0 - e, b.h, o.b1 + e), P(o.a1 + e, b.h, o.b1 + e), P(o.a1 + e, H, m), P(o.a0 - e, H, m)], SNOW, L.snow); g.quad([P(o.a1 + e, b.h, o.b0 - e), P(o.a0 - e, b.h, o.b0 - e), P(o.a0 - e, H, m), P(o.a1 + e, H, m)], SNOW, L.snow); g.quad([P(o.a0, b.h, o.b0), P(o.a0, b.h, o.b1), P(o.a0, H, m)], c, L.plain); g.quad([P(o.a1, b.h, o.b1), P(o.a1, b.h, o.b0), P(o.a1, H, m)], c, L.plain); } } else if (!named(g, b)) { block(g, b, r, r2, b.name, detail >= 2 ? meta : null, detail >= 1); landmark(g, b, b.name); } }
   const [tx, tz] = k.split(',').map(Number);
   const cx = (tx + .5) * TILE, cz = (tz + .5) * TILE;
   // Include adjacent curbs whose centreline belongs to this tile.
@@ -1663,17 +1696,23 @@ export class City {
     this.groundU = { qual: { value: 0 } };
     this.detail = (opt.view || 900) > 850 ? 2 : (opt.view || 900) > 600 ? 1 : 0;
     this.ground = new Ground(M, U, opt, this.groundU); this.group.add(this.ground.group); this.walls = opt.walls; this.mat = facadeMaterial(opt.aniso, U, opt.pics); this.mat.shadowSide = THREE.FrontSide;
-    this.tiles = new Map(); this.queue = []; const T = new Map(), pend = new Map(), self = this; const tk = (x, z) => Math.floor(x / TILE) + ',' + Math.floor(z / TILE); const at = k => { let t = T.get(k); if (!t) T.set(k, t = { b: [], e: [], s: [] }); return t; }; this.T = { has: k => T.has(k) || pend.has(k) || !!M.outer.b[k] || !!M.outer.s[k], get: k => { self.grow(k); return T.get(k); } }; this.at = at; this.pend = pend; const far = new GB();
-    for (const b of M.blds) { if (b.name === 'Sasktel') b.h = 50.7; if (b.h > 26 || /Legislative/.test(b.name)) { const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3); if (named(far, b)) continue; block(far, b, r, r2, b.name, null); if (/Legislative|Brandt|Rosary/.test(b.name)) { const big = M.blds.filter(q => q.n === b.n).every(q => q.r <= b.r); if (big) landmark(far, b, b.name); } } else at(tk(b.x, b.z)).b.push(b); }
+    this.tiles = new Map(); this.queue = []; const T = new Map(), pend = new Map(), self = this; const tk = (x, z) => Math.floor(x / TILE) + ',' + Math.floor(z / TILE); const at = k => { let t = T.get(k); if (!t) T.set(k, t = { b: [], e: [], s: [] }); return t; }; this.T = { has: k => T.has(k) || pend.has(k) || !!M.outer.b[k] || !!M.outer.s[k], get: k => { self.grow(k); return T.get(k); } }; this.at = at; this.at0 = k => T.get(k); this.pend = pend; const far = new GB();
+    for (const b of M.blds) { b.h = HEIGHT[b.name] || b.h; if (b.h > 26 || /Legislative/.test(b.name)) { const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3); if (named(far, b)) continue; block(far, b, r, r2, b.name, null); if (/Legislative|Brandt|Rosary/.test(b.name)) { const big = M.blds.filter(q => q.n === b.n).every(q => q.r <= b.r); if (big) landmark(far, b, b.name); } } else at(tk(b.x, b.z)).b.push(b); }
     this.lod = new Lod(); this.lod.far = this.detail >= 2 ? 1 : this.detail ? .85 : .7; this.lod.add(far.geo(), this.mat, this.group, 250);
     for (const e of M.edges) if (e.c <= 3) { let l = ''; for (let s = 0; s <= e.len + 19; s += 20) { const q = sampleEdge(e, s), k = tk(q.x, q.z); if (k !== l) { l = k; let a = pend.get(k); if (!a) pend.set(k, a = []); if (a.at(-1) !== e) a.push(e); } } }
     for (const s of M.signs) at(tk(s[0] / 10, s[1] / 10)).s.push(s);
-    this.signMat = []; this.view = opt.view || 900; this.gu = opt.gu || {}; this.jobs = []; this.tileMeta = new Map(); this.banks = new Set();
+    this.signMat = []; this.view = opt.view || 900; this.gu = opt.gu || {}; this.jobs = []; this.tileMeta = new Map(); this.banks = new Set(); this.beyond = new FarCity(this);
   }
   // Unpacks a tile the first time anything asks for it: road pieces, and outside the middle also buildings with their walls
   grow(k) {
     const M = this.M, E = this.pend.get(k), B = M.outer.b[k]; if (E) { this.pend.delete(k); const t = this.at(k), q = {}, [i, j] = k.split(',').map(Number); for (const e of E) for (let s = 0; s < e.len; s += 4) { sampleEdge(e, s + .01, q); if (Math.floor(q.x / TILE) === i && Math.floor(q.z / TILE) === j) t.e.push([e, s]); } }
-    if (B) { delete M.outer.b[k]; const t = this.at(k); for (const raw of B) { const b = mkBld(raw, M.blds.length, M.names); M.blds.push(b); this.walls?.house(b); t.b.push(b); } }
+    if (B) { delete M.outer.b[k]; const t = this.at(k), id = outerId(k); for (const [n, raw] of B.entries()) { const b = mkBld(raw, id + n, M.names); M.blds.push(b); this.walls?.house(b); t.b.push(b); } }
+  }
+  // what stands in a square, without unpacking it: enough for the far city and its trees
+  peek(k) {
+    const M = this.M, t = this.T.has(k) ? this.at0(k) : null, B = M.outer.b[k], id = outerId(k), out = { b: B ? B.map((raw, n) => mkBld(raw, id + n, M.names)) : t?.b || [], e: t?.e || [] }, E = this.pend.get(k);
+    if (E) { const q = {}, [i, j] = k.split(',').map(Number); out.e = []; for (const e of E) for (let s = 0; s < e.len; s += 4) { sampleEdge(e, s + .01, q); if (Math.floor(q.x / TILE) === i && Math.floor(q.z / TILE) === j) out.e.push([e, s]); } }
+    return out;
   }
   bankY() { const s = SZ.sno.value; return s > .995 ? 1 : Math.max(0, (s - .7) / .3) * .9; }
   melt() { const y = this.bankY(); if (y === this.bankH) return; this.bankH = y; for (const m of this.banks) { m.scale.y = y; m.visible = y > .02; m.updateMatrixWorld(true); } }
@@ -1701,7 +1740,7 @@ export class City {
   send(k) {
     const d = this.T.get(k); if (!d) return this.tiles.set(k, new THREE.Group()); const slim = new Map(), [i, j] = k.split(',').map(Number), cx = (i + .5) * TILE, cz = (j + .5) * TILE;
     const e = d.e.map(([e, s]) => { let q = slim.get(e); if (!q) slim.set(e, q = { id: e.id, a: e.a, b: e.b, w: e.w, len: e.len, p: e.p, cum: e.cum }); return [q, s]; });
-    const b = d.b.map(({ i, k, h, f, n, name, p, x, z, r }) => ({ i, k, h, f, n, name, p, x, z, r }));
+    const b = d.b.map(({ i, k, h, f, n, name, p, x, z, r, look }) => ({ i, k, h, f, n, name, p, x, z, r, look }));
     this.sent.set(k, 1); this.helper.postMessage({ k, b, e, zones: this.zones.filter(([x, z, r]) => Math.max(Math.abs(x - cx), Math.abs(z - cz)) < TILE / 2 + r + 32) });
   }
   // a finished square: its numbers go to the graphics chip a little per frame, and only then is it shown
@@ -1748,6 +1787,7 @@ export class City {
       if (!this.job && this.back.length) { const m = this.back.shift(), [i, j] = m.k.split(',').map(Number); if (!this.tiles.has(m.k) && Math.hypot(i - cx, j - cz) <= R + 1.6) this.job = { k: m.k, it: this.settle(m) }; }
       const end = performance.now() + 1.5; while (this.job) { const r = this.job.it.next(); if (r.done) { put(this.job.k, r.value); this.job = null; } if (r.done || r.value || performance.now() > end) break; }
     } else if (this.job || this.queue.length) { if (!this.hired) this.hire(); const end = performance.now() + (near < 1.3 ? 6 : 3); do { if (!this.job) { const k = this.queue.shift()[1]; this.job = { k, it: this.steps(k) }; } const r = this.job.it.next(); if (r.done) { put(this.job.k, r.value); this.job = null; if (!this.queue.length) break; } } while (performance.now() < end); }
+    this.beyond.update(x, z, whole);
     this.kitBusy = kitUpdate(x, z, this.view > 900 ? 70 : this.view > 600 ? 55 : 40, whole);
     return this.queue.length + (this.job ? 1 : 0) + (this.sent?.size || 0) + (this.back?.length || 0); }
   night(v) { for (const m of this.signMat) m.emissiveIntensity = .08 + v * .95; }

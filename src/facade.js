@@ -2,6 +2,7 @@
 // All geometry writes directly into world.js's GB buffer builder (zero extra draw calls per building!)
 // and registers deterministic steam/smoke plume + festive string-light anchors for clutter.js.
 import { L } from './citytex.js';
+import { winOf, grid } from './glazing.js';
 import { keyOf } from './landmarks.js';
 
 export const lin = h => {
@@ -68,191 +69,38 @@ export function addIcicleRow(g, x0, z0, x1, z1, y, nx, nz, seed, maxLen = .46, s
 
 // Office blocks: a band at every floor, upright fins, corner piers, a stone base and a deep cornice, so the glass reads as floors
 const ALU = lin('#a3a9ae'), BRONZE = lin('#8a7660');
-export function addOfficeFrame(g, a, le, nx, nz, { H, sh, fh, r }) {
+export function addOfficeFrame(g, a, le, nx, nz, { H, sh, fh, r, door }) {
   if (le < 4 || H < 7) return;
   const ry = Math.atan2(nx, nz), tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le, at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d];
   const band = r < .34 ? STONE : r < .7 ? ALU : BRONZE, y0 = sh || 0, n = Math.max(1, Math.round((H - y0) / fh)), step = (H - y0) / n, skip = n > 16 ? 2 : 1;
-  const run = (lo, hi, d, col, top = col, tl = L.plain) => { const m = at(le / 2, d / 2 - .03); g.box(m[0], m[1], le + d, d + .06, lo, hi, ry, col, L.plain, top, tl); };
+  const run = (lo, hi, d, col, top = col, tl = L.plain) => { for (const [p, q] of door && lo < 2 ? [[-d / 2, door.s0], [door.s1, le + d / 2]] : [[-d / 2, le + d / 2]]) { if (q - p < .15) continue; const m = at((p + q) / 2, d / 2 - .03); g.box(m[0], m[1], q - p, d + .06, lo, hi, ry, col, L.plain, top, tl); } };
   for (let i = skip; i < n; i += skip) run(y0 + i * step - .24, y0 + i * step + .14, .14, band);
-  const bays = Math.max(1, Math.round(le / 6.4));
-  for (let i = 0; i <= bays; i++) { const end = i === 0 || i === bays, q = at(Math.min(le - .2, Math.max(.2, le * i / bays)), end ? .10 : .12); g.box(q[0], q[1], end ? .55 : .16, end ? .24 : .26, y0, H - .5, ry, end ? STONE : band, L.plain); }
+  const nu = Math.max(1, Math.round(le / 3.2)), bays = Math.max(1, Math.round(nu / 2)); // on the lines between two window bays
+  for (let i = 0; i <= bays; i++) { const end = i === 0 || i === bays, q = at(Math.min(le - .2, Math.max(.2, le * Math.min(nu, i * 2) / nu)), end ? .10 : .12); g.box(q[0], q[1], end ? .55 : .16, end ? .24 : .26, y0, H - .5, ry, end ? STONE : band, L.plain); }
   if (sh) run(sh + .26, sh + .72, .22, STONE, SNOW, L.snow); else { run(0, 1.05, .22, STONE.map(v => v * .55)); run(1.05, 1.22, .30, STONE, SNOW, L.snow); }
   run(H - .78, H - .46, .26, STONE); run(H - .46, H - .04, .48, STONE, SNOW, L.snow);
 }
 
-// Add projecting window sills, lintels & jamb reveals along a building facade edge
-export function addWindowRelief(g, a, le, nx, nz, { y0, y1, cw, fh, k, col, r }) {
-  if (le < 4.5 || y1 - y0 < 2.2) return;
-  const ry = Math.atan2(nx, nz);
-  const tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le;
-  const at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d];
-  const floors = Math.max(1, Math.round((y1 - y0) / fh));
-  const fStep = (y1 - y0) / floors;
-  const bays = Math.max(1, Math.round(le / cw));
-  const bStep = le / bays;
-  const sillC = k === 6 ? STONE : (r < .5 ? TRIM : STONE);
-  const lintelC = k === 6 ? STONE : col.map(v => v * .70);
-  // Keep triangle budget tight on mid/tall buildings with crisp string courses & vertical pier fins
-  if (floors > 6 || floors * bays > 32) {
-    const step = k === 4 ? fStep * 2 : fStep;
-    const mid = at(le / 2, .13);
-    for (let y = y0 + step; y < y1 - .45; y += step) {
-      g.box(mid[0], mid[1], le + .16, .26, y - .10, y + .09, ry, k === 4 ? DARK : sillC, L.plain, SNOW, L.snow);
-    }
-    // Subtle vertical pilaster fins every 2-3 bays on tall blocks to catch raking sun
-    const pStep = bays >= 6 ? Math.max(2, Math.round(bays / 3)) : 2;
-    for (let bi = pStep; bi < bays; bi += pStep) {
-      const pf = at(bStep * bi, .10);
-      g.box(pf[0], pf[1], .24, .20, y0, y1, ry, k === 4 ? DARK : col.map(v => v * .80), L.plain);
-    }
-    return;
-  }
-  const ww = Math.min(bStep * .58, k === 4 ? 2.1 : 1.75);
-  for (let fl = 0; fl < floors; fl++) {
-    const fy = y0 + fl * fStep;
-    const sillY = fy + fStep * .22;
-    const headY = fy + fStep * .78;
-    // Continuous thin string/belt course on masonry blocks
-    if (fl > 0 && ((k === 2 && (fl === 1 || fl === floors - 1)) || (k === 6 && fl % 2 === 0) || (k === 3 && fl % 2 === 0))) {
-      const mid = at(le / 2, .12);
-      g.box(mid[0], mid[1], le + .20, .24, fy - .11, fy + .09, ry, sillC, L.plain, SNOW, L.snow);
-    }
-    for (let bi = 0; bi < bays; bi++) {
-      const sc = bStep * (bi + .5);
-      const pS = at(sc, .13);
-      // Projecting snow-capped sill (15-16 cm reveal depth)
-      g.box(pS[0], pS[1], ww + .22, .26, sillY - .10, sillY + .03, ry, sillC, L.plain, SNOW, L.snow);
-      // Projecting lintel hood + left/right jamb reveals on brick, stone & apt buildings
-      if (k === 2 || k === 6 || k === 3) {
-        const pL = at(sc, .11);
-        g.box(pL[0], pL[1], ww + .28, .22, headY, headY + .18, ry, lintelC, L.plain, SNOW, L.snow);
-        if (floors <= 3 && bi < 5) {
-          for (const side of [-1, 1]) {
-            const pJ = at(sc + side * (ww * .5 + .05), .075);
-            g.box(pJ[0], pJ[1], .10, .15, sillY + .02, headY, ry, col.map(v => v * .76), L.plain);
-          }
-        }
-      }
-    }
-  }
-}
-
-// Add recessed entrance surround, canopy soffit, lighting strip and flanking sconces
-export function addEntranceRecess(g, a, le, nx, nz, { k, H, front, col, sh, r }) {
-  if (!front || le < 7 || H < 4) return;
-  const ry = Math.atan2(nx, nz);
-  const tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le;
-  const at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d];
-  const sc = le * .5;
-  const W = Math.min(5.6, le * .46);
-  const ch = Math.min(3.35, H - .8);
-  const frameC = k === 6 ? STONE : DARK;
-  const pierC = k === 6 ? STONE : col.map(v => v * .72);
-  // Deeper side piers & lintel to create a real recessed lobby threshold
-  for (const s of [-1, 1]) {
-    const pP = at(sc + s * (W * .5 - .22), .22);
-    g.box(pP[0], pP[1], .44, .44, 0, ch, ry, pierC, L.plain);
-    // Flanking wall lamp / sconce on outer face of pier
-    const pL = at(sc + s * (W * .5 + .22), .16);
-    g.box(pL[0], pL[1], .14, .18, 2.05, 2.34, ry, DARK, L.plain);
-    g.box(pL[0] + nx * .06, pL[1] + nz * .06, .09, .08, 2.10, 2.28, ry, BULB_WARM, L.plain);
-  }
-  // Stepped canopy with underside soffit + warm entrance trim bar
-  const pC = at(sc, 1.15);
-  g.box(pC[0], pC[1], W + .4, 2.3, ch, ch + .28, ry, frameC, L.plain, SNOW, L.snow);
-  g.box(pC[0], pC[1], W + .2, 2.1, ch - .06, ch, ry, SOFFIT, L.plain);
-  // Warm soffit light bar tucked beneath canopy
-  const pS = at(sc, .95);
-  g.box(pS[0], pS[1], W * .55, .14, ch - .09, ch - .05, ry, BULB_WARM, L.plain);
-  // Support columns pulled slightly back from edge for clean modern silhouette
-  for (const s of [-1, 1]) {
-    const q = at(sc + s * (W * .5 - .28), 2.02);
-    g.box(q[0], q[1], .18, .18, 0, ch, ry, frameC, L.plain);
-  }
-  // Recessed threshold frame
-  const pD = at(sc, .07);
-  g.wall(pD[0] - tx * (W * .5 - .44), pD[1] - tz * (W * .5 - .44), pD[0] + tx * (W * .5 - .44), pD[1] + tz * (W * .5 - .44), 0, Math.min(2.9, ch - .15), [1, 1, 1], L.shop, Math.max(2.6, W - .88), Math.min(2.9, ch - .15), 2, 0, 1);
-}
-
-// Street-level base for mid-rise and tall buildings (stone/apt/office): darker plinth, ground-floor shop/lobby bays,
-// recessed entrance canopy, sign band, piers, doors, vents, downpipe and wall lamps using merged tile geometry only.
-export function addStreetBase(g, a, le, nx, nz, { k, H, sh, col, r, r2, i, front }) {
-  if (le < 5.5 || H < 4.5) return;
-  const ry = Math.atan2(nx, nz);
-  const tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le;
-  const at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d];
-  const baseH = sh || Math.min(3.8, H * .34);
-  const plinthH = .72;
-  const plinthC = k === 6 ? STONE.map(v => v * .46) : col.map(v => v * .38);
-  const pierC = k === 6 ? STONE.map(v => v * .76) : col.map(v => v * .70);
-  const bandC = r < .35 ? lin('#2a3036') : r < .68 ? lin('#3a2f28') : lin('#242d36');
-  const capC = k === 6 ? STONE.map(v => v * .88) : TRIM;
-
-  // Darker stone plinth + thin drip ledge along the pavement edge
-  const mid = at(le * .5, .07);
-  g.box(mid[0], mid[1], le + .16, .16, 0, plinthH, ry, plinthC, L.slab);
-  g.box(mid[0] + nx * .03, mid[1] + nz * .03, le + .22, .20, plinthH, plinthH + .07, ry, capC, L.plain, SNOW, L.snow);
-
-  // Projecting sign band / fascia + thin snow-capped cornice separating ground floor from upper stories
-  const signLo = Math.max(plinthH + 2.15, baseH - .56);
-  const mBand = at(le * .5, .09);
-  g.box(mBand[0], mBand[1], le + .18, .20, signLo, baseH, ry, bandC, L.plain);
-  g.box(mBand[0] + nx * .07, mBand[1] + nz * .07, le + .28, .32, baseH, baseH + .14, ry, capC, L.plain, SNOW, L.snow);
-
-  // Bays: shop windows / dark lobby glazing between solid masonry piers
-  const bays = Math.max(1, Math.min(8, Math.round(le / 4.2)));
-  const bStep = le / bays;
-  const hasShop = front || (k === 6 && le >= 7) || (k === 3 && le >= 9) || (k === 4 && le >= 7);
-  const entBay = hasShop && bays >= 2 ? Math.floor(bays / 2) : (hasShop && le >= 7.5 ? 0 : -1);
-
-  for (let bi = 0; bi < bays; bi++) {
-    const s0 = bi * bStep, s1 = (bi + 1) * bStep, sc = (s0 + s1) * .5;
-    const isEnt = bi === entBay && !(front && (k === 3 || k === 4 || k === 6));
-    if (isEnt) {
-      // Recessed entrance with dark frame, stepped canopy and warm soffit light
-      const eW = Math.min(3.1, bStep - .7);
-      const p0 = at(sc - eW * .5, .05), p1 = at(sc + eW * .5, .05);
-      g.wall(p0[0], p0[1], p1[0], p1[1], .05, signLo - .08, [1, 1, 1], L.shop, Math.max(2.6, eW), signLo - .12, bi + i, 0, 1);
-      const pCan = at(sc, .92);
-      g.box(pCan[0], pCan[1], eW + .65, 1.84, signLo - .10, signLo + .14, ry, bandC, L.plain, SNOW, L.snow);
-      g.box(pCan[0], pCan[1], eW + .45, 1.66, signLo - .15, signLo - .10, ry, SOFFIT, L.plain);
-      g.box(pCan[0], pCan[1], eW * .6, .14, signLo - .18, signLo - .14, ry, BULB_WARM, L.plain);
-      for (const sd of [-1, 1]) {
-        const pPost = at(sc + sd * (eW * .5 + .06), 1.66);
-        g.box(pPost[0], pPost[1], .13, .13, 0, signLo - .10, ry, DARK, L.plain);
-      }
-    } else if (hasShop && !(bi === bays - 1 && bays >= 4 && !front && r2 > .35)) {
-      // Shop window bay reusing existing lit shop room / lobby glazing
-      const pad = .38;
-      const p0 = at(s0 + pad, .048), p1 = at(s1 - pad, .048);
-      const wWin = bStep - pad * 2;
-      if (wWin > 1.4) {
-        g.wall(p0[0], p0[1], p1[0], p1[1], plinthH + .07, signLo - .04, [1, 1, 1], L.shop, Math.max(2.8, wWin), signLo - plinthH - .10, bi * 2 + i, Math.floor(r * 13), 1);
-        // Thin dark mullion framing top transom
-        const pTr = at(sc, .07);
-        g.box(pTr[0], pTr[1], wWin + .08, .08, signLo - .55, signLo - .49, ry, DARK, L.plain);
-      }
-    } else {
-      // Secondary solid bay: steel service door + exhaust louver vent
-      const pDoor = at(sc - .45, .06);
-      g.box(pDoor[0], pDoor[1], 1.18, .12, 0, 2.28, ry, DARK, L.plain);
-      g.box(pDoor[0] + nx * .03, pDoor[1] + nz * .03, .98, .08, .04, 2.16, ry, lin('#3f464d'), L.plain);
-      const pV = at(sc + .85, .07);
-      g.box(pV[0], pV[1], .86, .12, plinthH + 1.05, plinthH + 1.65, ry, METAL_D, L.plain);
-      g.box(pV[0] + nx * .04, pV[1] + nz * .04, .74, .06, plinthH + 1.12, plinthH + 1.58, ry, LOUVER, L.plain);
-    }
-  }
-
-  // Masonry piers dividing bays + warm wall sconces at eye height
-  for (let bi = 0; bi <= bays; bi++) {
-    const s = Math.min(le - .26, Math.max(.26, bi * bStep));
-    const end = bi === 0 || bi === bays;
-    const pP = at(s, .10);
-    g.box(pP[0], pP[1], end ? .56 : .48, .22, plinthH, baseH, ry, pierC, L.plain);
-    if (!end && (bi % 2 === 1 || bays <= 3)) {
-      const pL = at(s, .24);
-      g.box(pL[0], pL[1], .14, .16, 2.12, 2.38, ry, DARK, L.plain);
-      g.box(pL[0] + nx * .05, pL[1] + nz * .05, .09, .08, 2.16, 2.32, ry, BULB_WARM, L.plain);
+// Stone sills and heads standing out from the wall, exactly where the shader draws the windows. w: the wall as GB.wall cut it
+export function addWindowRelief(g, a, le, nx, nz, { w, skip, door, top, k, col, r }) {
+  if (le < 3 || top - skip < 2.2) return;
+  const { l, style, start, y0, y1, cw, fh } = w, [nu, nv] = grid(le, y1 - y0, cw, fh), cu = le / nu, cv = (y1 - y0) / nv;
+  const ry = Math.atan2(nx, nz), tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le, at = (s, d) => [a[0] + tx * s + nx * d, a[1] + tz * s + nz * d];
+  const sillC = k === 6 ? STONE : (r < .5 ? TRIM : STONE), headC = k === 6 ? STONE : r < .5 ? STONE.map(v => v * .8) : col.map(v => v * .70), many = nu * nv > 70;
+  for (let f = 0; f < nv; f++) {
+    const fy = y0 + f * cv; if (fy < skip - .6 * cv) continue;
+    // a course of stone at some of the floors
+    if (fy > skip + .5 && (many || (k === 2 && (f === 1 || f === nv - 1)) || (k !== 2 && f % 2 === 0))) { const m = at(le / 2, .06); g.box(m[0], m[1], le + .12, .18, fy - .10, fy + .08, ry, sillC, L.plain, SNOW, L.snow); }
+    for (let c = 0; c < nu; c++) {
+      if (!f && c === door) continue;
+      const W = winOf(l, style, start + c, [cu, cv]); if (!W) return; const lo = fy + W.y0, hi = fy + W.y1; if (lo < skip || hi > top || W.y0 < .3) continue;
+      const s = le - (c + .5) * cu, p = at(s, .06);
+      g.box(p[0], p[1], W.hw * 2 + .24, .20, lo - .11, lo, ry, sillC, L.plain, SNOW, L.snow);
+      if (l !== L.arch && l !== L.apt && !(many && c % 2)) { const q = at(s, .035); g.box(q[0], q[1], W.hw * 2 + .22, .13, hi, hi + .20, ry, headC, L.plain, SNOW, L.snow); }
+      // a moulded surround, so that the opening casts a real shadow
+      if (l !== L.arch && l !== L.apt && nv <= 4 && !many) for (const e of [-1, 1]) { const q = at(s + e * (W.hw + .06), .045); g.box(q[0], q[1], .13, .15, lo, hi, ry, headC, L.plain); }
+      if (l === L.arch && !many) { // a round hood of five stones
+        const cy = hi - W.hw, R = W.hw + .10; for (let q = 0; q < 6; q++) { const t = Math.PI * (q + .5) / 6, u = at(s + Math.cos(t) * R, .04), vy = cy + Math.sin(t) * R; g.box(u[0], u[1], .20 + .12 * Math.sin(t), .15, vy - .13, vy + .13, ry, sillC, L.plain); } }
     }
   }
 }
@@ -479,7 +327,7 @@ export function addRoofClutter(g, b, o, par, r, r2, hashFn, pipFn, plumes) {
 }
 
 // Add enhanced residential house details: downpipes on front & side eaves, side electric/gas meter, side brick chimney, vents, icicles, porch light & string lights
-export function addHouseDetails(g, { x0, z0, dx, dz, le, nx, nz, ry, y, r, r2, dt, col, y1, bm, o, bulbs, plumes, b, fine }) {
+export function addHouseDetails(g, { x0, z0, dx, dz, le, nx, nz, ry, y, r, r2, dt, col, y1, bm, o, bulbs, plumes, b, fine, under, gable }) {
   const at = (s, d) => [x0 + dx * s + nx * d, z0 + dz * s + nz * d];
   // Downpipes at front corners
   addDownpipe(g, x0, z0, nx, nz, 0, y);
@@ -556,7 +404,8 @@ export function addHouseDetails(g, { x0, z0, dx, dz, le, nx, nz, ry, y, r, r2, d
 
   // Subtle icicles along front eave
   if (r2 > .22 && le > 4.2) {
-    addIcicleRow(g, x0 + nx * .44, z0 + nz * .44, x0 + dx * le + nx * .44, z0 + dz * le + nz * .44, y - .12, nx, nz, r * 91 + r2 * 13, .52, .82);
+    const d = fine ? .6 : .44, ice = (s, q) => { if (q - s > 1.2) addIcicleRow(g, x0 + dx * s + nx * d, z0 + dz * s + nz * d, x0 + dx * q + nx * d, z0 + dz * q + nz * d, y - .12, nx, nz, r * 91 + r2 * 13 + s, .52, .82); };
+    if (under) { ice(0, under[0] - .3); ice(under[1] + .3, le); } else ice(0, le);
   }
 
   // Front step handrails for narrow houses (porch() only handles le >= 7)
@@ -573,7 +422,7 @@ export function addHouseDetails(g, { x0, z0, dx, dz, le, nx, nz, ry, y, r, r2, d
 
   // Rounded uneven roof snow lip at both eaves & bare shingle melt patch around chimney (fine only, low vertex count)
   if (fine && o && y1 > y + .35) {
-    const e = .45, H = y1 - y, half = (o.b1 - o.b0) / 2 + e, hip = r < .35 ? (o.b1 - o.b0) * .35 : 0;
+    const e = .6, H = y1 - y, half = (o.b1 - o.b0) / 2 + e, hip = r < .35 ? (o.b1 - o.b0) * .35 : 0;
     const Pr = (a, h, q) => [a * o.ux - q * o.uz, h, a * o.uz + q * o.ux];
     const roofY = q => y + .06 + (H + .1) * Math.max(0, Math.min(1, 1 - Math.abs(q - bm) / half));
     const aL = o.a0 - e + hip * .35, aR = o.a1 + e - hip * .35;
@@ -646,9 +495,9 @@ export function addHouseDetails(g, { x0, z0, dx, dz, le, nx, nz, ry, y, r, r2, d
     const palette = r < .18 ? 0 : r < .30 ? 1 : 2; // 0: warm white, 1: gold/amber Diwali, 2: muted festive multi
     for (let i = 0; i < n; i++) {
       const s = (i + .5) / n * le;
-      const bp = at(s, .46);
+      const on = under && s > under[0] && s < under[1], bp = at(s, on ? gable ? 2.0 : 2.36 : fine ? .62 : .46);
       const sag = Math.sin((i % 5) / 4 * Math.PI) * .14;
-      bulbs.push({ x: bp[0], y: y - .12 - sag, z: bp[1], p: palette, i });
+      bulbs.push({ x: bp[0], y: y - (on ? gable ? .5 : .66 : .12) - sag, z: bp[1], p: palette, i });
     }
   }
 
