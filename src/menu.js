@@ -70,6 +70,22 @@ export function portrait(G) {
   me.group.rotation.y = a - .34;
   C.position.set(x + sn * R, y - .17, z + cs * R);
   C.lookAt(x - cs * side, y, z + sn * side);
+  // Traffic and pedestrians restore visibility before each camera update.
+  // Keep the short sightline to the actor clear while the street moves behind them.
+  for (const v of G.traffic.cars) {
+    const dx = v.x - x, dz = v.z - z;
+    if (Math.abs(dx) + Math.abs(dz) > 2 * (R + v.spec.length)) continue;
+    const sin = Math.sin(v.yaw), cos = Math.cos(v.yaw);
+    for (const offset of v.cs) {
+      const u = dx + sin * offset, w = dz + cos * offset;
+      const t = Math.max(0, Math.min(R, u * sn + w * cs));
+      if ((u - sn*t)**2 + (w - cs*t)**2 < (v.r + .28)**2) { v.v.group.visible = false; break; }
+    }
+  }
+  for (const p of G.peds.list) {
+    const dx = p.x - x, dz = p.z - z, t = dx * sn + dz * cs;
+    if (t > 0 && t < R + .3 && Math.abs(dx * cs - dz * sn) < .5) p.c.group.visible = false;
+  }
   const [key, rim] = G.pl;
   key.position.set(x + sn * 1.4 - cs, 2.2, z + cs * 1.4 + sn);
   key.color.copy(rig.key); key.intensity = 3.3;

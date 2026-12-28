@@ -194,9 +194,10 @@ export class Cloud {
     const signed = mode === 'in', log = mode === 'log', rec = mode === 'rec', create = mode === 'new';
     const label = log ? t('સાઇન ઇન','Sign in') : create ? t('એકાઉન્ટ બનાવો','Create account') : t('પાસવર્ડ બદલો','Reset password');
     const field = (name, title, type, auto, hint = '') =>
-      `<label><span>${title}${hint ? `<small>${hint}</small>` : ''}</span>
+      `<div class="accountField"><label><span>${title}${hint ? `<small>${hint}</small>` : ''}</span>
         <input type="${type}" name="${name}" autocomplete="${auto}" autocapitalize="off" spellcheck="false" required
-          maxlength="${name === 'pass' ? 100 : 24}" aria-describedby="account-error"></label>`;
+          maxlength="${name === 'pass' ? 100 : 24}" aria-describedby="account-error"></label>
+        ${type === 'password' ? `<button type="button" data-a="reveal">${t('બતાવો', 'Show')}</button>` : ''}</div>`;
     const finish = () => G.roomLink || G.serverLink ? G.lobby.open() : h.title(!G.playing);
     const language = `<button type="button" class="quiet" data-a="lang">${en ? 'ગુજરાતી' : 'English'}</button>`;
     let body;
@@ -215,7 +216,8 @@ export class Cloud {
           <button type="button" class="quiet" data-a="out">${t('સાઇન આઉટ','Sign out')}</button>
         </div>`;
     } else {
-      body = `<h1>${label}</h1>
+      body = `<div class="accountHeading"><h1>${label}</h1>
+        ${log && !this.lapsed ? `<button type="button" class="quiet" data-a="m:new">${t('એકાઉન્ટ બનાવો','Create account')}</button>` : ''}</div>
         ${guest && create ? `<p>${t('એકાઉન્ટ બનાવવાથી તારી અત્યારની ગેમ પણ સાચવાશે.', 'Create an account to keep the game on this device.')}</p>` : ''}
         <form class="ac">
           ${field('name',t('નામ','Name'),'text','username', create ? t('૩–૨૦ અક્ષર, જગ્યા વગર','3–20 characters, no spaces') : '')}
@@ -225,7 +227,6 @@ export class Cloud {
           <button type="submit" class="go primary">${label}</button>
         </form>
         <div class="accountOptions">
-          ${log && !this.lapsed ? `<button type="button" data-a="m:new">${t('એકાઉન્ટ બનાવો','Create account')}</button>` : ''}
           ${log ? `<button type="button" data-a="m:rec">${t('પાસવર્ડ ભૂલી ગયો?', 'Forgot password?')}</button>` : `<button type="button" data-a="m:log">${t('સાઇન ઇન','Sign in')}</button>`}
         </div>`;
     }
@@ -270,6 +271,12 @@ export class Cloud {
       const b = e.target.closest('[data-a]');
       if (!b || b.disabled) return;
       const [a, x] = b.dataset.a.split(':');
+      if (a === 'reveal') {
+        const input = f.elements.pass, show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        b.textContent = show ? t('છુપાવો', 'Hide') : t('બતાવો', 'Show');
+        return;
+      }
       if (a === 'm' || a === 'lang') {
         const v = f && new FormData(f);
         if (a === 'lang') { G.set.lang = en ? 'gu' : 'en'; G.persist(); }

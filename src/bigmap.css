@@ -98,3 +98,12 @@ body:has(#full) :is(#ui,#notes,#tube,#chat){visibility:hidden!important}
   #full.fm .fm-card[hidden]{display:none!important}
   #full.fm .fm-card h3{font-size:22px}#full.fm .fm-btn{min-height:44px;font-size:15px}
 }
+@media(max-width:760px),(max-height:560px){
+  #full.fm .fm-leg.open.typing{bottom:var(--keyboard);height:min(64dvh,calc(var(--visible-h) - 64px - var(--it)));max-height:var(--visible-h);padding-bottom:0}
+  #full.fm .fm-leg.typing :is(.fm-tools,.fm-rcnt){display:none}
+}
+@media(max-height:560px) and (orientation:landscape){
+  #full.fm .fm-leg.open.typing{height:var(--visible-h)}
+  #full.fm .fm-leg.typing .fm-top{left:auto;right:calc(12px + var(--ir))}
+  #full.fm:has(.fm-leg.typing) .fm-pill{visibility:hidden}
+}

@@ -157,3 +157,11 @@
   .accountOptions button{font-size:16px}
   .recovery .code{font-size:30px}
 }
+.accountHeading{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);flex-wrap:wrap}
+.accountHeading .quiet{background:var(--smoke);color:var(--t0)}
+.accountField{position:relative;min-width:0}
+.sheet .accountField input[name=pass]{padding-right:84px}
+.accountField [data-a=reveal]{position:absolute;right:4px;bottom:0;height:50px;width:76px;color:var(--t0);font:650 16px/1.25 var(--f)}
+@media(max-height:540px) and (orientation:landscape){
+  .accountField [data-a=reveal]{height:44px}
+}
