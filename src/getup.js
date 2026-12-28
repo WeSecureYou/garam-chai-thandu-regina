@@ -33,20 +33,21 @@ export function fallPose(av, rag, group) {
     // going down: the hands reach for the ground on the side being fallen to, the knees give, the chin tucks or lifts
     const brace = sm(.08, .55, abs(rag.a)) * (1 - sm(1.25, 1.57, abs(rag.a))), flat = sm(1.3, 1.57, abs(rag.a));
     set('Spine1', wild(1) * .3 + (front ? -.12 : .3) * brace, wild(2) * .25, wild(3) * .15);
-    set('Head', wild(4) * .3 + (front ? -.35 : .3) * lying, wild(5) * .35 + .45 * flat);
+    set('Head', wild(4) * .3 + (front ? -.35 : .3) * lying * (front ? 1 : 1 - flat * .85), wild(5) * .35 + .45 * flat);
     for (const [s, sg, q] of [['L', 1, 6], ['R', -1, 9]]) {
       const reach = front ? -1.75 : .9; // forwards under the chest, or back behind the hips
       set(`${s}_UpperArm`, wild(q) * .8 + reach * brace + (front ? -2.3 : .15) * flat * (sg > 0 ? 1 : .35), 0, sg * ((front ? .25 : .4) * brace + (.6 + wild(q + 1) * .4) * flat));
       set(`${s}_Forearm`, -(front ? .45 : .25) * brace - abs(wild(8)) * .7 - (sg > 0 ? 1.2 : .35) * flat * (front ? 1 : .3), 0, 0);
       const bent = sg > 0 ? 1 : .35; // one leg folds more than the other
-      set(`${s}_Thigh`, wild(q - 1) * .5 - .55 * brace * bent - .2 * flat * bent, 0, sg * .14 * flat);
-      set(`${s}_Calf`, abs(wild(q - 3)) * .7 + 1.0 * brace * bent + .55 * flat * bent, 0, 0);
+      // flat on the face the thighs lie straight and a shin may kick up; on the back a knee stands up with its heel down
+      set(`${s}_Thigh`, wild(q - 1) * .5 - .55 * brace * bent + (front ? .02 : -.6) * flat * bent, 0, sg * .14 * flat);
+      set(`${s}_Calf`, abs(wild(q - 3)) * .7 + 1.0 * brace * bent + (front ? .55 * bent : .2 + .95 * bent) * flat, 0, 0);
     }
   } else {
     const T = front ? FRONT : BACK; let i = 0; while (i < T.length - 2 && u > T[i + 1][0]) i++;
     const a = T[i], b = T[i + 1], f = sm(a[0], b[0], u), from = sm(0, .14, u);
     // the first moments carry on from however it was lying
-    const lie = [rag.a, 0, (front ? -.35 : .3), [front ? -2.3 : .15, .6], front ? -1.2 : -.25, [front ? -.8 : .15, .6], front ? -.35 : -.25, -.2, .55, -.07, .2];
+    const lie = [rag.a, 0, (front ? -.35 : .3), [front ? -2.3 : .15, .6], front ? -1.2 : -.25, [front ? -.8 : .15, .6], front ? -.35 : -.25, front ? .02 : -.6, front ? .55 : 1.15, front ? .01 : -.21, front ? .2 : .53];
     const val = (j, c) => { const x = c === undefined ? a[j] : a[j][c], y = c === undefined ? b[j] : b[j][c], k = x + (y - x) * f, z = c === undefined ? lie[j - 1] : lie[j - 1][c]; return z + (k - z) * from; };
     pitch = val(1); set('Spine1', val(2) * .65); set('Spine2', val(2) * .45); set('Head', val(3));
     for (const [s, sg, arm, el, th, cf] of [['L', 1, 4, 5, 8, 9], ['R', -1, 6, 7, 10, 11]]) {

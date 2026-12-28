@@ -13,7 +13,7 @@ const clamp = (v, a, b) => max(a, min(b, v)), sm = (a, b, v) => { const t = clam
 let kerb = null; // signed distance in metres from the kerb (or ploughed bank) line at a spot, or null
 export function setKerb(f) { kerb = f; }
 
-const foot = () => ({ on: false, x: 0, z: 0, yaw: 0, ox: 0, oz: 0, oy: 0, al: 0, th: 0, step: 0, sx: 0, sz: 0, syaw: 0, hop: 0, hopH: 0 });
+const foot = () => ({ on: false, x: 0, z: 0, yaw: 0, ox: 0, oz: 0, oy: 0, al: 0, th: 0, step: 0, pin: 0, lx: 0, lz: 0, sx: 0, sz: 0, syaw: 0, hop: 0, hopH: 0 });
 
 export function plant(av, dt, group, crouch = 0) {
   const bones = av.bones, R = av.root;
@@ -37,13 +37,13 @@ export function plant(av, dt, group, crouch = 0) {
     S.tall += (high - S.tall) * min(1, dt * 3); av.tall = S.tall;
     if (S.still > .5) { legs[0].toe.getWorldPosition(B); let y = B.y; legs[1].toe.getWorldPosition(B); av.ball = clamp(min(y, B.y) - P0.y, 0, .06); }
   }
-  const least = .74 - .2 * sm(1.4, 2.4, S.v);
+  const least = .68 - .14 * sm(1.4, 2.4, S.v);
   const reach = S.still > .7 ? 1 : !moving || S.slow > 0 && S.v < 3.2 ? least : least + (1 - least) * sm(.5, 1.6, S.gone);
   av.short = reach;
   if (moving && !S.going && !S.fresh) { const f = S.f[S.f[0].al < S.f[1].al ? 0 : 1]; if (!f.hop && S.v < 3) { f.hop = .001; f.hopH = .045; } }
   S.going = moving;
   // the furthest apart the two feet may be, front to back
-  const apart = (reach < .97 ? .46 : S.v < 1.8 ? .72 : S.v < 3.4 ? 1.02 : 2.2) * k;
+  const apart = (reach < .97 ? .42 : S.v < 1.8 ? .72 : S.v < 3.4 ? 1.02 : 2.2) * k;
 
   for (let i = 0; i < 2; i++) {
     const L = legs[i], W = LEG[i];
@@ -67,13 +67,13 @@ export function plant(av, dt, group, crouch = 0) {
     const hold = S.v < .45;
     const want = !moving ? f.on || hypot(f.ox, f.oz) < .03 : !trail && (hold ? h < (f.on ? .13 : .085) * k : f.on ? h < .12 * k && back > S.v * .1 : h < .085 * k && back > S.v * .45);
     if (f.on && (!want || hypot(f.x - W.toe.x, f.z - W.toe.z) > (moving ? .42 : .9))) { // let go: ease from here back to the clip
-      f.ox = f.x - W.toe.x; f.oz = f.z - W.toe.z; f.oy = wrap(f.yaw - W.yaw); f.on = false; f.step = 0;
+      f.ox = f.x - W.toe.x; f.oz = f.z - W.toe.z; f.oy = wrap(f.yaw - W.yaw); f.on = false; if (moving && !f.step) { f.pin = .001; f.lx = f.x; f.lz = f.z; } f.step = 0;
       if (moving && kerb && !f.hop) { // a swing that will land across the kerb goes up and over it
         const ahead = min(1.3, .35 + S.v * .25), a = kerb(W.toe.x, W.toe.z), b = kerb(W.toe.x + S.dx * ahead, W.toe.z + S.dz * ahead);
         if (a !== null && b !== null && a * b < 0 && abs(a - b) < ahead * 1.6) { f.hop = .001; f.hopH = a > 0 ? .13 : .11; }
       }
     } else if (!f.on && want) { // touch down where the foot is now drawn, so nothing pops
-      f.x = W.toe.x + f.ox; f.z = W.toe.z + f.oz; f.yaw = W.yaw + f.oy; f.ox = f.oz = f.oy = 0; f.on = true;
+      f.x = W.toe.x + f.ox; f.z = W.toe.z + f.oz; f.yaw = W.yaw + f.oy; f.ox = f.oz = f.oy = 0; f.pin = 0; f.on = true;
     }
   }
   S.fresh = false;
@@ -92,17 +92,21 @@ export function plant(av, dt, group, crouch = 0) {
   for (let i = 0; i < 2; i++) {
     const f = S.f[i], W = LEG[i]; let tx, tz; W.lift = 0;
     if (f.on && f.step) { // the arc of one small step
-      f.step = min(1, f.step + dt / .24); const c = max(0, min(1, (f.step - .12) / .74)), u = c * c * (3 - 2 * c);
-      f.x = f.sx + (W.toe.x - f.sx) * u; f.z = f.sz + (W.toe.z - f.sz) * u; f.yaw = f.syaw + wrap(W.yaw - f.syaw) * u; W.lift = Math.sqrt(sin(PI * f.step)) * .065 * k;
+      f.step = min(1, f.step + dt / .25); const c = max(0, min(1, (f.step - .2) / .66)), u = c * c * (3 - 2 * c);
+      f.x = f.sx + (W.toe.x - f.sx) * u; f.z = f.sz + (W.toe.z - f.sz) * u; f.yaw = f.syaw + wrap(W.yaw - f.syaw) * u; W.lift = Math.sqrt(sin(PI * f.step)) * .078 * k;
       if (f.step >= 1) f.step = 0;
     }
     if (f.on) { tx = f.x; tz = f.z; W.dy = wrap(f.yaw - W.yaw); }
-    else { // a foot still on the floor is picked up while it makes its way back, never dragged
+    else if (f.pin) { // lift-off: the ball of the foot comes straight up off its spot before it goes anywhere
+      f.pin = min(1, f.pin + dt / .09); const up = (av.ball || .025) + .033 * k - (W.toe.y - P0.y);
+      tx = f.lx; tz = f.lz; W.dy = f.oy; W.lift = max(0, up) * min(1, f.pin * 1.6);
+      f.ox = f.lx - W.toe.x; f.oz = f.lz - W.toe.z; if (f.pin >= 1 || up <= 0 && f.pin > .3 || !moving) f.pin = 0;
+    } else { // a foot still on the floor is picked up while it makes its way back, never dragged
       const e = exp(-dt * (moving ? 7 + S.v * 3 : 11)); f.ox *= e; f.oz *= e; f.oy *= e; tx = W.toe.x + f.ox; tz = W.toe.z + f.oz; W.dy = f.oy;
       W.lift = max(0, min(.06, hypot(f.ox, f.oz) * .4) - max(0, W.toe.y - P0.y - .025)) * k;
     }
     // a foot on its way forward clears the floor; it never scuffs along it
-    if (!f.on) W.lift = max(W.lift, max(0, (av.ball || .025) + .034 * k - (W.toe.y - P0.y)) * W.swing);
+    if (!f.on && !f.pin) W.lift = max(W.lift, max(0, (av.ball || .025) + .034 * k - (W.toe.y - P0.y)) * W.swing);
     if (f.hop) {
       f.hop += dt * min(4.5, 2.2 + S.v * .4); if (f.hop >= 1) f.hop = 0; else { W.lift += sin(PI * f.hop) * f.hopH; rise = max(rise, sin(PI * f.hop)); }
     }
@@ -111,12 +115,12 @@ export function plant(av, dt, group, crouch = 0) {
     const len = (HIP.distanceTo(KNEE) + KNEE.distanceTo(W.ank)) * .999;
     REL.copy(W.ank).sub(W.toe).applyAxisAngle(UP, W.dy);
     const place = th => { W.aim.copy(REL).applyAxisAngle(SIDE, th); W.aim.x += tx; W.aim.y += W.toe.y + W.lift; W.aim.z += tz; const flat = hypot(W.aim.x - HIP.x, W.aim.z - HIP.z); return HIP.y - W.aim.y - sqrt(max(0, len * len - flat * flat)); };
-    const behind = -along(tx + REL.x, tz + REL.z), th0 = moving && f.on ? clamp((behind - .1 * k) * 2.8, 0, .6) : 0;
+    const behind = -along(tx + REL.x, tz + REL.z), th0 = moving && (f.on || f.pin) ? clamp((behind - .07 * k) * 2.8, 0, .6) : 0;
     f.th += (th0 - f.th) * min(1, dt * (th0 > f.th ? 24 : 14));
     let th = f.th, need = place(th);
-    if (f.on && behind > 0) while (need > room && th < 1.05) need = place(th += .07);
+    if ((f.on || f.pin) && behind > 0) while (need > room && th < 1.05) need = place(th += .07);
     W.th = th; drop = max(drop, need);
-    if (f.on && moving && need > room + .03) { f.ox = f.x - W.toe.x; f.oz = f.z - W.toe.z; f.oy = wrap(f.yaw - W.yaw); f.on = false; } // out of reach
+    if ((f.on || f.pin) && moving && need > room + .03) { f.pin = 0; f.ox = f.x - W.toe.x; f.oz = f.z - W.toe.z; f.oy = wrap(f.yaw - W.yaw); f.on = false; } // out of reach
   }
   const top = max(0, room);
   S.drop += (min(drop, top) - S.drop) * min(1, dt * (drop > S.drop ? 28 : 9));
