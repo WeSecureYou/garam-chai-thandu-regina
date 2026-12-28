@@ -154,7 +154,7 @@ export const GLAZE_GLSL = /* glsl */`
     // ----- the glass itself, no two panes hung quite alike
     vec2 pid=vec2(cel.x*4.+pi,cel.y+(w.rail>0.&&c.y>mix(w.y0,w.y1,w.rail)?.5:0.)+(w.kind==3?floor(V+.5)*.25:0.)); float big=w.kind>1&&w.kind<4?1.:0., keep=1.-smoothstep(.25,.7,max(f.x/W,f.y/1.6));
     vec2 tl=((vec2(h21(pid+3.1),h21(pid*1.3+8.7))-.5)*mix(.010,.017,big)+vec2(fract(px)-.5,(c.y-w.y0)/(w.y1-w.y0)-.5)*vec2(.016,.010))*keep;
-    vec3 pn=normalize(n+gTg*gFlip*tl.x+up*tl.y), R=reflect(vd,pn); vec4 ac=across(P,R,n,home,day,max(f.y,f.x)/max(ds,1.));
+    vec3 pn=normalize(n+gTg*gFlip*tl.x+up*tl.y), R=reflect(vd,pn); vec4 ac=vec4(vec3(.030,.034,.040)*day,.55); if(near>.01||(big>.5&&ds<160.)) ac=mix(ac,across(P,R,n,home,day,max(f.y,f.x)/max(ds,1.)),big>.5?1.-smoothstep(110.,160.,ds):near);
     gF0=w.kind==3?.12:w.kind==2?.075:.045; float fs=min(gF0+(1.-gF0)*pow(1.-r.z,5.),w.kind==3?.6:.42);
     vec3 tint=w.kind<2||w.kind==4?vec3(.93,.97,.95):fh<.3?vec3(.62,.80,.86):fh<.6?vec3(.72,.80,.76):vec3(.86,.72,.56); if(l==11) tint=vec3(.55,.78,.90);
     // ----- curtains and blinds just behind it, then the room
@@ -172,7 +172,7 @@ export const GLAZE_GLSL = /* glsl */`
     float glow=(on+dayOn)*(.62+.5*fract(warm*7.7));
     in_=day*vec3(.013,.016,.020)*(.6+b3)+glow*lc*mix(.10,.36,smoothstep(.0,.9,yn))*(.72+.5*b2);
     #ifdef ROOMS
-      if(near>.01&&V>.01&&cu<.99){ vec3 S3,p; vec2 rid;
+      if(near>.01&&V>.01&&cu<.9&&fr<.95){ vec3 S3,p; vec2 rid;
         if(office>.5){ S3=vec3(cs.x*3.,cs.y-.42,6.4); p=vec3((mod(cel.x,3.)+.5)*cs.x+c.x,c.y,0.); rid=vec2(floor(cel.x/3.),cel.y)+l_seed(l); }
         else if(w.kind==4){ S3=vec3(max(cs.x+2.2,3.6),2.55,4.4); p=vec3((S3.x-cs.x)*(.25+.5*b2)+cs.x*.5+c.x,min(c.y+.95,2.5),0.); rid=cel; }
         else { S3=vec3(cs.x,cs.y-.32,4.6); p=vec3(cs.x*.5+c.x,c.y,0.); rid=cel+l_seed(l); }

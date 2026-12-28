@@ -893,6 +893,6 @@ export function facadeMaterial(aniso, U, ready) {
         #endif
       `);
   };
-  m.customProgramCacheKey = () => 'fac25' + (U.rooms ? 'r' : 'f') + (LITE ? 'l' : 'h');
+  m.customProgramCacheKey = () => 'fac26' + (U.rooms ? 'r' : 'f') + (LITE ? 'l' : 'h');
   return m;
 }

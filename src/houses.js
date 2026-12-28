@@ -47,7 +47,7 @@ export function veranda(g, { x0, z0, dx, dz, nx, nz, ry, r, r2, y, dt, trim, bri
     for (const [s, k] of [[s0 + .02, LEFT], [s1 - .02, RIGHT]]) face(g, [Q(s, .02, head - .02), Q(s, D - .1, head - .02), Q(s, D - .1, lo + .04), Q(s, .02, hi - .02)], k, trim, L.batten);
   }
   // posts on piers, rails between them, open where the steps come up
-  const stops = [s0 + .22, Math.max(s0 + .22, dt - .95), Math.min(s1 - .22, dt + .95), s1 - .22], posts = stops.filter((s, i) => !i || s - stops[i - 1] > .6), stout = r > .45, H = head - .24, solid = (r * 13.3) % 1 < .45;
+  const stops = [s0 + .22, Math.max(s0 + .22, dt - .95), Math.min(s1 - .22, dt + .95), s1 - .22], posts = stops.filter((s, i) => !i || s - stops[i - 1] > .6), stout = r > .45, H = head - .24, solid = g.plain || (r * 13.3) % 1 < .45;
   for (const s of posts) { if (stout) { box(s, D - .2, .38, .38, .46, 1.32, brick, L.bare); box(s, D - .2, .46, .46, 1.32, 1.39, trim, L.plain, SNOW, L.snow); box(s, D - .2, .20, .20, 1.39, H, trim); } else { box(s, D - .2, .17, .17, .46, H, trim); box(s, D - .2, .24, .24, .46, .64, trim); } box(s, D - .2, .28, .26, H - .1, H, trim); }
   const rail = (p, q, d0, d1) => { const a = at(p, d0), b = at(q, d1), len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < .5) return; const ra = Math.atan2(b[0] - a[0], b[1] - a[1]) + Math.PI / 2, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     if (solid) { g.box(m[0], m[1], len, .13, .46, 1.24, ra, wall === L.bare ? brick : col, wall === L.bare ? L.bare : wall); g.box(m[0], m[1], len, .22, 1.24, 1.31, ra, trim, L.plain, SNOW, L.snow); return; }

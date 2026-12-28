@@ -1639,7 +1639,7 @@ function snowbank(g, e, s, side, A, B, zones) {
 // the heavy part of one square, every wall, roof and snow bank as plain numbers: in small steps here while the game opens,
 // in a background thread (blockwork.js) while you drive
 export function* shape(k, d, nr, allZones, detail) {
-  const g = new GB(), meta = detail >= 2 ? { plumes: [], bulbs: [] } : null;
+  const g = new GB(), meta = detail >= 2 ? { plumes: [], bulbs: [] } : null; g.plain = detail < 2;
   for (const b of d.b) { yield; const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3); if (b.k === 0) house(g, b, r, r2, detail >= 1 ? (meta || { plumes: [], bulbs: [] }) : null); else if (b.k === 1) { const p = b.p, n = p.length / 2, c = HC[Math.floor(r * HC.length)]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.wall(p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1], 0, b.h, c, L.plain, 3, 3); } const o = obb(p); if (o) { const P = (a, h, q) => [a * o.ux - q * o.uz, h, a * o.uz + q * o.ux], m = (o.b0 + o.b1) / 2, e = .25, H = b.h + .9; g.quad([P(o.a0 - e, b.h, o.b1 + e), P(o.a1 + e, b.h, o.b1 + e), P(o.a1 + e, H, m), P(o.a0 - e, H, m)], SNOW, L.snow); g.quad([P(o.a1 + e, b.h, o.b0 - e), P(o.a0 - e, b.h, o.b0 - e), P(o.a0 - e, H, m), P(o.a1 + e, H, m)], SNOW, L.snow); g.quad([P(o.a0, b.h, o.b0), P(o.a0, b.h, o.b1), P(o.a0, H, m)], c, L.plain); g.quad([P(o.a1, b.h, o.b1), P(o.a1, b.h, o.b0), P(o.a1, H, m)], c, L.plain); } } else if (!named(g, b)) { block(g, b, r, r2, b.name, detail >= 2 ? meta : null, detail >= 1); landmark(g, b, b.name); } }
   const [tx, tz] = k.split(',').map(Number);
   const cx = (tx + .5) * TILE, cz = (tz + .5) * TILE;
