@@ -253,8 +253,8 @@ function surfMaterial(U, far) {
         #endif
         body=max(body, smoothstep(26.,46.,length(cameraPosition-vW3)));
         body=max(body,wFoam*.9);
-        for(int i=0;i<3;i++){ vec4 q=uSee[i]; if(q.z>0.) body*=1.-q.w*(1.-smoothstep(q.z*.45,q.z,length(vW3.xz-q.xy)))*(1.-wFoam); }
-        float edge=clamp(smoothstep(0.,.42,wDepth)+wFoam,0.,1.);
+        for(int i=0;i<3;i++){ vec4 q=uSee[i]; if(q.z>0.) body*=1.-q.w*(1.-smoothstep(q.z*.45,q.z,length(vW3.xz-q.xy)))*(1.-wFoam)*mix(.6,1.,uClear); }
+        float edge=clamp(smoothstep(0.,.42,wDepth)+wFoam+(1.-uClear),0.,1.);   // no bed drawn (phones): nothing lies behind the water, so it is solid to the line
         #ifdef LAKE_FAR
         edge=1.;
         #endif
