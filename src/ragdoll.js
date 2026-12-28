@@ -21,11 +21,11 @@ export function tumble(b, dt, walls, grip = .5) {
       if (r.over && f < L * .97) { const h = c.spec.height; floor = f > L * .3 ? h * .5 + .12 : f > -L * .55 ? h * .98 : h * .62; if (b.y < floor) { b.y += Math.min(floor - b.y, dt * (2.2 + r.v * .32)); b.vy = Math.max(b.vy, .4); } else if (b.y < floor + .12) { b.y = floor; b.vy = Math.max(0, b.vy); } const k = 1 - Math.exp(-dt * 1.6), s = (Math.sign(l) || 1) * 1.7; b.vx += (c.vx + cs * s - b.vx) * k; b.vz += (c.vz - sn * s - b.vz) * k; }
       else if (f > 0 && !(b.y > .7)) { const p = L - f; b.x += sn * p; b.z += cs * p; const v = Math.max(0, c.vx * sn + c.vz * cs), u = b.vx * sn + b.vz * cs; if (u < v) { b.vx += sn * (v - u); b.vz += cs * (v - u); } }
     } }
-  if (r.soft) { const k = Math.exp(-dt * 3.2); b.vx *= k; b.vz *= k; if (r.t > 1) { b.rag = null; return null; } return { soft: 1, t: r.t, s: r.s, e: r.e }; }
+  if (r.soft) { const k = Math.exp(-dt * 3.2); b.vx *= k; b.vz *= k; if (r.t > 1) { b.rag = null; return null; } return r.pose = { soft: 1, t: r.t, s: r.s, e: r.e }; }
   if (b.y > floor + .01 || b.vy > 0) { b.vy -= 9.8 * dt; b.y += b.vy * dt; if (b.y <= floor) { b.y = floor; if (b.vy < -1.6) { r.thud = 1; r.e = Math.max(r.e, .5); } b.vy = b.vy < -2.4 ? -b.vy * .12 : 0; } }
   const T = Math.PI / 2; if (r.a < T) { r.w += (b.y > 0 ? 0 : 7.5 * Math.sin(Math.min(1.3, r.a) + .15)) * dt; r.a += r.w * dt; if (r.a >= T) { r.a = T; if (!r.hit) { r.hit = 1; r.thud = 1; } } }
   if (b.y <= 0 && !floor) { const v = Math.hypot(b.vx, b.vz), f = (r.a > 1 ? 3.6 + grip * 4 : 2.2) * dt, k = v > f ? (v - f) / v : 0; b.vx *= k; b.vz *= k; if (r.a >= T && v < .3) r.down += dt; }
   const slide = Math.hypot(b.vx, b.vz); r.e = Math.max(r.a >= T ? Math.min(.5, slide * .09) : .2, r.e - dt * .55); r.roll = (r.roll || 0) + (r.a >= T ? slide * dt * .55 * (r.over ? 1 : .25) : 0);
   if (r.down > r.lie) { r.up += dt / 2.3; if (r.up >= 1) { b.rag = null; b.y = 0; return null; } }
-  return { a: r.a * r.s, e: r.e, up: ease(clamp(r.up, 0, 1)), t: r.t + r.seed, roll: Math.sin(Math.min(Math.PI, r.roll)) * .7, limp: r.a >= T && slide < .6 };
+  return r.pose = { a: r.a * r.s, e: r.e, up: ease(clamp(r.up, 0, 1)), t: r.t + r.seed, roll: Math.sin(Math.min(Math.PI, r.roll)) * .7, limp: r.a >= T && slide < .6 };
 }
