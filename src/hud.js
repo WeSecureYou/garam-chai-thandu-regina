@@ -214,6 +214,25 @@ export class Hud {
   }
   keys(back) { openControls(this, back, coarse ? 'pad' : 'keys'); }
   pads(back) { openControls(this, back, 'pad'); }
-  stall(st, buy) { const G = this.G, s = this.open(`<h2>${esc(this.lang() === 'en' ? st.spec.en : st.spec.gu)}</h2><div class="rows">${st.spec.menu.map((m, i) => `<button class="row" data-i="${i}" ${G.life.can(m.price) ? '' : 'disabled'}><span>${this.t(m, '')}</span><span class="p">$${m.price}</span></button>`).join('')}</div>`, () => G.play()); s.onclick = e => { const b = e.target.closest('.row'); if (!b) return; this.close(); buy(st.spec.menu[b.dataset.i]); }; this.back(s, () => {}); }
+  stall(st, buy) {
+    const G = this.G, en = this.lang() === 'en';
+    const row = (item, i) => {
+      const can = G.life.can(item.price);
+      const effect = en ? `Warmth +${item.warm}, health +${item.heal}` : `ગરમી +${item.warm}, તબિયત +${item.heal}`;
+      return `<button class="row" data-i="${i}" ${can ? '' : 'disabled'}>
+        <span>${this.t(item, '')}<small>${can ? effect : en ? 'Not enough money' : 'પૈસા ઓછા છે'}</small></span>
+        <span class="p">$${item.price}</span></button>`;
+    };
+    const s = this.open(`<header><h2>${esc(en ? st.spec.en : st.spec.gu)}</h2></header>
+      <div class="rows">${st.spec.menu.map(row).join('')}</div>`, () => G.play());
+    s.classList.add('order');
+    this.back(s, () => {});
+    s.querySelector('header').prepend(this.bk);
+    s.onclick = e => {
+      const b = e.target.closest('.row');
+      if (!b || b.disabled) return;
+      this.close(); buy(st.spec.menu[b.dataset.i]);
+    };
+  }
   full(back) { openBigMap(this, back); }
 }

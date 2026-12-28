@@ -58,3 +58,8 @@
 .briefing .rows .row:hover{background:var(--veil)}
 .briefing :focus-visible,.order :focus-visible{outline:2px solid var(--t0);outline-offset:2px}
 @media(max-height:480px){.briefing h3{font-size:34px}.briefing section p{margin:6px 0 12px}}
+.sheet.order header h2{font:780 clamp(26px,4vw,58px)/1.16 var(--f);font-stretch:80%}
+.sheet.order .rows{margin-top:var(--s4);width:min(560px,100%);overflow:auto;min-height:0;flex-shrink:1}
+.sheet.order .rows .row{margin-left:0;gap:var(--s3);min-height:62px}
+.sheet.order .rows .p{font:750 26px/1.1 var(--f)}
+.sheet.order .row:focus-visible{outline-offset:-2px}
