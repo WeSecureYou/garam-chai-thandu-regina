@@ -24,12 +24,12 @@ stood beside it. Signs and logos are missing on purpose until there is one free 
 | Building | Address | Photograph, author, licence | Match | What is off, as far as known |
 | --- | --- | --- | --- | --- |
 | Saskatchewan Legislative Building | Legislative Drive | Legislative Building (2321995469).jpg, Daniel Paquet, CC BY-SA 2.0 | not compared yet | seen far off it is a lighter model of the same outline |
-| Regina City Hall | 2476 Victoria Avenue | Regina SK City Hall 2019.jpg, Mateus S. Figueiredo, CC BY-SA 4.0; City Hall - Regina (30194611568).jpg, Haydn Blackey, CC BY-SA 2.0 | not compared yet |  |
+| Regina City Hall | 2476 Victoria Avenue | Regina SK City Hall 2019.jpg, Mateus S. Figueiredo, CC BY-SA 4.0; City Hall - Regina (30194611568).jpg, Haydn Blackey, CC BY-SA 2.0 | no, compared 28 December | height now 59.5 m, read from the 2019 photograph (map 51.6), windows lower: not looked at again yet; flags missing |
 | SaskPower Building | 2025 Victoria Avenue | SaskPower Building, Regina.jpg, Daryl Mitchell, CC BY-SA 2.0; A | not compared yet |  |
 | Hotel Saskatchewan | 2125 Victoria Avenue | The Hotel Saskatchewan - Regina (42253506260).jpg, Haydn Blackey, CC BY-SA 2.0; Hotel-Saskatchewan.jpg, Drm310, CC BY-SA 3.0 | not compared yet |  |
 | McCallum Hill Centre, Tower I | 1874 Scarth Street | McCallum Tower I, Regina.jpg, Daryl Mitchell, CC BY-SA 2.0; McCallum Centre Towers, street.jpg, Daryl Mitchell, CC BY-SA 2.0; A | not compared yet | signs missing |
 | McCallum Hill Centre, Tower II | 1881 Scarth Street | McCallum Centre Towers, street.jpg, Daryl Mitchell, CC BY-SA 2.0; A | not compared yet | signs missing |
-| Hill Centre III | 12th Avenue and Hamilton Street | Hill Centre III.png, Gibbs Gage Architects, CC BY-SA 4.0; A | not compared yet | sign missing |
+| Hill Centre III | 12th Avenue and Hamilton Street | Hill Centre III.png, Gibbs Gage Architects, CC BY-SA 4.0; A | no, compared 28 December | shape agrees; glass is a much deeper blue in the photograph: changed, not looked at again yet; sign missing |
 | FCC Tower | 1800 Hamilton Street | A; B | not compared yet | roof 58 m; its north-west side is not visible in either picture and is guessed; sign missing |
 | Agriculture Place | 1820 Hamilton Street | A | not compared yet | lengths of the four parts read by eye, street side not seen |
 | BMO building | beside the Canada Life building | A; B | not compared yet | sign missing |
@@ -46,19 +46,19 @@ stood beside it. Signs and logos are missing on purpose until there is one free 
 | Ramada Plaza | 1818 Victoria Avenue | A | not compared yet | height read from A, 38 m (the open map has none); sign missing |
 | Chateau Tower | 1920 Broad Street | A | not compared yet | height read from A, 50 m (open map 65); signs missing, dishes simplified |
 | DoubleTree | 1975 Broad Street | A | not compared yet | height read from A, 38 and 43 m (the open map has none); length of the slab guessed to 5 m; sign missing |
-| Blessed Sacrament Church | 2049 Scarth Street | A; Blessed Sacrament.jpg, Masalai, public domain (2008, before the roof was green) | not compared yet | round heads where the windows are pointed; the door is guessed |
+| Blessed Sacrament Church | 2049 Scarth Street | A; Blessed Sacrament.jpg, Masalai, public domain (2008, before the roof was green) | no, compared 28 December | tower, spire and body agree; walls showed stone blocks: now brick, not looked at again yet; round heads where the windows are pointed; the door is guessed |
 | Broad Street Crossing | 11th Avenue and Broad Street | A | not compared yet | height read from A, 11 m (map had 4.8); shop signs missing; back guessed |
 | Dominion Government Building | 1975 Scarth Street | Dominion Government Building (536534280).jpg, Sandra Cohen-Rose and Colin Rose, CC BY 2.0 | not compared yet |  |
 | Willoughby and Duncan Building | 1835 Scarth Street | Willoughby and Duncan Building - Regina.jpg, Mpeel, CC BY-SA 4.0 | not compared yet |  |
-| Globe Theatre (Prince Edward Building) | Scarth Street and 11th Avenue | Prince Edward Building.jpg, Drm310, CC BY-SA 3.0 | not compared yet |  |
+| Globe Theatre (Prince Edward Building) | Scarth Street and 11th Avenue | Prince Edward Building.jpg, Drm310, CC BY-SA 3.0 | no, compared 28 December | tower, clock and dome agree; shop signs of the night market hang on it, and there are none in the photograph; stone darker |
 | Canada Life Assurance Building | 2201 11th Avenue | Canada Life Assurance Company.jpg, Shanahay, CC BY-SA 3.0 | not compared yet |  |
-| SGI head office | 2260 11th Avenue | Sgi headoffice.jpg, Speasley, public domain; A; B | not compared yet | signs missing |
+| SGI head office | 2260 11th Avenue | Sgi headoffice.jpg, Speasley, public domain; A; B | no, compared 28 December | shape, height and black sides agree; glass was blotchy: changed, not looked at again yet; signs missing |
 | SaskTel head office | 2121 Saskatchewan Drive | A; B | not compared yet | sign missing; slits in the end walls simplified |
 | SaskTel exchange | 1825 Lorne Street | none | not compared yet | no open photograph found |
-| Co-operators Place | 1900 Albert Street | Co-operators Place Building in downtown Regina.jpg, Malle Yeno, CC BY-SA 4.0 | not compared yet | sign missing |
+| Co-operators Place | 1900 Albert Street | Co-operators Place Building in downtown Regina.jpg, Malle Yeno, CC BY-SA 4.0 | no, compared 28 December | shape and floors agree; glass was grey and the bands too orange: both changed, not looked at again yet; sign missing |
 | Knox Metropolitan United Church | 1978 Lorne Street | Knox-Met Bell Tower.jpg, Scotwood72, CC BY-SA 4.0; Bell-Tower - Clocher (417160745).jpg, Daniel Paquet, CC BY-SA 2.0 | not compared yet |  |
 | Regina Public Library, Central | 2311 12th Avenue | Regina Public Library main branch.JPG, Masalai, public domain | not compared yet |  |
-| Casino Regina (Union Station) | Saskatchewan Drive | Casino Regina.jpg, Drm310, CC BY-SA 3.0 | not compared yet |  |
+| Casino Regina (Union Station) | Saskatchewan Drive | Casino Regina.jpg, Drm310, CC BY-SA 3.0 | no, compared 28 December | front agrees in outline; stone showed coarse blocks: changed, not looked at again yet; round garden and drive in front missing; sign missing |
 | Delta Hotel | 1919 Saskatchewan Drive | Delta Regina.jpg, Drm310, CC BY-SA 3.0; A; B | not compared yet | sign missing |
 | Cornwall Centre | 2102 11th Avenue | A; B, from above only | not compared yet |  |
 | Royal Saskatchewan Museum | 2445 Albert Street | Regina Museum (natural history and indigenous persons).jpg, Grahampurse, CC BY-SA 4.0 | not compared yet |  |
@@ -75,7 +75,7 @@ stood beside it. Signs and logos are missing on purpose until there is one free 
 | Dr John Archer Library | | John Archer Library, University of Regina.jpg, Grahampurse, CC BY-SA 4.0 | not compared yet | walls whiter, the tall windows darker in the photograph |
 | Archer tower flats | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
 
-**Score: 0 matches confirmed, 51 modelled and not compared, of 95,812.**
+**Score: 0 matches confirmed, 7 compared and still off, 44 modelled and not compared, of 95,812.**
 
 ## Street by street
 Footprints are the open map's everywhere. Measured floors and heights are in `tools/measured.json`, with the source of each.

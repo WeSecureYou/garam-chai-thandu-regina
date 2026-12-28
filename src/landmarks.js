@@ -17,7 +17,7 @@ const NAMED = [
   ['alvin', /^Alvin Hamilton Building$/], ['agriculture', /^Agriculture Place$/], ['ramada', /^Ramada Plaza Regina/], ['blessed', /^Blessed Sacrament/], ['broadcross', /^Broad Street Crossing$/], ['doubletree', /^DoubleTree by Hilton Hotel & Conference/],
 ];
 // heights the open map lacks or has wrong, read off the aerial photograph (studio/BUILDINGS.md); the roof, in metres
-export const HEIGHT = { Sasktel: 50.7, 'The Hamilton': 43.5, 'Victoria Tower': 42, 'Chateau Tower': 50, 'Grenfell Tower': 46.5, 'TD Building': 55, 'Alvin Hamilton Building': 43, 'Ramada Plaza Regina Downtown': 38, 'Broad Street Crossing': 11, 'DoubleTree by Hilton Hotel & Conference Centre Regina': 43 };
+export const HEIGHT = { 'Regina City Hall': 59.5, Sasktel: 50.7, 'The Hamilton': 43.5, 'Victoria Tower': 42, 'Chateau Tower': 50, 'Grenfell Tower': 46.5, 'TD Building': 55, 'Alvin Hamilton Building': 43, 'Ramada Plaza Regina Downtown': 38, 'Broad Street Crossing': 11, 'DoubleTree by Hilton Hotel & Conference Centre Regina': 43 };
 export const LANDMARK_NAMES = new RegExp(NAMED.map(n => n[1].source).join('|'), 'i');
 // unnamed footprints: a point (metres) that lies inside each
 const UNNAMED = [['casino', 309, -550], ['globe', 130, -224], ['archertower', 1554, 3245], ['willoughby', 125, -170], ['leader', 230, -160], ['trustloan', 226, 47], ['vic1901', 280, 128], ['bmo', 72, -231]];
@@ -297,8 +297,8 @@ function cityhall(b) {
   const tx0 = bb.cx - 14, tx1 = bb.cx + 14, tz0 = bb.cz - 11, tz1 = bb.cz + 11, tw = rectP(tx0, tz0, tx1, tz1), yTop = H - 4.6;
   for (const e of edges(tw)) {
     tex(e, 0, e.len, 5.5, yTop, 0, C('#8e9aa4'), T.glass, 3.5, (yTop - 5.5) / 13 * 2);
-    const n = Math.round(e.len / 1.75), w = e.len / n;
-    const fh = (yTop - 5.5) / 13; for (let f = 1; f < 13; f++) rect(e, 1.1, e.len - 1.1, 5.5 + f * fh - .75, 5.5 + f * fh + .62, .06, shade, T.lime); // the pale panel between one storey's windows and the next
+    const n = Math.round(e.len / 2), w = e.len / n;
+    const fh = (yTop - 5.5) / 13; for (let f = 1; f < 13; f++) rect(e, 1.1, e.len - 1.1, 5.5 + f * fh - 1.15, 5.5 + f * fh + 1, .06, shade, T.slab); // the pale panel between one storey's windows and the next
     for (let i = 1; i < n; i++) slab(e, i * w - .24, i * w + .24, 5.5, yTop, 0, .55, cream);
     slab(e, .02, 1.1, 5.5, H, 0, .65, cream); slab(e, e.len - 1.1, e.len - .02, 5.5, H, 0, .65, cream);
     rect(e, 1.1, e.len - 1.1, yTop, H, .02, cream); slab(e, 1.1, e.len - 1.1, yTop, yTop + .45, 0, .62, cream);
