@@ -1181,10 +1181,7 @@ export function applyParts(v, carId, look, dmg = 0) {
   real.onDamage = d => {
     v._pDmg = d;
     const st = v._parts; if (!st?.panelMeshes?.length) return;
-    for (const pm of st.panelMeshes) {
-      if (pm.m.geometry !== pm.base) pm.m.geometry.dispose();
-      pm.m.geometry = d > .02 && real.deform ? real.deform(pm.base, d) : pm.base;
-    }
+    return st.panelMeshes; // bent together with the rest of the car
   };
   // Always keep target look on v so future async dress applies it
   v._pLook = t;

@@ -257,7 +257,7 @@ export class Car {
     // a car on four wheels never leans or dips more than 3.5 degrees; in the lake and on two wheels it may
     const most = this.wet || this.spec.twoWheeler ? .6 : .061;
     const g = this.v.group, py = this.y + (this.heave || 0) + (this.hopHeight || 0) - (this.kit?.low || 0), rx = clamp(this.pitch + judder + clamp(this.bp, -.12, .12), -most, most), rz = clamp(this.lean + clamp(this.bl, -.14, .14), -most, most);
-    const sy = this._sy, up = this.live ? this.ride.up : null;
+    const sy = this._sy, up = this.live ? this.ride.up : null; this.v.real?.knead();
     if (sy && (!up || this.ride.s.asleep) && sy.x === this.x && sy.y === py && sy.z === this.z && sy.rx === rx && sy.ry === this.yaw && sy.rz === rz && sy.st === this.steer) return;
     if (!sy) this._sy = { x: this.x, y: py, z: this.z, rx, ry: this.yaw, rz, st: this.steer };
     else { sy.x = this.x; sy.y = py; sy.z = this.z; sy.rx = rx; sy.ry = this.yaw; sy.rz = rz; sy.st = this.steer; }

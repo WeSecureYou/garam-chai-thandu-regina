@@ -68,6 +68,7 @@ if (uBroke > .5 && abs(vGn.y) < .93) {
 }`;
 glass.onBeforeCompile = s => { s.uniforms.uBroke = { value: 0 }; s.vertexShader = 'varying vec3 vGp, vGn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGp = position; vGn = normal;'); s.fragmentShader = 'uniform float uBroke;\nvarying vec3 vGp, vGn;\nfloat ch(float n) { return fract(sin(n * 127.1 + 3.7) * 43758.5453); }\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a = mix(' + (RICH ? '.68' : '.76') + ', diffuseColor.a, smoothstep(-.75, -.45, vGp.z));' + BROKE).replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a *= 1. - gone;'); }; // darker behind the front seats, as on real cars
 glassLook(glass);
+let kneadT = 0, kneaded = 0; // milliseconds spent on bending metal in this frame, all cars together
 const crazes = new Map(), crazed = k => { let m = crazes.get(k); if (m) return m; m = glass.clone(); m.onBeforeCompile = (s, r) => { glass.onBeforeCompile(s, r); s.uniforms.uBroke = { value: k }; }; m.customProgramCacheKey = glass.customProgramCacheKey; crazes.set(k, m); return m; };
 const trim = grimeLook(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .08, roughness: .6, side: THREE.DoubleSide }));
 const chrome = grimeLook(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .94, roughness: .18, envMapIntensity: 1.3 }));
@@ -293,7 +294,7 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
   const carCol = police ? 0xf2f4f6 : R.def && seed !== 7 ? R.def : col;
   const mat = p => p.m || (p.k === 'paint' ? (S.paintMat || paint(carCol, police)) : p.k === 'glass' ? (S.glassMat || glass) : p.k === 'chrome' || p.k === 'tips' ? chrome : mats[p.k] || trim);
   const add = (p, to, body) => { const m = new THREE.Mesh(p.g, mat(p)); m.userData.real = 1; m.userData.k = p.k; m.matrixAutoUpdate = false; m.castShadow = p.k !== 'glass' && p.k !== 'head' && p.k !== 'tail' && p.k !== 'chrome' && p.k !== 'tips'; m.receiveShadow = true; if (p.k === 'glass') m.renderOrder = 2; to.add(m); if (body) made.push({ m, base: p.g }); return m; };
-  const clear = () => { for (const w of S.wheels) w.disc.material.dispose(); for (const q of made) if (q.m.geometry !== q.base) q.m.geometry.dispose(); made = []; S.made = made; for (const g of lampGeos) g.dispose(); lampGeos = []; for (const q of lampM) if (q.m.geometry !== q.base) q.m.geometry.dispose(); lampM.length = 0; root.clear(); S.wheels = []; if (held) { drop(held); held = null; } };
+  const clear = () => { job = again = null; for (const w of S.wheels) w.disc.material.dispose(); for (const q of made) if (q.m.geometry !== q.base) q.m.geometry.dispose(); made = []; S.made = made; for (const g of lampGeos) g.dispose(); lampGeos = []; for (const q of lampM) if (q.m.geometry !== q.base) q.m.geometry.dispose(); lampM.length = 0; root.clear(); S.wheels = []; if (held) { drop(held); held = null; } };
   const lampM = []; // they go in with the metal around them
   const lights = t => { // lamp internals and soft glare, fitted into each lamp's own face; plus the police bar
     const s = t.spots, L = {}, DP = [], GP = [];
@@ -363,7 +364,7 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
       const w = { g, s, h, disc }; S.wheels.push(w);
       rollWheel(w, ((h.front ? turn : rearTurn) / h.r) % (2 * Math.PI), h.front ? frontSpeed : rearSpeed);
     }
-    if (lamps) for (const m of Object.values(lamps)) m.dispose(); lamps = lights(t); S.lamps = lamps; if (S.headCol) S.setHeadCol(S.headCol); S.box = t.box; S.on = true; S.made = made; S.update(); if (dmg) S.damage(dmg); S.onDress?.(S); onReady();
+    if (lamps) for (const m of Object.values(lamps)) m.dispose(); lamps = lights(t); S.lamps = lamps; if (S.headCol) S.setHeadCol(S.headCol); S.box = t.box; S.on = true; S.made = made; S.update(); if (dmg) S.damage(dmg, 1); S.onDress?.(S); onReady();
   };
   S.baseCol = carCol; S.police = police; S.deform = deform;
   S.setPaintMat = m => { S.paintMat = m || null; const use = m || paint(carCol, police); for (const q of made) if (q.m.userData.k === 'paint') q.m.material = use; };
@@ -391,7 +392,23 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
     if (!lamps) return; const u = lamps.det?.uniforms; if (u) { u.uProj.value = state.head && !bf ? 1 : 0; u.uDrl.value = bf ? 0 : state.head ? 1 : .3; u.uIndL.value = indL ? 1 : 0; u.uIndR.value = indR ? 1 : 0; u.uRev.value = Math.max(rev, revSm > .5 ? 1 : 0); u.uBar.value = br ? 0 : state.brake ? 1 : state.head ? .45 : .12; }
     const g = lamps.glare?.uniforms; if (g) { g.uHead.value = state.head && !bf ? .5 : 0; g.uTail.value = br ? 0 : state.brake ? .6 : state.head ? .3 : 0; g.uIndL.value = indL ? .55 : 0; g.uIndR.value = indR ? .55 : 0; }
     if (lamps.a) { const f = t * 8 % 8, on = a => state.beacon ? a && Math.floor(f) % 2 === 0 ? 5 : .5 : .05; lamps.a.emissiveIntensity = on(f < 4); lamps.b.emissiveIntensity = on(f >= 4); } };
-  S.damage = d => { if (d && made.length && shown === made && !S.stale) return; S.stale = 0; dmg = d; shown = made; for (const q of made) { if (q.m.userData.k === 'glass') q.m.material = d > .02 && S.crazed ? crazed(S.crazed) : S.glassMat || glass; if (q.m.geometry !== q.base) q.m.geometry.dispose(); q.m.geometry = q.base; if (d > .02) { q.m.geometry = deform(q.base, d); } } for (const q of lampM) { if (q.m.geometry !== q.base) q.m.geometry.dispose(); q.m.geometry = d > .02 ? deform(q.base, d) : q.base; } S.onDamage?.(d); };
+  // The metal goes in part by part over a few frames, never in one: the old shape stays until the new one is ready. now: all at once.
+  let job = null, again = null;
+  const plain = q => { if (q.m.geometry !== q.base) q.m.geometry.dispose(); q.m.geometry = q.base; };
+  S.damage = (d, now) => {
+    if (d && made.length && shown === made && !S.stale) return; S.stale = 0; dmg = d; shown = made; for (const q of made) if (q.m.userData.k === 'glass') q.m.material = d > .02 && S.crazed ? crazed(S.crazed) : S.glassMat || glass;
+    const all = [...made, ...lampM, ...(S.onDamage?.(d) || [])]; if (!(d > .02)) { job = again = null; all.forEach(plain); return; }
+    if (job && !now) { again = all; return; } job = { all, k: 0, d, shape: deform.shot(d), part: null }; again = null; if (now) { while (job) S.knead(1); }
+  };
+  S.knead = now => {
+    if (!job) return; const t = performance.now(); if (t - kneadT > 9) { kneadT = t; kneaded = 0; } if (!now && kneaded > 2.5) return;
+    while (job) {
+      const q = job.all[job.k]; if (!q) { job = null; if (again) { job = { all: again, k: 0, d: dmg, shape: deform.shot(dmg), part: null }; again = null; } break; }
+      job.part ||= deform(q.base, job.d, undefined, job.shape, 1); if (!job.part.knead(now ? 0 : t + 2.5 - kneaded)) break;
+      const g = job.part.g; job.part = null; job.k++; if (q.m.geometry !== q.base) q.m.geometry.dispose(); q.m.geometry = g; if (!now && performance.now() - t + kneaded > 2.5) break;
+    }
+    kneaded += performance.now() - t;
+  };
   S.dispose = () => { gone = true; clear(); for (const m of Object.values(mats)) m.dispose(); if (lamps) for (const m of Object.values(lamps)) m.dispose(); root.removeFromParent(); };
   return S;
 }

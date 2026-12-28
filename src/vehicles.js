@@ -205,9 +205,20 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
 
   // Dents: metal gives way only where something hit it, with a few creases inside the dent. The rest of the car keeps its shape.
   let dents = [], scarred = 0;
-  const bend = (base, d, off = shell.position) => {
-    const g = base.clone(), p = g.attributes.position, n = g.attributes.normal, D = dents.length || scarred ? dents : [{ x: spec.width * .4, y: spec.height * .4, z: spec.length / 2, nx: -.5, nz: -.85, r: .45, k: d * .14 }];
-    for (let i = 0; i < p.count; i++) {
+  // Bending takes milliseconds for a whole car, so it is a job in slices: knead(until) works until that time and says when it is done.
+  const shot = d => ({ D: dents.length || scarred ? dents.map(q => ({ ...q })) : [{ x: spec.width * .4, y: spec.height * .4, z: spec.length / 2, nx: -.5, nz: -.85, r: .45, k: d * .14 }], B: api?.hurt?.bonnet || 0 });
+  // does any of it reach this part at all?
+  const reached = (base, { D, B }, off) => { if (!base.boundingBox) base.computeBoundingBox(); const b = base.boundingBox, x0 = b.min.x + off.x, x1 = b.max.x + off.x, z0 = b.min.z + off.z, z1 = b.max.z + off.z; return B && z1 > spec.length * .17 || D.some(q => { if (!q.w) return x1 > q.x - q.r && x0 < q.x + q.r && z1 > q.z - q.r && z0 < q.z + q.r; const end = Math.abs(q.nz) > Math.abs(q.nx), sd = Math.sign(end ? q.z : q.x) || 1, zone = end ? .85 + q.k * 1.35 : .5; return (end ? spec.length : spec.width) / 2 - (sd > 0 ? end ? z1 : x1 : end ? -z0 : -x0) < zone; }); };
+  const bend = (base, d, off = shell.position, shape = shot(d), sliced = 0) => {
+    if (!reached(base, shape, off)) return sliced ? { g: base, knead: () => true } : base;
+    const g = base.clone(), p = g.attributes.position, n = g.attributes.normal, { D, B } = shape; let i = 0;
+    const knead = until => {
+    for (; i < p.count; i++) {
+      if (!(i & 255) && i && until && performance.now() > until) { i++; one(i - 1); return false; }
+      one(i);
+    }
+    g.computeBoundingSphere(); return true; };
+    const one = i => {
       const X = p.getX(i) + off.x, Y = p.getY(i) + off.y, Z = p.getZ(i) + off.z; let mx = 0, my = 0, mz = 0, ax = 0, ay = 0, az = 0;
       for (const q of D) {
         if (q.w) { // a hard blow pushes that whole face in, folds the metal behind it and leaves the rest of the car alone
@@ -223,12 +234,13 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
         mx += q.nx * k; mz += q.nz * k; my -= k * .12; ax += a * -t; ay += b * -t; az += c * -t;
       }
       // the bonnet buckles: it folds up in a ridge half way along
-      const B = api?.hurt?.bonnet; if (B) { const z0 = spec.length * .17, u = (Z - z0) / (spec.length * .5 - z0), top = Math.min(1, Math.max(0, (Y - spec.height * .4) / (spec.height * .1))); if (u > 0 && u < 1 && top && Y < spec.height * .8 && Math.abs(X) < spec.width * .47) { const tent = u < .55 ? u / .55 : (1 - u) / .45; my += B * .24 * tent * top * (1 + .25 * Math.sin(X * 9)); mz -= B * .07 * tent * top; } }
-      if (!mx && !mz && !my) continue; p.setXYZ(i, p.getX(i) + mx, p.getY(i) + my, p.getZ(i) + mz);
+      if (B) { const z0 = spec.length * .17, u = (Z - z0) / (spec.length * .5 - z0), top = Math.min(1, Math.max(0, (Y - spec.height * .4) / (spec.height * .1))); if (u > 0 && u < 1 && top && Y < spec.height * .8 && Math.abs(X) < spec.width * .47) { const tent = u < .55 ? u / .55 : (1 - u) / .45; my += B * .24 * tent * top * (1 + .25 * Math.sin(X * 9)); mz -= B * .07 * tent * top; } }
+      if (!mx && !mz && !my) return; p.setXYZ(i, p.getX(i) + mx, p.getY(i) + my, p.getZ(i) + mz);
       if (n) { const a = n.getX(i) + ax, b = n.getY(i) + ay, c = n.getZ(i) + az, q = Math.hypot(a, b, c) || 1; n.setXYZ(i, a / q, b / q, c / q); }
-    }
-    g.computeBoundingSphere(); return g;
+    };
+    if (sliced) return { g, knead }; knead(0); return g;
   };
+  bend.shot = shot;
   const real = realCar(id, { col, seed: s, host: group, deform: bend, onReady: () => { shell.visible = false; if (api) api.fresh = 1; if (real.root.children[0]) real.root.children[0].onBeforeRender = () => real.update(); } });
   if (real) group.userData.onLod = l => real.show(Math.max(0, l));
   let damaged = [], api = null;
@@ -237,7 +249,7 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
     wheels: wheels.map(({ obj, radius: r, front }) => ({ obj, radius: r, front })),
     // up: how high each wheel stands on its own bit of ground (front left, front right, rear left, rear right)
     setSteer(rad, pitch = 0, roll = 0, lift = 0, up = null, low = 0) {
-      real?.steer(rad);
+      real?.steer(rad); real?.knead();
       if (fork) fork.quaternion.setFromAxisAngle(axis, rad);
       else for (const w of wheels) if (w.front) w.obj.rotation.y = rad;
       if (bar) bar.quaternion.setFromAxisAngle(barAxis, Math.max(-.36, Math.min(.36, rad * .7))); // short of the windscreen

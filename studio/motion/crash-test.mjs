@@ -23,7 +23,7 @@ export default async ({ page, E, wait }) => {
   await wait(5000);
   await E(() => {
     window.requestAnimationFrame = () => 0; const cam = G.camera.bind(G); window.free = () => { G.camera = cam; };
-    window.step = (n, keys = []) => { for (const k of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space']) G.keys[k] = keys.includes(k); for (let i = 0; i < n; i++) { G.frame(1 / 60); watch?.(); } };
+    window.step = (n, keys = []) => { for (const k of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space']) G.keys[k] = keys.includes(k); for (let i = 0; i < n; i++) { const t = performance.now(); G.frame(1 / 60); const ms = performance.now() - t; if (window.S) { if (ms > (S.slow || 0)) S.slow = ms; if (S.hit < 0 && ms > (S.calm || 0)) S.calm = ms; } watch?.(); } }; window.PRG = new Set(G.r.info.programs.map(p => p.cacheKey)); window.fresh = () => { const L = G.r.info.programs.filter(p => !PRG.has(p.cacheKey)); for (const p of L) PRG.add(p.cacheKey); return L.map(p => (p.name || p.type || '?') + ' ' + p.cacheKey.slice(0, 60).replace(/\s+/g, ' ')); };
     window.watch = null; const deg = v => (v * 57.2958).toFixed(0), turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), I = c => c.spec.mass * (c.spec.length ** 2 + c.spec.width ** 2) / 12, ke = c => .5 * c.spec.mass * (c.vx * c.vx + c.vz * c.vz) + .5 * I(c) * c.yr * c.yr;
     const fix = c => { c.dmg = c.dead = 0; c.v.setDamage(0); c.knock = c.ds = c.burn = c.yr = c.steer = c.t = c.bp = c.bpv = c.bl = c.blv = 0; c.path = null; c.join = 0; c.ride?.forget(); };
     window.setup = (kind, kmh) => {
@@ -42,7 +42,7 @@ export default async ({ page, E, wait }) => {
       window.watch = () => { S.i++; const dv = Math.hypot(A.vx - S.va[0], A.vz - S.va[1]); if (S.hit < 0 && dv > .12 * v) { S.hit = S.i; S.dv = dv; } S.va = [A.vx, A.vz]; if (S.hit > 0 && S.i === S.hit + 4) S.E1 = ke(A) + ke(B); S.sa += turn(S.ya, A.yaw); S.sb += turn(S.yb, B.yaw); S.ya = A.yaw; S.yb = B.yaw; if (S.hit > 0) S.peak = Math.max(S.peak, Math.abs(A.yr), Math.abs(B.yr)); };
     };
     window.tell = () => { const h = c => c.v.hurt ? `eng ${c.v.hurt.eng.toFixed(2)} bonnet ${c.v.hurt.bonnet.toFixed(2)} lamps ${c.v.hurt.lamps} glass ${c.v.hurt.glass} pull ${c.v.hurt.pull.toFixed(2)} wheels ${c.v.hurt.wheel.map(w => w.toFixed(2)).join('/')} crushed ${(c.v.squash || []).map(q => (q * 100).toFixed(0)).join('/')} cm` : 'no lasting damage';
-      return `lost ${((S.dv || 0) * 3.6).toFixed(0)} km/h at the blow | movement energy left ${((S.E1 || 0) / S.E0 * 100).toFixed(0)} % | spin mine ${deg(S.sa)}, other ${deg(S.sb)} deg, peak ${S.peak.toFixed(1)} rad/s | other shoved ${Math.hypot(D.x - S.b0[0], D.z - S.b0[1]).toFixed(1)} m | health ${G.player.hp.toFixed(0)} | mine dmg ${C.dmg.toFixed(2)}${C.dead ? ' DEAD' : ''}: ${h(C)} | other: ${h(D)}`; };
+      return `lost ${((S.dv || 0) * 3.6).toFixed(0)} km/h at the blow | movement energy left ${((S.E1 || 0) / S.E0 * 100).toFixed(0)} % | spin mine ${deg(S.sa)}, other ${deg(S.sb)} deg, peak ${S.peak.toFixed(1)} rad/s | other shoved ${Math.hypot(D.x - S.b0[0], D.z - S.b0[1]).toFixed(1)} m | health ${G.player.hp.toFixed(0)} | longest frame ${S.slow.toFixed(0)} ms, before the blow ${(S.calm || 0).toFixed(0)} | mine dmg ${C.dmg.toFixed(2)}${C.dead ? ' DEAD' : ''}: ${h(C)} | other: ${h(D)}`; };
   });
   for (const kind of kinds) for (const kmh of speeds) {
     await E(([k, v]) => setup(k, v), [kind, kmh]);
@@ -50,7 +50,7 @@ export default async ({ page, E, wait }) => {
     await E(() => { step(6); }); await shot(`${kind}-${kmh}-0`);
     await E(() => { for (let i = 0; i < 40 && S.hit < 0; i++) step(1); step(1); }); await shot(`${kind}-${kmh}-1`);
     for (const [i, n] of [[2, 6], [3, 18], [4, 48], [5, 108]]) { await E(n => step(n), n); await shot(`${kind}-${kmh}-${i}`); }
-    console.log(`${kind} ${kmh} km/h: ` + await E(() => tell()));
+    console.log(`${kind} ${kmh} km/h: ` + await E(() => tell())); const f = await E(() => fresh()); if (f.length) console.log(`   ${f.length} new shader programs: ` + f.join(' | '));
   }
   // CLOSE=1: the broken side from close by, what a friend would get told, whether a repair clears it, and shader programs made on the way
   if (V.CLOSE) {
@@ -59,7 +59,7 @@ export default async ({ page, E, wait }) => {
       await E(([k]) => { setup(k, 100); step(150); }, [kind]);
       const r = await E(([who, a, far]) => { const c = window[who]; if (who === 'D' && S.sb !== undefined && c.v.hurt?.glass & 8) a = -a; G.camera = () => { G.cam.position.set(c.x + Math.sin(c.yaw + a) * far, 1.75, c.z + Math.cos(c.yaw + a) * far); G.cam.lookAt(c.x, .85, c.z); G.cam.fov = 42; G.cam.updateProjectionMatrix(); }; step(2); const t = c.v.scars(), g = c.v.hurt?.glass, q = c.v.squash.slice(); return { t, g, q }; }, [who, a, far]);
       await shot(`close-${kind}`);
-      const b = await E(([who, r]) => { const c = window[who]; c.v.setDamage(0); step(2); const clean = !c.v.hurt && !c.v.squash; c.v.scar(r.t, .4); step(2); const o = { clean, glass: c.v.hurt.glass, q: c.v.squash.map((v, i) => Math.abs(v - r.q[i])), same: c.v.scars() === r.t }; return o; }, [who, r]);
+      const b = await E(([who, r]) => { const c = window[who]; c.v.setDamage(0); step(2); const clean = !c.v.hurt && !c.v.squash; c.v.scar(r.t, .4); step(60); const o = { clean, glass: c.v.hurt.glass, q: c.v.squash.map((v, i) => Math.abs(v - r.q[i])), same: c.v.scars() === r.t }; return o; }, [who, r]);
       await shot(`close-${kind}-told`); await E(who => { window[who].v.setDamage(0); step(2); }, who); await shot(`close-${kind}-repaired`);
       console.log(`CLOSE ${kind}: glass ${r.g} | string ${r.t.length} letters | repair clears it ${b.clean} | friend gets glass ${b.glass}, crush off by at most ${(Math.max(...b.q) * 100).toFixed(1)} cm, same string ${b.same}`);
     }
