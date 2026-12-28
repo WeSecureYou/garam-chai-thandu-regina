@@ -315,7 +315,7 @@ function cityhall(b) {
 function mccallum(b, o, cuts) {
   const P = pts(b.p), H = b.h, y0 = 6.5, white = C('#dde6ee'), tint = [1.3, 1.95, 2.7], lob = C('#8fa4b6'), stone = C('#9a9ea3');
   const corner = (dx, dz) => P.reduce((m, p, i) => p[0] * dx + p[1] * dz > P[m][0] * dx + P[m][1] * dz ? i : m, 0);
-  const cut = new Set(cuts.map(c => corner(...c))), A = 11;
+  const cut = new Set(cuts.map(c => corner(...c))), A = 19; // counted in panes on the photograph: 14 of 25 along the south side
   const E = edges(P), n = P.length, cw = 1.7, fh = 2;
   const uvw = e => p => [((p[0] - e.a[0]) * e.tx + (p[2] - e.a[1]) * e.tz) / cw, p[1] / fh / 1];
   for (let i = 0; i < n; i++) {
@@ -323,9 +323,6 @@ function mccallum(b, o, cuts) {
     poly([e.P(0, y0, 0), e.P(e.len, y0, 0), e.P(e.len - c1, H, 0), e.P(c0, H, 0)], N(e), tint, T.blue, uvw(e));
     tex(e, 0, e.len, 0, y0, 0, lob, T.curtain, 3, 6.5);
     bays(e, 6, (sc, w, i) => { slab(e, sc - w / 2, sc - w / 2 + .5, 0, y0, 0, .22, stone); });
-    // mullion bands and roof trim
-    const lerp = y => (y - y0) / (H - y0);
-    for (let y = y0 + 16; y < H - 6; y += 16) rect(e, c0 * lerp(y), e.len - c1 * lerp(y), y, y + .22, .05, white);
     slab(e, c0, e.len - c1, H - .5, H + .9, -.35, .12, white);
     if (!c0) slab(e, 0, .25, y0, H, 0, .12, white);
   }
@@ -334,7 +331,7 @@ function mccallum(b, o, cuts) {
     const apex = [P[i][0], y0, P[i][1]], p0 = e0.P(e0.len - a0, H, 0), p1 = e1.P(a1, H, 0);
     const nx = e0.nx + e1.nx, nz = e0.nz + e1.nz, l = Math.hypot(nx, nz), nn = [nx / l, Math.hypot(a0, a1) / 2 / (H - y0), nz / l];
     const hx = -nn[2], hz = nn[0];
-    poly([apex, p1, p0], nn, [1.5, 2.2, 2.9], T.blue, p => [(p[0] * hx + p[2] * hz) / cw, p[1] / fh]);
+    poly([apex, p1, p0], nn, tint, T.blue, p => [(p[0] * hx + p[2] * hz) / cw, p[1] / fh]);
     for (const q of [p0, p1]) strip(apex, q, .42, nn, white);
     slab(edgeOut(p0, p1, nn), 0, Math.hypot(p1[0] - p0[0], p1[2] - p0[2]), H - .5, H + .9, -.35, .12, white);
   }
@@ -1288,5 +1285,5 @@ function broadcross(b) {
 }
 const BUILD = {
   hidden: () => true, archertower, legis, cityhall, rosary, hotelsask, casino, saskpower, museum, science, imax, brandt, globe, cornwall, conexus, fcc, delta, knox, darke, college, library, sasktel, avord, canadalife, govhouse, mackenzie, fnuniv, archer, sgi, hill3, cooperators, dominion, leader, willoughby, trustloan, victower, chateau, grenfell, tdtower, thehamilton, vic1901, conexusplaza, alvin, ramada, doubletree, bmo, agriculture, blessed, broadcross,
-  mc1: (b, o) => mccallum(b, o, [[1, 1], [-1, -1]]), mc2: (b, o) => mccallum(b, o, [[-1, 1], [1, 1]]),
+  mc1: (b, o) => mccallum(b, o, [[1, 1]]), mc2: (b, o) => mccallum(b, o, [[-1, 1]]),
 };
