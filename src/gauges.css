@@ -31,3 +31,32 @@
   body.pad-left #ui #speed {left:auto!important;right:calc(10px + env(safe-area-inset-right))!important}
 }
 @media(prefers-reduced-motion:reduce){#bars .urgent {transform:none}}
+
+/* Drivers can see both the latch state and their current binding. */
+#doors svg{width:22px;height:22px;stroke:currentColor;stroke-width:2;stroke-linecap:round;fill:none}
+#speed #doors{position:absolute;right:0;bottom:100%;pointer-events:auto;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;background:var(--smoke);color:var(--t0);border-radius:var(--r1)}
+#speed #doors kbd{font:650 16px/1 var(--f);background:none;color:inherit;padding:0}
+#speed #doors[aria-pressed=true],#tm #doors[aria-pressed=true]{background:var(--t0);color:var(--on-light)}
+#doors:focus-visible{outline:2px solid var(--t0);outline-offset:3px}
+
+/* The short-screen gauge moves into the old street and subtitle positions.
+   Reserve its full 268:192 canvas, even on a narrow window with a mouse. */
+@media (pointer:coarse),(max-width:760px),(max-height:560px){
+  #ui #speed:not([hidden]) ~ #street{display:none}
+  #ui #prompt{max-width:calc(100% - 36px);white-space:normal;text-align:center;line-height:1.32}
+  #ui #sub:not(:empty){border-radius:var(--r1);background:var(--smoke-2);padding:8px 14px}
+  #ui #sub:not(:empty) ~ #prompt{visibility:hidden}
+  #ui:has(#speed:not([hidden])) :is(#sub,#prompt){bottom:calc(132px + var(--sb))!important}
+}
+@media (max-width:760px) and (orientation:portrait){
+  #ui:has(#speed:not([hidden])) :is(#sub,#prompt){bottom:calc(38px + var(--sb) + 104px * var(--pad-scale,1) + min(28vw,115px))!important}
+}
+
+/* Six auxiliary buttons occupy the pedal side. Keep speech above the steering thumb. */
+@media(orientation:landscape){
+  body.touch.t-car #ui :is(#sub,#prompt){
+    left:calc(18px + var(--sl));right:auto;transform:none;
+    max-width:min(46vw,calc(100% - 48px - var(--sl) - var(--sr) - 398px * var(--pad-scale,1)))!important;
+  }
+  body.touch.pad-left.t-car #ui :is(#sub,#prompt){left:auto;right:calc(18px + var(--sr))}
+}

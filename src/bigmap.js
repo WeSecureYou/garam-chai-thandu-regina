@@ -538,13 +538,15 @@ export function openBigMap(hud, back) {
     <canvas aria-label="Regina map"></canvas>
     <aside class="fm-leg" id="fm-leg" aria-label="${esc(t(X('નકશાની સૂચિ', 'Places')))}">
       <div class="fm-top"><button class="back fm-back" type="button">${esc(enMode() ? UI.close.en : UI.close.gu)}</button></div>
-      <button class="fm-handle" type="button" aria-expanded="false" aria-label="${esc(t(X('જગ્યાઓ બતાવો', 'Show places')))}">
-        <i></i>
-        <span><b>${esc(t(X('ક્યાં જવું છે?', 'Where to?')))}</b></span>
-      </button>
-      <div class="fm-search-wrap">
+      <div class="fm-find">
+        <button class="fm-handle" type="button" aria-expanded="false" aria-controls="fm-body">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m5 15 7-7 7 7"/></svg>
+          ${esc(t(X('જગ્યાઓ', 'Places')))}
+        </button>
+        <div class="fm-search-wrap">
         <input id="fm-q" type="text" inputmode="search" autocomplete="off" spellcheck="false" placeholder="${esc(t(X('ક્યાં જવું છે?', 'Where to?')))}" aria-label="${esc(t(X('જગ્યા શોધો', 'Search places')))}">
         <button id="fm-q-clr" type="button" hidden aria-label="${esc(t(X('ભૂંસો', 'Clear')))}"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
+      </div>
       </div>
       <div class="fm-body" id="fm-body" role="list"></div>
       <div class="fm-tools">
@@ -1041,14 +1043,21 @@ export function openBigMap(hud, back) {
   };
 
   // Legend & search interactions
-  handleEl.onclick = () => setSheet(!sheetOpen);
+  qEl.addEventListener('focus', () => { if (isMobile()) setSheet(true); });
+  let dragged = false;
+  handleEl.onclick = e => { if (!dragged || !e.detail) setSheet(!sheetOpen); dragged = false; };
   let dragY = null;
-  handleEl.onpointerdown = e => { dragY = e.clientY; };
+  handleEl.onpointerdown = e => {
+    dragged = false;
+    dragY = e.clientY;
+    handleEl.setPointerCapture(e.pointerId);
+  };
+  handleEl.onpointercancel = () => { dragY = null; };
   handleEl.onpointerup = e => {
     if (dragY === null) return;
     const dy = e.clientY - dragY;
     dragY = null;
-    if (Math.abs(dy) > 24) setSheet(dy < 0);
+    if (Math.abs(dy) > 24) { dragged = true; setSheet(dy < 0); }
   };
 
   qEl.addEventListener('input', () => {

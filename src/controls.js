@@ -42,7 +42,8 @@ export function openControls(hud, back, mode = 'keys') {
   let conflict = null;   // { defCode, slot, newCode, owner }
   let notice = null;     // { gu, en, err? }
   let confirmAll = false;
-  let pvTab = 'foot';    // 'foot' | 'car'
+  let group = G.player.car ? 'drive' : 'move';
+  let pvTab = G.player.car ? 'car' : 'foot';    // 'foot' | 'car'
   let savedTimer = 0;
 
   let s = hud.open('<div class="ctl-wrap"></div>', () => {
@@ -148,7 +149,9 @@ export function openControls(hud, back, mode = 'keys') {
     return false;
   };
 
-  const footHtml = (extra = '') => `<div class="ctl-foot">${extra}<div class="ctl-foot-b"></div></div>`;
+  const heading = (title, saved) => `<header class="ctl-head"><div class="ctl-foot-b"></div>
+    <h2>${shortOf(hud, title)}</h2>${saved}
+    <button type="button" class="ctl-btn" aria-label="${shortOf(hud, X('મૂળ કરો', 'Reset'))}" data-act="ask-reset">${ICON.reset}<span>${shortOf(hud, X('મૂળ કરો', 'Reset'))}</span></button></header>`;
 
   const renderKeyRow = a => {
     const b = getBinding(a.code);
@@ -178,11 +181,6 @@ export function openControls(hud, back, mode = 'keys') {
     const chgN = changedCount();
     const p = getPad(G);
     const saved = `<span class="ctl-saved">${ICON.check}<span>${shortOf(hud, X('સેવ થયું', 'Saved'))}</span></span>`;
-    const badge = chgN ? `<span class="ctl-count">${ICON.edit}<span>${hud.lang() === 'en' ? `${chgN} changed` : `${chgN} બદલાઈ`}</span></span>` : '';
-    const syncNote = G.cloud?.named
-      ? X('બદલાવ તમારા એકાઉન્ટમાં સેવ થાય છે.', 'Changes save right away to your account.')
-      : X('બદલાવ તરત સેવ થાય છે. બીજા ડિવાઇસ માટે એકાઉન્ટ બનાવો.', 'Changes save right away on this device.');
-
     let banner = '';
     if (conflict) {
       const { defCode, slot, newCode, owner } = conflict;
@@ -225,11 +223,15 @@ export function openControls(hud, back, mode = 'keys') {
       <button type="button" class="ctl-tog-row" data-tog="invY" role="switch" aria-checked="${p.invY}"><span class="tx"><strong>${labelOf(hud, X('ઉપર-નીચે ઊલટું', 'Invert up / down'))}</strong><small>${shortOf(hud, X('માઉસ ઉપર ફેરવો તો નીચે જુએ', 'Push up to look down'))}</small></span><span class="tog${p.invY ? ' on' : ''}"></span></button>
     </div></section>`;
 
+    const groups = [...GROUPS, { id: 'mouse', ...X('માઉસ', 'Mouse look') }];
     return `<div class="ctl-wrap">
-      <div class="ctl-head"><div class="ctl-title"><h2>${shortOf(hud, X('કંટ્રોલ્સ', 'Controls'))}</h2><p class="ctl-sub">${shortOf(hud, syncNote)}</p></div><div class="ctl-head-act">${saved}${badge}<button type="button" class="ctl-btn" data-act="ask-reset">${ICON.reset}<span>${shortOf(hud, X('બધી મૂળ કરો', 'Reset all to default'))}</span></button></div></div>
+      ${heading(X('કંટ્રોલ્સ', 'Controls'), saved)}
       ${banner}
-      <div class="ctl-grid">${GROUPS.map(secHtml).join('')}${mouseSec}</div>
-      ${footHtml(`<span class="ctl-sub">${shortOf(hud, X('કોઈ પણ કી પર ક્લિક કરી નવી કી દબાવો. Esc હંમેશા મેનૂ ખોલે છે.', 'Click any key cap to change it. Esc always opens the menu.'))}</span>`)}
+      <div class="ctl-grid">
+        <nav class="ctl-groups">${groups.map(g => `<button data-group="${g.id}" aria-pressed="${group === g.id}">${ICON[g.id]}${shortOf(hud, g)}</button>`).join('')}
+        ${chgN ? `<p>${hud.lang() === 'en' ? `${chgN} changed` : `${chgN} બદલાઈ`}</p>` : ''}</nav>
+        ${group === 'mouse' ? mouseSec : secHtml(GROUPS.find(g => g.id === group))}
+      </div>
     </div>`;
   };
 
@@ -242,7 +244,7 @@ export function openControls(hud, back, mode = 'keys') {
     const stageInner = pvTab === 'foot'
       ? `<div class="pv-left-grp"><div class="pv-stick"><i></i></div></div>
          <div class="pv-right-grp"><div class="pv-btns"><span class="saf">${shortOf(hud, X('બેસો', 'In'))}</span><span class="saf">${shortOf(hud, X('વાત', 'Talk'))}</span><span>${shortOf(hud, X('કૂદો', 'Jump'))}</span><span>${shortOf(hud, X('દોડો', 'Run'))}</span></div></div>`
-      : `<div class="pv-spd">48 km/h</div>
+      : `
          <div class="pv-left-grp"><div class="pv-steer"><span>‹</span><i></i><span>›</span></div></div>
          <div class="pv-right-grp"><div class="pv-aux"><span>${shortOf(hud, X('ઉતરો', 'Out'))}</span><span>${shortOf(hud, X('ડ્રિફ્ટ', 'Drift'))}</span><span>${shortOf(hud, X('હોર્ન', 'Horn'))}</span></div><div class="pv-pedals"><span class="brk">${shortOf(hud, X('બ્રેક', 'Brk'))}</span><span class="gas">${shortOf(hud, X('ગેસ', 'Gas'))}</span></div></div>`;
 
@@ -251,17 +253,14 @@ export function openControls(hud, back, mode = 'keys') {
       : '';
 
     return `<div class="pad-wrap">
-      <div class="ctl-head"><div class="ctl-title"><h2>${shortOf(hud, X('ટચ કંટ્રોલ્સ', 'Touch controls'))}</h2><p class="ctl-sub">${shortOf(hud, X('બદલાવ તરત સેવ થાય છે અને રમતમાં લાગુ પડે છે.', 'Changes apply immediately and save automatically.'))}</p></div><div class="ctl-head-act">${saved}<button type="button" class="ctl-btn" data-act="ask-reset">${ICON.reset}<span>${shortOf(hud, X('મૂળ કરો', 'Reset'))}</span></button></div></div>
+      ${heading(X('ટચ કંટ્રોલ્સ', 'Touch controls'), saved)}
       ${banner}
-      <div class="pad-tabs" role="tablist"><button type="button" role="tab" aria-selected="${pvTab === 'foot'}" class="${pvTab === 'foot' ? 'on' : ''}" data-pv="foot">${shortOf(hud, X('ચાલતી વખતે', 'On foot'))}</button><button type="button" role="tab" aria-selected="${pvTab === 'car'}" class="${pvTab === 'car' ? 'on' : ''}" data-pv="car">${shortOf(hud, X('ગાડીમાં', 'In a car'))}</button></div>
-      <div class="ctl-sec" style="padding:10px">
+      <div class="pad-demo"><div class="pad-tabs" role="tablist"><button type="button" role="tab" aria-selected="${pvTab === 'foot'}" class="${pvTab === 'foot' ? 'on' : ''}" data-pv="foot">${shortOf(hud, X('ચાલતી વખતે', 'On foot'))}</button><button type="button" role="tab" aria-selected="${pvTab === 'car'}" class="${pvTab === 'car' ? 'on' : ''}" data-pv="car">${shortOf(hud, X('ગાડીમાં', 'In a car'))}</button></div>
+
         <div class="pad-stage${p.left ? ' left' : ''}" style="--pad-scale:${(p.size / 100).toFixed(2)};--pad-op:${(p.opacity / 100).toFixed(2)}">
-          <div class="pv-road"></div>
-          <div class="pv-hud"><div class="pv-mini">${shortOf(hud, X('નકશો', 'Map'))}</div><div class="pv-bars"><i></i><i></i><i></i></div></div>
-          <div class="pv-top"><span>${shortOf(hud, X('નકશો', 'Map'))}</span><span>${shortOf(hud, X('ફોન', 'Phone'))}</span></div>
+
           ${stageInner}
         </div>
-        <p class="pad-stage-cap">${shortOf(hud, p.left ? X('ડાબા હાથનું લેઆઉટ ચાલુ છે: સ્ટિક અને સ્ટીયરિંગ જમણી બાજુ.', 'Left-handed layout is on: stick and steering are on the right.') : X('આ નમૂનો છે. બટન નોચ અને હોમ બારથી દૂર રહે છે.', 'Live layout preview. Controls stay clear of the notch and home bar.'))}</p>
       </div>
       <div class="ctl-sec"><div class="ctl-rows">
         ${sl('size', 'બટનની સાઈઝ', 'Button size', 80, 130)}
@@ -271,21 +270,35 @@ export function openControls(hud, back, mode = 'keys') {
         ${sl('look', 'આસપાસ જોવાની ઝડપ', 'Look sensitivity', 50, 180)}
         <button type="button" class="ctl-tog-row" data-tog="invY" role="switch" aria-checked="${p.invY}"><span class="tx"><strong>${labelOf(hud, X('ઉપર-નીચે ઊલટું', 'Invert look up / down'))}</strong><small>${shortOf(hud, X('ઉપર સરકાવો તો નીચે જુએ', 'Drag up to look down'))}</small></span><span class="tog${p.invY ? ' on' : ''}"></span></button>
       </div></div>
-      ${footHtml('')}
+
     </div>`;
   };
 
   const draw = saved => {
-    const sc = s.scrollTop;
+    const prev = s.querySelector('.ctl-sec');
+    const sc = prev?.scrollTop || 0;
+    const active = document.activeElement;
+    const attr = ['data-kbind', 'data-group', 'data-pv', 'data-tog', 'data-act'].find(k => active?.hasAttribute(k));
     const holder = s.firstElementChild;
     holder.outerHTML = isTouch ? renderTouch() : renderDesktop();
     const slot = s.querySelector('.ctl-foot-b');
     if (slot && backBtn) slot.append(backBtn);
-    s.scrollTop = sc;
+    const sec = s.querySelector('.ctl-sec');
+    if (sec && !active?.hasAttribute('data-group')) sec.scrollTop = sc;
+    const focus = s.querySelector('.ctl-banner button') || (attr && s.querySelector(`[${attr}="${active.getAttribute(attr)}"]`)) || s.querySelector('[data-group][aria-pressed=true], [data-pv].on');
+    focus?.focus({ preventScroll: true });
+    focus?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (saved) flashSaved();
   };
 
   s.addEventListener('click', e => {
+    const tab = e.target.closest('[data-group]');
+    if (tab) {
+      stopListen(); conflict = notice = null; confirmAll = false;
+      group = tab.dataset.group;
+      draw();
+      return;
+    }
     const kb = e.target.closest('[data-kbind]');
     if (kb) {
       const [defCode, slot] = kb.dataset.kbind.split(':');

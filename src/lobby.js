@@ -66,7 +66,7 @@ export class Lobby {
       await new Promise(r => setTimeout(r, 0));
     }
   }
-  open(mode = 'mp') { const G = this.G; if (!G.hud.requireAccount()) return; this.mode = mode; G.demo = G.demo || !G.playing; this.draw(); if (G.roomLink && mode === 'mp') this.invite = G.roomLink; }
+  open(mode = 'mp') { const G = this.G; if (!G.hud.requireAccount()) return; this.mode = mode; this.codeDraft = ''; G.demo = G.demo || !G.playing; this.draw(); if (G.roomLink && mode === 'mp') this.invite = G.roomLink; }
   draw() {
     const G = this.G, M = G.multi, h = G.hud, C = G.cloud, S = M.srv, sl = G.serverLink, link = G.roomLink;
     const me = G.set.char || 0, solo = this.mode === 'solo', keep = this.up ? this.el.querySelector('.lob-main')?.scrollTop : 0, keepX = this.up ? this.el.querySelector('.picks')?.scrollLeft : null;
@@ -79,15 +79,25 @@ export class Lobby {
     const s = h.open(`<header class="lob-head">${solo || !M.on ? '' : `<button class="quiet" data-a="chat">${t('ચેટ', 'Chat')}</button><button class="quiet" data-a="share">${icon('add')}${t('મિત્રોને લિંક મોકલો', 'Send friends the link')}</button>`}</header>
       <main class="lob-main${solo ? ' solo' : ''}"><h1 class="${S || solo || !M.on ? '' : 'code'}">${title}</h1>${main}${M.err ? `<p class="bad">${this.b(M.err)}</p>` : ''}</main>
       ${M.on && !solo ? this.party() : ''}
-      <footer class="lob-you"><label class="nm"><span>${t('તારું નામ', 'Your name')}</span><input id="lname" maxlength="14" autocomplete="off" spellcheck="false" value="${esc(G.set.name || '')}" placeholder="${this.b(X(who(me)[1], who(me)[2]))}"></label>
+      <footer class="lob-you"><label class="nm"><span>${t('તારું નામ', 'Your name')}</span><input id="lname" maxlength="14" autocomplete="off" spellcheck="false" value="${esc(G.set.name || '').replace(/"/g, '&quot;')}" placeholder="${this.b(X(who(me)[1], who(me)[2]))}"></label>
       <div class="picks" role="group" aria-label="${t('પાત્ર', 'Character')}">${WHO.map((w, i) => `<button data-w="${i}" class="${i === me ? 'on' : ''}" aria-pressed="${i === me}" ${own(i) ? 'disabled' : ''}><canvas width="132" height="150"></canvas><span>${own(i) ? esc(own(i)) : this.b(X(w[1], w[2]))}</span></button>`).join('')}</div></footer>`);
     s.classList.add('main', 'lob'); this.el = s;
     h.back(s, () => { if (M.on && !G.playing && !S) M.bye(); G.playing ? G.play() : h.title(true); }); s.querySelector('.lob-head').prepend(h.bk); if (!matchMedia('(pointer:coarse)').matches) s.querySelector('.lob-main .go')?.focus({ preventScroll: true });
     s.querySelector('.lob-main').scrollTop = keep || 0; const pk = s.querySelector('.picks'), on = pk.querySelector('.on'); pk.scrollLeft = keepX ?? (on ? on.offsetLeft - pk.clientWidth / 2 + 40 : 0);
     this.faces().then(() => { for (const i of s.querySelectorAll('[data-f]')) { const q = shots[i.dataset.f] || shots[0]; if (q) i.firstChild.getContext('2d').drawImage(q, 44, 20, 176, 176, 0, 0, 66, 66); } });
     const mk = s.querySelector('.mk'); if (mk) mk.onsubmit = e => { e.preventDefault(); const v = Object.fromEntries(new FormData(mk)), op = e.submitter?.value || 'join'; G.audio.unlock(); if (!v.pass) delete v.pass; this.goServer(op, v, e.submitter); }; if (solo === false && C.tok && !C.seenT) { C.seenT = 1; C.refresh(); }
-    const jn = s.querySelector('.jn'); if (jn) jn.onsubmit = e => { e.preventDefault(); const c = s.querySelector('#lcode').value.trim(); if (c) M.join(c); };
-    s.querySelector('#lname').oninput = e => { G.set.name = e.target.value.slice(0, 14); G.persist(); };
+    const jn = s.querySelector('.jn');
+    if (jn) {
+      const code = jn.querySelector('#lcode');
+      code.value = this.codeDraft || '';
+      code.oninput = () => { this.codeDraft = code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+      jn.onsubmit = e => { e.preventDefault(); M.join(code.value); };
+    }
+    const name = s.querySelector('#lname');
+    if (solo) name.onkeydown = e => {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); s.querySelector('[data-a=play]').click(); }
+    };
+    name.oninput = e => { G.set.name = e.target.value.slice(0, 14); G.persist(); };
     s.onclick = e => { const w = e.target.closest('[data-w]'), b = e.target.closest('[data-a]'); G.audio.unlock(); if (w && w.disabled) return; if (w) { G.setChar(+w.dataset.w); G.sfx('bell'); for (const q of s.querySelectorAll('[data-w]')) q.classList.toggle('on', q === w), q.setAttribute('aria-pressed', q === w); s.querySelector('#lname').placeholder = this.b(X(...who(+w.dataset.w).slice(1, 3))); if (this.mode === 'solo') s.querySelector('h1').innerHTML = this.b(X(...who(+w.dataset.w).slice(1, 3))); M.on && M.send(); return; } if (!b || b.disabled) return; const [f, a] = b.dataset.a.split(':'); if (f === 'host') M.host(); else if (f === 'tab') { this.tab = a; this.draw(); } else if (f === 'join') { const c = link || s.querySelector('#lcode').value; G.roomLink = null; M.join(c); } else if (f === 'srv') this.goServer('enter', { id: a }, b); else if (f === 'drop') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = G.hud.lang() === 'en' ? 'Sure?' : 'પાક્કું?'; return; } b.disabled = true; C.call('leave', { id: a }).then(() => C.refresh()).then(() => this.draw()); } else if (f === 'off') { b.disabled = true; C.home().then(() => { G.demo = true; G.playing = false; this.draw(); }); } else if (f === 'acct') C.account(); else if (f === 'share') this.share(); else if (f === 'chat') G.chat.show(); else if (f === 'play') { h.close(); G.play(); } else if (f === 'go') this.start(a); };
   }
   // inside a room or on a server: what to do together
@@ -106,13 +116,17 @@ export class Lobby {
   }
   // servers you belong to, a form to make or join one, or a room for one evening
   servers(sl) {
-    const C = this.G.cloud, L = C.servers, t = (gu, en) => this.b(X(gu, en)), tab = sl ? 'new' : this.tab || (L.length ? 'mine' : 'new');
-    const tabs = sl ? '' : `<div class="lob-tabs">${[['mine', t('મારાં સર્વર', 'My servers')], ['new', t('નવું સર્વર', 'Join or make')], ['room', t('ઝડપી રૂમ', 'Quick room')]].map(([k, n]) => `<button data-a="tab:${k}" aria-pressed="${k === tab}">${n}</button>`).join('')}</div>`;
+    const C = this.G.cloud, L = C.servers, t = (gu, en) => this.b(X(gu, en)), tab = sl ? 'new' : this.tab || (L.length ? 'mine' : 'room');
+    const tabs = sl ? '' : `<div class="lob-tabs">${[['room', t('રૂમ કોડ', 'Room code')], ['mine', t('મારાં સર્વર', 'My servers')], ['new', t('સર્વર', 'Join server')]].map(([k, n]) => `<button data-a="tab:${k}" aria-pressed="${k === tab}">${n}</button>`).join('')}</div>`;
     const top = L.findIndex(q => q.live), first = top < 0 ? 0 : top;
     if (tab === 'mine') return tabs + (L.length ? `<ul class="srvs">${L.map((q, i) => `<li><div><b>${esc(q.name)}</b><span>${q.live ? `<em>${t(`હમણાં ${q.online || 1} રમે છે`, `${q.online || 1} playing now`)}</em>` : t(`${q.n} સભ્ય`, `${q.n} member${q.n === 1 ? '' : 's'}`)}${q.who?.length ? `<br>${esc(q.who.slice(0, 3).join(', '))}` : ''}</span></div><button class="lk" data-a="drop:${q.id}">${q.mine ? t('કાઢો', 'Delete') : t('છોડો', 'Leave')}</button><button class="${i === first ? 'go' : 'quiet'}" data-a="srv:${q.id}">${t('અંદર', 'Enter')}</button></li>`).join('')}</ul>` : `<p class="say">${t('હજી કોઈ સર્વર નથી. નવું બનાવ કે મિત્રના સર્વરમાં જોડા.', 'No servers yet. Make one, or join a friend’s.')}</p>`) + (this.serr ? `<p class="bad">${this.b(this.serr)}</p>` : '');
-    if (tab === 'room') return tabs + `<p class="say">${t('આજે સાથે રમવા માટે. કોઈ પાસવર્ડ નહીં, ફક્ત લિંક.', 'For tonight only. No password, just a link.')}</p><button class="go" data-a="host">${icon('add')}${t('રૂમ ખોલો', 'Open a room')}</button><form class="jn"><label><span>${t('મિત્રનો કોડ છે?', 'Got a code?')}</span><input id="lcode" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Room code"></label><button class="quiet">${t('જોડાઓ', 'Join')}</button></form>`;
+    if (tab === 'room') return tabs + `
+      <form class="jn"><label><span>${t('મિત્રનો પાંચ અક્ષરનો કોડ', 'Five-character room code')}</span>
+        <input id="lcode" maxlength="5" minlength="5" required autocapitalize="characters" autocomplete="off" spellcheck="false" enterkeyhint="go"></label>
+        <button class="go">${t('જોડાઓ', 'Join')}</button></form>
+      <button class="quiet" data-a="host">${icon('add')}${t('નવો રૂમ ખોલો', 'Host a room')}</button>`;
     return tabs + `<p class="say">${sl ? t('મિત્રના સર્વરનો પાસવર્ડ નાખ.', 'Type the password your friend gave you.') : t('સર્વર એટલે મિત્રોની કાયમી દુનિયા. પાછા આવો ત્યારે બધું ત્યાંથી જ.', 'A server is a world that stays. Come back and carry on where you left off.')}</p>
-      <form class="mk"><label><span>${t('સર્વરનું નામ', 'Server name')}</span><input name="name" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(sl || '')}"></label><label><span>${t('પાસવર્ડ', 'Password')}</span><input name="pass" type="text" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false"></label><div class="two"><button class="go" name="do" value="join">${t('જોડાઓ', 'Join')}</button>${sl ? '' : `<button class="quiet" name="do" value="make">${t('નવું બનાવો', 'Make a new one')}</button>`}</div></form><p class="bad" ${this.serr ? '' : 'hidden'}>${this.serr ? this.b(this.serr) : ''}</p>${C.named ? '' : `<p class="fine"><button class="lk" data-a="acct">${t('બીજા ડિવાઇસ માટે એકાઉન્ટ બનાવ', 'Make an account to use other devices')}</button></p>`}`;
+      <form class="mk"><label><span>${t('સર્વરનું નામ', 'Server name')}</span><input name="name" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(sl || '').replace(/"/g, '&quot;')}"></label><label><span>${t('પાસવર્ડ', 'Password')}</span><input name="pass" type="password" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false"></label><div class="two"><button class="go" name="do" value="join">${t('જોડાઓ', 'Join')}</button>${sl ? '' : `<button class="quiet" name="do" value="make">${t('નવું બનાવો', 'Make a new one')}</button>`}</div></form><p class="bad" ${this.serr ? '' : 'hidden'}>${this.serr ? this.b(this.serr) : ''}</p>${C.named ? '' : `<p class="fine"><button class="lk" data-a="acct">${t('બીજા ડિવાઇસ માટે એકાઉન્ટ બનાવ', 'Make an account to use other devices')}</button></p>`}`;
   }
   async goServer(op, o, b) {
     const G = this.G; if (b) { b.disabled = true; b.textContent = '…'; } this.serr = null; const r = await G.cloud.server(op, o); if (r.error) { this.serr = why(r); this.draw(); const f = this.el.querySelector('.mk'); if (f && o.name) { f.elements.name.value = o.name; f.elements.pass.value = o.pass || ''; if (r.error === 'needpass' || r.error === 'spass') f.elements.pass.focus(); } return; } G.serverLink = null; if (this.up) this.draw();
