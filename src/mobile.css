@@ -86,3 +86,10 @@ body.touch .inv{top:calc(8px + var(--st))}
 body:has(.inv) #notes{visibility:hidden}
 @media(prefers-reduced-motion:reduce){.inv{animation:none}}
 body.t-ride #touch [data-k=KeyC],body.t-ride #touch [data-k=KeyF]{display:grid!important}body.t-ride #stick{display:none}
+
+/* Leave room for the turn instruction beside the touch menu. */
+@media(orientation:landscape){
+  body.touch #tm{gap:4px}
+  body.touch #tm button{width:44px;height:44px}
+  body.touch.t-car.nav #tm [data-k=KeyM]{display:none}
+}
