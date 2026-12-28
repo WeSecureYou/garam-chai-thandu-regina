@@ -13,5 +13,16 @@ export function encounterHint(G) {
     const exit = G.pad ? (en ? 'Get out' : 'ઉતરો') : keyName('KeyF');
     return en ? `Car sinking · Press ${exit} now` : `ગાડી ડૂબે છે · હમણાં ${exit} દબાવો`;
   }
+  if (W?.ice.frozen) {
+    const en = G.set.lang === 'en';
+    if (W.swimming) {
+      if (W.dive > .1) return en ? 'Rising to the hole in the ice…' : 'બરફના ખાડામાં ઉપર આવી રહ્યા છીએ…';
+      if (W.hold > 0) return en ? 'Keep pushing to climb out' : 'બહાર ચડવા આગળ વધતા રહો';
+      return G.pad
+        ? (en ? 'Hold the stick toward the ice edge' : 'સ્ટિક બરફની ધાર તરફ રાખો')
+        : (en ? 'Keep swimming against the edge to climb out' : 'બહાર ચડવા બરફની ધાર તરફ તરતા રહો');
+    }
+    if (W.ice.load > .05) return en ? 'Ice cracking · Keep moving!' : 'બરફ તૂટે છે · આગળ વધતા રહો!';
+  }
   return null;
 }

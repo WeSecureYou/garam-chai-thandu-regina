@@ -387,7 +387,7 @@ export class Water {
     if (!this.inWater) { this.inWater = true; if (v > 3 || fall > 1.5) this.splash(P.x, P.z, .5 + v * .08 + fall * .16); else this.spray(P.x, P.z, 8, 1, .6); if (fall > 1.5 && d > SWIM_IN) { this.vd = fall * .55; this.dive = .1; } }
     this._legT -= dt; this._last.x = P.x; this._last.z = P.z; P.stepD = 0;
     const tread = !this.swimming && d > SWIM_IN;
-    if (tread) { this.swimming = true; if (this.dive !== .1) this.dive = this.vd = 0; if (!this.told) { this.told = 1; if (!G.pad) G.hud.note?.({ gu: 'Shift ઝડપથી તરો, Q ડૂબકી, Space ઉપર', en: 'Shift swims faster, Q dives, Space comes up' }, 'ok'); } }
+    if (tread) { this.swimming = true; if (this.dive !== .1) this.dive = this.vd = 0; if (!this.told && !this.ice.frozen) { this.told = 1; if (!G.pad) G.hud.note?.({ gu: 'Shift ઝડપથી તરો, Q ડૂબકી, Space ઉપર', en: 'Shift swims faster, Q dives, Space comes up' }, 'ok'); } }
     else if (this.swimming && d < SWIM_OUT && this.dive < .2) { this.swimming = false; this.dive = this.vd = 0; }
     this.wet = Math.max(this.wet, this.swimming ? 1 : sat(d * 1.1));
     if (this.weak) this._tired(dt);

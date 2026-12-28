@@ -17,7 +17,7 @@ export const TOUCH_HTML = `<div id="touch"><div id="tm">${b('Escape', 'menu', '�
 <div id="pedals" class="incar"><button data-p="brake" aria-label="Brake"><span data-gu="બ્રેક" data-en="Brake">બ્રેક</span></button><button data-p="gas" aria-label="Gas"><span data-gu="ગેસ" data-en="Gas">ગેસ</span></button></div></div>`;
 export class Touch {
   constructor(G, press) {
-    this.G = G; this.gas = this.brake = 0; this.want = this.x = 0; const T = this.el = document.getElementById('touch'), q = s => T.querySelector(s); document.body.classList.add('touch'); this.c = {}; this.act = q('#btns [data-k=KeyE]'); this.car = q('#btns [data-k=KeyF]'); this.low = q('#btns [data-k=KeyQ]'); this.hit = q('#btns [data-k=Hit]'); this.up = q('#btns [data-k=Space] span'); this.out = q('#aux [data-k=KeyF]'); this.nos = q('#aux [data-k=KeyX]'); this.neu = q('#aux [data-k=KeyN]');
+    this.G = G; this.gas = this.brake = 0; this.want = this.x = 0; const T = this.el = document.getElementById('touch'), q = s => T.querySelector(s); document.body.classList.add('touch'); this.c = {}; this.act = q('#btns [data-k=KeyE]'); this.car = q('#btns [data-k=KeyF]'); this.low = q('#btns [data-k=KeyQ]'); this.fast = q('#btns [data-k=ShiftLeft]'); this.hit = q('#btns [data-k=Hit]'); this.up = q('#btns [data-k=Space] span'); this.out = q('#aux [data-k=KeyF]'); this.nos = q('#aux [data-k=KeyX]'); this.neu = q('#aux [data-k=KeyN]');
     for (const e of T.querySelectorAll('[data-k]')) { const up = () => { G.keys[e.dataset.k] = 0; if (e !== this.neu) e.classList.remove('on'); }; e.onpointerdown = v => { v.preventDefault(); if (e !== this.neu) e.classList.add('on'); press(e.dataset.k); }; e.onpointerup = e.onpointercancel = up; }
     for (const e of T.querySelectorAll('[data-p]')) { const k = e.dataset.p; e.onpointerdown = v => { v.preventDefault(); this[k] = 1; e.classList.add('on'); }; e.onpointerup = e.onpointercancel = () => { this[k] = 0; e.classList.remove('on'); }; }
     // walking stick; pushing right past the rim runs
@@ -45,6 +45,9 @@ export class Touch {
       this.el.classList.toggle('flood', this.flood);
     }
     if (mode === 'car') { this.set('out', flood ? Math.abs(c.speed) <= 6 && !(flood.out > 0) : Math.abs(c.speed) < 6, this.out); this.set('nos', !!G.tune?.nitro(c), this.nos); this.neu?.classList.toggle('on', !!G.box?.neutral); }
-    else if (mode === 'foot') { const f = !!(G.dial.fly || G.water?.swimming) && !G.inside; this.set('low', f, this.low); if (this.f !== f) { this.f = f; Object.assign(this.up.dataset, f ? { gu: 'ઉપર', en: 'Up' } : { gu: 'કૂદો', en: 'Jump' }); this.up.textContent = this.up.dataset[l]; } this.set('act', !!G.act, this.act); this.set('hit', !!G.fight?.near, this.hit); const near = !G.inside && !!(G.player.ride || G.lift || G.nearCar() || G.parkedCar()); this.set('car', near, this.car); }
+    else if (mode === 'foot') { const f = !!(G.dial.fly || G.water?.swimming) && !G.inside; const ice = G.water?.swimming && G.water.ice.frozen;
+      this.set('low', f && !ice, this.low);
+      this.set('up', !ice, this.up.parentElement);
+      this.set('fast', !ice, this.fast); if (this.f !== f) { this.f = f; Object.assign(this.up.dataset, f ? { gu: 'ઉપર', en: 'Up' } : { gu: 'કૂદો', en: 'Jump' }); this.up.textContent = this.up.dataset[l]; } this.set('act', !!G.act, this.act); this.set('hit', !!G.fight?.near, this.hit); const near = !G.inside && !!(G.player.ride || G.lift || G.nearCar() || G.parkedCar()); this.set('car', near, this.car); }
   }
 }
