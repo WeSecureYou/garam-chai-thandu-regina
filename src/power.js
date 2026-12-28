@@ -38,8 +38,6 @@ if (!weak && (devicePixelRatio || 1) < 1.5) DESK.med.samples = DESK.high.samples
 const KEY = 'gctrLive', get = () => { try { return JSON.parse(sessionStorage[KEY] || 'null'); } catch { return null; } };
 let lost = false;
 export const died = (() => { const o = get(); try { delete sessionStorage[KEY]; } catch { /* private mode */ } return o && !o.ok && Date.now() - o.t < 18e4 ? o : null; })();
-// another graphics level asked for in play: the page opens again on it, in the same spot, behind the loading picture
-export const again = o => { const was = get(); lost = true; opening(0); try { if (o || was) sessionStorage[KEY] = JSON.stringify({ ...was, ...o, ok: 0, chosen: 1, t: Date.now() }); } catch { /* private mode */ } const u = new URL(location.href); u.searchParams.delete('q'); if (u.href === location.href) location.reload(); else location.replace(u.href); };
 export const mark = o => { if (!lost) try { sessionStorage[KEY] = JSON.stringify({ ...o, t: Date.now() }); } catch { /* private mode */ } };
 addEventListener('pagehide', e => { const o = get(); if (o && !lost && !e.persisted) { o.ok = 1; try { sessionStorage[KEY] = JSON.stringify(o); } catch { /* private mode */ } } });
 // leaving on purpose is not a failure, unless it took so long to open that somebody gave up waiting
