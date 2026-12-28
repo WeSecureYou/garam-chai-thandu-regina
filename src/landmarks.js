@@ -14,13 +14,13 @@ const NAMED = [
   ['fnuniv', /First Nations University/], ['archer', /Dr John Archer Library/],
   ['sgi', /^SGI$/], ['hill3', /^Hill Centre III$/], ['cooperators', /^Co-operators/], ['dominion', /^Government of Canada Building$/],
   ['victower', /^Victoria Tower$/], ['chateau', /^Chateau Tower$/], ['grenfell', /^Grenfell Tower$/], ['tdtower', /^TD Building$/], ['thehamilton', /^The Hamilton$/], ['conexusplaza', /^Conexus Plaza$/],
-  ['alvin', /^Alvin Hamilton Building$/], ['agriculture', /^Agriculture Place$/], ['ramada', /^Ramada Plaza Regina/], ['blessed', /^Blessed Sacrament/], ['gardens', /^The Gardens on Rose$/], ['canadapost', /^Canada Post - Regina Distribution/], ['parkade', /^Cornwall Centre ExpressPark$/], ['broadcross', /^Broad Street Crossing$/], ['doubletree', /^DoubleTree by Hilton Hotel & Conference/],
+  ['alvin', /^Alvin Hamilton Building$/], ['agriculture', /^Agriculture Place$/], ['ramada', /^Ramada Plaza Regina/], ['blessed', /^Blessed Sacrament/], ['gardens', /^The Gardens on Rose$/], ['canadapost', /^Canada Post - Regina Distribution/], ['nco', /^NCO Building$/], ['court', /^Regina Local Registrar/], ['stpaul', /^St\. Paul's Cathedral$/], ['trianon', /^The Trianon Tower$/], ['parkade', /^Cornwall Centre ExpressPark$/], ['broadcross', /^Broad Street Crossing$/], ['doubletree', /^DoubleTree by Hilton Hotel & Conference/],
 ];
 // heights the open map lacks or has wrong, read off the aerial photograph (studio/BUILDINGS.md); the roof, in metres
-export const HEIGHT = { 13228: 35, 13234: 29, 'Avord Tower': 48.5, 'Regina City Hall': 59.5, Sasktel: 50.7, 'The Hamilton': 43.5, 'Victoria Tower': 42, 'Chateau Tower': 50, 'Grenfell Tower': 46.5, 'TD Building': 55, 'Alvin Hamilton Building': 43, 'Ramada Plaza Regina Downtown': 38, 'Broad Street Crossing': 11, 'DoubleTree by Hilton Hotel & Conference Centre Regina': 43 };
+export const HEIGHT = { 13201: 17, 13202: 12.5, 13348: 8.4, 13208: 20, 13229: 46, 13288: 13, 13228: 35, 13234: 29, 'Avord Tower': 48.5, 'Regina City Hall': 59.5, Sasktel: 50.7, 'The Hamilton': 43.5, 'Victoria Tower': 42, 'Chateau Tower': 50, 'Grenfell Tower': 46.5, 'TD Building': 55, 'Alvin Hamilton Building': 43, 'Ramada Plaza Regina Downtown': 38, 'Broad Street Crossing': 11, 'DoubleTree by Hilton Hotel & Conference Centre Regina': 43 };
 export const LANDMARK_NAMES = new RegExp(NAMED.map(n => n[1].source).join('|'), 'i');
 // unnamed footprints: a point (metres) that lies inside each
-const UNNAMED = [['casino', 309, -550], ['globe', 130, -224], ['archertower', 1554, 3245], ['willoughby', 125, -170], ['leader', 230, -160], ['trustloan', 226, 47], ['vic1901', 280, 128], ['bmo', 72, -231], ['canlifetower', 128, -42], ['fnuniv', 2100, 3205], ['fnuniv', 2115, 3205], ['parkade', -150, -356], ['parkade', 278, -351], ['parkade', 270, -140]];
+const UNNAMED = [['casino', 309, -550], ['globe', 130, -224], ['archertower', 1554, 3245], ['willoughby', 125, -170], ['leader', 230, -160], ['trustloan', 226, 47], ['vic1901', 280, 128], ['bmo', 72, -231], ['canlifetower', 128, -42], ['fnuniv', 2100, 3205], ['fnuniv', 2115, 3205], ['parkade', -150, -356], ['parkade', 278, -351], ['parkade', 270, -140], ['smithwhite', -184, 6], ['ribbed', -338, -10], ['landtitles', -32, 130], ['yellowflats', -154, 140], ['redroof', -125, 175], ['hail', -29, 305]];
 
 let g, L, lin, SNOW, pip, hash, deck, T, FAR = false; // set per call
 const within = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; }; // works before the first call too
@@ -1313,6 +1313,79 @@ function parkade(b) {
   roof(V, H);
   if (top.len > 40) for (const k of [.2, .82]) { const s = top.len * k; for (const q of [-1, 1]) slab(top, s + q * 2.4 - .2, s + q * 2.4 + .2, 0, H + 3.4, 0, 1.6, conc, T.slab); curtain(top, s - 2.2, s + 2.2, 0, H + 3, 1.5, h, { tint: C('#8fb0a4'), span: C('#7a9990'), bar: C('#4d6b60'), sh: .12, d: 1.4 }); poly([top.P(s - 2.6, H + 3.4, 1.6), top.P(s + 2.6, H + 3.4, 1.6), top.P(s + 2.6, H + 3.4, -3), top.P(s - 2.6, H + 3.4, -3)], [0, 1, 0], C('#3f8f6c'), T.metal); }
 }
+// NCO building, Albert Street and Victoria Avenue: black glass between pale ribs, standing on a screen of close concrete fins over an open ground floor
+function nco(b) {
+  const P = pts(b.p), bb = bbox(P), pale = C('#d9cfb8'), dk = C('#17191b'), H = 46, y0 = 11.5;
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, y0, -.9, dk); pane(e, .5, e.len - .5, .3, 3.8, -.8); slab(e, 0, e.len, 4.2, 4.9, -.9, .5, pale, T.slab); slab(e, 0, e.len, y0 - 1.1, y0, -.9, .5, pale, T.slab); const n = Math.round(e.len / 1.5); for (let i = 0; i <= n; i++) { const q = e.len * i / n; slab(e, Math.max(0, q - .35), Math.min(e.len, q + .35), i % 4 ? 4.9 : 0, y0 - 1.1, -.4, .45, pale, T.slab); }
+    curtain(e, 0, e.len, y0, H - 1.4, 1.55, 3.7, { tint: C('#2b3238'), span: C('#1d2226'), bar: C('#30363a'), sh: .32, bars: .03 }); const m = Math.round(e.len / 6.2); for (let i = 0; i <= m; i++) { const q = e.len * i / m; slab(e, Math.max(0, q - .24), Math.min(e.len, q + .24), y0, H, 0, .5, pale, T.slab); } slab(e, 0, e.len, H - 1.4, H + .3, 0, .5, pale, T.slab); }
+  roof(P, H); mast(bb.cx - 5, bb.cz - 9, bb.cx + 5, bb.cz + 5, H, 4, dk);
+}
+// the white block on Smith Street behind City Hall: three storeys of white panels with ribbon windows over a dark ground floor
+function smithwhite(b) {
+  const P = pts(b.p), bb = bbox(P), white = C('#e6e9ea'), dk = C('#2a2f33'), H = 17;
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, 4, -.8, dk); pane(e, .5, e.len - .5, .4, 3.4, -.7); bays(e, 7, (sc, w) => slab(e, sc - w / 2 - .3, sc - w / 2 + .3, 0, 4, -.8, 0, white, T.metal)); slab(e, 0, e.len, 4, H, -.8, 0, white, T.metal);
+    const seg = e.len > 30 ? [[.05, .3], [.34, .44], [.56, .74], [.78, .95]] : [[.08, .46], [.54, .92]]; for (let f = 0; f < 3; f++) for (const [a, c] of seg) { const y = 5.4 + f * 3.9; rect(e, e.len * a, e.len * c, y, y + 1.5, .03, dk); const m = Math.round(e.len * (c - a) / 1.8); for (let i = 0; i < m; i++) pane(e, e.len * (a + (c - a) * i / m) + .05, e.len * (a + (c - a) * (i + 1) / m) - .05, y + .05, y + 1.45, .06, C('#46525a')); } if (e.len > 30) slab(e, e.len * .46, e.len * .54, 0, H + .4, 0, .5, C('#b9bdc0'), T.metal); }
+  ring(P, H - .1, H + .6, .05, white); roof(P, H); mast(bb.x0 + 3, bb.z1 - 22, bb.x1 - 6, bb.z1 - 9, H, 4, C('#b8c6cf'));
+}
+// Albert Street beside City Hall: upright cream ribs with narrow glass between them, red brick at the corners
+function ribbed(b) {
+  const P = pts(b.p), bb = bbox(P), cream = C('#ddd5c1'), brick = C('#7a4338'), dk = C('#3a3d3e'), H = 20;
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, H, 0, brick, T.bare); if (e.len < 14) continue; const c = 3, L = e.len - 2 * c, n = Math.round(L / 2.4), w = L / n; rect(e, c, e.len - c, 3.6, H - 1.2, .04, dk); rect(e, c, e.len - c, 0, 3.6, .04, cream, T.slab);
+    for (let i = 0; i < n; i++) { const q = c + i * w; for (let f = 0; f < 4; f++) pane(e, q + w * .3, q + w * .7, 4.2 + f * 3.8, 6.8 + f * 3.8, .09); for (const k of [.15, .85]) slab(e, q + w * k - w * .15, q + w * k + w * .15, 3.6, H - 1.2, .04, .4, cream, T.slab); if (i % 2) pane(e, q + .3, q + w - .3, .8, 2.8, .08); } slab(e, c, e.len - c, H - 1.2, H, 0, .42, cream, T.slab); }
+  ring(P, H - .1, H + .5, .1, cream); roof(P, H); mast(bb.x0 + 9, bb.z0 + 12, bb.x1 - 9, bb.z0 + 22, H, 3, C('#a9adae'));
+}
+// Court House, Victoria Avenue: a low hall of pale stone, tall narrow openings between flat piers under a deep blank band
+function court(b) {
+  const P = pts(b.p), bb = bbox(P), stone = C('#ddd6c6'), dk = C('#33373a'), H = 12.5;
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, H, 0, stone, T.slab); const n = Math.round((e.len - 5) / 3), w = (e.len - 5) / n; for (let i = 0; i < n; i++) { const a = 2.5 + i * w; if (e.nz > .7 && i % 5 !== 2) { pane(e, a + w * .3, a + w * .7, 6, 8.4, .05); continue; } rect(e, a + w * .22, a + w * .78, 1, 8.8, .03, dk); for (const [y, h] of [[1.1, 3.4], [4.9, 3.8]]) pane(e, a + w * .25, a + w * .75, y, y + h, .07); slab(e, a - w * .12, a + w * .12, 0, 9, 0, .45, stone, T.slab); } slab(e, 0, e.len, 9, H + .5, 0, .6, stone, T.slab); slab(e, 0, e.len, 0, .8, 0, .5, stone, T.slab); }
+  roof(P, H); mast(bb.cx - 20, bb.cz - 7, bb.cx + 20, bb.cz + 7, H, 2.2, C('#c9ccca')); const f = facing(P, 0, -1); slab(f, f.len / 2 - 6, f.len / 2 + 6, 4.2, 4.8, .5, 3.4, stone);
+}
+// Land Titles Building, Victoria Avenue and Cornwall Street: dark red brick under a heavy white entablature, round headed windows above, square ones below, a white doorway with a balcony, a green lantern on the roof
+function landtitles(b) {
+  const P = pts(b.p), bb = bbox(P), brick = C('#7b4439'), white = C('#e4e0d6'), H = 13;
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, 1.7, 0, C('#cfcac0'), T.slab); rect(e, 0, e.len, 1.7, 10, 0, brick, T.bare); slab(e, 0, e.len, 1.6, 1.9, 0, .2, white); const front = e.nz < -.7;
+    bays(e, front ? 6.4 : 5.6, (sc, w, i, n) => { const mid = front && i === (n - 1) / 2; if (!mid) win(e, sc, 1.9, 2.7, 2.7, white, .05); archWin(e, sc, 2.5, 6.5, 8, null, .05); slab(e, sc - 1.5, sc + 1.5, 6.2, 6.5, 0, .25, white); slab(e, sc - w / 2 - .5, sc - w / 2 + .5, 1.9, 9.5, 0, .28, brick, T.bare); slab(e, sc - w / 2 - .65, sc - w / 2 + .65, 9.5, 10, 0, .4, white); }, 1);
+    if (front) { const m = e.len / 2; for (const k of [-1, 1]) slab(e, m + k * 1.7 - .4, m + k * 1.7 + .4, 1.7, 5.6, 0, .7, white); pane(e, m - 1.2, m + 1.2, 1.8, 4.9, .1); slab(e, m - 2.3, m + 2.3, 5.1, 5.7, 0, 1.2, white); slab(e, m - 2.1, m + 2.1, 5.7, 6.6, .9, 1.1, white); for (let k = 0; k < 6; k++) slab(e, m - 2.6, m + 2.6, 0, 1.7 - k * .28, 0, .8 + k * .45, C('#cfcac0'), T.slab, C('#cfcac0'), T.slab); } }
+  slabRing(P, 10, 11.5, .3, white); ring(P, 11.5, 11.8, .5, white); if (!LOW) for (const e of edges(P)) bays(e, .8, sc => slab(e, sc - .17, sc + .17, 11.45, 11.8, .5, .85, white)); ring(P, 11.8, 12.3, 1.1, white); parapet(P, 11.8, H + .4, brick, T.bare); roof(P, H - .4);
+  const cx = bb.cx, cz = bb.cz + 3, gr = C('#9fb8ad'); cyl(cx, cz, 5, 5, H - .4, H + 2.2, white, 8); for (let k = 0; k < 8; k++) pane(tangent(cx, cz, k * Math.PI / 4 + Math.PI / 8, 4.7, 3), .3, 2.7, H + .2, H + 1.9, .05); cyl(cx, cz, 5.4, 1.2, H + 2.2, H + 5, gr, 8, T.metal); disc(cx, cz, 1.2, H + 5, gr, 8);
+}
+const slabRing = (P, y0, y1, d, col) => ring(P, y0, y1, d, col, { top: col, tl: T.plain });
+// Municipal Hail Building, 2100 Cornwall Street: orange brick, the entrance side in yellow stone with two columns. Its boards are not shown
+function hail(b) {
+  const P = pts(b.p), brick = C('#a45a3c'), stone = C('#d6c39a'), H = 8.4;
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, 1, 0, stone, T.slab); rect(e, 0, e.len, 1, H, 0, brick, T.bare);
+    if (e.nx > .7) { const w = 9.5, a = 0; slab(e, a, a + w, 0, .9, 0, .5, stone, T.slab); for (const q of [.9, w - .9]) { const p = e.P(a + q, 0, .35); column(p[0], p[2], .42, .9, 7.2, stone, 10); } rect(e, a + 2, a + w - 2, .9, 4.6, .06, stone, T.slab); pane(e, a + 2.4, a + 5, 1.6, 4.1, .1); pane(e, a + 5.4, a + 7, 1, 4.1, .1); slab(e, a + 2, a + w - 2, 4.6, 5, 0, .3, stone); for (let k = 0; k < 3; k++) win(e, a + 3 + k * 1.75, 1.2, 5.3, 1.9, stone, .05); bays({ ...e, len: e.len - w }, 4, sc => { for (const y of [1.6, 5.3]) win(e, w + sc, 1.6, y, 1.9, stone, .05); }, 1); }
+    else if (e.nz > -.7) bays(e, 4.5, sc => { for (const y of [1.6, 5.3]) win(e, sc, 1.4, y, 1.8, null, .05); }, 1); }
+  ring(P, 7.2, 7.7, .3, stone); ring(P, 7.7, 8, .7, stone); parapet(P, 8, H + .6, brick, T.bare); roof(P, H - .2);
+}
+// St. Paul's Cathedral, McIntyre Street and 12th Avenue: buff brick on fieldstone, steep brown roofs, a square tower with louvred lancets and a tapering shingled spire at the street corner
+function stpaul(b) {
+  const brick = C('#c9ae7c'), field = C('#9a9080'), brown = C('#6d5645'), trim = C('#ddd0b0'), wood = C('#5b3f2c');
+  const hall = (x0, z0, x1, z1, eave, rise) => { const R = rectP(x0, z0, x1, z1), long = x1 - x0 > z1 - z0; POINTED = true; for (const e of edges(R)) { rect(e, 0, e.len, 0, 1.2, .1, field, T.lime); rect(e, 0, e.len, 0, eave, 0, brick, T.bare); const end = long === Math.abs(e.nx) > .7;
+      if (end) { const m = e.len / 2; poly([e.P(0, eave, 0), e.P(e.len, eave, 0), e.P(m, eave + rise, 0)], N(e), brick, T.bare); archWin(e, m, 3.4, 2.4, eave + .3, trim, .05, 8); for (const k of [-1, 1]) archWin(e, m + k * e.len * .33, 1, 1.8, 3.6, trim); }
+      else { bays(e, 4, (sc, w) => { archWin(e, sc, 1.2, 1.7, 3.7, trim); slab(e, sc - w / 2 - .3, sc - w / 2 + .3, 0, eave - .6, 0, .7, brick, T.bare); }); poly([e.P(-.4, eave - .15, .7), e.P(e.len + .4, eave - .15, .7), e.P(e.len + .4, eave + rise, -(long ? z1 - z0 : x1 - x0) / 2), e.P(-.4, eave + rise, -(long ? z1 - z0 : x1 - x0) / 2)], [e.nx * rise, (long ? z1 - z0 : x1 - x0) / 2, e.nz * rise], brown, L.shingle ?? T.plain); } } POINTED = false; };
+  hall(-274.2, -155, -259.2, -99.6, 5.2, 7.6); hall(-292.4, -122.4, -266, -107, 5, 7.2);
+  const cx = -289.6, cz = -105, r = 2.9; for (const e of edges(rectP(cx - r, cz - r, cx + r, cz + r))) { rect(e, 0, e.len, 0, 1.7, .25, field, T.lime); rect(e, 0, e.len, 0, 11.6, 0, brick, T.bare); for (const q of [0, e.len - .9]) slab(e, q, q + .9, 0, 6.5, 0, .5, brick, T.bare); POINTED = true; archWin(e, r, 1.3, 1.8, 3.4, trim); for (const q of [-1.6, -.55, .55, 1.6]) { poly(archPts(e, r + q, .8, 8.3, 10, .08, 6), N(e), wood, T.plain); if (!LOW) for (let y = 8.5; y < 10.2; y += .35) slab(e, r + q - .36, r + q + .36, y, y + .08, .08, .2, wood); } POINTED = false; slab(e, 0, e.len, 7.7, 8, 0, .2, trim); slab(e, -.2, e.len + .2, 11.4, 11.8, 0, .45, trim);
+    poly([e.P(-.5, 11.7, .5), e.P(e.len + .5, 11.7, .5), e.P(r + .12, 23, -r + .1), e.P(r - .12, 23, -r + .1)], [e.nx, .27, e.nz], brown, L.shingle ?? T.plain); slab(e, r - .5, r + .5, 13.3, 15.4, -1.6, -.15, wood); gable(e, r, 1.4, 15.4, 1.2, -1.8, -.05, brown, T.plain, brown, T.plain); }
+  cyl(cx, cz, .09, .05, 22.9, 26, C('#2b2b2b'), 6); cyl(cx, cz, .3, .05, 23.6, 24.1, C('#2b2b2b'), 6);
+}
+// The Trianon, McIntyre Street and 12th Avenue: a tower of ribbed tan concrete set at an angle, small paired windows, brown bands and a stepped top with blue glass
+function trianon(b) {
+  const P = pts(b.p), tan = C('#c0a27a'), brown = C('#6d5344'), blue = C('#5f8fae'), H = 46.5, n = 14, y0 = 3.5, h = (H - y0) / n;
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, H, 0, tan, T.slab); if (e.len < 9) continue; const m = Math.max(2, Math.round((e.len - 3) / 3.9)), w = (e.len - 3) / m; pane(e, 1.5, e.len - 1.5, .4, 2.9, .05);
+    for (let f = 0; f < n; f++) { const y = y0 + f * h; if (f > n - 4 && f < n - 1) rect(e, 0, e.len, y - .2, y + .7, .04, brown); for (let i = 0; i < m; i++) { const q = 1.5 + (i + .5) * w; pane(e, q - .85, q + .85, y + 1, y + 2.35, .06, f === n - 1 ? blue : undefined); rect(e, q + .3, q + .38, y + 1, y + 2.35, .09, C('#e8e4da')); } } for (let i = 0; i <= m; i++) { const q = 1.5 + i * w; slab(e, q - .3, q + .3, 0, H + (i && i < m ? 2.5 : 0), 0, .3, tan, T.slab, tan, T.slab); } }
+  roof(P, H); const I = offset(clean(P, 9), -3); for (const e of edges(I)) { rect(e, 0, e.len, H, 51.6, 0, tan, T.slab); if (e.len > 7) pane(e, 1, e.len - 1, H + .6, H + 2.6, .05, blue); } ring(I, 51.2, 52, .2, brown); roof(I, 51.6);
+}
+// Yellow brick flats behind the Hotel Saskatchewan, round a court open to the south, stone belts, brown roof edge
+function yellowflats(b) { brickflats(b, C('#c4a368'), C('#e0d6bd'), C('#6a4a3c'), b.h, 7); }
+// Smaller flats beside them: yellow walls under a skirt of red tiles
+function redroof(b) { brickflats(b, C('#cdb27c'), C('#e6dcc4'), C('#a8402c'), 11.5, 3, 1.6); }
+function brickflats(b, wall, trim, edgeC, H, n, skirt = 0) {
+  const P = pts(b.p), h = (H - 1.6) / n;
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, 1.1, 0, trim, T.slab); rect(e, 0, e.len, 1.1, H, 0, wall, T.bare); if (e.len > 5) bays(e, 3.1, sc => { for (let f = 0; f < n; f++) { const y = 1.7 + f * h; rect(e, sc - .75, sc + .75, y - .14, y + h * .56 + .14, .03, trim); pane(e, sc - .62, sc + .62, y, y + h * .56, .06); if (!LOW) rect(e, sc - .62, sc + .62, y + h * .27, y + h * .27 + .07, .08, trim); } }, .6);
+    if (skirt) poly([e.P(-.8, H - 1, .9), e.P(e.len + .8, H - 1, .9), e.P(e.len, H + skirt, -.1), e.P(0, H + skirt, -.1)], [e.nx, .7, e.nz], edgeC, L.shingle ?? T.plain); }
+  ring(P, 1.1 + h, 1.4 + h, .14, trim); if (!skirt) { ring(P, H - 1.4, H - 1.1, .2, trim); ring(P, H - .5, H, .45, edgeC); } parapet(P, H - .1, H + (skirt || .5), wall, T.bare); roof(P, H);
+}
 // The Gardens on Rose, 2055 Rose Street: lilac grey flats, nine storeys over a blank car park, a dark upright band in the east side, balconies to the south, a set back top storey
 function gardens(b) {
   const P = pts(b.p), lilac = C('#b3a8aa'), dark = C('#7d7377'), white = C('#eceaea'), rail = C('#3c3a3c'), y0 = 12.5, H = 38, fh = (H - y0) / 9, Q = clean(offset(clean(P, 2), -1.2), 3);
@@ -1365,6 +1438,6 @@ function broadcross(b) {
   roof(P, H); ring(P, H - .25, H + .5, .12, pier, { l: T.slab }); mast(374, -317, 388, -312, H, 1.6, C('#a7adb0'));
 }
 const BUILD = {
-  hidden: () => true, archertower, legis, cityhall, rosary, hotelsask, casino, saskpower, museum, science, imax, brandt, globe, cornwall, conexus, fcc, delta, knox, darke, college, library, sasktel, avord, canadalife, govhouse, mackenzie, fnuniv, archer, sgi, hill3, cooperators, dominion, leader, willoughby, trustloan, victower, chateau, grenfell, tdtower, thehamilton, vic1901, conexusplaza, alvin, ramada, doubletree, bmo, agriculture, canlifetower, gardens, rbc, canadapost, parkade, blessed, broadcross,
+  hidden: () => true, archertower, legis, cityhall, rosary, hotelsask, casino, saskpower, museum, science, imax, brandt, globe, cornwall, conexus, fcc, delta, knox, darke, college, library, sasktel, avord, canadalife, govhouse, mackenzie, fnuniv, archer, sgi, hill3, cooperators, dominion, leader, willoughby, trustloan, victower, chateau, grenfell, tdtower, thehamilton, vic1901, conexusplaza, alvin, ramada, doubletree, bmo, agriculture, canlifetower, gardens, rbc, canadapost, parkade, nco, smithwhite, ribbed, court, landtitles, hail, stpaul, trianon, yellowflats, redroof, blessed, broadcross,
   mc1: (b, o) => mccallum(b, o, [[1, 1]]), mc2: (b, o) => mccallum(b, o, [[-1, 1]]),
 };
