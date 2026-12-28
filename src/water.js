@@ -494,7 +494,12 @@ export class Water {
     if (!this.lake.group.visible) return;
     const p = cam.position;
     if (p.y > 1) return;
-    const d = this.depth(p.x, p.z);
+    let d = this.depth(p.x, p.z); const c = this.G.player.car;
+    // the driver is under water and the eye still over the shallows: it comes closer, to where it is deep enough to go under too
+    if (this.pull > 0 && c && d < .85) {
+      const x = p.x, z = p.z, far = Math.hypot(c.x - x, c.z - z), most = 1 - Math.min(1, 3.4 / Math.max(far, .1));
+      for (let k = .1; k < 1.05 && d < .85; k += .1) { const t = most * k * this.pull; p.x = x + (c.x - x) * t; p.z = z + (c.z - z) * t; d = this.depth(p.x, p.z); }
+    }
     if (d <= 0) return;
     const s = this.surfaceY(p.x, p.z), bed = Math.min(s - .25, BED(d) + .3);
     if (p.y < bed) p.y = bed;
@@ -542,6 +547,7 @@ export class Water {
     let d = 0;
     if (P && !P.car && !P.ride && !G.inside && !G.demo && !G.plane?.on && !G.rail?.riding) {
       d = this.depthNow = this.depth(P.x, P.z);
+      if (cold && d > 0) { const h = this.ice.hole(P.x, P.z); if (h) h.t = 0; } // somebody is in it: it is not taken for another
       if (d > .05) this._foot(dt, d); else this._ashore(dt);
     } else {
       if (this.inWater) { this.inWater = this.swimming = false; this.dive = this.vd = 0; if (P.car) G.me.group.rotation.set(0, 0, 0); }
@@ -562,6 +568,7 @@ export class Water {
     const car = pc && this.cars.get(pc);
     const sunk = car ? Math.min(0, pc.y + .6) * 2.6 : this.swimming && this.eyeY !== null ? Math.min(0, this.eyeY - .6) : 0;
     this.camY += ((cold ? 0 : sunk) - this.camY) * (1 - Math.exp(-dt * 3));
+    const low = car && !cold && pc.y + (pc.spec.height || 1.45) * .93 < -.3; this.pull = Math.max(0, Math.min(1, (this.pull || 0) + (low ? dt : -dt) * 1.2));
 
     // where to let the eye see through the surface to what is just under it
     const see = lake.U.uSee.value;
