@@ -81,7 +81,7 @@ export class Hud {
     const queue = this.pendingNotes;
     while (queue.length && queue[0].until < performance.now()) queue.shift();
     if (!queue.length) return;
-    if (this.groups?.isConnected || this.G.phone?.el?.isConnected || this.G.inv?.cur || this.G.phone?.bell || this.G.calls?.c || !this.toast.hidden) {
+    if (this.rescue || this.groups?.isConnected || this.G.phone?.el?.isConnected || this.G.inv?.cur || this.G.phone?.bell || this.G.calls?.c || !this.toast.hidden) {
       this.noteTimer = setTimeout(() => this.nextNote(), 300);
       return;
     }
@@ -172,7 +172,14 @@ export class Hud {
   say(who, l, t = 3.6) { if (this.G.talk) return; this.sub_(who, l); this.subT = t; }
   objective(t, o, n) { t = this.me(t); o = this.me(o); const c = this.lang(); this.put('obj', o ? `${t ? `<div class="t">${esc(c === 'en' ? t.en : t.gu)}</div>` : ''}<div class="o">${esc(c === 'en' ? o.en : o.gu)}</div>${c === 'both' ? `<div class="e">${esc(o.en)}</div>` : ''}${n ? `<div class="n">${n}</div>` : ''}` : ''); }
   hint(k, o) {
-    const advice = encounterHint(this.G);
+    const G = this.G, advice = encounterHint(G);
+    // Keep directions and chatter off the breath counter during an escape.
+    const rescue = !!(G.player.car?.wet || G.water?.short);
+    if (rescue !== this.rescue) {
+      this.rescue = rescue;
+      this.ui.classList.toggle('rescue', rescue);
+      this.notes.classList.toggle('rescue', rescue);
+    }
     if (advice !== null) {
       if (advice) this.put('prompt', esc(advice));
       if (this.prompt.hidden !== !advice) this.prompt.hidden = !advice;

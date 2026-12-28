@@ -159,3 +159,4 @@ body:has(#phone,.inv,#ring,.sheet) #passenger{visibility:hidden}
 #touch.flood #aux button:not([data-k=KeyF]),#touch.flood #pedals,#touch.flood #steer{display:none}
 #touch.flood #aux{bottom:calc(28px + var(--sb))!important}
 #touch.flood #aux [data-k=KeyF]{background:var(--flare);color:var(--on-flare)}
+#ui.rescue #nav,#notes.rescue .nt{visibility:hidden}
