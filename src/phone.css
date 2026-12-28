@@ -1679,19 +1679,28 @@ body.touch.t-car #phone{pointer-events:auto;min-height:0;animation:none}
 body.touch.t-car #phone .shut{width:64px;height:44px;margin-left:-32px;top:var(--st);border-radius:var(--r2);background:var(--g2);color:var(--t0)}
 body.touch.t-car #phone .shut svg{width:24px;height:24px;stroke:currentColor;stroke-width:2;fill:none}
 body.touch.t-car:has(#phone) :is(#tm,#aux,#notes){visibility:hidden}
+@media(orientation:portrait){
+  body.touch.t-car .over:has(#phone){
+    bottom:auto;height:calc(var(--st) + clamp(232px,34dvh,360px));
+  }
+  body.touch.t-car #phone .ap i.med{width:44px!important;height:44px!important}
+  body.touch.t-car #phone .homescr .dock{bottom:16px;padding:6px}
+  body.touch.t-car #phone .homescr .pg{padding-bottom:90px}
+}
+body.touch.t-car #phone{--sb:0px;--sbn:0px}
+body.touch.t-car #phone .ph{border-radius:var(--r3);overflow:hidden}
+body.touch.t-car #phone .homescr .pg{display:flex;flex-direction:column;gap:16px}
+body.touch.t-car #phone .homescr .pg>*{flex:none}
+body.touch.t-car #phone .homescr .bento{order:2;grid-template-columns:repeat(2,minmax(0,1fr))}
+body.touch.t-car #phone .homescr .lock-hero{order:1}
+body.touch.t-car #phone .homescr .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 4px}
 @media(orientation:landscape){
   body.touch.t-car .over:has(#phone){
     left:var(--sl);right:auto;width:min(41vw,370px);
     bottom:calc(24px + var(--sb) + 104px * var(--pad-scale,1));
   }
   body.touch.t-car.pad-left .over:has(#phone){left:auto;right:var(--sr)}
-  body.touch.t-car #phone{--sl:0px;--sr:0px;--sb:0px;--sbn:0px}
-  body.touch.t-car #phone .ph{border-radius:var(--r3);overflow:hidden}
+  body.touch.t-car #phone{--sl:0px;--sr:0px}
   body.touch.t-car #phone .homescr .pg{margin-right:0;padding:6px 10px 90px}
   body.touch.t-car #phone .homescr .dock{inset:auto 10px 8px;width:auto;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px}
-  body.touch.t-car #phone .homescr .pg{display:flex;flex-direction:column;gap:16px}
-  body.touch.t-car #phone .homescr .pg>*{flex:none}
-  body.touch.t-car #phone .homescr .bento{order:2;grid-template-columns:repeat(2,minmax(0,1fr))}
-  body.touch.t-car #phone .homescr .lock-hero{order:1}
-  body.touch.t-car #phone .homescr .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 4px}
 }
