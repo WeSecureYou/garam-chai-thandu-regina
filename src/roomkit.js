@@ -101,17 +101,18 @@ const DRAW = new Map(FRONTS);
 // shapes are one unit high and wide, centred; their uv covers one front
 const inCell = (g, n) => { const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, (.03 + Math.min(1, Math.max(0, a.getX(i))) * .94) / n, (.03 + Math.min(1, Math.max(0, a.getY(i))) * .94) / n); return g; };
 const byHeight = g => { const a = g.attributes.uv, p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < a.count; i++) a.setY(i, Math.abs(n.getY(i)) > .98 ? .97 : p.getY(i) + .5); return g; };
-const lathe = (pts, n = 12) => byHeight(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y - .5)), n));
+let less = 1; // fewer sides to every goods shape on Low
+const lathe = (pts, n = 12) => byHeight(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y - .5)), Math.max(6, Math.round(n * less))));
 const lumpy = (g, k, seed) => { const p = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const q = 1 + k * Math.sin(v.x * 13 + seed) * Math.sin(v.y * 11 + seed * 2) * Math.sin(v.z * 17); p.setXYZ(i, v.x * q, v.y * q, v.z * q); } g.computeVertexNormals(); return g; };
 const SHAPES = {
   box: () => { const g = new THREE.BoxGeometry(1, 1, 1), a = g.attributes.uv, n = g.attributes.normal; for (let i = 0; i < a.count; i++) if (n.getY(i) > .5) a.setXY(i, .02 + a.getX(i) * .1, .96); return g; },
-  can: () => lathe([[0, 0], [.46, 0], [.5, .03], [.47, .07], [.47, .93], [.5, .97], [.46, 1], [0, .985]], 14),
-  bottle: () => lathe([[0, 0], [.44, 0], [.5, .05], [.5, .58], [.44, .68], [.19, .83], [.18, .9], [.23, .91], [.23, 1], [0, 1]], 12),
-  jar: () => lathe([[0, 0], [.46, 0], [.5, .06], [.5, .74], [.42, .82], [.44, .84], [.44, 1], [0, 1]], 12),
+  can: () => lathe([[.5, .0], [.47, .05], [.47, .95], [.5, .98], [.45, .985], [0, .97]], 12),
+  bottle: () => lathe([[.45, 0], [.5, .05], [.5, .58], [.44, .68], [.19, .83], [.18, .9], [.23, .91], [.23, 1], [0, 1]], 10),
+  jar: () => lathe([[.46, 0], [.5, .06], [.5, .74], [.42, .82], [.44, .84], [.44, 1], [0, 1]], 11),
   cup: () => lathe([[0, 0], [.34, 0], [.46, .84], [.52, .85], [.52, .89], [.46, .9], [.4, .99], [0, .97]], 14),
   muffin: () => lathe([[0, 0], [.3, 0], [.4, .44], [.5, .52], [.47, .72], [.33, .9], [0, 1]], 11),
-  pouch: () => { const g = new THREE.BoxGeometry(1, 1, 1, 5, 8, 1), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), t = Math.abs(y) * 2, puff = Math.sqrt(Math.max(.04, 1 - t * t * t * t)) * (1 - x * x * 1.4); p.setXYZ(i, x * (1 - (1 - puff) * .07), y, p.getZ(i) * puff); uv.setXY(i, x + .5, y + .5); } g.computeVertexNormals(); return g; },
-  ball: () => { const g = new THREE.SphereGeometry(.5, 12, 9), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), r = Math.hypot(p.getX(i), p.getZ(i)); if (r < .16) p.setY(i, y - Math.sign(y) * (.16 - r) * .45); } g.computeVertexNormals(); return g; },
+  pouch: () => { const g = new THREE.BoxGeometry(1, 1, 1, less < 1 ? 3 : 4, less < 1 ? 4 : 6, 1), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), t = Math.abs(y) * 2, puff = Math.sqrt(Math.max(.04, 1 - t * t * t * t)) * (1 - x * x * 1.4); p.setXYZ(i, x * (1 - (1 - puff) * .07), y, p.getZ(i) * puff); uv.setXY(i, x + .5, y + .5); } g.computeVertexNormals(); return g; },
+  ball: () => { const g = new THREE.SphereGeometry(.5, less < 1 ? 8 : 11, less < 1 ? 6 : 8), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), r = Math.hypot(p.getX(i), p.getZ(i)); if (r < .16) p.setY(i, y - Math.sign(y) * (.16 - r) * .45); } g.computeVertexNormals(); return g; },
   donut: () => new THREE.TorusGeometry(.33, .17, 8, 16).rotateX(Math.PI / 2),
   icing: () => new THREE.TorusGeometry(.33, .174, 6, 16).rotateX(Math.PI / 2).scale(1, .62, 1),
   loaf: () => { const g = new RoundedBoxGeometry(1, 1, 1, 3, .3), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setY(i, p.getY(i) + .14 * Math.cos(p.getX(i) * 2.6) * Math.cos(p.getZ(i) * 1.6) - .07); g.computeVertexNormals(); return g; },
@@ -119,8 +120,8 @@ const SHAPES = {
   long: () => lathe([[0, 0], [.2, .03], [.42, .2], [.5, .55], [.44, .85], [.2, .98], [0, 1]], 9),
   bell: () => lumpy(lathe([[0, .06], [.3, 0], [.42, .2], [.5, .62], [.4, .88], [.12, .92], [.06, 1], [0, 1]], 12), .05, 2.2),
   tube: () => lathe([[0, 0], [.5, 0], [.5, .36], [.42, .37], [.42, 1], [0, 1]], 9),
-  leaf: () => lumpy(new THREE.IcosahedronGeometry(.5, 3), .22, 1.7),
-  spud: () => lumpy(new THREE.IcosahedronGeometry(.5, 2), .1, 4.1),
+  leaf: () => lumpy(new THREE.IcosahedronGeometry(.5, less < 1 ? 1 : 2), .22, 1.7),
+  spud: () => lumpy(new THREE.IcosahedronGeometry(.5, 1), .1, 4.1),
 };
 const goodsMat = map => { const m = new THREE.MeshStandardMaterial({ map, roughness: .46 }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 cell;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv += cell;'); }; m.customProgramCacheKey = () => 'shop-goods'; return roomLit(m); };
 const shadowMat = map => new THREE.MeshBasicMaterial({ color: '#0c0805', map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -218,7 +219,7 @@ export class RoomKit {
       const n = Math.max(2, Math.ceil(Math.sqrt(this.sheet.size))), px = this.few ? 128 : 256, c = document.createElement('canvas'), names = [...this.sheet.keys()]; c.width = c.height = n * px; const g = c.getContext('2d');
       for (let i = 0; i < names.length; i++) { g.save(); g.translate(i % n * px, (i / n | 0) * px); g.scale(px / 128, px / 128); g.beginPath(); g.rect(0, 0, 128, 128); g.clip(); DRAW.get(names[i])(g, rng(i * 71 + 3)); g.restore(); if (i % 6 === 5) yield; }
       const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; this.up(map); const mt = this.keep(goodsMat(map)); yield;
-      for (const [shape, list] of this.items) {
+      less = this.few ? .6 : 1; for (const [shape, list] of this.items) {
         const g = inCell(SHAPES[shape](), n), cell = new Float32Array(list.length * 2), m = new THREE.InstancedMesh(g, mt, list.length), r = this.r, tint = new THREE.Color();
         list.forEach(([x, y, z, w, h, d, c, ry, rx, rz], i) => { m.setMatrixAt(i, M.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz, 'YXZ')), S.set(w, h, d))); const k = .86 + r() * .14; m.setColorAt(i, tint.setRGB(k, k, k)); cell[i * 2] = (c % n) / n; cell[i * 2 + 1] = 1 - ((c / n | 0) + 1) / n; });
         g.setAttribute('cell', new THREE.InstancedBufferAttribute(cell, 2)); m.receiveShadow = true; I.g.add(m); this.keep(g, m); yield;
@@ -253,9 +254,9 @@ function street(g, r, W, H, night) {
 // The street as it is right now, seen from the door: the game camera is turned round for a moment while the screen is
 // dark, and what it draws is kept as the view beyond the glass. Nothing new is compiled for it.
 export async function lookOut(G, o) {
-  const at = o.door || o; if (at.x === undefined || at.yaw === undefined || G.inside || G.plane?.on || !G.frame) return null;
+  const at = o.hall || o.door || o, eye = (at.y || 0) + 1.6; if (at.x === undefined || at.yaw === undefined || G.inside && !o.hall || G.plane?.on || !G.frame) return null;
   const own = Object.hasOwn(G, 'camera') && G.camera, C = G.cam, fov = 64, sn = Math.sin(at.yaw), cs = Math.cos(at.yaw), seen = G.me.group.visible, canvas = document.createElement('canvas'); let n = 0;
-  G.camera = () => { G.me.group.visible = false; C.position.set(at.x + sn * .3, 1.6, at.z + cs * .3); C.fov = fov; C.lookAt(at.x + sn * 9, 1.6, at.z + cs * 9); C.updateProjectionMatrix(); C.updateMatrixWorld(); };
+  G.camera = () => { G.me.group.visible = false; C.position.set(at.x + sn * .3, eye, at.z + cs * .3); C.fov = fov; C.lookAt(at.x + sn * 9, eye, at.z + cs * 9); C.updateProjectionMatrix(); C.updateMatrixWorld(); };
   const ok = await new Promise(done => { const k = setTimeout(() => { delete G.frame; done(0); }, 900); G.frame = function (...a) { Object.getPrototypeOf(G).frame.apply(G, a); if (++n < 4) return; clearTimeout(k); delete G.frame; const c = G.r.domElement; canvas.width = Math.min(1024, Math.round(1024 * c.width / c.height)); canvas.height = Math.round(canvas.width * c.height / c.width); try { canvas.getContext('2d').drawImage(c, 0, 0, canvas.width, canvas.height); done(1); } catch { done(0); } }; });
   if (own) G.camera = own; else delete G.camera; G.me.group.visible = seen; return ok ? { canvas, fov, aspect: canvas.width / canvas.height } : null;
 }

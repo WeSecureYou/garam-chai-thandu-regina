@@ -78,10 +78,10 @@ export function garment(kind) {
 }
 export const CLOTHS = ['fabric:#22252b', 'fabric:#e9e4da', 'fabric:#3d5273', 'fabric:#9b2f35', 'fabric:#7d8a6c', 'fabric:#c9a66b', 'fabric:#6c5a72', 'fabric:#c9b7a8', 'fabric:#2f4a41', 'fabric:#d98b86'];
 // a rail of clothes on hangers: along x when ry is 0
-export function rail(K, x, z, len, ry, { kinds = ['tee', 'coat'], cols = CLOTHS, h = 1.5, step = .075, metal = '#1e2022', wall } = {}) {
+export function* rail(K, x, z, len, ry, { kinds = ['tee', 'coat'], cols = CLOTHS, h = 1.5, step = .075, metal = '#1e2022', wall } = {}) {
   const I = K.I, c = Math.cos(ry), s = Math.sin(ry), at = (u, v) => [x + u * c + v * s, z - u * s + v * c], N = I.mat(metal, .4, .7), r = K.r;
   { const [a, e] = at(0, 0); I.box(len, .03, .03, N, a, h, e, ry, 0); } if (!wall) for (const u of [-len / 2, len / 2]) { const [a, e] = at(u, 0); I.box(.03, h, .03, N, a, 0, e, ry, 0); I.box(.035, .03, .56, N, a, 0, e, ry, 0); }
-  let kind = kinds[0], col = cols[0], left = 0; const st = K.few ? step * 1.7 : step; for (let u = -len / 2 + .07; u < len / 2 - .05; u += st * (.8 + r() * .5)) { if (left-- <= 0) { kind = kinds[r() * kinds.length | 0]; col = cols[r() * cols.length | 0]; left = 3 + r() * 5 | 0; } const [a, e] = at(u, 0); K.put(garment(kind), col, a, h - .1, e, ry + Math.PI / 2 + (r() - .5) * .22, 0, (r() - .5) * .05); I.put(new THREE.BoxGeometry(.004, .1, .02), N, a, h - .045, e, ry); }
+  let kind = kinds[0], col = cols[0], left = 0, n = 0; const st = K.few ? step * 1.7 : step; for (let u = -len / 2 + .07; u < len / 2 - .05; u += st * (.8 + r() * .5)) { if (n++ % 7 === 6) yield; if (left-- <= 0) { kind = kinds[r() * kinds.length | 0]; col = cols[r() * cols.length | 0]; left = 3 + r() * 5 | 0; } const [a, e] = at(u, 0); K.put(garment(kind), col, a, h - .1, e, ry + Math.PI / 2 + (r() - .5) * .22, 0, (r() - .5) * .05); I.put(new THREE.BoxGeometry(.004, .1, .02), N, a, h - .045, e, ry); }
   { const [a, e] = at(0, 0); K.grid.block(len, .95, .42, a, h - 1.05, e, ry); wall ? K.shadow(a, e, Math.abs(c) > .5 ? len : .5, Math.abs(c) > .5 ? .5 : len) : K.solid(a, e, len, .5, ry); }
 }
 // a folded pile

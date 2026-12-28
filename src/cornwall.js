@@ -2,7 +2,7 @@
 import { saskTel, ST_BLUE, ST_NAVY } from './sasktel.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Inside, OX, OZ } from './inside.js';
+import { Inside, OX, OZ, inStages } from './inside.js';
 import { LEAN } from './lean.js';
 import { CORNWALL_DOORS } from './landmarks.js';
 import { word } from './brands.js';
@@ -1218,9 +1218,10 @@ Inside.prototype.mall = function (o) {
       });
       continue;
     }
-    spot(s.x, s.z, s.lv, 1.5, X(`${s.name}માં જાવ`, `Enter ${s.name}`), () => G.fade(() => {
-      const back = { ...o, at: [s.x, s.z, s.lv * UP] };
-      G.enterNow(s.kind, { name: s.name, kind: s.kind, seed: 300 + s.i * 41, door: { yaw: o.door?.yaw ?? o.yaw ?? 0 } });
+    spot(s.x, s.z, s.lv, 1.5, X(`${s.name}માં જાવ`, `Enter ${s.name}`), () => G.fade(async () => {
+      const back = { ...o, at: [s.x, s.z, s.lv * UP] }, shop = { name: s.name, kind: s.kind, seed: 300 + s.i * 41, door: { yaw: o.door?.yaw ?? o.yaw ?? 0 }, hall: { x: OX + s.x, y: s.lv * UP, z: OZ + s.z, yaw: Math.atan2(0, -s.z) } }, I = await inStages(G, s.kind, shop);
+      if (G.inside !== this) return I?.dispose();
+      G.enterNow(s.kind, shop, I);
       if (G.inside) G.inside.after = () => G.enterNow('mall', back);
     }));
   }
