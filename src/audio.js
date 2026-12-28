@@ -10,7 +10,7 @@ const HORN_KIND = { rickshaw: 'rickshaw', car: 'car', hatch: 'car', sedan: 'car'
 export const HORN_IDS = Object.keys(HORN_KIND);
 export const ENGINE_IDS = ['rickshaw', 'scooter', 'bike', 'car', 'truck', 'bus'];
 export const SFX_NAMES = ['nos',
-  'step_snow', 'step_soft', 'thunder', 'step_floor', 'door', 'crash', 'punch', 'coin', 'chai_pour', 'slurp', 'munch', 'sizzle', 'skid', 'splash', 'splash_car', 'swim_stroke', 'gurgle', 'water_gulp',
+  'step_snow', 'step_soft', 'thunder', 'step_floor', 'door', 'crash', 'punch', 'coin', 'chai_pour', 'slurp', 'munch', 'sizzle', 'skid', 'splash', 'splash_car', 'swim_stroke', 'cough', 'breath_in', 'ice_crack', 'ice_break', 'gurgle', 'water_gulp',
   'siren_start', 'siren_stop', 'phone', 'mission_pass', 'mission_fail', 'bell',
   'step_concrete', 'step_grass', 'step_tile', 'step_wood', 'door_heavy', 'door_truck', 'door_bus', 'door_rick', 'thump', 'tick',
 ];
@@ -897,6 +897,27 @@ function scheduleSfx(kit, out, t, name, intensity, motion) {
       bp.frequency.exponentialRampToValueAtTime(420, t + 0.36);
       perc(g.gain, t, 0.14, 0.05, 0.32);
       ns.connect(bp); bp.connect(g); g.connect(out); src(v, ns, t, t + 0.42, kit.rand() * 1.5);
+      break;
+    }
+    case 'cough': {
+      // air forced past a closed throat: a hard start, a rough tail, the voice cracking under it. Two or three in a row
+      const n = 2 + (kit.rand() < .5 ? 1 : 0);
+      for (let i = 0; i < n; i++) { const at = t + i * (.26 + kit.rand() * .08), k = 1 - i * .22, f = 700 + kit.rand() * 260;
+        for (const [fr, q, pk] of [[f, 1.6, .34], [f * 2.3, 1.9, .2], [f * 4.4, .8, .1]]) { const ns = reg(v, noiseSrc(kit)), bp = reg(v, bq(ctx, 'bandpass', fr, q)), g = reg(v, gn(ctx, 0)); bp.frequency.setValueAtTime(fr * 1.25, at); bp.frequency.exponentialRampToValueAtTime(fr * .72, at + .17); perc(g.gain, at, pk * k, .006, .13 + kit.rand() * .05); ns.connect(bp); bp.connect(g); g.connect(out); src(v, ns, at, at + .22, kit.rand() * 1.5); }
+        const o = reg(v, osc(ctx, 'sawtooth', 190)), lp = reg(v, bq(ctx, 'bandpass', 620, 1.4)), g = reg(v, gn(ctx, 0)); o.frequency.setValueAtTime(210 + kit.rand() * 40, at); o.frequency.exponentialRampToValueAtTime(105, at + .13); perc(g.gain, at + .012, .10 * k, .01, .1); o.connect(lp); lp.connect(g); g.connect(out); src(v, o, at, at + .16); }
+      break;
+    }
+    case 'ice_crack': case 'ice_break': {
+      // a sheet of ice sings: the high part of the crack arrives first and slides down; then the snap; going through adds a wet crunch
+      const br = name === 'ice_break', o = reg(v, osc(ctx, 'sine', 2600)), g = reg(v, gn(ctx, 0)), f0 = 2200 + kit.rand() * 1400; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(130 + kit.rand() * 60, t + .24); perc(g.gain, t, .22, .003, .3); o.connect(g); g.connect(out); src(v, o, t, t + .4);
+      for (let i = 0, n = br ? 9 : 3; i < n; i++) { const at = t + (br ? kit.rand() * .5 : i * .05 + kit.rand() * .05), ns = reg(v, noiseSrc(kit)), bp = reg(v, bq(ctx, 'bandpass', 900 + kit.rand() * 3600, 2.2)), h = reg(v, gn(ctx, 0)); perc(h.gain, at, (br ? .34 : .2) * (.5 + kit.rand() * .5), .001, .03 + kit.rand() * .07); ns.connect(bp); bp.connect(h); h.connect(out); src(v, ns, at, at + .13, kit.rand() * 1.5); }
+      if (br) { const ns = reg(v, noiseSrc(kit)), lp = reg(v, bq(ctx, 'lowpass', 520, .8)), h = reg(v, gn(ctx, 0)); perc(h.gain, t + .06, .5, .02, .6); ns.connect(lp); lp.connect(h); h.connect(out); src(v, ns, t, t + .8, kit.rand()); }
+      break;
+    }
+    case 'breath_in': {
+      // a mouthful of air after a dive
+      const ns = reg(v, noiseSrc(kit)), bp = reg(v, bq(ctx, 'bandpass', 900, 1.3)), g = reg(v, gn(ctx, 0)); bp.frequency.setValueAtTime(800, t); bp.frequency.exponentialRampToValueAtTime(2300, t + .42);
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.2, t + .2); g.gain.exponentialRampToValueAtTime(.0001, t + .5); ns.connect(bp); bp.connect(g); g.connect(out); src(v, ns, t, t + .52, kit.rand() * 1.5);
       break;
     }
     case 'gurgle': {

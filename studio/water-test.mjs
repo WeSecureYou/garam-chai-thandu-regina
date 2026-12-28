@@ -1,11 +1,11 @@
-// The lake in summer: a car sinks, "Drowned", back on land; get out and swim ashore; walk in; winter is still ice.
+// The lake in summer: a car sinks and its driver comes up out of air and gets to the bank, nobody drowns; get out and swim ashore; walk in, dive; winter is ice.
 // usage: sh studio/mac.sh node <play.mjs> <dist> studio/water-test.mjs   (pictures go to studio/water/)
 export default async ({ page, E, wait, shot }) => {
   let bad = 0; const say = (ok, name, v) => { if (!ok) bad++; console.log(ok ? 'ok ' : 'BAD', name, JSON.stringify(v)); };
   await E(() => {
     // a shader that does not compile draws nothing and breaks no other check: collect what three.js says
     window.ERRS = []; const say0 = console.error; console.error = (...a) => { ERRS.push(a.map(String).join(' ').slice(0, 600)); say0(...a); }; G.r.debug.checkShaderErrors = true;
-    for (const m of [G.water.lake.near, G.water.lake.far[0], G.water.lake.bed, G.water.fx.drops, G.water.fx.sheets, ...G.water.deep.children, G.water.shore]) { const k = m.material.customProgramCacheKey(); m.material.customProgramCacheKey = () => k + 'test'; m.material.needsUpdate = true; }
+    for (const m of [G.water.lake.near, G.water.lake.far[0], G.water.lake.bed, G.water.fx.drops, G.water.fx.sheets, ...G.water.deep.children, G.water.shore, G.water.ice.star, G.water.ice.pool[0].w, G.water.ice.pool[0].rim, G.water.ice.pool[0].s]) { const k = m.material.customProgramCacheKey(); m.material.customProgramCacheKey = () => k + 'test'; m.material.needsUpdate = true; }
     G.dial.god = true; G.missions.cur = null; G.sky.time = 13.5; G.set.season = 'summer'; G.seasons(true);
     // a real shore: grass or road 14 m outside, deep water 25 m inside, no wall in the run-up
     let best = null;
@@ -29,8 +29,8 @@ export default async ({ page, E, wait, shot }) => {
   await wait(1400); say(await E(() => G.water.cars.get(C)?.st === 'float' && C.y > -.9), 'floats', await E(() => st())); await shot('water/03-float');
   say(await until(() => C.pitch > .09 && C.y < -.5, 12000), 'goes down nose first', await E(() => st())); await shot('water/04-sinking');
   say(await until(() => G.water.under, 20000), 'camera under water', await E(() => st())); await shot('water/05-under');
-  say(await until(() => st().big, 25000), 'Drowned shown', await E(() => st())); await wait(600); await shot('water/06-drowned');
-  say(await until(() => !G.dying && !G.player.car && G.water.depth(G.player.x, G.player.z) === 0, 15000), 'wakes on land', await E(() => st()));
+  await E(() => { G.water.breath = Math.min(G.water.breath, 3); }); say(await until(() => !G.player.car && G.water.weak, 25000), 'out of air: leaves the car', await E(() => st())); await wait(2500); await shot('water/06-comes-up');
+  say(await until(() => { window.D = window.D || st().big || G.dying; return !G.player.car && !G.water.inWater && G.water.depth(G.player.x, G.player.z) === 0; }, 70000), 'gets to the bank by itself', await E(() => st())); say(await E(() => !D && !G.inside), 'no Drowned, no hospital', 0);
   await wait(1500); const a = await E(() => [G.player.x, G.player.z]); await page.keyboard.down('w'); await wait(1500); await page.keyboard.up('w');
   say(await E(a => Math.hypot(G.player.x - a[0], G.player.z - a[1]) > 1 && document.getElementById('underwater').style.opacity === '0', a), 'can walk after', await E(() => st()));
   // out while it floats, swim back
@@ -44,13 +44,13 @@ export default async ({ page, E, wait, shot }) => {
   await E(() => { G.player.x = L.x + L.ux * 2.5; G.player.z = L.z + L.uz * 2.5; }); await wait(600); say(await E(() => G.water.inWater && !G.water.swimming), 'wades', await E(() => st())); await shot('water/08-wade');
   await E(() => { G.player.x = L.x + L.ux * 24; G.player.z = L.z + L.uz * 24; }); await wait(1200);
   say(await E(() => G.water.swimming && !G.water.under && G.water.breath > 19), 'swims with the head out', await E(() => st())); await shot('water/09-tread');
-  await page.keyboard.down('Space');
+  await page.keyboard.down('q');
   say(await until(() => G.water.under, 8000), 'dives', await E(() => st())); await wait(900); await shot('water/10-dive');
-  await page.keyboard.up('Space');
+  await page.keyboard.up('q');
   say(await until(() => !G.water.under, 8000), 'comes up again', await E(() => st()));
-  await E(() => { G.water.breath = 2; }); await page.keyboard.down('Space');
-  say(await until(() => G.dying, 8000), 'out of breath', await E(() => st())); await wait(900); await shot('water/11-foot-drown'); await page.keyboard.up('Space');
-  say(await until(() => !G.dying && G.water.depth(G.player.x, G.player.z) === 0, 15000), 'wakes on land again', await E(() => st()));
+  await E(() => { G.water.breath = 2; }); await page.keyboard.down('q');
+  say(await until(() => G.water.weak, 8000), 'out of breath', await E(() => st())); await page.keyboard.up('q'); await wait(1500); await shot('water/11-coughs');
+  say(await until(() => !G.water.inWater, 60000) && await E(() => !G.dying && !G.inside), 'on the bank again', await E(() => st()));
   await E(() => { if (G.inside) G.leaveNow(true); G.seasons = () => {}; G.iceC = null; G.sky.setSeason('winter', true); }); await wait(600);
   say(await E(() => G.water.depth(L.x + L.ux * 25, L.z + L.uz * 25) === 0 && G.surface(L.x + L.ux * 25, L.z + L.uz * 25).k === 'ice'), 'winter is ice', await E(() => G.surface(L.x + L.ux * 25, L.z + L.uz * 25)));
   say(await E(() => !ERRS.some(e => /THREE\.WebGL/.test(e))), 'every shader compiles', await E(() => ERRS.find(e => /THREE\.WebGL/.test(e)) || 0));

@@ -6,6 +6,7 @@
 // Where is land comes from a picture of the distance to the shore, made again as the player moves.
 import * as THREE from 'three';
 import { pip, boxOf } from './world.js';
+import { HOLE_Y } from './ice.js';
 import { SZ } from './season.js';
 import { LEAN } from './lean.js';
 
@@ -21,7 +22,7 @@ const smooth = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (
 
 // ---------- the shore ----------
 // Every lake edge once. An edge two pieces of water share is not a shore.
-class Shore {
+export class Shore {
   constructor(lakes, roads) {
     this.lakes = lakes;
     const key = (x0, z0, x1, z1) => { const a = x0.toFixed(1) + ',' + z0.toFixed(1), b = x1.toFixed(1) + ',' + z1.toFixed(1); return a < b ? a + '|' + b : b + '|' + a; };
@@ -32,7 +33,10 @@ class Shore {
     for (const e of this.edges) for (let i = Math.floor(Math.min(e[0], e[2]) / C); i <= Math.floor(Math.max(e[0], e[2]) / C); i++) for (let j = Math.floor(Math.min(e[1], e[3]) / C); j <= Math.floor(Math.max(e[1], e[3]) / C); j++) { const k = i + ',' + j; (grid.get(k) || grid.set(k, []).get(k)).push(e); }
     // roads that run over water (bridges, causeways): [ax, az, bx, bz, half width]
     this.roads = [];
-    for (const e of roads) { if (e.c > 4) continue; const p = e.p; for (let i = 0; i + 3 < p.length; i += 2) { const l = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]); let wet = 0; for (let s = 0; s <= l && !wet; s += 4) if (this.inside(p[i] + (p[i + 2] - p[i]) * s / (l || 1), p[i + 1] + (p[i + 3] - p[i + 1]) * s / (l || 1))) wet = 1; if (wet) this.roads.push([p[i], p[i + 1], p[i + 2], p[i + 3], e.w / 2 + .7]); } }
+    const B = lakes.map(boxOf);
+    for (const e of roads) { if (e.c > 4) continue; const p = e.p; for (let i = 0; i + 3 < p.length; i += 2) {
+      const x0 = Math.min(p[i], p[i + 2]), x1 = Math.max(p[i], p[i + 2]), z0 = Math.min(p[i + 1], p[i + 3]), z1 = Math.max(p[i + 1], p[i + 3]); if (!B.some(b => x1 >= b[0] && x0 <= b[2] && z1 >= b[1] && z0 <= b[3])) continue; // nowhere near water, as nearly all of them
+      const l = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]); let wet = 0; for (let s = 0; s <= l && !wet; s += 4) if (this.inside(p[i] + (p[i + 2] - p[i]) * s / (l || 1), p[i + 1] + (p[i + 3] - p[i + 1]) * s / (l || 1))) wet = 1; if (wet) this.roads.push([p[i], p[i + 1], p[i + 2], p[i + 3], e.w / 2 + .7]); } }
   }
   inside(x, z) { for (const a of this.lakes) { const b = boxOf(a); if (x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3] && pip(x, z, a.p)) return true; } return false; }
   // metres to the nearest shore within R, plus in the water, minus on land
@@ -60,21 +64,22 @@ class Field {
   follow(x, z, now) {
     const half = this.size * this.cell / 2;
     if (!this.job && (Math.abs(x - this.x0 - half) > half * .22 || Math.abs(z - this.z0 - half) > half * .22)) this.job = this.build(Math.round((x - half) / 16) * 16, Math.round((z - half) / 16) * 16);
-    if (this.job) { let r; do r = this.job.next(); while (now && !r.done); if (r.done) this.job = null; }
+    // a jump across town already costs a long frame: start a few frames later (the far water is there meanwhile), then under a millisecond a frame
+    if (this.job && (now || (this.late = (this.late || 0) + 1) > 6)) { const t = performance.now(); let r; do r = this.job.next(); while (!r.done && (now || performance.now() - t < .7)); if (r.done) { this.job = null; this.late = 0; } }
   }
   *build(x0, z0) {
     const { size: N, cell: c, s, shore } = this, inn = this.in, R = 16, x1 = x0 + N * c, z1 = z0 + N * c;
     const lakes = shore.lakes.filter(a => { const b = boxOf(a); return b[0] < x1 + R && b[2] > x0 - R && b[1] < z1 + R && b[3] > z0 - R; });
     if (!lakes.length) { this.data.fill(0); this.tex.image.data.fill(0); this.tex.needsUpdate = true; this.x0 = x0; this.z0 = z0; this.win.set(x0, z0, 1 / (N * c), c); this.wet = false; return; }
     inn.fill(0);
-    for (const a of lakes) { const p = a.p, n = p.length; for (let j = 0; j < N; j++) { const z = z0 + (j + .5) * c, cut = []; for (let i = 0, k = n - 2; i < n; k = i, i += 2) if ((p[i + 1] > z) !== (p[k + 1] > z)) cut.push(p[i] + (z - p[i + 1]) * (p[k] - p[i]) / (p[k + 1] - p[i + 1])); cut.sort((u, v) => u - v); for (let q = 0; q + 1 < cut.length; q += 2) for (let i = Math.max(0, Math.ceil((cut[q] - x0) / c - .5)); i < N && x0 + (i + .5) * c < cut[q + 1]; i++) inn[j * N + i] = 1; } }
+    for (const a of lakes) { const p = a.p, n = p.length; for (let j = 0; j < N; j++) { const z = z0 + (j + .5) * c, cut = []; for (let i = 0, k = n - 2; i < n; k = i, i += 2) if ((p[i + 1] > z) !== (p[k + 1] > z)) cut.push(p[i] + (z - p[i + 1]) * (p[k] - p[i]) / (p[k + 1] - p[i + 1])); cut.sort((u, v) => u - v); for (let q = 0; q + 1 < cut.length; q += 2) for (let i = Math.max(0, Math.ceil((cut[q] - x0) / c - .5)); i < N && x0 + (i + .5) * c < cut[q + 1]; i++) inn[j * N + i] = 1; } yield; }
     s.fill(R * R);
     const mark = (e, pad, road) => {
       const i0 = Math.max(0, Math.floor((Math.min(e[0], e[2]) - pad - x0) / c)), i1 = Math.min(N - 1, Math.floor((Math.max(e[0], e[2]) + pad - x0) / c));
       const j0 = Math.max(0, Math.floor((Math.min(e[1], e[3]) - pad - z0) / c)), j1 = Math.min(N - 1, Math.floor((Math.max(e[1], e[3]) + pad - z0) / c));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * N + i, d = segD2(x0 + (i + .5) * c, z0 + (j + .5) * c, e); if (!road) { if (d < s[q]) s[q] = d; } else if (inn[q] && d < (e[4] + 8) ** 2) { const m = Math.max(0, Math.sqrt(d) - e[4]); if (d < e[4] * e[4]) inn[q] = 0, s[q] = (e[4] - Math.sqrt(d)) ** 2; else if (m * m < s[q]) s[q] = m * m; } }
     };
-    { let n = 0; for (const e of shore.edges) if (Math.max(e[0], e[2]) > x0 - R && Math.min(e[0], e[2]) < x1 + R && Math.max(e[1], e[3]) > z0 - R && Math.min(e[1], e[3]) < z1 + R) { mark(e, R, 0); if (++n % 60 === 0) yield; }
+    { let n = 0; for (const e of shore.edges) if (Math.max(e[0], e[2]) > x0 - R && Math.min(e[0], e[2]) < x1 + R && Math.max(e[1], e[3]) > z0 - R && Math.min(e[1], e[3]) < z1 + R) { mark(e, R, 0); if (++n % 6 === 0) yield; }
       for (const e of shore.roads) if (Math.max(e[0], e[2]) > x0 - R && Math.min(e[0], e[2]) < x1 + R && Math.max(e[1], e[3]) > z0 - R && Math.min(e[1], e[3]) < z1 + R) mark(e, e[4] + 8, 1); }
     for (let q = 0; q < N * N; q++) s[q] = (inn[q] ? 1 : -1) * Math.sqrt(s[q]);
     yield;
@@ -94,7 +99,7 @@ class Field {
         }
         D[q * 4] = Math.max(0, Math.min(255, Math.round((v + 8) / 24 * 255))); D[q * 4 + 1] = Math.round((.45 + .55 * lee) * 255); D[q * 4 + 2] = Math.round(128 + fx * 127); D[q * 4 + 3] = Math.round(128 + fz * 127);
       }
-      if (j % 48 === 47) yield;
+      if (j % 8 === 7) yield;
     }
     this.tex.image.data.set(D); this.tex.needsUpdate = true; this.x0 = x0; this.z0 = z0; this.win.set(x0, z0, 1 / (N * c), c); this.wet = wet;
   }
@@ -411,7 +416,7 @@ export class Lake {
 
   // metres of water at a place; 0 on land, on a bridge and when frozen
   depth(x, z) {
-    if (SZ.sno.value > .5) return 0;
+    if (SZ.sno.value > .5) return this.ice ? this.ice.depth(x, z) : 0; // ice, but for a hole in it
     const s = this.shore.dist(x, z, 16);
     if (s <= 0) return 0;
     for (const e of this.shore.roads) if (segD2(x, z, e) < (e[4] - .7) ** 2) return 0;
@@ -428,6 +433,7 @@ export class Lake {
 
   // the surface at a place, as drawn: height, slope, current, distance to the shore
   sample(x, z, out = this._s) {
+    if (SZ.sno.value > .5) { out.y = HOLE_Y; out.nx = out.nz = out.fx = out.fz = 0; out.s = 16; out.depth = this.ice?.depth(x, z) || 0; return out; }
     const f = this._raw(x, z, this._f), s = f[0], U = this.U, W = U.uWA.value, ph = U.uPh.value, g = U.uGust.value;
     const qx = x - g.x, qz = z - g.y, gust = .5 + .5 * Math.sin(qx * .071 + Math.sin(qz * .053) * 2.1) * Math.sin(qz * .083 + Math.sin(qx * .047) * 1.7);
     const amp = U.uAmp.value * (.55 + .9 * gust) * smooth(-.3, 2.6, s) * f[1];

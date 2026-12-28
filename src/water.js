@@ -1,22 +1,25 @@
-// What happens in the water: wading and swimming, a car that floats, fills and goes down, splashes and wakes,
-// bubbles, the light under the surface, and drowning. lake.js draws the lake, float.js is the car's physics,
-// splash.js the thrown water, swim.js the poses. In winter the lake is ice and none of this runs.
+// What happens in the water: wading, swimming and diving, a car that floats, fills and goes down, splashes and wakes,
+// bubbles, the light under the surface. Nobody drowns: out of air you come up coughing and make it to the bank, weak
+// and cold. lake.js draws the lake, float.js is the car's physics, splash.js the thrown water, swim.js the strokes.
 import * as THREE from 'three';
 import { pip, boxOf } from './world.js';
 import { SZ } from './season.js';
 import { Lake, LEVEL } from './lake.js';
 import { Splash } from './splash.js';
 import { floatSpec, floatStart, floatStep, COLUMNS, BED } from './float.js';
-import { swimPose, soak } from './swim.js';
+import { Swimmer, MODES, soak } from './swim.js';
+import { Ice } from './ice.js';
 
 const MAX_BREATH = 20.0;    // seconds of air with the head under
-const SWIM_DEPTH = 1.35;    // water this deep: the feet leave the bed
+const SWIM_IN = 1.38, SWIM_OUT = 1.16; // water this deep: the feet leave the bed; this shallow: they find it again
 const CAR_FLOAT_D = .62;    // water this deep at the middle of a car and it is afloat
 const BUBBLES = 256;
 
-const DROWNED_TITLE = { gu: 'ડૂબી ગયા', en: 'Drowned', wet: 1 };
-const DROWNED_SUB = { gu: 'કોઈએ તમને તળાવમાંથી બહાર કાઢ્યા.', en: 'Someone pulled you out of the lake.' };
-const sat = v => v < 0 ? 0 : v > 1 ? 1 : v, mix = (a, b, k) => a + (b - a) * k, rnd = (a, b) => a + Math.random() * (b - a);
+const sat = v => v < 0 ? 0 : v > 1 ? 1 : v, mix = (a, b, k) => a + (b - a) * k, rnd = (a, b) => a + Math.random() * (b - a), sm = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+// wading: how high the water stands on the body [m], how much of the pace is left, the fastest anybody gets through it
+const WADE = [[0, 1, 9], [.16, .92, 5.4], [.50, .64, 2.5], [.95, .42, 1.15], [1.30, .28, .72]];
+const wade = (h, k) => { let i = 1; while (i < WADE.length - 1 && WADE[i][0] < h) i++; const a = WADE[i - 1], b = WADE[i]; return mix(a[k], b[k], sat((h - a[0]) / (b[0] - a[0]))); };
 
 // one round bubble: a bright rim and a small glint
 function bubbleDot() {
@@ -125,8 +128,11 @@ export class Water {
     this.G = G;
     this.cars = new Map();     // Car -> what the water is doing to it
     this.breath = MAX_BREATH;
-    this.inWater = this.swimming = this.sinking = this.under = false;
-    this.sinkY = this.dive = this.depthNow = this.camY = this.crawl = this.wet = 0;
+    this.inWater = this.swimming = this.under = this.rise = false;
+    this.dive = this.vd = this.depthNow = this.camY = this.wet = this.chill = this.weakT = this.fall = 0;
+    this.weak = '';            // '' | 'gasp' just up from the last of the air | 'weary' making for the bank
+    this.slow = 1; this.cap = 99; // what the water leaves of a walk
+    this.body = new Swimmer(); this.bank = null; this._bankT = 0; this._last = { x: 0, z: 0 };
     this.eyeY = null;
     this.t = 0;
     this._shore = { d: 999, x: 0, z: 0, inWater: false };
@@ -134,7 +140,7 @@ export class Water {
     this._wasUnder = false;
     this._a = {}; this._b = {}; this._c = new THREE.Color();
 
-    const lake = this.lake = new Lake(G);
+    const lake = this.lake = new Lake(G); this.ice = lake.ice = new Ice(G, lake); this.hold = 0;
     this.fx = new Splash(G.scene, lake.U.tN.value, G.thin);
     if (G.ices?.length) { this.shore = shoreStrip(lake); G.scene.add(this.shore); }
 
@@ -207,17 +213,10 @@ export class Water {
     }
   }
 
-  drown() {
-    const G = this.G;
-    if (G.dying) return;
-    this.sinking = true;
-    G.hosp.whiteout(DROWNED_TITLE, DROWNED_SUB);
-  }
-
   reset() {
     this.breath = MAX_BREATH;
-    this.inWater = this.swimming = this.sinking = this.under = false;
-    this.sinkY = this.dive = this.depthNow = this.camY = 0; this.eyeY = null; this.wet = 0;
+    this.inWater = this.swimming = this.under = this.rise = false; this.weak = '';
+    this.dive = this.vd = this.depthNow = this.camY = this.chill = this.fall = 0; this.eyeY = null; this.wet = 0; this.slow = 1; this.cap = 99; this.body.on = this.body.wade = 0;
     this.el.style.opacity = '0';
     this.breathEl.style.display = 'none';
     this._stand();
@@ -255,7 +254,8 @@ export class Water {
 
   _car(c, q, dt) {
     const G = this.G, lake = this.lake, { S, s } = q, P = G.player, inside = P.car === c;
-    if (q.inside && !inside) { q.open = 2; q.inside = false; } // the door was opened on the way out, and stays open
+    if (q.inside && !inside) { q.inside = false; if (!q.byWindow) q.open = 2; this._outOfCar(c, q); } // a door opened on the way out stays open
+    if (inside && q.out > 0 && (q.out -= dt) <= 0) { q.byWindow = 1; G.exit(true); return; }
     if (inside) { q.inside = true; const k = !!G.keys?.Space; if (k && !q.key && !q.open) { q.open = 1; G.sfx('door', c); G.hud.note?.({ gu: 'બારી ખુલ્લી: પાણી ઝડપથી અંદર આવશે.', en: 'Windows down: the water comes in faster.' }); } q.key = k; }
     q.t += dt;
     const here = lake.sample(c.x, c.z, this._a), surf = here.y, wet = Math.min(1, (s.wet || 0) * 3 + .25);
@@ -266,6 +266,7 @@ export class Water {
     else { const k = dt * .3 * wet; c.vx += (here.fx * .5 - c.vx) * k; c.vz += (here.fz * .5 - c.vz) * k; }
     c.x += c.vx * dt; c.z += c.vz * dt; c.yaw += q.yr * dt; q.yr *= Math.exp(-dt * .9);
     G.walls?.push(c, c.r * .8);
+    if (SZ.sno.value > .5) { const h = this.ice.hole(c.x, c.z, 3); if (h) { h.t = 0; const X = c.x - h.x, Z = c.z - h.z, l = Math.hypot(X, Z), m = Math.max(.2, h.r - S.L * .5); if (l > m) { c.x = h.x + X / l * m; c.z = h.z + Z / l * m; c.vx *= .5; c.vz *= .5; } } }
     const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw);
     const spot = (lx, lz) => [c.x + sn * lz + cs * lx, c.z + cs * lz - sn * lx];
     const events = floatStep(S, s, dt, q.open, i => { const [a, b] = COLUMNS[i], [x, z] = spot(a * S.W * .36, b * S.L * .33), d = lake.depth(x, z); return [d > 0 ? lake.sample(x, z, this._b).y : -20, d]; });
@@ -300,71 +301,160 @@ export class Water {
     // the driver: air runs short once the head is under
     if (inside) {
       const head = s.y + (c.spec.driver?.y ?? .8) + .5;
-      if (head < surf && s.cabin > .5) { this.breath = Math.max(0, this.breath - dt * 2.4); if (Math.random() < dt * 5) this.bubble(c.x, head, c.z, 2, .5); if (this.breath <= 0) this.drown(); }
+      this.short = head < surf && s.cabin > .5;
+      if (this.short) { this.breath = Math.max(0, this.breath - dt * 1.3); if (Math.random() < dt * 5) this.bubble(c.x, head, c.z, 2, .5); if (this.breath <= 0) { q.open ||= 1; q.byWindow = 1; G.exit(true); this._spent(); } }
     } else if (s.under && (Math.hypot(c.x - P.x, c.z - P.z) > 150 || q.under > 120)) this._removeCar(c);
   }
 
+  // F in a car that is in the water. Afloat, the water holds the door shut: the window goes down and the driver climbs
+  // out through it. Once the cabin is full the pressure is even and the door opens. True: the water sees to it.
+  holds(c) {
+    const q = this.cars.get(c), G = this.G; if (!q) return false;
+    if (q.open === 2 || LEVEL - (q.s.y + .3) < .12 || q.s.cabin > .82) { G.exit(true); return true; }
+    if (!(q.out > 0)) { if (!q.open) { q.open = 1; G.sfx('door', c); } q.out = 1.5; G.hud.note?.({ gu: 'પાણી દરવાજો દબાવે છે. બારીમાંથી બહાર નીકળે છે.', en: 'The water holds the door shut. Climbing out of the window.' }, 'warn'); }
+    return true;
+  }
+  _outOfCar(c, q) {
+    const P = this.G.player, d = this.depth(P.x, P.z); if (d < SWIM_IN) return;
+    const surf = this.surfaceY(P.x, P.z); this.inWater = this.swimming = this.rise = true; this.body.on = .6; this.dive = Math.max(0, surf - .3 - (c.y + .9)); this.vd = 0; this.wet = 1; this._last.x = P.x; this._last.z = P.z;
+    this.eyeY = null; if (this.dive > .5) this.bubble(P.x, surf - this.dive, P.z, 14, .5); else this.splash(P.x, P.z, .5);
+  }
+
   // ---------- the player on foot ----------
+  // what the water, or the cold after it, leaves of a pace on foot (asked by walk() in main.js)
+  pace(sp) { this.pushed = sp > 0; return Math.min(sp * this.slow, this.cap); }
+
+  // Swimming: walk() hands over to this while the feet are off the bed. x, y: the stick, as for walking.
+  swim(dt, [x, y]) {
+    const G = this.G, P = G.player, K = G.keys, B = this.body, l = Math.min(1, Math.hypot(x, y)), fast = !!(K.ShiftLeft || K.ShiftRight || G.pad?.dash), weak = this.weak;
+    const here = this.lake.sample(P.x, P.z, this._a), surf = here.y, v = Math.hypot(P.vx, P.vz), d = Math.max(this.depthNow, .5);
+    P.punch = P.jumpT = P.landT = P.vy = 0; if (P.eat > 0) P.eat = 0;
+    const hole = SZ.sno.value > .5 ? this.ice.hole(P.x, P.z, .6) : null, below = this.dive > .35, down = !weak && !hole && K.KeyQ, up = !weak && K.Space;
+    let go = l, head = G.cy + Math.atan2(x, y), top = below ? (fast ? 1.6 : 1.15) : fast ? 2.1 : 1.15;
+    if (weak === 'gasp') top = .2;
+    else if (weak) {
+      top = .95; // too tired to choose much: without a push of the stick the body makes for the nearest bank by itself
+      if ((this._bankT -= dt) < 0) { this._bankT = .5; this.bank = this._bankNear(P.x, P.z); }
+      if (l < .05 && this.bank) { go = 1; head = Math.atan2(this.bank.x - P.x, this.bank.z - P.z); }
+    }
+    if (hole) top = Math.min(top, .7);
+    // a body in water turns slowly, gathers way with each stroke and glides on
+    const err = go > .05 ? turn(P.yaw, head) : 0, sp = go > .05 ? top * go * Math.max(.2, Math.cos(err)) * B.surge : 0, k = 1 - Math.exp(-dt * (sp > v ? 2.4 : 1.1));
+    P.yaw += Math.max(-2.3, Math.min(2.3, err * 3.2)) * dt;
+    P.vx += (Math.sin(P.yaw) * sp - P.vx) * k; P.vz += (Math.cos(P.yaw) * sp - P.vz) * k;
+    // up and down. Under water the way is where the camera looks; let go and you rise by yourself, slowly
+    const want = weak || this.rise && !down ? -1.5 : down ? 1.15 : up ? -1.4 : below && l > .05 ? Math.sin(G.cp - .16) * v * 1.1 : below ? -.12 : -.8;
+    this.vd += (want - this.vd) * (1 - Math.exp(-dt * 3.2));
+    const room = Math.max(0, surf - B.off - (BED(d) + .42)), was = this.dive; this.dive = Math.min(room, this.dive + this.vd * dt);
+    if (this.dive <= 0) { this.dive = 0; if (this.vd < 0) { if (was > 0 && this.vd < -.6) { this.spray(P.x, P.z, 16, 1.6, 1); this.lake.push(P.x, P.z, .6, .05); if (this.gulp) G.sfx('breath_in', P); } this.vd = 0; this.gulp = 0; } this.rise = false; }
+    else if (this.dive >= room && this.vd > 0) this.vd = 0;
+    if (this.dive > .6) this.gulp = 1;
+    P.x += (P.vx + here.fx * .6) * dt; P.z += (P.vz + here.fz * .6) * dt; G.walls.push(P, .34, P.y);
+    for (const [c, q] of this.cars) { // not through a car that is still up here
+      const X = P.x - c.x, Z = P.z - c.z, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), H = q.S.L / 2 + .3, W = q.S.W / 2 + .3; let f = X * sn + Z * cs, r = X * cs - Z * sn; const hip = surf - B.off - this.dive;
+      if (Math.abs(f) < H && Math.abs(r) < W && hip < c.y + q.S.H && hip > c.y - .3) { if (H - Math.abs(f) < W - Math.abs(r)) f = Math.sign(f) * H; else r = Math.sign(r) * W; P.x = c.x + sn * f + cs * r; P.z = c.z + cs * f - sn * r; }
+    }
+    // out of a hole in the ice: arms up on the edge, kick, and roll out. It takes a moment, and the edge breaks once more
+    if (hole) {
+      hole.t = 0; const X = P.x - hole.x, Z = P.z - hole.z, r = Math.hypot(X, Z) || 1, m = hole.r - .32, out = r > m - .12 && go > .05 && (Math.sin(head) * X + Math.cos(head) * Z) / r > .3 && this.dive < .1;
+      if (r > m) { P.x = hole.x + X / r * m; P.z = hole.z + Z / r * m; }
+      this.hold = out ? this.hold + dt : Math.max(0, this.hold - dt * 2);
+      if (out && (this._kick = (this._kick || 0) - dt) < 0) { this._kick = .34; this.spray(P.x - X / r * .8, P.z - Z / r * .8, 9, 1.7, .6, 0, 0, .05); if (!G.demo) G.sfx('swim_stroke', { x: P.x, z: P.z, vx: 0, vz: 0 }); }
+      if (this.hold > 1.7) { this.hold = 0; this.weak ||= 'weary'; const q = hole.r * 1.16 + .5; P.x = hole.x + X / r * q; P.z = hole.z + Z / r * q; P.vx = P.vz = 0; P.y = -.55; this.depthNow = 0; }
+    }
+    G.anim = 'idle'; G.me.update(dt, { speed: 0, state: 'swim' });
+  }
+  _bankNear(x, z) { const h = SZ.sno.value > .5 && this.ice.hole(x, z, 1); if (h) { const X = x - h.x, Z = z - h.z, r = Math.hypot(X, Z), a = r > .15 ? Math.atan2(X, Z) : this.G.player.yaw; return { x: h.x + Math.sin(a) * (h.r + 2), z: h.z + Math.cos(a) * (h.r + 2) }; } let b = null, bd = 1e9; for (const e of this.lake.shore.edges) { const dx = e[2] - e[0], dz = e[3] - e[1], t = sat(((x - e[0]) * dx + (z - e[1]) * dz) / (dx * dx + dz * dz || 1)), px = e[0] + dx * t, pz = e[1] + dz * t, d = (x - px) ** 2 + (z - pz) ** 2; if (d < bd) { bd = d; b = { x: px, z: pz }; } } return b; }
+
+  // the last of the air is gone: up, coughing, then to the bank. No black screen, nobody is carried anywhere.
+  _spent() {
+    if (this.weak) return; this.weak = 'gasp'; this.weakT = 0; this._cough = 0; this.breath = .01;
+    const P = this.G.player; this.bubble(P.x, P.y + 1.5, P.z, 26, .4);
+  }
+  _tired(dt) {
+    const G = this.G, P = G.player; if (this.dive > .05) return;
+    this.weakT += dt; this.breath = Math.min(MAX_BREATH, this.breath + dt * 3);
+    if ((this._cough -= dt) < 0) { this._cough = this.weak === 'gasp' ? 1.15 : rnd(3, 6); G.sfx('cough', P); this.spray(P.x + Math.sin(P.yaw) * .3, P.z + Math.cos(P.yaw) * .3, 5, .9, .5, 0, 0, .03); }
+    if (this.weak === 'gasp' && this.weakT > 4) { this.weak = 'weary'; G.hud.note?.({ gu: 'હવા ખૂટી ગઈ. ધીમે ધીમે કિનારે પહોંચીએ.', en: 'Out of air. Take it slowly to the bank.' }, 'warn'); }
+    if (this.weakT > 60) this.weak = '';
+  }
+
   _foot(dt, d) {
-    const G = this.G, P = G.player, lake = this.lake;
-    const here = lake.sample(P.x, P.z, this._a), surf = here.y, v = Math.hypot(P.vx, P.vz), sn = Math.sin(P.yaw), cs = Math.cos(P.yaw);
-    if (!this.inWater) { this.inWater = true; if (v > 3 || P.y > .5) this.splash(P.x, P.z, .6 + v * .1 + Math.max(0, P.y) * .4); else this.spray(P.x, P.z, 10, 1.4, .8); }
-    this._legT -= dt;
-    if (d < SWIM_DEPTH && !this.sinking) {
-      // wading: slower the deeper it gets, feet on the bed
-      this.swimming = false; this.dive = 0; this.crawl = 0;
-      this.breath = Math.min(MAX_BREATH, this.breath + dt * 5);
-      const slow = Math.max(.42, 1 - d / SWIM_DEPTH * .55); P.vx *= slow; P.vz *= slow;
-      P.y = Math.min(0, BED(d)); P.jumpT = P.landT = P.vy = 0; // no jumping out of water
+    const G = this.G, P = G.player, lake = this.lake, B = this.body;
+    // jumped in: still in the air
+    if (!this.inWater && P.y > .03 && P.vy < 0) { this.fall = P.vy; return; }
+    if (!this.inWater && P.y > .03) return;
+    const here = lake.sample(P.x, P.z, this._a), surf = here.y, v = Math.hypot(P.vx, P.vz), sn = Math.sin(P.yaw), cs = Math.cos(P.yaw), fall = -this.fall; this.fall = 0;
+    if (!this.inWater) { this.inWater = true; if (v > 3 || fall > 1.5) this.splash(P.x, P.z, .5 + v * .08 + fall * .16); else this.spray(P.x, P.z, 8, 1, .6); if (fall > 1.5 && d > SWIM_IN) { this.vd = fall * .55; this.dive = .1; } }
+    this._legT -= dt; this._last.x = P.x; this._last.z = P.z; P.stepD = 0;
+    const tread = !this.swimming && d > SWIM_IN;
+    if (tread) { this.swimming = true; if (this.dive !== .1) this.dive = this.vd = 0; if (!this.told) { this.told = 1; if (!G.pad) G.hud.note?.({ gu: 'Shift ઝડપથી તરો, Q ડૂબકી, Space ઉપર', en: 'Shift swims faster, Q dives, Space comes up' }, 'ok'); } }
+    else if (this.swimming && d < SWIM_OUT && this.dive < .2) { this.swimming = false; this.dive = this.vd = 0; }
+    this.wet = Math.max(this.wet, this.swimming ? 1 : sat(d * 1.1));
+    if (this.weak) this._tired(dt);
+    if (P.warm > 40) P.warm -= dt * (SZ.sno.value > .5 ? 4 : .5); // a prairie lake is never warm
+    if (!this.swimming) {
+      // wading: feet on the bed, slower the higher the water stands on the legs
+      const h = LEVEL - BED(d), y = Math.min(0, BED(d)); P.y += Math.max(-4 * dt, Math.min(2.4 * dt, y - P.y)); P.jumpT = P.landT = P.vy = 0;
+      this.slow = wade(h, 1) * (this.weak ? .7 : 1); this.cap = wade(h, 2) * (this.weak ? .6 : 1); this.breath = Math.min(MAX_BREATH, this.breath + dt * 5); this.short = false;
+      // still worn out: with the feet on the bottom the body keeps on to the bank by itself
+      if (this.weak === 'weary' && !this.pushed && !G.talk) { if ((this._bankT -= dt) < 0 || !this.bank) { this._bankT = .5; this.bank = this._bankNear(P.x, P.z); } const b = this.bank; if (b) { const w = Math.atan2(b.x - P.x, b.z - P.z), go = Math.min(.62, this.cap) + 15 * dt; /* walk() brakes a body without a stick by 15 m/s2 */ P.yaw += Math.max(-1.6 * dt, Math.min(1.6 * dt, turn(P.yaw, w))); P.vx = Math.sin(w) * go; P.vz = Math.cos(w) * go; } }
       if (v > .25) {
         lake.push(P.x + sn * .15, P.z + cs * .15, .3, -.011 * Math.min(2.5, v));
-        if (this._legT <= 0) { this._legT = Math.max(.14, .34 - v * .05); const sd = (this._foot_ = -(this._foot_ || 1)); this.spray(P.x + cs * .14 * sd + sn * .2, P.z - sn * .14 * sd + cs * .2, Math.round(4 + v * 3), .7 + v * .42, .5 + v * .25, P.vx * .5, P.vz * .5, .045); }
+        if (this._legT <= 0) { this._legT = Math.max(.2, .62 - v * .09); const sd = (this._foot_ = -(this._foot_ || 1)); this.spray(P.x + cs * .14 * sd + sn * .2, P.z - sn * .14 * sd + cs * .2, Math.round(3 + v * 3), .5 + v * .42, .4 + v * .25, P.vx * .5, P.vz * .5, .045); if (!G.demo) G.sfx('swim_stroke', { x: P.x, z: P.z, vx: 0, vz: 0 }); }
       }
-      this.wet = Math.max(this.wet, sat(d * 1.2));
-      G.me.group.position.set(P.x, P.y, P.z);
-      this.eyeY = Math.max(.75, P.y + 1.52);
-      return;
+      B.step(dt, '', v); this._place(P.y + .3); B.stand(G.me, dt, d, v);
+      this._eye(dt, Math.max(.75, P.y + 1.52)); return;
     }
-    // deep: afloat, chest at the surface; hold jump to dive
-    this.swimming = true;
-    this.wet = 1;
-    const down = !this.sinking && !G.dying && (G.keys?.Space || G.pad?.jump);
-    const floor = Math.max(0, surf - .5 - (BED(d) + .75));
-    this.dive = down ? Math.min(floor, this.dive + dt * 1.25) : Math.max(0, this.dive - dt * (this.dive > 1 ? .95 : .7));
-    const k = Math.exp(-dt * 26); P.vx *= .7 + .3 * k; P.vz *= .7 + .3 * k; P.vy = P.jumpT = P.landT = 0;
-    P.x += here.fx * dt * .6; P.z += here.fz * dt * .6;
-    this.crawl += (sat((v - .15) / 1.1) - this.crawl) * Math.min(1, dt * 3.5);
-    if (this.sinking) this.sinkY -= dt * .8; else this.sinkY = 0;
-    const under = sat((this.dive - .1) / .7);
-    const bob = Math.sin(this.t * 2.7) * .045 * (1 - this.crawl);
-    const hipY = Math.max(BED(d) + .35, surf - mix(.56, .13, this.crawl) - this.dive + bob + this.sinkY);
-    P.y = hipY - .95;
-    swimPose(G.me, P.x, hipY, P.z, P.yaw, this.t, this.sinking ? 0 : this.crawl, this.sinking ? 0 : under * (down ? 1 : .35), v);
-    this.eyeY = surf + .62 - this.dive * 1.5 - sat(this.dive / .6) * .55 + this.sinkY * 1.4;
-    // strokes and kicks at the surface
-    if (this.dive < .3 && !this.sinking) {
-      lake.push(P.x + sn * .25, P.z + cs * .25, .42, -.006 * (1 + Math.sin(this.t * 6.8)) - .006 * this.crawl);
-      if (this.crawl > .3 && this._legT <= 0) {
-        this._legT = .46; const sd = (this._foot_ = -(this._foot_ || 1));
-        this.spray(P.x + sn * .75 + cs * .27 * sd, P.z + cs * .75 - sn * .27 * sd, 9, 1.5, .8, P.vx * .4, P.vz * .4, .05);
-        this.spray(P.x - sn * .85, P.z - cs * .85, 7, 1.7, .5, 0, 0, .05);
-        lake.push(P.x + sn * .75 + cs * .27 * sd, P.z + cs * .75 - sn * .27 * sd, .35, -.04);
-        if (!G.demo) G.sfx('swim_stroke', { x: P.x, z: P.z, vx: 0, vz: 0 });
+    // afloat
+    const under = this.dive > .3, moving = v > .22, steep = Math.atan2(this.vd, Math.max(v, .3));
+    const mode = this.weak || (this.dive > .35 || this.vd > .35 ? (moving || Math.abs(this.vd) > .3 ? 'under' : 'tread') : v > 1.3 ? 'crawl' : moving ? 'breast' : 'tread');
+    B.step(dt, mode, v, 1.5 + Math.max(-1.15, Math.min(1.05, steep)));
+    const bob = Math.sin(this.t * 2.7) * .03 * (B.w.tread + B.w.gasp) * (1 - sat(this.dive)), hip = Math.max(BED(d) + .42, surf - B.off - this.dive + bob);
+    P.y = hip - .95; this._place(hip);
+    this._eye(dt, mix(surf + .62, hip + .25, sm(.2, .9, this.dive)));
+    // hands and feet at the surface
+    if (!under) {
+      lake.push(P.x + sn * .25, P.z + cs * .25, .42, -.005 - .004 * Math.min(2, v) - .004 * Math.sin(B.ph * 12.57));
+      if (B.beat && mode !== 'tread') {
+        const sd = Math.floor(B.ph * 2) & 1 ? 1 : -1, cr = B.w.crawl;
+        if (cr > .5) { const hx = P.x + sn * 1.0 + cs * .2 * sd, hz = P.z + cs * 1.0 - sn * .2 * sd; this.spray(hx, hz, 7, 1.1, .6, P.vx * .5, P.vz * .5, .04); lake.push(hx, hz, .3, -.035); this.spray(P.x - sn * .85, P.z - cs * .85, 8, 1.5, .5, 0, 0, .05); }
+        else this.spray(P.x + sn * .5, P.z + cs * .5, 4, .6, .7, P.vx, P.vz, .035);
+        if (!G.demo && (cr > .5 || sd > 0)) G.sfx('swim_stroke', { x: P.x, z: P.z, vx: 0, vz: 0 });
       }
     }
     // air
-    this._bubT -= dt;
-    if (this.dive > .32 || this.sinking) {
-      this.breath = Math.max(0, this.breath - dt);
-      if (this._bubT <= 0) { this._bubT = this.breath < 5 ? rnd(.1, .3) : rnd(.7, 1.5); this.bubble(P.x + sn * .5, hipY + mix(.75, .3, under), P.z + cs * .5, this.breath < 5 ? 6 : 4, .18); }
-      if (this.breath <= 0) this.drown();
-    } else this.breath = Math.min(MAX_BREATH, this.breath + dt * 6);
+    this.short = under && !this.weak; this._bubT -= dt;
+    if (this.short) {
+      this.breath = Math.max(0, this.breath - dt * (v > 1.3 ? 1.4 : 1));
+      if (this._bubT <= 0) { this._bubT = this.breath < 5 ? rnd(.1, .3) : rnd(.7, 1.5); this.bubble(P.x + sn * .6, hip + .15 + .3 * Math.cos(B.q[0]), P.z + cs * .6, this.breath < 5 ? 6 : 4, .18); }
+      if (this.breath <= 0) this._spent();
+    } else if (!this.weak) this.breath = Math.min(MAX_BREATH, this.breath + dt * 6);
+  }
+  // the body where it swims, or where it stands while the last stroke fades out
+  _place(hip) { const P = this.G.player, B = this.body; if (B.on > 0) B.pose(this.G.me, P.x, hip, P.z, P.yaw, this.swimming ? hip - .95 : P.y); }
+  _eye(dt, y) { if (this.eyeY === null) this.eyeY = this.G.player.y > -.3 ? 1.52 + this.G.player.y : y; this.eyeY += (y - this.eyeY) * (1 - Math.exp(-dt * 5)); }
+
+  // out of the water: up the bank, or up the side of a road that crosses the lake
+  _ashore(dt) {
+    const G = this.G, P = G.player;
+    if (this.inWater) {
+      if (this.dive > .6 && this.swimming) { P.x = this._last.x; P.z = this._last.z; P.vx *= -.2; P.vz *= -.2; this.depthNow = this.depth(P.x, P.z); return this._foot(dt, this.depthNow); } // a causeway goes all the way down
+      this.inWater = this.swimming = this.rise = this.short = false; this.dive = this.vd = 0; this.gulp = 0;
+      if (this.weak) { this.weak = ''; this.chill = 1; P.warm = Math.min(P.warm, 26); G.sfx('cough', P); G.hud.note?.({ gu: 'બહાર આવી ગયા. ભીના, ઠંડા અને થાકેલા.', en: 'Out of the water: wet, cold and worn out.' }, 'warn'); }
+    }
+    if (P.y < 0) { P.y = Math.min(0, P.y + dt * 1.5); this.slow = .35; this.cap = 1; } else { const k = 1 - sm(.25, 1, this.chill); this.slow = .45 + .55 * k; this.cap = this.chill > 0 ? 1.3 + 7 * k : 99; }
+    if (this.chill > 0) { this.chill = Math.max(0, this.chill - dt / 24); if (this.chill > .7 && (this._cough -= dt) < 0) { this._cough = rnd(1.6, 3); G.sfx('cough', P); } }
+    this.breath = Math.min(MAX_BREATH, this.breath + dt * 6);
+    const B = this.body; if (B.on > 0 || B.wade > .01 || this.chill > 0) { B.step(dt, '', 0); this._place(P.y + .5); if (B.wade > .01) B.stand(G.me, dt, 0, 0); if (this.chill > 0) B.shiver(G.me, sm(0, .35, this.chill)); }
+    if (this.eyeY !== null) { this._eye(dt, P.y + 1.52); if (Math.abs(this.eyeY - P.y - 1.52) < .02) this.eyeY = null; }
   }
 
   // ---------- other players ----------
   carState(c) { return this.cars.has(c) ? { wy: +c.y.toFixed(2), wp: +c.pitch.toFixed(3), wr: +c.lean.toFixed(3) } : null; }
   // called by multi.js after it has placed another player: o their record, d what they last sent
   other(o, d, dt) {
+    if (SZ.sno.value > .5) { const car = d.wy !== undefined && d.wy < -.25; if ((car || d.wm > 1) && o.dist < 120) { const h = this.ice.hole(o.x, o.z, .4) || this.ice.lake.shore.dist(o.x, o.z, 16) > 0 && this.ice.open(o.x, o.z, car ? 3.6 : 1.15); if (h) h.t = 0; } }
     if (o.v) {
       const g = o.v.group;
       if (d.wy !== undefined) {
@@ -379,14 +469,14 @@ export class Water {
       return;
     }
     if (o.in || !o.c) return;
-    const g = o.c.group, depth = d.i ? 0 : this.depth(o.x, o.z);
-    if (depth >= SWIM_DEPTH) {
-      const surf = this.surfaceY(o.x, o.z), dive = Math.max(0, surf - 1.45 - o.y), crawl = sat((o.sp - .15) / 1.1);
-      o.wSwim = true;
-      swimPose(o.c, o.x, o.y + .95, o.z, o.yaw, this.t + (o.x % 7), crawl, sat((dive - .1) / .7), o.sp);
-      if (dive < .3 && Math.random() < dt * 8) this.lake.push(o.x, o.z, .42, rnd(-.02, .01));
-    } else if (o.wSwim) { o.wSwim = false; g.rotation.set(0, o.yaw, 0); }
+    const m = MODES[d.wm] || '', B = o.body; if (!m && !(B && (B.on > 0 || B.wade > .01))) return;
+    const S = o.body ||= new Swimmer(), vy = o.yWas === undefined ? 0 : (o.y - o.yWas) / Math.max(dt, .004); o.yWas = o.y; o.vUp = (o.vUp || 0) + (vy - (o.vUp || 0)) * Math.min(1, dt * 5);
+    S.step(dt, m, o.sp, 1.5 + Math.max(-1.15, Math.min(1.05, Math.atan2(-o.vUp, Math.max(o.sp, .3)))));
+    if (S.on > 0) S.pose(o.c, o.x, o.y + .95, o.z, o.yaw, o.y); S.stand(o.c, dt, m === 'wade' ? this.depth(o.x, o.z) : 0, o.sp);
+    if (o.y > -1.7 && m) { this.lake.push(o.x, o.z, .42, -.004 - .004 * Math.sin(S.ph * 12.57)); if (S.beat && (m === 'crawl' || m === 'wade' && o.sp > .3)) { this.spray(o.x + Math.sin(o.yaw) * .8, o.z + Math.cos(o.yaw) * .8, 7, 1.2, .6, 0, 0, .04); if (o.dist < 40) this.G.sfx('swim_stroke', o); } }
   }
+  // what friends need to know about me in the water: which stroke
+  meState() { return this.inWater ? { wm: MODES.indexOf(this.swimming ? this.body.mode : 'wade') } : null; }
 
   // the camera stays off the bed, and never sits half in and half out of the surface
   clampCam(cam) {
@@ -410,7 +500,11 @@ export class Water {
     this.t += dt;
 
     // 1. the player's car drives into the water (computer cars never do)
-    const pc = P?.car;
+    const pc = P?.car, cold = SZ.sno.value > .5; if (P) this.ice.update(dt, P.x, P.z);
+    // the ice under a car, or under the feet
+    if (cold && P && !G.inside && !G.demo && !G.paused && !this.inWater && !G.plane?.on && !G.rail?.riding && !P.ride && !(pc && this.cars.has(pc))) {
+      if (pc ? (pc.y || 0) < .3 : P.y < .05) { const m = pc ? floatSpec(pc.spec) : null; this.ice.press(dt, P.x, P.z, m ? m.m + 90 : 85, Math.hypot(P.vx, P.vz), m ? m.L * .78 : 1.15); }
+    }
     if (pc && !G.inside && !G.demo && !this.cars.has(pc)) {
       const d = this.depth(pc.x, pc.z);
       if (d > CAR_FLOAT_D && (pc.y || 0) < .5) this._enter(pc);
@@ -429,22 +523,18 @@ export class Water {
     // 2. every car in the water
     for (const [c, q] of this.cars) {
       if (c.gone) { this.cars.delete(c); continue; }
-      if (SZ.sno.value > .5) { this._removeCar(c); continue; }
+      if (SZ.sno.value > .5 && !this.ice.hole(c.x, c.z, 3)) { this._removeCar(c); continue; } // frozen over
       this._car(c, q, dt);
     }
 
     // 3. the player on foot
     let d = 0;
     if (P && !P.car && !P.ride && !G.inside && !G.demo && !G.plane?.on && !G.rail?.riding) {
-      d = this.depth(P.x, P.z);
-      if (d > .05) this._foot(dt, d);
-      else {
-        if (this.inWater) { this.inWater = this.swimming = false; this.dive = 0; this.eyeY = null; this.breath = MAX_BREATH; if (!this.sinking) P.y = 0; this._stand(); }
-        this.breath = Math.min(MAX_BREATH, this.breath + dt * 6);
-      }
+      d = this.depthNow = this.depth(P.x, P.z);
+      if (d > .05) this._foot(dt, d); else this._ashore(dt);
     } else {
-      if (this.inWater) { this.inWater = this.swimming = false; this.dive = 0; if (P.car) G.me.group.rotation.set(0, 0, 0); }
-      this.eyeY = null;
+      if (this.inWater) { this.inWater = this.swimming = false; this.dive = this.vd = 0; if (P.car) G.me.group.rotation.set(0, 0, 0); }
+      this.eyeY = null; this.weak = ''; this.body.on = this.body.wade = 0; this.slow = 1; this.cap = 99; if (!P?.car) this.short = false;
       if (!P?.car || !this.cars.has(pc)) this.breath = Math.min(MAX_BREATH, this.breath + dt * 6);
     }
     this.depthNow = pc ? this.depth(pc.x, pc.z) : d;
@@ -455,8 +545,8 @@ export class Water {
     if (this.wet > .5 && !this.inWater && !P.car && Math.random() < dt * 7 * (this.wet - .4)) this.fx.drop(P.x + rnd(-.2, .2), P.y + rnd(.4, 1.4), P.z + rnd(-.2, .2), 0, -.2, 0, .02, .5, 0);
 
     const car = pc && this.cars.get(pc);
-    const sunk = car ? Math.min(0, pc.y + .6) * 2.6 : this.swimming ? Math.min(0, this.eyeY - .6) : 0;
-    this.camY += (sunk - this.camY) * (1 - Math.exp(-dt * 3));
+    const sunk = car ? Math.min(0, pc.y + .6) * 2.6 : this.swimming && this.eyeY !== null ? Math.min(0, this.eyeY - .6) : 0;
+    this.camY += ((cold ? 0 : sunk) - this.camY) * (1 - Math.exp(-dt * 3));
 
     // where to let the eye see through the surface to what is just under it
     const see = lake.U.uSee.value;
@@ -476,8 +566,8 @@ export class Water {
       G.audio.setWater({ d: sh.inWater ? 0 : sh.d, x: sh.x, z: sh.z, under: lake.under, swimming: this.swimming, winter: SZ.sno.value > .5 });
     }
 
-    const short = this.breath < MAX_BREATH - .5 && (this.inWater || car);
-    if (short && !G.dying) {
+    // the air that is left is only shown with the head under water
+    if (this.short && this.breath < MAX_BREATH - .5) {
       this.breathEl.style.display = 'block';
       const sec = Math.ceil(this.breath);
       this.breathEl.textContent = G.set?.lang === 'en' ? `Breath ${sec}s` : `શ્વાસ ${sec} સે`;
