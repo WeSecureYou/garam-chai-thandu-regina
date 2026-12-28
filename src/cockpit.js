@@ -395,7 +395,9 @@ export class Cockpit {
   ready(dt) { const G = this.G, P = G.player; if (!P.car && !P.ride?.v) this.fx.reset(); else { this.fx.hud.hide(); if (P.car && P.car.dm === undefined) P.car.dm = carCfg(G, P.car).dm; } if (!G.demo && !G.talk) this._warm(this._next(dt), dt); }
   _shut(q) { q[0].layers.mask = 0; q[0].frustumCulled = q[2]; q[0].geometry.setDrawRange(0, Infinity); }
   _endWarm() { const w = this._w; if (!w || w.n > 5) return; if (w.cur) this._shut(w.cur); if (w.list) { for (const [o, m] of w.list) o.layers.mask = m; if (this._int && this._parked) this._int.group.visible = false; } w.list = w.cur = null; w.n = 9; }
-  _restoreCam() { const C = this.G?.cam; if (C && Math.abs(C.near - .12) > 1e-4) { C.near = .12; C.updateProjectionMatrix(); } }
+  // a round meter low in the middle of the view: the key hint moves up, clear of it
+  _low(on) { if (this._lowOn !== on) document.body.classList.toggle('bars', this._lowOn = on); }
+  _restoreCam() { this._low(false); const C = this.G?.cam; if (C && Math.abs(C.near - .12) > 1e-4) { C.near = .12; C.updateProjectionMatrix(); } }
   _headBones() {
     const me = this.G?.me, out = [];
     const b = me?.rig?.bones?.find(x => x.name === 'head'); if (b) out.push(b);
@@ -1307,7 +1309,7 @@ export class Cockpit {
     }
     if (car && this._wait(car, dt)) { if (this._on) { this._setHead(false); this._restoreCam(); this._on = false; } return false; }
     if (!car) { this.fx.reset(); this._warm(this._next(dt), dt); }
-    this._on = true;
+    this._on = true; this._low(!!SIT[car.id]);
     const wantFov = C.aspect < .8 ? 68 : 72;
     G.cp = clamp(G.cp || 0, -1.3, 1.3);
     let handled = false;
