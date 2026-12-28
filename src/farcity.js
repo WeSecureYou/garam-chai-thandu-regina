@@ -11,7 +11,7 @@ import { GB, TILE, CTX, hash, obb, houseSkin, blockSkin } from './world.js';
 import { keyOf, farLandmark } from './landmarks.js';
 
 const SNOW = [.93, .955, 1], TRIM = [.89, .87, .83], WHITE = [1, 1, 1], PALE = [.9, .81, .64];
-const STONY = new Set(['legis', 'casino', 'canadalife', 'cityhall', 'avord', 'museum', 'hotelsask', 'saskpower', 'delta', 'archertower', 'conexus']); // landmarks of pale stone
+const STONY = new Set(['legis', 'casino', 'canadalife', 'cityhall', 'avord', 'leader', 'dominion', 'museum', 'hotelsask', 'saskpower', 'delta', 'archertower', 'conexus']); // landmarks of pale stone; the others keep the colour of the open map
 export const farReach = view => LITE > 1 ? 0 : view > 900 ? 2100 : view > 600 ? 1700 : view > 400 ? 1150 : 800;
 
 const gable = (g, o, y, H, e, hip, col, l, rc, rl) => {
@@ -24,11 +24,11 @@ export function solid(g, b, fine) {
   const p = b.p, n = p.length / 2, r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3), side = i => { const j = (i + 1) % n, a = [p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1]]; return [a, Math.hypot(a[2] - a[0], a[3] - a[1])]; };
   if (b.k < 2) {
     if (b.k === 1 && !fine) return;
-    const o = obb(p); if (!o) return; const w = Math.min(o.a1 - o.a0, o.b1 - o.b0), h3 = hash(b.x, b.z, 21 + (b.i || 0) * .13), h4 = hash(b.z, b.x, 33 + (b.i || 0) * .29), { l, col } = houseSkin(b, r, r2, h3, h4);
+    const o = obb(p); if (!o) return; const w = Math.min(o.a1 - o.a0, o.b1 - o.b0), h3 = hash(b.x, b.z, 21 + (b.i || 0) * .13), h4 = hash(b.z, b.x, 33 + (b.i || 0) * .29), { l, col, hipK, hue } = houseSkin(b, r, r2, h3, h4);
     for (let i = 0; i < n; i++) { const [a, le] = side(i); if (le < 1) continue; g.wall(...a, 0, b.h, col, l, 3.3, 2.9);
       if (!fine || b.k || le < 4.5) continue; const nx = (a[3] - a[1]) / le, nz = -(a[2] - a[0]) / le, tx = (a[2] - a[0]) / le, tz = (a[3] - a[1]) / le; // one lit pane or dark one a side: at this distance that is what a window is
       for (const u of le > 9 ? [.28, .7] : [.5]) { const x = a[0] + tx * le * u + nx * .14, z = a[1] + tz * le * u + nz * .14, id = Math.floor(hash(x, z, 11) * 97), v = (s, y, q, t) => g.v(x + tx * s, y, z + tz * s, nx, 0, nz, WHITE, id + q, id * 7 % 13 + t, L.pane), A = v(.7, 1.3, .02, .02), B = v(-.7, 1.3, .98, .02), C = v(-.7, 2.6, .98, .98), D = v(.7, 2.6, .02, .98); g.i.push(A, B, C, A, C, D); } }
-    const rc = r > .45 ? SNOW : [.62, .66, .66]; gable(g, o, b.h, b.k ? .9 : Math.min(3.4, w * (.24 + r2 * .14)), .5, !b.k && r < .35 ? w * .35 : 0, col, l, rc, b.k || r2 > .35 ? L.snow : L.shingle); return;
+    const rc = r > .45 ? [SNOW[0], SNOW[1], 1 - .1 * hue] : [.62, .66, .7 - .1 * hue]; gable(g, o, b.h, b.k ? .9 : Math.min(3.4, w * (.24 + r2 * .14)), .5, b.k ? 0 : w * hipK, col, l, rc, b.k || r2 > .35 ? L.snow : L.shingle); return;
   }
   if (b.k > 1 && farLandmark(g, b, obb(p), CTX)) return;
   const { ley, col, fh, cw, sh, ov, style } = blockSkin(b, r, r2, b.name), pale = STONY.has(keyOf(b));

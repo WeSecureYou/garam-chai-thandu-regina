@@ -12,10 +12,11 @@ const NAMED = [
   ['fcc', /^FCC Tower$/], ['delta', /^Delta Hotels Regina$/], ['knox', /Knox Metropolitan/], ['darke', /^Darke Hall$/], ['college', /^College Building$/], ['library', /Regina Public Library Central/],
   ['sasktel', /^Sask[Tt]el$/], ['avord', /^Avord Tower$/], ['canadalife', /Canada Life Assurance/], ['govhouse', /^Government House$/], ['mackenzie', /^Mackenzie Art Gallery$/i],
   ['fnuniv', /First Nations University/], ['archer', /Dr John Archer Library/],
+  ['sgi', /^SGI$/], ['hill3', /^Hill Centre III$/], ['cooperators', /^Co-operators/], ['dominion', /^Government of Canada Building$/],
 ];
 export const LANDMARK_NAMES = new RegExp(NAMED.map(n => n[1].source).join('|'), 'i');
 // unnamed footprints: a point (metres) that lies inside each
-const UNNAMED = [['casino', 309, -550], ['globe', 130, -224], ['archertower', 1554, 3245]];
+const UNNAMED = [['casino', 309, -550], ['globe', 130, -224], ['archertower', 1554, 3245], ['willoughby', 125, -170], ['leader', 230, -160], ['trustloan', 226, 47]];
 
 let g, L, lin, SNOW, pip, hash, deck, T; // set per call
 const within = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; }; // works before the first call too
@@ -291,6 +292,7 @@ function cityhall(b) {
   for (const e of edges(tw)) {
     tex(e, 0, e.len, 5.5, yTop, 0, C('#8e9aa4'), T.glass, 3.5, (yTop - 5.5) / 13 * 2);
     const n = Math.round(e.len / 1.75), w = e.len / n;
+    const fh = (yTop - 5.5) / 13; for (let f = 1; f < 13; f++) rect(e, 1.1, e.len - 1.1, 5.5 + f * fh - .75, 5.5 + f * fh + .62, .06, shade, T.lime); // the pale panel between one storey's windows and the next
     for (let i = 1; i < n; i++) slab(e, i * w - .24, i * w + .24, 5.5, yTop, 0, .55, cream);
     slab(e, .02, 1.1, 5.5, H, 0, .65, cream); slab(e, e.len - 1.1, e.len - .02, 5.5, H, 0, .65, cream);
     rect(e, 1.1, e.len - 1.1, yTop, H, .02, cream); slab(e, 1.1, e.len - 1.1, yTop, yTop + .45, 0, .62, cream);
@@ -405,7 +407,7 @@ function roundel(e, sc, y, r, trim) { const circ = (rr, d, n = 16) => Array.from
 
 // ---------------------------------------------------------------- Hotel Saskatchewan
 function hotelsask(b) {
-  const P = pts(b.p), bb = bbox(P), tan = C('#bd9a72'), lime = C('#d9d2c0'), trim = C('#ebe5d5'), navy = C('#1f2c4a'), gold = C('#c8a24a');
+  const P = pts(b.p), bb = bbox(P), tan = C('#a08c72'), lime = C('#cfc8b8'), trim = C('#ebe5d5'), navy = C('#1f2c4a'), gold = C('#c8a24a');
   for (const e of edges(P)) {
     if (e.len < .05) continue;
     rect(e, 0, e.len, 0, 11.6, 0, lime, T.lime);
@@ -578,7 +580,7 @@ function brandt(b) {
 
 // ---------------------------------------------------------------- Globe Theatre: the old post office and its clock tower
 function globe(b) {
-  const P = pts(b.p), bb = bbox(P), stone = C('#d3c5a4'), rustic = C('#bfb091'), trim = C('#e8dcc0'), copper = C('#5e9484'), copperD = C('#44756a'), slate = C('#5a6068'), dk = C('#2b2a28'), face = C('#f6f3e8');
+  const P = pts(b.p), bb = bbox(P), stone = C('#c9baa2'), rustic = C('#b7a78f'), trim = C('#d9ccb6'), copper = C('#5e9484'), copperD = C('#44756a'), slate = C('#5a6068'), dk = C('#2b2a28'), face = C('#f6f3e8');
   for (const e of edges(P)) {
     rect(e, 0, e.len, 0, 5, 0, rustic, T.lime); rect(e, 0, e.len, 5, 13.6, 0, stone, T.lime);
     for (const y of [1, 1.9, 2.8, 3.7]) rect(e, 0, e.len, y, y + .1, .03, C('#877b63'));
@@ -699,21 +701,22 @@ function fcc(b) {
   const f = facing(S, 0, -1), m = f.len / 2; slab(f, m - 6, m + 6, 4.4, 4.9, 0, 3.5, white); for (const k of [-5.4, 5.4]) { const p = f.P(m + k, 0, 3.2); cyl(p[0], p[2], .2, .2, 0, 4.4, white, 8); }
 }
 
+// Delta: grey-beige concrete bands and ribbon windows, 25 floors, with a strip of dark blue glass on the cut north-east corner
 function delta(b) {
-  const P = pts(b.p), bb = bbox(P), H = b.h, beige = C('#b9a990'), beigeD = C('#9a8b74'), trim = C('#d6cab2'), dk = C('#5a5248'), blk = C('#7d909e');
-  for (const e of edges(P)) { rect(e, 0, e.len, 0, 9, 0, beigeD, T.lime); bays(e, 5.5, (sc, w) => { pane(e, sc - 2.1, sc + 2.1, .3, 4, .06); pane(e, sc - 2.1, sc + 2.1, 5.4, 7.6, .06); slab(e, sc - w / 2 - .25, sc - w / 2 + .25, 0, 9, 0, .25, trim); }); }
-  ring(P, 4.3, 4.9, .35, trim); ring(P, 8.6, 9.4, .4, trim); roof(P, 9.4);
-  const R = rectP(bb.x0 + 8, bb.z0 + 9, bb.x1 - 8, bb.z1 - 9);
+  const P = pts(b.p), bb = bbox(P), H = b.h, conc = C('#aaa193'), concD = C('#91887b'), dk = C('#2f3338'), tint = C('#6f7d8c'), blue = C('#4a6288');
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, 9, 0, dk); bays(e, 5, (sc, w) => { pane(e, sc - w / 2 + .1, sc + w / 2 - .1, .2, 3, .06, tint); pane(e, sc - w / 2 + .1, sc + w / 2 - .1, 3.1, 5.2, .06, tint); slab(e, sc - w / 2 - .3, sc - w / 2 + .3, 0, 5.4, 0, .3, conc, T.lime); }); slab(e, -.3, e.len + .3, 5.4, 9.4, 0, .6, conc, T.lime); if (!LOW) for (let q = .2; q < e.len; q += .5) rect(e, q, q + .16, 5.6, 7.2, .63, concD); }
+  roof(P, 9.41);
+  const x0 = bb.x0 + 8, z0 = bb.z0 + 6, x1 = bb.x1 - 6, z1 = bb.z1 - 8, k = 7, R = [[x0, z0], [x1 - k, z0], [x1, z0 + k], [x1, z1], [x0, z1]], fl = 23, y0 = 9.4, fh = (H - 1.6 - y0) / fl;
   for (const e of edges(R)) {
-    rect(e, 0, e.len, 9.4, H - 3, 0, beige, T.lime);
-    const dark = e.len > 30 ? [e.len * .68, e.len * .84] : [e.len * .4, e.len * .6];
-    for (const [a, c] of [[.9, dark[0] - .4], [dark[1] + .4, e.len - .9]]) { const sub = edge([e.P(a, 0)[0], e.P(a, 0)[2]], [e.P(c, 0)[0], e.P(c, 0)[2]]); gridTower(sub, 10, H - 4, 3.2, 2.7, .92, .5); for (let y = 10.6; y < H - 5; y += 3.19) slab(sub, -.1, sub.len + .1, y - .5, y - .1, 0, .3, trim); }
-    tex(e, dark[0], dark[1], 9.4, H - 3, .45, blk, T.blue, 1.6, 1.6);
-    for (const s of dark) slab(e, s - .25, s + .25, 9.4, H - 3, 0, .6, dk);
+    if (Math.abs(e.nx * e.nz) > .2) { const m = 1; rect(e, 0, e.len, y0, H, 0, conc, T.lime); for (let q = 0; q < fl * 2; q++) for (const [a, c] of [[m, e.len / 2 - .12], [e.len / 2 + .12, e.len - m]]) pane(e, a, c, y0 + .2 + q * fh / 2, y0 + .12 + (q + 1) * fh / 2, .06, blue); rect(e, m - .1, e.len - m + .1, y0, H - 1.6, .04, dk); continue; }
+    rect(e, 0, e.len, y0, H, 0, dk);
+    for (const s of [0, e.len - 1.1]) slab(e, s, s + 1.1, y0, H, 0, .28, conc, T.lime);
+    for (let q = 0; q <= fl; q++) slab(e, 1.1, e.len - 1.1, y0 + q * fh - (q ? .75 : 0), q === fl ? H : y0 + q * fh + 1, 0, .24, conc, T.lime, conc, T.lime); // the band: parapet of one room, head of the window below
+    const n = Math.max(2, Math.round((e.len - 2.2) / 4.1)), w = (e.len - 2.2) / n;
+    for (let q = 0; q < fl; q++) for (let i = 0; i < n; i++) { const a = 1.1 + i * w; pane(e, a + .05, a + w * .3, y0 + q * fh + 1, y0 + (q + 1) * fh - .75, .05, tint); pane(e, a + w * .33, a + w - .12, y0 + q * fh + 1, y0 + (q + 1) * fh - .75, .05, tint); }
   }
-  ring(R, H - 3.4, H - 2.6, .5, trim); walls(R, H - 3, H, beigeD, T.lime); ring(R, H - .4, H + .2, .4, trim); roof(R, H + .2);
-  box(bb.cx - 9, bb.cz - 6, bb.cx + 9, bb.cz + 6, H + .2, H + 4, dk, T.metal);
-  const f = facing(P, -1, 0), m = f.len / 2; slab(f, m - 7, m + 7, 4.2, 4.8, 0, 2.8, dk);
+  roof(R, H + .01); box(x0 + 9, z0 + 9, x1 - 9, z1 - 9, H, H + 3.4, concD, T.metal);
+  const f = facing(P, 0, -1), m = f.len / 2; slab(f, m - 7, m + 7, 4.2, 4.8, .3, 3.6, dk);
 }
 
 function avord(b) {
@@ -970,7 +973,169 @@ function archertower(b) {
   const bb = bbox(P); box(bb.cx - 9, bb.cz - 5, bb.cx + 9, bb.cz + 5, H + .3, H + 2.6, concD, T.metal);
 }
 
+// ---------------------------------------------------------------- seven more of downtown, each after a photograph (studio/BUILDINGS.md)
+// a curtain wall: one pane per bay and storey, a spandrel under it and thin upright bars
+function curtain(e, s0, s1, y0, y1, bay, fh, { tint, span, bar, sh = .3, d = .05, bars = .035 }) {
+  const n = Math.max(1, Math.round((s1 - s0) / bay)), w = (s1 - s0) / n, nf = Math.max(1, Math.round((y1 - y0) / fh)), h = (y1 - y0) / nf;
+  for (let f = 0; f < nf; f++) { const y = y0 + f * h; if (sh) glass([e.P(s0, y, d), e.P(s1, y, d), e.P(s1, y + h * sh, d), e.P(s0, y + h * sh, d)], N(e), span);
+    for (let i = 0; i < n; i++) pane(e, s0 + i * w, s0 + (i + 1) * w, y + h * sh, y + h, d, tint);
+    rect(e, s0, s1, y - .03, y + .03, d + .03, bar); if (sh) rect(e, s0, s1, y + h * sh - .03, y + h * sh + .03, d + .03, bar); }
+  for (let i = 0; i <= n; i++) rect(e, Math.max(s0, s0 + i * w - bars), Math.min(s1, s0 + i * w + bars), y0, y1, d + .06, bar);
+}
+
+// SGI (C.M. Fines) head office, 11th Avenue: gold glass round two corners, black walls round the other two; low part in white stone, gold and black
+function sgi(b) {
+  const P = pts(b.p), H = b.h, black = C('#24272b'), blackL = C('#33373c'), gold = C('#bdb294'), goldS = C('#a39b84'), bar = C('#4b4840'), stone = C('#dedcd5');
+  if (H < 20) {
+    for (const e of edges(P)) { rect(e, 0, e.len, 0, H, 0, stone, T.lime); if (e.len < 4) continue;
+      if (e.nz > .7) { curtain(e, .3, e.len - .3, 4.5, 7.5, 1.5, 3, { tint: C('#d8b262'), span: goldS, bar, sh: 0 }); pane(e, 1.2, e.len * .45, .7, 3.2, .05, C('#8f989c')); pane(e, e.len * .72, e.len * .72 + 2.6, 1.1, 3.1, .05, C('#8f989c')); slab(e, 0, e.len * .5, 3.6, 4.5, 0, .5, blackL, T.metal); }
+      else curtain(e, .3, e.len - .3, 4.5, 7.5, 1.5, 3, { tint: C('#d8b262'), span: goldS, bar, sh: 0 }); }
+    ring(P, 7.5, H + .5, .7, black, { l: T.metal }); roof(P, H + .5); return;
+  }
+  for (const e of edges(P)) {
+    const south = e.nz > .7, west = e.nx < -.7, end = south || e.nz < -.7; // which end of the wall is black: the one at the north-west or south-east corner
+    const cut = e.len * .27, a0 = end ? cut : 0, a1 = end ? e.len : e.len - cut;
+    rect(e, 0, e.len, 0, H, 0, bar);
+    curtain(e, a0, a1, 7, H - .9, 1.5, 3.6, { tint: gold, span: goldS, bar, sh: .36 });
+    const c0 = end ? 0 : a1, c1 = end ? cut : e.len; rect(e, c0, c1, 0, H - .1, .12, black, T.metal);
+    for (let i = 0; i <= 4; i++) { const q = c0 + (c1 - c0) * i / 4; rect(e, Math.max(c0, q - .04), Math.min(c1, q + .04), 0, H - .1, .16, blackL); }
+    for (let y = 3.6; y < H; y += 3.6) rect(e, c0, c1, y - .03, y + .03, .15, blackL);
+    rect(e, a0, a1, 0, 7, .06, stone, T.lime);
+  }
+  ring(P, H - .9, H + .2, .16, black, { l: T.metal }); roof(P, H + .2);
+  const bb = bbox(P); box(bb.cx - 8, bb.cz - 6, bb.cx + 8, bb.cz + 6, H + .2, H + 3.4, blackL, T.metal);
+}
+
+// Hill Centre III, Hamilton Street and 12th Avenue: deep blue glass; the south wall is a sheet with a slanting edge, the corner beside it has dark bands
+function hill3(b) {
+  const P = pts(b.p), H = b.h, tint = C('#6e95d8'), span = C('#5578ba'), bar = C('#2c3f62'), dk = C('#1b2536'), lobby = C('#a9b6bf'), bb = bbox(P), fh = 4.05;
+  const o = { tint, span, bar, sh: .3 };
+  for (const e of edges(P)) {
+    rect(e, 0, e.len, 0, H, 0, dk); if (e.len < 2) continue;
+    if (e.nz > .7 && e.len > 19 && Math.abs(e.a[1] - bb.z1) < .6 && e.a[0] < bb.x1 - 8) continue; // the sheet, below
+    if (e.nz > .7) { // the banded corner bay
+      curtain(e, 0, e.len, 8, H - 1, 1.5, fh, { ...o, sh: 0 }); const n = Math.round((H - 9) / fh), h = (H - 9) / n;
+      for (let f = 0; f <= n; f++) for (const [k, t] of [[0, .34], [1.05, .12]]) slab(e, 0, e.len, 8 + f * h + k - .3, 8 + f * h + k - .3 + t, .05, .22, dk, T.metal, dk, T.metal);
+      pane(e, .4, e.len - .4, .3, 7, .05, lobby); continue; }
+    if (e.nx > .7) { // Hamilton Street: s runs north to south... the corner bay turns the corner for 5 m, then a dark upright fin
+      const near = Math.abs(e.a[1] - bb.z1) < 3 ? 0 : 1, c0 = near ? e.len - 5 : 0, c1 = near ? e.len : 5, w0 = near ? 0 : 5.8, w1 = near ? e.len - 5.8 : e.len, n = Math.round((H - 9) / fh), h = (H - 9) / n;
+      curtain(e, c0, c1, 8, H - 1, 1.5, fh, { ...o, sh: 0 }); for (let f = 0; f <= n; f++) for (const [k, t] of [[0, .34], [1.05, .12]]) slab(e, c0, c1, 8 + f * h + k - .3, 8 + f * h + k - .3 + t, .05, .22, dk, T.metal, dk, T.metal);
+      slab(e, near ? e.len - 5.8 : 5, near ? e.len - 5 : 5.8, 4, H + 1.2, 0, .9, dk, T.metal);
+      curtain(e, w0, w1, 8, H - 1, 1.5, fh, o); const m = Math.floor((w1 - w0) / 6); for (let i = 1; i < m; i++) { const q = w0 + (w1 - w0) * i / m; slab(e, q - .12, q + .12, H * .62, H + .6, 0, .5, dk, T.metal); }
+      bays(e, 6, (sc, w) => { pane(e, sc - w / 2 + .3, sc + w / 2 - .3, .3, 4.2, .05, lobby); pane(e, sc - w / 2 + .3, sc + w / 2 - .3, 4.7, 7.4, .05, C('#d9d3a8')); }); slab(e, e.len * .35, e.len * .65, 4.2, 4.6, 0, 2.4, dk, T.metal); continue; }
+    curtain(e, 0, e.len, 8, H - 1, 3, fh, o); bays(e, 6, (sc, w) => pane(e, sc - w / 2 + .3, sc + w / 2 - .3, .3, 7, .05, lobby));
+  }
+  // the sheet stands a metre in front of the wall and narrows by 9 m towards the top, across the corner bay
+  { const e = edges(P).find(e => e.nz > .7 && e.len > 19), n = Math.round((H - 8) / fh), h = (H + 1 - 8) / n, L0 = e.len, right = y => -6.5 + 9 * (y - 8) / (H - 7); // s = 0 is its east (slanting) end
+    if (e) { const D = 1; poly([e.P(right(8), 8, D), e.P(L0, 8, D), e.P(L0, H + 1, D), e.P(right(H + 1), H + 1, D)], N(e), dk);
+      for (let f = 0; f < n; f++) { const y = 8 + f * h, m = 13; for (let i = 0; i < m; i++) { const at = (k, yy) => { const r = right(yy); return r + (L0 - r) * k / m; }; for (const [u, v, t] of [[.03, h * .3, span], [h * .3 + .06, h - .03, tint]]) { const g0 = .03; glass([e.P(at(i, y + u) + g0, y + u, D + .04), e.P(at(i + 1, y + u) - g0, y + u, D + .04), e.P(at(i + 1, y + v) - g0, y + v, D + .04), e.P(at(i, y + v) + g0, y + v, D + .04)], N(e), t); } } }
+      poly([e.P(right(8), 8, -1.4), e.P(right(8), 8, D), e.P(right(H + 1), H + 1, D), e.P(right(H + 1), H + 1, -1.4)], [-e.tx, 0, -e.tz], bar, T.metal);
+      poly([e.P(L0, 8, 0), e.P(L0, 8, D), e.P(L0, H + 1, D), e.P(L0, H + 1, 0)], [e.tx, 0, e.tz], bar, T.metal); poly([e.P(right(H + 1), H + 1, D), e.P(L0, H + 1, D), e.P(L0, H + 1, -.5), e.P(right(H + 1), H + 1, -.5)], [0, 1, 0], SNOW, T.snow);
+      poly([e.P(right(8), 8, D), e.P(L0, 8, D), e.P(L0, 8, -1.4), e.P(right(8), 8, -1.4)], [0, -1, 0], dk);
+      bays(e, 5, (sc, w) => { pane(e, sc - w / 2 + .2, sc + w / 2 - .2, .3, 4.2, .05, lobby); pane(e, sc - w / 2 + .2, sc + w / 2 - .2, 4.7, 7.7, .05, C('#d9d3a8')); }); } }
+  ring(P, H - 1, H + .2, .12, dk, { l: T.metal }); roof(P, H + .2); box(bb.cx - 10, bb.cz - 9, bb.cx + 8, bb.cz + 7, H + .2, H + 4, C('#58677d'), T.metal);
+}
+
+// Co-operators Place, 1900 Albert Street: a ten storey glass block at 12th Avenue, a lower part with sandstone bands beside it, and a low wing to the south
+function cooperators(b) {
+  const bb = bbox(pts(b.p)), H = b.h, tint = C('#9cc4e0'), span = C('#7ea9c8'), bar = C('#46596a'), tan = C('#c79d72'), dk = C('#2b333a'), lobby = C('#a8b7b4'), teal = C('#3f9fc0'), o = { tint, span, bar, sh: .28 };
+  const north = [[bb.x0, bb.z0], [-436.9, bb.z0], [-433, -74.6], [-430.3, -71.6], [-429.5, -41.4], [-433.5, -38.6], [bb.x0, -38.6]], fh = H / 10;
+  for (const e of edges(north)) {
+    rect(e, 0, e.len, 0, H, 0, dk);
+    if (e.len < 6) { curtain(e, 0, e.len, 2 * fh, H, 1.6, fh, o); pane(e, .1, e.len - .1, .3, 2 * fh - .5, .05, lobby); continue; }
+    curtain(e, 0, e.len, 2 * fh, H, 1.6, fh, o); rect(e, 0, e.len, 8 * fh - .1, 8 * fh + .9, .13, teal, T.metal); // the brighter band under the top two storeys
+    curtain(e, 0, e.len, .4, fh - .3, 2.4, fh, { tint: lobby, span, bar, sh: 0 }); curtain(e, 0, e.len, fh + .3, 2 * fh - .2, 2.4, fh, { tint: C('#5d5148'), span, bar, sh: 0 });
+  }
+  ring(north, H - .15, H + .5, .1, bar, { l: T.metal }); roof(north, H + .5); box(bb.x0 + 8, bb.z0 + 9, bb.x0 + 24, bb.z0 + 25, H + .5, H + 3.6, C('#8d979e'), T.metal);
+  const banded = (P, nf, top = 0) => { for (const e of edges(P)) { rect(e, 0, e.len, 0, nf * fh, 0, dk); for (let f = 0; f < nf; f++) { const y = f * fh; if (f > 0 || top) slab(e, 0, e.len, y - .1, y + 1.35, 0, .25, tan, T.lime, tan, T.lime); const n = Math.max(1, Math.round(e.len / 1.6)); for (let i = 0; i < n; i++) pane(e, i * e.len / n + .03, (i + 1) * e.len / n - .03, y + (f ? 1.4 : .3), y + fh - .12, .05, f ? tint : lobby); } } ring(P, nf * fh - .1, nf * fh + 1.1, .25, tan, { l: T.lime }); roof(P, nf * fh + .9); };
+  const back = rectP(bb.x0, -38.6, -457, -20); for (const e of edges(back)) { rect(e, 0, e.len, 0, H, 0, dk); curtain(e, 0, e.len, .3, H, 1.6, fh, o); } roof(back, H); ring(back, H - .15, H + .5, .1, bar, { l: T.metal });
+  banded(rectP(-457, -38.6, -447, -15), 8); banded(rectP(bb.x0, -20, -457, 24.6), 3); banded(rectP(-457, -15, -447, 24.6), 3); banded(rectP(-447, -2.6, -441, 24.6), 3); banded(rectP(-441, -2.4, bb.x1, 24.6), 2);
+  const f = edge([-446.7, -36], [-446.7, -4]), m = 8; slab(f, m - 4.5, m + 4.5, 3, 3.6, 0, 5, dk, T.metal); for (const k of [-3.2, 0, 3.2]) pane(f, m + k - 1.4, m + k + 1.4, .1, 2.8, .3, lobby);
+}
+
+// Dominion Government Building, 1975 Scarth Street (1936): smooth stone below, buff brick above stepping back to a square bell tower
+function dominion(b) {
+  const P = pts(b.p), bb = bbox(P), stone = C('#cdbf9f'), stoneL = C('#d3c8b0'), brick = C('#b5a384'), brickD = C('#a08e70'), dk = C('#2e2a28'), wood = C('#4a3222'), H0 = 5.4;
+  // rounded corners at the street
+  const R = 2.2, round = []; for (const [cx, cz, a0] of [[bb.x0 + R, bb.z0 + R, Math.PI], [bb.x1 - R, bb.z0 + R, -Math.PI / 2], [bb.x1 - R, bb.z1 - R, 0], [bb.x0 + R, bb.z1 - R, Math.PI / 2]]) for (let i = 0; i <= 4; i++) round.push([cx + Math.cos(a0 + i * Math.PI / 8) * R, cz + Math.sin(a0 + i * Math.PI / 8) * R]);
+  for (const e of edges(round)) { rect(e, 0, e.len, 0, H0, 0, stone, T.lime); if (e.len < 6) continue; const west = e.nx < -.7;
+    bays(e, 4, (sc) => { if (west && Math.abs(sc - e.len / 2) < 5.4) return; slab(e, sc - 1.05, sc + 1.05, .9, 1.05, 0, .2, stoneL); rect(e, sc - .98, sc + .98, 1.05, 4.2, .03, wood); pane(e, sc - .86, sc + .86, 1.15, 4.1, .06); rect(e, sc - .03, sc + .03, 1.15, 4.1, .1, wood); for (const y of [2.1, 3.1]) rect(e, sc - .86, sc + .86, y - .03, y + .03, .1, wood); }, .6); }
+  ring(round, 0, .55, .12, stoneL, { soffit: false }); ring(round, H0 - .75, H0 - .55, .06, stoneL, { soffit: false }); roof(round, H0); parapet(round, H0, H0 + .4, stoneL, T.lime);
+  const body = (Q, y0, y1, fl) => { for (const e of edges(Q)) { rect(e, 0, e.len, y0, y1, 0, brick, T.lime); if (e.len < 5) continue;
+      for (let y = y0; y < y1 - .5; y += .92) for (const s of [0, e.len - .75]) slab(e, s, s + .75 - (Math.round((y - y0) / .92) & 1) * .22, y, y + .8, 0, .06, stoneL); // corner stones, long and short
+      bays(e, 3.3, sc => { if (e.nx < -.7 && Math.abs(e.P(sc, 0)[2] - bb.cz) < 2.6) return; for (let f = 0; f < fl; f++) { const y = y0 + .9 + f * 3.75; if (y + 2.2 > y1) break; win(e, sc, 1.25, y, 2.1, stoneL, .04); rect(e, sc - .62, sc + .62, y + 1.02, y + 1.09, .11, C('#e9e6dc')); } }, 1.4); }
+    ring(Q, y1 - .5, y1 + .25, .1, stoneL, { soffit: false }); roof(Q, y1 + .1); };
+  const x0 = bb.x0 + 3.2; body(rectP(x0, bb.z0 + 4, bb.x1 - 3, bb.z1 - 4), H0, 13.2, 2); body(rectP(x0 - .25, bb.cz - 10.5, bb.x1 - 9, bb.cz + 10.5), H0, 17, 3); body(rectP(x0 + 5, bb.cz - 8, bb.x1 - 14, bb.cz + 8), 17, 19, 0);
+  // the way in: a tall stone frame, three doors, the carved arms and the long dark window above it
+  const f = edge([bb.x0, bb.cz + 6], [bb.x0, bb.cz - 6]), m = 6; slab(f, m - 4.6, m + 4.6, 0, 6.6, 0, .35, stone, T.lime); rect(f, m - 3, m + 3, .3, 4, .4, wood); for (const k of [-1.9, 0, 1.9]) { rect(f, m + k - .8, m + k + .8, .1, 2.6, .43, dk); pane(f, m + k - .62, m + k + .62, .3, 2.45, .46); pane(f, m + k - .75, m + k + .75, 2.8, 3.85, .46); }
+  slab(f, m - 3.3, m + 3.3, 0, .3, .35, 1.5, stoneL); slab(f, m - .8, m + .8, 4.5, 6.2, .35, .6, stoneL, T.lime);
+  const u = edge([x0 - .25, bb.cz + 6], [x0 - .25, bb.cz - 6]); for (const k of [-1.75, 1.75]) slab(u, m + k - .45, m + k + .45, H0, 16.4, 0, .4, stoneL, T.lime); rect(u, m - 1.3, m + 1.3, 6.7, 15.4, .05, dk); for (let y = 6.8; y < 15; y += 1.06) for (const k of [-.8, 0, .8]) pane(u, m + k - .36, m + k + .36, y, y + .98, .09, C('#7e8488')); slab(u, m - 1.3, m + 1.3, 15.4, 16.6, 0, .3, stoneL, T.lime);
+  // tower: plain shaft with two slits, open belfry between corner piers, stepped cap
+  const tx = x0 + 11.5, tz = bb.cz, sq = r => rectP(tx - r, tz - r, tx + r, tz + r), r = 3.3;
+  walls(sq(r), 17, 24.4, brick, T.lime); for (const e of edges(sq(r))) { for (const s of [0, e.len - 1]) slab(e, s, s + 1, 17, 24.4, 0, .16, stone, T.lime); for (const k of [-.75, .75]) rect(e, r + k - .13, r + k + .13, 19.2, 21, .03, dk); }
+  ring(sq(r), 24, 24.7, .2, stoneL); for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) box(tx + a * 2.5 - .65, tz + c * 2.5 - .65, tx + a * 2.5 + .65, tz + c * 2.5 + .65, 24.7, 29.3, stone, T.lime);
+  walls(sq(1.5), 24.7, 29.3, dk); for (const e of edges(sq(2.9))) for (const k of [-.7, .7]) slab(e, 2.9 + k - .14, 2.9 + k + .14, 24.7, 29.3, -.3, 0, stone, T.lime);
+  soffit(sq(3.15), 29.3, brickD); walls(sq(3.15), 29.3, 30.5, stone, T.lime); ring(sq(3.15), 29.2, 29.5, .1, stoneL); roof(sq(3.15), 30.5); walls(sq(2.6), 30.5, 31.3, stone, T.lime); roof(sq(2.6), 31.3); walls(sq(1.9), 31.3, 32, stone, T.lime); roof(sq(1.9), 32);
+}
+
+// Leader Building, 1853 Hamilton Street (1912): white glazed terracotta, two end piers with ornate single windows, six bays of windows between them
+function leader(b) {
+  const P = pts(b.p), bb = bbox(P), H = b.h, terra = C('#e4e1d6'), shade = C('#cfcbbe'), dk = C('#2c2f31'), buff = C('#b89e7c'), frame = C('#eceae2'), y1 = 5.2, fh = (H - 1.6 - y1) / 5;
+  for (const e of edges(P)) { const west = e.nx < -.7; rect(e, 0, e.len, 0, H, 0, west ? terra : buff, west ? T.lime : T.brick); if (!west && e.len > 8) for (let f = 0; f < 5; f++) bays(e, 4.2, sc => win(e, sc, 1.1, y1 + f * fh + .8, 1.7, shade), 1); }
+  const f = edge([bb.x0 - .05, bb.z1 - .3], [bb.x0 - .05, bb.z0]), Le = f.len, pier = 5.4;
+  slab(f, 0, Le, 0, H - 1.4, -1.5, .15, terra, T.lime); for (const s of [0, Le - pier]) slab(f, s, s + pier, 0, H - 1.4, .15, .55, terra, T.lime);
+  for (let y = y1 + .6; y < H - 2; y += .62) for (const s of [.02, Le - pier + .02]) rect(f, s, s + pier - .04, y, y + .035, .565, shade); // the joints of the terracotta
+  // street: shop glass between piers, and the belt that carries the name
+  const n = 6, w = (Le - 2 * pier) / n; for (let i = 0; i < 2; i++) { const a = pier + i * 3 * w + .4, z = a + 3 * w - .8; rect(f, a, z, .2, 3.9, .17, dk); for (let k = 0; k < 4; k++) pane(f, a + (z - a) * k / 4 + .05, a + (z - a) * (k + 1) / 4 - .05, .5, 3, .2); rect(f, a, z, 3.05, 3.2, .22, frame); pane(f, a + .05, z - .05, 3.25, 3.85, .2); }
+  for (const s of [pier / 2, Le - pier / 2]) { rect(f, s - 1.2, s + 1.2, .15, 3.4, .57, dk); pane(f, s - 1.05, s + 1.05, .3, 3.3, .6); }
+  slab(f, -.1, Le + .1, 4.2, 4.45, 0, .8, shade); slab(f, 0, Le, 4.45, 5.05, 0, .66, terra, T.lime); slab(f, -.1, Le + .1, 5.05, y1, 0, .85, terra);
+  for (let k = 0; k < 5; k++) { const y = y1 + k * fh + .75;
+    for (let g3 = 0; g3 < 2; g3++) { const c = pier + (g3 + .5) * 3 * w; for (const q of [-1, 0, 1]) { const ww = q ? 1.15 : 1.75, sc = c + q * 1.95; rect(f, sc - ww / 2 - .14, sc + ww / 2 + .14, y - .12, y + 2.05, .18, shade); pane(f, sc - ww / 2, sc + ww / 2, y, y + 1.9, .22); rect(f, sc - ww / 2, sc + ww / 2, y + .92, y + 1, .26, frame); if (!q) rect(f, sc - .04, sc + .04, y, y + 1.9, .26, frame); }
+      if (k) for (const q of [-1.95, 0, 1.95]) { slab(f, c + q - .62, c + q + .62, y - .72, y - .3, .15, .24, shade, T.lime); poly([f.P(c + q - .4, y - .51, .26), f.P(c + q, y - .66, .26), f.P(c + q + .4, y - .51, .26), f.P(c + q, y - .36, .26)], N(f), terra); } }
+    for (const s of [pier / 2, Le - pier / 2]) { slab(f, s - 1.05, s + 1.05, y - .14, y + .02, .55, .78, terra); for (const q of [-.92, .92]) slab(f, s + q - .1, s + q + .1, y, y + 1.95, .55, .7, terra); slab(f, s - 1.15, s + 1.15, y + 1.95, y + 2.15, .55, .8, terra); rect(f, s - .82, s + .82, y, y + 1.95, .57, dk); pane(f, s - .76, s + .76, y + .05, y + 1.28, .6); pane(f, s - .76, s + .76, y + 1.4, y + 1.9, .6); rect(f, s - .03, s + .03, y, y + 1.9, .63, frame); roundel_(f, s, y + 2.35, .3, terra); } }
+  slab(f, -.1, Le + .1, y1 + 4 * fh + .02, y1 + 4 * fh + .3, 0, .85, shade); for (let s = .3; s < Le; s += .7) slab(f, s, s + .28, H - 1.75, H - 1.4, .5, .95, shade); slab(f, -.2, Le + .2, H - 1.4, H - .85, -.2, 1.25, terra); slab(f, 0, Le, H - .85, H + .5, -.4, .3, terra, T.lime);
+  roof(P, H); const bk = offset(P, -5); walls(bk, H, H + 2.6, C('#a5a49e'), T.metal); roof(bk, H + 2.6);
+}
+const roundel_ = (e, s, y, r, col) => poly(Array.from({ length: 10 }, (_, i) => e.P(s + Math.cos(i * .62832) * r * 1.7, y + Math.sin(i * .62832) * r, .72)), N(e), col);
+
+// Willoughby & Duncan Building, Scarth Street Mall: arches with dark red awnings, two floors of small-paned windows, a green metal mansard with dormers
+function willoughby(b) {
+  const P = pts(b.p), bb = bbox(P), cream = C('#cdbda0'), trim = C('#e2d8c4'), base = C('#d8cdb8'), green = C('#3f7f73'), greenD = C('#2f6259'), wine = C('#5a2233'), dk = C('#2b2a2c'), frame = C('#eee9dc'), E = 11.4, R = 14.2;
+  for (const e of edges(P)) rect(e, 0, e.len, 0, E, 0, e.nx < -.7 ? cream : C('#b5a78f'), e.nx < -.7 ? T.lime : T.brick);
+  const f = edge([bb.x0, bb.z1], [bb.x0, bb.z0]), Le = f.len, n = 11, w = Le / n;
+  slab(f, 0, Le, 0, 5, -.4, .12, base, T.lime);
+  for (let i = 0; i < n; i++) { const c = (i + .5) * w, a = 4.1; // arch, its stone ring, the glass and the round awning
+    poly(archPts(f, c, a + .8, 0, 2.3, .14, 12), N(f), trim, T.plain); poly(archPts(f, c, a, 0, 2.3, .17, 12), N(f), dk, T.plain);
+    for (const [q0, q1] of [[-1.9, -.75], [-.65, .65], [.75, 1.9]]) pane(f, c + q0, c + q1, q0 === -.65 ? .15 : .6, 2.45, .2);
+    const m = 7, arc = (t, d, k) => f.P(c + Math.cos(t) * a / 2 * k, 2.5 + Math.sin(t) * 1.95 * k, d); for (let k = 0; k < m; k++) { const t0 = k / m * Math.PI, t1 = (k + 1) / m * Math.PI, mid = (t0 + t1) / 2, col = wine.map(v => v * (.86 + .22 * Math.sin(mid))); for (const s of [1, -1]) poly([arc(t0, .2, 1), arc(t1, .2, 1), f.P(c + Math.cos(t1) * a / 2, 2.35 + Math.sin(t1) * .8, 1.15), f.P(c + Math.cos(t0) * a / 2, 2.35 + Math.sin(t0) * .8, 1.15)], [f.nx * s + f.tx * Math.cos(mid) * s, .7 * s, f.nz * s + f.tz * Math.cos(mid) * s], s > 0 ? col : col.map(v => v * .5), T.plain); }
+    slab(f, c - a / 2, c + a / 2, 2.12, 2.4, 1.1, 1.15, wine);
+    slab(f, i * w + .3, i * w + .75, 4.3, 5.05, .12, .3, trim); 
+    for (const q of [-w / 4, w / 4]) { for (const [y, h] of [[5.9, 1.6], [8.7, 1.75]]) { win(f, c + q, 1.15, y, h, y > 8 ? trim : null, .04); for (const v of [.36, .7]) rect(f, c + q - .57, c + q + .57, y + h * v - .025, y + h * v + .025, .12, frame); rect(f, c + q - .025, c + q + .025, y, y + h, .12, frame); if (y < 8) { rect(f, c + q - .7, c + q + .7, y - .14, y, .1, trim); } }
+      if ((i & 1) ^ (q > 0)) { slab(f, c + q - .72, c + q + .72, 8.2, 8.34, 0, .42, greenD); slab(f, c + q - .72, c + q + .72, 8.34, 8.62, .36, .42, green); } } }
+  slab(f, 0, Le, 4.95, 5.35, 0, .24, trim); slab(f, -.1, Le + .1, E - .45, E, 0, .55, trim);
+  // mansard on the street side, flat behind
+  const back = 3.2; poly([f.P(0, E, .3), f.P(Le, E, .3), f.P(Le, R, -back), f.P(0, R, -back)], [f.nx, 1.2, f.nz], green, T.metal); for (let s = .3; s < Le; s += .6) poly([f.P(s, E, .36), f.P(s + .07, E, .36), f.P(s + .07, R, -back + .06), f.P(s, R, -back + .06)], [f.nx, 1.2, f.nz], greenD);
+  for (const s of [0, Le]) poly([f.P(s, E, .3), f.P(s, E, -back), f.P(s, R, -back)], [f.tx * (s ? 1 : -1), 0, f.tz * (s ? 1 : -1)], green, T.metal);
+  const F = pts(b.p).map(q => q[0] < bb.x0 + 1.5 ? [bb.x0 + back, q[1]] : q); walls(F, E, R, greenD, T.metal); roof(F, R);
+  for (let i = 0; i < n; i++) { const c = (i + .5) * w; slab(f, c - 1.6, c + 1.6, E + .35, E + 1.95, -3, .1, trim); slab(f, c - 1.85, c + 1.85, E + 1.95, E + 2.1, -3.2, .35, frame); for (const q of [-1, 0, 1]) { pane(f, c + q * .98 - .42, c + q * .98 + .42, E + .6, E + 1.75, .14); rect(f, c + q * .98 - .02, c + q * .98 + .02, E + .6, E + 1.75, .17, frame); } }
+}
+
+// Trust & Loan Company Building, 1965 Hamilton Street: a small bank of brown brick with two stone columns under a heavy cornice
+function trustloan(b) {
+  const P = pts(b.p), bb = bbox(P), brick = C('#8b705b'), stone = C('#c3b8a2'), stoneD = C('#a89c84'), wood = C('#4a2a1e'), dk = C('#2a2422'), H = 8.6;
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, H, 0, brick, T.brick); if (e.nx > -.7) { if (Math.abs(e.nz) > .7) bays(e, 5, sc => win(e, sc, 1.2, 4.9, 1.5, stone), 1.4); slab(e, 0, e.len, 0, .8, 0, .12, stoneD); } }
+  const f = edge([bb.x0, bb.z1], [bb.x0, bb.z0]), Le = f.len, c = Le / 2;
+  slab(f, 0, Le, 0, .75, -.1, .7, stone, T.lime); slab(f, 0, Le, 6.05, 6.4, 0, .45, stone, T.lime); slab(f, -.25, Le + .25, 7.15, 7.45, 0, .75, stoneD); for (const s of [.2, .9, Le - 1.2, Le - .5]) slab(f, s, s + .3, 6.85, 7.15, 0, .65, stoneD);
+  for (const s of [0, Le - 1.9]) slab(f, s, s + 1.9, 6.4, H + .1, 0, .3, brick, T.brick); slab(f, 1.9, Le - 1.9, 7.45, H + .55, -.4, .14, brick, T.brick); slab(f, 1.8, Le - 1.8, H + .55, H + .8, -.45, .28, stoneD); for (const s of [0, Le - 1.9]) slab(f, s - .08, s + 1.98, H + .1, H + .32, -.4, .4, stoneD);
+  for (const s of [1.75, Le - 1.75]) { const q = f.P(s, 0, .34); cyl(q[0], q[2], .46, .46, .75, .95, stone, 12); cyl(q[0], q[2], .37, .31, .95, 5.55, stone, 14); cyl(q[0], q[2], .33, .46, 5.55, 5.8, stone, 12); slab(f, s - .5, s + .5, 5.8, 6.05, -.1, .84, stone); }
+  slab(f, c - 2.55, c + 2.55, .75, 3.95, 0, .16, stone, T.lime); slab(f, c - 2.7, c + 2.7, 3.95, 4.55, 0, .26, stone, T.lime);
+  rect(f, c + .35, c + 2.15, 1, 3.65, .18, dk); pane(f, c + .42, c + 2.08, 2.75, 3.55, .21); for (const q of [.42, .98, 1.54]) pane(f, c + q, c + q + .5, 1.75, 2.65, .21); rect(f, c + .42, c + 2.08, 1.05, 1.65, .21, wood); // the window is on the left, the door on the right as you face it
+  rect(f, c - 1.95, c - .25, .75, 3.65, .18, wood); pane(f, c - 1.85, c - .35, 3, 3.55, .21); rect(f, c - 1.55, c - .65, .8, 2.85, .21, dk); pane(f, c - 1.42, c - .78, 1.35, 2.65, .24);
+  slab(f, c - 2.4, c + .1, 0, .5, .7, 1.5, stoneD); slab(f, c - 2.4, c + .1, 0, .25, 1.5, 1.9, stoneD);
+  for (const q of [-1.75, 0, 1.75]) win(f, c + q, 1.15, 4.75, 1.25, null, .04); slab(f, c - 2.6, c + 2.6, 4.58, 4.72, 0, .2, stone); roof(P, H); parapet(P, H, H + .35, brick, T.brick);
+}
+
 const BUILD = {
-  hidden: () => true, archertower, legis, cityhall, rosary, hotelsask, casino, saskpower, museum, science, imax, brandt, globe, cornwall, conexus, fcc, delta, knox, darke, college, library, sasktel, avord, canadalife, govhouse, mackenzie, fnuniv, archer,
+  hidden: () => true, archertower, legis, cityhall, rosary, hotelsask, casino, saskpower, museum, science, imax, brandt, globe, cornwall, conexus, fcc, delta, knox, darke, college, library, sasktel, avord, canadalife, govhouse, mackenzie, fnuniv, archer, sgi, hill3, cooperators, dominion, leader, willoughby, trustloan,
   mc1: (b, o) => mccallum(b, o, [[1, 1], [-1, -1]]), mc2: (b, o) => mccallum(b, o, [[-1, 1], [1, 1]]),
 };
