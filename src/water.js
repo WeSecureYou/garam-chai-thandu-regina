@@ -505,7 +505,7 @@ export class Water {
 
   update(dt) {
     this.lake.update(Math.max(0, dt || 0));
-    if (this.shore) { const o = Math.max(0, 1 - SZ.sno.value * 2); this.shore.userData.open.value = o; this.shore.visible = o > 0; }
+    if (this.shore) { const o = Math.max(0, Math.min(1, (.5 - SZ.sno.value) * 12)); /* the sand is there as soon as the water is, or a bare strip shows between them all through the thaw */ this.shore.userData.open.value = o; this.shore.visible = o > 0; }
     if (!(dt > 0)) return;
     const G = this.G, P = G.player, lake = this.lake;
     this.t += dt; this.dt = dt;
