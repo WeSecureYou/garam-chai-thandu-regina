@@ -27,7 +27,7 @@ export function impulse(a, b, nx, nz, px, pz, mu = .45) {
   const I = c => c.inertia ?? c.spec.mass * (c.spec.length ** 2 + c.spec.width ** 2) / 12, ia = I(a), ib = b ? I(b) : 1, rax = px - a.x, raz = pz - a.z, rbx = b ? px - b.x : 0, rbz = b ? pz - b.z : 0, cross = (rx, rz, x, z) => rz * x - rx * z;
   const vx = (b ? b.vx + b.yr * rbz : 0) - a.vx - a.yr * raz, vz = (b ? b.vz - b.yr * rbx : 0) - a.vz + a.yr * rax, vn = vx * nx + vz * nz; if (vn >= 0) return 0;
   const give = (x, z) => 1 / a.spec.mass + cross(rax, raz, x, z) ** 2 / ia + (b ? 1 / b.spec.mass + cross(rbx, rbz, x, z) ** 2 / ib : 0);
-  const j = -(1 + (vn < -4 ? .1 : .25)) * vn / give(nx, nz), tx = -nz, tz = nx, jt = clamp(-(vx * tx + vz * tz) / give(tx, tz), -mu * j, mu * j), X = nx * j + tx * jt, Z = nz * j + tz * jt;
+  const j = -(1 + (vn < -4 ? Math.max(.05, .55 / -vn) : .25)) * vn / give(nx, nz), tx = -nz, tz = nx, jt = clamp(-(vx * tx + vz * tz) / give(tx, tz), -mu * j, mu * j), X = nx * j + tx * jt, Z = nz * j + tz * jt;
   a.vx -= X / a.spec.mass; a.vz -= Z / a.spec.mass; a.yr -= cross(rax, raz, X, Z) / ia;
   if (b) { b.vx += X / b.spec.mass; b.vz += Z / b.spec.mass; b.yr += cross(rbx, rbz, X, Z) / ib; }
   return Math.hypot(X, Z);
@@ -95,7 +95,8 @@ export class Car {
     const lifting = this.mode === 'player' && th === 0 && !hb && f > 0 ? clamp((v - 8) / 14, 0, 1) : 0; this.lift = (this.lift || 0) + (lifting - (this.lift || 0)) * (1 - Math.exp(-dt * 4));
     let f1 = f + a * dt;
     if (th < 0 ? f > 0 && f1 < 0 : th > 0 && f < -.4 && f1 > 0) f1 = 0;
-    if (th === 0) { const roll = ((s.eb ?? .6) * Math.min(1, v / 2.5) + .3 + v * .012 + surf.drag * 2.2) * dt; f1 = Math.abs(f1) <= roll ? 0 : f1 - Math.sign(f1) * roll; }
+    if (th || v < .3) this.shock = 0;
+    if (th === 0) { const roll = (this.shock ? hold * .45 : 0) * dt + ((s.eb ?? .6) * Math.min(1, v / 2.5) + .3 + v * .012 + surf.drag * 2.2) * dt; f1 = Math.abs(f1) <= roll ? 0 : f1 - Math.sign(f1) * roll; }
     else if (th > 0) f1 -= f1 * surf.drag * .4 * dt;
     if (Math.abs(f1) > top) f1 -= Math.sign(f1) * (Math.abs(f1) - top) * 1.5 * dt;
     const aReal = clamp((f1 - f0) / dt, -16, 16); f = f1;
@@ -138,11 +139,12 @@ export class Car {
   // After a blow the car is a body sliding on four tyres: it keeps the spin it was given and only the rubber takes it back.
   slide(dt, th, st, hb, surf, kit) {
     const s = this.spec, G = this.G, a = s.wheelbase / 2, k2 = (s.length ** 2 + s.width ** 2) / 12, mu = 9.81 * s.grip * surf.grip * (kit?.grip || 1) * (1 - (G.sky.w.cover || 0) * .24) * (1 - (G.sky.w.rain || 0) * .2), q = this.v.squash, rub = .6 + (q ? mu * .55 * Math.min(1, Math.max(q[0], q[1]) * 1.6) : 0); // crushed metal rubs on the wheels
-    this.knock -= dt; this.ds = this.burn = 0; this.steer += (clamp(st, -1, 1) * .5 - this.steer) * (1 - Math.exp(-dt * 8));
+    const stop = this.shock && !th ? Math.max(rub, mu * .45) : rub;
+    this.knock -= dt; this.ds = this.burn = 0; if (th) this.shock = 0; this.steer += (clamp(st, -1, 1) * .5 - this.steer) * (1 - Math.exp(-dt * 8));
     const n = Math.max(1, Math.ceil(dt / .006)), h = dt / n, d = this.steer, cd = Math.cos(d), sd = Math.sin(d); let y = this.yaw, r = this.yr, sn = Math.sin(y), cs = Math.cos(y), f = this.vx * sn + this.vz * cs, l = this.vx * cs - this.vz * sn, ax = 0, ay = 0;
     for (let i = 0; i < n; i++) {
       const F = -clamp(((l + a * r) * cd - f * sd) * 7, -mu * .5, mu * .5), R = -clamp((l - a * r) * 7, -mu * (hb ? .28 : .5), mu * (hb ? .28 : .5));
-      const X = hb ? -clamp(f * 6, -mu * .45, mu * .45) : th > 0 && f > -1 ? th * 2.2 : th ? -clamp(f * 6, -mu * .7, mu * .7) * Math.abs(th) : -clamp(f * 4, -rub, rub);
+      const X = hb ? -clamp(f * 6, -mu * .45, mu * .45) : th > 0 && f > -1 ? th * 2.2 : th ? -clamp(f * 6, -mu * .7, mu * .7) * Math.abs(th) : -clamp(f * 4, -stop, stop);
       ax = X - F * sd; ay = F * cd + R; f += (ax + l * r) * h; l += (ay - f * r) * h; r += a * (F * cd - R) / k2 * h; r *= 1 - h * .25; y += r * h;
       sn = Math.sin(y); cs = Math.cos(y); this.x += (sn * f + cs * l) * h; this.z += (cs * f - sn * l) * h;
     }
@@ -221,16 +223,17 @@ export class Car {
   // v is the speed at which hitting a solid wall would have done the same, w half the width of the contact. Returns the metres crushed
   hit(v, x = this.x, z = this.z, nx = 0, nz = 0, w = .4) {
     if (v < 1.2) return 0; const G = this.G, sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), soft = clamp(9 / Math.sqrt(this.spec.mass || 1200) * 4, .5, 1.6), k = Math.min(v, 14) * .055 * soft; this.bpv += (nx * sn + nz * cs) * -k; this.blv += (nx * cs - nz * sn) * k; if (v < 2.5) return 0;
+    if (v >= 3.5) this.shock = 1; // whoever is at the wheel stands on the brake until it is over or a pedal is pressed
     if (v >= 4.5 && !this.spec.twoWheeler) this.knock = Math.max(this.knock > 0 ? this.knock : 0, clamp(v * .13, .5, 2.2));
     let d = 0; if (nx || nz) { this.wound(v, x, z); const X = x - this.x, Z = z - this.z; d = this.v.dent?.(X * cs - Z * sn, X * sn + Z * cs, nx * cs - nz * sn, nx * sn + nz * cs, v, w) || 0; }
-    this.dmg = clamp(this.dmg + v * v * .0011, 0, 1); // energy: 30 km/h 8 %, 60 km/h 30 %, 100 km/h 85 %
+    this.dmg = v < 7 ? Math.max(this.dmg, Math.min(.3, this.dmg + v * v * 6e-4)) : clamp(this.dmg + v * v * .0011, 0, 1); // energy: 30 km/h 8 %, 60 km/h 30 %, 100 km/h 85 %; knocks alone never wreck a car
     if (this.hurt?.eng >= 1 && !G.race?.on && this.mode !== 'race') this.dmg = 1;
     if (G.time - this.crashT > .25) { this.crashT = G.time; G.sfx('crash', this, clamp(v / 14, .2, 1)); G.wreck.crash(x, .55, z, v, nx, nz, this.vx, this.vz); if (this.mode === 'player') { G.jolt(v, nx, nz); G.onCrash?.(v); } } this.v.setDamage(this.dmg); return d;
   }
   // what a hard blow does that stays: by where on the car it landed. A repair (setDamage(0)) takes it all away.
   wound(v, x, z) {
     if (v < 8.5) return; const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), X = x - this.x, Z = z - this.z, along = X * sn + Z * cs, side = X * cs - Z * sn, sp = this.spec, H = this.v.hurt ||= { eng: 0, pull: 0, lamps: 0, glass: 0, bonnet: 0, wheel: [0, 0, 0, 0] };
-    if (along > sp.length * .24) { if (v > 10) H.lamps |= 1; if (v > 12.5) H.eng = Math.min(this.G.race?.on ? .4 : 1, Math.max(H.eng, .12) + (v - 12.5) ** 2 * .0045); if (v > 10) H.bonnet = Math.min(1, H.bonnet + (v - 10) * .07); } else if (along < -sp.length * .24 && v > 10) H.lamps |= 2;
+    if (along > sp.length * .24) { if (v > 9.2) H.lamps |= v > 17 ? 5 : side < 0 ? 4 : 1; if (v > 12.5) H.eng = Math.min(this.G.race?.on ? .4 : 1, Math.max(H.eng, .12) + (v - 12.5) ** 2 * .0045); if (v > 10) H.bonnet = Math.min(1, H.bonnet + (v - 10) * .07); } else if (along < -sp.length * .24 && v > 9.2) H.lamps |= v > 17 ? 10 : side < 0 ? 8 : 2;
     { const end = Math.abs(along) / sp.length > Math.abs(side) / sp.width; if (v > (end ? along > 0 ? 20 : 17 : 13)) H.glass |= end ? along > 0 ? 1 : 2 : side > 0 ? 4 : 8; } // a windscreen holds in most hits
     if (!sp.twoWheeler && Math.abs(Math.abs(along) - sp.wheelbase / 2) < .95 && Math.abs(side) > sp.width * .2) { const i = (along < 0 ? 2 : 0) + (side < 0 ? 1 : 0); const u = v - 13; if (u > 0) { H.wheel[i] = Math.min(.2, H.wheel[i] + u * .013); H.pull = clamp(H.pull + (side > 0 ? 1 : -1) * u * .01 * (i < 2 ? 1 : .5), -.12, .12); } }
     this._sy = null; this.v.mark = null;
@@ -541,7 +544,8 @@ export class Traffic {
     const { nx, nz } = t, ma = a.spec.mass, mb = b.spec.mass, M = ma + mb; if ((a.vx - b.vx) * nx + (a.vz - b.vz) * nz > 1.2) for (const q of [a, b]) if (q.mode === 'ai') { q.mode = 'loose'; q.t = 0; q.join = 0; } // merely touching knocks nobody off the road
     a.x -= nx * t.o * mb / M; a.z -= nz * t.o * mb / M; b.x += nx * t.o * ma / M; b.z += nz * t.o * ma / M; const rv = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz, own = a.mode === 'player' ? a.vx * nx + a.vz * nz : -(b.vx * nx + b.vz * nz);
     const J = impulse(a, b, nx, nz, t.x, t.z); if (!J) return; const v = J / M * (ma + mb) * (1 / ma + 1 / mb) / 1.1, fault = own > 2.5 && own > v * .5;
-    const crush = (a.hit(J / ma * .95, t.x, t.z, -nx, -nz, t.w) || 0) + (b.hit(J / mb * .95, t.x, t.z, nx, nz, t.w) || 0); a.x += nx * crush * mb / M; a.z += nz * crush * mb / M; b.x -= nx * crush * ma / M; b.z -= nz * crush * ma / M; if (v > 3 && (a.mode === 'player' || b.mode === 'player')) { const o2 = a.mode === 'player' ? b : a; if (o2.mode !== 'parked' && !o2.raged) { o2.raged = 1; setTimeout(() => o2.raged = 0, 5000); setTimeout(() => this.G.bark(o2, this.G.lines.pick('crash')), 300 + Math.random() * 1100); this.G.horn(o2); if (v > 5) this.G.brain.did(`the player crashed the ${this.G.player.car?.spec.en || 'car'} into another car`); } if (fault && !this.G.race?.on && !o2.net) { if (o2.id === 'police') this.G.crime(1.2); else if (v > 7) this.G.crime(.5); } } }
+    const K = 1.3 + .35 * clamp(1 - t.w / .8, 0, 1); // only part of each front takes the blow, so it gives way deeper there than against a wall
+    const crush = (a.hit(J / ma * K, t.x, t.z, -nx, -nz, t.w) || 0) + (b.hit(J / mb * K, t.x, t.z, nx, nz, t.w) || 0); a.x += nx * crush * mb / M; a.z += nz * crush * mb / M; b.x -= nx * crush * ma / M; b.z -= nz * crush * ma / M; if (v > 3 && (a.mode === 'player' || b.mode === 'player')) { const o2 = a.mode === 'player' ? b : a; if (o2.mode !== 'parked' && !o2.raged) { o2.raged = 1; setTimeout(() => o2.raged = 0, 5000); setTimeout(() => this.G.bark(o2, this.G.lines.pick('crash')), 300 + Math.random() * 1100); this.G.horn(o2); if (v > 5) this.G.brain.did(`the player crashed the ${this.G.player.car?.spec.en || 'car'} into another car`); } if (fault && !this.G.race?.on && !o2.net) { if (o2.id === 'police') this.G.crime(1.2); else if (v > 7) this.G.crime(.5); } } }
 }
 // ---------- pedestrians
 const HURT = [{ gu: 'ઓય મારી કમર! જોઈને ચલાવ ને ભઈ!', en: 'Oi, my back! Watch where you drive, man!' }, { gu: 'અરે મારી નાખ્યો! આંખો ક્યાં છે તારી?', en: 'You nearly killed me! Where are your eyes?' }, { gu: 'ઓ બાપ રે, મારો પગ! કોઈ એમ્બ્યુલન્સ બોલાવો!', en: 'My leg! Somebody call an ambulance!' }, { gu: 'ફૂટપાથ પર પણ શાંતિ નથી! લાઇસન્સ કોણે આપ્યું તને?', en: 'No peace even on the sidewalk! Who gave you a licence?' }];

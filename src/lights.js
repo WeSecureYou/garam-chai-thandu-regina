@@ -74,8 +74,8 @@ export class NightLights {
       if (c.mode === 'parked' && c !== G.player.car || c.dist > 130) continue; const s = c.spec, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), dx = C.x - c.x, dz = C.z - c.z, d = Math.hypot(dx, dz) || 1, f = (dx * sn + dz * cs) / d;
       if (c === G.player.car && G.fp) continue; const L = this.at(c.id, s), [two, y, hl] = f > 0 ? L.h : L.t;
       const face = Math.abs(f) < .12 ? 0 : ss(Math.abs(f), .12, .7);
-      if (f > 0) for (const o of two ? [-two, two] : [0]) this.put(c.x + sn * hl + cs * o, y + c.y, c.z + cs * hl - sn * o, .24, 1, .93, .80, 1.35 * n * face, .6);
-      else for (const o of two ? [-two, two] : [0]) this.put(c.x + sn * hl + cs * o, y + c.y, c.z + cs * hl - sn * o, .22, 1, .05, .025, (c.brake ? 1.25 : .78) * n * face, .8 + .3 * rain);
+      const out = c.v.hurt?.lamps || 0; if (f > 0) { for (const o of two ? [-two, two] : [0]) if (!(out & (o < 0 ? 4 : 1))) this.put(c.x + sn * hl + cs * o, y + c.y, c.z + cs * hl - sn * o, .24, 1, .93, .80, 1.35 * n * face, .6); }
+      else for (const o of two ? [-two, two] : [0]) if (!(out & (o < 0 ? 8 : 2))) this.put(c.x + sn * hl + cs * o, y + c.y, c.z + cs * hl - sn * o, .22, 1, .05, .025, (c.brake ? 1.25 : .78) * n * face, .8 + .3 * rain);
     }
     this.g.instanceCount = this.n;
     if (this.n > 0) { this.a.clearUpdateRanges(); this.a.addUpdateRange(0, this.n * 4); this.c.clearUpdateRanges(); this.c.addUpdateRange(0, this.n * 4); this.a.needsUpdate = this.c.needsUpdate = true; }
