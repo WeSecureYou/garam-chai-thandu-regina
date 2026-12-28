@@ -94,6 +94,19 @@ export class Lobby {
       <footer class="lob-you"><label class="nm"><span>${t('તારું નામ', 'Your name')}</span><input id="lname" maxlength="14" autocomplete="off" spellcheck="false" value="${esc(G.set.name || '').replace(/"/g, '&quot;')}" placeholder="${this.b(X(who(me)[1], who(me)[2]))}"></label>
       <div class="picks" role="group" aria-label="${t('પાત્ર', 'Character')}">${WHO.map((w, i) => `<button data-w="${i}" class="${i === me ? 'on' : ''}" aria-pressed="${i === me}" ${own(i) ? 'disabled' : ''}><canvas width="132" height="150"></canvas><span>${own(i) ? esc(own(i)) : this.b(X(w[1], w[2]))}</span></button>`).join('')}</div></footer>`);
     s.classList.add('main', 'lob'); this.el = s;
+    // Replies change without a lobby redraw. Update only the labels, keeping focus and scroll.
+    const roles = s.querySelectorAll('.lob-party [data-char]');
+    const ids = [M.me, ...M.others.keys()];
+    const pending = () => M.lobby || [...(M.sentInv?.values() || [])].some(t => performance.now() - t < 22000);
+    const updateRoles = () => {
+      if (!s.isConnected) return;
+      for (const [i, el] of roles.entries()) {
+        const role = this.role(ids[i], +el.dataset.char);
+        if (el.textContent !== role) el.textContent = role;
+      }
+      if (pending()) setTimeout(updateRoles, 500);
+    };
+    if (roles.length && pending()) setTimeout(updateRoles, 500);
     h.back(s, () => { if (M.on && !G.playing && !S) M.bye(); G.playing ? G.play() : h.title(true); }); s.querySelector('.lob-head').prepend(h.bk); if (!matchMedia('(pointer:coarse)').matches) s.querySelector('.lob-main .go')?.focus({ preventScroll: true });
     s.querySelector('.lob-main').scrollTop = keep || 0; const pk = s.querySelector('.picks'), on = pk.querySelector('.on'); pk.scrollLeft = keepX ?? (on ? on.offsetLeft - pk.clientWidth / 2 + 40 : 0);
     this.faces().then(() => { for (const i of s.querySelectorAll('[data-f]')) { const q = shots[i.dataset.f] || shots[0]; if (q) i.firstChild.getContext('2d').drawImage(q, 44, 20, 176, 176, 0, 0, 66, 66); } });
@@ -156,21 +169,30 @@ export class Lobby {
       <div class="jobs">${S ? job('free', 'map', 'ભેગા થાવ', 'Meet up', 'બધા એક જગ્યાએથી શરૂ', 'Everyone starts in one place') : ''}${job('loud', 'heist', 'ધમાકેદાર લૂંટ', 'Loud heist', 'તાળું તોડો, થેલા ભરો, ભાગો', 'Crack it, bag it, run')}${job('quiet', 'moon', 'શાંત લૂંટ', 'Quiet heist', 'રાત્રે, ત્રણ તાળાં', 'At night, three locks')}${job('race', 'flag', 'રેસ', 'Race', alone ? 'એક મિત્ર તો જોઈએ' : 'ડાઉનટાઉન ચક્કર', alone ? 'Needs one friend' : 'Downtown loop', alone)}</div>
       ${S ? `<p class="fine">${t('તારી પ્રગતિ અને પૈસા આ સર્વર પર સેવ રહે છે.', 'Your progress and money stay on this server.')} <button class="lk" data-a="off">${t('સર્વરમાંથી નીકળો', 'Leave for now')}</button></p>` : ''}`;
   }
-  // everyone who is here now
+  role(id, char) {
+    const M = this.G.multi, tags = [];
+    const add = (gu, en) => tags.push(this.G.hud.lang() === 'en' ? en : gu);
+    if (id === M.me) add('તું', 'You');
+    if (id === 'host') add('હોસ્ટ', 'Host');
+    if (M.lobby) {
+      if (M.lobby.in.has(id)) add('રેસ માટે તૈયાર', 'Race accepted');
+      else if (M.lobby.wait.has(id)) add('જવાબ બાકી', 'Waiting');
+      else if (id !== M.me && M.lobby.got.has(id)) add('રેસમાં નથી', 'Sitting out');
+    } else if (M.crew.has(id)) add('લૂંટની ટીમ', 'Heist crew');
+    else if (performance.now() - M.sentInv?.get(id) < 22000) add('આમંત્રણ મોકલ્યું', 'Invited');
+    if (!tags.length) add(...who(char).slice(1, 3));
+    return tags.join(' · ');
+  }
+  // The server can see a member before their game connects. Count only actual peers.
   party() {
     const G = this.G, M = G.multi;
     const people = [[M.me, G.myName(), G.set.char || 0], ...[...M.others].map(([id, o]) => [id, o.d.n, o.d.c])];
-    const rows = people.map(([id, name, char]) => {
-      const role = [];
-      if (id === M.me) role.push(this.b(X('તું', 'You')));
-      if (id === 'host') role.push(this.b(X('હોસ્ટ', 'Host')));
-      if (M.lobby?.in.has(id) || M.crew.has(id)) role.push(this.b(X('તૈયાર', 'Ready')));
-      else if (M.lobby?.wait.has(id)) role.push(this.b(X('જવાબ બાકી', 'Waiting')));
-      if (!role.length) role.push(this.b(X(...who(char).slice(1, 3))));
-      return `<li><i data-f="${char}"><canvas width="66" height="66"></canvas></i><span>${esc(name)}<small>${role.join(' · ')}</small></span></li>`;
-    });
+    const rows = people.map(([id, name, char]) =>
+      `<li><i data-f="${char}"><canvas width="66" height="66"></canvas></i><span>${esc(name)}<small data-char="${char}">${esc(this.role(id, char))}</small></span></li>`);
+    const waiting = M.srv ? G.calls.list.filter(p => !p.key).map(p => p.en) : [];
+    if (waiting.length) rows.push(`<li><span>${waiting.map(esc).join(', ')}<small>${this.b(X('જોડાણ બાકી', 'Not connected yet'))}</small></span></li>`);
     return `<aside class="lob-party"><h2>${this.b(X(`${people.length} અહીં`, `${people.length} here`))}</h2><ul>${rows.join('')}</ul>
-      ${people.length > 1 ? '' : `<p>${this.b(X('મિત્રને કોડ અથવા લિંક મોકલો.', 'Share the code or link, then start together.'))}</p>`}</aside>`;
+      ${people.length > 1 || waiting.length ? '' : `<p>${this.b(X('મિત્રને કોડ અથવા લિંક મોકલો.', 'Share the code or link, then start together.'))}</p>`}</aside>`;
   }
   // servers you belong to, a form to make or join one, or a room for one evening
   servers(sl) {
