@@ -607,7 +607,13 @@ export class RealisticAvatar {
     const V = this._rx ||= [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()), Q = this._rq ||= [0, 1, 2].map(() => new THREE.Quaternion());
     lf.getWorldPosition(V[0]); rf.getWorldPosition(V[1]); lf.getWorldQuaternion(Q[0]); rf.getWorldQuaternion(Q[1]); R.getWorldQuaternion(Q[2]);
     this.hip = (this.hip || new THREE.Vector3()).copy(bip.position); this.shifted = true;
-    bip.getWorldPosition(V[2]); V[2].add(V[3].set(s * .05 * this.scale, -.02 * this.scale * (.4 + abs(s)), 0).multiplyScalar(w).applyQuaternion(Q[2])); bip.parent.worldToLocal(V[2]); bip.position.copy(V[2]);
+    V[3].set(s * .05 * this.scale * w, 0, 0).applyQuaternion(Q[2]); let sink = 0; // the hips come down only as far as the legs need to reach: the leg that carries the weight stays straight
+    for (const [side, i, k] of [['L', 0, 1], ['R', 1, -1]]) {
+      const hip = B.get(`Bip01_${side}_Thigh`), knee = B.get(`Bip01_${side}_Calf`); if (!hip || !knee) return; const r = max(0, -s * k) * w * this.scale;
+      hip.getWorldPosition(V[4]); knee.getWorldPosition(V[5]); const len = (V[4].distanceTo(V[5]) + V[5].distanceTo(V[i])) * .988;
+      V[5].set(k * .035 * r, 0, .07 * r).applyQuaternion(Q[2]).add(V[i]).sub(V[4]).sub(V[3]); sink = max(sink, -V[5].y - Math.sqrt(max(0, len * len - V[5].x * V[5].x - V[5].z * V[5].z)));
+    }
+    bip.getWorldPosition(V[2]); V[2].add(V[3]); V[2].y -= min(sink, .03); bip.parent.worldToLocal(V[2]); bip.position.copy(V[2]);
     applyCharEuler(B.get('Bip01_Pelvis'), R, 0, s * .05 * w, s * .055 * w);
     applyCharEuler(B.get('Bip01_Spine1'), R, .012 * breath * w, -s * .04 * w, -s * .06 * w);
     applyCharEuler(B.get('Bip01_Head'), R, .02 * w, sin(this.t * .23) * .12 * w, s * .02 * w);
