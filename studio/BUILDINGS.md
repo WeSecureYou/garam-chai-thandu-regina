@@ -12,8 +12,8 @@ from Google was opened, traced or used. The photographs were looked at, none is 
 | Wall colour, roof or floors from the open map (data, not a photograph) | 5,588 |
 | of these with a real wall colour | 4,423 |
 | of these with a real number of floors | 4,490 |
-| Floors, height or wall read from an open photograph (`tools/measured.json`) | 9, three of them new to the count: 5,591 with data |
-| Look guessed: colour and cladding drawn from the usual ones of Regina | 90,221 |
+| Floors, height or wall read from an open photograph (`tools/measured.json`) | 15, 4 of them new to the count: 5,592 with data |
+| Look guessed: colour and cladding drawn from the usual ones of Regina | 90,220 |
 
 ## Compared with a photograph
 A and B are two aerial photographs on Wikimedia Commons, both by Quintin Soloviev, CC BY 4.0: A "Regina, Saskatchewan downtown.jpg"
@@ -46,6 +46,8 @@ stood beside it. Signs and logos are missing on purpose until there is one free 
 | Ramada Plaza | 1818 Victoria Avenue | A | not compared yet | height read from A, 38 m (the open map has none); sign missing |
 | Chateau Tower | 1920 Broad Street | A | not compared yet | height read from A, 50 m (open map 65); signs missing, dishes simplified |
 | DoubleTree | 1975 Broad Street | A | not compared yet | height read from A, 38 and 43 m (the open map has none); length of the slab guessed to 5 m; sign missing |
+| Blessed Sacrament Church | 2049 Scarth Street | A | not compared yet | west front not visible in A and guessed: door, windows, how far the tower stands out |
+| Broad Street Crossing | 11th Avenue and Broad Street | A | not compared yet | height read from A, 11 m (map had 4.8); shop signs missing; back guessed |
 | Dominion Government Building | 1975 Scarth Street | Dominion Government Building (536534280).jpg, Sandra Cohen-Rose and Colin Rose, CC BY 2.0 | not compared yet |  |
 | Willoughby and Duncan Building | 1835 Scarth Street | Willoughby and Duncan Building - Regina.jpg, Mpeel, CC BY-SA 4.0 | not compared yet |  |
 | Globe Theatre (Prince Edward Building) | Scarth Street and 11th Avenue | Prince Edward Building.jpg, Drm310, CC BY-SA 3.0 | not compared yet |  |
@@ -73,7 +75,7 @@ stood beside it. Signs and logos are missing on purpose until there is one free 
 | Dr John Archer Library | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
 | Archer tower flats | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
 
-**Score: 0 matches confirmed, 49 modelled and not compared, of 95,812.**
+**Score: 0 matches confirmed, 51 modelled and not compared, of 95,812.**
 
 ## Street by street
 Footprints are the open map's everywhere. Measured floors and heights are in `tools/measured.json`, with the source of each.
@@ -91,5 +93,15 @@ Footprints are the open map's everywhere. Measured floors and heights are in `to
 | Shop beside Victoria Tower | 1 | 5 | A | not compared yet | |
 | Shop on Broad Street south of Victoria Avenue | 1 | 5 | A | not compared yet | |
 
-Empty lots in A that are still buildings in the open map and in the game: 1779 Rose Street, two shops on Broad Street north of
+### Hamilton Street south of Victoria Avenue, Broad Street at 11th Avenue
+| Building | Floors | Roof, m | Source | Match | Open point |
+| --- | --- | --- | --- | --- | --- |
+| 2041 Hamilton Street, orange brick | 2 (open map 3) | 8 (map had 10.8) | A | not compared yet | low wing at the back drawn as high as the front |
+| 2065 Hamilton Street, hall | 1 | 6.5 (map had 4.8) | A | not compared yet | low gabled roof drawn flat |
+| 1771 Rose Street | 2 | 7.4 | open map, A | not compared yet | |
+| 1779 Rose Street | 1 | 4 | open map, A | not compared yet | earlier listed here as an empty lot: wrong, it stands |
+| 1810 Broad Street | 2 | 6.5 | A | not compared yet | red awnings missing |
+| 1822 Broad Street | 1 | 5 | A | not compared yet | |
+
+Empty lots in A that are still buildings in the open map and in the game: two shops on Broad Street north of
 12th Avenue, and a hall between Hamilton and Rose Street south of Victoria Avenue. They stay until somebody decides.
