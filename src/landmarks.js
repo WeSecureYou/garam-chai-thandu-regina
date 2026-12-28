@@ -14,13 +14,13 @@ const NAMED = [
   ['fnuniv', /First Nations University/], ['archer', /Dr John Archer Library/],
   ['sgi', /^SGI$/], ['hill3', /^Hill Centre III$/], ['cooperators', /^Co-operators/], ['dominion', /^Government of Canada Building$/],
   ['victower', /^Victoria Tower$/], ['chateau', /^Chateau Tower$/], ['grenfell', /^Grenfell Tower$/], ['tdtower', /^TD Building$/], ['thehamilton', /^The Hamilton$/], ['conexusplaza', /^Conexus Plaza$/],
-  ['alvin', /^Alvin Hamilton Building$/], ['agriculture', /^Agriculture Place$/], ['ramada', /^Ramada Plaza Regina/], ['blessed', /^Blessed Sacrament/], ['gardens', /^The Gardens on Rose$/], ['canadapost', /^Canada Post - Regina Distribution/], ['nco', /^NCO Building$/], ['court', /^Regina Local Registrar/], ['stpaul', /^St\. Paul's Cathedral$/], ['trianon', /^The Trianon Tower$/], ['parkade', /^Cornwall Centre ExpressPark$/], ['broadcross', /^Broad Street Crossing$/], ['doubletree', /^DoubleTree by Hilton Hotel & Conference/],
+  ['alvin', /^Alvin Hamilton Building$/], ['agriculture', /^Agriculture Place$/], ['ramada', /^Ramada Plaza Regina/], ['blessed', /^Blessed Sacrament/], ['gardens', /^The Gardens on Rose$/], ['canadapost', /^Canada Post - Regina Distribution/], ['nco', /^NCO Building$/], ['cooper', /^Cooper Place$/], ['court', /^Regina Local Registrar/], ['stpaul', /^St\. Paul's Cathedral$/], ['trianon', /^The Trianon Tower$/], ['parkade', /^Cornwall Centre ExpressPark$/], ['broadcross', /^Broad Street Crossing$/], ['doubletree', /^DoubleTree by Hilton Hotel & Conference/],
 ];
 // heights the open map lacks or has wrong, read off the aerial photograph (studio/BUILDINGS.md); the roof, in metres
-export const HEIGHT = { 13201: 17, 13202: 12.5, 13348: 8.4, 13208: 20, 13229: 46, 13288: 13, 13228: 35, 13234: 29, 'Avord Tower': 48.5, 'Regina City Hall': 59.5, Sasktel: 50.7, 'The Hamilton': 43.5, 'Victoria Tower': 42, 'Chateau Tower': 50, 'Grenfell Tower': 46.5, 'TD Building': 55, 'Alvin Hamilton Building': 43, 'Ramada Plaza Regina Downtown': 38, 'Broad Street Crossing': 11, 'DoubleTree by Hilton Hotel & Conference Centre Regina': 43 };
+export const HEIGHT = { 'Cooper Place': 40, 13258: 12.4, 13201: 17, 13202: 12.5, 13348: 8.4, 13208: 20, 13229: 46, 13288: 13, 13228: 35, 13234: 29, 'Avord Tower': 48.5, 'Regina City Hall': 59.5, Sasktel: 50.7, 'The Hamilton': 43.5, 'Victoria Tower': 42, 'Chateau Tower': 50, 'Grenfell Tower': 46.5, 'TD Building': 55, 'Alvin Hamilton Building': 43, 'Ramada Plaza Regina Downtown': 38, 'Broad Street Crossing': 11, 'DoubleTree by Hilton Hotel & Conference Centre Regina': 43 };
 export const LANDMARK_NAMES = new RegExp(NAMED.map(n => n[1].source).join('|'), 'i');
 // unnamed footprints: a point (metres) that lies inside each
-const UNNAMED = [['casino', 309, -550], ['globe', 130, -224], ['archertower', 1554, 3245], ['willoughby', 125, -170], ['leader', 230, -160], ['trustloan', 226, 47], ['vic1901', 280, 128], ['bmo', 72, -231], ['canlifetower', 128, -42], ['fnuniv', 2100, 3205], ['fnuniv', 2115, 3205], ['parkade', -150, -356], ['parkade', 278, -351], ['parkade', 270, -140], ['smithwhite', -184, 6], ['ribbed', -338, -10], ['landtitles', -32, 130], ['yellowflats', -154, 140], ['redroof', -131, 175], ['hail', -29, 305]];
+const UNNAMED = [['casino', 309, -550], ['globe', 130, -224], ['archertower', 1554, 3245], ['willoughby', 125, -170], ['leader', 230, -160], ['trustloan', 226, 47], ['vic1901', 280, 128], ['bmo', 72, -231], ['canlifetower', 128, -42], ['fnuniv', 2100, 3205], ['fnuniv', 2115, 3205], ['parkade', -150, -356], ['parkade', 278, -351], ['parkade', 270, -140], ['smithwhite', -184, 6], ['ribbed', -338, -10], ['landtitles', -32, 130], ['yellowflats', -154, 140], ['redroof', -131, 175], ['telephone', -440, 715], ['hail', -29, 305]];
 
 let g, L, lin, SNOW, pip, hash, deck, T, FAR = false; // set per call
 const within = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; }; // works before the first call too
@@ -817,13 +817,34 @@ function college(b) {
 }
 
 function library(b) {
-  const P = pts(b.p), H = Math.max(b.h, 9.5), tan = C('#97806a'), conc = C('#c9c2b2'), dk = C('#4a4f54');
-  // 1962 modern library: brown brick piers, tall narrow windows, flat projecting roof slab
-  for (const e of edges(P)) { tex(e, 0, e.len, 0, 3.6, -.001, C('#98a6ae'), T.curtain, 2.6, 3.6); rect(e, 0, e.len, 3.6, H, 0, tan, T.lime);
-    bays(e, 2.8, (sc, w) => { pane(e, sc - .4, sc + .4, 4.8, H - 1.2, .05); slab(e, sc - w / 2 - .25, sc - w / 2 + .25, 3.6, H - .6, 0, .4, tan, T.lime); });
-    bays(e, 8.4, (sc, w) => slab(e, sc - w / 2, sc - w / 2 + .6, 0, 3.6, -.05, .3, conc, T.lime)); }
-  ring(P, 3.4, 4.2, .6, conc); ring(P, H - .7, H + .4, .8, conc); roof(P, H + .41);
-  const f = facing(P, 0, -1), m = f.len / 2; slab(f, m - 6, m + 6, 3, 3.4, -.05, 3, dk);
+  // 1962: dark brown stone, a thin flat roof standing out on all sides, two storeys of windows between piers towards Lorne Street, a tall glass hall beside the solid granite block at the corner of 12th Avenue, a pierced screen along the avenue
+  const P = pts(b.p), bb = bbox(P), H = 9.6, stone = C('#5b4e46'), pier = C('#453c37'), span = C('#807a73'), gran = C('#3b3330'), slabC = C('#a09a8f'), dk = C('#25282a');
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, H, 0, stone, T.slab); if (e.len < 9) continue;
+    const at = (s0, s1) => { const n = Math.max(1, Math.round((s1 - s0) / 4.4)), w = (s1 - s0) / n; for (let i = 0; i < n; i++) { const q = s0 + i * w; for (const y of [1.1, 5.3]) { rect(e, q + .3, q + w - .3, y + 1.9, y + 3.6, .06, span, T.slab); for (let k = 0; k < 3; k++) pane(e, q + .3 + k * (w - .6) / 3 + .04, q + .3 + (k + 1) * (w - .6) / 3 - .04, y, y + 1.85, .06); } slab(e, q - .3, q + .3, 0, H - .5, 0, .5, pier, T.slab); } };
+    if (e.nx > .7) { // Lorne Street, s runs north to south
+      at(e.len * .42, e.len); rect(e, 9, e.len * .42, .2, H - .6, .05, dk); curtain(e, 9, e.len * .42, .2, H - .8, 1.5, 4.4, { tint: C('#59656a'), span: C('#30383b'), bar: C('#1c1f20'), sh: .1 }); slab(e, 10, e.len * .4, 3, 3.3, .1, 2.2, slabC); }
+    else if (e.nz < -.7) { const n = Math.round((e.len - 9) / 1.1); rect(e, 0, e.len - 9, 1, H - .8, .05, dk); for (let i = 0; i <= n; i++) slab(e, (e.len - 9) * i / n - .12, (e.len - 9) * i / n + .12, 1, H - .8, .05, .5, C('#59615f'), T.metal); if (!LOW) for (let y = 1; y < H; y += 1.1) rect(e, 0, e.len - 9, y, y + .16, .35, C('#59615f'), T.metal); }
+    else at(0, e.len); }
+  const Q = rectP(bb.x1 - 9, bb.z0 - 1.6, bb.x1 + 1.6, bb.z0 + 9); walls(Q, 0, 8, gran, T.slab); roof(Q, 8); { const e = facing(Q, 1, 0), n = 18; poly(Array.from({ length: n }, (_, i) => e.P(e.len / 2 + Math.cos(i / n * 6.28319) * 1.1, 4.6 + Math.sin(i / n * 6.28319) * 1.1, .06)), N(e), C('#6a5c50'), T.plain); }
+  const O = offset(P, 1.7); for (const e of edges(O)) rect(e, 0, e.len, H, H + .5, 0, slabC); soffit(O, H, C('#7d766c')); roof(O, H + .5); mast(bb.cx - 12, bb.cz - 6, bb.cx + 8, bb.cz + 6, H + .5, 2.6, C('#b3b8b9'));
+}
+// Saskatchewan Government Telephones, 2340 Albert Street, 1924: red brown brick on a high stone base, seven bays, a stone doorway under a stepped parapet
+function telephone(b) {
+  const P = pts(b.p), brick = C('#8b5540'), stone = C('#c2b294'), H = 12.4;
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, 2.6, .12, stone, T.slab); rect(e, 0, e.len, 2.6, H, 0, brick, T.bare); if (e.len < 8) continue; const front = e.nx > .7 && e.len > 25, n = front ? 7 : Math.max(2, Math.round(e.len / 4.2)), w = e.len / n;
+    for (let i = 0; i < n; i++) { const c = (i + .5) * w; if (front && i === 3) continue; pane(e, c - .85, c + .85, .5, 2.1, .16, C('#77736a')); slab(e, i * w - .35, i * w + .35, 2.6, 9.8, 0, .14, brick, T.bare); if (i % 2 === 0 && front) slab(e, i * w - .3, i * w + .3, 10, 10.5, 0, .2, stone);
+      for (const y of [3.4, 7]) { slab(e, c - 1, c + 1, y - .18, y, 0, .16, stone); pane(e, c - .85, c + .85, y, y + 2.2, .04); if (!LOW) { for (const k of [-.28, .28]) rect(e, c + k - .03, c + k + .03, y, y + 2.2, .07, C('#d9d6cb')); for (const k of [.55, 1.1, 1.65]) rect(e, c - .85, c + .85, y + k - .03, y + k + .03, .07, C('#d9d6cb')); } } }
+    if (front) { const m = e.len / 2; for (const k of [-1, 1]) slab(e, m + k * 1.75 - .55, m + k * 1.75 + .55, 0, 10, 0, .3, stone, T.slab); rect(e, m - 1.2, m + 1.2, 1, 10, .1, stone, T.slab); pane(e, m - 1, m + 1, 1.3, 4.2, .16); slab(e, m - 2.3, m + 2.3, 4.6, 5, 0, .6, stone); pane(e, m - .95, m + .95, 6.6, 9.4, .16); slab(e, m - 3.2, m + 3.2, H - .2, H + 1.2, -.5, .25, brick, T.bare); slab(e, m - 1, m + 1, H + .1, H + .8, .2, .32, stone); slab(e, m - 2.2, m + 2.2, H + 1.2, H + 1.7, -.5, .3, stone); for (let k = 0; k < 4; k++) slab(e, m - 1.7, m + 1.7, 0, 1.2 - k * .3, 0, .6 + k * .4, stone, T.slab, stone, T.slab); } }
+  ring(P, 9.8, 10.1, .16, stone); ring(P, 10.7, 11.1, .5, stone); parapet(P, 11.1, H, brick, T.bare); ring(P, H - .15, H + .1, .12, stone); roof(P, 11.4);
+}
+// Cooper Place, 2350 Albert Street, 1963, eleven storeys: ribbed grey panels and ribbons of blue glass between close dark ribs, on a pale metal ground floor
+function cooper(b) {
+  const P = pts(b.p), bb = bbox(P), rib = C('#33373b'), panel = C('#77736b'), pale = C('#a9b0b5'), H = 40, y0 = 5.6, Q = rectP(-498, bb.z0, bb.x1, bb.z1), n = 10, h = (H - y0) / n;
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, 4.6, 0, pale, T.metal); bays(e, 8, (sc, w) => pane(e, sc - w / 2 + .5, sc + w / 2 - .5, .6, 2.8, .06)); } roof(P, 4.6);
+  for (const e of edges(Q)) { rect(e, 0, e.len, 4.4, y0, .3, pale, T.metal); const wide = Math.abs(e.nx) > .7, m = Math.round(e.len / (wide ? 6.8 : 7.2)) * 7, w = e.len / m;
+    for (let f = 0; f < n; f++) { const y = y0 + f * h; rect(e, 0, e.len, y, y + 1.75, .1, panel, T.slab); for (let i = 0; i < m; i++) pane(e, i * w, (i + 1) * w, y + 1.75, y + h, .06, C('#5f7f9d')); }
+    for (let i = 0; i <= m; i++) { const q = e.len * i / m, d = i % 7 ? .07 : .3; slab(e, Math.max(0, q - d), Math.min(e.len, q + d), y0, H + .3, 0, i % 7 ? .3 : .42, rib, T.metal, rib, T.metal); } slab(e, 0, e.len, H - .3, H + .5, 0, .42, rib, T.metal); }
+  roof(Q, H); mast(bb.cx - 9, bb.cz - 5, bb.cx + 6, bb.cz + 6, H, 4, rib);
 }
 
 // SaskTel head office, 2121 Saskatchewan Drive: 13 storeys of blue glass (the map has the footprint but not the height).
@@ -1438,6 +1459,6 @@ function broadcross(b) {
   roof(P, H); ring(P, H - .25, H + .5, .12, pier, { l: T.slab }); mast(374, -317, 388, -312, H, 1.6, C('#a7adb0'));
 }
 const BUILD = {
-  hidden: () => true, archertower, legis, cityhall, rosary, hotelsask, casino, saskpower, museum, science, imax, brandt, globe, cornwall, conexus, fcc, delta, knox, darke, college, library, sasktel, avord, canadalife, govhouse, mackenzie, fnuniv, archer, sgi, hill3, cooperators, dominion, leader, willoughby, trustloan, victower, chateau, grenfell, tdtower, thehamilton, vic1901, conexusplaza, alvin, ramada, doubletree, bmo, agriculture, canlifetower, gardens, rbc, canadapost, parkade, nco, smithwhite, ribbed, court, landtitles, hail, stpaul, trianon, yellowflats, redroof, blessed, broadcross,
+  hidden: () => true, archertower, legis, cityhall, rosary, hotelsask, casino, saskpower, museum, science, imax, brandt, globe, cornwall, conexus, fcc, delta, knox, darke, college, library, sasktel, avord, canadalife, govhouse, mackenzie, fnuniv, archer, sgi, hill3, cooperators, dominion, leader, willoughby, trustloan, victower, chateau, grenfell, tdtower, thehamilton, vic1901, conexusplaza, alvin, ramada, doubletree, bmo, agriculture, canlifetower, gardens, rbc, canadapost, parkade, nco, telephone, cooper, smithwhite, ribbed, court, landtitles, hail, stpaul, trianon, yellowflats, redroof, blessed, broadcross,
   mc1: (b, o) => mccallum(b, o, [[1, 1]]), mc2: (b, o) => mccallum(b, o, [[-1, 1]]),
 };
