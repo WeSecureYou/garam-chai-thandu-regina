@@ -48,8 +48,6 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - Editing `src/` during a capture reloads the page and kills it. Take before shots from a second worktree.
 - The first seconds of Play swing with the Mac (one build: 1 to 11 stops): compare builds alternated, in one go.
 - Changed the wall painter in `src/citytex.js`? Run `node tools/facades.mjs`, or the build fails.
-- Ground gone white or black with no console error is a shader compile error: capture with `Q='high&shaders'`.
-- From the phone chase view the speedometer covers the rear wheels: judge spray and smoke from the side too.
 - A damper on a light wheel blows up when c/mu*H > 2 (F1 gave NaN): solve it implicitly, as `src/suspension.js` does.
 - A shader that fails to compile draws nothing (ground: white or black), with no error: capture with `Q='high&shaders'` or set `G.r.debug.checkShaderErrors`.
 - Water is drawn before the ground and writes depth: what should show at its edge (wet sand, swash) must lie above 0.14.
@@ -65,3 +63,5 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - three.js drops a shader with its last material: a warm-up room must keep its materials, or the first real use builds them again.
 - A lone material mix (glow picture without `map`) is a new shader and froze one shop entry for 213 ms: copy a mix the warm-up room has.
 - Which shops exist, by door and with the room each opens: `NAMES=1 node studio/shopcheck.mjs $PWD`; `map.json` also names places without a door.
+- New or changed car model? Run `node tools/lids.mjs write` (finds bonnet, bumper and grille), or it bends as one lump in a crash.
+- Crashes without a browser, in seconds: `studio/motion/{crumple-still,dent-test,blow-test}.mjs` draw the dents, hit every vehicle, measure the slide.

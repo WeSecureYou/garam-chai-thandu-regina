@@ -1,6 +1,7 @@
 // Crashes in the real game, stepped a frame at a time so two builds can be laid side by side: head-on, side, rear, a pole and a
 // parked car at 30, 60 and 100 km/h. Prints what each blow did and saves six moments of each (made into strips by crash-sheet.py).
 // sh studio/mac.sh env TAG=after OUT=<folder> node ~/.t3/garam-tools/speed/play.mjs <dist> studio/motion/crash-test.mjs d
+// CAR=m5 drives another car. LOOK=1 takes one picture of each, 1.5 s after the blow, from where a player looks at it, and one close by.
 // KINDS picks some of them ("head pole"), KMH the speeds, NOHOSPITAL=1 leaves out the last check.
 import path from 'node:path';
 export default async ({ page, E, wait }) => {
@@ -13,13 +14,13 @@ export default async ({ page, E, wait }) => {
     const [x, z] = spot(60, 0); G.player.x = x; G.player.z = z; G.traffic.spawnAI = () => null; G.traffic.park = () => {}; for (const c of [...G.traffic.cars]) c.remove(); G.traffic.cars.length = 0; G.peds.spawn = () => null;
   });
   await wait(3500);
-  await E(() => {
+  await E(car => {
     const make = (id, s) => { const c = G.deliverCar(id); c.keep = true; const [x, z] = spot(s, 0); c.x = x; c.z = z; c.yaw = R.yaw; c.sync(0); return c; };
-    window.C = make('sedan', 50); window.D = make('suv', 66); const [x, z] = spot(50, 0); G.player.x = x; G.player.z = z; G.getIn(C);
+    window.C = make(car, 50); window.D = make('suv', 66); const [x, z] = spot(50, 0); G.player.x = x; G.player.z = z; G.getIn(C);
     // the pole of the pole test, a real post in the game's own grid
     const Mesh = Object.getPrototypeOf(G.wreck.m.constructor), stick = new Mesh(G.wreck.m.geometry.clone().scale(2.6, 120, 2), G.wreck.m.material); G.scene.add(stick);
     const post = [0, 0, .14]; window.POST = post; window.pole = (x, z) => { for (const L of G.props.posts.values()) { const i = L.indexOf(post); if (i >= 0) L.splice(i, 1); } if (x === undefined) { stick.visible = false; return; } stick.visible = true; stick.position.set(x, 2, z); post[0] = x; post[1] = z; const k = Math.floor(x / 8) + ',' + Math.floor(z / 8); if (!G.props.posts.has(k)) G.props.posts.set(k, []); G.props.posts.get(k).push(post); };
-  });
+  }, V.CAR || 'sedan');
   await wait(5000);
   await E(() => {
     window.requestAnimationFrame = () => 0; const cam = G.camera.bind(G); window.free = () => { G.camera = cam; };
@@ -46,6 +47,10 @@ export default async ({ page, E, wait }) => {
   });
   for (const kind of kinds) for (const kmh of speeds) {
     await E(([k, v]) => setup(k, v), [kind, kmh]);
+    if (V.LOOK) {
+      await E(() => { for (let i = 0; i < 60 && S.hit < 0; i++) step(1); step(90); }); for (const [n, far, up, fov, side] of [['far', 6.6, 2.5, 50, .62], ['near', 4.1, 1.55, 46, .5]]) { await E(([far, up, fov, side]) => { G.camera = () => { const a = C.yaw + side; G.cam.position.set(C.x + Math.sin(a) * far, up, C.z + Math.cos(a) * far); G.cam.lookAt(C.x + Math.sin(C.yaw) * .9, .7, C.z + Math.cos(C.yaw) * .9); G.cam.fov = fov; G.cam.updateProjectionMatrix(); }; step(2); }, [far, up, fov, side]); await shot(`${V.CAR || 'sedan'}-${kind}-${kmh}-${n}`); }
+      console.log(`${V.CAR || 'sedan'} ${kind} ${kmh} km/h: ` + await E(() => tell())); continue;
+    }
     // six moments: just before, the blow, and 0.1, 0.4, 1.2 and 3 s after it
     await E(() => { step(6); }); await shot(`${kind}-${kmh}-0`);
     await E(() => { for (let i = 0; i < 40 && S.hit < 0; i++) step(1); step(1); }); await shot(`${kind}-${kmh}-1`);
