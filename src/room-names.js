@@ -3,7 +3,7 @@
 const T = [
   ['leaf', 'leaf', "canna|the joint cannabis|g's cannabis|green dreams|the stash spot|the weed store|fire & flower|tokyo smoke|value buds|lucid cannabis|farmer jane|5buds|cost cannabis|omagakii|albert st vapes|vapexcape|drb vapes|vaping the way|unique smoke"],
   ['book', 'books', "spafford books|the book |indigo|coles$|comic ?readers|eb games|redline hobby|nut man"], ['pets', 'pet', "petland|pet valu|pat's pets|metro pet|the cathedral pet|posh paws|house of paws|the bone & biscut|prairie aquatics"],
-  ['nails', 'gift', "nam nu|nails by|regina nail|downtown nail|p&l nails|châu lệ|venus nails|anna nails|tammy's nails|kim's nails|think pink|sunle nail|pür indulgence|slayed|his and her spa|en vogue day spa"],
+  ['nails', 'gift', "nam nu|nails by|regina nail|downtown nail|p&l nails|châu lệ|venus nails|anna nails|tammy's nails|kim's nails|think pink|sunle nail|mandala massage|pür indulgence|slayed|refine studios|his and her spa|en vogue day spa"],
   // filed under the wrong trade on the map
   ['pub', 'diner', "brown'?s social"], ['auto', 'hardware', 'capital (automotive|ford)'], ['desk', 'office', 'jack staples|co-op refinery|quickbit'], ['clothes', 'clothes', "colin o'brian|thee lingerie|boss$"], ['home', 'furn', 'ashley home'], ['mini', 'mini', 'italian star|takeaway gourmet'], ['thrift', 'clothes', 'cashopolis'],
   ['clothes', 'clothes', "lovisa|ricki's|melanie lyne|la vie en rose|penningtons|carter's|urban planet|nico lady|suzanne's|mr\\. big and tall|warehouse one|uformia|bellezza moda|premium label|infiniti leather|moores|below the belt|bluenotes|claire's|cleo$|jersey city|lammle's|madame yes|boathouse|empire$|roots$|cho's alterations|we stitch"],
