@@ -318,7 +318,7 @@ const STYLES = {
 };
 const INDIAN = new Set(['rickshaw', 'chakdo', 'tempo', 'truck', 'bus', 'scooter', 'bike']);
 // open machines: sit a little back and look down enough to see the bars [up, forward, pitch]
-const SIT = { rickshaw: [-.1, -.1, .13], scooter: [.05, -.22, .27], bike: [.05, -.24, .27], chakdo: [.02, -.16, .24] };
+const SIT = { rickshaw: [-.05, -.2, .25], scooter: [.05, -.22, .27], bike: [.05, -.24, .27], chakdo: [.02, -.16, .24] };
 const _size = new THREE.Vector3(), _eye = { x: 0, z: 0 };
 const _v = new THREE.Vector3(), _t = new THREE.Vector3(), _c = new THREE.Color();
 
@@ -777,13 +777,13 @@ export class Cockpit {
   }
   // a three-wheeler is its own cabin: only its windscreen glass goes, the body, bars and canopy stay around the driver
   _hide(car) { this._shell = STYLES[car.id]?.kind === 'rick' ? this._shellMeshes(car).filter(m => m.material?.transparent && m.renderOrder === 2) : this._shellMeshes(car); for (const m of this._shell) { m.userData._cv = m.visible; m.visible = false; } }
-  // the driver's hands on the rim, following it round until they have to slide
+  // the driver's hands on the rim, following it round until they have to slide (3 cm inside it, so that the palm lies on it and not only the fingertips)
   _hold(it, turn) {
     const me = this.G.me, av = me?._avatar, w = it.wheel; if (!av?.grip || !w) return; const u = w.userData, h = clamp(turn, -.75, .75), V = this._hv ||= [0, 1, 2, 3, 4].map(() => new THREE.Vector3()), q = it.group.getWorldQuaternion(this._hq ||= new THREE.Quaternion()), d = this._drv(this._car);
-    me.group.position.set(d.x, d.y, d.z + clamp(w.position.z - .36, 0, .36)); me.group.updateMatrixWorld(true); // lean in far enough to reach
+    me.group.position.set(d.x, d.y, d.z + clamp(w.position.z - .29, 0, .4)); me.group.updateMatrixWorld(true); // lean in far enough to reach
     const two = Math.abs(turn) > .5 || Math.abs(this._car.speed) > 24 ? 1 : 0, r = it.rh = (it.rh ?? 0) + (two - (it.rh ?? 0)) * .09;
     for (const [s, k] of [['L', -1], ['R', 1]]) {
-      const a = k * 1.36 - h, sn = Math.sin(a), cs = Math.cos(a); V[0].copy(w.position).addScaledVector(u.up, cs * u.r); V[0].x -= sn * u.r; if (k > 0 && r < .995) { const e = r * r * (3 - 2 * r); V[4].set(w.position.x - .33, w.position.y - .27, w.position.z - .17); V[4].y += Math.sin(e * Math.PI) * .06; V[0].lerp(V[4], 1 - e); } w.parent.localToWorld(V[0]);
+      const a = k * 1.36 - h, sn = Math.sin(a), cs = Math.cos(a); V[0].copy(w.position).addScaledVector(u.up, cs * (u.r - .03)); V[0].x -= sn * (u.r - .03); if (k > 0 && r < .995) { const e = r * r * (3 - 2 * r); V[4].set(w.position.x - .33, w.position.y - .27, w.position.z - .17); V[4].y += Math.sin(e * Math.PI) * .06; V[0].lerp(V[4], 1 - e); } w.parent.localToWorld(V[0]);
       V[1].copy(u.ax).multiplyScalar(-1); V[1].x += k * .45; V[1].applyQuaternion(q); V[2].copy(u.up).multiplyScalar(sn * k); V[2].x += cs * k; V[2].applyQuaternion(q); V[3].set(-k * .55, -1, -.25).applyQuaternion(q); av.grip(s, V[0], V[1], V[2], V[3]);
     }
   }
