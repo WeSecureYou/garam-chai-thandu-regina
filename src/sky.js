@@ -50,7 +50,7 @@ THREE.ShaderChunk.fog_fragment = /* glsl */`
     float fogGround = exp( -max( 0.0, min( cameraPosition.y, vFogY ) ) * 0.055 );
     float fogEff = fogDensity * mix( 0.72, 1.32, fogLayer * 0.72 + fogGround * 0.28 );
     // clear air thins evenly with distance; the square is only kept close by, and in snow, rain and mist, where it closes like a wall
-    float fogFactor = 1.0 - exp( - fogEff * fogEff * fogDist * min( fogDist, mix( 230.0, 5000.0, smoothstep( 0.0011, 0.0022, fogDensity ) ) ) );
+    float fogFactor = 1.0 - exp( - fogEff * fogEff * ( fogDist * min( fogDist, mix( 230.0, 5000.0, smoothstep( 0.0011, 0.0022, fogDensity ) ) ) + 1.5 * pow( max( fogDist - 1600.0, 0.0 ), 2.0 ) ) );
   #else
     float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
   #endif

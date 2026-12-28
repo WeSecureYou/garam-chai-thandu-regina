@@ -514,12 +514,12 @@ export function facadeMaterial(aniso, U, ready) {
                 float svis=1.-smoothstep(.35,1.35,sfw);
                 if(svis>.01){
                   float sh1=h21(sid+vec2(2.7,9.1)), sh2=h21(sid*1.3+vec2(5.9,1.3));
-                  vec3 sTint=mix(vec3(1.11,1.02,.90),vec3(.86,.92,1.03),sh2)*(.76+.42*sh1);
+                  vec3 sTint=mix(vec3(1.05,1.01,.96),vec3(.95,.98,1.02),sh2)*(.9+.17*sh1); // dressed stone: neighbours differ a little, not like a quilt
                   float smx=1.-smoothstep(.0,.028+sfw*.4,min(sf.x,1.-sf.x));
                   float smy=1.-smoothstep(.0,.058+sfw*.4,min(sf.y,1.-sf.y));
                   float sm=max(smx,smy);
                   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*sTint,svis*.90);
-                  diffuseColor.rgb*=1.-sm*.44*svis;
+                  diffuseColor.rgb*=1.-sm*.24*svis;
                   gSN.y-=smy*.56*svis;
                   gSN.x-=smx*.34*svis*(sf.x<.5?1.:-1.);
                 }

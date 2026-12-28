@@ -11,7 +11,7 @@ const of = o => Object.fromEntries(Object.entries(o).map(([k, a]) => [k, a.map(l
 // 1 white 2 beige 3 brown 4 grey 5 light grey 6 black 7 blue 8 green 9 yellow 10 orange 11 red 12 teal 13 purple.
 // Siding and stucco as sold here, two or three tones each, and brick, block and stone for the same words
 const SIDING = of({ 1: ['#ebe8e0', '#e2e1dc', '#dcdfe0'], 2: ['#d2c3a5', '#c6b494', '#dccfb6'], 3: ['#8b6e55', '#76594a', '#9b7f65'], 4: ['#999b9a', '#84888b', '#a8a6a0'], 5: ['#bcbfc0', '#c8c7c2'], 6: ['#3d4043', '#4a4b4d'], 7: ['#7086a0', '#5c748d', '#8c9fb2'], 8: ['#7b8d72', '#677a64', '#93a086'], 9: ['#d8c27f', '#ccb36e'], 10: ['#b8744e'], 11: ['#91463b', '#7d3a33'], 12: ['#4e8284'], 13: ['#87698a'] });
-const BRICK = of({ 1: ['#dedad0', '#d3cec3'], 2: ['#c2a881', '#b79b78', '#cbb594'], 3: ['#7d5746', '#8a6350', '#6e4c3f'], 4: ['#9b9992', '#8a8984'], 5: ['#b9b7b1'], 6: ['#46423f'], 7: ['#6f8194'], 8: ['#6f7f68'], 9: ['#cbb07c'], 10: ['#ad6a48', '#a4603f'], 11: ['#8c4738', '#7c3e33'], 12: ['#56807e'], 13: ['#80627c'] });
+const BRICK = of({ 1: ['#dedad0', '#d3cec3'], 2: ['#c2a881', '#b79b78', '#cbb594'], 3: ['#7d5746', '#8a6350', '#6e4c3f'], 4: ['#9b9992', '#8a8984'], 5: ['#b9b7b1'], 6: ['#46423f'], 7: ['#6f8194'], 8: ['#6f7f68'], 9: ['#cbb07c'], 10: ['#9c6c54', '#92634c'], 11: ['#82503f', '#74463a'], 12: ['#56807e'], 13: ['#80627c'] });
 const pick = (P, w, r) => P[w][Math.floor(r * P[w].length) % P[w].length];
 export const siding = (w, r) => pick(SIDING, w, r), brick = (w, r) => pick(BRICK, w, r);
 // the shingle colours of the shader (citytex.js), as the number it reads out of the roof's blue
