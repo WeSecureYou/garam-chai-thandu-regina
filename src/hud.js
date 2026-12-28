@@ -287,7 +287,7 @@ export class Hud {
       const t = e.target.closest('[data-t]'); if (t) { this.setTab = t.dataset.t; return dr(); } const b = e.target.closest('.seg button'); if (!b) return; const k = b.dataset.k, v = b.dataset.v;
       if (k === 'q') {
         S.auto = v === 'auto';
-        if (!S.auto && S.q !== v) { S.q = v; G.setQuality(v); }
+        if (!S.auto && S.q !== v) return G.pickQuality(v);
       }
       if (k === 'lang') { S.lang = v; this.cache = {}; this.money(); } if (k === 'vtone') { S.vtone = v; G.sample(); } if (k === 'surr' || k === 'glance' || k === 'hz' || k === 'cinema') S[k] = v; if (k === 'time') G.setTime(TIMES[v].hour);
       if (k === 'wx') { G.sky.set(v, true); G.multi.wish({ w: v }); } if (k === 'season') { S.season = v; G.multi.wish({ s: v }); G.seasons(); } G.persist(); dr(k, v);

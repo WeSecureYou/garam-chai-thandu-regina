@@ -1367,7 +1367,7 @@ export class SkyLife {
 
     // Screen height for point sizing
     if (G.r && G.r.domElement) {
-      u.uPx.value = G.r.domElement.height || 720;
+      u.uPx.value = G.r.inner || G.r.domElement.height || 720;
     }
 
     // Hide entire group while indoors

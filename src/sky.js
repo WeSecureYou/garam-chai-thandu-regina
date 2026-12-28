@@ -610,8 +610,8 @@ export class Sky {
     this.wOff.set(1.2 + w.wind * 9, w.wind * 4);
     this.su.uW.value.copy(this.wOff);
     this.su.uT.value += dt;
-    const leaves = w.leaf > w.fall; this.su.uLf.value = leaves ? 1 : 0;
-    this.su.uA.value = leaves ? sat(w.leaf * .95) : w.fall;
+    const lf = this.season === 'fall' ? w.leaf : 0, leaves = lf > w.fall; /* the weather kinds are shared by the seasons, flying leaves are not */ this.su.uLf.value = leaves ? 1 : 0;
+    this.su.uA.value = leaves ? sat(lf * .95) : w.fall;
     this.ru.uW.value.copy(this.wOff); this.ru.uT.value += dt; this.ru.uA.value = w.rain;
     this.ru.uCol.value.set('#b8c6d4').multiplyScalar(mix(.12, .56, day) + this.flash * .8);
     this.su.uCol.value.set('#ffffff').lerp(this.sun.color, .18 * day * (1 - w.snowy)).multiplyScalar(mix(.48, 1, day));

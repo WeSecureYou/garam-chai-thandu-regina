@@ -16,10 +16,10 @@ import { portrait } from './menu.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
+import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js'; import { Crisp, CRISP, outRatio } from './crisp.js';
 import { Finish } from './finish.js';
 import { LEAN } from './lean.js';
-import { QUAL, weak, noChip, died, mark, gaveUp, LITE, SPARE, opening, sharp } from './power.js';
+import { QUAL, weak, noChip, died, mark, gaveUp, LITE, SPARE, opening, sharp, spent } from './power.js';
 import { parseMap, City, Walls, RoadGrid, pip, boxOf, hash, TILE } from './world.js';
 import { Sky, WEATHER } from './sky.js';
 import { SkyLife } from './skylife.js';
@@ -119,7 +119,7 @@ const quiet = o => new Proxy(o, { get(t, k) { const v = t[k]; if (typeof v !== '
 const DOOR = id => /truck|plow|tempo/.test(id) ? 'door_truck' : /bus/.test(id) ? 'door_bus' : /rickshaw|chakdo/.test(id) ? 'door_rick' : /suv|g63|police|pickup/.test(id) ? 'door_heavy' : 'door';
 class Game {
   async init() {
-    opening(1); this.demo = true; this.time = 0; this.pool = {}; this.zones = []; this.shake = 0; this.save = store.get('gctr-save', START); this.set = store.get('gctr-set', { q: weak ? 'low' : 'med', auto: true, lang: 'both', vol: .75 }); applyKeys(this); if (weak && this.set.auto || died) this.set.q = 'low'; if (died) this.set.auto = true; const params = new URLSearchParams(location.search);
+    opening(1); this.demo = true; this.time = 0; this.pool = {}; this.zones = []; this.shake = 0; this.save = store.get('gctr-save', START); this.set = store.get('gctr-set', { q: weak ? 'low' : 'med', auto: true, lang: 'both', vol: .75 }); applyKeys(this); if (weak && this.set.auto || died && (LEAN || spent)) this.set.q = 'low'; else if (this.set.auto) this.set.q = 'med'; /* the automatic setting starts afresh on every visit: one slow evening, or a page that froze, must not leave a good computer on Low for ever */ if (died && (LEAN || spent)) this.set.auto = true; const params = new URLSearchParams(location.search);
     this.startHour = TIMES[params.get('time')]?.hour ?? 10.2;
     const dq = params.get('q'); if (Object.hasOwn(QUAL, dq)) { this.set.q = dq; this.set.auto = false; } this.q = { ...QUAL[this.set.q] }; this.thin = LEAN || this.set.q === 'low';
     const pics = this.thin || LITE ? null : facadePics(); // unpacked in the background while the map loads
@@ -235,9 +235,9 @@ class Game {
   }
   // nothing going on that a short break would spoil
   idle() { const P = this.player, M = this.multi; if (!this.playing) return !this.hud.sheet?.querySelector('input:focus') && !M.on; return !(P.car || P.ride || P.rag || P.y > (P.fy || 0) || Math.hypot(P.vx, P.vz) > .2 || this.dying || this.talk || this.typing || this.inside || this.race.on || this.missions.cur || this.life.s.heist || this.crimes.shared || M.crew.size || M.team.size || this.police.stars || this.calls.c || this.phone.bell || this.phone.call || this.phone.el?.isConnected || this.inv.cur || this.hud.sheet?.isConnected || this.uber.on || this.plane.on || this.rail?.riding || this.life.s.jail || this.cloud.busy); }
-  async renew() { try { if (this.playing) { this.cloud.stash(); await Promise.race([this.cloud.push(), new Promise(r => setTimeout(r, 4000))]); const M = this.multi; sessionStorage.gctrBack = JSON.stringify({ t: Date.now(), room: M.on && !M.srv ? M.code : '', host: M.hosting ? 1 : 0 }); } } catch { /* private mode */ } location.reload(); }
+  async renew(quiet) { const c = this.player.car, seat = quiet && this.playing ? { ...this.cloud.where(), car: c?.id || 0, own: !!c && c === this.homeCar } : null; try { if (this.playing) { this.cloud.stash(); await Promise.race([this.cloud.push(), new Promise(r => setTimeout(r, 4000))]); const M = this.multi; sessionStorage.gctrBack = JSON.stringify({ t: Date.now(), room: M.on && !M.srv ? M.code : '', host: M.hosting ? 1 : 0, q: quiet ? 1 : 0, seat }); } } catch { /* private mode */ } const u = new URL(location.href); if (quiet && u.searchParams.has('q')) { u.searchParams.delete('q'); location.replace(u.href); } else location.reload(); }
   // the page just opened itself again: straight back in, no title screen
-  back_() { let b; try { b = JSON.parse(sessionStorage.gctrBack || 'null'); delete sessionStorage.gctrBack; } catch { /* private mode */ } if (!b || !(Date.now() - b.t < 12e4)) return false; if (b.room) { this.roomLink = b.room; if (b.host) this.multi.mineBefore = b.room; } this.hud.close(); this.play(); if (!b.q) setTimeout(() => this.hud.note({ gu: 'ગેમ અપડેટ થઈ ગઈ. ચાલુ રાખ!', en: 'Updated. Carry on!' }, 'ok'), 1500); return true; }
+  back_() { let b; try { b = JSON.parse(sessionStorage.gctrBack || 'null'); delete sessionStorage.gctrBack; } catch { /* private mode */ } if (!b || !(Date.now() - b.t < 12e4)) return false; if (b.room) { this.roomLink = b.room; if (b.host) this.multi.mineBefore = b.room; } this.hud.close(); const s = b.seat, P = this.player; if (s && Number.isFinite(s.x + s.z) && Math.hypot(P.x - s.x, P.z - s.z) > 3) { P.x = s.x; P.z = s.z; P.yaw = this.cy = s.yaw; this.city.update(P.x, P.z, 4); this.props.update(P.x, P.z, 0); } this.play(); if (s?.car && VEHICLES[s.car] && !P.car) try { const mine = s.own && this.homeCar?.id === s.car ? this.homeCar : null, c = mine || this.bringCar(s.car, 0, s); c.x = s.x; c.z = s.z; c.yaw = s.yaw; this.getIn(c); } catch (e) { console.warn('The car did not come back', e); } if (!b.q) setTimeout(() => this.hud.note({ gu: 'ગેમ અપડેટ થઈ ગઈ. ચાલુ રાખ!', en: 'Updated. Carry on!' }, 'ok'), 1500); return true; }
   comeBack() { if (!died || this.came) return; this.came = 1; const P = this.player, p = { x: died.x, z: died.z }; if (Number.isFinite(p.x + p.z) && !this.life.s.jail) { this.walls.push(p, .5); P.x = p.x; P.z = p.z; P.yaw = died.yaw || 0; this.city.update(P.x, P.z, 4); this.props.update(P.x, P.z, 0); } setTimeout(() => this.hud.note({ gu: 'મેમરી ખૂટી એટલે ગેમ ફરી ખૂલી. હવે હળવા ગ્રાફિક્સ, જગ્યા એ જ!', en: 'The browser ran out of memory and reopened the game. Lighter graphics now, same spot!' }, 'warn'), 1500); }
   play() { if (!this.hud.requireAccount() || this.demo && !this.cloud.ready()) return; this.playing = true; this.loud(); if (this.demo) this.gT = 0; this.demo = false; this.paused = false; this.lockT = performance.now(); this.comeBack(); this.cloud.resume(); this.cloud.box(); if (noChip && !this.told) { this.told = 1; setTimeout(() => this.hud.note({ gu: 'બ્રાઉઝરમાં ગ્રાફિક્સ ચિપ બંધ છે. સેટિંગ્સમાં "Hardware acceleration" ચાલુ કરો, ગેમ ઘણી ઝડપી થશે.', en: 'Your browser is not using the graphics chip. Turn on "Hardware acceleration" in its settings and the game will run much faster.' }, 'warn'), 5000); } if (this.life.s.jail && !this.inside && !this.dying) this.enterNow('jail', {}); if (this.roomLink) { this.multi.join(this.roomLink, this.heistLink); this.roomLink = this.heistLink = null; } $('ui').style.visibility = 'visible'; if (!this.introd && !this.save.done.length) { this.introd = 1; this.hud.learn = true; } this.audio.unlock()?.then?.(() => this.audioMood('calm')); $('c').focus(); if (!touch) $('c').requestPointerLock?.()?.catch?.(() => {}); }
   // ----- going indoors
@@ -369,8 +369,8 @@ class Game {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .02, .39, 1.20);
     c.addPass(this.bloom);
     c.addPass(this.grade = new Finish(this.occ));
-    if (post) { this.grade.needsSwap = true; c.addPass(new FXAAPass()); } }
-  resize() { const w = innerWidth, h = innerHeight, P = sharp(w, h, this.q.px), p = P * (this.scale || 1), c = this.comp ? P : p, k = w + ' ' + h + ' ' + c; if (k !== this.canvasK) { this.canvasK = k; this.r.setDrawingBufferSize(w, h, c); } /* the page's own picture keeps its size (changing it stops the game for 70 ms): only the drawing inside gets smaller, and the last step stretches it */ this.r.inner = Math.round(h * p); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); if (this.comp) { this.comp._pixelRatio = p; this.comp.setSize(w, h); if (this.bloom) this.bloom.setSize(Math.max(2, (w * p) >> 1), Math.max(2, (h * p) >> 1)); } }
+    this.crisp = post && CRISP; if (post) { this.grade.needsSwap = true; c.addPass(CRISP ? new Crisp() : new FXAAPass()); } }
+  resize() { const w = innerWidth, h = innerHeight, P = sharp(w, h, this.q.px), p = P * (this.scale || 1), c = this.comp ? this.crisp ? outRatio(w, h, P) : P : p, k = w + ' ' + h + ' ' + c; if (k !== this.canvasK) { this.canvasK = k; this.r.setDrawingBufferSize(w, h, c); } /* the page's own picture keeps its size (changing it stops the game for 70 ms): only the drawing inside gets smaller, and the last step stretches it */ this.r.inner = Math.round(h * p); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); if (this.comp) { this.comp._pixelRatio = p; this.comp.setSize(w, h); if (this.bloom) this.bloom.setSize(Math.max(2, (w * p) >> 1), Math.max(2, (h * p) >> 1)); } }
   // the season follows the calendar unless the player (or the friend hosting the city) picked one
   seasons(snap) {
     const id = this.multi?.season || (SEASONS[this.set.season] ? this.set.season : seasonOf(this.life.s.d)), was = this.sky.season;
@@ -392,6 +392,14 @@ class Game {
       this.idleF = 0;
     }
   }
+  // Low draws straight to the page with one shadow light; Medium and High draw through the film effects with two. Changing
+  // between them makes three.js build every shader in the city again, all at once: the page stood still and looked dead.
+  // So a level the player picks opens the page again, on that level, in the same spot. On a phone all levels are of one kind.
+  pickQuality(k) {
+    this.set.q = k; if (LEAN) return this.setQuality(k);
+    this.persist(); const d = document.createElement('div'); d.id = 'load'; d.innerHTML = `<div class="logo"><b>ગરમ ચા,</b><b class="ic">ઠંડું રેજાઈના</b></div><p>ગ્રાફિક્સ બદલાય છે, જગ્યા એ જ · Changing the graphics, same spot</p>`; document.body.append(d);
+    setTimeout(() => this.renew(1), 60);
+  }
   setQuality(k) {
     this.eased = this.slowS = 0;
     loadScans(LEAN ? 'low' : k).catch(e => console.warn('Texture quality change failed', e));
@@ -411,19 +419,17 @@ class Game {
     if (ms > 250 || document.hidden || this.paused && !this.demo) { this.pf = null; return; }
     const pr = this.r.info.programs; if (pr.length !== this.prN && pr.length < 420) { this.prN = pr.length; for (const p of pr) if (!p.kept) { p.kept = 1; p.usedTimes++; } } // a shader once built is kept, or it would be built again for the next shop sign
     const F = this.pf ||= { n: [], t: 0, skip: 400 }; if (F.skip > 0) { F.skip -= ms; return; } F.n.push(ms); F.t += ms; if (F.t < 1000) return;
-    const L = F.n.sort((a, b) => a - b), k = Math.max(1, Math.floor(L.length * .9)), ft = this.ft = L.slice(0, k).reduce((a, b) => a + b, 0) / k, late = this.U.night.value > .5 ? L.filter(v => v > 24).length / L.length : 0; F.n = []; F.t = 0; const fast = !this.cap60 && this.set.hz !== '60' && (this.hz = Math.min(this.hz || 99, L[Math.floor(L.length * .1)])) < 9.5, goal = fast ? 9.4 : 17.6;
+    const L = F.n.sort((a, b) => a - b), k = Math.max(1, Math.floor(L.length * .9)), ft = this.ft = L.slice(0, k).reduce((a, b) => a + b, 0) / k; F.n = []; F.t = 0; const fast = !this.cap60 && this.set.hz !== '60' && (this.hz = Math.min(this.hz || 99, L[Math.floor(L.length * .1)])) < 9.5, goal = fast ? 9.4 : 17.6;
     const at = sharp(innerWidth, innerHeight, this.q.px), lo = Math.min(1, (this.set.q === 'low' ? LEAN ? .95 : .7 : this.eased > 2 ? .8 : 1) / at), D = this.drop; let s = this.scale || 1;
-    const down = () => { this.drop = null; this.held = 0; if (!this.set.auto) return this.ease(); if (this.set.q !== 'low') { this.set.q = this.set.q === 'high' ? 'med' : 'low'; this.setQuality(this.set.q); } else if (!this.lite) { this.lite = 1; Object.assign(this.q, { view: 340, traffic: 9, peds: 6, parked: 3, range: 34, flakes: 900 }); this.city.view = 340; this.city.lx = null; this.sky.setShadowSize(34); } };
+    const down = () => { this.drop = null; this.held = 0; if (!this.set.auto || !LEAN && this.set.q !== 'low') return this.ease(); /* on a computer never down to Low during play: that builds every shader again */ if (this.set.q !== 'low') { this.set.q = this.set.q === 'high' ? 'med' : 'low'; this.setQuality(this.set.q); } else if (!this.lite) { this.lite = 1; Object.assign(this.q, { view: 340, traffic: 9, peds: 6, parked: 3, range: 34, flakes: 900 }); this.city.view = 340; this.city.lx = null; this.sky.setShadowSize(34); } };
     if (ft > (this.held || 18.4)) {
-      if (D && s <= D.s * .85 && ft > D.ft * .93 && (this.U.night.value <= .5 || this.cpu > 13 || ft > 30) && ++D.n > 1) { if (this.cpu > 13) return down(); this.held = ft * 1.25; this.drop = null; s = 1; }
+      if (D && s <= D.s * .85 && ft > D.ft * .93 && ++D.n > 1) { if (this.cpu > 13) return down(); this.held = ft * 1.25; this.drop = null; s = 1; }
       else if (s > lo + .01) { this.drop ||= { ft, s, n: 0 }; if (this.upT && this.time - this.upT < 5) this.upW = Math.min(240, (this.upW || 12) * 2); s = Math.max(lo, s * Math.min(.94, Math.max(.7, Math.sqrt(17 / ft)))); }
       else if (ft > 24) return down();
       else if (ft > 19.5 && (this.slowS = (this.slowS || 0) + 1) > 2) { this.slowS = 0; this.ease(); }
     } else if (fast && LEAN && ft > 11.5 && s <= Math.max(lo, .72) + .01 && (this.lag = (this.lag || 0) + 1) > 5) { this.cap60 = 1; s = 1; this.held = 0; } // a phone that cannot keep 120 gets a steady 60 instead
     else if (fast && ft > 10.6 && s > Math.max(lo, .72)) { s = Math.max(lo, .72, s * .93); this.upT = this.time; }
-    // the typical frame is fine but every twentieth misses its turn, which is seen as a stutter: a little less sharp, before the average shows it. After dark only: by day the late frames do not come from the pixels, and less sharpness did not cure them
-    else if (!fast && late > .05 && s > lo + .01) { const again = this.time - (this.lateT ?? -99) < 4; this.lateT = this.time; if (again) { this.lateT = -99; /* one hiccup is no reason, two bad seconds close together are */ if (this.upT && this.time - this.upT < 15) this.upW = Math.min(240, (this.upW || 12) * 2); s = Math.max(lo, s * .88); } }
-    else if (ft < goal && (fast || late < .03) && s < 1 && this.time - (this.upT || 0) > (this.upW || 9)) { s = Math.min(1, s + .16); this.upT = this.time; this.drop = null; }
+    else if (ft < goal && s < 1 && this.time - (this.upT || 0) > (this.upW || 9)) { s = Math.min(1, s + .16); this.upT = this.time; this.drop = null; }
     // a new size means new memory for the whole picture: on the move only now and then (never upwards where the page's own picture has to change with it)
     if (s !== (this.scale || 1)) { const go = Math.hypot(this.focus?.vx || 0, this.focus?.vz || 0) > 7 && !this.demo; if (go && (s > (this.scale || 1) ? !this.comp || this.time - (this.resT ?? -99) < 15 : ft < 24 && this.time - (this.resT ?? -99) < (this.comp ? 4 : 12))) return; this.resT = this.time; this.scale = s; this.resize(); F.skip = 300; try { localStorage.gctrScale = JSON.stringify([this.set.q, Math.round(innerWidth * innerHeight / 1e5), +s.toFixed(2)]); } catch { /* private mode */ } }
   }
