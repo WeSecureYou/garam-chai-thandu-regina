@@ -46,7 +46,7 @@ stood beside it. Signs and logos are missing on purpose until there is one free 
 | Ramada Plaza | 1818 Victoria Avenue | A | not compared yet | height read from A, 38 m (the open map has none); sign missing |
 | Chateau Tower | 1920 Broad Street | A | not compared yet | height read from A, 50 m (open map 65); signs missing, dishes simplified |
 | DoubleTree | 1975 Broad Street | A | not compared yet | height read from A, 38 and 43 m (the open map has none); length of the slab guessed to 5 m; sign missing |
-| Blessed Sacrament Church | 2049 Scarth Street | A | not compared yet | west front not visible in A and guessed: door, windows, how far the tower stands out |
+| Blessed Sacrament Church | 2049 Scarth Street | A; Blessed Sacrament.jpg, Masalai, public domain (2008, before the roof was green) | not compared yet | round heads where the windows are pointed; the door is guessed |
 | Broad Street Crossing | 11th Avenue and Broad Street | A | not compared yet | height read from A, 11 m (map had 4.8); shop signs missing; back guessed |
 | Dominion Government Building | 1975 Scarth Street | Dominion Government Building (536534280).jpg, Sandra Cohen-Rose and Colin Rose, CC BY 2.0 | not compared yet |  |
 | Willoughby and Duncan Building | 1835 Scarth Street | Willoughby and Duncan Building - Regina.jpg, Mpeel, CC BY-SA 4.0 | not compared yet |  |
@@ -62,17 +62,17 @@ stood beside it. Signs and logos are missing on purpose until there is one free 
 | Delta Hotel | 1919 Saskatchewan Drive | Delta Regina.jpg, Drm310, CC BY-SA 3.0; A; B | not compared yet | sign missing |
 | Cornwall Centre | 2102 11th Avenue | A; B, from above only | not compared yet |  |
 | Royal Saskatchewan Museum | 2445 Albert Street | Regina Museum (natural history and indigenous persons).jpg, Grahampurse, CC BY-SA 4.0 | not compared yet |  |
-| Holy Rosary Cathedral | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
-| Government House | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
-| College Building | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
-| Darke Hall | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
-| MacKenzie Art Gallery | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
-| Conexus Arts Centre | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
-| Saskatchewan Science Centre | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
-| Kramer IMAX | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
-| Brandt Centre | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
-| First Nations University | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
-| Dr John Archer Library | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
+| Holy Rosary Cathedral | | Holy Rosary Roman Catholic Cathedral, Regina, Saskatchewan.jpg, Grahampurse, CC BY-SA 4.0; Holy Rosary Cathedral.jpg, Masalai, CC BY-SA 3.0 | not compared yet | small tower windows are round headed, really narrow and square; no lattice under the rose window |
+| Government House | | Government House (Saskatchewan).jpg, Quintin Soloviev, CC BY 4.0; Regina Saskatchewan Canada Government House 2016.jpg, Grahampurse, CC BY-SA 4.0; Government House, Regina.JPG, Stonedan, CC BY-SA 3.0 | not compared yet | front rebuilt from the photographs; back and west side not seen and guessed; the arched doors of the visitor wing are plain windows; letters on the tablet missing |
+| College Building | | Regina College Building.JPG, Masalai, public domain | not compared yet | seen against the light: colour of the brick not certain |
+| Darke Hall | | only an old picture of the inside found (Darke Hall.jpg, public domain) | not compared yet | outside look has no open photograph |
+| MacKenzie Art Gallery | | none found on Wikimedia Commons | not compared yet | source of the look not written down |
+| Conexus Arts Centre | | The Conexus Arts Centre, Regina, SK.jpg, Tintaggon, CC BY-SA 3.0; Conexus Arts Centre Flytower (8235706489).jpg, Daryl Mitchell, CC BY-SA 2.0 | not compared yet |  |
+| Saskatchewan Science Centre | | 2017 08 11d Sask Science Center 1 (35896286503).jpg and 52 (36706455145).jpg, Blake Handley, CC BY 2.0 | not compared yet | brick is now the dark brown of the photograph; the white entrance with its round glass roof is missing |
+| Kramer IMAX | | Kramer IMAX Theatre.jpg, Yakky97, CC BY 4.0 | not compared yet | only the panel by the door is visible in it; sign missing |
+| Brandt Centre | | only the inside (Brandt 2.jpg, Asessippi41, CC BY-SA 4.0) | not compared yet | outside look has no open photograph |
+| First Nations University | | First Nations University 4.jpg, Nadiatalent, CC BY-SA 3.0 | not compared yet | north end should stand higher than the rest; glass of the tipi is darker in the photograph |
+| Dr John Archer Library | | John Archer Library, University of Regina.jpg, Grahampurse, CC BY-SA 4.0 | not compared yet | walls whiter, the tall windows darker in the photograph |
 | Archer tower flats | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
 
 **Score: 0 matches confirmed, 51 modelled and not compared, of 95,812.**
