@@ -1,3 +1,4 @@
+import { encounterHint } from './encounters.js';
 import { groupStatus } from './group-status.js';
 import { Passenger } from './passenger.js';
 import { Gauges, needsHTML, driveHTML } from './gauges.js';
@@ -171,6 +172,12 @@ export class Hud {
   say(who, l, t = 3.6) { if (this.G.talk) return; this.sub_(who, l); this.subT = t; }
   objective(t, o, n) { t = this.me(t); o = this.me(o); const c = this.lang(); this.put('obj', o ? `${t ? `<div class="t">${esc(c === 'en' ? t.en : t.gu)}</div>` : ''}<div class="o">${esc(c === 'en' ? o.en : o.gu)}</div>${c === 'both' ? `<div class="e">${esc(o.en)}</div>` : ''}${n ? `<div class="n">${n}</div>` : ''}` : ''); }
   hint(k, o) {
+    const advice = encounterHint(this.G);
+    if (advice !== null) {
+      if (advice) this.put('prompt', esc(advice));
+      if (this.prompt.hidden !== !advice) this.prompt.hidden = !advice;
+      return;
+    }
     if (this.learn && (!o || o === UI.pickupFare) && this.coach()) return;
     if (coarse && o === UI.pickupFare) o = { gu: 'મુસાફર માટે હૉર્ન વગાડો', en: 'Tap Horn to pick up a fare' };
     if (o) o = { gu: cut(o.gu), en: cut(o.en) }; if (!o) { if (!this.prompt.hidden) this.prompt.hidden = true; return; } const dc = codeFromShort(k), lbl = dc ? keyName(dc) : k; this.put('prompt', `<kbd data-k="${esc(dc || k)}">${esc(lbl)}</kbd>${esc(this.lang() === 'en' ? o.en : o.gu)}${this.lang() === 'both' && !coarse ? ' · ' + esc(o.en) : ''}`); this.prompt.hidden = false; }

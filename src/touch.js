@@ -39,7 +39,12 @@ export class Touch {
   update() {
     const G = this.G, c = G.player.car, mode = G.talk ? 'talk' : c ? 'car' : G.player.ride ? 'ride' : 'foot', B = document.body.classList; if (this.mode !== mode) { this.mode = mode; for (const m of ['talk', 'car', 'foot', 'ride']) B.toggle('t-' + m, m === mode); this.reset(); }
     const l = G.set.lang === 'en' ? 'en' : 'gu'; if (this.l !== l) { this.l = l; for (const s of this.el.querySelectorAll('span[data-gu]')) s.textContent = s.dataset[l]; }
-    if (mode === 'car') { this.set('out', Math.abs(c.speed) < 6, this.out); this.set('nos', !!G.tune?.nitro(c), this.nos); this.neu?.classList.toggle('on', !!G.box?.neutral); }
+    const flood = c?.wet && G.water.cars.get(c);
+    if (this.flood !== !!flood) {
+      this.flood = !!flood;
+      this.el.classList.toggle('flood', this.flood);
+    }
+    if (mode === 'car') { this.set('out', flood ? Math.abs(c.speed) <= 6 && !(flood.out > 0) : Math.abs(c.speed) < 6, this.out); this.set('nos', !!G.tune?.nitro(c), this.nos); this.neu?.classList.toggle('on', !!G.box?.neutral); }
     else if (mode === 'foot') { const f = !!(G.dial.fly || G.water?.swimming) && !G.inside; this.set('low', f, this.low); if (this.f !== f) { this.f = f; Object.assign(this.up.dataset, f ? { gu: 'ઉપર', en: 'Up' } : { gu: 'કૂદો', en: 'Jump' }); this.up.textContent = this.up.dataset[l]; } this.set('act', !!G.act, this.act); this.set('hit', !!G.fight?.near, this.hit); const near = !G.inside && !!(G.player.ride || G.lift || G.nearCar() || G.parkedCar()); this.set('car', near, this.car); }
   }
 }

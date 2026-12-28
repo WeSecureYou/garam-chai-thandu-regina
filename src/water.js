@@ -248,7 +248,6 @@ export class Water {
     this.fx.impact(nx, nz, dx, dz, v, -s.vy, S.m, S.W, S.L * .5);
     for (let i = -1; i <= 1; i++) this.lake.push(nx + cs * i * S.W * .4, nz - sn * i * S.W * .4, 1.3, -.05 - Math.min(.07, v * .004));
     if (!G.demo) { G.sfx('splash_car', { x: nx, z: nz, vx: 0, vz: 0 }); G.jolt?.(3 + v * .8, -dx, -dz); }
-    if (q.inside && q.open !== 2) G.hud.note?.({ gu: 'ગાડી તરે છે. F દબાવીને બહાર નીકળ, Space થી બારી ખોલ.', en: 'The car is floating. F to get out, Space to open the windows.' }, 'warn');
     return q;
   }
 
@@ -311,7 +310,7 @@ export class Water {
   holds(c) {
     const q = this.cars.get(c), G = this.G; if (!q) return false;
     if (q.open === 2 || LEVEL - (q.s.y + .3) < .12 || q.s.cabin > .82) { G.exit(true); return true; }
-    if (!(q.out > 0)) { if (!q.open) { q.open = 1; G.sfx('door', c); } q.out = 1.5; G.hud.note?.({ gu: 'પાણી દરવાજો દબાવે છે. બારીમાંથી બહાર નીકળે છે.', en: 'The water holds the door shut. Climbing out of the window.' }, 'warn'); }
+    if (!(q.out > 0)) { if (!q.open) { q.open = 1; G.sfx('door', c); } q.out = 1.5; }
     return true;
   }
   _outOfCar(c, q) {

@@ -154,3 +154,8 @@ body:has(#phone,.inv,#ring,.sheet) #passenger{visibility:hidden}
 @media(orientation:landscape) and (max-height:560px){
   #group-status{max-height:92px;overflow:auto;font-size:14px}
 }
+
+/* The exit action handles the window when the door is under pressure. */
+#touch.flood #aux button:not([data-k=KeyF]),#touch.flood #pedals,#touch.flood #steer{display:none}
+#touch.flood #aux{bottom:calc(28px + var(--sb))!important}
+#touch.flood #aux [data-k=KeyF]{background:var(--flare);color:var(--on-flare)}
