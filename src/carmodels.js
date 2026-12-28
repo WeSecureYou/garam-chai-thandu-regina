@@ -58,11 +58,11 @@ if (uBroke > .5 && abs(vGn.y) < .93) {
     if (bit > 1.5) gone = 1.;
     else {
       vec2 q = vec2(vGp.x + .28, (vGp.y - 1.2) * 1.7); float r = length(q), w = (fine.x + fine.y) * .7, thin = clamp(.005 / (w + .001), .3, 1.);
-      float a = atan(q.y, q.x) * 2.5465 + .3 * sin(r * 11.) + .1 * sin(r * 37.), id = mod(floor(a), 16.), h = ch(id), f = fract(a);
-      float ray = (1. - smoothstep(w * .3, w + .0022, abs(f - .2 - .6 * h) * r * .3927)) * step(r, .3 + 1.1 * ch(id + 7.)) * thin;
-      float g = r * (1. - .05 * sin(f * 3.1416)) / .07 + h * .7, ring = (1. - smoothstep(w * .3, w + .002, abs(fract(g) - .5) * .07)) * step(r, .36) * step(.4, ch(id + floor(g) * 13.)) * thin;
-      float star = max(max(ray, ring * .8), (1. - smoothstep(.015, .06, r)) * .85);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .55, .57), max(star, .1 * (1. - smoothstep(.05, .5, r)))); diffuseColor.a = mix(diffuseColor.a, .92, star);
+      float a = atan(q.y, q.x) * 1.7507 + .16 * sin(r * 9.) + .05 * sin(r * 31.), id = mod(floor(a), 11.), h = ch(id), f = fract(a);
+      float ray = (1. - smoothstep(w * .2, w * .8 + .0009, abs(f - .2 - .6 * h) * r * .5712)) * step(r, .07 + .5 * ch(id + 7.) * ch(id + 3.)) * thin;
+      float g = r * (1. - .05 * sin(f * 3.1416)) / .07 + h * .7, ring = (1. - smoothstep(w * .3, w + .002, abs(fract(g) - .5) * .07)) * step(r, .12) * step(.55, ch(id + floor(g) * 13.)) * thin;
+      float star = max(max(ray * .7, ring * .5), (1. - smoothstep(.004, .016, r)) * .7);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.34, .37, .38), star); diffuseColor.a = mix(diffuseColor.a, .85, star);
     }
   }
 }`;

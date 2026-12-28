@@ -1246,15 +1246,16 @@ export function applyParts(v, carId, look, dmg = 0) {
     const cm = new THREE.Mesh(cg, cMat);
     cm.castShadow = !LEAN; cm.receiveShadow = true; cm.userData.parts = 1;
     group.add(cm); geos.push(cg);
-    if (cPanels.length) panelMeshes.push({ m: cm, base: cg });
-    if (dmg > .02 && real.deform && cPanels.length) cm.geometry = real.deform(cg, dmg);
+    panelMeshes.push({ m: cm, base: cg }); // a splitter goes in with the bumper it hangs on
+    if (dmg > .02 && real.deform) cm.geometry = real.deform(cg, dmg);
   }
   if (metalParts.length) {
     const mg = metalParts.length > 1 ? mergeGeometries(metalParts) : metalParts[0];
     if (metalParts.length > 1) for (const q of metalParts) if (q !== mg) q.dispose();
     const mm = new THREE.Mesh(mg, getMetalMat());
     mm.castShadow = !LEAN; mm.receiveShadow = true; mm.userData.parts = 1;
-    group.add(mm); geos.push(mg);
+    group.add(mm); geos.push(mg); if (!t.cal) { // calipers sit in the wheels, which stay where they are
+      panelMeshes.push({ m: mm, base: mg }); if (dmg > .02 && real.deform) mm.geometry = real.deform(mg, dmg); }
   }
   if (tipParts.length) {
     const tg = tipParts.length > 1 ? mergeGeometries(tipParts) : tipParts[0];
@@ -1266,7 +1267,7 @@ export function applyParts(v, carId, look, dmg = 0) {
   const plate = buildPlates(M, t.plate);
   if (plate) {
     const pm = new THREE.Mesh(plate.g, plate.mat);
-    pm.userData.parts = 1; group.add(pm);
+    pm.userData.parts = 1; group.add(pm); panelMeshes.push({ m: pm, base: plate.g }); if (dmg > .02 && real.deform) pm.geometry = real.deform(plate.g, dmg);
     geos.push(plate.g); mats.push(plate.mat); texs.push(plate.tex);
   }
 

@@ -11,6 +11,7 @@ import {
   HEAD, TAIL, INDL, INDR, BEACA, BEACB, MARK,
 } from './vehicles-mats.js';
 import { Atlas, Builder, wheelGeometry } from './vehicles-geom.js';
+import { metal, bendOne, crush, add } from './crumple.js';
 import { hatch, sedan, suv, police } from './vehicles-cars.js';
 import { rickshaw, scooter, bike, chakdo, tempo } from './vehicles-indian.js';
 import { m5, gt63, rs6, huracan, p911, g63 } from './vehicles-premium.js';
@@ -203,41 +204,15 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
     addWheel(-trackHalf, rz, false);
   }
 
-  // Dents: metal gives way only where something hit it, with a few creases inside the dent. The rest of the car keeps its shape.
-  let dents = [], scarred = 0;
+  // Dents: metal gives way only where something hit it (crumple.js). The rest of the car keeps its shape.
+  let dents = [];
   // Bending takes milliseconds for a whole car, so it is a job in slices: knead(until) works until that time and says when it is done.
-  const shot = d => ({ D: dents.length || scarred ? dents.map(q => ({ ...q })) : [{ x: spec.width * .4, y: spec.height * .4, z: spec.length / 2, nx: -.5, nz: -.85, r: .45, k: d * .14 }], B: api?.hurt?.bonnet || 0 });
-  // does any of it reach this part at all?
-  const reached = (base, { D, B }, off) => { if (!base.boundingBox) base.computeBoundingBox(); const b = base.boundingBox, x0 = b.min.x + off.x, x1 = b.max.x + off.x, z0 = b.min.z + off.z, z1 = b.max.z + off.z; return B && z1 > spec.length * .17 || D.some(q => { if (!q.w) return x1 > q.x - q.r && x0 < q.x + q.r && z1 > q.z - q.r && z0 < q.z + q.r; const end = Math.abs(q.nz) > Math.abs(q.nx), sd = Math.sign(end ? q.z : q.x) || 1, zone = end ? .85 + q.k * 1.35 : .5; return (end ? spec.length : spec.width) / 2 - (sd > 0 ? end ? z1 : x1 : end ? -z0 : -x0) < zone; }); };
-  const bend = (base, d, off = shell.position, shape = shot(d), sliced = 0) => {
-    if (!reached(base, shape, off)) return sliced ? { g: base, knead: () => true } : base;
-    const g = base.clone(), p = g.attributes.position, n = g.attributes.normal, { D, B } = shape; let i = 0;
-    const knead = until => {
-    for (; i < p.count; i++) {
-      if (!(i & 255) && i && until && performance.now() > until) { i++; one(i - 1); return false; }
-      one(i);
-    }
-    g.computeBoundingSphere(); return true; };
-    const one = i => {
-      const X = p.getX(i) + off.x, Y = p.getY(i) + off.y, Z = p.getZ(i) + off.z; let mx = 0, my = 0, mz = 0, ax = 0, ay = 0, az = 0;
-      for (const q of D) {
-        if (q.w) { // a hard blow pushes that whole face in, folds the metal behind it and leaves the rest of the car alone
-          const end = Math.abs(q.nz) > Math.abs(q.nx), sd = Math.sign(end ? q.z : q.x) || 1, e = (end ? spec.length : spec.width) / 2 - sd * (end ? Z : X), zone = end ? .85 + q.k * 1.35 : .5; if (e >= zone) continue;
-          const out = Math.abs(end ? X - q.x : Z - q.z) - q.w; if (out >= .55) continue; const o = out > 0 ? 1 - out / .55 : 1, lw = o * o * (3 - 2 * o), t = 1 - Math.max(0, e) / zone, up = Math.min(1, Math.max(0, (Y - spec.height * .36) / .14)), low = Math.max(.35, Math.min(1, Y / .3));
-          const wr = Math.sin(X * 23 + Y * 11 + q.x * 5) * Math.sin(Y * 17 - Z * 13), m = q.k * Math.pow(t, 1.35) * lw * low * (1 + .2 * wr), fold = q.k * lw * Math.sin(Math.min(1, t * 1.15) * Math.PI);
-          if (end) { mz -= sd * m; mx += Math.sign(X) * Math.min(1, Math.abs(X) / (spec.width * .3)) * fold * .13; } else { mx -= sd * m; mz += fold * .1 * wr; }
-          my += fold * (up * .2 - (1 - up) * .05) * (1 + .35 * Math.sin(X * 8 + q.x * 3));
-          const j = lw * t * Math.min(1, q.k * 3.2); ax += j * .55 * Math.sin(Z * 26 + Y * 9); ay += j * .7 * Math.sin((end ? Z : X) * 21 + X * 7); az += j * .55 * Math.sin(X * 19 - Y * 15); continue;
-        }
-        const a = (X - q.x) / q.r, b = (Y - q.y) / (q.r * .8), c = (Z - q.z) / q.r, l = a * a + b * b + c * c; if (l >= 1) continue;
-        const f = (1 - l) * (1 - l), w = Math.sin(X * 21 + Y * 13 + q.x * 9) * Math.sin(Z * 19 - Y * 17), k = q.k * f * (1 + .22 * w), t = q.k / q.r * 2.6 * (1 - l) * (.8 + .5 * w);
-        mx += q.nx * k; mz += q.nz * k; my -= k * .12; ax += a * -t; ay += b * -t; az += c * -t;
-      }
-      // the bonnet buckles: it folds up in a ridge half way along
-      if (B) { const z0 = spec.length * .17, u = (Z - z0) / (spec.length * .5 - z0), top = Math.min(1, Math.max(0, (Y - spec.height * .4) / (spec.height * .1))); if (u > 0 && u < 1 && top && Y < spec.height * .8 && Math.abs(X) < spec.width * .47) { const tent = u < .55 ? u / .55 : (1 - u) / .45; my += B * .24 * tent * top * (1 + .25 * Math.sin(X * 9)); mz -= B * .07 * tent * top; } }
-      if (!mx && !mz && !my) return; p.setXYZ(i, p.getX(i) + mx, p.getY(i) + my, p.getZ(i) + mz);
-      if (n) { const a = n.getX(i) + ax, b = n.getY(i) + ay, c = n.getZ(i) + az, q = Math.hypot(a, b, c) || 1; n.setXYZ(i, a / q, b / q, c / q); }
-    };
+  const shot = () => metal(spec, CABS[real?.name]?.cowl, dents);
+  const bend = (base, d, off = shell.position, M = shot(), sliced = 0) => {
+    if (!base.boundingBox) base.computeBoundingBox(); const bb = base.boundingBox;
+    if (!dents.length || !M.near(bb.min.x + off.x, bb.max.x + off.x, bb.min.z + off.z, bb.max.z + off.z)) return sliced ? { g: base, knead: () => true } : base;
+    const g = base.clone(), p = g.attributes.position, n = g.attributes.normal; let i = 0;
+    const knead = until => { for (; i < p.count; i++) { if (!(i & 127) && i && until && performance.now() > until) { bendOne(M, i++, p, n, off.x, off.y, off.z); return false; } bendOne(M, i, p, n, off.x, off.y, off.z); } g.computeBoundingSphere(); return true; };
     if (sliced) return { g, knead }; knead(0); return g;
   };
   bend.shot = shot;
@@ -282,17 +257,12 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
     // a hit at x, z (seen from the car) pushing towards nx, nz with speed v on a stretch w metres to each side of it;
     // small bumps leave no mark. Returns how many metres of car are gone there.
     dent(x, z, nx, nz, v, w = .4) {
-      if (v < 4.5) return 0; this.mark = null; if (real) real.stale = 1; const L = spec.length / 2, W = spec.width / 2, end = Math.abs(nz) > Math.abs(nx);
-      const room = () => { if (dents.length > 7) dents.splice(Math.max(0, dents.findIndex(q => !q.w)), 1); };
-      if (v > 6.5 && !spec.twoWheeler) {
-        const face = end ? z > 0 ? 0 : 1 : x > 0 ? 2 : 3, thin = w < .35, most = end ? thin ? .72 : .62 : .32, k = Math.min(most, (v - 3.5) * (end ? .031 : .02) * (thin ? 1.3 : 1)), at = end ? Math.max(-W, Math.min(W, x)) : Math.max(-L, Math.min(L, z)), S = this.squash ||= [0, 0, 0, 0, 0, 0];
-        let q = dents.find(q => q.w && q.face === face && Math.abs((end ? q.x : q.z) - at) < Math.max(.3, w * .6)); const was = q ? q.k : 0;
-        if (q) { q.k = Math.min(most, Math.hypot(q.k, k)); q.w = Math.max(q.w, w); } else dents.push(q = { face, w, k, r: 0, y: 0, x: end ? at : W * Math.sign(x), z: end ? L * Math.sign(z) : at, nx: end ? 0 : -Math.sign(x), nz: end ? -Math.sign(z) : 0 });
-        room(); if (w > W * .45) S[face] = Math.max(S[face], q.k * .9); if (face < 2) S[4 + face] = Math.max(S[4 + face], q.k * .9); return Math.max(0, q.k - was) * .9;
-      }
-      const y = spec.height * (.3 + Math.random() * .14), r = Math.min(.62, .26 + v * .02), near = dents.find(q => !q.w && Math.hypot(q.x - x, q.z - z) < .4);
-      if (near) { near.k = Math.min(.2, near.k + (v - 4) * .006); near.r = Math.min(.7, Math.max(near.r, r)); } else { dents.push({ x: Math.max(-W, Math.min(W, x)), y, z: Math.max(-L, Math.min(L, z)), nx, nz, r, k: Math.min(.16, .02 + (v - 4) * .009) }); room(); }
-      return 0;
+      if (v < 4.2) return 0; this.mark = null; const L = spec.length / 2, W = spec.width / 2, end = Math.abs(nz) > Math.abs(nx);
+      if (spec.twoWheeler) { const near = dents.find(q => Math.hypot(q.x - x, q.z - z) < .4), k = Math.min(.06, v * .003); if (near) near.k = Math.min(.09, add(near.k, k)); else if (dents.length < 6) dents.push({ x: Math.max(-W, Math.min(W, x)), y: spec.height * .4, z: Math.max(-L, Math.min(L, z)), nx, nz, r: .34, k }); if (real) real.stale = 1; return 0; }
+      const face = end ? z > 0 ? 0 : 1 : x > 0 ? 2 : 3, thin = w < W * .45, k = crush(v, end, thin), at = end ? Math.max(-W, Math.min(W, x)) : Math.max(-L, Math.min(L, z)), S = this.squash ||= [0, 0, 0, 0, 0, 0];
+      let q = dents.find(q => q.face === face && Math.abs((end ? q.x : q.z) - at) < Math.max(.45, w)); const was = q ? q.k : 0;
+      if (q) { q.k = Math.min(end ? .55 : .19, add(q.k, k)); q.w = Math.max(q.w, w); } else { if (dents.length > 5) dents.splice(dents.reduce((m, d, i) => d.k < dents[m].k ? i : m, 0), 1); dents.push(q = { face, w, k, r: 0, y: 0, x: end ? at : W * Math.sign(x), z: end ? L * Math.sign(z) : at, nx: end ? 0 : -Math.sign(x), nz: end ? -Math.sign(z) : 0 }); }
+      if (real) real.stale = 1; if (!thin) S[face] = Math.max(S[face], q.k * .9); if (face < 2) S[4 + face] = Math.max(S[4 + face], q.k * .9); return Math.max(0, q.k - was) * .9;
     },
     // the state of the wreck in a short string for friends and for the garage, and back again
     scars() {
@@ -300,14 +270,14 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
       return this.mark = H.lamps.toString(36) + (H.glass & 15).toString(36) + c(H.bonnet) + c(H.eng) + c(H.pull / .28 + .5) + H.wheel.map(w => c(w / .24)).join('') + dents.slice().sort((a, b) => b.k - a.k).slice(0, 4).map(q => (q.w ? q.face + 1 : 0) + f(q.x, -2, 2) + f(q.y, 0, 3) + f(q.z, -7, 7) + f(Math.atan2(q.nx, q.nz), -3.1416, 3.1416) + f(q.w || q.r, 0, 3) + f(q.k, 0, 1)).join('');
     },
     scar(t, amount = .4) {
-      dents = []; this.hurt = this.squash = this.mark = null; scarred = 0; if (typeof t !== 'string' || !/^[0-9a-z]{9}(?:[0-4][0-9a-z]{12}){0,4}$/.test(t)) return this.setDamage(0);
-      const c = i => parseInt(t[i], 36) / 35, f = (i, a, b) => a + parseInt(t.slice(i, i + 2), 36) / 1295 * (b - a); scarred = 1;
+      dents = []; this.hurt = this.squash = this.mark = null; if (typeof t !== 'string' || !/^[0-9a-z]{9}(?:[0-4][0-9a-z]{12}){0,4}$/.test(t)) return this.setDamage(0);
+      const c = i => parseInt(t[i], 36) / 35, f = (i, a, b) => a + parseInt(t.slice(i, i + 2), 36) / 1295 * (b - a);
       this.hurt = { lamps: parseInt(t[0], 36) & 3, glass: parseInt(t[1], 36) & 15, bonnet: c(2), eng: c(3), pull: Math.abs(c(4) - .5) < .02 ? 0 : (c(4) - .5) * .28, wheel: [5, 6, 7, 8].map(i => c(i) * .24) }; const S = this.squash = [0, 0, 0, 0, 0, 0];
-      for (let i = 9; i < t.length; i += 13) { const face = +t[i] - 1, a = f(i + 7, -3.1416, 3.1416), q = { x: f(i + 1, -2, 2), y: f(i + 3, 0, 3), z: f(i + 5, -7, 7), nx: Math.sin(a), nz: Math.cos(a), r: 0, k: Math.min(.75, f(i + 11, 0, 1)) }; if (face >= 0) { q.face = face; q.w = f(i + 9, 0, 3) || .1; if (q.w > spec.width * .225) S[face] = Math.max(S[face], q.k * .9); if (face < 2) S[4 + face] = Math.max(S[4 + face], q.k * .9); } else q.r = f(i + 9, 0, 3) || .3; dents.push(q); }
+      for (let i = 9; i < t.length; i += 13) { const face = +t[i] - 1, a = f(i + 7, -3.1416, 3.1416), q = { x: f(i + 1, -2, 2), y: f(i + 3, 0, 3), z: f(i + 5, -7, 7), nx: Math.sin(a), nz: Math.cos(a), r: 0, k: Math.min(.55, f(i + 11, 0, 1)) }; if (face >= 0) { q.face = face; q.w = f(i + 9, 0, 3) || .1; if (q.w > spec.width * .225) S[face] = Math.max(S[face], q.k * .9); if (face < 2) S[4 + face] = Math.max(S[4 + face], q.k * .9); } else q.r = f(i + 9, 0, 3) || .3; dents.push(q); }
       if (real) real.stale = 1; this.setDamage(Math.max(.05, amount));
     },
     setDamage(amount) {
-      const d = Math.max(0, Math.min(1, amount)); if (!d) { dents = []; scarred = 0; this.hurt = this.squash = this.mark = null; } state.broke = this.hurt?.lamps || 0; if (real) { real.crazed = this.hurt?.glass || 0; real.set(state); }
+      const d = Math.max(0, Math.min(1, amount)); if (!d) { dents = []; this.hurt = this.squash = this.mark = null; } state.broke = this.hurt?.lamps || 0; if (real) { real.crazed = this.hurt?.glass || 0; real.set(state); }
       for (const g of damaged) g.dispose();
       damaged = [];
       real?.damage(d); if (real?.on) return;
