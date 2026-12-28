@@ -6,7 +6,6 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Inside } from './inside.js';
 import { LEAN, leanModel, leanLoad } from './lean.js';
 import { knock } from './ragdoll.js';
-import { UI } from './story.js';
 
 const X = (gu, en) => ({ gu, en });
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -388,7 +387,7 @@ export class Rail {
       }
     }
   }
-  hurt(n) { const G = this.G, P = G.player; if (G.can('god')) return; P.hp = Math.max(0, P.hp - n); P.hurtT = 1; if (P.hp <= 0 && !G.dying) G.hosp.whiteout(UI.wasted, UI.hospitalSub); }
+  hurt(n) { const G = this.G, P = G.player; if (G.can('god')) return; P.hp = Math.max(Math.min(P.hp, 9), P.hp - n); P.hurtT = 1; P.limp = Math.max(P.limp || 0, n * .35); }
 
   // ---------- station
   placeStation() {
