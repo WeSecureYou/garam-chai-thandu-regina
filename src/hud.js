@@ -1,3 +1,4 @@
+import { groupStatus } from './group-status.js';
 import { Passenger } from './passenger.js';
 import { Gauges, needsHTML, driveHTML } from './gauges.js';
 import { fit } from './lines.js';
@@ -79,7 +80,7 @@ export class Hud {
     const queue = this.pendingNotes;
     while (queue.length && queue[0].until < performance.now()) queue.shift();
     if (!queue.length) return;
-    if (this.G.phone?.el?.isConnected || this.G.inv?.cur || this.G.phone?.bell || !this.toast.hidden) {
+    if (this.groups?.isConnected || this.G.phone?.el?.isConnected || this.G.inv?.cur || this.G.phone?.bell || !this.toast.hidden) {
       this.noteTimer = setTimeout(() => this.nextNote(), 300);
       return;
     }
@@ -144,6 +145,15 @@ export class Hud {
   tick(dt) {
     const G = this.G, P = G.player, s = G.sky, L = G.life, h = Math.floor(s.time), m = Math.floor(s.time % 1 * 60), m5 = m - m % 5, c = this.lang();
     if (this.driverCar !== P.car) { this.driverCar = P.car; this.showDoors(P.car); }
+    if ((G.multi?.lobby || G.multi?.sentInv?.size || this.groups?.isConnected) && (this.groupT = (this.groupT || 0) - dt) <= 0) {
+      this.groupT = .25;
+      const status = groupStatus(G, performance.now());
+      if (status) {
+        const box = this.groups ||= $('<div id="group-status"></div>');
+        if (box.textContent !== status) box.textContent = status;
+        if (!box.isConnected) this.notes.append(box);
+      } else this.groups?.remove();
+    }
     this.gauges.tick(dt);
     if (P.ride || !this.passenger.panel.hidden) this.passenger.update(dt);
     const fr = Math.max(0, 1 - P.warm / 38) * .95, frQ = fr < .002 ? 0 : Math.round(fr * 200) / 200;

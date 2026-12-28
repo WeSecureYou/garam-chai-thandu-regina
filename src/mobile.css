@@ -148,3 +148,9 @@ body:has(#phone,.inv,#ring,.sheet) #passenger{visibility:hidden}
 @media(orientation:landscape) and (max-height:560px){
   #passenger:not([hidden]){left:calc(10px + var(--sl));transform:none;bottom:calc(10px + var(--sb));width:min(36vw,340px);gap:4px;font-size:14px}
 }
+#group-status{white-space:pre-line;overflow-wrap:anywhere;line-height:1.25;background:var(--smoke-2);color:var(--t0);padding:8px 12px;border-radius:var(--r2);font-size:16px}
+#group-status::first-line{font-weight:740}
+#notes:has(#group-status) .nt{display:none}
+@media(orientation:landscape) and (max-height:560px){
+  #group-status{max-height:92px;overflow:auto;font-size:14px}
+}

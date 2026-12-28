@@ -147,8 +147,19 @@ export class Lobby {
   }
   // everyone who is here now
   party() {
-    const G = this.G, P = [...G.multi.others.values()], me = G.set.char || 0;
-    return `<aside class="lob-party"><h2>${this.b(X(`${P.length + 1} અહીં`, `${P.length + 1} here`))}</h2><ul>${[[G.myName(), me, 1], ...P.map(o => [o.d.n, o.d.c, 0])].map(([n, c, i]) => `<li><i data-f="${c}"><canvas width="66" height="66"></canvas></i><span>${esc(n)}<small>${this.b(i ? X('તું', 'You') : X(...who(c).slice(1, 3)))}</small></span></li>`).join('')}</ul>${P.length ? '' : `<p>${this.b(X('મિત્ર લિંક ખોલે એટલે અહીં દેખાશે.', 'Friends show up here when they open the link.'))}</p>`}</aside>`;
+    const G = this.G, M = G.multi;
+    const people = [[M.me, G.myName(), G.set.char || 0], ...[...M.others].map(([id, o]) => [id, o.d.n, o.d.c])];
+    const rows = people.map(([id, name, char]) => {
+      const role = [];
+      if (id === M.me) role.push(this.b(X('તું', 'You')));
+      if (id === 'host') role.push(this.b(X('હોસ્ટ', 'Host')));
+      if (M.lobby?.in.has(id) || M.crew.has(id)) role.push(this.b(X('તૈયાર', 'Ready')));
+      else if (M.lobby?.wait.has(id)) role.push(this.b(X('જવાબ બાકી', 'Waiting')));
+      if (!role.length) role.push(this.b(X(...who(char).slice(1, 3))));
+      return `<li><i data-f="${char}"><canvas width="66" height="66"></canvas></i><span>${esc(name)}<small>${role.join(' · ')}</small></span></li>`;
+    });
+    return `<aside class="lob-party"><h2>${this.b(X(`${people.length} અહીં`, `${people.length} here`))}</h2><ul>${rows.join('')}</ul>
+      ${people.length > 1 ? '' : `<p>${this.b(X('મિત્રને કોડ અથવા લિંક મોકલો.', 'Share the code or link, then start together.'))}</p>`}</aside>`;
   }
   // servers you belong to, a form to make or join one, or a room for one evening
   servers(sl) {
