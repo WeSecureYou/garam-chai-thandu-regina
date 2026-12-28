@@ -31,3 +31,10 @@
   body.pad-left #ui #speed {left:auto!important;right:calc(10px + env(safe-area-inset-right))!important}
 }
 @media(prefers-reduced-motion:reduce){#bars .urgent {transform:none}}
+
+/* Drivers can see both the latch state and their current binding. */
+#doors svg{width:22px;height:22px;stroke:currentColor;stroke-width:2;stroke-linecap:round;fill:none}
+#speed #doors{position:absolute;right:0;bottom:100%;pointer-events:auto;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;background:var(--smoke);color:var(--t0);border-radius:var(--r1)}
+#speed #doors kbd{font:650 16px/1 var(--f);background:none;color:inherit;padding:0}
+#speed #doors[aria-pressed=true],#tm #doors[aria-pressed=true]{background:var(--t0);color:var(--on-light)}
+#doors:focus-visible{outline:2px solid var(--t0);outline-offset:3px}
