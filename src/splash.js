@@ -134,20 +134,22 @@ export class Splash {
       const a = Math.random() * 6.283, c = Math.cos(a), s = Math.sin(a), f = c * dx + s * dz, q = Math.random();
       const out = (.5 + q * 2.6) * e * (1 + Math.max(0, f) * Math.min(1, speed / 8)), up = (1 + Math.random() ** 1.6 * 5.2) * Math.sqrt(e);
       const rr = r * (.6 + Math.random() * .6), px = x + c * rr, pz = z + s * rr;
-      const kind = i % 9 === 0 ? 2 : i % 4 === 0 ? 1 : 0;
+      const kind = i % 40 === 0 ? 2 : i % 5 === 0 ? 1 : 0;
       this.drop(px, LEVEL + .05 + Math.random() * .25 * e, pz, c * out + dx * speed * .2, kind === 2 ? up * .5 : up, s * out + dz * speed * .2,
-        kind === 0 ? .018 + Math.random() ** 3 * .07 : kind === 1 ? .12 + Math.random() * .3 * Math.min(1.5, e) : .5 + Math.random() * .8 * e,
-        kind === 2 ? 1.4 + Math.random() * 1.2 : .7 + Math.random() * .9, kind);
+        kind === 0 ? .018 + Math.random() ** 3 * .07 : kind === 1 ? .12 + Math.random() * .3 * Math.min(1.5, e) : .3 + Math.random() * .4 * e,
+        kind === 2 ? .8 + Math.random() * .6 : .6 + Math.random() * .8, kind);
     }
   }
 
   // air coming out of a sinking car: the surface boils
   boil(x, z, rx, rz, strength = 1) {
-    const n = Math.round((this.thin ? 6 : 18) * strength);
+    const burst = strength > 1, n = Math.round((this.thin ? 5 : 12) * strength);
     for (let i = 0; i < n; i++) {
       const px = x + (Math.random() - .5) * rx, pz = z + (Math.random() - .5) * rz;
-      this.drop(px, LEVEL + .02, pz, (Math.random() - .5) * 1.2, .8 + Math.random() * 2.2 * strength, (Math.random() - .5) * 1.2,
-        i % 3 ? .02 + Math.random() * .045 : .14 + Math.random() * .2, .5 + Math.random() * .5, i % 3 ? 0 : 1);
+      // small drops that hop; only the last great gulp throws water
+      const big = burst && i % 4 === 0;
+      this.drop(px, LEVEL + .02, pz, (Math.random() - .5) * .6, .4 + Math.random() * (burst ? 2.6 : .7), (Math.random() - .5) * .6,
+        big ? .12 + Math.random() * .18 : .012 + Math.random() * .03, .3 + Math.random() * (burst ? .6 : .25), big ? 1 : 0);
     }
   }
 

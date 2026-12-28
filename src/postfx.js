@@ -87,12 +87,14 @@ export class CinematicPass extends Pass {
           // 2. What the wet ground mirrors. Water lies flat, so the mirror ray starts from a level surface with small
           // ripples (not from the depth picture, which is noisy) and walks the screen in even steps up to its edge.
           vec3 ssr = vec3(0.);
-          float wetMask = uSSR > .01 && uInside < .5 && p.z < 190. ? 1. - textureLod(tC, v, 0.).a : 0.;
+          float wetMask = uSSR > .01 && uInside < .5 && p.z < 900. ? 1. - textureLod(tC, v, 0.).a : 0.;
           if(wetMask > .03){
             vec3 wp = (uCamWorld * vec4(p.x, p.y, -p.z, 1.)).xyz, wv = normalize(wp - uCamWorld[3].xyz);
-            if(wv.y < -.004){
+            bool lake = wetMask > .6 && wp.y > .03 && wp.y < .5;   // the lake is drawn just above the ground, and reaches far
+            if(wv.y < (lake ? -.0012 : -.004) && (lake || p.z < 190.)){
               float nr = 1. - smoothstep(8., 60., p.z);
               vec2 rp = vec2(vn(wp.xz * 3.1 + uTime * .9) - .5, vn(wp.zx * 3.4 - uTime * .8 + 7.) - .5) * (.012 + .05 * uRain * nr);
+              if(lake) rp = ((vec2(vn(wp.xz * 1.3 + uTime * .8), vn(wp.zx * 1.5 - uTime * .7 + 7.)) - .5) * .06 + (vec2(vn(wp.xz * .33 + uTime * .3), vn(wp.zx * .39 - uTime * .2)) - .5) * .035) * mix(1., .4, smoothstep(30., 250., p.z));
               vec3 N = normalize(vec3(rp.x, 1., rp.y)), wr = reflect(wv, N); wr.y = max(wr.y, .004);
               vec3 R = (vec4(wr, 0.) * uCamWorld).xyz; R.z = -R.z;
               float L = 170.; if(R.z < 0.) L = min(L, (p.z - .3) / -R.z);
@@ -101,7 +103,7 @@ export class CinematicPass extends Pass {
               float tm = 1.; if(du.y > 0.) tm = min(tm, (.998 - u0.y) / du.y); else if(du.y < 0.) tm = min(tm, (.002 - u0.y) / du.y);
               if(du.x > 0.) tm = min(tm, (.998 - u0.x) / du.x); else if(du.x < 0.) tm = min(tm, (.002 - u0.x) / du.x);
               float tp = 0., zp = p.z, hit = 0.; vec2 hu = v;
-              for(int i = 0; i < SSR_STEPS; i++){
+              for(int i = 0; i < SSR_STEPS && p.z < 190.; i++){
                 float fi = (float(i) + .1 + ph * .9) / float(SSR_STEPS), t = tm * fi * mix(fi, 1., .45); vec2 uv = u0 + du * t; float z = 1. / mix(k0, k1, t), sz = Z(uv), dz = z - sz;
                 if(dz > .03 + z * .002 && dz < max(.7, (z - zp) * 1.6) && sz < f * .5){
                   float lo = tp, hi = t;
@@ -110,6 +112,8 @@ export class CinematicPass extends Pass {
                 }
                 tp = t; zp = z;
               }
+              // what the walk cannot reach: the far shore, mirrored where the wave turns the eye
+              if(hit < .5 && lake && R.z > 0.){ vec2 um = R.xy / (pj * R.z) * .5 + .5; if(um.x > 0. && um.x < 1. && um.y > 0. && um.y < 1.){ float sz = Z(um); if(sz > max(45., p.z * .8) && sz < f * .5){ hu = um; hit = 1.; } } }
               if(hit > .5){
                 vec4 h4 = textureLod(tC, hu, 0.); vec3 rc = h4.rgb; float l = max(rc.r, max(rc.g, rc.b));
                 rc = max(vec3(0.), mix(vec3(dot(rc, vec3(.3, .59, .11))), rc, 1. + .5 * uNight)); rc *= 1. + uNight * 3.4 * smoothstep(.45, 1.3, l); // lamps and lit windows are far brighter than the screen can show
@@ -117,7 +121,7 @@ export class CinematicPass extends Pass {
                 float edge = smoothstep(0., .05, hu.x) * (1. - smoothstep(.95, 1., hu.x)) * (1. - smoothstep(.90, 1., hu.y));
                 float fr = mix(.24, .15, uNight) + mix(.76, .85, uNight) * pow(1. - clamp(-wv.y, 0., 1.), mix(3., 4.2, uNight)); fr *= mix(1.5, 1., uNight);
                 rc -= vec3(dot(uSky, vec3(.3, .59, .11))) * uSkyK; // the ground already mirrors open sky, so only the difference counts: a tree or a wall darkens it
-                ssr = rc * edge * fr * (1. - smoothstep(120., 190., p.z)) * uSSR;
+                ssr = rc * edge * fr * (1. - smoothstep(lake ? 600. : 120., lake ? 900. : 190., p.z)) * uSSR;
               }
             }
           }

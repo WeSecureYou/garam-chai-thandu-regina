@@ -61,39 +61,62 @@ function deepThings(noise, thin) {
         if(a<.003) discard; gl_FragColor=vec4(.45,.85,.72,a*.17); }`,
   }));
   shafts.frustumCulled = false; shafts.renderOrder = 8;
-  group.add(shafts, specks); group.visible = false; group.userData.uni = uni; return group;
+  // the deep itself: beyond the bed there is only dark water, never the sky or the land
+  const back = new THREE.Mesh(new THREE.SphereGeometry(36, 16, 10), new THREE.MeshBasicMaterial({ color: 0x03100f, side: THREE.BackSide }));
+  back.frustumCulled = false; back.renderOrder = 4.5;
+  group.add(back, shafts, specks); group.visible = false; group.userData.uni = uni; group.userData.back = back; return group;
 }
 
-// The bank: a band of wet sand and mud on the land side of every shore, darkest where the water last reached.
-// The water itself, the edge of it and its foam are drawn by lake.js.
-function shoreStrip(lake, U) {
+// The bank: sand and mud on the land side of every shore, and the swash: each wave that arrives runs a thin sheet up
+// the sand with a torn lip of foam, slides back, and leaves the sand dark until the next. lake.js draws the water.
+function shoreStrip(lake) {
   const pos = [], at = [], idx = [];
   for (const [x0, z0, x1, z1] of lake.shore.edges) {
     const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz); if (l < .05) continue;
     let nx = -dz / l, nz = dx / l; if (lake.shore.inside((x0 + x1) / 2 + nx * .3, (z0 + z1) / 2 + nz * .3)) { nx = -nx; nz = -nz; } // now points at the land
     const o = pos.length / 3, ux = dx / l, uz = dz / l;
     // a little long at both ends, so the bends close up
-    for (const [x, z, e] of [[x0, z0, -.7], [x1, z1, .7]]) for (const d of [-.5, .5, 2.1]) { pos.push(x + ux * e + nx * d, .015, z + uz * e + nz * d); at.push(d, e < 0 ? e : l + e); }
+    for (const [x, z, e] of [[x0, z0, -.7], [x1, z1, .7]]) for (const [d, y] of [[-.5, .17], [.55, .15], [2.4, .012]]) { pos.push(x + ux * e + nx * d, y, z + uz * e + nz * d); at.push(d, e < 0 ? e : l + e); }
     idx.push(o, o + 1, o + 3, o + 3, o + 1, o + 4, o + 1, o + 2, o + 4, o + 4, o + 2, o + 5);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('shore', new THREE.Float32BufferAttribute(at, 2)); g.setIndex(idx);
   const N = new Float32Array(pos.length); for (let i = 1; i < N.length; i += 3) N[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
   const m = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), open = { value: 1 };
   m.onBeforeCompile = sh => {
-    sh.uniforms.uT = U.time; sh.uniforms.uOpen = open;
+    const U = lake.U; sh.uniforms.uT = U.uT; sh.uniforms.tN = U.tN; sh.uniforms.uAmp = U.uAmp; sh.uniforms.uSkyC = U.uSkyC; sh.uniforms.uOpen = open;
     sh.vertexShader = 'attribute vec2 shore; varying vec2 vS; varying vec2 vP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vS=shore; vP=position.xz;');
-    sh.fragmentShader = `varying vec2 vS; varying vec2 vP; uniform float uT; uniform float uOpen;
+    sh.fragmentShader = `varying vec2 vS; varying vec2 vP; uniform float uT, uOpen, uAmp; uniform sampler2D tN; uniform vec3 uSkyC;
       float sh1(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
       float sn1(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(sh1(i),sh1(i+vec2(1,0)),f.x),mix(sh1(i+vec2(0,1)),sh1(i+vec2(1,1)),f.x),f.y); }
       ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        float big=sn1(vP*.45), mid=sn1(vP*1.7), fin=sn1(vP*7.), peb=sn1(vP*19.);
-        float d=vS.x+(big-.5)*1.1+(mid-.5)*.45+sin(uT*1.1+big*7.)*.12;      // metres up the bank
-        float wet=1.-smoothstep(.15,.95,d);
+        float big=texture2D(tN,vP*.021+uT*vec2(.006,.003)).a, mid=sn1(vP*1.3), fin=sn1(vP*7.), peb=sn1(vP*19.);
+        // the same clock as the foam lines on the water: one arrives, runs up fast, slides back slowly
+        float cyc=uT*.19+big*1.3-.8, ph=fract(cyc), nth=floor(cyc);
+        float top=(.5+.8*sn1(vP*.21+nth*3.7))*(.7+.3*min(uAmp,2.4));
+        float up=ph<.3?sin(ph*5.236):pow(max(0.,1.-(ph-.3)/.7),1.5);
+        float d=vS.x+(sn1(vP*.45)-.5)*.5;                    // metres up the bank
+        float rag=(mid-.5)*.3+(fin-.5)*.09;
+        float front=.12+up*top+rag;
+        float film=1.-smoothstep(front-.05,front+.01,d);
+        float soaked=ph<.3?front:.12+top+rag;
+        float wet=max((1.-smoothstep(soaked-.03,soaked+.12,d))*(ph<.3?1.:1.-(ph-.3)*.8), 1.-smoothstep(.1,.6,d));
         vec3 dry=mix(vec3(.17,.14,.095),vec3(.29,.245,.165),fin)*(.85+.3*peb);
-        diffuseColor.rgb=mix(dry,vec3(.062,.052,.036)*(.8+.5*peb),wet);
-        diffuseColor.a=(1.-smoothstep(.55,1.9,d+(fin-.5)*.55))*smoothstep(-.55,-.2,vS.x)*uOpen;`).replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);');
+        vec3 col=mix(dry,vec3(.062,.052,.036)*(.8+.5*peb),wet);
+        col=mix(col,vec3(.085,.068,.042)+uSkyC*.055,film*.6);    // a film of water keeps the sand brown and takes a little sky
+        vec2 q=vP+(vec2(sn1(vP*1.9),sn1(vP*2.3+7.))-.5)*.5;
+        float c=texture2D(tN,q*.85).b*.55+texture2D(tN,q*2.5+.3).b*.45;
+        // thick here, gone there: the lip is never one even line
+        float patchy=smoothstep(.28,.72,sn1(vP*.8+nth*1.7));
+        float lip=(1.-smoothstep(.02,.08+.16*patchy,abs(d-front+.08)))*smoothstep(.30,.70,c+(fin-.5)*.55)*(.35+.65*smoothstep(.02,.3,up))*(.35+.65*patchy);
+        float left=film*smoothstep(.70,.95,c+(sn1(vP*2.7)-.5)*.6)*patchy*(ph>.3?max(0.,1.-(ph-.3)*1.3):.55);
+        float foam=clamp(lip*1.15+left*.8,0.,1.);
+        diffuseColor.rgb=mix(col,vec3(.66,.70,.70),foam);
+        // sand only on the land side; out over the lake there is nothing of this but the thinning sheet and its foam
+        float sandA=(1.-smoothstep(.75,2.1,d+(fin-.5)*.55))*smoothstep(.02,.4,vS.x+(mid-.5)*.2);
+        float a=max(sandA, max(film*mix(.08,.5,smoothstep(0.,.5,vS.x)), foam*.92));
+        diffuseColor.a=a*smoothstep(-.5,-.05,vS.x)*(1.-smoothstep(2.0,2.35,vS.x))*uOpen;`).replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);');
   };
-  m.customProgramCacheKey = () => 'shore3';
+  m.customProgramCacheKey = () => 'shore6';
   const mesh = new THREE.Mesh(g, m); mesh.name = 'lake-shore'; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.renderOrder = 2; g.computeBoundingSphere(); mesh.userData.open = open; return mesh;
 }
 
@@ -113,7 +136,7 @@ export class Water {
 
     const lake = this.lake = new Lake(G);
     this.fx = new Splash(G.scene, lake.U.tN.value, G.thin);
-    if (G.ices?.length) { this.shore = shoreStrip(lake, G.U); G.scene.add(this.shore); }
+    if (G.ices?.length) { this.shore = shoreStrip(lake); G.scene.add(this.shore); }
 
     this._bub = Array.from({ length: BUBBLES }, () => ({ x: 0, y: -999, z: 0, vy: .8, age: 0, life: 0 })); this._bubI = 0; this._bubLive = 0;
     const bg = new THREE.BufferGeometry(); this._bubPos = new Float32Array(BUBBLES * 3).fill(-999); bg.setAttribute('position', new THREE.BufferAttribute(this._bubPos, 3));
@@ -258,8 +281,8 @@ export class Water {
     q.fizz -= dt;
     if (q.fizz <= 0) {
       q.fizz = .12;
-      if (s.engine < .98 && s.engine > .02) { const [x, z] = spot(rnd(-.3, .3) * S.W, S.L * rnd(.42, .56)); this.fx.boil(x, z, .4, .4, .35); this.bubble(x, Math.min(surf - .2, s.y + .4), z, 2, .5); }
-      if (afloat && s.cabin > .05 && s.cabin < .98) { const [x, z] = spot((Math.random() < .5 ? -.55 : .55) * S.W, rnd(-.2, .15) * S.L); this.fx.boil(x, z, .15, .7, .3); }
+      if (s.engine < .98 && s.engine > .02) { const [x, z] = spot(rnd(-.3, .3) * S.W, S.L * rnd(.42, .56)); this.fx.boil(x, z, .4, .4, .35); lake.push(x, z, .45, rnd(-.035, .035)); this.bubble(x, Math.min(surf - .2, s.y + .4), z, 2, .5); }
+      if (afloat && s.cabin > .05 && s.cabin < .98) { const [x, z] = spot((Math.random() < .5 ? -.55 : .55) * S.W, rnd(-.2, .15) * S.L); this.fx.boil(x, z, .15, .7, .3); lake.push(x, z, .4, rnd(-.03, .03)); }
       if (!afloat && q.under < 9) { const [x, z] = spot(rnd(-.45, .45) * S.W, rnd(-.3, .3) * S.L); this.bubble(x, roof - .2, z, 4, .4); if (q.under < 4) this.fx.boil(x, z, .5, .5, .55 * (1 - q.under / 5)); }
     }
     if (s.under) q.under += dt;
@@ -374,7 +397,8 @@ export class Water {
     if (d <= 0) return;
     const s = this.surfaceY(p.x, p.z), bed = Math.min(s - .25, BED(d) + .3);
     if (p.y < bed) p.y = bed;
-    if (Math.abs(p.y - s) < .13) p.y = s + (p.y < s ? -.13 : .13);
+    // well under or clear above: just under the surface the flat ground beyond the lake would show as a slab
+    if (p.y < s + .13 && p.y > s - .45) p.y = p.y < s - .12 && bed <= s - .45 ? s - .45 : s + .13;
     cam.updateMatrixWorld();
   }
 
@@ -471,6 +495,7 @@ export class Water {
     const f = G.scene.fog; f.color.setRGB(.016, .095, .092).multiplyScalar(day * Math.exp(-dep * .22)); f.density = .14 + dep * .012;
     sky.sun.intensity *= Math.exp(-dep * .3); sky.hemi.intensity *= .95 * Math.exp(-dep * .14);
     sky.hemi.color.lerp(this._c.setRGB(.12, .55, .55), .65); sky.hemi.groundColor.lerp(this._c.setRGB(.03, .16, .14), .7);
+    this.deep.userData.back.position.copy(cam);
     const u = this.deep.userData.uni; u.uT.value = this.t; u.uCam.value.copy(cam); u.uSun.value.copy(sky.sunDir); u.uLit.value = day * Math.exp(-dep * .2) * (.35 + .65 * sat(sky.sunDir.y * 2) * (1 - (sky.w?.cloud ?? .3) * .7));
     lake.U.uSkyC.value.multiplyScalar(day);
   }
