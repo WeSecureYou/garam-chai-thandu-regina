@@ -27,7 +27,7 @@ stood beside it. Signs and logos are missing on purpose until there is one free 
 | Regina City Hall | 2476 Victoria Avenue | Regina SK City Hall 2019.jpg, Mateus S. Figueiredo, CC BY-SA 4.0; City Hall - Regina (30194611568).jpg, Haydn Blackey, CC BY-SA 2.0 | **yes**, 28 December, but for the flags | height 59.5 m (map 51.6), 13 storeys, fins, arches at the top, tan concrete; flags missing, windows a little lighter |
 | SaskPower Building | 2025 Victoria Avenue | SaskPower Building, Regina.jpg, Daryl Mitchell, CC BY-SA 2.0; A | no, compared 28 December | wavy plan agrees; whole strips of the front had no windows, ends were brown brick, piers not white: rebuilt from the photograph and A, 13 storeys, not looked at in the game yet; sign missing |
 | Hotel Saskatchewan | 2125 Victoria Avenue | The Hotel Saskatchewan - Regina (42253506260).jpg, Haydn Blackey, CC BY-SA 2.0; Hotel-Saskatchewan.jpg, Drm310, CC BY-SA 3.0 | no, compared 28 December | shape, stone base and floors agree as far as trees let one see; brick far too dark: changed, not looked at again yet |
-| McCallum Hill Centre, Tower I | 1874 Scarth Street | McCallum Tower I, Regina.jpg, Daryl Mitchell, CC BY-SA 2.0; McCallum Centre Towers, street.jpg, Daryl Mitchell, CC BY-SA 2.0; A; B | **yes**, 28 December, but for the signs | grid, blue mirror glass and the one wide cut corner; signs missing |
+| McCallum Hill Centre, Tower I | 1874 Scarth Street | McCallum Tower I, Regina.jpg, Daryl Mitchell, CC BY-SA 2.0; McCallum Centre Towers, street.jpg, Daryl Mitchell, CC BY-SA 2.0; A; B | no, compared again 28 December | called a match too early: the white grid was far too weak beside the street photograph; now real bars, with the glass bridge to Tower II, not looked at in the game yet; signs missing |
 | McCallum Hill Centre, Tower II | 1881 Scarth Street | McCallum Centre Towers, street.jpg, Daryl Mitchell, CC BY-SA 2.0; A; B | not compared yet | one cut corner, the south-west one, as in A and B; signs missing |
 | Hill Centre III | 12th Avenue and Hamilton Street | Hill Centre III.png, Gibbs Gage Architects, CC BY-SA 4.0; A | no, compared 28 December | shape, floors and blue mirror glass now agree; the photograph is deeper blue still; lit rooms of the lower storeys not copied; sign missing |
 | FCC Tower | 1800 Hamilton Street | A; B | not compared yet | roof 58 m; its north-west side is not visible in either picture and is guessed; sign missing |
@@ -40,7 +40,7 @@ stood beside it. Signs and logos are missing on purpose until there is one free 
 | Conexus Plaza | 1801 Hamilton Street | A | not compared yet |  |
 | Alvin Hamilton Building | Hamilton Street north of 11th Avenue | A | not compared yet | height read from A, 43 m (open map 60); place of the tower on its base about 4 m either way; glass pyramid on the base and sign missing |
 | Trust and Loan Company Building | 1965 Hamilton Street | Trust and Loan Company Building, now a pub - Regina (42253499640).jpg, Haydn Blackey, CC BY-SA 2.0; A | no, compared 28 December | shape, brick, columns and cornices agree; a large pub board covers the upper windows, in the photograph there is only a small round sign at the side |
-| Avord Tower | 2002 Victoria Avenue | Avord Tower Regina.jpg, Drm310, CC BY-SA 3.0; Regina Avord Tower (9122573004).jpg, Daryl Mitchell, CC BY-SA 2.0; A | no, compared 28 December | 13 storeys of narrow windows, an open floor and a low car park, 48.5 m (open map 61.6): rebuilt from the photographs and A, not looked at in the game yet; sign missing |
+| Avord Tower | 2002 Victoria Avenue | Avord Tower Regina.jpg, Drm310, CC BY-SA 3.0; Regina Avord Tower (9122573004).jpg, Daryl Mitchell, CC BY-SA 2.0; A | **yes**, 28 December, but for the signs | 13 storeys of narrow windows, open floor, low car park, 48.5 m (open map 61.6); signs missing |
 | 1901 Victoria Avenue, cream flats | Victoria Avenue and Rose Street | A | not compared yet | height read from A, 38 m; the dark recess in its east side is missing |
 | Victoria Tower | 1855 Victoria Avenue | A | not compared yet | height read from A, 42 m (the open map has none) |
 | Ramada Plaza | 1818 Victoria Avenue | A | not compared yet | height read from A, 38 m (the open map has none); sign missing |
@@ -74,8 +74,27 @@ stood beside it. Signs and logos are missing on purpose until there is one free 
 | First Nations University |  | First Nations University 4.jpg, Nadiatalent, CC BY-SA 3.0 | no, compared 28 December | plan agrees; separate small windows where the photograph has unbroken bands of glass, tipi too thin and pale: rebuilt, not looked at in the game yet; north end should stand higher |
 | Dr John Archer Library | | John Archer Library, University of Regina.jpg, Grahampurse, CC BY-SA 4.0 | not compared yet | walls whiter, the tall windows darker in the photograph |
 | Archer tower flats | | none collected yet | not compared yet | modelled earlier, source of the look not written down |
+| Canada Life building, Scarth Street | Scarth Street across from Victoria Park | Dominion Government Building (536534280).jpg (at its left edge), Sandra Cohen-Rose and Colin Rose, CC BY 2.0; A | no, not looked at yet | three steps, heights 22, 27 and 35 m read from A; sign missing |
+| The Gardens on Rose | 2055 Rose Street | A | no, not looked at yet | west and north side guessed; roof terrace missing |
+| RBC | 11th Avenue and Hamilton Street | A | no, not looked at yet | height read from A, 35 m (open map 4.8); street floor guessed; signs missing |
+| Flats over the Cornwall Centre | Hamilton Street north of 11th Avenue | A; B | no, not looked at yet | not in the open map: place and height, 46 m, read from A and B, about 4 m either way; missing when seen from very far |
+| Canada Post | Saskatchewan Drive | B | no, not looked at yet | heights read from B, back and east side guessed; sign missing |
+| Cornwall Centre ExpressPark, west | Saskatchewan Drive | B | no, not looked at yet | no cars on the roof |
+| Car park | Saskatchewan Drive and Lorne Street | B | no, not looked at yet | ramps missing |
+| Land Titles Building | 2205 Victoria Avenue | Land Titles Building - Regina (43344249754).jpg, Haydn Blackey, CC BY-SA 2.0; A | no, not looked at yet | lettering in the frieze missing; side walls simplified |
+| St. Paul's Cathedral | McIntyre Street and 12th Avenue | St Pauls Cathedral Regina.jpg, Mpeel, CC BY-SA 4.0 | no, not looked at yet | nave behind the trees guessed |
+| The Trianon | McIntyre Street and 12th Avenue | same picture as St. Paul's | no, not looked at yet | back guessed |
+| Municipal Hail Building | 2100 Cornwall Street | The municipal hail building (4973556741).jpg, waferboard, CC BY 2.0 | no, not looked at yet | south and west side guessed; boards and lettering missing |
+| NCO Building | Albert Street | A; Snowy Victoria Ave, Regina, SK.jpg, Daniel Paquet, CC BY-SA 2.0 | no, not looked at yet | height estimated from A, about 46 m |
+| Court House | Victoria Avenue | A | no, not looked at yet | front on the avenue guessed |
+| White block behind City Hall | Smith Street | A | no, not looked at yet | name not known; west side guessed |
+| Ribbed block beside City Hall | Albert Street | A | no, not looked at yet | name not known; west side guessed |
+| Yellow brick flats | south of Victoria Avenue, Lorne Street | A | no, not looked at yet | windows counted only as far as the trees allow |
+| Flats with the red roof | beside them | A | no, not looked at yet | low part only seen from above |
+| Saskatchewan Government Telephones | 2340 Albert Street | 2340Albert Regina Government Telephone.jpg, Mpeel, CC BY-SA 4.0 | no, not looked at yet | back guessed |
+| Cooper Place | 2350 Albert Street | same picture | no, not looked at yet | 11 storeys (open list of tall buildings); top not in the picture |
 
-**Score: 2 matches (City Hall and McCallum Hill Tower I, both without their signs or flags), 17 compared and still off, 32 modelled and not compared, of 95,812.**
+**Score: 2 matches (City Hall and Avord Tower, both without their signs or flags), 17 compared and still off, 32 modelled earlier and not compared, 19 modelled on 28 December and not looked at in the game yet, of 95,812.**
 
 ## Street by street
 Footprints are the open map's everywhere. Measured floors and heights are in `tools/measured.json`, with the source of each.
