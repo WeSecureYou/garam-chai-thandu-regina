@@ -322,11 +322,10 @@ export class MotionBlurPass extends Pass {
         uN: { value: .12 },
         uF: { value: 6000 },
         uAsp: { value: 1 },
-        uVP: { value: new THREE.Vector2(.5, .5) },
-        uCarC: { value: new THREE.Vector2(.5, .5) },
-        uCarR: { value: new THREE.Vector2() },
-        uCarZ: { value: new THREE.Vector2() },
-        uTurn: { value: new THREE.Vector2() },
+        uRe: { value: new THREE.Matrix4() },
+        uBox: { value: new THREE.Matrix4() },
+        uHalf: { value: new THREE.Vector3() },
+        uRect: { value: new THREE.Vector4(2, 2, 2, 2) },
         uGlow: { value: 0 },
       },
       defines: { TAPS: taps },
@@ -335,35 +334,32 @@ export class MotionBlurPass extends Pass {
         varying vec2 v;
         uniform sampler2D tC, tD;
         uniform float uAmt, uTime, uFP, uN, uF, uAsp, uGlow;
-        uniform vec2 uVP, uCarC, uCarR, uCarZ, uTurn;
+        uniform mat4 uRe; // where a point of this picture was in the last one
+        uniform mat4 uBox; // from the picture into the car's own space
+        uniform vec3 uHalf; uniform vec4 uRect; // the car's box, and the part of the picture it can be in
         // by day a bright pixel must not smear; in the dark that is exactly what a passing lamp does
         float lw(vec3 c){ float m = max(c.r, max(c.g, c.b)); return mix(1. / (1. + m * 2.), .5 + min(m, 5.) * .8, uGlow); }
-        float linZ(vec2 u){ float d = texture2D(tD, clamp(u, vec2(0.), vec2(1.))).r; return uN * uF / max(uF - d * (uF - uN), 1e-4); }
+        float raw(vec2 u){ return texture2D(tD, clamp(u, vec2(0.), vec2(1.))).r; }
+        float lin(float d){ return uN * uF / max(uF - d * (uF - uN), 1e-4); }
+        // 1 on the car itself, 0 on the road under and beside it
+        float onCar(vec2 u, float d){ vec4 p = uBox * vec4(vec3(u, d) * 2. - 1., 1.); vec3 q = abs(p.xyz / p.w - vec3(0., uHalf.y + .05, 0.)) - uHalf; return 1. - smoothstep(-.02, .05, max(q.x, max(q.y, q.z))); }
         void main(){
           vec4 base = texture2D(tC, v);
-          float z = linZ(v);
-          vec2 c = v - uVP;
-          vec2 ca = vec2(c.x * uAsp, c.y);
-          float rad = length(ca);
-          vec2 dir = rad > 1e-4 ? normalize(vec2(ca.x / uAsp, ca.y)) : vec2(0., 1.);
-          float radialW = smoothstep(.10, .60, rad);
-          float nearW = 1. - smoothstep(2., 38., z);
-          float farW = smoothstep(120., 500., z) * .35;
-          float wgt = clamp(radialW * (.34 + .78 * nearW) + radialW * farW * .4, 0., 1.3);
+          float d0 = raw(v), z = lin(d0);
           float sharp = 0.;
           if(uFP > .5){
-            sharp = max(sharp, 1. - smoothstep(1.15, 2.2, z));
-          } else if(uCarR.x > 0.){
-            vec2 e = (v - uCarC) / uCarR;
-            e *= e; float ell = 1. - smoothstep(.62, 1., dot(e, e)); // a rounded box: the bumper and the exhaust tips stay sharp too
-            float zin = smoothstep(uCarZ.x - 1.6, uCarZ.x + .6, z) * (1. - smoothstep(uCarZ.y - .6, uCarZ.y + 1.6, z));
-            sharp = max(sharp, ell * zin);
+            sharp = max(sharp, 1. - smoothstep(1.4, 2.8, z));
           }
-          float turnW = clamp(length(uTurn), 0., 1.) * smoothstep(.04, .5, rad);
+          vec2 rc = max(uRect.xy - v, v - uRect.zw); bool by = uFP < .5 && max(rc.x, rc.y) < .06;
+          if(by) sharp = onCar(v, d0);
           float edgeD = min(min(v.x, 1. - v.x), min(v.y, 1. - v.y));
           float ef = mix(.3, 1., smoothstep(0., .055, edgeD));
-          vec2 tang = vec2(-dir.y, dir.x);
-          vec2 off = (dir * (uAmt * wgt * .052) + (tang * uTurn.x + vec2(0., 1.) * uTurn.y) * turnW * .030) * ef * (1. - sharp);
+          // the streak follows the real path of this very point across the picture: forwards from the vanishing point,
+          // sideways out of a side window, along the turn in a bend, and nothing at all when nothing moves
+          vec4 was = uRe * vec4(v * 2. - 1., d0 * 2. - 1., 1.);
+          vec2 off = was.w > 0. ? (v - (was.xy / was.w * .5 + .5)) * uAmt : vec2(0.);
+          float ol = length(off * vec2(uAsp, 1.));
+          off *= min(1., .055 / max(ol, 1e-5)) * smoothstep(.0008, .003, ol) * ef * (1. - sharp);
           if(dot(off, off) < 1e-9){ gl_FragColor = base; return; }
           float ph = fract(52.9829189 * fract(dot(gl_FragCoord.xy + vec2(mod(uTime * 47., 173.), mod(uTime * 31., 149.)), vec2(.06711056, .00583715))));
           float wb = lw(base.rgb);
@@ -373,9 +369,10 @@ export class MotionBlurPass extends Pass {
           for(int i = 0; i < TAPS; i++){
             float tt = (float(i) + ph) / float(TAPS) - .5;
             vec2 suv = (floor(clamp(v + off * tt, vec2(.0015), vec2(.9985)) / px) + .5) * px;
-            float zs = max(linZ(suv), linZ(suv + od * sign(tt))); // a pixel on an edge already holds some of what is behind it
+            float ds = raw(suv), zs = lin(max(ds, raw(suv + od * sign(tt)))); // a pixel on an edge already holds some of what is behind it
             float dw = 1. - smoothstep(2.5, 11., abs(zs - z));
             if(z > 400. && zs > 400.) dw = 1.;
+            if(by) dw *= 1. - onCar(suv, ds); // the car does not run out into the road
             vec3 cs = texture2D(tC, suv).rgb;
             dw *= lw(cs);
             col += cs * dw;
@@ -390,35 +387,33 @@ export class MotionBlurPass extends Pass {
     this.q = new FullScreenQuad();
   }
 
-  setBlur(amt, yawRate, pitchRate, car, fp, t, glow = 0) {
-    const u = this.material.uniforms, cam = this.cam;
+  // look: how much of the camera's own turning counts (little while the player looks around)
+  setBlur(amt, car, fp, t, glow = 0, dt = 1 / 60, look = 1) {
+    const u = this.material.uniforms, cam = this.cam, was = this.was ||= { p: new THREE.Vector3(), q: new THREE.Quaternion(), m: new THREE.Matrix4(), n: 0 };
     u.uGlow.value = glow;
-    u.uAmt.value = amt;
     u.uTime.value = t;
     u.uFP.value = fp ? 1 : 0;
     u.uN.value = cam.near;
     u.uF.value = cam.far;
     u.uAsp.value = cam.aspect;
-    u.uTurn.value.set(THREE.MathUtils.clamp(yawRate || 0, -3, 3) * .4, THREE.MathUtils.clamp(pitchRate || 0, -3, 3) * .4);
-    const vp = u.uVP.value;
-    vp.set(.5, .5);
-    if (car && Math.hypot(car.vx || 0, car.vz || 0) > 1) {
-      V_MB.set(car.x + car.vx * 4, cam.position.y, car.z + car.vz * 4).project(cam);
-      if (V_MB.z < 1 && V_MB.z > -1 && Number.isFinite(V_MB.x)) vp.set(THREE.MathUtils.clamp(V_MB.x * .5 + .5, .12, .88), THREE.MathUtils.clamp(V_MB.y * .5 + .5, .15, .85));
+    cam.matrixWorld.decompose(MB_P, MB_Q, MB_S);
+    const cut = !was.n || !(dt > 0) || MB_P.distanceTo(was.p) > 8 || MB_Q.angleTo(was.q) > .5; this.moves = !cut;
+    if (!cut) { // half a frame of open shutter at 60 pictures a second, however long this one took
+      u.uAmt.value = amt * .85 * Math.min(1.5, 1 / 60 / dt);
+      MB_R.copy(MB_Q).slerp(was.q, look);
+      u.uRe.value.compose(was.p, MB_R, MB_S.set(1, 1, 1)).invert().premultiply(was.m).multiply(cam.matrixWorld).multiply(cam.projectionMatrixInverse);
     }
-    const cc = u.uCarC.value, cr = u.uCarR.value, cz = u.uCarZ.value;
-    cr.set(0, 0);
-    if (car && !fp) {
-      V_MB.set(car.x, .75, car.z);
-      const dist = Math.max(1, cam.position.distanceTo(V_MB));
-      const th = Math.tan(THREE.MathUtils.degToRad(cam.fov * .5));
-      V_MB.project(cam);
-      if (V_MB.z < 1 && Number.isFinite(V_MB.x)) {
-        cc.set(V_MB.x * .5 + .5, V_MB.y * .5 + .5);
-        cr.set(
-          THREE.MathUtils.clamp((car.spec.width * .5 + .3) / (2 * dist * th * cam.aspect) * 1.42, .05, .5),
-          THREE.MathUtils.clamp((car.spec.height * .62 + .3) / (2 * dist * th) * 1.85, .05, .5));
-        cz.set(dist - car.spec.length * .75, dist + car.spec.length * .75);
+    was.p.copy(MB_P); was.q.copy(MB_Q); was.m.copy(cam.projectionMatrix); was.n = 1;
+    const re = u.uRect.value.set(2, 2, 2, 2), g = car?.v?.group;
+    if (g && !fp) {
+      const S = car.spec, h = u.uHalf.value.set(S.width / 2 + .14, Math.max(S.height, S.width < 1.2 ? 1.9 : 0) / 2 + .06, S.length / 2 + .16);
+      u.uBox.value.copy(g.matrixWorld).invert().multiply(cam.matrixWorld).multiply(cam.projectionMatrixInverse);
+      re.set(1, 1, 0, 0);
+      for (let i = 0; i < 8; i++) {
+        V_MB.set(i & 1 ? h.x : -h.x, i & 2 ? h.y * 2 : 0, i & 4 ? h.z : -h.z).applyMatrix4(g.matrixWorld).applyMatrix4(cam.matrixWorldInverse);
+        if (V_MB.z > -cam.near) { re.set(0, 0, 1, 1); break; }
+        V_MB.applyMatrix4(cam.projectionMatrix); const x = V_MB.x * .5 + .5, y = V_MB.y * .5 + .5;
+        re.set(Math.min(re.x, x), Math.min(re.y, y), Math.max(re.z, x), Math.max(re.w, y));
       }
     }
   }
@@ -438,6 +433,6 @@ export class MotionBlurPass extends Pass {
   }
 }
 
-const V_MB = new THREE.Vector3();
+const V_MB = new THREE.Vector3(), MB_P = new THREE.Vector3(), MB_S = new THREE.Vector3(), MB_Q = new THREE.Quaternion(), MB_R = new THREE.Quaternion();
 const V_FWD = new THREE.Vector3();
 const V_SUN = new THREE.Vector3();

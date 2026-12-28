@@ -157,12 +157,13 @@ export function rickshaw(b, c, seed) {
   b.box(0.44, 0.26, 0.08, 0, 0.82, 0.16, BLACK, LEATHER, { r: 0.03, rx: -0.12, seg: 1, ...nw });
   // Partition bar behind driver + steering column + dash shelf + handlebars
   b.bar([-0.58, 0.94, 0.08], [0.58, 0.94, 0.08], 0.016, CHR, CHROME, { seg: 5, ...nw });
-  b.bar([0, 0.50, 0.84], [0, 0.98, 0.70], 0.028, BLACK, STEEL, { seg: 5, ...nw });
+  b.bar([0, 0.50, 0.84], [0, 1.10, 0.80], 0.028, BLACK, STEEL, { seg: 5, ...nw });
   b.box(0.92, 0.06, 0.22, 0, 0.99, 0.80, BLACK, PLASTIC, { r: 0.018, seg: 0, ...nw });
-  b.tube([[-0.32, 1.03, 0.55], [-0.18, 1.02, 0.67], [0, 0.99, 0.70], [0.18, 1.02, 0.67], [0.32, 1.03, 0.55]], 0.018, CHR, CHROME, { n: 8, seg: 4, ...nw });
+  const turns = { ...nw, bucket: 'bar' }; // the handlebar goes round with the front wheel
+  b.tube([[-0.32, 1.15, 0.70], [-0.18, 1.14, 0.79], [0, 1.10, 0.80], [0.18, 1.14, 0.79], [0.32, 1.15, 0.70]], 0.018, CHR, CHROME, { n: 8, seg: 4, ...turns });
   for (const s of [-1, 1]) {
-    b.bar([s * 0.35, 1.035, 0.52], [s * 0.27, 1.025, 0.59], 0.028, BLACK, RUBBER, { seg: 5, ...nw });
-    b.bar([s * 0.26, 1.03, 0.61], [s * 0.34, 1.035, 0.56], 0.008, CHR, CHROME, { seg: 3, ...nw });
+    b.bar([s * 0.36, 1.155, 0.67], [s * 0.26, 1.145, 0.74], 0.024, BLACK, RUBBER, { seg: 5, ...turns });
+    b.bar([s * 0.25, 1.15, 0.78], [s * 0.35, 1.155, 0.72], 0.008, CHR, CHROME, { seg: 3, ...turns });
   }
   // Authentic Bajaj fare meter with red flag & glowing green/red LCD digits
   b.box(0.14, 0.11, 0.08, 0.32, 1.06, 0.79, BLACK, PLASTIC, { seg: 0, ...nw });
@@ -226,7 +227,7 @@ export function rickshaw(b, c, seed) {
   for (let i = 0; i <= 10; i++) { const a = 0.28 + (2.45 * i) / 10; guard.push([fz + Math.cos(a) * (wr + 0.056), wr + Math.sin(a) * (wr + 0.056)]); }
   for (let i = 10; i >= 0; i--) { const a = 0.28 + (2.45 * i) / 10; guard.push([fz + Math.cos(a) * (wr + 0.032), wr + Math.sin(a) * (wr + 0.032)]); }
   b.slab(guard, 0.165, green, PAINT_AGED, { bucket: 'fork', bevel: 0.014, bevSeg: 1 });
-  return { wheels: [fz, rz, wr, 0.13, 'steelRed', tw], single: true, fork: [0, 0.56, fz - 0.06] };
+  return { bar: { at: [0, 1.10, 0.80], axis: [0, 0.60, -0.10], grip: [0.31, 1.15, 0.705] }, wheels: [fz, rz, wr, 0.13, 'steelRed', tw], single: true, fork: [0, 0.56, fz - 0.06] };
 }
 
 // ---------------------------------------------------------------- Honda Activa type scooter (step-through)
@@ -550,7 +551,7 @@ export function chakdo(b, c, seed) {
   b.headlamp(0, 1.11, 1.358, 0.10, { fork: true });
   b.tassel(0.48, 1.26, 0.99, 0.16); b.tassel(-0.48, 1.26, 0.99, 0.16);
   b.nimbu(0.12, 0.98, 1.35, 0.7);
-  return { wheels: [fz, rz, wr, 0.14, 'steelRed', 0.72], single: true, fork: [0, 1.12, 1.17] };
+  return { bar: { grip: [0.41, 1.274, 1.012] }, wheels: [fz, rz, wr, 0.14, 'steelRed', 0.72], single: true, fork: [0, 1.12, 1.17] };
 }
 
 // ---------------------------------------------------------------- Tata Ace type tempo ("Chhota Hathi" cargo pickup)

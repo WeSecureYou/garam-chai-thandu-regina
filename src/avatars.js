@@ -745,10 +745,12 @@ export class RealisticAvatar {
       applyCharEuler(B.get('Bip01_R_Forearm'),  root, -0.28, 0.15, 0);
       applyCharEuler(B.get('Bip01_L_Thigh'), root, 0, 0.22, 0);
       applyCharEuler(B.get('Bip01_R_Thigh'), root, 0, -0.22, 0);
+    }
+    if (state === 'ride' || state === 'drive') {
       const bars = parentGroup?.parent?.userData.bars;
       if (bars && this.lodLevel < 2 && abs(parentGroup.position.z - bars[3]) < .02) { // both hands closed round the handlebar
-        root.updateWorldMatrix(true, true); const V = this._hb ||= [0, 1, 2, 3].map(() => new THREE.Vector3()), q = parentGroup.parent.getWorldQuaternion(new THREE.Quaternion());
-        for (const [side, k] of [['L', 1], ['R', -1]]) { V[0].set(bars[0] * k, bars[1], bars[2]).applyMatrix4(parentGroup.parent.matrixWorld); this.grip(side, V[0], V[1].set(0, -.45, 1).normalize().applyQuaternion(q), V[2].set(-k, 0, .3).normalize().applyQuaternion(q), V[3].set(k * .7, -1, -.2).applyQuaternion(q)); }
+        root.updateWorldMatrix(true, true); const turn = bars[4], V = this._hb ||= [0, 1, 2, 3].map(() => new THREE.Vector3()), q = (turn || parentGroup.parent).getWorldQuaternion(this._hbq ||= new THREE.Quaternion());
+        for (const [side, k] of [['L', 1], ['R', -1]]) { V[0].set(bars[0] * k, bars[1], bars[2]); turn ? V[0].sub(turn.position).applyMatrix4(turn.matrixWorld) : V[0].applyMatrix4(parentGroup.parent.matrixWorld); this.grip(side, V[0], V[1].set(0, -.45, 1).normalize().applyQuaternion(q), V[2].set(-k, 0, .3).normalize().applyQuaternion(q), V[3].set(k * .7, -1, -.2).applyQuaternion(q)); }
       }
     } else if (state === 'eat' || state === 'drinkchai') {
       if (state === 'drinkchai') prop = 'chai';
