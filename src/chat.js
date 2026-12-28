@@ -1,6 +1,7 @@
 // Room chat: everyone in the room reads the same messages. T opens it on a keyboard, the bubble button on a phone.
 import { X } from './lifeui.js';
 import { esc } from './hud.js';
+import { stopRequest } from './passenger.js';
 import { QUICK } from './multi.js';
 const COL = ['#ffc65c', '#8fd8ff', '#9ff0b5', '#ffa8c5', '#d3b8ff', '#ffd9a0', '#a6f2ea', '#f5f08c'];
 const clean = t => String(t ?? '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140);
@@ -16,7 +17,16 @@ export class Chat {
   shut() { if (!this.open) return; const G = this.G; this.open = false; G.typing = false; this.inp.blur(); this.draw(); if (G.playing && !G.paused && !G.hud.sheet?.isConnected) G.play(); }
   send(t) { const G = this.G, M = G.multi; t = clean(t); if (!t || !M.on) return; const now = performance.now(); if (now - (this.last || -1e9) < 450) return; this.last = now; M.tell('chat', { m: t }); this.add(M.me, G.myName(), t, 1); }
   // text from another player: cleaned, shortened, and slowed down if someone floods
-  heard(id, o, t) { const now = performance.now(); o.ct = (o.ct || []).filter(q => now - q < 6000); if (o.ct.length > 7) return; o.ct.push(now); t = clean(t); if (!t) return; this.add(id, o.d.n, t); this.G.sfx('coin'); if (!t.startsWith('/')) { o.bub = t.length > 46 ? t.slice(0, 44) + '…' : t; o.bubT = now + 5500; this.G.multi.untag(o); } }
+  heard(id, o, t) { const now = performance.now(); o.ct = (o.ct || []).filter(q => now - q < 6000); if (o.ct.length > 7) return; o.ct.push(now); t = clean(t); if (!t) return; const G = this.G;
+    G.sfx('coin');
+    if (G.player.car && o.d.o === G.multi.me && (t === stopRequest.en || t === stopRequest.gu)) {
+      // Keep the request in history, but show it only once on the road.
+      this.sys(X(`${o.d.n}: ${stopRequest.gu}`, `${o.d.n}: ${stopRequest.en}`));
+      if (!this.open) G.hud.note({ gu: `${o.d.n}ને ઊતરવું છે, ગાડી રોકો.`, en: `${o.d.n} asks you to stop`, stop: true }, 'msg');
+      return;
+    }
+    this.add(id, o.d.n, t);
+    if (!t.startsWith('/')) { o.bub = t.length > 46 ? t.slice(0, 44) + '…' : t; o.bubT = now + 5500; this.G.multi.untag(o); } }
   // what was said on a server before you came
   past(L) { if (!Array.isArray(L)) return; for (const q of L.slice(-25)) if (Array.isArray(q)) this.log.push({ id: 'past:' + clean(q[0]).slice(0, 14), n: clean(q[0]).slice(0, 14), t: clean(q[1]), act: !!q[2], past: 1, at: -1e9 }); if (this.log.length > 60) this.log.splice(0, this.log.length - 60); }
   sys(l) { this.add('', '', this.G.hud.lang() === 'en' ? l.en : l.gu); }

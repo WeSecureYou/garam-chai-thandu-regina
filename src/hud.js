@@ -60,8 +60,8 @@ export class Hud {
     if (o.en === 'Reconnecting…') this.G.cloud?.badge();
     const queue = this.pendingNotes ||= [];
     // Connection and latch state can change again before a queued notice appears.
-    const transient = o.en === 'Reconnecting…' || /^Doors (locked|unlocked)$/.test(o.en);
-    if (transient || this.currentNote?.transient) {
+    const transient = o.stop || o.en === 'Reconnecting…' || /^Doors (locked|unlocked)$/.test(o.en);
+    if (transient || (this.currentNote?.transient && !this.currentNote.o.stop)) {
       clearTimeout(this.noteTimer);
       this.currentNote = null;
       this.notes.querySelector('.nt')?.remove();
