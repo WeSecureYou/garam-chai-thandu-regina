@@ -42,6 +42,9 @@ export function parseMap(m, outer = { b: {}, s: {} }) {
 export function sampleEdge(e, s, out = {}) { // position + tangent at distance s
   s = Math.max(0, Math.min(e.len, s)); let i = 1; while (i < e.cum.length - 1 && e.cum[i] < s) i++; const t = (s - e.cum[i - 1]) / (e.cum[i] - e.cum[i - 1] || 1), p = e.p, x0 = p[i * 2 - 2], z0 = p[i * 2 - 1], dx = p[i * 2] - x0, dz = p[i * 2 + 1] - z0, l = Math.hypot(dx, dz) || 1; out.x = x0 + dx * t; out.z = z0 + dz * t; out.dx = dx / l; out.dz = dz / l; return out;
 }
+// is the kerb on side sd (1 right, -1 left, seen along the road) the inside of a sharp bend here? Nobody parks there: cars going round it would cut through
+const BD = {};
+export const insideBend = (e, s, q, sd) => { for (const r of [-9, -4.5, 4.5, 9]) { sampleEdge(e, s + r, BD); if ((BD.dz * q.dx - BD.dx * q.dz) * sd * Math.sign(r) > .39) return true; } return false; };
 // ---------- spatial hash of wall segments
 export class Walls {
   constructor(M) { this.C = 16; this.g = new Map(); this.box = []; for (const b of M.blds) this.house(b); }
