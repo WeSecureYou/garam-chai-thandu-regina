@@ -38,3 +38,16 @@
 #speed #doors kbd{font:650 16px/1 var(--f);background:none;color:inherit;padding:0}
 #speed #doors[aria-pressed=true],#tm #doors[aria-pressed=true]{background:var(--t0);color:var(--on-light)}
 #doors:focus-visible{outline:2px solid var(--t0);outline-offset:3px}
+
+/* The short-screen gauge moves into the old street and subtitle positions.
+   Reserve its full 268:192 canvas, even on a narrow window with a mouse. */
+@media (pointer:coarse),(max-width:760px),(max-height:560px){
+  #ui #speed:not([hidden]) ~ #street{display:none}
+  #ui #prompt{max-width:calc(100% - 36px);white-space:normal;text-align:center;line-height:1.32}
+  #ui #sub:not(:empty){border-radius:var(--r1);background:var(--smoke-2);padding:8px 14px}
+  #ui #sub:not(:empty) ~ #prompt{visibility:hidden}
+  #ui:has(#speed:not([hidden])) :is(#sub,#prompt){bottom:calc(132px + var(--sb))!important}
+}
+@media (max-width:760px) and (orientation:portrait){
+  #ui:has(#speed:not([hidden])) :is(#sub,#prompt){bottom:calc(38px + var(--sb) + 104px * var(--pad-scale,1) + min(28vw,115px))!important}
+}
