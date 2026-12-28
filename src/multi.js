@@ -145,7 +145,15 @@ export class Multi {
     }
     if (this.reRide?.id && !P.ride && !P.car && !G.inside) { const o = this.others.get(this.reRide.id); if (o?.v) { const rr = this.reRide; this.reRide = null; this.getOn(rr.id, rr.seat, 1); } }
     loud.sort((a, b) => a[0] - b[0]).forEach(([, o], i) => { const d = o.d; const mine = !!P.ride && P.rideId === o.id_; if (i > 1 && !mine) { o.eng?.stop(); o.eng = null; return; } const id = d.e >= 0 ? SOUNDS[d.e] : VEHICLES[d.v].engine; if (o.eng?.key !== id) { o.eng?.stop(); o.eng = G.audio.engine(id); o.eng.key = id; o.own = undefined; } if (o.own !== mine) { o.own = mine; o.eng.mod?.({ own: mine ? 1 : 0 }); } o.eng.mod?.({ loud: [1, 1.12, 1.28, 1.5][Math.floor(d.u / 3)], pops: [.45, .7, 1.25, 1.9][Math.floor(d.u / 3)], turbo: [0, .7, 1.2][d.u % 3] }); o.eng.set({ rpm0to1: o.eng.D ? d.r : clamp(.13 + d.r * .8, 0, 1), throttle: d.t, speed: o.f.speed, x: o.x, z: o.z }); }); this.street(dt); this.updateParked();
-    if (P.ride && !P.ride.trip) { const o = this.others.get(P.rideId); if (!o?.v) this.getOff(); else { P.x = o.x; P.z = o.z; P.vx = o.vx; P.vz = o.vz; P.yaw = o.yaw; if (G.me.group.parent !== o.v.group) o.v.group.add(G.me.group); this.shuffle(); this.seat(G.me.group, o.f.spec, P.seat || 0, o.v); } }
+    this.company(dt); if (P.ride && !P.ride.trip) { const o = this.others.get(P.rideId); if (!o?.v) this.getOff(); else { P.x = o.x; P.z = o.z; P.vx = o.vx; P.vz = o.vz; P.yaw = o.yaw; if (G.me.group.parent !== o.v.group) o.v.group.add(G.me.group); this.shuffle(); this.seat(G.me.group, o.f.spec, P.seat || 0, o.v); } }
+  }
+  // twice a second: a route to a friend follows them, a car shares one map pin, and whoever was let in takes a free seat
+  company(dt) {
+    if ((this.coT = (this.coT || 0) - dt) > 0) return; this.coT = .5; const G = this.G, P = G.player; let W = G.waypoint;
+    if (W?.who) { const o = this.others.get(W.who), q = G.pos(); if (!o || Math.hypot(o.d.x - q.x, o.d.z - q.z) < 14) { W = G.waypoint = null; G.routeT = 0; } else if (Math.hypot(o.d.x - W.x, o.d.z - W.z) > 12) { W.x = o.d.x; W.z = o.d.z; G.routeT = 0; } }
+    const A = this.aboard; if (A) { const o = this.others.get(A.id); if (!o?.d.v || P.car || P.ride || G.inside || performance.now() > A.until) this.aboard = null; else if (o.v) { this.aboard = null; this.getOn(A.id); } }
+    const L = this.jam.mates(); if (!L.length) { this.pinS = undefined; return; } const sig = W && !W.who ? `${Math.round(W.x)},${Math.round(W.z)}` : '', all = L.sort().join(), fresh = this.pinS === undefined || all !== this.pinL; this.pinL = all;
+    if (sig !== this.pinS && !(this.pinS === undefined && P.ride) || fresh && P.car) { if (sig) for (const id of L) this.tell('pin', { x: +W.x.toFixed(1), z: +W.z.toFixed(1) }, id); } this.pinS = sig;
   }
   // two friends' cars touch: whoever sees it first works it out and tells the other, so both screens show the same crash and it counts once
   knock(id, o, c, f) {
@@ -159,6 +167,8 @@ export class Multi {
     const nx = x / w, nz = z / w, v = w - (o.gT > n ? Math.max(0, o.gx * nx + o.gz * nz) : 0); o.kx = clamp(num(d.mx), -30, 30); o.kz = clamp(num(d.mz), -30, 30); o.kT = n + 350; if (v < .5) return;
     c.vx += nx * v; c.vz += nz * v; this.took(o, nx * v, nz * v); const h = Math.abs(nx * Math.sin(c.yaw) + nz * Math.cos(c.yaw)) > .7 ? c.spec.length / 2 : c.spec.width / 2; c.hit(v * 1.45, c.x - nx * h, c.z - nz * h, nx, nz);
   }
+  // may I come over? Their yes brings you to them, and into their car when a seat is free
+  comeTo(id) { const G = this.G, o = this.others.get(id); if (!o) return; this.asks = { id, t: performance.now() }; this.tell('jn', {}, id); G.hud.note(X(`${o.d.n}ને પૂછ્યું`, `Asked ${o.d.n}`), 'ok'); }
   // the cars friends are driving, for spray, smoke and snow
   driven(all) { let out = all; for (const o of this.others.values()) if (o.v && o.f) { if (out === all) out = [...all]; out.push(o.f); } return out; }
   // a friend's car on its four springs, worked out here from how it moves
@@ -282,7 +292,7 @@ export class Multi {
   // straight to a friend: used when an invitation is accepted
   hop(id) {
     const G = this.G, P = G.player, o = this.others.get(id); if (!o || G.race.on || G.life.s.jail || G.dying || Math.hypot(o.d.x - G.pos().x, o.d.z - G.pos().z) < 60 && !G.inside) return; if (G.uber.on) G.uber.cancel?.(); if (P.ride) this.getOff();
-    G.lifeui.fade(() => { if (G.life.s.jail || G.dying || G.race.on) return; const to = (this.others.get(id) || o).d; if (G.inside) G.leaveNow(true); const c = P.car, q = c && G.roads.near(to.x - Math.sin(to.a) * 12, to.z - Math.cos(to.a) * 12, e => e.main), a = Math.random() * 6.28, p = q && q.d < 60 ? q : { x: to.x + Math.sin(a) * 2.4, z: to.z + Math.cos(a) * 2.4 }; if (c) { c.x = p.x; c.z = p.z; c.vx = c.vz = 0; c.yaw = to.a; } else G.walls.push(p, .45); P.x = p.x; P.z = p.z; P.y = 0; P.vx = P.vz = P.vy = 0; G.routeT = 0; G.cy = to.a; for (let i = 0; i < 16 && G.city.update(P.x, P.z, 2) > 20; i++); this.send(); });
+    G.lifeui.fade(() => { if (G.life.s.jail || G.dying || G.race.on) return; const to = (this.others.get(id) || o).d; if (G.inside) G.leaveNow(true); for (let i = 0; i < 24 && G.city.update(to.x, to.z, 2) > 20; i++); G.props.update(to.x, to.z, 0); const c = P.car, D = G.dials, bx = to.x - Math.sin(to.a) * 12, bz = to.z - Math.cos(to.a) * 12, p = (c ? D.lane(bx, bz, c.spec, 60) || D.ground(bx, bz, c.spec.length / 2) : D.ground(to.x, to.z, .5, 1.5)) || { x: to.x, z: to.z }; if (c) { c.x = p.x; c.z = p.z; c.vx = c.vz = c.yr = 0; c.yaw = p.yaw ?? to.a; } P.x = p.x; P.z = p.z; P.y = 0; P.vx = P.vz = P.vy = 0; G.routeT = 0; G.cy = to.a; for (let i = 0; i < 16 && G.city.update(P.x, P.z, 2) > 20; i++); this.send(); });
   }
   meet() { this.tell('meet'); this.G.hud.note(X('બધાને બોલાવ્યા', 'Everyone has been asked to come over'), 'ok'); }
   grid(c, ids, ai = 0, seed = 1, slot = ids.indexOf(this.me)) { const G = this.G, me = ids.indexOf(this.me); if (me >= 0 && !G.race.start(c, ids.filter(q => q !== this.me), slot, c === 'gp', { ai, seed, lead: ids[0] })) this.tell('fin', { v: 9e6 }); }
@@ -312,6 +322,9 @@ export class Multi {
     if (d.t === 'chat') return G.chat.heard(id, o, d.m); if (d.t === 'mus' || d.t === 'musq') return this.jam?.got(id, d); if (d.t === 'box') return void G.cloud.box(); if (/^(dm|dma|dmt|ring|rok|rend)$/.test(d.t) || d.t === 'rnc') return G.calls.got(id, d); if (d.t === 'wx') return void (this.hosting && this.wish_(d));
     if (d.t === 'tf') return void (G.player.ride && id === G.player.rideId && this.gotStreet(d)); if (d.t === 'pk') return this.gotParked(id, d); if (d.t === 'rai') return G.race.gotAi(id, d); if (/^(meet|chase|ev|evy)$/.test(d.t)) return G.inv.got(id, o, d); if (d.t === 'evn') return G.hud.note(X('બીજું કોઈ આવ્યું નહીં. રેસ ફરી થશે.', 'Nobody else signed up. There will be another one.'), 'warn');
     if (d.t === 'bump') return this.bumped(this.others.get(id), d);
+    if (d.t === 'pin') { if (this.jam?.mates().includes(id)) { const W = G.waypoint = G.edge.clamp({ x: clamp(num(d.x), -8000, 8000), z: clamp(num(d.z), -8000, 8000) }), sig = `${Math.round(W.x)},${Math.round(W.z)}`; G.routeT = 0; if (sig !== this.pinS) G.hud.note(X(`${n}એ ગાડી માટે ઠેકાણું મૂક્યું`, `${n} set the way for this car`), 'msg'); this.pinS = sig; } return; }
+    if (d.t === 'jn') { if (this.busy()) return this.tell('jnn', {}, id); return G.inv.ask({ icon: 'meet', key: 'meet:join' + id, ttl: 25, title: X(`${n} તારી પાસે આવવા માગે છે`, `${n} wants to join you`), sub: X('ગાડીમાં જગ્યા હોય તો સીધા અંદર', 'Straight into your car if a seat is free'), yes: X('આવી જા!', 'Come over!'), on: v => this.tell(v ? 'jny' : 'jnn', {}, id) }); }
+    if (d.t === 'jny' || d.t === 'jnn') { const q = this.asks; if (q?.id !== id || performance.now() - q.t > 45000) return; this.asks = null; if (d.t === 'jnn' || this.busy()) return G.hud.note(X(`${n} પાસે હમણાં નહીં જવાય`, `You cannot join ${n} right now`), 'warn'); if (!G.player.car) this.aboard = { id, until: performance.now() + 9000 }; return this.hop(id); }
     if (d.t === 'rinv' && C) this.askedToRace(id, n, C, Math.floor(num(d.k)));
     else if (d.t === 'rgot') this.lobby?.got.add(id);
     else if (d.t === 'rok') this.sentGo?.ok.add(id);
