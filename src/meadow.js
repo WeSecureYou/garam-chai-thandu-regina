@@ -27,7 +27,7 @@ export class Meadow {
         vec2 gp=instanceMatrix[3].xz; float gh=fract(sin(dot(floor(gp*7.),vec2(12.99,78.23)))*43758.55), gd=distance(gp,uO.xz);
         transformed*=(1.-smoothstep(uR*.55,uR,gd+gh*2.))*(1.-smoothstep(0.,.3,uSno));
         transformed.xz+=vec2(sin(uT*1.7+gp.x*.8+gp.y*.3),cos(uT*1.4+gp.y*.7))*.22*transformed.y;
-        vG=mix(uGA,uGB,gh)*2.1;`);
+        vG=mix(uGA,uGB,gh)*1.7;`);
       s.fragmentShader = 'varying vec3 vG;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb*=vG;')
         .replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;')
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90=0.; material.specularColorBlended*=.3;');

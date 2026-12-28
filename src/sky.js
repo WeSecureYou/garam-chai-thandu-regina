@@ -2,7 +2,7 @@
 import { SZ, SEASONS, tell } from './season.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { daylight, smooth as ss, MOOD } from './daylight.js';
+import { daylight, smooth as ss, MOOD, DULL } from './daylight.js';
 import { createAtmosphere } from './atmosphere.js';
 import { Cascade } from './cascade.js';
 
@@ -543,6 +543,7 @@ export class Sky {
       .lerp(C('#0f191e').lerp(C('#6a7a82'), day), w.storm * .85)
       .lerp(C('#cddcff'), this.flash * .45);
 
+    const dull = day * (1 - gold * .6) * overcast * (1 - .85 * w.storm) * (1 - .45 * w.rain) * (1 - .5 * w.fall) * (1 - .7 * sno), fill = 1 + DULL.fill * dull; u.uPale.value = mix(1, DULL.sky, dull); hor.lerp(C('#c6cdd3'), dull * .7);
     MOOD.dusk.value = twilight * (1 - night) * (1 - overcast);
     u.uGold.value = gold;
     u.uDusk.value = twilight;
@@ -584,9 +585,9 @@ export class Sky {
     const clouds = mix(1 - overcast * .82 - w.cloud * .10 * (.5 + .5 * Math.sin(u.time.value * .09)), .32, w.stratus * (1 - w.storm) * .72);
     // a clear day without snow: strong sun, deep shade. Winter keeps lower fill so low sun throws long blue shadows.
     const clear = this.clear = day * (1 - overcast) * (1 - .42 * sno) * (1 - w.rain) * ss(.04, .25, y);
-    this.sun.intensity = (sun * (1.42 + 1.28 * clear) * (1 + .55 * low) + moon) * clouds + this.flash * 1.4;
+    this.sun.intensity = mix(1, DULL.sun, dull) * (sun * (1.42 + 1.28 * clear) * (1 + .55 * low) + moon) * clouds + this.flash * 1.4;
     this.sunVisibility = ss(-.01, .06, y) * clouds * (1 - w.cloud * .48);
-    this.exposure = .91 + .23 * gold + .22 * twilight + .38 * night - .02 * overcast + .30 * w.storm * day - .04 * w.rain * day + .06 * clear;
+    this.exposure = .91 + .23 * gold + .22 * twilight + .38 * night - .02 * overcast + .30 * w.storm * day - .04 * w.rain * day + .06 * clear; this.exposure *= 1 + DULL.open * dull;
 
     const px = this.range * 2 / this.sun.shadow.mapSize.x * 4;
     const fx = Math.round(focus.x / px) * px;
@@ -605,7 +606,7 @@ export class Sky {
       .lerp(C('#3a424e'), overcast * .75)
       .lerp(C('#222e33'), w.storm * .85)
       .lerp(C('#d8a070'), Math.max(gold, clear * .65) * .52 * (1 - sno * .7) * (1 - overcast)).multiplyScalar(.76);
-    this.hemi.intensity = .54 + .42 * day + .18 * overcast * day * (1 - w.rain * .6) + .12 * twilight - .22 * clear + .38 * night + .16 * w.storm * day - .04 * low + this.flash * 2.4;
+    this.hemi.intensity = fill * (.54 + .42 * day + .18 * overcast * day * (1 - w.rain * .6) + .12 * twilight - .22 * clear + .38 * night + .16 * w.storm * day - .04 * low) + this.flash * 2.4;
 
     this.wOff.set(1.2 + w.wind * 9, w.wind * 4);
     this.su.uW.value.copy(this.wOff);
@@ -644,7 +645,7 @@ export class Sky {
       this.scene.environment = this.env.texture;
       if (o) o.dispose();
     }
-    this.scene.environmentIntensity = mix(.72, .36 + .12 * overcast - .04 * this.clear, day);
+    this.scene.environmentIntensity = mix(.72, .36 + .12 * overcast - .04 * this.clear, day) * fill;
   }
 }
 
