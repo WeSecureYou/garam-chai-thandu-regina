@@ -7,7 +7,7 @@ import { MENUS, drawSign } from './brands.js';
 import { LEAN } from './lean.js';
 
 export function* subRoom(I, o, K) {
-  const b = I.b, w = 8.4, d = 13, h = 3, r = K.r, spit = /donair|pita|wrap|shawarma|zamzam/i.test(o.name || ''), pale = b.bg === '#f4f1ea' || b.bg === '#ffffff', C1 = pale ? b.acc : b.bg, menu = MENUS[b.menu] || MENUS.subs || MENUS.mini, chrome = I.mat('#c9ced3', .16, .95), WD = 'wood:#b58a58', cream = 'gloss:#f3efe4';
+  const b = I.b, w = 8.4, d = 13, h = 3, r = K.r, spit = /donair|pita|wrap|shawarma|zamzam/i.test(o.name || '') || b.menu === 'wrap', pale = b.bg === '#f4f1ea' || b.bg === '#ffffff', C1 = pale ? b.acc : b.bg, menu = MENUS[b.menu] || MENUS.subs || MENUS.mini, chrome = I.mat('#c9ced3', .16, .95), WD = 'wood:#b58a58', cream = 'gloss:#f3efe4';
   I.sound = 'dining'; I.look = { level: 3.8, bounce: .58, tint: '#fff0d8', air: '#fff6e8', ground: '#8a7a62', mirror: 5 };
   K.shell({ w, d, h, floor: 'porcelain:#a58a6c:#6a5644', walls: { all: 'paint:#efe5cd', w: 'walltile:#f0ead8:#c3b9a2', n: 'paint:' + C1 }, ceil: 'ceiltile', base: '#4a3a2c', open: true });
   K.storefront({ frame: '#8f979c', sill: .4, top: 2.6, door: 1.6, mat: '#2a2c2e' }); K.wear([[0, d / 2 - 1, -.6, 3.6, .8], [-.7, 3.6, -.7, -4, .8]], 1.3); for (const z of [-4.6, -1.6, 1.4, 4.4]) K.tube(1.9, h + .01, z, .58, 1.18, '#fff8ea', 1.8, 1.5); yield;
