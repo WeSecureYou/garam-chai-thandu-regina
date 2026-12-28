@@ -1,5 +1,6 @@
 // First-person view: on foot at head height, and a real built cabin in every driven vehicle.
 // Exported maths (needle/wheel) stay pure so they can be unit-tested in Node without a DOM.
+import { FootCam } from './footcam.js';
 import * as THREE from 'three';
 import { carView } from './carreflection.js';
 import { GLASS } from './lights.js';
@@ -318,11 +319,13 @@ const STYLES = {
 };
 const INDIAN = new Set(['rickshaw', 'chakdo', 'tempo', 'truck', 'bus', 'scooter', 'bike']);
 // open machines: sit a little back and look down enough to see the bars [up, forward, pitch]
-const SIT = { rickshaw: [-.1, -.1, .13], scooter: [.05, -.22, .27], bike: [.05, -.24, .27], chakdo: [.02, -.16, .24] };
+const SIT = { rickshaw: [-.05, -.2, .25], scooter: [.05, -.22, .27], bike: [.05, -.24, .27], chakdo: [.02, -.16, .24] };
 const _size = new THREE.Vector3(), _eye = { x: 0, z: 0 };
 const _v = new THREE.Vector3(), _t = new THREE.Vector3(), _c = new THREE.Color();
 
 const _mv = new THREE.Matrix4(), _mf = new THREE.Frustum(), _ms = new THREE.Sphere();
+// Part of the centre screen that is really in sight in each cabin (left, top, width, height): the bezel covers the rest.
+const SAFE = { audi: [.185, .02, .635, .96], lambo: [.035, .03, .93, .94] };
 export class Cockpit {
   constructor(G) {
     this.G = G; this._on = false; this._car = null; this._int = null; this._shell = null;
@@ -333,7 +336,7 @@ export class Cockpit {
   // Restore every borrowed thing: head bones, shell visibility, camera near plane, cabin geometry.
   leave() {
     const P = this.G?.player, car = P && (P.car || (P.ride?.v ? P.ride : null));
-    if (car && car === this._car && this._int && !this._int.f1) this._park(); else this._clearCar(); this._setHead(false); this._restoreCam(); this._on = false;
+    if (car && car === this._car && this._int && !this._int.f1) this._park(); else this._clearCar(); this._setHead(false); this._restoreCam(); if (this.foot) this.foot.fresh = true; this._on = false;
     if (this.G?.me?.group) this.G.me.group.visible = true;
   }
   // Back to the outside view: the finished cabin stays with the car, out of sight, so looking inside again costs nothing.
@@ -393,7 +396,9 @@ export class Cockpit {
   ready(dt) { const G = this.G, P = G.player; if (!P.car && !P.ride?.v) this.fx.reset(); else { this.fx.hud.hide(); if (P.car && P.car.dm === undefined) P.car.dm = carCfg(G, P.car).dm; } if (!G.demo && !G.talk) this._warm(this._next(dt), dt); }
   _shut(q) { q[0].layers.mask = 0; q[0].frustumCulled = q[2]; q[0].geometry.setDrawRange(0, Infinity); }
   _endWarm() { const w = this._w; if (!w || w.n > 5) return; if (w.cur) this._shut(w.cur); if (w.list) { for (const [o, m] of w.list) o.layers.mask = m; if (this._int && this._parked) this._int.group.visible = false; } w.list = w.cur = null; w.n = 9; }
-  _restoreCam() { const C = this.G?.cam; if (C && Math.abs(C.near - .12) > 1e-4) { C.near = .12; C.updateProjectionMatrix(); } }
+  // a round meter low in the middle of the view: the key hint moves up, clear of it
+  _low(on) { if (this._lowOn !== on) document.body.classList.toggle('bars', this._lowOn = on); }
+  _restoreCam() { this._low(false); const C = this.G?.cam; if (C && Math.abs(C.near - .12) > 1e-4) { C.near = .12; C.updateProjectionMatrix(); } }
   _headBones() {
     const me = this.G?.me, out = [];
     const b = me?.rig?.bones?.find(x => x.name === 'head'); if (b) out.push(b);
@@ -773,14 +778,15 @@ export class Cockpit {
     let need = U.lift; if (w) { const u = w.userData; need = Math.max(need, w.position.y + u.up.y * (u.r + .02) + (w.position.z + u.up.z * u.r) * .15); }
     return { up: clamp(need, 0, Math.max(0, Math.min(.16, U.roof - .06))), top: Math.max(0, U.roof - .04) };
   }
-  _hide(car) { this._shell = this._shellMeshes(car); for (const m of this._shell) { m.userData._cv = m.visible; m.visible = false; } }
-  // the driver's hands on the rim, following it round until they have to slide
+  // a three-wheeler is its own cabin: only its windscreen glass goes, the body, bars and canopy stay around the driver
+  _hide(car) { this._shell = STYLES[car.id]?.kind === 'rick' ? this._shellMeshes(car).filter(m => m.material?.transparent && m.renderOrder === 2) : this._shellMeshes(car); for (const m of this._shell) { m.userData._cv = m.visible; m.visible = false; } }
+  // the driver's hands on the rim, following it round until they have to slide (3 cm inside it, so that the palm lies on it and not only the fingertips)
   _hold(it, turn) {
     const me = this.G.me, av = me?._avatar, w = it.wheel; if (!av?.grip || !w) return; const u = w.userData, h = clamp(turn, -.75, .75), V = this._hv ||= [0, 1, 2, 3, 4].map(() => new THREE.Vector3()), q = it.group.getWorldQuaternion(this._hq ||= new THREE.Quaternion()), d = this._drv(this._car);
-    me.group.position.set(d.x, d.y, d.z + clamp(w.position.z - .36, 0, .36)); me.group.updateMatrixWorld(true); // lean in far enough to reach
+    me.group.position.set(d.x, d.y, d.z + clamp(w.position.z - .29, 0, .4)); me.group.updateMatrixWorld(true); // lean in far enough to reach
     const two = Math.abs(turn) > .5 || Math.abs(this._car.speed) > 24 ? 1 : 0, r = it.rh = (it.rh ?? 0) + (two - (it.rh ?? 0)) * .09;
     for (const [s, k] of [['L', -1], ['R', 1]]) {
-      const a = k * 1.36 - h, sn = Math.sin(a), cs = Math.cos(a); V[0].copy(w.position).addScaledVector(u.up, cs * u.r); V[0].x -= sn * u.r; if (k > 0 && r < .995) { const e = r * r * (3 - 2 * r); V[4].set(w.position.x - .33, w.position.y - .27, w.position.z - .17); V[4].y += Math.sin(e * Math.PI) * .06; V[0].lerp(V[4], 1 - e); } w.parent.localToWorld(V[0]);
+      const a = k * 1.36 - h, sn = Math.sin(a), cs = Math.cos(a); V[0].copy(w.position).addScaledVector(u.up, cs * (u.r - .03)); V[0].x -= sn * (u.r - .03); if (k > 0 && r < .995) { const e = r * r * (3 - 2 * r); V[4].set(w.position.x - .33, w.position.y - .27, w.position.z - .17); V[4].y += Math.sin(e * Math.PI) * .06; V[0].lerp(V[4], 1 - e); } w.parent.localToWorld(V[0]);
       V[1].copy(u.ax).multiplyScalar(-1); V[1].x += k * .45; V[1].applyQuaternion(q); V[2].copy(u.up).multiplyScalar(sn * k); V[2].x += cs * k; V[2].applyQuaternion(q); V[3].set(-k * .55, -1, -.25).applyQuaternion(q); av.grip(s, V[0], V[1], V[2], V[3]);
     }
   }
@@ -881,7 +887,7 @@ export class Cockpit {
         for (const sx of [-1, 1]) cyl(.025, .025, 1.05, M.metal, sx * .63, 1.32, d.z - 1.32, .12, 0, sx * .06);
         box(1.2, .16, .06, M.seat, 0, d.y + .12, d.z - .52, 0, 0, 0, .04); // passenger bench hint behind
       }
-      barSpin = new THREE.Group(); barSpin.position.set(0, d.y + .3, d.z + .5); barSpin.rotation.x = -.18; group.add(barSpin);
+      barSpin = new THREE.Group(); barSpin.position.set(0, d.y + .3, d.z + .5); barSpin.rotation.x = -.18; group.add(barSpin); if (rick) barSpin.userData.rest = [barSpin.position.clone(), barSpin.quaternion.clone()];
       const bput = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); barSpin.add(m); return m; };
       const barW = id === 'rickshaw' || id === 'chakdo' ? .56 : .62;
       if (!rick) { // the three-wheelers keep their own bars, mirrors and meter
@@ -891,7 +897,7 @@ export class Cockpit {
       bput(new THREE.BoxGeometry(.17, .015, .03), M.metal, barW * .28, -.05, .07, .3, 0, .2); // lever hint
       }
       const podC = makeCanvas(256, 256); clusterTex = canvasTex(podC);
-      bput(new THREE.CylinderGeometry(.075, .075, .045, 20), M.metal, 0, .07, -.03, Math.PI / 2 - .35, 0, 0);
+      bput(new THREE.CylinderGeometry(.074, .066, .06, 28), M.trim, 0, .073, -.022, Math.PI / 2 + .35, 0, 0).rotation.x += Math.PI; bput(new THREE.TorusGeometry(.07, .005, 8, 32), M.metal, 0, .0845, -.0535, .35, 0, 0); bput(new THREE.CylinderGeometry(.011, .014, .22, 10), M.trim, 0, -.045, -.03, .3, 0, 0);
       const pod = bput(new THREE.CircleGeometry(.066, 24), screenMat(clusterTex), 0, .085, -.055, -.35, Math.PI, 0); pod.rotation.order = 'YXZ';
       if (!rick) for (const sx of [-1, 1]) { // round stalk mirrors ride with the bars
         bput(new THREE.CylinderGeometry(.006, .006, .22, 6), M.metal, sx * .3, .12, -.02, 0, 0, sx * -.5);
@@ -1016,7 +1022,7 @@ export class Cockpit {
     finish();
     this._aimMirrors(group, mirrorMat, new THREE.Vector3(d.x, d.y + .74, d.z + .19));
     car.v.group.add(group);
-    this._shell = rick ? this._shellMeshes(car).filter(m => m.material?.transparent && m.renderOrder === 2) : this._shellMeshes(car); for (const m of this._shell) { m.userData._cv = m.visible; m.visible = false; }
+    this._hide(car);
     this._int = { group, spin, barSpin, wipers, glassRain, glassFrost, screenMats, clusterTex, centreTex, wideTexs, laptopTex, style, kind: this._intKind, id };
     this._car = car; this._fare = 25; this._dist = 0; this._scrT = 0;
     if (laptopTex) paintLaptop(laptopTex.image.getContext('2d'), laptopTex.image.width, laptopTex.image.height, this._state(car));
@@ -1172,7 +1178,11 @@ export class Cockpit {
   }
   _drawScreens(car) {
     const it = this._int; if (!it) return;
-    const st = this._state(car), fx = this._fxv, centre = (g, w, h) => drawCarPlay(this.G, g, 0, 0, w, h);
+    const st = this._state(car), fx = this._fxv, s = SAFE[it.real], centre = (g, w, h) => {
+      if (!s) return drawCarPlay(this.G, g, 0, 0, w, h);
+      const W = w * s[2], H = h * s[3], k = Math.min(1, W / 470, H / 210); // never the small layout on a wide screen
+      g.fillStyle = '#05070b'; g.fillRect(0, 0, w, h); g.save(); g.translate(w * s[0], h * s[1]); g.scale(k, k); drawCarPlay(this.G, g, 0, 0, W / k, H / k); g.restore();
+    };
     if (fx) { st.rpm = fx.rpm; st.kmh = fx.kmh; st.dm = fx.cfg.dm; st.dmName = driveModeNames(car.id, it.real)[st.dm]; }
     if (it.f1) {
       const a = it.clusterTex?.image; if (a) { paintF1Wheel(a.getContext('2d'), a.width, a.height, st); it.clusterTex.needsUpdate = true; }
@@ -1300,7 +1310,7 @@ export class Cockpit {
     }
     if (car && this._wait(car, dt)) { if (this._on) { this._setHead(false); this._restoreCam(); this._on = false; } return false; }
     if (!car) { this.fx.reset(); this._warm(this._next(dt), dt); }
-    this._on = true;
+    this._on = true; this._low(!!(car && SIT[car.id]));
     const wantFov = C.aspect < .8 ? 68 : 72;
     G.cp = clamp(G.cp || 0, -1.3, 1.3);
     let handled = false;
@@ -1324,8 +1334,9 @@ export class Cockpit {
   _footCam(dt, P, C) {
     const G = this.G;
     if (this._car && !this._parked && this._car !== this._soon) this._clearCar(); else if (this._car && !this._parked && this._int) this._park();
-    this._setHead(true);
     if (G.me?.group) G.me.group.visible = true;
+    this._setHead(false); if ((this.foot ||= new FootCam(this)).update(dt, P, C)) return true; // the plain view below is for a body that has not loaded
+    this._setHead(true);
     const speed = Math.hypot(P.vx || 0, P.vz || 0);
     // turn the body to face the look once the neck would have to twist past sixty degrees
     if (speed < .4 && !P.rag && !G.dial?.fly && !G.talk) {
@@ -1424,7 +1435,9 @@ export class Cockpit {
         const tv = Math.tan(C.fov * Math.PI / 360), h = .58 * Math.tan(Math.atan(.9 * tv) - .06), top = d.y + .74 + sit[0] + lift + h;
         it.halo.position.y = top; const r = .015 * 2 * .58 * tv * C.aspect; it.pillar.scale.set(Math.min(.024, r), top - .6, Math.min(.024, r));
       }
-      if (it.barSpin) it.barSpin.rotation.y = (car.steer || 0) * 1.15;
+      const rest = it.barSpin?.userData.rest, own = car.v.group.userData.bars?.[4];
+      if (rest && own) { it.barSpin.position.copy(rest[0]).sub(own.position).applyQuaternion(own.quaternion).add(own.position); it.barSpin.quaternion.copy(own.quaternion).multiply(rest[1]); } // the meter goes round with the three-wheeler's own bars
+      else if (it.barSpin) it.barSpin.rotation.y = (car.steer || 0) * 1.15;
       if (it.wheel) { const a = wheelAngle(car.steer || 0, .62); it.wheel.quaternion.setFromAxisAngle(it.wheel.userData.ax, a); if (!R) this._hold(it, a); }
       const rain = G.sky?.w?.rain || 0;
       if (it.visorMat) { it.visorMat.uniforms.uT.value = (G.time || 0) % 3600; it.visorMat.uniforms.uA.value = clamp(rain * 1.1); it.visorMat.uniforms.uV.value = clamp(Math.abs(speed) / 60); this._visor.visible = rain > .05; }

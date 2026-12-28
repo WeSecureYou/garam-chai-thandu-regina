@@ -23,8 +23,18 @@ export function steer(P, dt, a, l, sp, ice) {
     sp *= air ? 1 : clamp(cos(err) * .85 + .35, .08, 1) * (P.landT > 0 ? 1 - P.landK * sm(0, .2, P.landT) : 1);
   } else { sp = 0; M.head = 0; }
   const h = l > .05 ? a + angd(a, P.yaw) * .5 : P.yaw, tx = sin(h) * sp, tz = cos(h) * sp, dx = tx - P.vx, dz = tz - P.vz, d = hypot(dx, dz);
-  const acc = (air ? 3 : ice ? (sp > v ? 3.2 : 2.4) : sp >= v ? (v < 3 ? 13 : 8) : 15) * dt, s = d > acc ? acc / d : 1;
+  const acc = (air ? 3 : ice ? (sp > v ? 3.2 : 2.4) : sp >= v ? (v < 3 ? 9.5 : 7) : 12) * dt, s = d > acc ? acc / d : 1;
   if (!air || l > .05) { P.vx += dx * s; P.vz += dz * s; }
+}
+
+// seen through the player's own eyes the body keeps facing the way they look: legs and hips turn to the side being
+// walked, and backwards is walked, not run
+export function steerEyes(P, dt, look, x, y, l, sp, ice) {
+  const air = P.y > (P.fy || 0), v = hypot(P.vx, P.vz), go = l > .05, rel = go ? Math.atan2(x, y) : 0, back = Math.abs(rel) > 1.75, side = Math.abs(rel) > 1.1;
+  const face = look + clamp(back ? rel - Math.PI * Math.sign(rel) : rel, -1.6, 1.6) * .45, err = angd(P.yaw, face); M.head = 0;
+  if (go) { P.yaw += err * (1 - exp(-dt * (air ? 4 : 11))); sp = min(sp, back ? 1.8 : side ? 3.6 : 99) * (P.landT > 0 ? 1 - P.landK * sm(0, .2, P.landT) : 1); } else sp = 0;
+  const dx = sin(look + rel) * sp - P.vx, dz = cos(look + rel) * sp - P.vz, d = hypot(dx, dz), acc = (air ? 3 : ice ? (sp > v ? 3.2 : 2.4) : sp >= v ? (v < 3 ? 9.5 : 7) : 12) * dt, s = d > acc ? acc / d : 1;
+  if (!air || go) { P.vx += dx * s; P.vz += dz * s; }
 }
 
 // the leap itself, after a short crouch; returns the fall speed on the frame the feet touch down

@@ -70,6 +70,22 @@ export function portrait(G) {
   me.group.rotation.y = a - .34;
   C.position.set(x + sn * R, y - .17, z + cs * R);
   C.lookAt(x - cs * side, y, z + sn * side);
+  // Traffic and pedestrians restore visibility before each camera update.
+  // Keep the short sightline to the actor clear while the street moves behind them.
+  for (const v of G.traffic.cars) {
+    const dx = v.x - x, dz = v.z - z;
+    if (Math.abs(dx) + Math.abs(dz) > 2 * (R + v.spec.length)) continue;
+    const sin = Math.sin(v.yaw), cos = Math.cos(v.yaw);
+    for (const offset of v.cs) {
+      const u = dx + sin * offset, w = dz + cos * offset;
+      const t = Math.max(0, Math.min(R, u * sn + w * cs));
+      if ((u - sn*t)**2 + (w - cs*t)**2 < (v.r + .28)**2) { v.v.group.visible = false; break; }
+    }
+  }
+  for (const p of G.peds.list) {
+    const dx = p.x - x, dz = p.z - z, t = dx * sn + dz * cs;
+    if (t > 0 && t < R + .3 && Math.abs(dx * cs - dz * sn) < .5) p.c.group.visible = false;
+  }
   const [key, rim] = G.pl;
   key.position.set(x + sn * 1.4 - cs, 2.2, z + cs * 1.4 + sn);
   key.color.copy(rig.key); key.intensity = 3.3;
@@ -99,7 +115,9 @@ export function home(h, first) {
   const name = S ? t('સર્વર પર', 'On the server') : room ? M.code : C.slot.name;
   const state = S || room ? (Number.isInteger(count) ? S ? t(`મિત્રોનું સર્વર, ${count} ઑનલાઇન`, `Server with friends, ${count} online`) : t(`${count} ઑનલાઇન`, `${count} online`) : t('હાજરી તપાસાય છે…','Checking players…'))
     : `${t('દિવસ','Day')} ${L.s.d + 1} <span>$${Math.round(L.worth).toLocaleString('en-CA')}</span>`;
-  const title = existing ? t('ચાલુ રાખો','Continue') : t('રમવાનું શરૂ કરો','Start game');
+  const resumed = !first && G.playing;
+  const heading = resumed ? (M.on ? t('મેનુ','Menu') : t('વિરામ','Paused')) : S ? esc(S.name) : mode;
+  const title = resumed ? t('પાછા રમો','Resume') : existing ? t('ચાલુ રાખો','Continue') : t('રમવાનું શરૂ કરો','Start game');
   const s = h.open(`<div class="home">
     <header class="mast">${brand(h)}
       <nav>${b('play-tab', t('રમો','Play'))}${b('who',t('પાત્ર','Character'))}${b('garage',t('ગેરેજ','Garage'))}${b('missions',t('મિશન','Missions'))}${b('map',t('નકશો','Map'))}</nav>
@@ -108,8 +126,8 @@ export function home(h, first) {
       <button type="button" class="toggle" data-a="more" aria-expanded="false" aria-label="${t('મેનુ','Menu')}">${icon('more')}</button>
     </header>
     <div class="menu">
-      <h1>${S ? esc(S.name) : mode}</h1>
-      <div class="destination"><span class="${S ? 'onlineCount' : ''}">${state}</span></div>
+      <h1>${heading}</h1>
+      <div class="destination">${resumed && M.on ? `<strong>${t('રમત ચાલુ છે', 'Session live')}</strong>` : ''}<span class="${S ? 'onlineCount' : ''}">${state}</span></div>
       <p class="connectivity" role="status"></p>
       <button type="button" class="go" data-a="go">${icon('play')}<span>${title}${name ? `<em>${esc(name)}</em>` : ''}</span><kbd>Enter</kbd></button>
       <nav class="routes">${b('mp',icon('mp') + t('મિત્રો સાથે રમો','Play with friends'))}

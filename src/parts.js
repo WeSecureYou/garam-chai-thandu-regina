@@ -436,12 +436,13 @@ function makeGrid(u0, u1, v0, v1) {
     },
   };
 }
-function surfaceGrids(made) {
+function* surfaceGrids(made) {
   const front = makeGrid(-1.4, 1.4, 0, 1.4), rear = makeGrid(-1.4, 1.4, 0, 1.4), side = makeGrid(-3.2, 3.2, 0, 1.4), top = makeGrid(-1.4, 1.4, -3.2, 3.2);
   for (const q of made) {
     if (q.m.userData.k === 'glass') continue;
     const P = q.base.attributes.position, I = q.base.index, n = I ? I.count : P.count;
     for (let i = 0; i < n; i += 3) {
+      if (i % 3000 === 2997) yield;
       const a = I ? I.getX(i) : i, b = I ? I.getX(i + 1) : i + 1, c = I ? I.getX(i + 2) : i + 2;
       const ax = P.getX(a), ay = P.getY(a), az = P.getZ(a), bx = P.getX(b), by = P.getY(b), bz = P.getZ(b), cx = P.getX(c), cy = P.getY(c), cz = P.getZ(c);
       top.tri(ax, az, ay, bx, bz, by, cx, cz, cy);
@@ -479,7 +480,7 @@ function bumperLine(grid, halfMax) {
 
 // ---- Automatic car body measurement (cached per GLB name + LOD)
 const _measCache = new Map();
-const pct = (arr, p) => { if (!arr.length) return 0; arr.sort((a, b) => a - b); return arr[Math.min(arr.length - 1, Math.floor(arr.length * p))]; };
+const pct = (arr, p) => { if (!arr.length) return 0; const a = Float64Array.from(arr).sort(); return a[Math.min(a.length - 1, Math.floor(a.length * p))]; }; // typed sort: several times quicker than a comparator
 const interpBin = (bins, x, halfW, fallback) => {
   const t = THREE.MathUtils.clamp((x / Math.max(.05, halfW) + 1) * .5, 0, 1) * (bins.length - 1);
   const i = Math.min(bins.length - 2, Math.floor(t)), f = t - i;
@@ -499,9 +500,24 @@ const fillBins = (arr, def) => {
   });
 };
 
+// The measuring reads every vertex of the car (30 ms and more), so it yields: done a little each frame
+// while the player walks up (measureAhead), and only run through in one go if the car is wanted before that.
+const _measRun = new Map(), measKey = (real, carId) => `${carId}|${real.name}|${real.level}`;
 export function measureCar(real, carId) {
-  const key = `${carId}|${real.name}|${real.level}`;
+  const key = measKey(real, carId);
   if (_measCache.has(key)) return _measCache.get(key);
+  const it = _measRun.get(key) || measuring(real, carId, key); _measRun.delete(key);
+  let r; do r = it.next(); while (!r.done);
+  return r.value;
+}
+export function measureAhead(real, carId, ms = 2) {
+  const key = measKey(real, carId);
+  if (_measCache.has(key) || !real.made?.length) return;
+  let it = _measRun.get(key); if (!it) _measRun.set(key, it = measuring(real, carId, key));
+  const t0 = performance.now();
+  do { if (it.next().done) { _measRun.delete(key); return; } } while (performance.now() - t0 < ms);
+}
+function* measuring(real, carId, key) {
   const Q = QUIRKS[real.name] || {};
   const bodyPts = [], paintTris = [], glassPts = [];
   const made = real.made || [];
@@ -509,7 +525,9 @@ export function measureCar(real, carId) {
     const k = q.m.userData.k, g = q.base, P = g.attributes.position, N = g.attributes.normal, I = g.index;
     const isPaint = k === 'paint' || (Q.hasCarbonTex && q.m.material?.name === 'tex_carbon');
     const step = P.count > 12000 ? 2 : 1;
+    yield;
     for (let i = 0; i < P.count; i += step) {
+      if (i % 4000 < step) yield;
       const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
       bodyPts.push([x, y, z, k]);
       if (k === 'glass') glassPts.push([x, y, z]);
@@ -517,7 +535,8 @@ export function measureCar(real, carId) {
     if (isPaint) {
       const cnt = I ? I.count : P.count;
       const tStep = cnt > 30000 ? 6 : 3;
-      for (let i = 0; i < cnt; i += tStep) {
+      for (let i = 0, k = 0; i < cnt; i += tStep) {
+        if (++k % 1500 === 0) yield;
         const a = I ? I.getX(i) : i, b = I ? I.getX(i + 1) : i + 1, c = I ? I.getX(i + 2) : i + 2;
         const ax = P.getX(a), ay = P.getY(a), az = P.getZ(a);
         const bx = P.getX(b), by = P.getY(b), bz = P.getZ(b);
@@ -541,20 +560,28 @@ export function measureCar(real, carId) {
   const fx = fw.length ? Math.abs(fw[0].h.c.x) : .8;
   const rx = rw.length ? Math.abs(rw[0].h.c.x) : .8;
 
+  yield;
   const H = pct(bodyPts.map(p => p[1]), .995) || 1.4;
+  yield;
   const frontMaxZ = pct(bodyPts.map(p => p[2]), .998) || 2.3;
+  yield;
   const rearMinZ = pct(bodyPts.map(p => p[2]), .002) || -2.3;
+  yield;
   const bodyW = pct(bodyPts.filter(p => p[1] > .25 && p[1] < H * .75).map(p => Math.abs(p[0])), .985) || .92;
 
   // Sill height & width strictly between wheel arches (avoids stray low vertices like p911)
+  yield;
   const sillYs = bodyPts.filter(p => p[2] > rz + rr * .92 && p[2] < fz - fr * .92 && Math.abs(p[0]) > .35 && p[1] > .08 && p[1] < .55).map(p => p[1]);
   const sillY = THREE.MathUtils.clamp(pct(sillYs, .08) || .16, .10, .44);
+  yield;
   const sillWs = bodyPts.filter(p => p[2] > rz + rr * 1.0 && p[2] < fz - fr * 1.0 && p[1] >= sillY - .02 && p[1] <= sillY + .20).map(p => Math.abs(p[0]));
   const sillW = Math.max(.68, pct(sillWs, .97) || bodyW * .94);
 
   // Cabin / roof detection (restricted to mid-car z so factory GT wings like p911 never count as roof!)
+  yield;
   const midRoof = paintTris.filter(t => t[2] > rz * .65 && t[2] < fz * .65 && t[1] > H * .78 && t[4] > .65 && Math.abs(t[0]) < sillW * .78);
   const roofY = midRoof.length ? pct(midRoof.map(t => t[1]), .88) : H * .97;
+  yield;
   const roofAll = paintTris.filter(t => t[2] > rearMinZ + .25 && t[1] > roofY - .14 && t[4] > .62 && Math.abs(t[0]) < sillW * .78);
   const cab = CABS[real.name];
   const roofEndZ = roofAll.length ? Math.min(cab ? cab.top[1] - .25 : -.5, pct(roofAll.map(t => t[2]), .03)) : (cab ? cab.top[1] - .8 : -1.2);
@@ -562,8 +589,10 @@ export function measureCar(real, carId) {
   const roofW = roofAll.length ? pct(roofAll.filter(t => t[2] > roofEndZ + .05 && t[2] < roofFrontZ - .05).map(t => Math.abs(t[0])), .95) : (cab?.rw || sillW * .66);
   const isWagon = !Q.hasFactoryWing && !Q.isTruck && (roofEndZ - rearMinZ) < .68;
 
+  yield;
   // Rear & front glass bounds
   const gMinZ = glassPts.length ? pct(glassPts.filter(p => p[1] > sillY + .45).map(p => p[2]), .03) : roofEndZ - .4;
+  yield;
   const gMaxZ = glassPts.length ? pct(glassPts.filter(p => p[1] > sillY + .45).map(p => p[2]), .97) : roofFrontZ + .5;
   const cowlZ = cab ? cab.cowl[1] : Math.max(.45, gMaxZ - .15);
   const beltY = THREE.MathUtils.clamp((cab ? cab.cowl[0] : sillY + (H - sillY) * .56), sillY + .4, H * .85);
@@ -571,6 +600,7 @@ export function measureCar(real, carId) {
   // Rear deck / boot edge profile (11 X bins) — use roofEndZ (never corrupted by stray rear glass verts like m3c!)
   const NBIN = 11;
   const deckCutZ = isWagon ? rearMinZ + .45 : (Q.hasFactoryWing ? rearMinZ + .72 : Math.max(rearMinZ + .35, roofEndZ - .28));
+  yield;
   const deckTris = paintTris.filter(t => t[2] < deckCutZ && t[4] > .60 && t[1] > (Q.isTruck ? H * .58 : H * .54) && t[1] < (Q.hasFactoryWing ? H * .82 : H * .92) && Math.abs(t[0]) < sillW * .82);
   const deckEndZ = deckTris.length ? pct(deckTris.map(t => t[2]), .05) : rearMinZ + .12;
   const deckEdge = deckTris.filter(t => t[2] < deckEndZ + .24);
@@ -587,6 +617,7 @@ export function measureCar(real, carId) {
   const deckZProf = fillBins(deckZBins, deckEndZ).map(z => THREE.MathUtils.clamp(z, deckEndZ - .06, deckEndZ + .14));
   const deckYProf = fillBins(deckYBins, deckY0).map(y => THREE.MathUtils.clamp(y + (Q.deckOffY || 0), deckY0 - .035, deckY0 + .035));
 
+  yield;
   // Roof trailing edge profile (11 X bins)
   const rEdgeTris = roofAll.filter(t => t[2] < roofEndZ + .24 && Math.abs(t[0]) < roofW * 1.02 && t[4] > .65);
   const roofZBins = Array(NBIN).fill(null), roofYBins = Array(NBIN).fill(null);
@@ -599,7 +630,8 @@ export function measureCar(real, carId) {
   const roofYProf = fillBins(roofYBins, roofY).map(y => THREE.MathUtils.clamp(y, roofY - .06, roofY + .025));
 
   // Bumper, sill and top surfaces taken from the real triangles
-  const G = surfaceGrids(made);
+  const G = yield* surfaceGrids(made);
+  yield;
   const chin = bumperLine(G.front, Math.min(bodyW, sillW * 1.02)), tail = bumperLine(G.rear, Math.min(bodyW, sillW * 1.02));
   const frontY = chin.y(0), frontW = chin.hw, diffY = tail.y(0), rearW = tail.hw;
   const topAt = (x, z, def) => { const y = G.top.max(x - .025, x + .025, z - .025, z + .025); return y > -1e8 ? y : def; };
@@ -616,6 +648,7 @@ export function measureCar(real, carId) {
   // Side mirror clusters (for carbon mirror caps)
   const mirrors = [];
   for (const side of [-1, 1]) {
+    yield;
     const mp = bodyPts.filter(p => p[3] === 'paint' && p[0] * side > sillW + .04 && p[1] > sillY + .45 && p[1] < H * .85 && p[2] > -.15 && p[2] < 1.35);
     if (mp.length >= 6) {
       const mx = mp.reduce((s, p) => s + p[0], 0) / mp.length;

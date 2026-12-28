@@ -50,9 +50,11 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - Editing `src/` during a capture reloads the page and kills it. Take before shots from a second worktree.
 - The first seconds of Play swing with the Mac (one build: 1 to 11 stops): compare builds alternated, in one go.
 - Changed the wall painter in `src/citytex.js`? Run `node tools/facades.mjs`, or the build fails.
-- A damper on a light wheel blows up when c/mu*H > 2 (F1 gave NaN): solve it implicitly, as `src/suspension.js` does.
 - Ground gone white or black with no console error is a shader compile error: capture with `Q='high&shaders'`.
 - Queued Mac jobs wait 10-60 min: run them from a frozen copy of the tree and keep editing meanwhile.
+- People can be tested without a browser: `studio/motion/people/{gait,fight-test,enter-test,steps-test,fp-test}.mjs` run the real bodies in plain node in seconds.
+- Never judge longest frames in a run that also takes pictures: each picture stops the game. Time first, picture after.
+- To hide part of the player's body from one camera only, shorten `drawRange` in `onBeforeRender`: no new shader, and the shadow stays whole.
 - One prop model that throws stops the game loading: build every `*_KINDS` model in node (vite ssrLoadModule) first.
 - three.js drops a shader with its last material: a warm-up room must keep its materials, or the first real use builds them again.
 - A lone material mix (glow picture without `map`) is a new shader and froze one shop entry for 213 ms: copy a mix the warm-up room has.
