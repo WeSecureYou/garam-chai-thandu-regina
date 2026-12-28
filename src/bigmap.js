@@ -1176,7 +1176,22 @@ export function openBigMap(hud, back) {
     else if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); v.cz += step; move(); }
   }
 
-  function onResize() { dr(false); }
+  // Mobile browsers can pan the visual viewport without resizing the layout
+  // viewport. Keep results within the space above the software keyboard.
+  const viewport = window.visualViewport;
+  function fitSearch() {
+    const typing = isMobile() && document.activeElement === qEl && viewport &&
+      viewport.scale === 1 && innerHeight - viewport.height > 90;
+    legEl.classList.toggle('typing', !!typing);
+    if (!typing) return;
+    legEl.style.setProperty('--visible-h', viewport.height + 'px');
+    legEl.style.setProperty('--keyboard', Math.max(0, innerHeight - viewport.height - viewport.offsetTop) + 'px');
+  }
+  qEl.addEventListener('focus', fitSearch);
+  qEl.addEventListener('blur', fitSearch);
+  viewport?.addEventListener('resize', fitSearch);
+  viewport?.addEventListener('scroll', fitSearch);
+  function onResize() { fitSearch(); dr(false); }
 
   let cleaned = false;
   function cleanup() {
@@ -1186,6 +1201,8 @@ export function openBigMap(hud, back) {
     clearTimeout(still);
     removeEventListener('keydown', onKey, true);
     removeEventListener('resize', onResize);
+    viewport?.removeEventListener('resize', fitSearch);
+    viewport?.removeEventListener('scroll', fitSearch);
   }
   function closeMap() {
     cleanup();
