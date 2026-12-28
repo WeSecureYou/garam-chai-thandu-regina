@@ -14,7 +14,9 @@ export default async ({ E }) => {
     await new Promise(ok => { let t = performance.now(); const t0 = t, f = () => { const q = performance.now(); F.push({ at: q - t0, ms: q - t, c: F.cur }); F.cur = null; t = q; G.cy = Math.atan2(-.0653, .9979) + Math.sin((q - t0) / 1500) * .7; q - t0 < 5000 ? requestAnimationFrame(f) : ok(); }; requestAnimationFrame(f); });
     const top = [...F].sort((a, b) => b.ms - a.ms).slice(0, 7).map(q => `  at ${q.at.toFixed(0)} ms: ${q.ms.toFixed(0)} ms, cpu ${q.c?.cpu.toFixed(0)}, +prog/geo/tex ${q.c?.d}, first draws ${q.c?.first} ${q.c?.lake.join(', ')} | ` + Object.entries(q.c?.w || {}).sort((a, b) => b[1][0] - a[1][0]).slice(0, 9).map(([k, [t, n]]) => `${k} ${t.toFixed(1)}x${n}`).join('; '));
     const lake = F.filter(q => q.c?.lake.length).map(q => `  lake first drawn at ${q.at.toFixed(0)} ms, that frame ${q.ms.toFixed(0)}: ${q.c.lake.join(', ')}`);
-    return [...top, ...lake].join('\n');
+    const sum = {}; for (const q of F) for (const [k, [t]] of Object.entries(q.c?.w || {})) sum[k] = (sum[k] || 0) + t; const cp = F.map(q => q.c?.cpu || 0).sort((a, b) => b - a);
+    const all = [`  frames ${F.length}, cpu mean ${(cp.reduce((a, b) => a + b, 0) / F.length).toFixed(1)}, highest ${cp.slice(0, 8).map(v => v.toFixed(0)).join(' ')}; over 25 ms at ${F.filter(q => q.ms > 25).map(q => q.at.toFixed(0) + ' (' + q.ms.toFixed(0) + ', cpu ' + (q.c?.cpu || 0).toFixed(0) + ')').join(', ')}`, '  ms a frame: ' + Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, t]) => k + ' ' + (t / F.length).toFixed(2)).join('; ')];
+    return [...all, ...top, ...lake].join('\n');
   }, L);
   console.log('ARRIVE', process.env.TAG + '\n' + out);
 };

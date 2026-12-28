@@ -186,7 +186,8 @@ void surface(){
   // the waterline wanders, and laps up and back
   float s=fl.x+(mid.a-.5)*.45+(big.a-.5)*.4+sin(uT*1.1+big.a*9.)*.1-.05;
   #ifndef LAKE_FAR
-  if(s<0.) discard;
+  // Low draws no bed: there the last film runs on to the sand, or the flat paint of the ground shows between them
+  if(s<0.){ if(uClear>.5||fl.x<-.25) discard; s=-s; }
   #endif
   float gust=gustAt(p), amp=ampAt(p,fl);
   vec2 px=fwidth(vW3.xz); float foot=max(px.x,px.y);
