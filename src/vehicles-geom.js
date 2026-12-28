@@ -194,7 +194,7 @@ export class Atlas {
 export class Builder {
   constructor(atlas, wearCfg = {}) {
     this.atlas = atlas;
-    this.b = { body: [], art: [], glass: [], lamp: [], fork: [], forkLamp: [] };
+    this.b = { body: [], art: [], glass: [], lamp: [], fork: [], forkLamp: [], bar: [] };
     this.saltBase = wearCfg.saltBase ?? 0.22;
     this.saltHeight = wearCfg.saltHeight ?? 0.62;
     this.saltAmount = wearCfg.saltAmount ?? 0.72;
