@@ -47,8 +47,8 @@ export class Hud {
   cool(v) { if (this._c !== v) { this._c = v; this.starEl.classList.toggle('cool', v); } }
   money(d) { const L = this.G.life, s = L?.s; this.put('cash', `<b>${this.G.save.cash < 0 ? '−' : ''}$${Math.abs(Math.floor(this.G.save.cash)).toLocaleString('en-CA')}</b>${s?.bank ? `<span>${esc(L.bank.short)} $${Math.floor(s.chq).toLocaleString('en-CA')}</span>` : ''}`); if (d) this.gain(d); }
   gain(d, label = '') { this.money(); d = Math.round(d * 100) / 100; this.gainEl.innerHTML = `${d > 0 ? '+' : '−'}$${Math.abs(d).toLocaleString('en-CA')}${label ? ` <small>${esc(label)}</small>` : ''}`; this.gainEl.className = d > 0 ? 'on up' : 'on'; clearTimeout(this.mt); this.mt = setTimeout(() => this.gainEl.className = '', 2400); }
-  note(o, k = 'ok') { const n = $(`<div class="nt ${k}"><i>${{ ok: '<path d="M6 12l4 4 8-9"/>', warn: '<path d="M12 6v8M12 17.500v.5"/>', bad: '<path d="M7 7l10 10M17 7L7 17"/>', msg: '<path d="M4 6h16v10H10l-4 4v-4H4z"/>' }[k].replace(/^/, '<svg viewBox="0 0 24 24">') + '</svg>'}</i><p>${this.t(o)}</p></div>`); for (const q of this.notes.children) if (q.textContent === n.textContent) q.remove(); this.notes.append(n); while (this.notes.children.length > (coarse ? 1 : 3)) this.notes.firstChild.remove(); n.onpointerdown = e => { const y = e.clientY; n.setPointerCapture(e.pointerId); n.onpointermove = v => { n.style.transform = `translateY(${Math.min(8, v.clientY - y)}px)`; }; n.onpointerup = n.onpointercancel = () => { n.onpointermove = null; n.classList.add('out'); setTimeout(() => n.remove(), 250); }; }; const ms = coarse ? (document.body.classList.contains('nav') ? 2600 : 3400) : 3000 + Math.min(4200, (o.en || '').length * 45); setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 300); }, ms); }
-  nowPlaying(tr) { if (!tr?.t) return; for (const q of this.notes.querySelectorAll('.nt.now')) q.remove(); const n = $(`<div class="nt now msg"><i>${tr.pic ? `<img src="${esc(tr.pic).replace(/"/g, '&quot;')}" alt="" style="width:30px;height:30px;border-radius:50%;object-fit:cover;display:block" onerror="this.remove()">` : '<svg viewBox="0 0 24 24"><path d="M9 17.5A2.8 2.8 0 1 1 6.2 14.7c.5 0 1 .1 1.4.3V4.8L20 2.5v12.7a2.8 2.8 0 1 1-2.8-2.8c.5 0 1 .1 1.4.3V5.6L9.6 7.3v10.2z" fill="currentColor"/></svg>'}</i><p>${esc(tr.t)}<small>${esc(tr.by || 'YouTube')} · YouTube</small></p></div>`); this.notes.append(n); while (this.notes.children.length > (matchMedia('(pointer:coarse)').matches ? 1 : 3)) this.notes.firstChild.remove(); setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 300); }, 3000); }
+  note(o, k = 'ok') { const n = $(`<div class="nt ${k}"><i>${{ ok: '<path d="M6 12l4 4 8-9"/>', warn: '<path d="M12 6v8M12 17.500v.5"/>', bad: '<path d="M7 7l10 10M17 7L7 17"/>', msg: '<path d="M4 6h16v10H10l-4 4v-4H4z"/>' }[k].replace(/^/, '<svg viewBox="0 0 24 24">') + '</svg>'}</i><p>${this.t(o)}</p></div>`); this.notes.replaceChildren(n); n.onpointerdown = e => { const y = e.clientY; n.setPointerCapture(e.pointerId); n.onpointermove = v => { n.style.transform = `translateY(${Math.min(8, v.clientY - y)}px)`; }; n.onpointerup = n.onpointercancel = () => { n.onpointermove = null; n.classList.add('out'); setTimeout(() => n.remove(), 250); }; }; const ms = coarse ? (document.body.classList.contains('nav') ? 2600 : 3400) : 3000 + Math.min(4200, (o.en || '').length * 45); setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 300); }, ms); }
+  nowPlaying(tr) { if (!tr?.t || this.notes.querySelector('.nt:not(.now)')) return; const n = $(`<div class="nt now msg"><i>${tr.pic ? `<img src="${esc(tr.pic).replace(/"/g, '&quot;')}" alt="" style="width:30px;height:30px;border-radius:50%;object-fit:cover;display:block" onerror="this.remove()">` : '<svg viewBox="0 0 24 24"><path d="M9 17.5A2.8 2.8 0 1 1 6.2 14.7c.5 0 1 .1 1.4.3V4.8L20 2.5v12.7a2.8 2.8 0 1 1-2.8-2.8c.5 0 1 .1 1.4.3V5.6L9.6 7.3v10.2z" fill="currentColor"/></svg>'}</i><p>${esc(tr.t)}<small>${esc(tr.by || 'YouTube')} · YouTube</small></p></div>`); this.notes.replaceChildren(n); setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 300); }, 3000); }
   toggleDoors() {
     const G = this.G, car = G.player.car;
     if (!car || car.spec.twoWheeler || G.talk) return;
@@ -68,6 +68,27 @@ export class Hud {
     button.querySelector('path').setAttribute('d', locked ? 'M8 10V7a4 4 0 0 1 8 0v3M12 14v3' : 'M8 10V7a4 4 0 0 1 8 0M12 14v3');
     if (!coarse) button.lastElementChild.textContent = keyName('KeyO');
   }
+  // A nearby action always wins. Movement tips run only on the first outing.
+  coach() {
+    const G = this.G, P = G.player, drive = !!P.car;
+    if (G.talk || G.dying || G.inside || G.race.on || P.ride || G.plane.on || G.phone.el?.isConnected) return false;
+    if (drive && (G.pad?.gas || G.pad?.brake || G.keys.KeyW || G.keys.KeyS || Math.abs(P.car.speed) > 1)) this.learn = false;
+    if (!drive && (G.stick || G.keys.KeyW || G.keys.KeyA || G.keys.KeyS || G.keys.KeyD || Math.hypot(P.vx, P.vz) > .5)) this.walked = true;
+    if (!this.learn || (!drive && this.walked) || this.subT > 0 || !this.toast.hidden || G.inv.cur) return false;
+    const mode = [drive, this.lang(), G.set.pad?.left].join('/');
+    if (this.tip !== mode) {
+      this.tip = mode;
+      const left = G.set.pad?.left;
+      const copy = drive ? { gu: 'ગેસ દબાવી રાખો', en: 'Hold Gas to drive' }
+        : left ? { gu: 'જમણી સ્ટિક ખેંચો', en: 'Drag the right stick to walk' }
+        : { gu: 'ડાબી સ્ટિક ખેંચો', en: 'Drag the left stick to walk' };
+      this.tipText = coarse ? this.t(copy, '<br>') : (drive ? ['W'] : ['W','A','S','D']).map(k => `<kbd>${esc(keyName('Key' + k))}</kbd>`).join('') +
+        this.t(drive ? { gu: 'ગાડી ચલાવો', en: 'Drive' } : { gu: 'ચાલો', en: 'Move' }, ' / ');
+    }
+    this.put('prompt', this.tipText);
+    this.prompt.hidden = false;
+    return true;
+  }
   tick(dt) {
     const G = this.G, P = G.player, s = G.sky, L = G.life, h = Math.floor(s.time), m = Math.floor(s.time % 1 * 60), m5 = m - m % 5, c = this.lang();
     if (this.driverCar !== P.car) { this.driverCar = P.car; this.showDoors(P.car); }
@@ -86,9 +107,9 @@ export class Hud {
   sub_(who, l, k) { l = this.me(l); if (k) this.subT = 0; const c = l.gu === l.en ? 'en' : this.lang(); this.put('sub', `<div class="w">${esc(who || '')}</div>${c !== 'en' ? `<div class="g">${esc(l.gu)}</div>` : ''}${c !== 'gu' ? `<div class="${c === 'en' ? 'g' : 'e'}">${esc(l.en)}</div>` : ''}${k ? `<div class="k">${coarse ? (c === 'en' ? 'Tap to continue' : 'આગળ વધવા ટેપ કરો') : `<kbd>${esc(keyName('KeyE'))}</kbd>${c === 'en' ? 'next' : 'આગળ'}`}</div>` : ''}`); }
   say(who, l, t = 3.6) { if (this.G.talk) return; this.sub_(who, l); this.subT = t; }
   objective(t, o, n) { t = this.me(t); o = this.me(o); const c = this.lang(); this.put('obj', o ? `${t ? `<div class="t">${esc(c === 'en' ? t.en : t.gu)}</div>` : ''}<div class="o">${esc(c === 'en' ? o.en : o.gu)}</div>${c === 'both' ? `<div class="e">${esc(o.en)}</div>` : ''}${n ? `<div class="n">${n}</div>` : ''}` : ''); }
-  hint(k, o) { if (o) o = { gu: cut(o.gu), en: cut(o.en) }; if (!o) { if (!this.prompt.hidden) this.prompt.hidden = true; return; } const dc = codeFromShort(k), lbl = dc ? keyName(dc) : k; this.put('prompt', `<kbd data-k="${esc(dc || k)}">${esc(lbl)}</kbd>${esc(this.lang() === 'en' ? o.en : o.gu)}${this.lang() === 'both' && !coarse ? ' · ' + esc(o.en) : ''}`); this.prompt.hidden = false; }
+  hint(k, o) { if (!o && this.learn && this.coach()) return; if (o) o = { gu: cut(o.gu), en: cut(o.en) }; if (!o) { if (!this.prompt.hidden) this.prompt.hidden = true; return; } const dc = codeFromShort(k), lbl = dc ? keyName(dc) : k; this.put('prompt', `<kbd data-k="${esc(dc || k)}">${esc(lbl)}</kbd>${esc(this.lang() === 'en' ? o.en : o.gu)}${this.lang() === 'both' && !coarse ? ' · ' + esc(o.en) : ''}`); this.prompt.hidden = false; }
   big(a, b, bad, t = 3.6) { a = this.me(a); this.toast.hidden = true; void this.toast.offsetWidth; this.toast.className = 'sh' + (bad ? ' bad' : ''); this.toast.innerHTML = `<div class="a">${esc(this.lang() === 'en' ? a.en : a.gu)}</div><div class="b">${b || ''}</div>`; this.toast.hidden = false; clearTimeout(this.bt); this.bt = setTimeout(() => this.toast.hidden = true, t * 1000); }
-  close() { this.showDoors(this.G.player.car); this.sheet?.remove(); this.sheet = null; this.bk = null; const f = this.onClose; this.onClose = null; f?.(); }
+  close() { this.tip = null; this.showDoors(this.G.player.car); this.sheet?.remove(); this.sheet = null; this.bk = null; const f = this.onClose; this.onClose = null; f?.(); }
   // a centred panel over the game; lock hides the close button until the task is finished
   card({ title, sub, body = '', close, cls = '', lock }) { const s = this.raw(`<div class="card ${cls}" role="dialog"><header><h3>${typeof title === 'string' ? esc(title) : this.t(title, '')}</h3>${lock ? '' : '<button class="x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'}</header>${sub ? `<div class="sub">${sub}</div>` : ''}${body}</div>`, close || (() => this.G.play())); s.locked = lock; const x = s.querySelector('.x'); if (x) x.onclick = () => this.close(); s.onclick = e => { if (e.target === s && !lock) this.close(); }; return s; }
   raw(html, onClose) { const s = this.open(html, onClose); s.className = 'over'; document.activeElement?.blur(); return s; }
