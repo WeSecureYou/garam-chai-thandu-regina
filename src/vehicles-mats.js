@@ -1,5 +1,6 @@
 // Shared PBR materials, quality detection, procedural winter-wear texture & shader, and muted real-world palettes.
 import { SZ } from './season.js';
+import { weak, spent } from './power.js';
 import * as THREE from 'three';
 
 function detectQuality() {
@@ -7,9 +8,8 @@ function detectQuality() {
     const q = new URLSearchParams(location.search).get('q');
     if (q === 'low' || q === 'med' || q === 'high') return q;
     const saved = JSON.parse(localStorage.getItem('gctr-set') || '{}');
-    if (saved.q === 'low' || saved.q === 'med' || saved.q === 'high') return saved.q;
-    const mob = (typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches) || (navigator.deviceMemory || 8) < 4;
-    return mob ? 'low' : 'med';
+    if (saved.auto === false && (saved.q === 'low' || saved.q === 'med' || saved.q === 'high')) return saved.q;
+    return weak || spent ? 'low' : 'med'; // the same start as Game.init
   } catch {
     return 'med';
   }

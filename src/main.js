@@ -19,7 +19,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { Finish } from './finish.js';
 import { LEAN } from './lean.js';
-import { QUAL, weak, noChip, died, mark, gaveUp, LITE, SPARE, opening, sharp } from './power.js';
+import { QUAL, weak, noChip, died, mark, gaveUp, LITE, SPARE, opening, sharp, spent } from './power.js';
 import { parseMap, City, Walls, RoadGrid, pip, boxOf, hash, TILE } from './world.js';
 import { Sky, WEATHER } from './sky.js';
 import { SkyLife } from './skylife.js';
@@ -116,7 +116,7 @@ const quiet = o => new Proxy(o, { get(t, k) { const v = t[k]; if (typeof v !== '
 const DOOR = id => /truck|plow|tempo/.test(id) ? 'door_truck' : /bus/.test(id) ? 'door_bus' : /rickshaw|chakdo/.test(id) ? 'door_rick' : /suv|g63|police|pickup/.test(id) ? 'door_heavy' : 'door';
 class Game {
   async init() {
-    opening(1); this.demo = true; this.time = 0; this.pool = {}; this.zones = []; this.shake = 0; this.save = store.get('gctr-save', START); this.set = store.get('gctr-set', { q: weak ? 'low' : 'med', auto: true, lang: 'both', vol: .75 }); applyKeys(this); if (weak && this.set.auto || died) this.set.q = 'low'; if (died) this.set.auto = true; const params = new URLSearchParams(location.search);
+    opening(1); this.demo = true; this.time = 0; this.pool = {}; this.zones = []; this.shake = 0; this.save = store.get('gctr-save', START); this.set = store.get('gctr-set', { q: weak ? 'low' : 'med', auto: true, lang: 'both', vol: .75 }); applyKeys(this); if (weak && this.set.auto || died && (LEAN || spent)) this.set.q = 'low'; else if (this.set.auto) this.set.q = 'med'; /* the automatic setting starts afresh on every visit: one slow evening, or a page that froze, must not leave a good computer on Low for ever */ if (died && (LEAN || spent)) this.set.auto = true; const params = new URLSearchParams(location.search);
     this.startHour = TIMES[params.get('time')]?.hour ?? 10.2;
     const dq = params.get('q'); if (Object.hasOwn(QUAL, dq)) { this.set.q = dq; this.set.auto = false; } this.q = { ...QUAL[this.set.q] }; this.thin = LEAN || this.set.q === 'low';
     const pics = this.thin || LITE ? null : facadePics(); // unpacked in the background while the map loads
