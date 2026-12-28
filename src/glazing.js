@@ -138,7 +138,7 @@ export const GLAZE_GLSL = /* glsl */`
       if(O<.004) return;
       // the wall turning in: lit or shaded by where the sun stands, darker the deeper
       bool side=w.kind!=2&&abs(c.x)>w.hw; float dp=side?(w.hw-abs(C.x))/max(abs(sl.x)*w.d,1e-3):c.y<w.y0?(C.y-w.y0)/max(-sl.y*w.d,1e-3):(w.y1-C.y)/max(sl.y*w.d,1e-3);
-      vec3 rv=mix(vec3(.16,.13,.11),vColor.rgb*.5,.5)*(side?(S.x*c.x<0.&&S.z>-.05?.62:.27):.15); if(w.kind==4) rv*=.8; if(!side&&c.y<w.y0) rv=mix(vec3(.42,.39,.35),vec3(.80,.84,.90),uSno); rv*=mix(1.,.5,clamp(dp,0.,1.)); a=mix(a,rv,O); gSN*=1.-O; gLap*=1.-O; gRough*=1.-O;
+      vec3 rv=mix(vec3(.16,.13,.11),vColor.rgb*.5,.5)*(side?(S.x*c.x<0.&&S.z>-.05?.62:.27):.15); if(w.kind==4) rv*=.8; if(!side&&c.y<w.y0) rv=mix(vec3(.42,.39,.35),vec3(.80,.84,.90),uSno); rv*=mix(1.,.5,clamp(dp,0.,1.)); a=mix(a,rv,O); gSky=1.-O*.85; gSN*=1.-O; gLap*=1.-O; gRough*=1.-O; grain*=1.-O;
       float E=O2*(1.-opening(w,c,f,w.d>0.?.085:0.)); if(w.kind==4) E=0.;
       fr=max(E,O2*step(1.5,w.np)*bar(.045,(px-floor(px+.5))*W,f.x)); if(w.kind==2) fr=max(fr,O2*bar(.035,(px-floor(px+.5))*W,f.x));
       if(w.rail>0.) fr=max(fr,O2*bar(.04,c.y-mix(w.y0,w.y1,w.rail),f.y));
@@ -183,7 +183,7 @@ export const GLAZE_GLSL = /* glsl */`
     in_=mix(in_,cg,cu); a=mix(a,cl*cu*sh*(1.-fs)*mix(.66,.40,big)*tint,G);
     // dust and frost gather in the lower corners
     float edge=min(xe,(c.y-w.y0)); if(w.kind!=3) in_+=day*vec3(.03,.033,.037)*uSno*smoothstep(.22,.0,edge)*near*(.4+.6*cn2(c*9.));
-    gEnv=big>.5?1.9:.62; gF9=big>.5?1.:.55; gG=G; gSky=mix(1.,ac.a,G); gSN=mix(gSN,vec2(tl.x*gFlip,tl.y)*.95,G); gLap*=1.-G; gRough*=1.-G;
+    gEnv=big>.5?1.9:.62; gF9=big>.5?1.:.55; gG=G; gSky=mix(w.kind==3?1.:1.-O*.85,ac.a,G); gSN=mix(gSN,vec2(tl.x*gFlip,tl.y)*.95,G); gLap*=1.-G; gRough*=1.-G;
     gIn=G*(in_*tint*(1.-fs)+ac.rgb*fs*mix(vec3(1.),tint,.35*big));
   }
 `;

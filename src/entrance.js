@@ -23,9 +23,9 @@ export function wallWithDoor(g, a, le, H, col, l, cw, fh, ou, ov) {
 // the house number as raised metal figures. Each figure is seven strokes, on or off
 const SEG = ['1110111', '0010010', '1011101', '1011011', '0111010', '1101011', '1101111', '1010010', '1111111', '1111011'];
 function number(box, sc, d, y, h, no, col) {
-  const t = String(no), w = h * .52, b = h * .17, gap = h * .24, half = (h - b) / 2; let s = sc + (t.length * (w + gap) - gap) / 2 - w / 2; // read from the street the figures run the other way
-  for (const c of t) { const q = SEG[+c]; for (const [i, y0] of [[0, h - b], [3, half], [6, 0]]) if (q[i] === '1') box(s, d, w, .03, y + y0, y + y0 + b, col);
-    for (const [i, e, y0] of [[1, 1, half], [2, -1, half], [4, 1, 0], [5, -1, 0]]) if (q[i] === '1') box(s + e * (w - b) / 2, d, b, .03, y + y0, y + y0 + half + b, col); s -= w + gap; }
+  const t = String(no), w = h * .52, b = h * .17, gap = h * .24, half = (h - b) / 2; const wide = c => c === '1' ? b : w; let s = sc + ([...t].reduce((v, c) => v + wide(c) + gap, 0) - gap) / 2; // read from the street the figures run the other way
+  for (const c of t) { if (c === '1') { box(s - b / 2, d, b, .03, y, y + h, col); s -= b + gap; continue; } s -= w / 2; const q = SEG[+c]; for (const [i, y0] of [[0, h - b], [3, half], [6, 0]]) if (q[i] === '1') box(s, d, w, .03, y + y0, y + y0 + b, col);
+    for (const [i, e, y0] of [[1, 1, half], [2, -1, half], [4, 1, 0], [5, -1, 0]]) if (q[i] === '1') box(s + e * (w - b) / 2, d, b, .03, y + y0, y + y0 + half + b, col); s -= w / 2 + gap; }
 }
 
 export function entrance(g, a, le, nx, nz, { s0, s1, top, bc, bl }, { k, r, r2, H, no }) {
@@ -53,8 +53,8 @@ export function entrance(g, a, le, nx, nz, { s0, s1, top, bc, bl }, { k, r, r2, 
   box(sc, -D * .45, .5, .5, top - .05, top + .01, LAMP, L.clock);
   const stone = k === 6 || (k === 3 && r < .45), off = stone ? .56 : .34;
   for (const s of [s0 - off, s1 + off]) if (s > .2 && s < le - .2) { box(s, .05, .20, .10, 1.86, 2.46, DARK); box(s, .15, .15, .13, 1.94, 2.36, LAMP, L.clock); box(s, .15, .19, .18, 2.36, 2.42, DARK); }
-  // the drainpipe from the roof with its brackets, a letter box row's width away from the door
-  { const s = s1 + 1.05 < le - .3 ? s1 + 1.05 : s0 - 1.05; if (s > .3) { const p = at(s, .13); g.cyl(p[0], p[1], .06, .06, .15, H - .35, PIPE, L.plain, 7); box(s, .14, .26, .22, H - .62, H - .30, DARK); for (let y = 1.2; y < H - 1; y += 2.2) box(s, .09, .19, .14, y, y + .06, DARK); box(s, .24, .12, .3, .08, .2, PIPE); } }
+  // the drainpipe from the roof with its brackets, on the line between two bays so that it never crosses a window
+  { const s = s1 + W < le - .3 ? s1 + W : s0 - W; if (s > .3) { const p = at(s, .13); g.cyl(p[0], p[1], .06, .06, .15, H - .35, PIPE, L.plain, 7); box(s, .14, .26, .22, H - .62, H - .30, DARK); for (let y = 1.2; y < H - 1; y += 2.2) box(s, .09, .19, .14, y, y + .06, DARK); box(s, .24, .12, .3, .08, .2, PIPE); } }
   if (stone) { // stone surround with a small gable
     for (const s of [s0 - .02, s1 + .02]) { box(s, .10, .42, .26, 0, .5, dim(STONE, .72), L.lime); box(s, .08, .34, .20, .5, top, dim(STONE, .85), L.lime); box(s, .11, .46, .28, top - .22, top, dim(STONE, .85), L.lime); }
     box(sc, .12, W + .55, .32, top, top + .34, dim(STONE, .85), L.lime, SNOW, L.snow); box(sc, .18, W + .75, .46, top + .34, top + .46, dim(STONE, .85), L.plain, SNOW, L.snow); number(box, sc, .29, top + .06, .22, no, DARK);
