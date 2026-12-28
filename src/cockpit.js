@@ -323,6 +323,8 @@ const _size = new THREE.Vector3(), _eye = { x: 0, z: 0 };
 const _v = new THREE.Vector3(), _t = new THREE.Vector3(), _c = new THREE.Color();
 
 const _mv = new THREE.Matrix4(), _mf = new THREE.Frustum(), _ms = new THREE.Sphere();
+// Part of the centre screen that is really in sight in each cabin (left, top, width, height): the bezel covers the rest.
+const SAFE = { audi: [.185, .02, .635, .96], lambo: [.035, .03, .93, .94] };
 export class Cockpit {
   constructor(G) {
     this.G = G; this._on = false; this._car = null; this._int = null; this._shell = null;
@@ -1172,7 +1174,11 @@ export class Cockpit {
   }
   _drawScreens(car) {
     const it = this._int; if (!it) return;
-    const st = this._state(car), fx = this._fxv, centre = (g, w, h) => drawCarPlay(this.G, g, 0, 0, w, h);
+    const st = this._state(car), fx = this._fxv, s = SAFE[it.real], centre = (g, w, h) => {
+      if (!s) return drawCarPlay(this.G, g, 0, 0, w, h);
+      const W = w * s[2], H = h * s[3], k = Math.min(1, W / 470, H / 210); // never the small layout on a wide screen
+      g.fillStyle = '#05070b'; g.fillRect(0, 0, w, h); g.save(); g.translate(w * s[0], h * s[1]); g.scale(k, k); drawCarPlay(this.G, g, 0, 0, W / k, H / k); g.restore();
+    };
     if (fx) { st.rpm = fx.rpm; st.kmh = fx.kmh; st.dm = fx.cfg.dm; st.dmName = driveModeNames(car.id, it.real)[st.dm]; }
     if (it.f1) {
       const a = it.clusterTex?.image; if (a) { paintF1Wheel(a.getContext('2d'), a.width, a.height, st); it.clusterTex.needsUpdate = true; }
