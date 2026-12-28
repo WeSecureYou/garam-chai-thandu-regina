@@ -29,10 +29,12 @@ function outline(r, s) {
 function waterGeo(P) { const p = [0, 0, 0], ix = [], n = P.length; P.forEach(([x, z], i) => { p.push(x, 0, z); ix.push(0, i + 1, (i + 1) % n + 1); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; }
 // round it, in metres whatever the size of the hole: the broken edge, dark and wet; crumbs and slush thrown out; then nothing
 function rimGeo(P, s) {
-  const p = [], col = [], ix = [], n = P.length, L = [[-.05, -.01, .20, 1], [.015, .02, .42, 1], [.09, .034, .66, .95], [.22, .022, .80, .8], [.42, .01, .86, .4], [.75, .004, .88, 0]];
+  const p = [], col = [], ix = [], n = P.length, L = [[-.05, -.01, .14, 1], [.015, .014, .30, 1], [.09, .016, .42, .95], [.22, .010, .54, .75], [.42, .006, .68, .4], [.75, .003, .80, 0]];
   P.forEach(([x, z], i) => { const l = hypot(x, z) || 1, ux = x / l, uz = z / l, wide = .55 + .9 * noise(x * 1.7, z * 1.7, s); L.forEach(([d, y, k, al], j) => { const q = h2(i, j, s), w = d * (j > 1 ? wide : 1) + (j ? (q - .5) * .05 : 0), c = k * (.82 + q * .3), wet = 1 - k; p.push(x + ux * w, y * (.3 + q * 1.4), z + uz * w); col.push(c * (.95 - wet * .28), c, c * (1 + wet * .1), al * (j > 2 ? .6 + .4 * q : 1)); }); });
   for (let i = 0; i < n; i++) for (let j = 0; j < L.length - 1; j++) { const a = i * L.length + j, b = (i + 1) % n * L.length + j; ix.push(a, a + 1, b, b, a + 1, b + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(ix); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(ix); g.computeVertexNormals();
+  const N = g.attributes.normal; for (let i = 0; i < N.count; i++) if (i % L.length > 1) { const x = N.getX(i) * .3, z = N.getZ(i) * .3; N.setXYZ(i, x, Math.sqrt(max(.01, 1 - x * x - z * z)), z); } // flat ice, not a cushion
+  return g;
 }
 // one broken slab about a metre across: bare grey-blue ice with old snow left on part of it, a wet green edge
 function slabGeo() {
