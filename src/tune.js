@@ -15,8 +15,7 @@ import { Workshop } from './workshop.js';
 import {
   BODY_CATS, FINISHES, STRIPES, EXTRA_PAINTS, RIMS,
   TINTS, HEAD_COLS, RIDE_STEPS, SPACERS, LOOK_NEW, cleanPlate, cleanHex,
-  applyParts, bodyPrice, lookLow, SUS_LOW,
-} from './parts.js';
+  applyParts, bodyPrice, lookLow, SUS_LOW, measureAhead } from './parts.js';
 const TOP_GAIN = 0.095; // shared top-speed factor: max tune gains ~7.1% (GT 63 S ~339 km/h)
 const EXHAUST_MAP = { m3: 'm3c', x5m: 'm5', sedan: 'accord', suv: 'explorer', police: 'explorer', pickup: 'f150', hatch: 'nano', bike: 'bullet', citybus: 'bus', plow: 'truck' };
 const SOUND_LABELS = {
@@ -377,6 +376,9 @@ export class Tune {
   update(dt) {
     const G = this.G, P = G.player, c = P.car, F = G.focus;
     this.flames?.update(dt);
+    // the car about to be got into is measured a little each frame, so getting in does not stop the picture
+    const near = !c && G.cockpit?._soon;
+    if (near?.v?.real?.on && near.v.real.level < 2 && !near.net && !near.gone) measureAhead(near.v.real, near.id, 2);
     // Attach real exhaust flame triggers to nearby multiplayer cars
     if (G.multi?.others?.size) for (const o of G.multi.others.values()) if (o.eng && !o.eng._fh && o.f) { o.eng._fh = 1; o.eng.onPop = p => o.f && this.flame(o.f, p); }
     this.trafficAudio();

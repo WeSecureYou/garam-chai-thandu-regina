@@ -24,7 +24,10 @@ const next = () => { while (busy < SLOTS && line.length) { busy++; line.shift()(
 const turn = f => new Promise((ok, no) => { line.push(() => f().then(ok, no)); next(); });
 const loader = leanLoad(new GLTFLoader());
 // Dark hair and wool should not mirror the sky; add warm skin SSS wrap and winter cloth rim sheen.
+const STILL = new THREE.Vector4();
 const matte = function (sh) {
+  // long hair swings from the head: every body material carries the same code, only long hair is given a push
+  sh.uniforms.sway = { value: this.userData.sway || STILL }; sh.vertexShader = 'uniform vec4 sway;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.xz += sway.xy * (1. - smoothstep(sway.z, 1.6, position.y));');
   const D = this.userData.dyes; if (D) { sh.uniforms.dyeTop = { value: D[0] }; sh.uniforms.dyeLeg = { value: D[1] }; sh.vertexShader = 'attribute float dyeZone; varying float vZone;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = dyeZone;'); sh.fragmentShader = 'uniform vec4 dyeTop; uniform vec4 dyeLeg; varying float vZone;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
 { vec3 q = diffuseColor.rgb; float l = dot(q, vec3(.3, .59, .11)), s = smoothstep(.05, .16, q.r - q.b) * smoothstep(.02, .07, q.r - q.g) * smoothstep(.09, .2, l) * step(q.g * .55, q.b);
   float t = smoothstep(.55, .95, vZone) * (1. - smoothstep(1.05, 1.45, vZone)), b = smoothstep(1.55, 1.95, vZone); vec4 d = mix(dyeTop, dyeLeg, b);
@@ -73,11 +76,10 @@ function loadManifest() {
 function loadAnims() {
   if (!animsP) {
     animsP = new Promise((resolve, reject) => {
+      const clips = {}, meta = {}, add = (gltf) => { for (const c of gltf.animations) clips[c.name] = c; Object.assign(meta, gltf.parser?.json?.asset?.extras?.anims); };
       loader.load(BASE + 'anims.glb' + __PEOPLE__, (gltf) => {
-        const clips = {};
-        for (const c of gltf.animations) clips[c.name] = c;
-        const meta = gltf.parser?.json?.asset?.extras?.anims || {};
-        resolve({ clips, meta });
+        add(gltf);
+        loader.load(BASE + 'walks.glb' + __PEOPLE__, (more) => { add(more); resolve({ clips, meta }); setTimeout(() => loader.load(BASE + 'fight.glb' + __PEOPLE__, add, undefined, () => {}), 6000); /* the first punch is a while away */ }, undefined, () => resolve({ clips, meta }));
       }, undefined, (e) => { animsP = null; reject(e); });
     });
   }
@@ -128,7 +130,12 @@ function loadAvatar(id) {
 // Laptops put everybody's pictures on the graphics chip while the title screen is up: the first sight of
 // a new face used to stop the game for up to 80 ms. One picture per frame, so the title stays smooth too.
 import { motionPose } from './moves.js';
+import { plant } from './feet.js';
+import { joint } from './joints.js';
+import { carry, walkStyle } from './walks.js';
+import { fallPose } from './getup.js';
 import { carPose } from './carentry.js';
+import { fightMix, fightClock, fightPose } from './fight.js';
 
 export async function warmPeople(r) {
   if (LEAN || LITE) return; const seen = new Set(), rest = () => new Promise(ok => requestAnimationFrame(() => setTimeout(ok, 8)));
@@ -345,7 +352,7 @@ function getCupGeo() {
   return (GEO_CACHE.cup = new THREE.LatheGeometry(pts, 14));
 }
 
-const IK = Array.from({ length: 8 }, () => new THREE.Vector3()), IQ = Array.from({ length: 5 }, () => new THREE.Quaternion());
+const IK = Array.from({ length: 8 }, () => new THREE.Vector3()), IQ = Array.from({ length: 6 }, () => new THREE.Quaternion());
 // small held props, built once and shared
 const FOOD = {}; const fm = (c, r = .6, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 function foodProp(kind) {
@@ -435,21 +442,24 @@ const _qC = new THREE.Quaternion();
 const _qD = new THREE.Quaternion();
 const _qE = new THREE.Quaternion();
 const _e = new THREE.Euler();
+const ZED = new THREE.Vector3(0, 0, 1);
+const FIST = [1.3, 1.75, 1.05], THUMB = [[.62, .72, -.3], [.72, .5, .45], [.4, .1, .9]]; // knuckle, middle and end joints; the thumb's three bones
 const _vA = new THREE.Vector3();
 const _vB = new THREE.Vector3();
 
 // Apply a rotation expressed in character-local space (+X left, +Y up, +Z forward) on top of the current animated pose.
 function applyCharRot(bone, root, qChar) {
   if (!bone || !bone.parent) return;
-  root.updateMatrixWorld(false);
-  bone.parent.getWorldQuaternion(_qA);
+  if (joint.old) root.updateMatrixWorld(false);
+  joint.fresh(bone); // the joints from here up to the street; the rest of the body has no say in this turn
+  joint.turn(bone.parent, _qA);
   // root world rotation
-  root.getWorldQuaternion(_qB);
+  joint.turn(root, _qB);
   // Convert qChar from char-local space into world space: qW = rootQ * qChar * rootQ^-1
   _qC.copy(_qB).invert();
   _qD.copy(_qB).multiply(qChar).multiply(_qC);
   // Current bone world quat
-  bone.getWorldQuaternion(_qB);
+  joint.turn(bone, _qB);
   // New bone world quat = qW * currentWorld
   _qD.multiply(_qB);
   // Convert back into bone parent space
@@ -468,7 +478,9 @@ export function applyCharEuler(bone, root, x, y, z, order = 'YXZ') {
 const SEATED = new Set(['drive', 'sit', 'ride']);
 
 /* -------------------------------------------------- avatar instance */
-const GAITS = new Set(['walk', 'cool', 'stroll', 'brisk', 'jog', 'run', 'sprint']), FREE = new Set(['idle', 'walk', 'run', 'eat', 'drinkchai']);
+const GAITS = new Set(['walk', 'cool', 'stroll', 'brisk', 'slow', 'amble', 'saunter', 'quick', 'heavy', 'easy', 'straight', 'proud', 'jog', 'run', 'sprint']), FREE = new Set(['idle', 'walk', 'run', 'eat', 'drinkchai']);
+// states in which the feet are on the ground and under this body's own control
+const PLANT = new Set(['idle', 'walk', 'run', 'eat', 'drinkchai', 'talk', 'listen', 'text', 'call', 'wave', 'film', 'clap', 'laugh', 'hit']);
 const CLIP = { wave: 'wave', film: 'film', dance: 'dance', dance2: 'dance2', text: 'text', call: 'call', clap: 'clap', laugh: 'laugh', listen: 'listen' }, ONCE = new Set(['wave', 'cheer', 'cheer2', 'film', 'laugh']);
 export class RealisticAvatar {
   constructor(loaded, look, seed = 1) {
@@ -518,6 +530,12 @@ export class RealisticAvatar {
       }
     });
 
+    this.locks = null;
+    if (!LITE) for (const m of this.lod0) {
+      if (!/hair/i.test(m.material?.name || '')) continue; m.geometry.boundingBox || m.geometry.computeBoundingBox(); const low = m.geometry.boundingBox.min.y; if (!(low < 1.45 && low > .8)) continue;
+      const own = m.material.clone(); own.onBeforeCompile = matte; own.customProgramCacheKey = m.material.customProgramCacheKey; own.userData = { sway: new THREE.Vector4(0, 0, low, 0) }; m.material = own; this.locks = { m: own, v: new THREE.Vector2() };
+    }
+
     // Attach smooth winter accessories
     const style = wardrobe(look, meta, seed);
     this.worn = !LITE || style.hero ? dress([...this.lod0, ...this.lod1], (m) => this.lod1.includes(m), meta, style, LITE) : [];
@@ -545,6 +563,8 @@ export class RealisticAvatar {
     this.weights = {};
     this.gait = look.id === 'jigo' || look.player ? 'cool' : ['walk', 'walk', 'cool', 'stroll', 'brisk'][(seed * 7 + meta.id.length) % 5 | 0] || 'walk';
     this.stand = ['idle', 'idle2', 'wait', 'idle'][(seed * 3 + meta.id.length) % 4 | 0] || 'idle';
+    this.style = look.id || look.player || look.avatar ? null : walkStyle(look, seed, SZ.sno.value > .4 ? 1 : 0); if (this.style) this.gait = this.style.walk;
+    this.fidT0 = 1 + (seed * .37) % 1 * 6 + (seed % 97) * .11;
     this.phase = (seed * .37) % 1; this.fidT = 4 + (seed * 5.3) % 11; this.lastYaw = null; this.turn = this.push = this.v0 = 0;
     this.want = { [this.stand]: 1 }; this.blend(1); this.face = this.faceRig();
 
@@ -583,7 +603,7 @@ export class RealisticAvatar {
     if (LITE && this.look.preset) return;
     this.ease = (this.ease || 0) + ((idle ? 1 : 0) - (this.ease || 0)) * (1 - exp(-dt * 3)); const w = this.ease; if (w < .02) return;
     const B = this.bones, R = this.root, bip = B.get('Bip01'), lf = B.get('Bip01_L_Foot'), rf = B.get('Bip01_R_Foot'); if (!bip || !lf || !rf) return;
-    const s = clamp(sin(this.t * .38 + (this.fidT0 ||= 1 + this.phase * 6)) * 2.2, -1, 1), breath = sin(this.t * 1.7);
+    const s = clamp(sin(this.t * .38 + this.fidT0) * 2.2, -1, 1), breath = sin(this.t * 1.7);
     applyCharEuler(B.get('Bip01_L_UpperArm'), R, .02 * w, 0, -.085 * w + breath * .006); applyCharEuler(B.get('Bip01_R_UpperArm'), R, -.02 * w, 0, .085 * w - breath * .006);
     applyCharEuler(B.get('Bip01_L_Forearm'), R, -(.14 + .06 * s) * w, 0, 0); applyCharEuler(B.get('Bip01_R_Forearm'), R, -(.14 - .06 * s) * w, 0, 0);
     if (this.lodLevel > 0) return;
@@ -591,7 +611,13 @@ export class RealisticAvatar {
     const V = this._rx ||= [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()), Q = this._rq ||= [0, 1, 2].map(() => new THREE.Quaternion());
     lf.getWorldPosition(V[0]); rf.getWorldPosition(V[1]); lf.getWorldQuaternion(Q[0]); rf.getWorldQuaternion(Q[1]); R.getWorldQuaternion(Q[2]);
     this.hip = (this.hip || new THREE.Vector3()).copy(bip.position); this.shifted = true;
-    bip.getWorldPosition(V[2]); V[2].add(V[3].set(s * .05 * this.scale, -.02 * this.scale * (.4 + abs(s)), 0).multiplyScalar(w).applyQuaternion(Q[2])); bip.parent.worldToLocal(V[2]); bip.position.copy(V[2]);
+    V[3].set(s * .05 * this.scale * w, 0, 0).applyQuaternion(Q[2]); let sink = 0; // the hips come down only as far as the legs need to reach: the leg that carries the weight stays straight
+    for (const [side, i, k] of [['L', 0, 1], ['R', 1, -1]]) {
+      const hip = B.get(`Bip01_${side}_Thigh`), knee = B.get(`Bip01_${side}_Calf`); if (!hip || !knee) return; const r = max(0, -s * k) * w * this.scale;
+      hip.getWorldPosition(V[4]); knee.getWorldPosition(V[5]); const len = (V[4].distanceTo(V[5]) + V[5].distanceTo(V[i])) * .988;
+      V[5].set(k * .035 * r, 0, .07 * r).applyQuaternion(Q[2]).add(V[i]).sub(V[4]).sub(V[3]); sink = max(sink, -V[5].y - Math.sqrt(max(0, len * len - V[5].x * V[5].x - V[5].z * V[5].z)));
+    }
+    bip.getWorldPosition(V[2]); V[2].add(V[3]); V[2].y -= min(sink, .03); bip.parent.worldToLocal(V[2]); bip.position.copy(V[2]);
     applyCharEuler(B.get('Bip01_Pelvis'), R, 0, s * .05 * w, s * .055 * w);
     applyCharEuler(B.get('Bip01_Spine1'), R, .012 * breath * w, -s * .04 * w, -s * .06 * w);
     applyCharEuler(B.get('Bip01_Head'), R, .02 * w, sin(this.t * .23) * .12 * w, s * .02 * w);
@@ -602,7 +628,7 @@ export class RealisticAvatar {
   }
 
   action(k) {
-    let a = this.actions[k]; if (a !== undefined) return a; const c = this.anims.clips, clip = c[this.sex + k] || c['f_' + k] || c['m_' + k]; if (!clip) return this.actions[k] = null;
+    let a = this.actions[k]; if (a !== undefined && (a || !k.startsWith('fg_'))) return a; const c = this.anims.clips, clip = c[this.sex + k] || c['f_' + k] || c['m_' + k]; if (!clip) return this.actions[k] = null;
     a = this.mixer.clipAction(clip); a.enabled = true; a.setEffectiveWeight(0); a.play(); a.time = GAITS.has(k) ? 0 : (this.t || 0) * 1.3 % clip.duration; a.info = this.anims.meta[clip.name] || {}; return this.actions[k] = a;
   }
   // eases every clip towards its wanted share; the shares always add up to one
@@ -610,11 +636,12 @@ export class RealisticAvatar {
   // walk, jog, run and sprint: two neighbours are mixed for the exact speed and stepped by one shared clock, so the
   // feet of both land together and never slide
   gaits(v, dt) {
-    const T = this.want, S = this.scale, walk = this.gait === 'stroll' && v > 1.25 * S ? 'walk' : v > 1.75 * S && this.gait !== 'brisk' ? 'brisk' : this.gait, L = [walk, 'jog', 'run', 'sprint'], N = L.map((k) => (this.action(k)?.info.nativeSpeed || 1.4) * S);
-    let i = 0; while (i < 2 && v > N[i + 1]) i++; const u = smooth(N[i] * (i ? 1 : 1.12), N[i + 1] * (i ? 1 : .94), v), go = smooth(.05, .5, v);
+    if (v > .05 && dt > 0) { if (this.still) { const f = this.feet?.f; if (f) this.phase = f[0].al < f[1].al ? .5 : 0; } this.still = false; } else if (v <= .05) this.still = true;
+    const T = this.want, S = this.scale, own = this.action(this.gait) ? this.gait : 'walk', walk = this.style ? own : (own === 'stroll' || own === 'cool') && v > 1.2 * S && v < 1.75 * S ? 'walk' : v > 1.75 * S && own !== 'brisk' ? 'brisk' : own, L = [walk, 'jog', 'run', 'sprint'], N = L.map((k) => (this.action(k)?.info.nativeSpeed || 1.4) * S);
+    let i = 0; while (i < 2 && v > N[i + 1]) i++; const u = smooth(i ? N[i] : max(N[0] * 1.12, 1.9 * S), i ? N[i + 1] : max(N[1] * .94, 2.4 * S), v), go = smooth(.05, .5, v);
     T[L[i]] = (T[L[i]] || 0) + go * (1 - u); if (u > 0) T[L[i + 1]] = (T[L[i + 1]] || 0) + go * u; T[this.stand] = (T[this.stand] || 0) + 1 - go;
     const st = (k) => { const a = this.action(k); return (a?.info.nativeSpeed || 1.4) * S * (a?.info.dur || 1); }, stride = st(L[i]) * (1 - u) + st(L[i + 1]) * u; // metres in one full cycle
-    this.phase = (this.phase + dt * clamp(v / stride, .35, 2.4)) % 1;
+    this.phase = (this.phase + dt * clamp(v / (stride * max(go, .55) * (this.feet && this.short || 1)), .35, this.short < .97 ? 2.3 : 2) * (this.backing ? -1 : 1) + 1) % 1;
     for (const k in this.actions) if (GAITS.has(k) && this.actions[k]) { const a = this.actions[k], D = a.getClip().duration; a.timeScale = 0; a.time = ((this.phase + (a.info.left || 0)) % 1) * D * .9999; }
   }
   // mouth, brows and eyes: rest places plus the directions up, out and forward as each bone sees them
@@ -650,7 +677,7 @@ export class RealisticAvatar {
     this.headY = _vA.y + 0.08 * this.scale;
   }
 
-  update(dt, { speed = 0, state = "idle", talking = false, look, prop, prog = 0, rag, cabin, motion, car } = {}, parentGroup) {
+  update(dt, { speed = 0, state = "idle", talking = false, look, prop, prog = 0, rag, cabin, motion, car, fight } = {}, parentGroup) {
     dt = min(dt, 0.1);
     this.t += dt;
     this.accDt += dt;
@@ -682,6 +709,7 @@ export class RealisticAvatar {
     const isSeated = SEATED.has(state), T = this.want; for (const k in T) delete T[k];
     const moving = speed > .12, sd = (this.t * .13 + this.fidT) | 0;
     if (state === 'car') { if (car.sit > .001) T.sit = car.sit; if (car.sit < .999) { this.gaits(speed, stepDt); for (const k in T) if (k !== 'sit') T[k] *= 1 - car.sit; } }
+    else if (state === 'fight') fightMix(this, fight, stepDt, speed);
     else if (state === 'jump') this.gaits(speed, 0); // the stride is held in the air
     else if (isSeated) T.sit = 1;
     else if (state === 'talk') T[sd % 3 === 1 ? 'talk2' : 'talk'] = 1;
@@ -695,7 +723,7 @@ export class RealisticAvatar {
         if (this.fid) { for (const k in T) T[k] *= .05; T[this.fid] = 1; }
       }
     } else T[this.stand] = 1; // the hand-made poses start from standing
-    this.blend(state === 'car' || isSeated && (this.stateT < .1 || !this.posed) ? 1 : 1 - exp(-stepDt * (isSeated ? 30 : moving ? 9 : 6))); // whoever is put in a seat sits at once
+    this.blend(state === 'car' && !car.plant || isSeated && (this.stateT < .1 || !this.posed) ? 1 : 1 - exp(-stepDt * (isSeated ? 30 : state === 'fight' && fight.clip ? 22 : moving ? 9 : 6))); if (state === 'fight') fightClock(this, fight); // whoever is put in a seat sits at once
     if (isSeated && this.actions.sit) { const still = state !== 'sit'; this.actions.sit.timeScale = still ? 0 : 1; if (still) this.actions.sit.time = 0; } // hands stay on the wheel, no chatting gestures while driving
     // The mixer leaves a bone alone while its clip holds still, so last frame's hand-made turns are taken off first;
     // otherwise they pile up and arms and heads slowly wind round.
@@ -715,7 +743,7 @@ export class RealisticAvatar {
 
     // Seated origin convention: group origin IS hip position (Bip01 at local y = 0)
     const bip = this.bones.get('Bip01');
-    root.scale.setScalar(this.scale * (state === 'drive' ? .93 : 1)); // cabs are snug
+    root.scale.setScalar(this.scale * (state === 'drive' ? .93 : car && !car.two ? 1 - .07 * car.wheel : 1)); // cabs are snug
     if (isSeated && bip) {
       root.position.y = -bip.position.y * root.scale.y - (state === 'drive' ? .03 : 0);
     }
@@ -745,10 +773,12 @@ export class RealisticAvatar {
       applyCharEuler(B.get('Bip01_R_Forearm'),  root, -0.28, 0.15, 0);
       applyCharEuler(B.get('Bip01_L_Thigh'), root, 0, 0.22, 0);
       applyCharEuler(B.get('Bip01_R_Thigh'), root, 0, -0.22, 0);
+    }
+    if (state === 'ride' || state === 'drive') {
       const bars = parentGroup?.parent?.userData.bars;
       if (bars && this.lodLevel < 2 && abs(parentGroup.position.z - bars[3]) < .02) { // both hands closed round the handlebar
-        root.updateWorldMatrix(true, true); const V = this._hb ||= [0, 1, 2, 3].map(() => new THREE.Vector3()), q = parentGroup.parent.getWorldQuaternion(new THREE.Quaternion());
-        for (const [side, k] of [['L', 1], ['R', -1]]) { V[0].set(bars[0] * k, bars[1], bars[2]).applyMatrix4(parentGroup.parent.matrixWorld); this.grip(side, V[0], V[1].set(0, -.45, 1).normalize().applyQuaternion(q), V[2].set(-k, 0, .3).normalize().applyQuaternion(q), V[3].set(k * .7, -1, -.2).applyQuaternion(q)); }
+        root.updateWorldMatrix(true, true); const turn = bars[4], V = this._hb ||= [0, 1, 2, 3].map(() => new THREE.Vector3()), q = (turn || parentGroup.parent).getWorldQuaternion(this._hbq ||= new THREE.Quaternion());
+        for (const [side, k] of [['L', 1], ['R', -1]]) { V[0].set(bars[0] * k, bars[1], bars[2]); turn ? V[0].sub(turn.position).applyMatrix4(turn.matrixWorld) : V[0].applyMatrix4(parentGroup.parent.matrixWorld); this.grip(side, V[0], V[1].set(0, -.45, 1).normalize().applyQuaternion(q), V[2].set(-k, 0, .3).normalize().applyQuaternion(q), V[3].set(k * .7, -1, -.2).applyQuaternion(q)); }
       }
     } else if (state === 'eat' || state === 'drinkchai') {
       if (state === 'drinkchai') prop = 'chai';
@@ -764,20 +794,7 @@ export class RealisticAvatar {
         root.rotation.x = rag.s * .34 * k * (.6 + rag.e); applyCharEuler(B.get('Bip01_Spine1'), root, rag.s * .3 * k, .12 * k, 0);
         applyCharEuler(B.get('Bip01_L_UpperArm'), root, -.9 * k, 0, .7 * k); applyCharEuler(B.get('Bip01_R_UpperArm'), root, -.7 * k, 0, -.8 * k);
         applyCharEuler(B.get('Bip01_L_Thigh'), root, sin(rag.t * 9) * .4 * k, 0, 0); applyCharEuler(B.get('Bip01_R_Thigh'), root, -sin(rag.t * 9) * .4 * k, 0, 0);
-      } else {
-        const u = rag.up, a = rag.a * (1 - smooth(.12, .72, u)), crouch = sin(PI * smooth(.05, 1, u)), h0 = .93 * this.scale, lie = abs(sin(a)), face = rag.a > 0 ? 1 : -1, n = q => sin(rag.t * (5.2 + q * 1.7) + q * 2.1) * rag.e * (1 - u), k = lie * (1 - u), hip = lerp(h0, .15, lie) * (1 - crouch * .42 * (1 - lie));
-        root.rotation.x = a; root.rotation.y = rag.roll * lie * (1 - u); root.position.set(0, hip - h0 * cos(a), -h0 * sin(a) * .55);
-        applyCharEuler(B.get('Bip01_Spine1'), root, n(1) * .3 + crouch * .55 - face * .05 * k, n(2) * .25, n(3) * .15);
-        applyCharEuler(B.get('Bip01_Head'), root, n(4) * .35 + crouch * .2 - (face > 0 ? .3 * k : 0), n(5) * .4 + .45 * k, 0);
-        applyCharEuler(B.get('Bip01_L_UpperArm'), root, n(6) * .9 - .7 * crouch - (face > 0 ? .5 : .1) * k, 0, .55 * k + n(7) * .5);
-        applyCharEuler(B.get('Bip01_L_Forearm'), root, -.35 * k - abs(n(8)) * .8 - .4 * crouch, 0, 0);
-        applyCharEuler(B.get('Bip01_R_UpperArm'), root, n(9) * .9 - .5 * crouch - (face > 0 ? .9 : .05) * k, 0, -.75 * k + n(2) * .5);
-        applyCharEuler(B.get('Bip01_R_Forearm'), root, -.7 * k - abs(n(3)) * .7 - .3 * crouch, 0, 0);
-        applyCharEuler(B.get('Bip01_L_Thigh'), root, n(5) * .55 - 1.25 * crouch - .12 * k, 0, .14 * k);
-        applyCharEuler(B.get('Bip01_L_Calf'), root, abs(n(6)) * .7 + 1.75 * crouch + .25 * k, 0, 0);
-        applyCharEuler(B.get('Bip01_R_Thigh'), root, -n(8) * .55 - .95 * crouch - .5 * k * (face < 0), 0, -.18 * k);
-        applyCharEuler(B.get('Bip01_R_Calf'), root, abs(n(1)) * .7 + 1.6 * crouch + .85 * k * (face < 0), 0, 0);
-      }
+      } else fallPose(this, rag, parentGroup || root);
     } else if (state === 'punch') {
       const c = (st % 0.72) / 0.72;
       const hit = smooth(0.08, 0.28, c) * (1 - smooth(0.42, 0.75, c));
@@ -819,8 +836,11 @@ export class RealisticAvatar {
     }
 
     if (this.lodLevel < 2 && parentGroup) this.relax(stepDt, parentGroup, state === 'idle' && speed < .12 && !this.fid);
+    if (parentGroup && this.lodLevel < 2 && (FREE.has(state) || state === 'fight' && !fight.clip)) this.strafe(stepDt, speed, parentGroup); else this.backing = false;
+    if (parentGroup && this.lodLevel < 2 && FREE.has(state) || state === 'jump' && !motion && parentGroup) motion ||= this.derive(stepDt, speed, state, parentGroup);
     if (motion && parentGroup && this.lodLevel < 2) motionPose(this, stepDt, motion);
-    if (car) { carPose(this, car); if (car.sit > .98 && !car.two && this.lodLevel < 2 && parentGroup) this.pedals(parentGroup); }
+    if (state === 'fight' && parentGroup) fightPose(this, fight, stepDt, parentGroup, speed);
+    if (car) { carPose(this, car); if (car.sit > .98 && !car.fw[0] && !car.two && this.lodLevel < 2 && parentGroup) this.pedals(parentGroup); }
     if ((state === 'eat' || state === 'drinkchai') && this.reach && this.lodLevel < 2) this.feed(this.reach);
     // Toggle chai cup prop
     this.holdFood(state === 'eat' || state === 'drinkchai' ? prop : null, prog);
@@ -879,15 +899,72 @@ export class RealisticAvatar {
       if (lidR && this.lidRRestQ) { lidR.quaternion.copy(this.lidRRestQ); if (lid > 0.01) applyCharEuler(lidR, root, lid * 0.35, 0, 0); }
     }
 
+    // the person's own way of carrying themselves, and hands that are never held flat
+    if (parentGroup && this.style && this.lodLevel < 2) carry(this, stepDt, this.style, parentGroup, (state === 'walk' || state === 'idle') && !talking && !car && !this.fid, speed);
+    else if (this.prop) this.prop.visible = false;
+    if (parentGroup && this.lodLevel === 0 && PLANT.has(state) && state !== 'eat' && state !== 'drinkchai') this.easeHands(stepDt, speed);
+
+    // feet held to the ground, for those near enough to see them
+    if (this.lodLevel === 0 && parentGroup && (car ? car.plant : PLANT.has(state) || state === 'fight') && !(motion?.air)) plant(this, stepDt, parentGroup, state === 'fight' ? .02 : motion?.crouch, state === 'fight' && (fight.clip || speed < .6)); else this.feet = null;
+
+    if (this.locks && this.lodLevel === 0) { // trails behind, swings out of turns, settles with a small overshoot
+      const p = this.locks.m.userData.sway, v = this.locks.v, h = min(stepDt, .033), fast = min(speed, 6);
+      const x = clamp(-this.turn * .012, -.05, .05) + sin(t * 1.3 + this.fidT0) * .004, z = -fast * .011 + (fast > .3 ? abs(sin((this.phase || 0) * PI * 2)) * .018 : 0);
+      v.x += ((x - p.x) * 70 - v.x * 7) * h; v.y += ((z - p.y) * 70 - v.y * 7) * h; p.x += v.x * h; p.y += v.y * h;
+    }
+
     // Update cached headY for camera / face close-ups
     if (this.lodLevel === 0) this.updateHeadY(parentGroup);
   }
 
+  // what the player's own controls tell the pose, worked out from how the body moves: other players, walkers, friends
+  derive(dt, speed, state, group) {
+    const M = this.der ||= { crouch: 0, air: 0, vy: 0, run: 0, lead: 1, head: 0, ice: 0, sprint: 0 }, y = group.position.y;
+    M.air = state === 'jump' ? 1 : 0; M.vy = dt > 0 ? (y - (this.lastY ?? y)) / dt : 0; this.lastY = y;
+    M.run = smooth(1.5, 4.5, speed); M.sprint = smooth(5, 7.2, speed); M.head = speed > .3 ? clamp(this.turn * .35, -1, 1) : 0;
+    return M;
+  }
+
+  // finger bones of one hand with the bend each has in a closed fist
+  fingers(side) {
+    return (this._fl ||= {})[side] ||= [1, 2, 3, 4].flatMap((f) => [['', .75], ['1', 1.25], ['2', .8]].map(([s, a]) => [this.bones.get(`Bip01_${side}_Finger${f}${s}`), a * (.82 + f * .07)])).filter((q) => q[0]);
+  }
+  // bends one finger joint part way; release() puts it back before the clips are read again
+  curl(bone, a) {
+    this._fing ||= new Map(); if (!this._fing.has(bone)) this._fing.set(bone, bone.quaternion.clone());
+    bone.quaternion.slerp(IQ[4].setFromAxisAngle(ZED, a), .8);
+  }
+  // closes a hand: 0 leaves it, about .4 hangs relaxed, 1 is a fist with the thumb folded over the first two fingers
+  close(side, k) {
+    this._fing ||= new Map(); const B = this.bones, keep = (b) => { if (!this._fing.has(b)) this._fing.set(b, b.quaternion.clone()); };
+    for (let f = 1; f < 5; f++) for (let j = 0; j < 3; j++) { const b = B.get(`Bip01_${side}_Finger${f}${j || ''}`); if (!b) continue; keep(b); b.quaternion.slerp(IQ[4].setFromAxisAngle(ZED, FIST[j] * k * (.94 + f * .03)), min(1, k * 2.4)); }
+    const Q = this._tq ||= [new THREE.Quaternion(), new THREE.Quaternion()], X = this._tx ||= [new THREE.Vector3(), new THREE.Vector3()], sg = side === 'L' ? 1 : -1; Q[0].identity(); // the hand's own frame: x along the fingers, y out of the palm
+    for (let j = 0; j < 3; j++) { const b = B.get(`Bip01_${side}_Finger0${j || ''}`); if (!b) break; keep(b); const d = X[0].fromArray(THUMB[j]); d.z *= sg; Q[1].copy(Q[0]).multiply(b.quaternion); // where this joint points now, then turned towards where it should
+      IQ[4].setFromUnitVectors(X[1].set(1, 0, 0).applyQuaternion(Q[1]), d.normalize()); IQ[4].slerp(IQ[5].identity(), 1 - k); Q[1].premultiply(IQ[4]); b.quaternion.copy(Q[0].invert()).multiply(Q[1]); Q[0].copy(Q[1]); }
+  }
+  // relaxed fingers, closed a little further the faster the arms swing; a fist from the fight opens again slowly
+  easeHands(dt, speed) { const k = .36 + .2 * smooth(1.8, 4.5, speed); this.fist = (this.fist ?? k) + (k - (this.fist ?? k)) * (1 - exp(-dt * 6)); for (const side of ['L', 'R']) if (!this._fing?.has(this.bones.get(`Bip01_${side}_Finger1`))) this.close(side, this.fist); }
+  // turns a wrist so the fingers point along fwd with the thumb side towards up
+  aim(side, fwd, up) {
+    const H = this.bones.get(`Bip01_${side}_Hand`); if (!H) return; const g = this._am ||= { x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(), m: new THREE.Matrix4() };
+    g.z.copy(up).multiplyScalar(side === 'L' ? -1 : 1); g.x.copy(fwd).addScaledVector(g.z, -fwd.dot(g.z) / g.z.lengthSq()).normalize(); g.y.crossVectors(g.z, g.x).normalize(); g.z.crossVectors(g.x, g.y);
+    H.parent.getWorldQuaternion(IQ[1]).invert(); H.quaternion.copy(IQ[1].multiply(IQ[4].setFromRotationMatrix(g.m.makeBasis(g.x, g.y, g.z)))); H.updateWorldMatrix(false, true);
+  }
+
+  strafe(dt, speed, group) {
+    // strafing and backing off: the hips and legs turn to the way the body is really going, the chest stays facing front
+    const x = group.position.x, z = group.position.z, dx = x - (this.lastX ?? x), dz = z - (this.lastZ ?? z), far = dx * dx + dz * dz; this.lastX = x; this.lastZ = z;
+    let off = speed > .4 && far > 1e-6 && far < 1 ? atan2(sin(atan2(dx, dz) - group.rotation.y), cos(atan2(dx, dz) - group.rotation.y)) : 0;
+    this.backing = abs(off) > 2.1; if (this.backing) off -= PI * Math.sign(off);
+    this.warp = (this.warp || 0) + (clamp(off, -1.1, 1.1) - (this.warp || 0)) * (1 - exp(-dt * 8));
+    if (abs(this.warp) > .03) { applyCharEuler(this.bones.get('Bip01_Pelvis'), this.root, 0, this.warp, 0); applyCharEuler(this.bones.get('Bip01_Spine1'), this.root, 0, -this.warp * .9, 0); }
+  }
+
   // two-bone reach: puts the hand of one arm at world point T with the elbow hanging down and out
   ik(side, T, out, leg = 0) {
-    const B = this.bones, U = B.get(`Bip01_${side}_${leg ? 'Thigh' : 'UpperArm'}`), F = B.get(`Bip01_${side}_${leg ? 'Calf' : 'Forearm'}`), H = B.get(`Bip01_${side}_${leg ? 'Foot' : 'Hand'}`); if (!U || !F || !H) return; U.updateWorldMatrix(true, true); const S = U.getWorldPosition(IK[0]), E = F.getWorldPosition(IK[1]), P = H.getWorldPosition(IK[2]), a = S.distanceTo(E), b = E.distanceTo(P), D = IK[3].copy(T).sub(S), d = clamp(D.length(), abs(a - b) + .01, (a + b) * .995); D.normalize(); const ca = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1), n = IK[4].copy(out).addScaledVector(D, -out.dot(D)).normalize(), E2 = IK[5].copy(S).addScaledVector(D, a * ca).addScaledVector(n, a * sqrt(1 - ca * ca)), T2 = IK[6].copy(S).addScaledVector(D, d);
-    const turn = (bone, from, to) => { IQ[0].setFromUnitVectors(from.normalize(), to.normalize()); bone.getWorldQuaternion(IQ[1]); bone.parent.getWorldQuaternion(IQ[2]).invert(); bone.quaternion.copy(IQ[2].multiply(IQ[0]).multiply(IQ[1])); bone.updateWorldMatrix(false, true); };
-    turn(U, E.sub(S), IK[7].copy(E2).sub(S)); F.getWorldPosition(E); H.getWorldPosition(P); turn(F, P.sub(E), IK[7].copy(T2).sub(E));
+    const B = this.bones, U = B.get(`Bip01_${side}_${leg ? 'Thigh' : 'UpperArm'}`), F = B.get(`Bip01_${side}_${leg ? 'Calf' : 'Forearm'}`), H = B.get(`Bip01_${side}_${leg ? 'Foot' : 'Hand'}`); if (!U || !F || !H) return; U.updateWorldMatrix(true, true); const S = joint.at(U, IK[0]), E = joint.at(F, IK[1]), P = joint.at(H, IK[2]), a = S.distanceTo(E), b = E.distanceTo(P), D = IK[3].copy(T).sub(S), d = clamp(D.length(), abs(a - b) + .01, (a + b) * (leg ? .9995 : .995)); D.normalize(); const ca = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1), n = IK[4].copy(out).addScaledVector(D, -out.dot(D)).normalize(), E2 = IK[5].copy(S).addScaledVector(D, a * ca).addScaledVector(n, a * sqrt(1 - ca * ca)), T2 = IK[6].copy(S).addScaledVector(D, d);
+    const turn = (bone, from, to) => { IQ[0].setFromUnitVectors(from.normalize(), to.normalize()); joint.turn(bone, IQ[1]); joint.turn(bone.parent, IQ[2]).invert(); bone.quaternion.copy(IQ[2].multiply(IQ[0]).multiply(IQ[1])); bone.updateWorldMatrix(false, true); };
+    turn(U, E.sub(S), IK[7].copy(E2).sub(S)); joint.at(F, E); joint.at(H, P); turn(F, P.sub(E), IK[7].copy(T2).sub(E));
   }
   // feet on the pedals: legs stretched forward and always above the car's floor, however low the seat is
   pedals(seat) {
@@ -919,6 +996,8 @@ export class RealisticAvatar {
   }
 
   dispose() {
+    this.prop?.removeFromParent();
+    this.locks?.m.dispose();
     this.mixer.stopAllAction();
     this.mixer.uncacheRoot(this.root);
     this.root.removeFromParent();
@@ -938,6 +1017,7 @@ export function attachRealisticAvatar(character, seed = 1) {
   const id = pickAvatarId(look, seed);
   character._avatarId = id;
   character._avatarDisposed = false;
+  character.walk = look.id || look.player || look.avatar ? null : walkStyle(look, seed, SZ.sno.value > .4 ? 1 : 0);
   character._avatarReady = loadAvatar(id)
     .then(async (loaded) => {
       if (character._avatarDisposed) return null;

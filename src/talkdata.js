@@ -156,7 +156,7 @@ export const CONVOS = [
         say: { gu: 'હાહા, સાચું કીધું! બાય ધ વે, મારી બસમાં કોઈ ભૂલેલું છત્રી મળ્યું—લેવું છે?', en: 'Haha honest! Hey, someone left a spare umbrella—need one?' },
         a: [
           { t: { gu: 'ખોવાયેલી વસ્તુ લોસ્ટ-એન્ડ-ફાઉન્ડમાં જ રાખો ભઈ, માલિક આવશે.', en: 'Keep it in lost-and-found boss, its owner might come back.' }, bond: 12, mood: 4, reply: { gu: 'સાચો માણસ છે તું! સલામ ભાઈ.', en: 'Good heart, man! Respect.' } },
-          { t: { gu: 'આ સ્નોમાં છત્રી ઉડીને કેનેડા પાર કરી જશે!', en: 'In Regina wind an umbrella turns me into a kite!' }, bond: 8, mood: 6, reply: { gu: 'હાહા, એય વાત સાચી! ધ્યાન રાખજે.', en: 'Haha true, you would land in Winnipeg! Later!' } },
+          { t: { gu: 'આ સ્નોમાં છત્રી ઉડીને કેનેડા પાર કરી જશે!', en: 'In Regina wind an umbrella would carry me clean across Canada!' }, bond: 8, mood: 6, reply: { gu: 'હાહા, એય વાત સાચી! ધ્યાન રાખજે.', en: 'Haha true, you would land in Winnipeg! Later!' } },
           { t: { gu: 'લાવ આપી દે, વરસાદમાં કામ લાગશે.', en: 'Sure hand it over, nobody checks lost-and-found.' }, bond: -12, reply: { gu: 'એલા મજાક કરતો હતો, બીજાનું ન લેવાય!', en: 'I was kidding man, I cannot just give it away!' } }
         ]
       }

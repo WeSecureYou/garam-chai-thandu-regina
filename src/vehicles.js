@@ -166,6 +166,16 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
       }
     }
   }
+  // a three-wheeler's handlebar turns about the column it sits on (or with the fork that carries it), and the driver's hands with it
+  let bar = null, barAxis = null;
+  if (info.bar) {
+    if (geo.bar) {
+      bar = new THREE.Group(); bar.position.set(...info.bar.at); shell.add(bar);
+      mesh(geo.bar, BODY_MAT, bar, false).position.copy(bar.position).negate();
+      barAxis = new THREE.Vector3(...info.bar.axis).normalize();
+    }
+    group.userData.bars = [...info.bar.grip, spec.driver.z, bar || fork];
+  }
   const addWheel = (x, z, front) => {
     const side = x < 0 ? -1 : 1;
     const st = front && info.frontStyle ? info.frontStyle : style;
@@ -230,6 +240,7 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
       real?.steer(rad);
       if (fork) fork.quaternion.setFromAxisAngle(axis, rad);
       else for (const w of wheels) if (w.front) w.obj.rotation.y = rad;
+      if (bar) bar.quaternion.setFromAxisAngle(barAxis, Math.max(-.36, Math.min(.36, rad * .7))); // short of the windscreen
       if (spec.twoWheeler) return;
       // Undo body X/Z rotation at each hub. Preserve lateral spacers, steering,
       // ride-height settings and the vertical motion of the whole car in a jump.

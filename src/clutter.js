@@ -684,20 +684,16 @@ export class Clutter {
     this.group.add(pwm);
   }
 
-  // airliners high up with their white trails, and Uttarayan kites over the parks on dry, mild days
+  // airliners high up with their white trails
   buildSkyLife() {
     const G = this.G, trail = new THREE.PlaneGeometry(1, 1, 1, 24).rotateX(-Math.PI / 2).translate(0, 0, -.5);
     this.trailM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uA: { value: 1 }, uC: { value: new THREE.Color(1, 1, 1) } }, vertexShader: 'varying vec2 u; void main(){ u = uv; vec3 p = position; p.x *= mix(.35, 1.6, uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }', fragmentShader: 'varying vec2 u; uniform float uA; uniform vec3 uC; void main(){ float s = 1. - abs(u.x * 2. - 1.), n = .75 + .25 * sin(u.y * 190. + sin(u.y * 61.) * 3.); float a = smoothstep(0., .8, s) * n * (1. - u.y) * smoothstep(0., .012, u.y) * uA * .8; if(a < .01) discard; gl_FragColor = vec4(uC, a);\n#include <colorspace_fragment>\n}' });
     const body = mergeGeometries([new THREE.CylinderGeometry(2.6, 1.6, 52, 8).rotateX(Math.PI / 2), new THREE.BoxGeometry(56, .8, 7).translate(0, 0, -2), new THREE.BoxGeometry(20, .6, 4).translate(0, 1, -23), new THREE.BoxGeometry(.7, 9, 5).translate(0, 5, -23)].map(g => { g.deleteAttribute('uv'); return g; })), bm = new THREE.MeshBasicMaterial({ color: '#e9eef4', fog: false });
     this.jets = [0, 1].map(i => { const g = new THREE.Group(), t = new THREE.Mesh(trail, this.trailM); t.scale.set(26, 1, 2100); t.position.z = -30; t.renderOrder = -5; const b = new THREE.Mesh(body, bm); b.scale.setScalar(1.25); g.add(b, t); g.traverse(o => { o.frustumCulled = false; }); this.group.add(g); return { g, u: i * 5200, h: .7 + i * 2.1, off: i ? -700 : 500 }; });
-    const kp = [0, .62, 0, .5, 0, 0, 0, -.62, 0, 0, .62, 0, 0, -.62, 0, -.5, 0, 0, .03, -.6, 0, .10, -1.7, .1, -.03, -.6, 0], kg = new THREE.BufferGeometry(); kg.setAttribute('position', new THREE.Float32BufferAttribute(kp, 3)); kg.computeVertexNormals();
-    const col = ['#e6322e', '#ffd23c', '#1f8fe0', '#26a35a', '#ff7a1a', '#c2309a'], P = ['victoriapark', 'legislature', 'wascanalake', 'university'].map(k => G.places[k]).filter(Boolean); this.kites = new THREE.InstancedMesh(kg, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), P.length * 7); this.kites.frustumCulled = false; this.kiteAt = [];
-    for (const p of P) for (let i = 0; i < 7; i++) { this.kites.setColorAt(this.kiteAt.length, new THREE.Color(col[i % 6])); this.kiteAt.push([p.x + Math.sin(i * 2.4) * (18 + i * 9), 24 + (i * 13) % 34, p.z + Math.cos(i * 2.4) * (18 + i * 9), i * 1.7]); } this.group.add(this.kites);
   }
   skyLife(dt, x, z) {
     const S = this.G.sky, w = S.w, clear = Math.max(0, 1 - Math.max(w.rain * 3, w.fog * 160, Math.max(0, w.cloud - .55) * 3)), t = this.wireTime; this.trailM.uniforms.uA.value = clear * (.25 + .75 * S.day); this.trailM.uniforms.uC.value.set('#8fa0c0').lerp(_kc.set('#ffffff'), S.day).multiplyScalar(.35 + .75 * S.day);
     for (const j of this.jets) { j.u = (j.u + dt * 95) % 10400; j.g.visible = clear > .05; const s = j.u - 5200, a = Math.sin(j.h), b = Math.cos(j.h); j.g.position.set(x + a * s + b * j.off, 1150, z + b * s - a * j.off); j.g.rotation.y = j.h; }
-    const on = this.kites.visible = S.day > .3 && w.rain < .05 && S.temp > 4; if (on) this.kiteAt.forEach((k, i) => { const q = t * .7 + k[3]; E.set(.5 + Math.sin(q * 1.3) * .2, k[3] + Math.sin(q * .4) * .8, Math.sin(q * 1.9) * .45); Q.setFromEuler(E); this.kites.setMatrixAt(i, M4.compose(V.set(k[0] + Math.sin(q) * 4, k[1] + Math.sin(q * 1.7) * 2.2, k[2] + Math.cos(q * .8) * 4), Q, S1.setScalar(2.1))); }); if (on) this.kites.instanceMatrix.needsUpdate = true;
   }
 
   buildBirds() {
@@ -1143,10 +1139,11 @@ export class Clutter {
 
         // Cars parked along the kerb
         const shopSide = sd => { const x = q.x - q.dz * sd * (e.w / 2 + 7), z = q.z + q.dx * sd * (e.w / 2 + 7); return fronts.some(b => Math.hypot(b.x - x, b.z - z) < b.r + 4); };
+        const mine = G.player?.car; // you may be standing here already, after a jump across town
         const busy = e.c >= 1 && e.c <= 3 && (shopSide(1) || shopSide(-1)); // the kerb is full outside shops
         if (e.main && e.c >= 1 && e.c <= 3 && e.w >= 9 && e.w < 16 && (busy || (e.c > 1 && e.w < 12 && !e.one)) && i % 2 === 0 && s > r0 + 5 && s < e.len - r1 - 5) for (const sd of [-1, 1]) {
           if (hash(e.id * 1.9 + sd, i, 83) > (busy ? .72 : e.c === 2 ? .42 : .34)) continue;
-          const o = e.w / 2 - .55, px = q.x - q.dz * sd * o, pz = q.z + q.dx * sd * o; if (G.occupied(px, pz, 4) || this.carAt(px, pz, 6) || G.walls.push({ x: px, z: pz }, 1.2)) continue;
+          const o = e.w / 2 - .55, px = q.x - q.dz * sd * o, pz = q.z + q.dx * sd * o; if (G.occupied(px, pz, 4) || mine && Math.hypot(mine.x - px, mine.z - pz) < mine.spec.length / 2 + 3 || this.carAt(px, pz, 6) || G.walls.push({ x: px, z: pz }, 1.2)) continue;
           this.putCar(items, px, pz, Math.atan2(q.dx * sd, q.dz * sd) + (hash(px, pz) - .5) * .05);
         }
         for (const sd of [-1, 1]) {

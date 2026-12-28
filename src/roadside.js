@@ -216,7 +216,7 @@ function jugs() {
     for (const z of [-.13, .13]) L.push(bx(.165, .28, .22, x, y + .14, z, ['#476f96', '#3f668c', '#52779c'][(i + layer) % 3], [.28, .02, 0]).translate(-x, 0, -z).rotateY(turn).translate(x, 0, z), cy(.028, .028, .05, x + .04, y + .3, z + .05, '#c9b23a', PLASTIC, 8));
     L.push(bx(.11, .1, .006, x, y + .14, .25, '#d9d5ca', PRINT), bx(.08, .022, .008, x, y + .16, .251, '#a9562f', PRINT));
   }
-  L.push(bx(1.02, .012, .02, 0, .72, .26, '#3a3f44', IRON), decal(.42, .21, 'work', -.2, 1.16, .02), bx(.02, .4, .02, -.2, .9, 0, '#3a3f44', IRON));
+  L.push(bx(1.02, .012, .02, 0, .72, .26, '#3a3f44', IRON));
   return L;
 }
 function clothesRack() {
@@ -348,7 +348,7 @@ export const ROAD_KINDS = {
   leaves: [() => leaves(2), 38, 60, { near: 18, shade: 0, when: 'bare' }], leaves2: [() => leaves(7), 38, 60, { near: 18, shade: 0, when: 'bare' }],
   grit: [() => grit(3), 36, 70, { near: 17, shade: 0, when: 'snow' }], grit2: [() => grit(9), 36, 70, { near: 17, shade: 0, when: 'snow' }],
   patio: [() => patio(0), 80, 10, { when: 'bare' }], patio2: [() => patio(1), 80, 10, { when: 'bare' }],
-  flowers: [flowers, 60, 10, { when: 'bare' }], produce: [produce, 60, 10, { when: 'bare' }], firewood: [firewood, 70, 10, { when: 'snow' }], saltBags: [saltBags, 70, 10, { when: 'snow' }], jugs: [jugs, 70, 10, { when: 'snow' }], clothes: [clothesRack, 60, 8],
+  flowers: [flowers, 60, 10, { when: 'bare' }], produce: [produce, 60, 10, { when: 'bare' }], firewood: [firewood, 70, 10, { when: 'snow' }], saltBags: [saltBags, 70, 10, { when: 'snow' }], jugs: [jugs, 70, 10, { when: 'snow' }], clothes: [clothesRack, 60, 8, { when: 'bare' }],
   pallets: [pallets, 90, 20], pallet: [() => pallet(0), 60, 20], boxes: [boxes, 60, 20], crates: [crates, 60, 20], acUnit: [acUnit, 80, 24, { shade: 0 }],
   propane: [propane, 90, 8], iceBox: [iceBox, 90, 8, { low: true }], vending: [vending, 80, 8], cart: [() => cart(), 70, 30, { near: 22 }], corral: [corral, 110, 8, { near: 26 }], priceBoard: [priceBoard, 220, 6, { low: true, near: 50 }], guard: [guard, 70, 40],
   bikeLean: [() => bike('#1f5f8c', -.2), 60, 14, { shade: .25 }], bikeStand: [() => [bike('#b0342a'), bx(.02, .42, .02, -.12, .19, .14, '#2a2d30', IRON, .62)], 60, 14, { shade: .35 }],

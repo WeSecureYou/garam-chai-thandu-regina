@@ -66,7 +66,7 @@ export class Workshop {
     let c = tn.car(id); this.own = !!c; if (!c) { const P = G.player, v = createVehicle(id, { seed: 7 }); v.solo = 1; G.scene.add(v.group); c = { id, spec: VEHICLES[id], v, x: P.x, y: 0, z: P.z, yaw: P.yaw, mine: 1, dmg: 0, made: 1 }; }
     this.car = c; c.mine = 1; this.was = { seen: c.v.group.visible, st: c.steer }; this.fit(); this.hide(); this.place();
     if (G.me.group.parent === c.v.group) { this.me = G.me.group.visible; G.me.group.visible = false; }
-    for (const q of this.el.querySelectorAll('.ws-cars button')) { const on = q.dataset.w === 'car:' + id; q.classList.toggle('on', on); if (on) q.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+    for (const q of this.el.querySelectorAll('.ws-cars button')) { const on = q.dataset.w === 'car:' + id; q.classList.toggle('on', on); q.setAttribute('aria-pressed', on); if (on) q.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     this.wake(3);
   }
   put() { const c = this.car, G = this.G; if (!c) return; this.car = null; this.tn.pv = null; if (this.me !== undefined) { G.me.group.visible = this.me; this.me = undefined; } if (c.made) { G.scene.remove(c.v.group); c.v.dispose(); } else { c.v.group.visible = this.was.seen; c.lk = null; if (c.v.glow) c.v.glow.material.opacity = .3 + .7 * G.U.night.value; this.tn.fit(c); c.sync?.(0); } }
@@ -124,7 +124,9 @@ export class Workshop {
   // ---------- the camera
   wire() {
     const v = this.view, C = this.cam, pts = new Map(); let gap = 0, lt = 0;
-    v.addEventListener('pointerdown', e => { v.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); C.va = 0; gap = 0; });
+    v.addEventListener('pointerdown', e => { v.setPointerCapture(e.pointerId);
+      this.el.querySelector('.ws-tools [aria-pressed=true]')?.setAttribute('aria-pressed', 'false');
+      pts.set(e.pointerId, [e.clientX, e.clientY]); C.va = 0; gap = 0; });
     v.addEventListener('pointermove', e => {
       const q = pts.get(e.pointerId); if (!q) return; const dx = e.clientX - q[0], dy = e.clientY - q[1]; q[0] = e.clientX; q[1] = e.clientY; this.wake();
       if (pts.size > 1) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) C.td = clamp(C.td * gap / d, .42, 1.5); gap = d; return; }
@@ -134,7 +136,10 @@ export class Workshop {
     v.addEventListener('pointerup', up); v.addEventListener('pointercancel', up); this.pts = pts;
     v.addEventListener('wheel', e => { e.preventDefault(); C.td = clamp(C.td * Math.exp(e.deltaY * (e.ctrlKey ? .01 : .0012)), .42, 1.5); this.wake(); }, { passive: false });
   }
-  angle(k) { const C = this.cam, A = ANG[k]; if (!A) return; let a = A[0]; const now = C.ta; a += Math.round((now - a) / (Math.PI * 2)) * Math.PI * 2; if (k !== 'top') { const m = -A[0] + Math.round((now + A[0]) / (Math.PI * 2)) * Math.PI * 2; if (k !== 'wheel' && Math.abs(m - now) < Math.abs(a - now)) a = m; } C.ta = a; C.tp = A[1]; C.td = A[2]; C.tf = k === 'wheel' ? 1 : 0; C.va = 0; this.wake(); }
+  angle(k) {
+    const C = this.cam, A = ANG[k]; if (!A) return;
+    for (const q of this.el.querySelectorAll('[data-w^="ang:"]')) q.setAttribute('aria-pressed', q.dataset.w === 'ang:' + k);
+    let a = A[0]; const now = C.ta; a += Math.round((now - a) / (Math.PI * 2)) * Math.PI * 2; if (k !== 'top') { const m = -A[0] + Math.round((now + A[0]) / (Math.PI * 2)) * Math.PI * 2; if (k !== 'wheel' && Math.abs(m - now) < Math.abs(a - now)) a = m; } C.ta = a; C.tp = A[1]; C.td = A[2]; C.tf = k === 'wheel' ? 1 : 0; C.va = 0; this.wake(); }
   wake(t = .5) { this.hot = Math.max(this.hot || 0, t); }
   // called by the game's own loop. Draws at full speed while something moves and rests when nothing does.
   frame(dt) {
@@ -183,7 +188,7 @@ export class Workshop {
   has(k) { return this.tn.does(k) && (!!this.car.v.real || !BODY_KEYS.includes(k)); }
   show(tab) {
     if (this.body.dataset.t) this.at[this.body.dataset.t] = this.body.scrollTop; this.bench?.stop(); this.bench = null; this.tab = tab; this.body.dataset.t = tab; if (this.dim && tab !== 'lights') { this.dim = false; this.mood(); } const b = o => this.b(o), T = (gu, en) => b(X(gu, en)), A = TABS.find(t => t[0] === tab);
-    for (const q of this.el.querySelectorAll('.ws-tabs button')) { const on = q.dataset.w === 'tab:' + tab; q.classList.toggle('on', on); if (on) q.scrollIntoView({ block: 'nearest', inline: 'center' }); } this.angle(A[3]);
+    for (const q of this.el.querySelectorAll('.ws-tabs button')) { const on = q.dataset.w === 'tab:' + tab; q.classList.toggle('on', on); q.setAttribute('aria-pressed', on); if (on) q.scrollIntoView({ block: 'nearest', inline: 'center' }); } this.angle(A[3]);
     const opt = (k, v, l, sub = '') => `<button class="ws-opt" data-k="${k}" data-v="${v}"><b>${l}</b>${sub ? `<small>${sub}</small>` : ''}<em></em></button>`, sec = (k, h, inner, cls = 'ws-grid', o = {}) => this.has(k) ? `<section data-s="${k}" ${o.ang ? `data-ang="${o.ang}"` : ''}><h4>${h}</h4><div class="${cls}">${inner}</div>${o.after || ''}</section>` : '';
     const list = (k, h, L, o) => sec(k, h, L.map((p, i) => opt(k, i, b(p), p.d ? b(p.d) : '')).join(''), 'ws-grid', o), sw = (k, h, L, o, blank = '#8f969e') => sec(k, h, L.map(([c, gu, en]) => `<button class="ws-sw" data-k="${k}" data-v="${c}"><i style="background:${c || blank}"></i><span>${b(X(gu, en))}</span><em></em></button>`).join(''), 'ws-sws', o), own = (k, v) => `<label class="ws-any"><input type="color" data-c="${k}" value="${cleanHex(v) || '#1b3f7a'}"><span>${T('પોતાનો રંગ બનાવો', 'Mix your own colour')}</span></label>`, cats = ks => ks.map(k => list(k, b(X(BODY_CATS[k].gu, BODY_CATS[k].en)), BODY_CATS[k].l, { ang: BODY_CATS[k].cam })).join('');
     const t = this.rec(), part = k => list(k, b(PARTS[k]), PARTS[k].l, { ang: { brk: 'wheel', tyr: 'wheel', exh: 'rear' }[k] });
@@ -206,10 +211,17 @@ export class Workshop {
     const t = this.rec(), saved = this.tn.of(this.id), b = o => this.b(o), own = b(X('તારું', 'Owned')), on_ = b(X('લાગેલું', 'Fitted')), std = b(X('મફત', 'Free'));
     for (const q of this.body.querySelectorAll('button[data-k]')) { const k = q.dataset.k, v = this.tn.parseVal(k, q.dataset.v), f = field(k), on = String(t[f] ?? '') === String(v), had = String(saved[f] ?? '') === String(v), p = this.price(k, v), stock = v === '' || v === 0; q.classList.toggle('on', on); q.classList.toggle('due', on && !!p); q.setAttribute('aria-pressed', on); const e = q.lastElementChild, s = p ? money(p) : had ? on_ : stock ? std : own; if (e.textContent !== s) e.textContent = s; }
     const pp = this.body.querySelector('.ws-pp'); if (pp) { const v = cleanPlate(t.plate), p = v ? this.price('plate', v) : 0; pp.textContent = p ? money(p) : ''; }
-    const a = this.tn.stats(this.id, saved), z = this.tn.stats(this.id, t), bar = (n, x, y) => `<div><span>${n}</span><i><u style="transform:scaleX(${y.toFixed(3)})" class="${y > x + .001 ? 'up' : ''}"></u><u style="transform:scaleX(${Math.min(x, y).toFixed(3)})"></u></i></div>`;
-    this.el.querySelector('.ws-stat').innerHTML = `<p><b>${z.hp}</b> hp${z.hp !== a.hp ? ` <em>${z.hp > a.hp ? '+' : ''}${z.hp - a.hp}</em>` : ''}</p><p><b>${z.top}</b> km/h${z.top !== a.top ? ` <em>${z.top > a.top ? '+' : ''}${z.top - a.top}</em>` : ''}</p>${bar(b(X('બ્રેક', 'Brakes')), a.brake, z.brake)}${bar(b(X('પકડ', 'Grip')), a.grip, z.grip)}`;
+    const a = this.tn.stats(this.id, saved), z = this.tn.stats(this.id, t);
+    const stat = (label, value, previous) => {
+      const delta = value - previous;
+      const change = delta ? `<em class="${delta < 0 ? 'loss' : ''}">${delta > 0 ? '+' : ''}${delta}</em>` : '';
+      return `<p><span>${label}</span><b>${value}</b>${change}</p>`;
+    };
+    const rating = (label, key) => stat(label, Math.round(z[key] * 100), Math.round(a[key] * 100));
+    this.el.querySelector('.ws-stat').innerHTML = stat('hp', z.hp, a.hp) + stat('km/h', z.top, a.top) +
+      rating(b(X('બ્રેક', 'Brakes')), 'brake') + rating(b(X('પકડ', 'Grip')), 'grip');
     const n = Object.keys(this.draft).length, sum = this.sum(), ok = this.G.life.can(sum), c = this.car, fix = this.own && c && (c.dmg > .02 || c.dead);
-    this.el.querySelector('.ws-order').innerHTML = n ? `<button class="ws-list" data-w="bill">${n} ${b(n > 1 ? X('નવા પાર્ટ્સ', 'new parts') : X('નવો પાર્ટ', 'new part'))}</button><button data-w="undo">${b(X('રદ', 'Undo'))}</button><button class="ws-go" data-w="pay" ${ok ? '' : 'disabled'}>${ok ? b(X('ચૂકવો', 'Pay')) : b(X('પૈસા ઓછા', 'Too much'))} ${money(sum)}</button>` : `<span>${b(X('ખિસ્સામાં', 'You have'))} ${money(Math.max(0, this.G.life.availChq() + Math.max(0, this.G.save.cash)))}</span>${fix ? `<button data-w="fix">${ICON.fix}${b(X('રિપેર', 'Repair'))}</button>` : ''}<button class="ws-go" data-w="x">${b(X('થઈ ગયું', 'Done'))}</button>`;
+    this.el.querySelector('.ws-order').innerHTML = n ? `<button class="ws-list" data-w="bill">${n} ${b(n > 1 ? X('નવા પાર્ટ્સ', 'new parts') : X('નવો પાર્ટ', 'new part'))}</button><button data-w="undo">${b(X('બધું રદ', 'Reset all'))}</button><button class="ws-go" data-w="pay" ${ok ? '' : 'disabled'}>${ok ? b(X('ચૂકવો', 'Pay')) : b(X('પૈસા ઓછા', 'Need funds'))} ${money(sum)}</button>` : `<span>${b(X('ખિસ્સામાં', 'You have'))} ${money(Math.max(0, this.G.life.availChq() + Math.max(0, this.G.save.cash)))}</span>${fix ? `<button data-w="fix">${ICON.fix}${b(X('રિપેર', 'Repair'))}</button>` : ''}<button class="ws-go" data-w="x">${b(X('થઈ ગયું', 'Done'))}</button>`;
   }
   lines() { return `<ul>${KEYS.filter(k => field(k) in this.draft).map(k => { const v = this.draft[field(k)]; return `<li><span>${this.b(this.tn.labelFor(k, v))}<small>${this.name(k, v)}</small></span><b>${money(this.price(k, v))}</b><button data-w="out:${k}" aria-label="Remove">${ICON.x}</button></li>`; }).join('')}</ul>`; }
   bill() { const b = o => this.b(o), sum = this.sum(), ok = this.G.life.can(sum); if (!Object.keys(this.draft).length) { this.ask.hidden = true; return; } this.ask.hidden = false; this.ask.innerHTML = `<div class="ws-box"><h3>${b(X('બિલ', 'The bill'))}</h3>${this.lines()}<button class="ws-go" data-w="pay" ${ok ? '' : 'disabled'}>${b(X('ચૂકવો', 'Pay'))} ${money(sum)}</button><button data-w="stay">${b(X('પાછા', 'Back'))}</button></div>`; }

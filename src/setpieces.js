@@ -290,7 +290,7 @@ function getAtlas(id) {
       ['શાકભાજી બજાર', 'FRESH VEG', '#17684a', '#ffd166'],
       ['ગરમ મસાલા', 'SPICES', '#9e2b1e', '#ffb703'],
       ['ઊનના સ્વેટર', 'WARM SWEATERS', '#20507e', '#7ce8ff'],
-      ['રંગબેરંગી પતંગ', 'KITES', '#6d28a8', '#ffbe0b'],
+      ['સ્ટીલના વાસણ', 'STEEL TIFFINS', '#6d28a8', '#ffbe0b'],
       ['બંગડી ભંડાર', 'BANGLES', '#a81e5c', '#ffd166'],
       ['ગલગોટાના ફૂલ', 'MARIGOLD PHOOL', '#b4691e', '#ffe45e'],
     ];
@@ -1275,18 +1275,18 @@ function buildMarketStall(idx, th, R) {
       g.torus('painted', 0.11, 0.025, 6, 12, { pos: [x, 2.0, 1.05], rot: [0, 0, 0], color: 0xd8d8d8 });
     });
   } else if (idx === 3) {
-    // kites hanging from the front bar + a leaning stack
-    const kiteCols = [0xe63b2e, 0xffd23e, 0x2e8de6, 0xff47b8];
-    const kiteShape = new THREE.Shape();
-    kiteShape.moveTo(0, 0.5); kiteShape.lineTo(0.32, 0); kiteShape.lineTo(0, -0.58); kiteShape.lineTo(-0.32, 0); kiteShape.closePath();
-    kiteCols.forEach((col, i) => {
-      const x = -1.15 + i * 0.75;
-      g.extrude('painted', kiteShape, 0.02, 0.005, { pos: [x, 1.62, 1.12], rot: [0.08, -0.15 + i * 0.1, [0.06, -0.08, 0.04, -0.05][i]], color: col });
-      g.tube('painted', [[x, 1.06, 1.13], [x + 0.06, 0.88, 1.13], [x - 0.04, 0.72, 1.13]], 0.008, 6, 5, { color: 0xf0e8d8 });
+    // steel pots hanging from the front bar, tiffin boxes stacked on the counter
+    g.beam('metal', [-1.5, 2.0, 1.05], [1.5, 2.0, 1.05], 0.018, 7, { color: 0x9aa4ae });
+    [0.17, 0.13, 0.2, 0.15].forEach((r, i) => {
+      const x = -1.12 + i * 0.75;
+      g.beam('metal', [x, 1.78, 1.05], [x, 2.0, 1.05], 0.006, 5, { color: 0x8b949c });
+      g.lathe('metal', [[0, 0], [r * 0.8, 0.02], [r, r * 0.55], [r * 0.94, r * 1.3], [r * 1.08, r * 1.36]], 14, { pos: [x, 1.78 - r * 1.36, 1.05], color: 0xc3cad0 });
     });
-    g.extrude('painted', kiteShape, 0.02, 0.005, { pos: [1.55, 0.62, 0.55], rot: [0, 0.5, -0.2], color: 0x2eab66 });
-    g.rbox('painted', 0.7, 0.5, 0.45, 0.03, { pos: [-1.1, 1.27, 0.72], color: 0x20507e }, 1);
-    g.rbox('painted', 0.6, 0.08, 0.4, 0.02, { pos: [-1.1, 1.56, 0.72], color: 0xffd23e }, 1);
+    [4, 3, 4, 2, 3].forEach((n, i) => {
+      const x = -1.2 + i * 0.6;
+      for (let k = 0; k < n; k++) g.cyl('metal', 0.125, 0.125, 0.088, 14, { pos: [x, 1.07 + k * 0.095, 0.72], color: k % 2 ? 0xb4bcc3 : 0xcdd3d8 });
+      g.torus('metal', 0.07, 0.009, 5, 12, { pos: [x, 1.06 + n * 0.095, 0.72], color: 0x8b949c });
+    });
   } else if (idx === 4) {
     // bangle stand: cone with torus stacks + glass jar of bangles
     g.cyl('painted', 0.05, 0.24, 0.85, 12, { pos: [-0.6, 1.45, 0.72], color: 0x8c2b1d });
