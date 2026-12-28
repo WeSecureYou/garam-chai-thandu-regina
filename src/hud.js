@@ -3,6 +3,7 @@ import { fit } from './lines.js';
 import { WEATHER } from './sky.js';
 import { SEASONS, YEAR } from './season.js';
 import { UI, MISSIONS } from './story.js';
+import { placeName } from './missions.js';
 import { home, icon } from './menu.js';
 import './sheets.css';
 import { TIMES, periodAt } from './daylight.js';
@@ -150,7 +151,27 @@ export class Hud {
   }
   m(o) { const l = this.lang(); return l === 'en' ? esc(o.en) : esc(o.gu) + (l === 'both' ? `<small>${esc(o.en)}</small>` : ''); }
   back(s, fn) { const b = $(`<button class="back">${esc(this.lang() === 'en' ? UI.back.en : UI.back.gu)}</button>`); b.onclick = () => { this.close(); fn(); }; s.append(b); this.bk = b; }
-  missions(back) { const G = this.G, nx = G.missions.next(); const s = this.open(`<h2>${this.lang() === 'en' ? UI.missions.en : UI.missions.gu}</h2><div class="rows">${MISSIONS.map((m, i) => { const d = G.save.done.includes(m.id), on = d || m === nx; return `<button class="row" data-i="${i}" ${on ? '' : 'disabled'}><span>${on ? this.t(m, '') : esc(this.lang() === 'en' ? UI.locked.en : UI.locked.gu)}</span><span class="p">${d ? '✓ ' : ''}$${m.reward}</span></button>`; }).join('')}</div>`); s.onclick = e => { const b = e.target.closest('.row'); if (!b) return; G.audio.unlock(); this.close(); G.play(); G.missions.goTo(MISSIONS[b.dataset.i]); }; this.back(s, back); }
+  missions(back) {
+    const G = this.G, next = G.missions.next(), en = this.lang() === 'en';
+    const done = MISSIONS.filter(m => G.save.done.includes(m.id));
+    const row = m => `<button class="row" data-i="${MISSIONS.indexOf(m)}"><span>${this.t(m, '')}</span><span class="p">$${m.reward}</span></button>`;
+    const s = this.open(`<header><h2>${en ? UI.missions.en : UI.missions.gu}</h2>
+      <span>${done.length} / ${MISSIONS.length}</span></header>
+      ${next ? `<section><h3>${this.t(next, '')}</h3>
+        <p>${this.t(placeName(next.placeAt), '')}</p>
+        <button class="u-btn main" data-i="${MISSIONS.indexOf(next)}">${en ? 'Show route' : 'રસ્તો બતાવો'}</button>
+        <span>${en ? 'Reward' : 'ઇનામ'} $${next.reward}</span></section>` : ''}
+      ${done.length ? `<details ${next ? '' : 'open'}><summary>${en ? 'Completed' : 'પૂરાં થયાં'} (${done.length})</summary>
+        <div class="rows">${done.map(row).join('')}</div></details>` : ''}`);
+    s.classList.add('briefing');
+    this.back(s, back);
+    s.querySelector('header').prepend(this.bk);
+    s.onclick = e => {
+      const button = e.target.closest('[data-i]');
+      if (!button) return;
+      G.audio.unlock(); this.close(); G.play(); G.missions.goTo(MISSIONS[button.dataset.i]);
+    };
+  }
   settings(back) {
     const G = this.G, S = G.set, u = UI, seg = (k, l, opts, v) => `<div class="row"><span>${this.t(l, '')}</span><span class="seg">${opts.map(([id, t]) => `<button data-k="${k}" data-v="${id}" class="${id === v ? 'on' : ''}">${esc(t)}</button>`).join('')}</span></div>`;
     const vol = (k, gu, en, d, lo = 0, hi = 1) => `<label class="row vol"><span>${this.t({ gu, en }, '')}</span><input type="range" min="${lo}" max="${hi}" step=".05" value="${S[k] ?? d}" data-v="${k}"><b>${Math.round((S[k] ?? d) * 100)}</b></label>`;
