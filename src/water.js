@@ -539,6 +539,10 @@ export class Water {
     }
     this.depthNow = pc ? this.depth(pc.x, pc.z) : d;
 
+    // the cold after a swim slows and shakes you, it does not carry you off: no hospital from the water, not even an hour later by frost
+    if (this.swimming) this.soaked = 240; else if (this.soaked > 0) this.soaked = P.warm > 50 ? 0 : this.soaked - dt;
+    if (this.soaked > 0 && P.warm < 9) P.warm = 9;
+
     // wet clothes dry in a minute and a half
     if (!this.inWater) this.wet = Math.max(0, this.wet - dt / 90);
     if (G.me) soak(G.me, Math.ceil(this.wet * 10) / 10);
