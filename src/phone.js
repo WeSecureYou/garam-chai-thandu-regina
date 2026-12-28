@@ -658,7 +658,7 @@ export class Phone {
     const M = this.G.multi, o = M.others.get(id);
     if (!o) { this.arg = null; return this.multi(); }
     const f = o.d, n = esc(f.n);
-    return this.head(n, n) + `<div class="cell">${this.row(this.b(X('એની પાસે જાવ', 'Go to them')), f.v ? this.b(VEHICLES[f.v]) : '', this.b(X('રસ્તો', 'Route')), `mgo:${id}`)}${this.G.waypoint ? this.row(this.b(X('મારું ઠેકાણું મોકલો', 'Send my map pin')), '', this.b(X('મોકલો', 'Send')), `mpin:${id}`) : ''}</div><h4>${this.b(X('પૈસા મોકલો', 'Send money'))}</h4><div class="chips">${[20, 100, 500, 2000].map(v => `<button data-a="mcash:${id}:${v}" ${this.L.can(v) ? '' : 'disabled'}>${money(v)}</button>`).join('')}</div>`;
+    return this.head(n, n) + `<div class="cell">${this.row(this.b(X('એની પાસે જાવ', 'Go to them')), this.b(X('એ ફરે તેમ રસ્તો બદલાય', 'The route follows them as they move')), this.b(X('રસ્તો', 'Route')), `mgo:${id}`)}${this.row(this.b(X('હમણાં જ એની પાસે પહોંચો', 'Join them now')), this.b(X('હા પાડે એટલે સીધા ત્યાં, જગ્યા હોય તો ગાડીમાં', 'They say yes and you are there, in their car if a seat is free')), '›', `mcome:${id}`)}${this.G.waypoint ? this.row(this.b(X('મારું ઠેકાણું મોકલો', 'Send my map pin')), '', this.b(X('મોકલો', 'Send')), `mpin:${id}`) : ''}</div><h4>${this.b(X('પૈસા મોકલો', 'Send money'))}</h4><div class="chips">${[20, 100, 500, 2000].map(v => `<button data-a="mcash:${id}:${v}" ${this.L.can(v) ? '' : 'disabled'}>${money(v)}</button>`).join('')}</div>`;
   }
   multi() {
     const G = this.G, M = this.G.multi, P = [...M.others.values()];
@@ -1233,7 +1233,7 @@ export class Phone {
       case 'mcopy': if (matchMedia('(pointer:coarse)').matches) { G.lobby.share(); return 1; } { const u = `${location.origin}${location.pathname}?room=${M.code}`; navigator.clipboard?.writeText(u).then(() => G.hud.note(X('લિંક કૉપિ થઈ ગઈ', 'Invite link copied'), 'ok'), () => G.hud.note(X(M.code, 'Room code: ' + M.code), 'ok')); return 1; }
       case 'msay': M.say(+a[0]); return 1;
       case 'mdance': M.emote = G.time + 8; this.close(); G.dance = G.time + 8; return 1;
-      case 'mgo': { const o = M.others.get(a.join(':')); if (o) this.way(o); return 1; }
+      case 'mgo': { const id = a.join(':'), o = M.others.get(id); if (o) { this.way(o.d); G.waypoint.who = id; } return 1; } case 'mcome': M.comeTo(a.join(':')); this.close(); return 1;
     }
   }
   go(name) { const G = this.G, p = G.shops.find(name); if (!p) return; this.way(p); }
