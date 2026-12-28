@@ -8,6 +8,7 @@ const ROOMS = {
   fridge: [.08, .38, .05, 0, ['beep', 7, .5], ['drawer', 15, .5], ['pack', 8, .4]],
   music:  [.08, 0, .14, 1, ['hanger', 5, .45], ['beep', 13, .3]],
   hum:    [.14, .05, .16, .45, ['beep', 9, .3], ['keys', 7, .3], ['pack', 11, .3]],
+  casino: [.09, .02, .42, .5, ['chime', 1.5, .3], ['spin', 4, .35], ['chips', 5, .45]],
   dining: [.07, .02, .5, .3, ['plate', 2.6, .5], ['glass', 6, .45], ['steam', 21, .25]],
 };
 const CHORDS = [[57, 60, 64, 67], [53, 57, 60, 64], [48, 55, 60, 64], [55, 59, 62, 69]], hz = n => 440 * 2 ** ((n - 69) / 12);
@@ -38,6 +39,9 @@ export class RoomSound {
     if (name === 'pack') for (let k = 0; k < 5; k++) this.hit(o, t + k * .06 + r() * .04, 'noise', 3800 + r() * 2500, 3000, .05, g * (.2 + r() * .4), .8);
     if (name === 'paper') this.hit(o, t, 'noise', 2600, 5200, .28, g * .45, .6);
     if (name === 'keys') for (let k = 0, at = t; k < 5 + r() * 7; k++, at += .08 + r() * .12) this.hit(o, at, 'noise', 2200 + r() * 900, 1500, .025, g * .5, 1.5);
+    if (name === 'chime') { const k = [72, 76, 79, 84, 88], b = r() * 3 | 0; for (let q = 0; q < 3 + r() * 5; q++) this.hit(o, t + q * .085, 'triangle', hz(k[(b + q) % 5]), hz(k[(b + q) % 5]), .16, g * .4); }
+    if (name === 'spin') { for (let q = 0; q < 14; q++) this.hit(o, t + q * .07, 'noise', 1400, 1100, .02, g * .35, 5); for (let q = 0; q < 3; q++) this.hit(o, t + 1.05 + q * .22, 'noise', 500, 220, .06, g, 1.4); }
+    if (name === 'chips') for (let q = 0; q < 4 + r() * 6; q++) ring(t + q * (.045 + r() * .02), 3300 + r() * 900, .035, g * .4);
     if (name === 'hanger') { this.hit(o, t, 'noise', 3600, 2600, .16, g * .4, 4); ring(t + .14, 3100 + r() * 600, .09, g * .3); }
   }
   // ceiling speakers: slow electric-piano chords, a soft bass and a brushed beat, all under a low-pass

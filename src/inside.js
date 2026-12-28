@@ -11,6 +11,7 @@ import { brandFor, drawSign, word, MENUS, THEMES } from './brands.js';
 import { Kit, sharedMats } from './storefront.js';
 import { buildVaultRoom } from './vaultroom.js';
 import { roomFor } from './rooms.js';
+import { known } from './room-names.js';
 import { RoomKit, lookOut, mirrors } from './roomkit.js';
 import { roomLit } from './roomlight.js';
 import { RoomSound } from './roomsound.js';
@@ -41,7 +42,7 @@ export class Inside {
   }
   // the rooms of rooms.js: built a step at a time, lit by their own lamps
   *raise(R, o) {
-    this.b = o.brand || brandFor(o.name || 'Cafe', 2); this.basket = []; this.name = o.name || this.b.name; const K = new RoomKit(this, o.seed || 7); yield* R(this, o, K); yield;
+    this.b = o.brand || brandFor(o.name || 'Cafe', 2); const kn = !o.fake && known(o.name); if (kn) this.b = { ...this.b, menu: kn[1] }; this.basket = []; this.name = o.name || this.b.name; const K = new RoomKit(this, o.seed || 7); yield* R(this, o, K); yield;
     const look = this.look || {}; yield* K.shine(look); yield* this.flushing(); yield* K.flush(); const lv = look.level || 3, c = new THREE.Color(look.air || '#fff4e4');
     // people and their shadows still use the game's own sun and sky: here they stand for the lamps overhead
     this.light = (S, scene) => { S.cascade.rest(); S.sun.target.position.set(OX, 0, OZ); S.sun.position.set(OX + 2.5, 16, OZ + 4); S.sun.color.copy(c); S.sun.intensity = lv * (look.sun ?? .2); S.hemi.color.copy(c); S.hemi.groundColor.set(look.ground || '#8f7d68'); S.hemi.intensity = lv * .42; scene.fog.density = 0; scene.environmentIntensity = .12; K.grid.use(this.g.position, K.mirror, !this.few); };

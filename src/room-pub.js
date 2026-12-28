@@ -14,7 +14,7 @@ const game = (g, W, H, home, away) => { // a hockey game as the camera high in t
 
 export function* pubRoom(I, o, K) {
   const b = I.b, w = 15, d = 13, h = 2.95, r = K.r, brew = /brew/i.test(o.name || ''), WD = 'wood:#5b3a22', DK = 'wood:#33200f', brass = I.mat('#c9a24a', .25, .9), black = I.mat('#17171a', .4, .4), chrome = I.mat('#cfd3d6', .16, .95), HIDE = 'gloss:' + ['#3a1d18', '#1f3329', '#2a2a30'][(o.seed || 0) % 3], WALL = 'paint:' + (brew ? '#5a4c40' : ['#1f3a30', '#3a2030', '#22324a'][(o.seed || 0) % 3]);
-  I.sound = 'dining'; I.look = { level: 2.5, bounce: .5, tint: '#ffc98e', air: '#ffcb92', ground: '#4a3220', mirror: 3, sun: .24 };
+  I.sound = 'dining'; I.look = { level: 3.5, bounce: .55, tint: '#ffc98e', air: '#ffcb92', ground: '#4a3220', mirror: 3, sun: .42 };
   K.shell({ w, d, h, floor: 'wood:#573a26', walls: { all: brew ? 'brick:#7a4a38' : WALL, n: WALL }, ceil: 'deck:#40352c', base: '#1c120c', open: true });
   K.storefront({ frame: '#20160f', sill: .95, top: 2.35, door: 1.7, mat: '#2a201a' }); K.wear([[0, d / 2 - 1, 0, 1.2, .9], [0, .6, -3, .6, .8], [.9, .6, .9, -4.6, .8]], 1.2);
   if (!brew) for (const s of [-1, 1]) { K.box(.05, 1.15, d - .2, WD, s * (w / 2 - .03), .1, 0, 0, 0); K.box(.1, .05, d - .2, DK, s * (w / 2 - .05), 1.24, 0, 0, .01); for (let z = -6; z < 6.2; z += .62) I.box(.02, 1, .045, I.mat('#23140a', .5), s * (w / 2 - .06), .16, z, 0, 0); } yield;
