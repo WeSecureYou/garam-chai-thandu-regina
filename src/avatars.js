@@ -720,7 +720,7 @@ export class RealisticAvatar {
         if (this.fid) { for (const k in T) T[k] *= .05; T[this.fid] = 1; }
       }
     } else T[this.stand] = 1; // the hand-made poses start from standing
-    this.blend(state === 'car' || isSeated && (this.stateT < .1 || !this.posed) ? 1 : 1 - exp(-stepDt * (isSeated ? 30 : state === 'fight' && fight.clip ? 22 : moving ? 9 : 6))); if (state === 'fight') fightClock(this, fight); // whoever is put in a seat sits at once
+    this.blend(state === 'car' && !car.plant || isSeated && (this.stateT < .1 || !this.posed) ? 1 : 1 - exp(-stepDt * (isSeated ? 30 : state === 'fight' && fight.clip ? 22 : moving ? 9 : 6))); if (state === 'fight') fightClock(this, fight); // whoever is put in a seat sits at once
     if (isSeated && this.actions.sit) { const still = state !== 'sit'; this.actions.sit.timeScale = still ? 0 : 1; if (still) this.actions.sit.time = 0; } // hands stay on the wheel, no chatting gestures while driving
     // The mixer leaves a bone alone while its clip holds still, so last frame's hand-made turns are taken off first;
     // otherwise they pile up and arms and heads slowly wind round.
@@ -740,7 +740,7 @@ export class RealisticAvatar {
 
     // Seated origin convention: group origin IS hip position (Bip01 at local y = 0)
     const bip = this.bones.get('Bip01');
-    root.scale.setScalar(this.scale * (state === 'drive' ? .93 : 1)); // cabs are snug
+    root.scale.setScalar(this.scale * (state === 'drive' ? .93 : car && !car.two ? 1 - .07 * car.wheel : 1)); // cabs are snug
     if (isSeated && bip) {
       root.position.y = -bip.position.y * root.scale.y - (state === 'drive' ? .03 : 0);
     }
@@ -835,7 +835,7 @@ export class RealisticAvatar {
     if (parentGroup && this.lodLevel < 2 && FREE.has(state) || state === 'jump' && !motion && parentGroup) motion ||= this.derive(stepDt, speed, state, parentGroup);
     if (motion && parentGroup && this.lodLevel < 2) motionPose(this, stepDt, motion);
     if (state === 'fight' && parentGroup) fightPose(this, fight, stepDt, parentGroup, speed);
-    if (car) { carPose(this, car); if (car.sit > .98 && !car.two && this.lodLevel < 2 && parentGroup) this.pedals(parentGroup); }
+    if (car) { carPose(this, car); if (car.sit > .98 && !car.fw[0] && !car.two && this.lodLevel < 2 && parentGroup) this.pedals(parentGroup); }
     if ((state === 'eat' || state === 'drinkchai') && this.reach && this.lodLevel < 2) this.feed(this.reach);
     // Toggle chai cup prop
     this.holdFood(state === 'eat' || state === 'drinkchai' ? prop : null, prog);
@@ -900,7 +900,7 @@ export class RealisticAvatar {
     if (parentGroup && this.lodLevel === 0 && PLANT.has(state) && state !== 'eat' && state !== 'drinkchai') this.easeHands();
 
     // feet held to the ground, for those near enough to see them
-    if (this.lodLevel === 0 && parentGroup && !car && (PLANT.has(state) || state === 'fight') && !(motion?.air)) plant(this, stepDt, parentGroup, state === 'fight' ? .02 : motion?.crouch, state === 'fight' && (fight.clip || speed < .6)); else this.feet = null;
+    if (this.lodLevel === 0 && parentGroup && (car ? car.plant : PLANT.has(state) || state === 'fight') && !(motion?.air)) plant(this, stepDt, parentGroup, state === 'fight' ? .02 : motion?.crouch, state === 'fight' && (fight.clip || speed < .6)); else this.feet = null;
 
     if (this.locks && this.lodLevel === 0) { // trails behind, swings out of turns, settles with a small overshoot
       const p = this.locks.m.userData.sway, v = this.locks.v, h = min(stepDt, .033), fast = min(speed, 6);
