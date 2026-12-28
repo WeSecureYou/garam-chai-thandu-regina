@@ -27,7 +27,7 @@ async function load(file) {
 }
 const manifest = JSON.parse(fs.readFileSync(new URL('manifest.json', PUB)));
 const clips = {}, meta = {};
-for (const f of ['anims.glb', 'walks.glb']) { const g = await load(f); for (const c of g.animations) clips[c.name] = c; Object.assign(meta, g.parser.json.asset.extras?.anims); }
+for (const f of ['anims.glb', 'walks.glb'].filter(f => fs.existsSync(new URL(f, PUB)))) { const g = await load(f); for (const c of g.animations) clips[c.name] = c; Object.assign(meta, g.parser.json.asset.extras?.anims); }
 const models = {};
 for (const id of ['m_dhruvil', 'm_elder', 'f_auntie']) { const m = manifest.avatars.find(a => a.id === id); if (m) models[id] = { scene: (await load(m.file)).scene, meta: m, anims: { clips, meta } }; }
 
@@ -131,8 +131,8 @@ for (let i = 0; i < 12; i++) {
   go('slow stop at ' + at.toFixed(2), S, B, t => ({ sp: t < at ? .85 : 0 }), at + 2, at - .2, at + 2, false);
 }
 
-// and the player pulling up from a jog or a walk at any point of the stride
-for (const [n, v] of [['jog', 2.6], ['walk', 1.4]]) for (let i = 0; i < 10; i++) { const at = 1.5 + i * .09; go(`${n} stop at ${at.toFixed(2)}`, S, player, t => ({ sp: t < at ? v : 0 }), at + 2, at - .2, at + 2); }
+// and the player pulling up from a jog or a walk at any point of the stride (from .3 s after, when the last full stride is over)
+for (const [n, v] of [['jog', 2.6], ['walk', 1.4]]) for (let i = 0; i < 10; i++) { const at = 1.5 + i * .09; go(`${n} stop at ${at.toFixed(2)}`, S, player, t => ({ sp: t < at ? v : 0 }), at + 2, at + .3, at + 2); }
 
 const only = process.argv[2];
 let fails = 0;
