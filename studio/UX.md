@@ -121,3 +121,10 @@ forms used dummy text and were never submitted.
   place in each layout. The first result fit above simulated keyboards leaving
   465 px in portrait and 168 px in landscape. This needs a software keyboard
   check on a phone with the operating system's suggestions enabled.
+- **Title camera.** A passing bus could fill the sign-in view. Placing a bus
+  across the camera sightline reproduced it in all three sizes. The revised
+  portrait hid the bus while it blocked the character, kept it in traffic and
+  showed it again when moved clear. It remained visible during play.
+- **Picture controls.** The fourth Gujarati quality option wrapped in both phone
+  orientations. Shorter labels kept the four options on a single row. The
+  background now stays dark behind the rightmost choices on sunny streets.
