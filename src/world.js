@@ -633,15 +633,17 @@ vec2 pudRip(vec2 p,float t,float pool){
             // Asphalt: parking (2), service (6), minor (7), major (8), joint (9). One map of crushed stone, read close by and
             // again much larger (so nothing repeats), and one map of cracks, tar seams and repairs laid along the street.
             bool lane=l==7.||l==8.;
-            if(gDCam<130.) gA=textureGrad(tGrit,vW/2.4,wpX/2.4,wpY/2.4);
+            // chips of 5 to 17 mm, seen as grain within a few paces only; the slow warp hides the small map's repeat
+            float nf=1.-smoothstep(5.,10.,gDCam);
+            if(nf>0.) gA=textureGrad(tGrit,(vW+(n2.rg-.5)*.3)/1.2,wpX/1.2,wpY/1.2);
             if(gDCam<80.) gB=textureGrad(tGrit,ROT1*vW/10.9+vec2(.17,.59),ROT1*wpX/10.9,ROT1*wpY/10.9);
-            stT=(gA.r-.5)*2.*(1.-smoothstep(70.,130.,gDCam)); stM=(gB.r-.5)*2.*(1.-smoothstep(50.,80.,gDCam));
-            aggH=gA.a; gGrain=stT;
-            aN=((gA.gb-.5)*1.25+ROT1T*(gB.gb-.5)*.45)*(1.-gFar*.85);
+            stT=(gA.r-.5)*2.*nf; stM=(gB.r-.5)*2.*(1.-smoothstep(50.,80.,gDCam));
+            aggH=mix(.5,gA.a,nf); gGrain=stT;
+            aN=(gA.gb-.5)*.75*nf;
             // the road was not all laid in one summer
             float lay=h21g(floor(vec2(lane?s/61.+n2.r*.12:vW.x/47.,lane?v2.w*.731:vW.y/53.)));
-            asp=vec3(.138,.132,.124)*(.82+.36*lay)*(.84+.32*n1.b+(n2.g-.5)*.34)*max(.28,1.+stT*.95+stM*.55);
-            baseR=.90-.20*smoothstep(.55,.95,gA.a);
+            asp=vec3(.138,.132,.124)*(.82+.36*lay)*(.84+.32*n1.b+(n2.g-.5)*.34)*max(.28,1.+stT*.8+stM*.22);
+            baseR=.90-.20*mix(.25,smoothstep(.55,.95,gA.a),nf);
             vec4 wr=vec4(1.,1.,1.,.5); float wfade=1.-smoothstep(55.,85.,gDCam), patchOn=1.;
             if(gDCam<85.){
               vec2 wUv=vW/16., wX=wpX/16., wY=wpY/16.;
@@ -1309,8 +1311,8 @@ vec2 pudRip(vec2 p,float t,float pool){
           }
         }`);
   };
-  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v17';
-  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v13';
+  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v18';
+  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v14';
   const base = new THREE.Mesh(new THREE.PlaneGeometry(36000, 36000).rotateX(-Math.PI / 2), bm); base.position.y = -.03; base.receiveShadow = true; base.renderOrder = 4.9;
   // The land is painted after everything that stands on it, so no work goes into ground hidden behind buildings, cars and
   // trees. Its layers are stacked in order without writing depth; this last invisible sheet gives them all one depth.
