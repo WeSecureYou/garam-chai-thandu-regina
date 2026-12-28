@@ -123,7 +123,7 @@ export function plant(av, dt, group, crouch = 0, stance = false) {
     const len = (HIP.distanceTo(KNEE) + KNEE.distanceTo(W.ank)) * .999;
     REL.copy(W.ank).sub(W.toe).applyAxisAngle(UP, W.dy);
     const place = th => { W.aim.copy(REL).applyAxisAngle(SIDE, th); W.aim.x += tx; W.aim.y += W.toe.y + W.lift; W.aim.z += tz; const flat = hypot(W.aim.x - HIP.x, W.aim.z - HIP.z); return HIP.y - W.aim.y - sqrt(max(0, len * len - flat * flat)); };
-    const behind = -along(tx + REL.x, tz + REL.z), th0 = moving && (f.on || f.pin) ? clamp((behind - .07 * k) * 2.8, 0, .6) : 0;
+    const behind = av.backing ? 0 : -along(tx + REL.x, tz + REL.z), th0 = moving && (f.on || f.pin) ? clamp((behind - .07 * k) * 2.8, 0, .6) : 0;
     f.th += (th0 - f.th) * min(1, dt * (th0 > f.th ? 24 : 14));
     let th = f.th, need = place(th);
     if ((f.on || f.pin) && behind > 0) while (need > room && th < 1.05) need = place(th += .07);
