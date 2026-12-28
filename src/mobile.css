@@ -112,7 +112,7 @@ body.touch #ui #prompt{border-radius:var(--r1);min-height:44px;padding:10px 16px
 body.in #ui #nav{display:none}
 
 /* Calls take the answer keys first. Invitations keep their actual deadline. */
-body:has(#ring) :is(.inv,#nav,#prompt),
+body:has(#ring) :is(.inv,#nav),body:has(#ring) #ui:not(.guiding) #prompt,
 body:has(#phone,#ring,.inv,#oncall) :is(#notes,#chat:not(.op)),
 body:has(.inv,#ring) #oncall:not(.vid){visibility:hidden}
 body:has(#oncall) #nav{visibility:hidden}
