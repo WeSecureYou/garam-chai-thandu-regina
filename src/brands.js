@@ -41,6 +41,7 @@ export const MENUS = {
   office: [I('નોટબુક', 'Notebook', 3.99), I('પેન', 'Pens', 6.49), I('રિઝ્યુમ પ્રિન્ટ', 'Resume printing', 4.5, { m: 4 }), I('બેકપેક', 'Backpack', 49.99, { m: 6 })],
   pet: [I('કૂતરાનાં બિસ્કિટ', 'Dog treats', 8.99, { m: 4 }), I('બિલાડીનું રમકડું', 'Cat toy', 6.49, { m: 4 }), I('માછલીનો ખોરાક', 'Fish food', 5.99)],
   furn: [I('આરામ ખુરશી', 'Armchair', 299, { m: 20 }), I('ગાદલું', 'Mattress', 499, { e: 30 }), I('સ્ટડી ટેબલ', 'Study desk', 179), I('લેમ્પ', 'Floor lamp', 59.99, { m: 6 }), I('ગાદી', 'Cushion', 19.99, { m: 5 })],
+  jewel: [I('ચાંદીની વીંટી', 'Silver ring', 79.99, { m: 14 }), I('સોનાની ચેન', 'Gold chain', 349, { m: 24 }), I('બુટ્ટી', 'Earrings', 39.99, { m: 10 }), I('ઘડિયાળ', 'Watch', 189, { m: 16 })],
   leaf: [I('લાકડાની ટ્રે', 'Wooden tray', 16.99, { m: 4 }), sip('હેમ્પ ચા', 'Hemp tea', 6.99, 8, { m: 8 }), I('સુગંધી મીણબત્તી', 'Scented candle', 14.99, { m: 8 }), I('ટોપી', 'Shop toque', 24.99, { w: 20 })],
   books: [I('નવલકથા', 'Novel', 21.99, { m: 16 }), I('કોમિક', 'Comic', 5.99, { m: 8 }), I('બોર્ડ ગેમ', 'Board game', 44.99, { m: 22 }), I('બુકમાર્ક', 'Bookmark', 3.49, { m: 2 })],
   gift: [I('ભેટ', 'Small gift', 18, { m: 15 }), I('કાર્ડ', 'Greeting card', 5.99, { m: 4 }), I('ચોકલેટ બોક્સ', 'Box of chocolates', 16.99, { m: 10, h: 8 }), I('પુસ્તક', 'Paperback', 21.99, { m: 14 })],
