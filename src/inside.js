@@ -11,7 +11,7 @@ import { brandFor, drawSign, word, MENUS, THEMES } from './brands.js';
 import { Kit, sharedMats } from './storefront.js';
 import { buildVaultRoom } from './vaultroom.js';
 import { roomFor } from './rooms.js';
-import { RoomKit, lookOut } from './roomkit.js';
+import { RoomKit, lookOut, mirrors } from './roomkit.js';
 import { roomLit } from './roomlight.js';
 import { RoomSound } from './roomsound.js';
 export const OX = 9000, OZ = 9000;
@@ -36,7 +36,7 @@ export class Inside {
   constructor(G, kind, o, slow) {
     this.G = G; this.kind = kind; this.o = o; this.g = new THREE.Group(); this.g.position.set(OX, 0, OZ); this.seg = []; this.st = []; this.npc = []; this.geo = new Map(); this.junk = []; this.t = 0; this.heat = 0; this.inst = new Map(); G.scene.add(this.g); this.night = G.sky.U.night.value > .4; this.lights = [];
     const theme = o.theme || { food: 'restaurant', cafe: 'coffee', pharm: 'pharmacy', tech: 'electronics', wear: 'clothing' }[kind];
-    const R = roomFor(theme, kind, o); if (R) { this.few = LEAN || G.set?.q === 'low'; this.view = slow?.view; this.steps = this.raise(R, o); if (!slow) for (const _ of this.steps); return; }
+    const R = roomFor(theme, kind, o); if (R) { this.few = LEAN || G.set?.q === 'low' || !!o.warm; /* warm: built once while loading, only for its shaders */ this.view = slow?.view; this.steps = this.raise(R, o); if (!slow) for (const _ of this.steps); return; }
     this[THEMES.includes(theme) ? theme : kind](o); this.flush();
   }
   // the rooms of rooms.js: built a step at a time, lit by their own lamps
@@ -65,7 +65,7 @@ export class Inside {
   // panes of a room of rooms.js share one glass
   glassAt(w, h, x, y, z, ry = 0) { const m = this.pane ||= roomLit(new THREE.MeshStandardMaterial({ color: '#cfe6ea', roughness: .05, metalness: .1, transparent: true, opacity: .1, depthWrite: false })), q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.set(x, y, z); q.rotation.y = ry; q.renderOrder = 3; this.g.add(q); this.junk.push(q.geometry, m); }
   lamp(x, y, z, c = '#ffe3bd', i = 16, d = 11) { this.lights.push([x, y, z, c, i, d]); }
-  person(x, z, yaw, o = {}) { const G = this.G, c = G.takeChar(o.who || null, o.seed || 1 + Math.floor(Math.random() * 900)); c.group.position.set(OX + x, o.y || 0, OZ + z); c.group.rotation.set(0, yaw, 0); G.scene.add(c.group); const n = { c, x: OX + x, z: OZ + z, yaw, st: o.st || 'idle', talk: 0, name: o.name }; this.npc.push(n); return n; }
+  person(x, z, yaw, o = {}) { const G = this.G; if (this.o.warm && this.npc.length > 5) return this.npc[5]; const c = G.takeChar(o.who || null, o.seed || 1 + Math.floor(Math.random() * 900)); c.group.position.set(OX + x, o.y || 0, OZ + z); c.group.rotation.set(0, yaw, 0); G.scene.add(c.group); const n = { c, x: OX + x, z: OZ + z, yaw, st: o.st || 'idle', talk: 0, name: o.name }; this.npc.push(n); return n; }
   room(w, d, { wall = '#efe9df', accent, floor = 'oak', h = 3.1, wins = [], trim = '#ffffff', gap } = {}) {
     this.w = w; this.d = d; this.h = h; const f = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: floorTex(floor, w, d), roughness: floor === 'tile' ? .28 : .62 })); f.receiveShadow = true; this.g.add(f); this.junk.push(f.geometry, f.material, f.material.map); const W = this.mat(wall, .92), T = this.mat(trim, .6);
     for (const [x, z, l, ry, k] of [[0, -d / 2, w, 0, 'n'], [0, d / 2, w, Math.PI, 's'], [-w / 2, 0, d, Math.PI / 2, 'w'], [w / 2, 0, d, -Math.PI / 2, 'e']]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(l, h), new THREE.MeshStandardMaterial({ color: accent && k === 'n' ? accent : wall, roughness: .92 })); q.position.set(x, h / 2, z); q.rotation.y = ry; q.receiveShadow = true; this.g.add(q); this.junk.push(q.geometry, q.material); if (k === 'e' && gap) for (const [a, b] of [[-d / 2, gap[0] - gap[1] / 2], [gap[0] + gap[1] / 2, d / 2]]) this.box(.03, .11, b - a, T, x - .015, 0, (a + b) / 2, 0, 0); else this.box(k === 'n' || k === 's' ? l : .03, .11, k === 'n' || k === 's' ? .03 : l, T, x + Math.sin(ry) * .015, 0, z + Math.cos(ry) * .015, 0, 0); this.box(k === 'n' || k === 's' ? l : .05, .07, k === 'n' || k === 's' ? .05 : l, T, x + Math.sin(ry) * .02, h - .07, z + Math.cos(ry) * .02, 0, 0); }
@@ -373,7 +373,9 @@ export class Inside {
     if (this.sound && G.audio.ready) (this.snd ||= new RoomSound(G.audio, this.sound, [this.till_ ? [OX + this.till_[0], OZ + this.till_[1]] : [OX, OZ], ...(this.stockSpots || [])])).tick(dt);
     if (this.job) this.job(dt); this.anim?.(dt); if (this.ready) this.ready.t -= dt; if (this.kind === 'jail') return; if (G.police.stars) { this.heat += dt; if (this.kind === 'home') { G.police.hide += dt * 1.2; if (G.police.hide > 4 + G.police.stars * .8) { G.police.hide = 0; G.police.stars--; G.police.heat = G.police.stars; G.hud.stars(G.police.stars); } } else if (this.heat > 34) { G.busted(); this.heat = -99; } else if (this.heat > 20 && !this.warned) { this.warned = 1; G.hud.note({ gu: 'પોલીસ દરવાજે આવી ગઈ. ભાગ!', en: 'Police are at the door. Run!' }, 'bad'); } }
   }
-  dispose() { const G = this.G; this.snd?.stop(); G.scene.remove(this.g); for (const s of this.seg) G.walls.remove(s); for (const n of this.npc) { G.scene.remove(n.c.group); n.c.group.position.y = 0; G.giveChar(n.c); } for (const j of this.junk) j.dispose?.(); for (const l of G.pl) { l.intensity = 0; l.distance = 17; } }
+  // the last touches that need the finished room, still behind the dark screen
+  finish() { return mirrors(this); }
+  dispose() { const G = this.G; this.snd?.stop(); G.scene.remove(this.g); for (const s of this.seg) G.walls.remove(s); for (const n of this.npc) { G.scene.remove(n.c.group); n.c.group.position.y = 0; G.giveChar(n.c); } for (const j of this.junk) if (!(this.o.warm && j.isMaterial)) j.dispose?.(); /* throwing a material away throws its shader away too: the loading room is there to keep them */ for (const l of G.pl) { l.intensity = 0; l.distance = 17; } }
 }
 // Going in with the screen dark: the room is built a few milliseconds per frame. Rooms of the old kind are built by enterNow.
 export async function inStages(G, kind, o) {

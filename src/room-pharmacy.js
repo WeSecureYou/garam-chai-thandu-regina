@@ -2,7 +2,7 @@
 // glossy beauty hall with lamps in its shelves stands on the right, low white shelving and vitamins on the left.
 import * as THREE from 'three';
 import { canvasTex, write } from './roomkit.js';
-import { P, gondola, wallBay, fridges, board, hanging, stock } from './roomparts.js';
+import { P, gondola, endcap, wallBay, fridges, board, hanging, stock } from './roomparts.js';
 import { MENUS, drawSign } from './brands.js';
 import { LEAN } from './lean.js';
 
@@ -33,7 +33,7 @@ export function* pharmacyRoom(I, o, K) {
   }
   yield;
   // ----- low white shelving to the left, vitamins along the wall
-  for (const [i, x] of [-2.35, -4.75].entries()) { const A = [[P.lotion, P.house], [P.med, P.pill.concat(P.med)]][i]; gondola(K, x, -2.2, 2.9, { h: 1.5, levels: 4, depth: .4, want: s => s > 0 ? A[0] : A[1], steel: 'gloss:#f3f5f5', back: 'paint:#dde3e4', foot: '#c9cfd1', rail: RED }); hanging(K, 1.15, .34, ['શરીર · BODY', 'દવા · MEDICINE'][i], '#ffffff', RED, x, 2.25, 2.7, 0, h); yield; }
+  for (const [i, x] of [-2.35, -4.75].entries()) { const A = [[P.lotion, P.house], [P.med, P.pill.concat(P.med)]][i]; gondola(K, x, -2.2, 2.9, { h: 1.5, levels: 4, depth: .4, want: s => s > 0 ? A[0] : A[1], steel: 'gloss:#f3f5f5', back: 'paint:#dde3e4', foot: '#c9cfd1', rail: RED }); endcap(K, x, 2.94, i ? P.pill : P.lotion, { w: .8, levels: 4, h: 1.5, steel: 'gloss:#f3f5f5', text: i ? '2 / $9' : 'SALE', bg: '#ffffff', fg: RED }); hanging(K, 1.15, .34, ['શરીર · BODY', 'દવા · MEDICINE'][i], '#ffffff', RED, x, 2.25, 2.7, 0, h); yield; }
   wallBay(K, -w / 2 + .02, .3, 7.4, Math.PI / 2, { h: 2.1, levels: 6, depth: .36, want: l => l % 2 ? P.pill.concat(P.pill, P.med) : P.lotion.concat(P.med), steel: 'gloss:#f3f5f5', back: 'paint:#dde3e4', foot: '#c9cfd1', rail: '#5b8f2a' }); board(K, 4.4, .4, 'વિટામિન · VITAMINS & HEALTH', '#5b8f2a', '#ffffff', -w / 2 + .03, 2.5, .3, Math.PI / 2, .3); yield;
   for (const [x, z, n] of [[-1.4, -.6, 0], [-3.5, 1.2, 1], [-3.5, -1.2, 2], [-5.8, .6, 3], [3.7, 1.2, 4], [6.2, -2.7, 5]]) I.pick(x, z, L[n % L.length]);
   fridges(K, 5.95, -d / 2 + .02, 3, 0, { want: () => P.bottle, sign: 'ઠંડું · COLD DRINKS', bg: '#1d4f86' }); yield;
