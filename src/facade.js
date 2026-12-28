@@ -327,7 +327,7 @@ export function addRoofClutter(g, b, o, par, r, r2, hashFn, pipFn, plumes) {
 }
 
 // Add enhanced residential house details: downpipes on front & side eaves, side electric/gas meter, side brick chimney, vents, icicles, porch light & string lights
-export function addHouseDetails(g, { x0, z0, dx, dz, le, nx, nz, ry, y, r, r2, dt, col, y1, bm, o, bulbs, plumes, b, fine }) {
+export function addHouseDetails(g, { x0, z0, dx, dz, le, nx, nz, ry, y, r, r2, dt, col, y1, bm, o, bulbs, plumes, b, fine, under, gable }) {
   const at = (s, d) => [x0 + dx * s + nx * d, z0 + dz * s + nz * d];
   // Downpipes at front corners
   addDownpipe(g, x0, z0, nx, nz, 0, y);
@@ -404,7 +404,8 @@ export function addHouseDetails(g, { x0, z0, dx, dz, le, nx, nz, ry, y, r, r2, d
 
   // Subtle icicles along front eave
   if (r2 > .22 && le > 4.2) {
-    addIcicleRow(g, x0 + nx * .44, z0 + nz * .44, x0 + dx * le + nx * .44, z0 + dz * le + nz * .44, y - .12, nx, nz, r * 91 + r2 * 13, .52, .82);
+    const d = fine ? .6 : .44, ice = (s, q) => { if (q - s > 1.2) addIcicleRow(g, x0 + dx * s + nx * d, z0 + dz * s + nz * d, x0 + dx * q + nx * d, z0 + dz * q + nz * d, y - .12, nx, nz, r * 91 + r2 * 13 + s, .52, .82); };
+    if (under) { ice(0, under[0] - .3); ice(under[1] + .3, le); } else ice(0, le);
   }
 
   // Front step handrails for narrow houses (porch() only handles le >= 7)
@@ -421,7 +422,7 @@ export function addHouseDetails(g, { x0, z0, dx, dz, le, nx, nz, ry, y, r, r2, d
 
   // Rounded uneven roof snow lip at both eaves & bare shingle melt patch around chimney (fine only, low vertex count)
   if (fine && o && y1 > y + .35) {
-    const e = .45, H = y1 - y, half = (o.b1 - o.b0) / 2 + e, hip = r < .35 ? (o.b1 - o.b0) * .35 : 0;
+    const e = .6, H = y1 - y, half = (o.b1 - o.b0) / 2 + e, hip = r < .35 ? (o.b1 - o.b0) * .35 : 0;
     const Pr = (a, h, q) => [a * o.ux - q * o.uz, h, a * o.uz + q * o.ux];
     const roofY = q => y + .06 + (H + .1) * Math.max(0, Math.min(1, 1 - Math.abs(q - bm) / half));
     const aL = o.a0 - e + hip * .35, aR = o.a1 + e - hip * .35;
@@ -494,9 +495,9 @@ export function addHouseDetails(g, { x0, z0, dx, dz, le, nx, nz, ry, y, r, r2, d
     const palette = r < .18 ? 0 : r < .30 ? 1 : 2; // 0: warm white, 1: gold/amber Diwali, 2: muted festive multi
     for (let i = 0; i < n; i++) {
       const s = (i + .5) / n * le;
-      const bp = at(s, .46);
+      const on = under && s > under[0] && s < under[1], bp = at(s, on ? gable ? 2.0 : 2.36 : fine ? .62 : .46);
       const sag = Math.sin((i % 5) / 4 * Math.PI) * .14;
-      bulbs.push({ x: bp[0], y: y - .12 - sag, z: bp[1], p: palette, i });
+      bulbs.push({ x: bp[0], y: y - (on ? gable ? .5 : .66 : .12) - sag, z: bp[1], p: palette, i });
     }
   }
 

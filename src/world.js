@@ -14,7 +14,7 @@ import helperUrl from './blockwork.js?worker&url';
 import { SCAN_GLSL, scanUniforms } from './scans.js';
 import { styled, grid } from './glazing.js';
 import { entrance, wallWithDoor, footAndBelt } from './entrance.js';
-import { frontPlan, hasVeranda, veranda, garageFrame } from './houses.js';
+import { frontPlan, porchKind, veranda, garageFrame } from './houses.js';
 import { addIcicleRow, addWindowRelief, addFireEscape, addDownpipe, addRoofClutter, addHouseDetails, addWallDetails, addSkylinePlant, roofDeck, dressWall, capColour, addOfficeFrame, inKit } from './facade.js';
 import { facadeKit, kitDrop, kitUpdate } from './facadekit.js';
 export const TILE = 250;
@@ -1385,12 +1385,12 @@ function house(g, b, r, r2, meta) {
     for (let f = 0; f < st; f++) {
       let sideCount = 0;
       for (let k = 0; k < nb; k++) {
-        const s = (k + .5) * bw, q = hash(b.x + i * 7.3 + k * 1.9, b.z + f * 3.1, 5), y0 = .45 + f * (y - .45) / st + .95, h = Math.min(1.3, (y - .45) / st - 1.35); if (h < .6 || y0 + h > y - .32) continue;
+        const s = (k + .5) * bw, q = hash(b.x + i * 7.3 + k * 1.9, b.z + f * 3.1, 5), pic = fine && front && f === 0, y0 = .45 + f * (y - .45) / st + (pic ? .72 : .95), h = Math.min(pic ? 1.52 : 1.3, (y - .45) / st - (pic ? 1.12 : 1.35)); if (h < .6 || y0 + h > y - .32) continue;
         if (front && f === 0 && (Math.abs(s - fdt) < 1.35 || taken && Math.abs(s - ffar) < 2.1)) continue;
         // Guarantee at least one framed window on side walls instead of blank dark panels
         const forceSide = !front && fine && le >= 3.8 && sideCount === 0 && k === nb - 1;
         if (!front && !forceSide && q < (fine ? .26 : .34)) continue;
-        const w = Math.min(bw - .7, front && f === 0 ? 1.9 : q > .78 ? 1.45 : 1.05); if (w < .5) continue; const X = ax + tx * s, Z = az + tz * s, id = Math.floor(hash(X, Z, 11) * 97);
+        const w = Math.min(bw - .7, front && f === 0 ? (fine ? 2.2 : 1.9) : q > .78 ? 1.45 : 1.05); if (w < .5) continue; const X = ax + tx * s, Z = az + tz * s, id = Math.floor(hash(X, Z, 11) * 97);
         sideCount++;
         pane3(g, X, Z, tx, tz, nx, nz, y0, w, h, trim, id, { bars: w > 1.6 ? 2 : w > 1.15 ? 1 : 0, rail: w <= 1.15 ? 1 : 0, lite: !fine });
         if (sh && front && fine && w < 1.6) for (const e of [-1, 1]) { const o = e * (w / 2 + .31); g.box(X + tx * o + nx * .03, Z + tz * o + nz * .03, .36, .06, y0 - .06, y0 + h + .06, Math.atan2(nx, nz), sh, L.batten); }
@@ -1398,7 +1398,7 @@ function house(g, b, r, r2, meta) {
     }
   }
   const o = obb(p); if (!o) return; let { ux, uz, a0, a1, b0, b1 } = o; if (a1 - a0 < b1 - b0) { [a0, a1, b0, b1] = [b0, b1, -a1, -a0]; [ux, uz] = [-uz, ux]; }
-  const e = .45, P = (a, h, q) => [a * ux - q * uz, h, a * uz + q * ux], bm = (b0 + b1) / 2, H = Math.min(3.4, (b1 - b0) * (.24 + r2 * .14)), hip = r < .35 ? (b1 - b0) * .35 : 0, y1 = y + H, k = L.shingle, rc = r > .45 ? [SNOW[0], SNOW[1], 1 - .1 * hash(b.x, b.z, 9)] : [.62, .66, .7 - .1 * hash(b.x, b.z, 9)], th = .16;
+  const e = fine ? .6 : .45, P = (a, h, q) => [a * ux - q * uz, h, a * uz + q * ux], bm = (b0 + b1) / 2, H = Math.min(3.4, (b1 - b0) * (.24 + r2 * .14)), hip = r < .35 ? (b1 - b0) * .35 : 0, y1 = y + H, k = L.shingle, rc = r > .45 ? [SNOW[0], SNOW[1], 1 - .1 * hash(b.x, b.z, 9)] : [.62, .66, .7 - .1 * hash(b.x, b.z, 9)], th = .16;
   const A = P(a0 - e, y - .1, b0 - e), B = P(a1 + e, y - .1, b0 - e), C = P(a1 + e, y - .1, b1 + e), D = P(a0 - e, y - .1, b1 + e), R0 = P(a0 - e + hip, y1, bm), R1 = P(a1 + e - hip, y1, bm), up = q => [q[0], q[1] + th, q[2]];
   g.quad([up(D), up(C), up(R1), up(R0)], rc, r2 > .35 ? L.snow : k); g.quad([up(B), up(A), up(R0), up(R1)], rc, r2 > .55 ? L.snow : k);
   if (hip) { g.quad([up(A), up(D), up(R0)], rc, L.snow); g.quad([up(C), up(B), up(R1)], rc, L.snow); } else { const E0 = P(a0, y, b0), E1 = P(a0, y, b1), E2 = P(a0, y1 - .05, bm), F0 = P(a1, y, b0), F1 = P(a1, y, b1), F2 = P(a1, y1 - .05, bm); const gl = (l === L.bare || l === L.render) ? l : l === L.lap ? (r2 > .5 ? L.lap : L.batten) : l; g.quad([E0, E1, E2], fine ? eaveAO : col, gl); g.quad([F1, F0, F2], fine ? eaveAO : col, gl);
@@ -1410,18 +1410,21 @@ function house(g, b, r, r2, meta) {
   if (!hip) for (const [q, w] of [[D, R0], [R0, A], [B, R1], [R1, C]]) g.quad([w, q, up(q), up(w)].map(v => [v[0], v[1], v[2]]), trim, L.plain);
   // snow hanging over both eaves (rounded uneven lip built in addHouseDetails)
   if (fine && !meta) for (const q of [b0 - e + .05, b1 + e - .05]) for (let s = 0; s < 3; s++) { const len = (a1 - a0 + e * 2 - hip * .6) / 3, c = P(a0 - e + hip * .3 + len * (s + .5), 0, q), t = .08 + .16 * hash(b.x + s, b.z + q, 63); g.box(c[0], c[2], len + .02, .26 + t * .4, y - .02, y + t, Math.atan2(-uz, ux), SNOW, L.snow + .3); }
-  if (fine) roofTrim(g, b, { P, a0, a1, b0, b1, bm, e, y, y1, H, hip, rc, k, trim, col, l, ux, uz, fl, fj, p, fdt, fle, h3 });
+  // the porch: where it stands, what roof it has, and whether the main roof slopes down to the street behind it
+  const plan = frontPlan(fle, fdt, pk), wide = fine && porchKind(y, fle, r, r2, plan), fnx = (p[fj * 2 + 1] - p[fl * 2 + 1]) / (fle || 1), fnz = -(p[fj * 2] - p[fl * 2]) / (fle || 1), fd = fnx * -uz + fnz * ux;
+  const toStreet = hip > 0 || Math.abs(fd) > .7 && Math.abs((p[fl * 2] * -uz + p[fl * 2 + 1] * ux) - (fd > 0 ? b1 : b0)) < .6;
+  if (fine) roofTrim(g, b, { P, a0, a1, b0, b1, bm, e, y, y1, H, hip, rc, k, trim, col, l, ux, uz, fl, fj, p, fdt, fle, h3, plain: wide === 'gable' });
   if (r > .28) { const c = P(a0 + (a1 - a0) * (.3 + r2 * .4), 0, bm + (b1 - b0) * .12); g.box(c[0], c[2], .78, .64, y, y1 + .75, 0, lin('#8a5240'), L.brick, SNOW, L.snow); g.box(c[0], c[2], .9, .76, y1 + .65, y1 + .8, 0, lin('#4c5055'), L.plain, SNOW, L.snow); }
   const f = b.f, j = (f + 1) % n, x0 = p[f * 2], z0 = p[f * 2 + 1], dx = p[j * 2] - x0, dz = p[j * 2 + 1] - z0, le = Math.hypot(dx, dz) || 1, nx = dz / le, nz = -dx / le, t = .3 + r2 * .4, dx0 = x0 + dx * t, dz0 = z0 + dz * t, ry = Math.atan2(nx, nz);
   porch(g, { x0, z0, dx: dx / le, dz: dz / le, le, nx, nz, ry, r, r2, y, dt: t * le, col, trim, rc, snowy: r2 > .35 });
-  const plan = frontPlan(le, t * le, hash(r * 91, r2 * 47)), wide = fine && hasVeranda(y, le, r2, plan);
-  if (wide) veranda(g, { x0, z0, dx: dx / le, dz: dz / le, nx, nz, ry, r, y, dt: t * le, trim, brick: bcol, roof: rc, snowy: r2 > .35 }, plan);
+  
+  if (wide) veranda(g, { x0, z0, dx: dx / le, dz: dz / le, nx, nz, ry, r, r2, y, dt: t * le, trim, brick: bcol, col, wall: base ? L.bare : l, roof: rc, snowy: r2 > .35, kind: wide, eave: toStreet ? { slope: (H + .1) / (hip && Math.abs(fd) < .7 ? hip : (b1 - b0) / 2 + e), over: e } : null }, plan);
   if (le > 3) { g.box(dx0 + nx * .04, dz0 + nz * .04, 1.25, .16, .45, 2.75, ry, trim); const dc = DOOR[Math.floor(r * 97) % DOOR.length]; g.box(dx0 + nx * .1, dz0 + nz * .1, .95, .14, .5, 2.6, ry, dc); if (fine) { const tx = dx / le, tz = dz / le; for (const s of [-1, 1]) for (const [a, c] of [[.62, 1.15], [1.25, 1.75]]) g.box(dx0 + nx * .175 + tx * s * .22, dz0 + nz * .175 + tz * s * .22, .3, .02, a, c, ry, dc.map(v => v * .72)); pane3(g, dx0 + nx * .175, dz0 + nz * .175, tx, tz, nx, nz, 1.95, .56, .42, dc, Math.floor(r * 90), { bars: 1, rail: 0 }); g.box(dx0 + nx * .2 + tx * .37, dz0 + nz * .2 + tz * .37, .05, .09, 1.42, 1.5, ry, lin('#c9b27a')); } if (!wide) { g.box(dx0 + nx * .7, dz0 + nz * .7, 1.95, 1.35, 0, .42, ry, lin('#9a968e'), L.slab, SNOW, L.snow); g.box(dx0 + nx * 1.58, dz0 + nz * 1.58, 1.55, .52, 0, .2, ry, lin('#9a968e'), L.slab, SNOW, L.snow); }
     if (r2 > .18 && !wide) { g.box(dx0 + nx * .78, dz0 + nz * .78, 2.4, 1.6, 2.86, 3.04, ry, trim, L.plain, SNOW, L.snow); g.box(dx0 + nx * .78, dz0 + nz * .78, 2.46, 1.66, 2.82, 2.88, ry, DARK, L.plain); for (const s of [-1, 1]) { g.box(dx0 + nx * 1.32 + nz * s * 1.0, dz0 + nz * 1.32 - nx * s * 1.0, .13, .13, .4, 2.86, ry, trim); g.box(dx0 + nx * 1.32 + nz * s * 1.0, dz0 + nz * 1.32 - nx * s * 1.0, .20, .20, .4, .54, ry, trim); } } }
-  if (meta) addHouseDetails(g, { x0, z0, dx: dx / le, dz: dz / le, le, nx, nz, ry, y, r, r2, dt: t * le, col, y1, bm, o: { a0, a1, b0, b1, ux, uz }, bulbs: meta.bulbs, plumes: meta.plumes, b, fine });
+  if (meta) addHouseDetails(g, { x0, z0, dx: dx / le, dz: dz / le, le, nx, nz, ry, y, r, r2, dt: t * le, col, y1, bm, o: { a0, a1, b0, b1, ux, uz }, bulbs: meta.bulbs, plumes: meta.plumes, b, fine, under: wide && y < 4.4 ? plan : null, gable: wide === 'gable' });
 }
 // Eavestroughs with dark lip shadow, ridge cap, vents, and front gable dormer
-function roofTrim(g, b, { P, a0, a1, b0, b1, bm, e, y, y1, H, hip, rc, k, trim, col, l, ux, uz, fl, fj, p, fdt, fle, h3 }) {
+function roofTrim(g, b, { P, a0, a1, b0, b1, bm, e, y, y1, H, hip, rc, k, trim, col, l, ux, uz, fl, fj, p, fdt, fle, h3, plain }) {
   const ry = Math.atan2(-uz, ux), mid = (a0 + a1) / 2, len = a1 - a0 + e * 2, wid = b1 - b0 + e * 2;
   const troughC = trim.map(v => v * .90);
   for (const q of [b0 - e - .06, b1 + e + .06]) {
@@ -1437,7 +1440,7 @@ function roofTrim(g, b, { P, a0, a1, b0, b1, bm, e, y, y1, H, hip, rc, k, trim, 
   }
   const rl = len - hip * 2; if (rl > 1) { const c = P(mid, 0, bm); g.box(c[0], c[2], rl, .26, y1 + .12, y1 + .2, ry, rc.map(v => v * .8), k); }
   for (const u of [.24, .7]) { const c = P(a0 + (a1 - a0) * (u + h3 * .1), 0, bm + (b1 - b0) * .2), yy = y1 - H * .4; g.box(c[0], c[2], .09, .09, yy, yy + .55, ry, DARK); }
-  const x0 = p[fl * 2], z0 = p[fl * 2 + 1], tx = (p[fj * 2] - x0) / fle, tz = (p[fj * 2 + 1] - z0) / fle, nx = tz, nz = -tx, slope = H / ((b1 - b0) / 2 + e); if (fle < 7.5 || Math.abs(nx * ux + nz * uz) > .2 || h3 > .58) return;
+  const x0 = p[fl * 2], z0 = p[fl * 2 + 1], tx = (p[fj * 2] - x0) / fle, tz = (p[fj * 2 + 1] - z0) / fle, nx = tz, nz = -tx, slope = H / ((b1 - b0) / 2 + e); if (fle < 7.5 || Math.abs(nx * ux + nz * uz) > .2 || h3 > .58 || plain) return;
   const side = nx * -uz + nz * ux, wallB = x0 * -uz + z0 * ux, edge = side > 0 ? b1 : -b0; if (Math.abs((side > 0 ? wallB : -wallB) - edge) > .4) return; const w = Math.min(2.3, H / slope * .8), up = w * slope, s = Math.min(fle - w - .3, Math.max(w + .3, fdt)), at = (q, d, yy) => [x0 + tx * (s + q) + nx * d, yy, z0 + tz * (s + q) + nz * d];
   const o = .28, yb = y + .06, W = w + o, u2 = W * slope, back = -(u2 / slope) + e, T = at(0, e + .12, yb + u2), BK = at(0, back, yb + u2);
   g.quad([at(w, .02, y - .05), at(-w, .02, y - .05), at(0, .02, y + up)], col, l === L.lap ? L.batten : l, 3); pane3(g, x0 + tx * s, z0 + tz * s, tx, tz, nx, nz, y + .12, .62, Math.min(.55, up * .42), trim, Math.floor(h3 * 90), { bars: 0, rail: 0 });
@@ -1449,7 +1452,7 @@ function porch(g, { x0, z0, dx, dz, le, nx, nz, ry, r, r2, y, dt, col, trim, rc,
   if (k < .3 && room > 4) { const q = at(far, .06); g.box(q[0], q[1], 3.35, .18, 0, 2.52, ry, TRIM); g.box(q[0] + nx * .06, q[1] + nz * .06, 3.45, .12, 2.46, 2.58, ry, DARK); const d = at(far, .10); const gc = k < .15 ? lin('#dcded8') : lin('#5d6870'); g.box(d[0], d[1], 2.9, .14, .02, 2.3, ry, gc); for (let a = 0; a < 4; a++) for (let c = 0; c < 4; c++) { const e = at(far + (c - 1.5) * .69, .175); if (a === 3) pane3(g, e[0], e[1], dx, dz, nx, nz, 1.84, .52, .28, gc, 90 + c, { lite: 1 }); else g.box(e[0], e[1], .56, .035, .12 + a * .56, .52 + a * .56, ry, gc.map(v => v * .74)); } }
   else if (k < .72 && room > 3.2) { const q = at(far, .35); g.box(q[0], q[1], 2.6, .8, .9, 2.55, ry, TRIM, L.plain, SNOW, L.snow); const w = at(far, .77); for (const s of [-1, 0, 1]) pane3(g, w[0] + dx * s * .72 - nx * .01, w[1] + dz * s * .72 - nz * .01, dx, dz, nx, nz, 1.15, .6, 1.2, TRIM, Math.floor(r * 90), { bars: 0, rail: 0 }); g.box(q[0], q[1], 2.3, .7, .45, .9, ry, col); }
   if (k < .3 && room > 4 && !LEAN && !LITE && y > 2.9) garageFrame(g, at, nx, nz, ry, far, trim, rc, snowy);
-  if (!LEAN && !LITE && hasVeranda(y, le, r2, frontPlan(le, dt, k))) return;
+  if (!LEAN && !LITE && porchKind(y, le, r, r2, frontPlan(le, dt, k))) return;
   // Connected porch side railings anchored to house wall and front post
   for (const s of [-1, 1]) { const q = at(dt + s * 1.0, .68); g.box(q[0], q[1], .08, 1.32, .94, 1.03, ry, TRIM); g.box(q[0], q[1], .06, 1.32, .48, .54, ry, TRIM); for (let i = 0; i < 4; i++) { const e = at(dt + s * 1.0, .16 + i * .39); g.box(e[0], e[1], .06, .06, .42, .96, ry, TRIM); } }
 }
