@@ -455,7 +455,7 @@ export class Water {
   // a car a friend has left in the water, as they last told it: [height, nose down, roll]. It goes on sinking here too
   adrift(c, x, z, yaw, w) {
     const dt = this.dt || 0, k = c._adrift ? 1 - Math.exp(-dt * 2.5) : 1, H = (c.spec.height || 1.45) * .93, was = c.y; c._adrift = 1;
-    c.x += (x - c.x) * k; c.z += (z - c.z) * k; c.yaw += turn(c.yaw, yaw) * k; c.y += (w[0] - c.y) * k; c.pitch += (w[1] - c.pitch) * k; c.lean += (w[2] - c.lean) * k; c.vx = c.vz = 0; c.dead = 1;
+    c.x += (x - c.x) * k; c.z += (z - c.z) * k; c.yaw += turn(c.yaw, yaw) * k; c.y += (w[0] - c.y) * k; c.pitch += (w[1] - c.pitch) * k; c.lean += (w[2] - c.lean) * k; c.vx = c.vz = 0; c.dead = c.wet = 1;
     if (SZ.sno.value > .5) { const h = this.ice.hole(x, z, 1) || this.lake.shore.dist(x, z, 16) > 0 && this.ice.open(x, z, 3.6, 1); if (h) h.t = 0; }
     if (c.y + H > -.2) { if (Math.random() < dt * 10) this.lake.push(c.x + rnd(-1, 1), c.z + rnd(-1.5, 1.5), .6, rnd(-.01, .01)); }
     else if (was + H > -.2) { this.fx.boil(c.x, c.z, c.spec.width, c.spec.length * .6, 2.3); this.bubble(c.x, c.y + H, c.z, 50, c.spec.width); this.G.sfx('water_gulp', c); }

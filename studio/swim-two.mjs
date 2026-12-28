@@ -12,8 +12,16 @@ export default async ({ P: [A, B], wait }) => {
   await A.E(() => at(3.6)); say(await until(B, () => him()?.wm === 1, 6000), 'friend wades', await B.E(() => him())); await watch(1); await wait(500); await B.shot('two-3-wade');
   await A.E(() => { at(-20); const c = G.deliverCar('rs6'), P = G.player; c.keep = true; c.x = L.x - L.ux * 10; c.z = L.z - L.uz * 10; c.yaw = Math.atan2(L.ux, L.uz); c.vx = L.ux * 18; c.vz = L.uz * 18; P.x = c.x; P.z = c.z; G.getIn(c); });
   say(await until(B, () => him()?.wY < -.6, 20000), 'friend sees the car go down', await B.E(() => him())); await watch(1); await wait(400); await B.shot('two-4-car');
+  // the driver climbs out: the car goes on sinking on the friend's screen, it does not stand on the lake
+  await A.E(() => { G.exit(true); }); const left = () => B.E(() => { const e = [...G.multi.pkCars.values()][0]; return e ? { y: +e.c.y.toFixed(2), pitch: +e.c.pitch.toFixed(2) } : null; });
+  await until(B, () => G.multi.pkCars.size > 0, 8000); await wait(700); const l0 = await left(); say(l0 && l0.y < -.4, 'the car its driver left is in the water, not on it', l0); await watch(1); await wait(300); await B.shot('two-5-left');
+  await wait(6000); const l1 = await left(); say(l1 && l1.y <= l0?.y, 'and goes on down', l1);
+  // B rides along into the lake
+  await A.E(() => at(-20)); await wait(1500); await A.E(() => { const c = G.deliverCar('rs6'), P = G.player; c.keep = true; c.x = L.x - L.ux * 24; c.z = L.z - L.uz * 24; c.yaw = Math.atan2(L.ux, L.uz); P.x = c.x; P.z = c.z; G.getIn(c); window.C2 = c; });
+  await B.E(() => { const o = [...G.multi.others.values()][0]; at(-24); }); await until(B, () => !!([...G.multi.others.values()][0]?.v), 8000); const seat = await B.E(() => { const [id] = [...G.multi.others.keys()]; G.multi.rideWith?.(id) ?? G.multi.getOn?.(id); return !!G.player.ride; });
+  say(seat, 'friend sits in the car', seat); await A.E(() => { C2.vx = L.ux * 19; C2.vz = L.uz * 19; }); if (seat) { say(await until(B, () => !G.player.ride && G.water.swimming, 45000), 'the passenger gets out by the window and swims', await B.E(() => ({ ride: !!G.player.ride, m: G.water.body.mode, y: +G.player.y.toFixed(2), dying: !!G.dying }))); await wait(900); await B.shot('two-6-passenger'); }
   await A.E(() => { G.exit(true); at(-6); }); for (const p of [A, B]) await p.E(() => { G.set.season = 'winter'; G.seasons(true); }); await until(A, () => G.water.ice.frozen, 9000); await until(B, () => G.water.ice.frozen, 9000);
   await A.E(() => { at(14); G.water.ice.open(G.player.x, G.player.z, 1.15); }); await B.E(() => at(9)); await wait(2500); await watch(11);
-  say(await until(B, () => G.water.ice.holes.length > 0 && him()?.on > .8, 7000), 'friend is in a hole in the ice on my screen too', await B.E(() => ({ ...him(), holes: G.water.ice.holes.length }))); await wait(600); await B.shot('two-5-ice'); await A.shot('two-5-ice');
+  say(await until(B, () => G.water.ice.holes.length > 0 && him()?.on > .8, 7000), 'friend is in a hole in the ice on my screen too', await B.E(() => ({ ...him(), holes: G.water.ice.holes.length }))); await wait(600); await B.shot('two-7-ice'); await A.shot('two-7-ice');
   console.log(bad ? bad + ' BAD' : 'TWO OK');
 };
