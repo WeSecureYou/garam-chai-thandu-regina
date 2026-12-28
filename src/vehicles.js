@@ -236,12 +236,12 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
       const cp = Math.cos(pitch), cr = Math.cos(roll), sp = Math.sin(pitch), sr = Math.sin(roll);
       const hubs = real?.wheels.length ? real.wheels : wheels;
       for (const w of hubs) {
-        const hub = w.g || w.obj, p = hub.position;
-        const n = p.z < 0 ? 2 : 0, bent = this.hurt?.wheel[n + (p.x < 0 ? 1 : 0)] || 0, g = !up ? 0 : Math.abs(p.x) < .05 ? (up[n] + up[n + 1]) / 2 : up[n + (p.x < 0 ? 1 : 0)];
+        const hub = w.g || w.obj, p = hub.position, o = fork && hub.parent === fork ? fork.position : null, z = o ? p.z + o.z : p.z; // the front wheel of a three-wheeler hangs in its fork and is measured from there
+        const n = z < 0 ? 2 : 0, bent = this.hurt?.wheel[n + (p.x < 0 ? 1 : 0)] || 0, g = !up ? 0 : Math.abs(p.x) < .05 ? (up[n] + up[n + 1]) / 2 : up[n + (p.x < 0 ? 1 : 0)];
         // never further from where it was built to sit than its arch has room for
         const at = (w.h?.c.y ?? w.radius) + low;
-        p.y = Math.max(at - .07, Math.min(at + .07, (((w.h?.c.y ?? w.radius) + lift + g + sp * p.z) / cp - sr * p.x) / cr));
-        hub.rotation.set(-pitch, ((w.h?.front ?? w.front) ? rad : 0) + bent * .5, -roll + bent * (p.x < 0 ? -1 : 1), 'ZXY');
+        p.y = Math.max(at - .07, Math.min(at + .07, (((w.h?.c.y ?? w.radius) + lift + g + sp * z) / cp - sr * p.x) / cr)) - (o ? o.y : 0);
+        hub.rotation.set(-pitch, (!o && (w.h?.front ?? w.front) ? rad : 0) + bent * .5, -roll + bent * (p.x < 0 ? -1 : 1), 'ZXY');
       }
     },
     spin(distance, dt = 1 / 60, rear = distance) {
