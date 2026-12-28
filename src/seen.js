@@ -45,3 +45,16 @@ export function leaving(M, dt) {
     const p = L.park; if (p) { const k = 1 - exp(-dt * 8); p.v.group.visible = false; f.x += (p.x - f.x) * k; f.z += (p.z - f.z) * k; f.yaw += atan2(sin(p.yaw - f.yaw), cos(p.yaw - f.yaw)) * k; v.group.position.x = f.x; v.group.position.z = f.z; v.group.rotation.y = f.yaw; }
   }
 }
+
+// ----- beside the driver: the same way in and out as the driver's, on the other side
+const beside = (car, spec) => ({ __proto__: car, spec: { ...spec, driver: { ...spec.driver, x: -spec.driver.x } } });
+const can = (G, o, car) => car && o.d.os === 0 && o.dist < 30 && abs(car.spec.driver.x) > .2 && hypot(car.vx || 0, car.vz || 0) < 1.5 && !G.fp && o.d.wm === 0;
+export function sitsDown(G, o, car) { // called on the frame a friend turns up in a seat, before they are put in it
+  const g = o.c.group; if (g.parent !== G.scene || !can(G, o, car) || hypot(g.position.x - car.x, g.position.z - car.z) > 6) return;
+  const from = { x: g.position.x, z: g.position.z }, yaw = g.rotation.y; car.v.group.add(g); G.entry.start(beside(car, car.spec), o.c, false, from, yaw).rider = true; o.seat = car;
+}
+export function standsUp(G, o) { // and on the frame they are no longer in it; true while they are on the way
+  const car = o.seat, g = o.c.group; if (o.up && G.entry.has(o.c) && g.parent?.parent) return true; o.up = 0; o.seat = null;
+  if (!car || g.parent !== car.v?.group || !g.parent.parent || !can(G, o, car) || o.d.rg || abs(o.d.y) > .5) return false; const S = Math.sign(car.spec.driver.x), x = o.d.x - car.x, z = o.d.z - car.z;
+  if (hypot(x, z) > car.r + 2.2 || (x * cos(car.yaw) - z * sin(car.yaw)) * S >= 0) return false; const a = G.entry.start(beside(car, car.spec), o.c, true); a.to = o; a.rider = true; o.up = 1; return true;
+}

@@ -24,6 +24,14 @@ const step = (W, r) => { W.scene.updateMatrixWorld(true); const h = hip(W.q); if
   }
   say(r.max < .09, `hips move at most ${F(r.max * 100, 1)} cm a frame (at ${F(r.at)} s); without this they jump ${F(n - Math.abs(spec.driver.x))} m at once`); say(shown === 1 && two === 1, `cars in sight: never fewer than ${shown}, never more than ${two}`); say(end > 2.4 && end < 3.6 && !M.lefts.size && !o.left && !W.scene.getObjectByName('door'), `on their feet after ${F(end)} s, the door is shut, nothing is left behind`);
 }
+{ // ----- the passenger
+  const W = await world(2), { G, o, c, spec } = W, f = W.car(3, 5, .7), sd = -Math.sign(spec.driver.x), n = f.r + 1; W.scene.add(c.group); c.group.position.set(f.x + Math.cos(f.yaw) * n * sd, 0, f.z - Math.sin(f.yaw) * n * sd); for (let i = 0; i < 20; i++) c.update(DT, { state: 'idle', speed: 0 });
+  const r = { max: 0, t: 0 }; step(W, r); o.d.o = 'me'; let sat = 0; for (let i = 0; i < 300; i++) { S.sitsDown(G, o, f); if (!G.entry.has(c)) { sat ||= i * DT; c.group.position.set(-spec.driver.x, spec.driver.y, spec.driver.z); c.group.rotation.set(0, 0, 0); c.update(DT, { state: 'sit', speed: 0 }); } G.entry.update(DT); step(W, r); }
+  say(sat > 1.5 && r.max < .14, `the passenger sits after ${F(sat)} s, hips at most ${F(r.max * 100, 1)} cm a frame (at ${F(r.at)} s)`);
+  r.max = 0; r.t = 0; o.d.o = 0; o.d.x = o.x = f.x + Math.cos(f.yaw) * (f.r + .6) * sd; o.d.z = o.z = f.z - Math.sin(f.yaw) * (f.r + .6) * sd; o.yaw = f.yaw; let up = 0;
+  for (let i = 0; i < 300; i++) { if (!S.standsUp(G, o)) { up ||= i * DT; if (c.group.parent !== W.scene) W.scene.add(c.group); c.group.position.set(o.x, 0, o.z); c.group.rotation.set(0, o.yaw, 0); c.update(DT, { state: 'idle', speed: 0 }); } G.entry.update(DT); step(W, r); }
+  say(up > 1.5 && r.max < .14, `and is out after ${F(up)} s, hips at most ${F(r.max * 100, 1)} cm a frame (at ${F(r.at)} s)`);
+}
 { // ----- the fall: on the owner's screen and, a moment later, on the friend's
   const A = await person('m_dhruvil', { height: 1.78 }, 3), W = await world(3), { o, c } = W; W.scene.add(c.group); const own = new THREE.Group(); own.add(A.group); const N = 10, CW = 200, CH = 210, pic = out && new Still(CW * N, CH * 4, 235);
   for (const [row, push] of [[0, -3.2], [1, 5]]) {
