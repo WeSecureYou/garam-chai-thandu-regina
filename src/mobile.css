@@ -112,7 +112,7 @@ body.touch #ui #prompt{border-radius:var(--r1);min-height:44px;padding:10px 16px
 body.in #ui #nav{display:none}
 
 /* Calls take the answer keys first. Invitations keep their actual deadline. */
-body:has(#ring) :is(.inv,#nav,#prompt),
+body:has(#ring) :is(.inv,#nav),body:has(#ring) #ui:not(.guiding) #prompt,
 body:has(#phone,#ring,.inv,#oncall) :is(#notes,#chat:not(.op)),
 body:has(.inv,#ring) #oncall:not(.vid){visibility:hidden}
 body:has(#oncall) #nav{visibility:hidden}
@@ -153,4 +153,16 @@ body:has(#phone,.inv,#ring,.sheet) #passenger{visibility:hidden}
 #notes:has(#group-status) .nt{display:none}
 @media(orientation:landscape) and (max-height:560px){
   #group-status{max-height:92px;overflow:auto;font-size:14px}
+}
+
+/* The exit action handles the window when the door is under pressure. */
+#touch.flood #aux button:not([data-k=KeyF]),#touch.flood #pedals,#touch.flood #steer{display:none}
+#touch.flood #aux{bottom:calc(28px + var(--sb))!important}
+#touch.flood #aux [data-k=KeyF]{background:var(--flare);color:var(--on-flare)}
+#ui.rescue #nav,#notes.rescue .nt{visibility:hidden}
+@media (pointer:coarse),(max-width:760px),(max-height:560px){
+  #ui.guiding #sub{visibility:hidden}
+}
+@media(orientation:landscape) and (max-height:560px){
+  body.touch.t-car #ui.guiding:has(#speed:not([hidden])) #prompt{bottom:calc(116px + var(--sb))!important}
 }

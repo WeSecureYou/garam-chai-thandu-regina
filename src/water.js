@@ -248,7 +248,6 @@ export class Water {
     this.fx.impact(nx, nz, dx, dz, v, -s.vy, S.m, S.W, S.L * .5);
     for (let i = -1; i <= 1; i++) this.lake.push(nx + cs * i * S.W * .4, nz - sn * i * S.W * .4, 1.3, -.05 - Math.min(.07, v * .004));
     if (!G.demo) { G.sfx('splash_car', { x: nx, z: nz, vx: 0, vz: 0 }); G.jolt?.(3 + v * .8, -dx, -dz); }
-    if (q.inside && q.open !== 2) G.hud.note?.({ gu: 'ગાડી તરે છે. F દબાવીને બહાર નીકળ, Space થી બારી ખોલ.', en: 'The car is floating. F to get out, Space to open the windows.' }, 'warn');
     return q;
   }
 
@@ -311,7 +310,7 @@ export class Water {
   holds(c) {
     const q = this.cars.get(c), G = this.G; if (!q) return false;
     if (q.open === 2 || LEVEL - (q.s.y + .3) < .12 || q.s.cabin > .82) { G.exit(true); return true; }
-    if (!(q.out > 0)) { if (!q.open) { q.open = 1; G.sfx('door', c); } q.out = 1.5; G.hud.note?.({ gu: 'પાણી દરવાજો દબાવે છે. બારીમાંથી બહાર નીકળે છે.', en: 'The water holds the door shut. Climbing out of the window.' }, 'warn'); }
+    if (!(q.out > 0)) { if (!q.open) { q.open = 1; G.sfx('door', c); } q.out = 1.5; }
     return true;
   }
   _outOfCar(c, q) {
@@ -375,7 +374,7 @@ export class Water {
     const G = this.G, P = G.player; if (this.dive > .05) return;
     this.weakT += dt; this.breath = Math.min(MAX_BREATH, this.breath + dt * 3);
     if ((this._cough -= dt) < 0) { this._cough = this.weak === 'gasp' ? 1.15 : rnd(3, 6); G.sfx('cough', P); this.spray(P.x + Math.sin(P.yaw) * .3, P.z + Math.cos(P.yaw) * .3, 5, .9, .5, 0, 0, .03); }
-    if (this.weak === 'gasp' && this.weakT > 4) { this.weak = 'weary'; G.hud.note?.({ gu: 'હવા ખૂટી ગઈ. ધીમે ધીમે કિનારે પહોંચીએ.', en: 'Out of air. Take it slowly to the bank.' }, 'warn'); }
+    if (this.weak === 'gasp' && this.weakT > 4) this.weak = 'weary';
     if (this.weakT > 60) this.weak = '';
   }
 
@@ -388,7 +387,7 @@ export class Water {
     if (!this.inWater) { this.inWater = true; if (v > 3 || fall > 1.5) this.splash(P.x, P.z, .5 + v * .08 + fall * .16); else this.spray(P.x, P.z, 8, 1, .6); if (fall > 1.5 && d > SWIM_IN) { this.vd = fall * .55; this.dive = .1; } }
     this._legT -= dt; this._last.x = P.x; this._last.z = P.z; P.stepD = 0;
     const tread = !this.swimming && d > SWIM_IN;
-    if (tread) { this.swimming = true; if (this.dive !== .1) this.dive = this.vd = 0; if (!this.told) { this.told = 1; if (!G.pad) G.hud.note?.({ gu: 'Shift ઝડપથી તરો, Q ડૂબકી, Space ઉપર', en: 'Shift swims faster, Q dives, Space comes up' }, 'ok'); } }
+    if (tread) { this.swimming = true; if (this.dive !== .1) this.dive = this.vd = 0; }
     else if (this.swimming && d < SWIM_OUT && this.dive < .2) { this.swimming = false; this.dive = this.vd = 0; }
     this.wet = Math.max(this.wet, this.swimming ? 1 : sat(d * 1.1));
     if (this.weak) this._tired(dt);

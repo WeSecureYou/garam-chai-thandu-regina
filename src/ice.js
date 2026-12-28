@@ -86,7 +86,7 @@ export class Ice {
     }
     if (q > 1) { if (this.load === 0) { this.at0.x = x; this.at0.z = z; } this.load += dt * min(1.1, (q - 1) * .8 + .12) * (v > 9 ? .55 : 1); } else this.load = max(0, this.load - dt * .25);
     const k = this.load > .3 ? 1 : this.load > .05 ? 0 : -1;
-    if (k >= 0 && (this.cr = (this.cr || 0) - dt) < 0) { this.cr = rnd(.7, 1.5) * (1.3 - .6 * sat(this.load)); G.sfx('ice_crack', { x, z, vx: 0, vz: 0 }); if (!this.told) { this.told = 1; G.hud.note?.({ gu: 'બરફ તડકે છે. ઊભો ના રહેતો!', en: 'The ice is cracking. Keep moving!' }, 'warn'); } }
+    if (k >= 0 && (this.cr = (this.cr || 0) - dt) < 0) { this.cr = rnd(.7, 1.5) * (1.3 - .6 * sat(this.load)); G.sfx('ice_crack', { x, z, vx: 0, vz: 0 }); }
     const S = this.star; if (this.load > .22) { if (!S.visible || hypot(S.position.x - x, S.position.z - z) > r * 1.6) { S.position.x = x; S.position.z = z; S.rotation.y = random() * 6.28; } const g = r * (.9 + 1.7 * sat(this.load)); S.scale.set(g, 1, g); S.material.opacity = sm(.2, .6, this.load); S.visible = true; } else S.visible = false;
     if (this.load > 1) { this.told = 0; return this.open(x, z, r); }
     return null;

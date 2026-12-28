@@ -1,3 +1,4 @@
+import { encounterHint } from './encounters.js';
 import { groupStatus } from './group-status.js';
 import { Passenger } from './passenger.js';
 import { Gauges, needsHTML, driveHTML } from './gauges.js';
@@ -80,7 +81,7 @@ export class Hud {
     const queue = this.pendingNotes;
     while (queue.length && queue[0].until < performance.now()) queue.shift();
     if (!queue.length) return;
-    if (this.groups?.isConnected || this.G.phone?.el?.isConnected || this.G.inv?.cur || this.G.phone?.bell || this.G.calls?.c || !this.toast.hidden) {
+    if (this.rescue || this.groups?.isConnected || this.G.phone?.el?.isConnected || this.G.inv?.cur || this.G.phone?.bell || this.G.calls?.c || !this.toast.hidden) {
       this.noteTimer = setTimeout(() => this.nextNote(), 300);
       return;
     }
@@ -171,6 +172,25 @@ export class Hud {
   say(who, l, t = 3.6) { if (this.G.talk) return; this.sub_(who, l); this.subT = t; }
   objective(t, o, n) { t = this.me(t); o = this.me(o); const c = this.lang(); this.put('obj', o ? `${t ? `<div class="t">${esc(c === 'en' ? t.en : t.gu)}</div>` : ''}<div class="o">${esc(c === 'en' ? o.en : o.gu)}</div>${c === 'both' ? `<div class="e">${esc(o.en)}</div>` : ''}${n ? `<div class="n">${n}</div>` : ''}` : ''); }
   hint(k, o) {
+    const G = this.G, advice = encounterHint(G);
+    // Keep directions and chatter off the breath counter during an escape.
+    const rescue = !!(G.player.car?.wet || G.water?.short);
+    if (rescue !== this.rescue) {
+      this.rescue = rescue;
+      this.ui.classList.toggle('rescue', rescue);
+      this.notes.classList.toggle('rescue', rescue);
+    }
+    // Spoken reactions share the compact prompt slot. Keep the action readable.
+    const guiding = !G.talk && (!!advice || k === 'P');
+    if (guiding !== this.guiding) {
+      this.guiding = guiding;
+      this.ui.classList.toggle('guiding', guiding);
+    }
+    if (advice !== null) {
+      if (advice) this.put('prompt', esc(advice));
+      if (this.prompt.hidden !== !advice) this.prompt.hidden = !advice;
+      return;
+    }
     if (this.learn && (!o || o === UI.pickupFare) && this.coach()) return;
     if (coarse && o === UI.pickupFare) o = { gu: 'મુસાફર માટે હૉર્ન વગાડો', en: 'Tap Horn to pick up a fare' };
     if (o) o = { gu: cut(o.gu), en: cut(o.en) }; if (!o) { if (!this.prompt.hidden) this.prompt.hidden = true; return; } const dc = codeFromShort(k), lbl = dc ? keyName(dc) : k; this.put('prompt', `<kbd data-k="${esc(dc || k)}">${esc(lbl)}</kbd>${esc(this.lang() === 'en' ? o.en : o.gu)}${this.lang() === 'both' && !coarse ? ' · ' + esc(o.en) : ''}`); this.prompt.hidden = false; }
