@@ -45,29 +45,43 @@ function pack(g) {
   q.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(g.i) : new Uint16Array(g.i), 1)); q.computeBoundingBox(); q.computeBoundingSphere(); q.attributes.position.onUpload(drop); q.attributes.aT.onUpload(drop); q.index.onUpload(drop); return q;
 }
 
+// Four squares share one mesh, which saves two draw calls in three. Where some of the four are already built in full,
+// only the ranges of the others are drawn.
+const BLOCK = 2;
 export class FarCity {
   constructor(city) { this.city = city; this.tiles = new Map(); this.queue = []; this.group = new THREE.Group(); city.group.add(this.group); this.n = 0; }
   get busy() { return !!(this.job || this.queue.length); }
-  // a few buildings at a time, the finished square on the next turn
+  // a few buildings at a time, the finished block on the next turn
   step(end) {
-    const J = this.job ||= { k: this.queue.shift()[1], g: new GB(), n: 0 }, list = (J.d ||= this.city.peek(J.k)).b;
-    do { if (J.n >= list.length) { this.job = null; this.finish(J.k, J.g); return; } solid(J.g, list[J.n++], !LEAN && !LITE); } while (performance.now() < end);
+    const J = this.job ||= { k: this.queue.shift()[1], g: new GB(), q: 0, n: 0, parts: [] }, c = this.city;
+    do {
+      if (J.q === BLOCK * BLOCK) { this.job = null; this.finish(J.k, J.g, J.parts); return; }
+      if (!J.list) { const [I, K] = J.k.split(',').map(Number), i = I * BLOCK + J.q % BLOCK, j = K * BLOCK + Math.floor(J.q / BLOCK), k = i + ',' + j; J.list = c.T.has(k) ? c.peek(k).b : []; J.part = { k, i, j, start: J.g.i.length }; }
+      if (J.n < J.list.length) solid(J.g, J.list[J.n++], !LEAN && !LITE);
+      else { J.part.count = J.g.i.length - J.part.start; if (J.part.count) J.parts.push(J.part); J.list = null; J.n = 0; J.q++; }
+    } while (performance.now() < end);
   }
-  finish(k, g) {
-    if (!g.i.length) return this.tiles.set(k, null);
-    const m = new THREE.Mesh(pack(g), this.city.mat), [i, j] = k.split(',').map(Number); m.matrixAutoUpdate = false; m.castShadow = false; m.receiveShadow = true; m.userData.at = [i, j]; m.visible = false; this.group.add(m); this.tiles.set(k, m);
+  finish(k, g, parts) {
+    if (!parts.length) return this.tiles.set(k, null);
+    const mat = this.city.mat, m = new THREE.Mesh(pack(g), mat); m.userData = { parts, some: [mat], mask: 0 }; m.matrixAutoUpdate = false; m.castShadow = false; m.receiveShadow = true; m.visible = false; this.group.add(m); this.tiles.set(k, m);
   }
   update(x, z, whole) {
-    const c = this.city, R = farReach(c.view), cx = Math.floor(x / TILE), cz = Math.floor(z / TILE);
-    if (this.cx !== cx || this.cz !== cz || this.R !== R) { this.cx = cx; this.cz = cz; this.R = R; this.queue = []; const n = Math.ceil(R / TILE);
-      for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const k = (cx + i) + ',' + (cz + j), d = Math.hypot(i, j); if (d * TILE <= R && !this.tiles.has(k) && this.job?.k !== k && c.T.has(k)) this.queue.push([d, k]); }
-      this.queue.sort((a, b) => a[0] - b[0]); for (const [k, m] of this.tiles) { const [i, j] = k.split(',').map(Number); if (Math.hypot(i - cx, j - cz) * TILE > R + 600) { if (m) { this.group.remove(m); m.geometry.dispose(); } this.tiles.delete(k); } }
+    const c = this.city, R = farReach(c.view), B = TILE * BLOCK, cx = Math.floor(x / TILE), cz = Math.floor(z / TILE);
+    if (this.cx !== cx || this.cz !== cz || this.R !== R) { this.cx = cx; this.cz = cz; this.R = R; this.queue = []; const far = (I, J) => Math.hypot(Math.max(I * B - x, 0, x - (I + 1) * B), Math.max(J * B - z, 0, z - (J + 1) * B)), X = Math.floor(x / B), Z = Math.floor(z / B), n = R ? Math.ceil(R / B) : -1;
+      for (let i = X - n; i <= X + n; i++) for (let j = Z - n; j <= Z + n; j++) { const k = i + ',' + j, d = far(i, j); if (d < R && !this.tiles.has(k) && this.job?.k !== k) this.queue.push([d, k]); }
+      this.queue.sort((a, b) => a[0] - b[0]); for (const [k, m] of this.tiles) { const [i, j] = k.split(',').map(Number); if (far(i, j) > R + 600) { if (m) { this.group.remove(m); m.geometry.dispose(); } this.tiles.delete(k); } }
       this.n = 0; }
     // about half a millisecond a frame, and hardly ever while the streets near by are being built: those come first.
     // While the game opens, all that is near and no longer than a blink
     this.turn = (this.turn || 0) + 1; this.worked = false; const wait = !whole && (c.job || c.back?.length || c.queue.length) && this.turn % 5;
     if (this.busy && !wait) { this.worked = true; const end = performance.now() + (whole ? 60 : .5); do this.step(end); while (whole && this.busy && performance.now() < end); this.n = 0; }
     if (this.n++ % 6) return; const fog = c.group.parent?.fog?.density || 0, S = Math.min(R, fog ? 2.5 / fog : 1e9); // past this the air hides everything
-    for (const [k, m] of this.tiles) if (m) { const [i, j] = m.userData.at, dx = Math.max(i * TILE - x, 0, x - (i + 1) * TILE), dz = Math.max(j * TILE - z, 0, z - (j + 1) * TILE); m.visible = !c.tiles.has(k) && dx * dx + dz * dz < S * S; }
+    for (const m of this.tiles.values()) if (m) {
+      const u = m.userData, P = u.parts; let mask = 0;
+      for (let q = 0; q < P.length; q++) { const p = P[q], dx = Math.max(p.i * TILE - x, 0, x - (p.i + 1) * TILE), dz = Math.max(p.j * TILE - z, 0, z - (p.j + 1) * TILE); if (!c.tiles.has(p.k) && dx * dx + dz * dz < S * S) mask |= 1 << q; }
+      if (mask === u.mask) continue; u.mask = mask; m.visible = mask > 0; const G = m.geometry; G.clearGroups();
+      if (mask === (1 << P.length) - 1) { m.material = c.mat; continue; }
+      m.material = u.some; let last = null; for (let q = 0; q < P.length; q++) if (mask >> q & 1) { if (last && last.start + last.count === P[q].start) last.count += P[q].count; else { G.addGroup(P[q].start, P[q].count, 0); last = G.groups[G.groups.length - 1]; } }
+    }
   }
 }

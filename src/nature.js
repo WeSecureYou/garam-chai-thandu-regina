@@ -316,6 +316,7 @@ export class TreeField {
 // Every tree beyond TreeField's reach, in the very places where it will stand when you get there: one still picture book per
 // square, planted a little at a time and never touched again, so it costs a draw call and no work while you move.
 const mate = new THREE.Matrix4(), mq = new THREE.Quaternion(), mv = new THREE.Vector3(), ms = new THREE.Vector3(), UPW = new THREE.Vector3(0, 1, 0);
+const WOOD = 500; // side of a block of far trees, two squares of the city
 export class FarWood {
   constructor(group, props) {
     this.props = props; this.tiles = new Map(); this.queue = []; this.n = 0; this.group = new THREE.Group(); group.add(this.group);
@@ -333,21 +334,23 @@ export class FarWood {
       const w = woodHash(p.x, p.z, 31), sp = SPECIES.indexOf(name); if (p.id === 'elm') ms.set(p.s * (.92 + w * .34), p.s * (1.08 - w * .2), p.s * (.92 + w * .34)); else ms.setScalar(p.s);
       m.setMatrixAt(i, mate.compose(mv.set(p.x, 0, p.z), mq.setFromAxisAngle(UPW, p.ry), ms)); cell.setXY(i, sp % 2 / 2, sp < 2 ? .5 : 0);
     });
-    const [i, j] = k.split(',').map(Number); m.boundingSphere = new THREE.Sphere(new THREE.Vector3((i + .5) * 250, 8, (j + .5) * 250), 190); m.userData.at = [i, j]; m.matrixAutoUpdate = false; m.receiveShadow = true; m.visible = false; this.group.add(m); this.tiles.set(k, m);
+    const [i, j] = k.split(',').map(Number); m.boundingSphere = new THREE.Sphere(new THREE.Vector3((i + .5) * WOOD, 8, (j + .5) * WOOD), WOOD * .72 + 10); m.userData.at = [i, j]; m.matrixAutoUpdate = false; m.receiveShadow = true; m.visible = false; this.group.add(m); this.tiles.set(k, m);
   }
   update(x, z, whole) {
     const G = this.props.G, R = woodReach(G.city.view), cx = Math.floor(x / 250), cz = Math.floor(z / 250);
-    if (this.cx !== cx || this.cz !== cz || this.R !== R) { this.cx = cx; this.cz = cz; this.R = R; this.hide.uThin.value.set(R * .35, R * .95); this.queue = []; const n = Math.ceil(R / 250);
-      for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const k = (cx + i) + ',' + (cz + j), d = Math.hypot(i, j); if (d * 250 <= R && !this.tiles.has(k) && this.job?.k !== k) this.queue.push([d, k]); }
-      this.queue.sort((a, b) => a[0] - b[0]); for (const [k, m] of this.tiles) { const [i, j] = k.split(',').map(Number); if (Math.hypot(i - cx, j - cz) * 250 > R + 600) { if (m) { this.group.remove(m); m.geometry.dispose(); m.dispose(); } this.tiles.delete(k); } } }
+    if (this.cx !== cx || this.cz !== cz || this.R !== R) { this.cx = cx; this.cz = cz; this.R = R; this.hide.uThin.value.set(R * .35, R * .95); this.queue = []; const n = R ? Math.ceil(R / WOOD) : -1, X = Math.floor(x / WOOD), Z = Math.floor(z / WOOD), far = (i, j) => Math.hypot(Math.max(i * WOOD - x, 0, x - (i + 1) * WOOD), Math.max(j * WOOD - z, 0, z - (j + 1) * WOOD));
+      for (let i = X - n; i <= X + n; i++) for (let j = Z - n; j <= Z + n; j++) { const k = i + ',' + j, d = far(i, j); if (d < R && !this.tiles.has(k) && this.job?.k !== k) this.queue.push([d, k]); }
+      this.queue.sort((a, b) => a[0] - b[0]); for (const [k, m] of this.tiles) { const [i, j] = k.split(',').map(Number); if (far(i, j) > R + 600) { if (m) { this.group.remove(m); m.geometry.dispose(); m.dispose(); } this.tiles.delete(k); } } }
     const C = G.city, wait = !(whole &&= !this.full) && (C.beyond.busy || C.job || C.back?.length || C.queue.length) && (C.beyond.worked || (this.turn = (this.turn || 0) + 1) % 5); // one kind of work a frame, the near streets first
     if (this.busy && !wait) { const end = performance.now() + (whole ? 250 : .7); do {
-      if (!this.job) { const [, k] = this.queue.shift(); this.job = { k, it: this.props.gen(k, true) }; }
-      const r = this.job.it.next(); if (r.done) { this.plant(this.job.k, r.value); this.job = null; this.n = 0; if (!this.queue.length) break; }
+      if (!this.job) this.job = { k: this.queue.shift()[1], q: 0, it: null, list: [] }; const J = this.job; // the four squares of a block one after the other, then all their trees in one draw call
+      if (J.q === 4) { this.plant(J.k, J.list); this.job = null; this.n = 0; if (!this.queue.length) break; continue; }
+      if (!J.it) { const [i, j] = J.k.split(',').map(Number); J.it = this.props.gen((i * 2 + J.q % 2) + ',' + (j * 2 + (J.q >> 1)), true); }
+      const r = J.it.next(); if (r.done) { for (const p of r.value) J.list.push(p); J.it = null; J.q++; }
     } while (performance.now() < end); }
     if (!this.busy) this.full = true;
     if (this.n++ % 6) return; const fog = G.scene.fog?.density || 0, S = Math.min(R, fog ? 2.3 / fog : 1e9), N = 520 * G.q.props - 30;
-    for (const [, m] of this.tiles) if (m) { const [i, j] = m.userData.at, ax = i * 250, az = j * 250, dx = Math.max(ax - x, 0, x - ax - 250), dz = Math.max(az - z, 0, z - az - 250), fx = Math.max(Math.abs(x - ax), Math.abs(x - ax - 250)), fz = Math.max(Math.abs(z - az), Math.abs(z - az - 250)); m.visible = dx * dx + dz * dz < S * S && fx * fx + fz * fz > N * N; }
+    for (const [, m] of this.tiles) if (m) { const [i, j] = m.userData.at, ax = i * WOOD, az = j * WOOD, dx = Math.max(ax - x, 0, x - ax - WOOD), dz = Math.max(az - z, 0, z - az - WOOD), fx = Math.max(Math.abs(x - ax), Math.abs(x - ax - WOOD)), fz = Math.max(Math.abs(z - az), Math.abs(z - az - WOOD)); m.visible = dx * dx + dz * dz < S * S && fx * fx + fz * fz > N * N; }
   }
 }
 const woodHash = (x, z, k = 0) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
