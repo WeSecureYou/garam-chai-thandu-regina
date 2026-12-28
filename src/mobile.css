@@ -107,3 +107,6 @@ body.touch #ui #prompt{border-radius:var(--r1);min-height:44px;padding:10px 16px
 #ui #nav{border-radius:var(--r2);background:var(--smoke-2);color:var(--t0);box-shadow:none}
 #ui #nav em{color:var(--t1)}
 #ui #nav i{color:var(--flare)}
+
+/* A drive can end directly inside a building, before navigation gets another outdoor tick. */
+body.in #ui #nav{display:none}
