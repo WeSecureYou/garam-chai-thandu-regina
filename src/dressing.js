@@ -268,7 +268,7 @@ export const dressParts = id => join({ hydrant, bench, garbagebin: bin }[id]());
 const ALL = { ...KINDS, ...ROAD_KINDS, ...YARD_KINDS, ...PRAIRIE_KINDS };
 // what phones set out: the big shapes only, in their far form
 const LOW = new Set(['dbin', 'bench', 'planter', 'newsbox', 'mailbox', 'hydrant2', 'garland', 'wreath', 'blade0', 'blade1', 'blade2']);
-const SHADES = 420, SHADE_AT = 38;
+const SHADES = 420, SHADE_AT = 28, CAST_AT = 40;
 // soft ground contact under everything that stands on the ground, in one draw
 function shades() {
   const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m = new THREE.ShaderMaterial({
@@ -289,13 +289,13 @@ export class Dressing {
     for (const [id, [make, far, max, opt = {}]] of Object.entries(ALL)) {
       if (low && !(LOW.has(id) || opt.low)) continue;
       const hi = low ? null : build(make, false), lo = build(make, true);
-      made.push({ id, hi, lo, far: low ? far * .55 : far, max: low ? Math.ceil(max * .4) : max, near: opt.near ?? 30, when: opt.when, shade: opt.shade ?? .5, list: [] });
+      made.push({ id, hi, lo, far: low ? far * .55 : far, max: low ? Math.ceil(max * .4) : max, near: Math.round((opt.near ?? 30) * .6), when: opt.when, shade: opt.shade ?? .5, list: [] });
     }
     const geos = made.flatMap(k => k.hi ? [k.hi, k.lo] : [k.lo]), n = a => geos.reduce((t, g) => t + a(g), 0), cap = low ? 420 : 2600;
     const batch = this.batch = new THREE.BatchedMesh(cap, n(g => g.attributes.position.count), n(g => g.index.count), this.material);
     batch.sortObjects = false; batch.frustumCulled = false; batch.matrixAutoUpdate = false; batch.castShadow = !low; batch.receiveShadow = true;
     for (const k of made) {
-      const b = k.lo.boundingBox; k.w = Math.min(4.5, b.max.x - b.min.x); k.d = Math.min(4.5, b.max.z - b.min.z); k.cx = (b.max.x + b.min.x) / 2; k.cz = (b.max.z + b.min.z) / 2; k.ground = b.min.y < .12 && b.max.y > .12;
+      const b = k.lo.boundingBox; k.w = Math.min(4.5, b.max.x - b.min.x); k.d = Math.min(4.5, b.max.z - b.min.z); k.cx = (b.max.x + b.min.x) / 2; k.cz = (b.max.z + b.min.z) / 2; k.ground = b.min.y < .12 && b.max.y > .12; k.casts = b.max.y > .25;
       k.glo = batch.addGeometry(k.lo); k.lo.dispose(); k.lo = null;
       if (k.hi) { k.ghi = batch.addGeometry(k.hi); k.hi.dispose(); k.hi = null; } else k.ghi = k.glo;
       this.kinds[k.id] = k;
@@ -303,6 +303,14 @@ export class Dressing {
     this.free = [];
     const first = made[0].glo;
     for (let i = 0; i < cap; i++) { const n2 = batch.addInstance(first); batch.setVisibleAt(n2, false); batch.setColorAt(n2, C.setRGB(1, 1, 1)); this.free.push(n2); }
+    // the sun pass leaves out what throws no shadow worth drawing: things lying flat, and things far off
+    this.quiet = []; const off = [];
+    batch.onBeforeShadow = (...a) => {
+      off.length = 0;
+      for (const s of this.quiet) if (batch.getVisibleAt(s)) { batch.setVisibleAt(s, false); off.push(s); }
+      THREE.BatchedMesh.prototype.onBeforeShadow.apply(batch, a);
+      for (const s of off) batch.setVisibleAt(s, true);
+    };
     this.under = shades();
     group.add(batch, this.under);
     onSeason(({ snowy }) => { this.snowy = snowy; this.dirty = true; });
@@ -342,6 +350,8 @@ export class Dressing {
         this.batch.setVisibleAt(it.slot, true);
       } else if (it.gid !== gid) this.batch.setGeometryIdAt(it.slot, it.gid = gid);
     }
+    this.quiet.length = 0;
+    for (const it of want) if (it.slot !== undefined && (!this.kinds[it.id].casts || it.d > CAST_AT)) this.quiet.push(it.slot);
     near.sort((a, b) => a.d - b.d);
     const U = this.under; let n = 0;
     for (const it of near) {
