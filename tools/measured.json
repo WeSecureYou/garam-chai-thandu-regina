@@ -11,7 +11,12 @@
   { "i": 13280, "at": "beside Victoria Tower", "floors": 1, "height": 5, "wall": "beige", "use": "retail", "src": "A" },
   { "i": 13437, "at": "Broad Street, south of Victoria Avenue", "floors": 1, "height": 5, "wall": "beige", "use": "retail", "src": "A" },
   { "i": 13206, "at": "Victoria Avenue and Rose Street, cream flats", "floors": 11, "height": 38, "wall": "beige", "use": "apartments", "src": "A" },
-  { "i": 13625, "at": "1779 Rose Street", "gone": true, "src": "A" },
+  { "i": 13625, "at": "1779 Rose Street", "floors": 1, "height": 4, "wall": "grey", "use": "commercial", "src": "A" },
+  { "i": 13489, "at": "1771 Rose Street", "floors": 2, "height": 7.4, "wall": "beige", "use": "commercial", "src": "A" },
+  { "i": 13278, "at": "1822 Broad Street", "floors": 1, "height": 5, "wall": "white", "use": "commercial", "src": "A" },
+  { "i": 13626, "at": "1810 Broad Street", "floors": 2, "height": 6.5, "wall": "white", "use": "commercial", "src": "A" },
+  { "i": 13207, "at": "2041 Hamilton Street", "floors": 2, "height": 8, "wall": "orange", "use": "office", "src": "A" },
+  { "i": 13438, "at": "2065 Hamilton Street, hall", "floors": 1, "height": 6.5, "wall": "orange", "src": "A" },
   { "i": 13276, "at": "Broad Street, north of 12th Avenue", "gone": true, "src": "A" },
   { "i": 13277, "at": "Broad Street, north of 12th Avenue, Saigon By Night", "gone": true, "src": "A" },
   { "i": 15759, "at": "Hamilton to Rose Street, south of Victoria Avenue", "gone": true, "src": "A" }
