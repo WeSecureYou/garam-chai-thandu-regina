@@ -343,7 +343,7 @@ export class Water {
     P.yaw += Math.max(-2.3, Math.min(2.3, err * 3.2)) * dt;
     P.vx += (Math.sin(P.yaw) * sp - P.vx) * k; P.vz += (Math.cos(P.yaw) * sp - P.vz) * k;
     // up and down. Under water the way is where the camera looks; let go and you rise by yourself, slowly
-    const want = weak || this.rise && !down ? -1.5 : down ? 1.15 : up ? -1.4 : below && l > .05 ? Math.sin(G.cp - .16) * v * 1.1 : below ? -.12 : -.8;
+    const want = weak || this.rise && !down ? -1.5 : down ? 1.15 : up ? -1.4 : below && l > .05 ? Math.sin(G.cp - .16) * v * 1.1 : below ? -.45 : -.8;
     this.vd += (want - this.vd) * (1 - Math.exp(-dt * 3.2));
     const room = Math.max(0, surf - B.off - (BED(d) + .42)), was = this.dive; this.dive = Math.min(room, this.dive + this.vd * dt);
     if (this.dive <= 0) { this.dive = 0; if (this.vd < 0) { if (was > 0 && this.vd < -.6) { this.spray(P.x, P.z, 16, 1.6, 1); this.lake.push(P.x, P.z, .6, .05); if (this.gulp) G.sfx('breath_in', P); } this.vd = 0; this.gulp = 0; } this.rise = false; }
@@ -441,9 +441,10 @@ export class Water {
     if (this.inWater) {
       if (this.dive > .6 && this.swimming) { P.x = this._last.x; P.z = this._last.z; P.vx *= -.2; P.vz *= -.2; this.depthNow = this.depth(P.x, P.z); return this._foot(dt, this.depthNow); } // a causeway goes all the way down
       this.inWater = this.swimming = this.rise = this.short = false; this.dive = this.vd = 0; this.gulp = 0;
-      if (this.weak) { this.weak = ''; this.chill = 1; P.warm = Math.min(P.warm, 26); G.sfx('cough', P); G.hud.note?.({ gu: 'બહાર આવી ગયા. ભીના, ઠંડા અને થાકેલા.', en: 'Out of the water: wet, cold and worn out.' }, 'warn'); }
+      if (this.weak) { this.weak = ''; this.chill = 1; this.out = SZ.sno.value > .5 ? 0 : 1.7; P.warm = Math.min(P.warm, 26); G.sfx('cough', P); G.hud.note?.({ gu: 'બહાર આવી ગયા. ભીના, ઠંડા અને થાકેલા.', en: 'Out of the water: wet, cold and worn out.' }, 'warn'); }
     }
     if (P.y < 0) { P.y = Math.min(0, P.y + dt * 1.5); this.slow = .35; this.cap = 1; } else { const k = 1 - sm(.25, 1, this.chill); this.slow = .45 + .55 * k; this.cap = this.chill > 0 ? 1.3 + 7 * k : 99; }
+    if (this.out > 0) { this.out -= dt; if (this.pushed || G.talk) this.out = 0; else { const go = .7 + 15 * dt; P.vx = Math.sin(P.yaw) * go; P.vz = Math.cos(P.yaw) * go; } } // a few steps on, out of the wash
     if (this.chill > 0) { this.chill = Math.max(0, this.chill - dt / 24); if (this.chill > .7 && (this._cough -= dt) < 0) { this._cough = rnd(1.6, 3); G.sfx('cough', P); } }
     this.breath = Math.min(MAX_BREATH, this.breath + dt * 6);
     const B = this.body; if (B.on > 0 || B.wade > .01 || this.chill > 0) { B.step(dt, '', 0); this._place(P.y + .5); if (B.wade > .01) B.stand(G.me, dt, 0, 0); if (this.chill > 0) B.shiver(G.me, sm(0, .35, this.chill)); }

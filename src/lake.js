@@ -262,9 +262,9 @@ function surfMaterial(U, far) {
         // eye's ray and the upright plane through its middle (q.w metres nearer, for a long car): clear at the surface, dark green below
         for(int i=0;i<3;i++){ vec4 q=uSee[i]; if(q.z>0.){
           vec2 D=-V.xz, to=q.xy-vW3.xz; float t=dot(to,D)/max(dot(D,D),.02), side=length(to-D*t);
-          float under=max(.10,(t-q.w)*abs(V.y)), way=under/sqrt(1.-(1.-V.y*V.y)*.565);   // the ray bends down as it enters
+          float under=max(.05,(t-q.w)*abs(V.y)), way=under/sqrt(1.-(1.-V.y*V.y)*.565);   // the ray bends down as it enters
           float m=(1.-smoothstep(q.z*.55,q.z,side))*smoothstep(-q.z,-q.z*.6,t)*(1.-wFoam)*mix(.6,1.,uClear);
-          body=mix(body,min(body,1.-exp(-way*1.25)),m); } }
+          body=mix(body,min(body,1.-exp(-way*2.7)),m); } }
         float edge=clamp(smoothstep(0.,.42,wDepth)+wFoam+(1.-uClear),0.,1.);   // no bed drawn (phones): nothing lies behind the water, so it is solid to the line
         #ifdef LAKE_FAR
         edge=1.;

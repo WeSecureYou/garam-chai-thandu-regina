@@ -46,8 +46,8 @@ export default async ({ page, E, wait, shot }) => {
   say(await E(() => G.water.swimming && !G.water.under && G.water.breath > 19), 'swims with the head out', await E(() => st())); await shot('water/09-tread');
   await page.keyboard.down('q');
   say(await until(() => G.water.under, 8000), 'dives', await E(() => st())); await wait(900); await shot('water/10-dive');
-  await page.keyboard.up('q');
-  say(await until(() => !G.water.under, 8000), 'comes up again', await E(() => st()));
+  await page.keyboard.up('q'); await page.keyboard.down('Space');
+  say(await until(() => !G.water.under, 8000), 'comes up again', await E(() => st())); await page.keyboard.up('Space');
   await E(() => { G.water.breath = 2; }); await page.keyboard.down('q');
   say(await until(() => G.water.weak, 8000), 'out of breath', await E(() => st())); await page.keyboard.up('q'); await wait(1500); await shot('water/11-coughs');
   say(await until(() => !G.water.inWater, 60000) && await E(() => !G.dying && !G.inside), 'on the bank again', await E(() => st()));
