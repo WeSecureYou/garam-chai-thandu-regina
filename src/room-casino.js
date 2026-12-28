@@ -33,7 +33,7 @@ export function* casinoRoom(I, o, K) {
     const cx = x + s * .92; I.cyl(.22, .025, black, cx, 0, z, .2, 22); I.cyl(.035, .46, chrome, cx, 0, z); K.box(.44, .09, .42, 'gloss:#7a1a24', cx, .48, z, 0, .035); K.put(new THREE.BoxGeometry(.06, .46, .42), 'gloss:#7a1a24', cx + s * .2, .84, z, 0, 0, -s * .12); K.shadow(cx, z, .44, .44); };
   let n = 0; for (const [X, Z, m] of [[-6.2, -2.6, 5], [-6.2, 3.4, 5], [6.3, 3.6, 5]]) { for (let k = 0; k < m; k++) { const z = Z + (k - (m - 1) / 2) * .82; for (const s of [-1, 1]) slot(X + s * .3, z, s, (n++ * 3) % 8); if (k % 2) yield; } K.solid(X, Z, 1.25, m * .82); K.box(.9, .1, m * .82 + .1, DK, X, 1.93, Z, 0, .01); I.box(.5, .22, .06, brass, X, 2.03, Z + m * .41, 0, .01); yield; }
   for (let k = 0; k < 6; k++) { slot(-w / 2 + .42, -3.4 + k * .84, 1, (k * 5 + 1) % 8); if (k % 2) yield; } K.solid(-w / 2 + .42, -1.3, .75, 5.1);
-  K.screens(faces, new THREE.MeshStandardMaterial({ color: '#000', roughness: .12, emissive: '#fff', emissiveMap: K.keep(sheet(few)), emissiveIntensity: 1.15 })); K.keep(K.lit[1]); yield;
+  const lit = K.keep(sheet(few)); /* map and glow, like every other lit picture: the same shader, already built */ K.screens(faces, new THREE.MeshStandardMaterial({ map: lit, color: '#141414', roughness: .12, emissive: '#fff', emissiveMap: lit, emissiveIntensity: 1.15 })); K.keep(K.lit[1]); yield;
 
   // ----- card tables: half round, green cloth, a padded rail, a dealer behind and five chairs in front
   const chips = (x, y, z, m) => { for (let q = 0; q < m; q++) I.cyl(.02, .0042, I.mat(['#c8242a', '#1f4fa0', '#1c7a3c', '#17171a', '#e8e2d0'][(q >> 2) % 5], .45), x + (r() - .5) * .003, y + q * .0045, z, .02, few ? 7 : 12); };
