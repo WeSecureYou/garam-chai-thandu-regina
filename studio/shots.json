@@ -30,6 +30,8 @@
     { "id": "ride",      "at": { "x": -62.9, "z": -258.6, "yaw": 1.567, "cp": 0.04 }, "hour": 13.0, "weather": "clear" },
     { "id": "kerb",      "road": [-700, 300, -0.75], "hour": 13.0, "weather": "clear" },
     { "id": "strip",     "road": [-700, 300, 3.28], "hour": 13.0, "weather": "clear" },
+    { "id": "housenight", "road": [-1500, 900, 0.35], "hour": 21.5, "weather": "clear" },
+    { "id": "ruralnight", "at": { "x": -2450, "z": -1400, "yaw": -2.2, "cp": 0.04 }, "hour": 21.5, "weather": "clear" },
     { "id": "marketnight", "at": { "x": -62.9, "z": -258.6, "yaw": 1.567, "cp": 0.04 }, "hour": 20.5, "weather": "clear" },
     { "id": "wall-tower", "at": { "x": 200.6, "z": -4.9, "yaw": 0, "cp": -0.06 }, "hour": 14, "weather": "clear" },
     { "id": "wall-down", "at": { "x": 104.4, "z": 380.7, "yaw": 3.14, "cp": -0.06 }, "hour": 14, "weather": "clear" },
