@@ -19,7 +19,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { Finish } from './finish.js';
 import { LEAN } from './lean.js';
-import { QUAL, weak, noChip, died, mark, gaveUp, LITE, SPARE, opening, sharp, spent } from './power.js';
+import { QUAL, weak, noChip, died, mark, gaveUp, LITE, SPARE, opening, sharp, spent, again } from './power.js';
 import { parseMap, City, Walls, RoadGrid, pip, boxOf, hash, TILE } from './world.js';
 import { Sky, WEATHER } from './sky.js';
 import { SkyLife } from './skylife.js';
@@ -116,7 +116,7 @@ const quiet = o => new Proxy(o, { get(t, k) { const v = t[k]; if (typeof v !== '
 const DOOR = id => /truck|plow|tempo/.test(id) ? 'door_truck' : /bus/.test(id) ? 'door_bus' : /rickshaw|chakdo/.test(id) ? 'door_rick' : /suv|g63|police|pickup/.test(id) ? 'door_heavy' : 'door';
 class Game {
   async init() {
-    opening(1); this.demo = true; this.time = 0; this.pool = {}; this.zones = []; this.shake = 0; this.save = store.get('gctr-save', START); this.set = store.get('gctr-set', { q: weak ? 'low' : 'med', auto: true, lang: 'both', vol: .75 }); applyKeys(this); if (weak && this.set.auto || died && (LEAN || spent)) this.set.q = 'low'; else if (this.set.auto) this.set.q = 'med'; /* the automatic setting starts afresh on every visit: one slow evening, or a page that froze, must not leave a good computer on Low for ever */ if (died && (LEAN || spent)) this.set.auto = true; const params = new URLSearchParams(location.search);
+    const hurt = died && !died.chosen; opening(1); this.demo = true; this.time = 0; this.pool = {}; this.zones = []; this.shake = 0; this.save = store.get('gctr-save', START); this.set = store.get('gctr-set', { q: weak ? 'low' : 'med', auto: true, lang: 'both', vol: .75 }); applyKeys(this); if (weak && this.set.auto || hurt && (LEAN || spent)) this.set.q = 'low'; else if (this.set.auto) this.set.q = 'med'; /* the automatic setting starts afresh on every visit: one slow evening, or a page that froze, must not leave a good computer on Low for ever */ if (hurt && (LEAN || spent)) this.set.auto = true; const params = new URLSearchParams(location.search);
     this.startHour = TIMES[params.get('time')]?.hour ?? 10.2;
     const dq = params.get('q'); if (Object.hasOwn(QUAL, dq)) { this.set.q = dq; this.set.auto = false; } this.q = { ...QUAL[this.set.q] }; this.thin = LEAN || this.set.q === 'low';
     const pics = this.thin || LITE ? null : facadePics(); // unpacked in the background while the map loads
@@ -235,7 +235,7 @@ class Game {
   async renew() { try { if (this.playing) { this.cloud.stash(); await Promise.race([this.cloud.push(), new Promise(r => setTimeout(r, 4000))]); const M = this.multi; sessionStorage.gctrBack = JSON.stringify({ t: Date.now(), room: M.on && !M.srv ? M.code : '', host: M.hosting ? 1 : 0 }); } } catch { /* private mode */ } location.reload(); }
   // the page just opened itself again: straight back in, no title screen
   back_() { let b; try { b = JSON.parse(sessionStorage.gctrBack || 'null'); delete sessionStorage.gctrBack; } catch { /* private mode */ } if (!b || !(Date.now() - b.t < 12e4)) return false; if (b.room) { this.roomLink = b.room; if (b.host) this.multi.mineBefore = b.room; } this.hud.close(); this.play(); if (!b.q) setTimeout(() => this.hud.note({ gu: 'ગેમ અપડેટ થઈ ગઈ. ચાલુ રાખ!', en: 'Updated. Carry on!' }, 'ok'), 1500); return true; }
-  comeBack() { if (!died || this.came) return; this.came = 1; const P = this.player, p = { x: died.x, z: died.z }; if (Number.isFinite(p.x + p.z) && !this.life.s.jail) { this.walls.push(p, .5); P.x = p.x; P.z = p.z; P.yaw = died.yaw || 0; this.city.update(P.x, P.z, 4); this.props.update(P.x, P.z, 0); } setTimeout(() => this.hud.note({ gu: 'મેમરી ખૂટી એટલે ગેમ ફરી ખૂલી. હવે હળવા ગ્રાફિક્સ, જગ્યા એ જ!', en: 'The browser ran out of memory and reopened the game. Lighter graphics now, same spot!' }, 'warn'), 1500); }
+  comeBack() { if (!died || this.came) return; this.came = 1; const P = this.player, p = { x: died.x, z: died.z }; if (Number.isFinite(p.x + p.z) && !this.life.s.jail) { this.walls.push(p, .5); P.x = p.x; P.z = p.z; P.yaw = died.yaw || 0; this.city.update(P.x, P.z, 4); this.props.update(P.x, P.z, 0); if (died.car) try { const mine = died.own && this.homeCar?.id === died.car ? this.homeCar : null, c = mine || this.bringCar(died.car, 0, { x: P.x, z: P.z, yaw: P.yaw }); if (mine) { c.x = P.x; c.z = P.z; c.yaw = P.yaw; } if (c) this.getIn(c); } catch (e) { console.warn('The car did not come back', e); } } if (died.chosen) return; setTimeout(() => this.hud.note({ gu: 'મેમરી ખૂટી એટલે ગેમ ફરી ખૂલી. હવે હળવા ગ્રાફિક્સ, જગ્યા એ જ!', en: 'The browser ran out of memory and reopened the game. Lighter graphics now, same spot!' }, 'warn'), 1500); }
   play() { if (!this.hud.requireAccount() || this.demo && !this.cloud.ready()) return; this.playing = true; this.loud(); if (this.demo) this.gT = 0; this.demo = false; this.paused = false; this.lockT = performance.now(); this.comeBack(); this.cloud.resume(); this.cloud.box(); if (noChip && !this.told) { this.told = 1; setTimeout(() => this.hud.note({ gu: 'બ્રાઉઝરમાં ગ્રાફિક્સ ચિપ બંધ છે. સેટિંગ્સમાં "Hardware acceleration" ચાલુ કરો, ગેમ ઘણી ઝડપી થશે.', en: 'Your browser is not using the graphics chip. Turn on "Hardware acceleration" in its settings and the game will run much faster.' }, 'warn'), 5000); } if (this.life.s.jail && !this.inside && !this.dying) this.enterNow('jail', {}); if (this.roomLink) { this.multi.join(this.roomLink, this.heistLink); this.roomLink = this.heistLink = null; } $('ui').style.visibility = 'visible'; if (!this.introd && !this.save.done.length) { this.introd = 1; this.hud.learn = true; } this.audio.unlock()?.then?.(() => this.audioMood('calm')); $('c').focus(); if (!touch) $('c').requestPointerLock?.()?.catch?.(() => {}); }
   // ----- going indoors
   pos() { return this.inside?.from || this.player.car || this.player; }
@@ -388,6 +388,15 @@ class Game {
       this.idleF = 0;
     }
   }
+  // Low draws straight to the page with one shadow light; Medium and High draw through the film effects with two. Changing
+  // between them makes three.js build every shader in the city again, all at once: the page stood still and looked dead.
+  // So a level the player picks opens the page again, on that level, in the same spot. On a phone all levels are of one kind.
+  pickQuality(k) {
+    this.set.q = k; if (LEAN) return this.setQuality(k);
+    this.persist(); const P = this.player, c = P?.car, here = this.playing && !this.demo && !this.inside && !this.plane?.on;
+    const d = document.createElement('div'); d.id = 'load'; d.innerHTML = `<div class="logo"><b>ગરમ ચા,</b><b class="ic">ઠંડું રેજાઈના</b></div><p>ગ્રાફિક્સ બદલાય છે, જગ્યા એ જ · Changing the graphics, same spot</p>`; document.body.append(d);
+    setTimeout(() => again(here ? { x: Math.round(P.x), z: Math.round(P.z), yaw: c ? c.yaw : P.yaw, car: c?.id, own: !!c && c === this.homeCar } : null), 60);
+  }
   setQuality(k) {
     this.eased = this.slowS = 0;
     loadScans(LEAN ? 'low' : k).catch(e => console.warn('Texture quality change failed', e));
@@ -409,7 +418,7 @@ class Game {
     const F = this.pf ||= { n: [], t: 0, skip: 400 }; if (F.skip > 0) { F.skip -= ms; return; } F.n.push(ms); F.t += ms; if (F.t < 1000) return;
     const L = F.n.sort((a, b) => a - b), k = Math.max(1, Math.floor(L.length * .9)), ft = this.ft = L.slice(0, k).reduce((a, b) => a + b, 0) / k; F.n = []; F.t = 0; const fast = !this.cap60 && this.set.hz !== '60' && (this.hz = Math.min(this.hz || 99, L[Math.floor(L.length * .1)])) < 9.5, goal = fast ? 9.4 : 17.6;
     const at = sharp(innerWidth, innerHeight, this.q.px), lo = Math.min(1, (this.set.q === 'low' ? LEAN ? .95 : .7 : this.eased > 2 ? .8 : 1) / at), D = this.drop; let s = this.scale || 1;
-    const down = () => { this.drop = null; this.held = 0; if (!this.set.auto) return this.ease(); if (this.set.q !== 'low') { this.set.q = this.set.q === 'high' ? 'med' : 'low'; this.setQuality(this.set.q); } else if (!this.lite) { this.lite = 1; Object.assign(this.q, { view: 340, traffic: 9, peds: 6, parked: 3, range: 34, flakes: 900 }); this.city.view = 340; this.city.lx = null; this.sky.setShadowSize(34); } };
+    const down = () => { this.drop = null; this.held = 0; if (!this.set.auto || !LEAN && this.set.q !== 'low') return this.ease(); /* on a computer never down to Low during play: that builds every shader again */ if (this.set.q !== 'low') { this.set.q = this.set.q === 'high' ? 'med' : 'low'; this.setQuality(this.set.q); } else if (!this.lite) { this.lite = 1; Object.assign(this.q, { view: 340, traffic: 9, peds: 6, parked: 3, range: 34, flakes: 900 }); this.city.view = 340; this.city.lx = null; this.sky.setShadowSize(34); } };
     if (ft > (this.held || 18.4)) {
       if (D && s <= D.s * .85 && ft > D.ft * .93 && ++D.n > 1) { if (this.cpu > 13) return down(); this.held = ft * 1.25; this.drop = null; s = 1; }
       else if (s > lo + .01) { this.drop ||= { ft, s, n: 0 }; if (this.upT && this.time - this.upT < 5) this.upW = Math.min(240, (this.upW || 12) * 2); s = Math.max(lo, s * Math.min(.94, Math.max(.7, Math.sqrt(17 / ft)))); }
