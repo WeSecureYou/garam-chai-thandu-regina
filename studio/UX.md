@@ -94,3 +94,30 @@ rebuild and compiled no shaders in play. The longest frame still exceeded live.
 Separate instrumented runs showed 0–1 ms of HUD work on the four longest frames
 per run. Some of those frames included 14–15 ms of city updates. The measurements
 do not establish a single cause for the remaining difference.
+
+### Second pass through the first session
+
+A second paired run compared the previous UX branch with the changes below.
+Production builds ran locally, with a fresh browser context per view. Account
+forms used dummy text and were never submitted.
+
+- **Loading.** The laptop spent 3.18 seconds between 93% and 97%. Vehicle
+  preparation now advances the indicator as each model finishes. The first rail
+  request began at 1.69 seconds instead of 4.52 seconds. First-menu times were
+  5.17 → 5.13 seconds on laptop, 4.17 → 3.77 in portrait and 4.24 → 4.28 in
+  landscape. This improved feedback, with no consistent total-time gain.
+- **Account.** Create account is beside Sign in. Show and Hide switched the
+  password field type both ways in every view.
+- **First drive.** With a scripted pedestrian nearby, the optional fare used
+  to hide the first acceleration instruction. W or Gas now comes first. After
+  acceleration, the touch prompt names the Horn button.
+- **Settings.** Automatic graphics quality used to look like a fixed preset.
+  Selecting the current level now locks it and Auto re-enables adaptation.
+  The Auto → Low → Auto sequence worked at all three sizes.
+- **Map.** Refining a scrolled search used to leave the first 600 px of results
+  out of view. Results now restart at the top, with destination names ahead of
+  incidental street matches. Both “park” and “પાર્ક” found Victoria Park.
+  Two Down presses from the first result followed by Enter opened the third
+  place in each layout. The first result fit above simulated keyboards leaving
+  465 px in portrait and 168 px in landscape. This needs a software keyboard
+  check on a phone with the operating system's suggestions enabled.
