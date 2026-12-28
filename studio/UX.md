@@ -169,3 +169,25 @@ automated local session. They do not establish a network speed improvement.
 - The server reports recent presence and invite receipt separately. Neither
   reveals actual loading progress. The host recorded zero start acknowledgements
   in both builds despite two racing guests. Reported for multiplayer review.
+
+### Follow-up check
+
+The second two-player and four-player browser run used the code through
+d881d34. Both sessions finished without page errors.
+
+- A simulated full-room response originally showed the generic network error
+  instead. Focusing the final response fixed the message and kept the code
+  selected. A browser context switched offline now leaves a readable error in
+  the form. Both messages were visible at all three sizes. This checked the
+  full-room response handler without needing eight connected players.
+- The driver set a pin and the passenger panel named Cameron Street. The
+  request to stop appeared once in the driver's notice area, clear of the
+  turn hint, pedals and driving lesson. It remained in chat history.
+- Before the follow-up, the fourth name was cut off in landscape. Each of
+  the four clients now fits the entire connected roster with zero vertical
+  overflow. The last row clears the bottom by 16 px on laptop, 8 px in
+  portrait and 6 px in landscape. Gujarati landscape also showed four names.
+- The peer setup repeated in 541 ms to open, 881 ms to join and 121 ms for
+  the shared start. Players again stood 1.6 m apart. The race acknowledgement
+  issue reproduced. All checks used desktop Chromium with touch emulation
+  on the phone layouts.
