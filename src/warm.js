@@ -143,7 +143,7 @@ export const WARM = new Map([
   ['હેય મિત્ર! બસ પકડવી છે કે ખાલી હવા ખાવા નીકળ્યો?', ['હેય મિત્ર! બસ પકડવી છે કે ખાલી ફરવા નીકળ્યો?', 'Hey buddy! Catching Route 7 or just out for a stroll?']],
   ['આજે સ્નોમાં બ્રેક મારવી એટલે સ્કેટિંગ જેવું છે—તું ગાડી કેમ ચલાવે છે?', ['આ કોન્સ વચ્ચે બ્રેક મારવી અઘરી છે—તું ગાડી કેમ ચલાવે છે?', 'Braking through road cones is wild—how do you drive here?']],
   ['વાહ, સમજદાર છોકરો! આ શિયાળાની ટ્રીપમાં સૌથી વધુ શું ગમ્યું?', ['વાહ, સમજદાર છોકરો! આ બસ રૂટમાં સૌથી વધુ શું ગમ્યું?', 'Smart driver! What spot along the bus routes is your favourite?']],
-  ['આ સ્નોમાં છત્રી ઉડીને કેનેડા પાર કરી જશે!', ['આ પવનમાં છત્રી ઉડીને શહેર પાર કરી જશે!', 'In this Regina wind an umbrella turns into a kite!']],
+  ['આ સ્નોમાં છત્રી ઉડીને કેનેડા પાર કરી જશે!', ['આ પવનમાં છત્રી ઉડીને શહેર પાર કરી જશે!', 'In this Regina wind an umbrella would fly clean across Canada!']],
   ['બારી થોડી ખુલ્લી રાખજો, -૩૦ની હવા એલાર્મ વગાડી દેશે!', ['બારી થોડી ખુલ્લી રાખજો, બહારનો પવન જગાડી દેશે!', 'Crack the window—one gust of prairie air wakes you!']],
   ['અલ્યા બેટા, આ ગોરાઓના ગામમાં કોઈ દેસી માણસ તો મળ્યો!', ['અલ્યા બેટા, આ નવા ગામમાં કોઈ દેસી માણસ તો મળ્યો!', 'Oh son, finally a familiar face in this windy town!']],
   ['કાકા, ઠંડીમાં સૂરજ પણ જલ્દી રજાઈ ઓઢી લે છે!', ['કાકા, થાકીને સૂરજ પણ અહીં જલ્દી રજાઈ ઓઢી લે છે!', 'Uncle, even the sun gets tired and clocks out early!']],

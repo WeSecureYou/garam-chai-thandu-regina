@@ -146,7 +146,7 @@ export function sprigs(n, x, y, z, len, col, seed, up = .5, wide = .16, low = -.
   }
   return soup(P, col, LEAF);
 }
-// bits lying flat on the ground (leaves, gravel, scraps): n little kites over w by d
+// bits lying flat on the ground (leaves, gravel, scraps): n little four-cornered bits over w by d
 export function scatter(n, w, d, size, cols, seed, y = .012) {
   const by = cols.map(() => []);
   for (let i = 0; i < n; i += LO ? 4 : 1) {
