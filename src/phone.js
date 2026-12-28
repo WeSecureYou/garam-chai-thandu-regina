@@ -152,8 +152,8 @@ export class Phone {
     if (this.s.jail && mine) app = 'dials';
     else if (this.s.jail) return G.hud.note(X('ફોન કોન્સ્ટેબલે લઈ લીધો છે', 'The constable is holding your phone'), 'warn');
     this.app = app; this.arg = null; this._lastOrigin = null; this._animCls = '';
-    const s = G.hud.raw(`<div id="phone"><div class="ph"><div class="walls"><img alt=""><img class="soft" alt=""><i></i></div><div class="scr"></div><div class="foot"></div><div class="stat"><b></b><i class="cam-dot"></i>${bars}</div><button class="shut" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button><div class="nav"><button class="nb" data-a="back" aria-label="Back">${chev}</button><button class="bar" aria-label="Home"><i></i>${UI_IC.house}<span>${this.b(X('હોમ', 'Home'))}</span></button></div></div></div>`, () => { this.hang(true); G.play(); });
-    this.el = s; this.held = 0; this.drag(s);
+    const held = G.keys, s = G.hud.raw(`<div id="phone"><div class="ph"><div class="walls"><img alt=""><img class="soft" alt=""><i></i></div><div class="scr"></div><div class="foot"></div><div class="stat"><b></b><i class="cam-dot"></i>${bars}</div><button class="shut" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button><div class="nav"><button class="nb" data-a="back" aria-label="Back">${chev}</button><button class="bar" aria-label="Home"><i></i>${UI_IC.house}<span>${this.b(X('હોમ', 'Home'))}</span></button></div></div></div>`, () => { this.hang(true); G.play(); });
+    this.el = s; this.held = 0; this.drag(s); if (G.playing && !G.demo) { G.paused = false; G.keys = held; } // life goes on while you look at the phone, with your foot where it was
     s.onclick = e => {
       if (e.target === s) return this.close();
       if (e.target.closest('.bar,.shut')) {
