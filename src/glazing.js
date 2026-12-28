@@ -24,7 +24,7 @@ export const GLAZE_GLSL = /* glsl */`
   #ifndef USE_ENVMAP
   #define envMapIntensity 1.
   #endif
-  vec2 gCs,gC,gF; vec3 gR,gTg; float gFlip=1.,gG=0.,gF0=.04,gEnv=1.9,gF9=1.; vec3 gIn=vec3(0.);
+  vec2 gCs,gC,gF; vec3 gR,gTg; vec3 gFt=vec3(1.); float gFlip=1.,gG=0.,gF0=.04,gEnv=1.9,gF9=1.; vec3 gIn=vec3(0.);
   // metres instead of cells, worked out from how fast the counts change on screen
   void cellFrame(vec3 n,vec3 vd){
     gTg=normalize(vec3(n.z,0.,-n.x)); mat3 V=mat3(viewMatrix); vec3 tv=V*gTg, uv=V[1], dx=-dFdx(vViewPosition), dy=-dFdy(vViewPosition);
@@ -156,7 +156,7 @@ export const GLAZE_GLSL = /* glsl */`
     vec2 tl=((vec2(h21(pid+3.1),h21(pid*1.3+8.7))-.5)*mix(.010,.017,big)+vec2(fract(px)-.5,(c.y-w.y0)/(w.y1-w.y0)-.5)*vec2(.016,.010))*keep;
     vec3 pn=normalize(n+gTg*gFlip*tl.x+up*tl.y), R=reflect(vd,pn); vec4 ac=vec4(vec3(.030,.034,.040)*day,.55); if(near>.01||(big>.5&&ds<160.)) ac=mix(ac,across(P,R,n,home,day,max(f.y,f.x)/max(ds,1.)),big>.5?1.-smoothstep(110.,160.,ds):near);
     gF0=l==11?.30:w.kind==3?.12:w.kind==2?.075:.045; float fs=min(gF0+(1.-gF0)*pow(1.-r.z,5.),l==11?.78:w.kind==3?.6:.42); // 11 is mirror glass: no blind shows through it by day
-    vec3 tint=w.kind<2||w.kind==4?vec3(.93,.97,.95):fh<.3?vec3(.62,.80,.86):fh<.6?vec3(.72,.80,.76):vec3(.86,.72,.56); if(l==11) tint=vec3(.55,.78,.90);
+    vec3 tint=w.kind<2||w.kind==4?vec3(.93,.97,.95):fh<.3?vec3(.62,.80,.86):fh<.6?vec3(.72,.80,.76):vec3(.86,.72,.56); if(l==11){ float mx=max(vColor.r,max(vColor.g,vColor.b)); tint=mx>1.5?vColor.rgb/mx:vec3(.55,.78,.90); gFt=tint; }
     // ----- curtains and blinds just behind it, then the room
     float office=1.-home, yn=(c.y-w.y0)/(w.y1-w.y0); vec2 bid=big>.5?vec2(cel.x*4.+pi,cel.y):cel; float b1=h21(bid*1.3+st+2.3), b2=h21(bid*2.1+7.9), b3=h21(bid*3.7+1.1);
     vec2 cc=c+sl*.09; float fo=1.-smoothstep(.03,.07,f.x), fs2=1.-smoothstep(.018,.045,f.y); float cn=(cc.y-w.y0)/(w.y1-w.y0), xe=w.hw-abs(cc.x), cu=0.,thin=.35; vec3 cl=vec3(.5);
@@ -186,6 +186,6 @@ export const GLAZE_GLSL = /* glsl */`
     // dust and frost gather in the lower corners
     float edge=min(xe,(c.y-w.y0)); if(w.kind!=3) in_+=day*vec3(.03,.033,.037)*uSno*smoothstep(.22,.0,edge)*near*(.4+.6*cn2(c*9.));
     gEnv=big>.5?1.9:.62; gF9=big>.5?1.:.55; gG=G; gSky=mix(w.kind==3?1.:1.-O*.85,ac.a,G); gSN=mix(gSN,vec2(tl.x*gFlip,tl.y)*.95,G); gLap*=1.-G; gRough*=1.-G;
-    gIn=G*(in_*tint*(1.-fs)+ac.rgb*fs*mix(vec3(1.),tint,.35*big));
+    gIn=G*(in_*tint*(1.-fs)+ac.rgb*fs*mix(vec3(1.),tint,l==11?1.:.35*big));
   }
 `;
