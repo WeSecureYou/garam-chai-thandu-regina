@@ -34,7 +34,7 @@ function chainLink() {
 function walkGate() {
   const c = '#6d7277', L = [...[-.62, .62].flatMap(x => [cy(.03, .03, 1.3, x, .65, 0, c, STEEL, 8), ball(.042, x, 1.31, 0, c, STEEL)])];
   const G = [cy(.016, .016, 1.1, .55, 1.06, 0, c, STEEL, 6, 0, 0, H), cy(.016, .016, 1.1, .55, .2, 0, c, STEEL, 6, 0, 0, H), cy(.016, .016, .9, .02, .63, 0, c, STEEL, 6), cy(.016, .016, .9, 1.1, .63, 0, c, STEEL, 6), decal(1.08, .84, 'link', .55, .63, 0, 0, [.45, .7, 0], 0, 0, true)];
-  for (const g of G) if (g) L.push(g.rotateY(-.7).translate(-.6, 0, 0));
+  for (const g of G.flat()) if (g) L.push(g.rotateY(-.7).translate(-.6, 0, 0));
   return L;
 }
 // a street hockey net: red pipe frame, netting on the back and sides
