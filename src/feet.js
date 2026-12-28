@@ -75,7 +75,7 @@ export function plant(av, dt, group, crouch = 0, stance = false) {
         if (a !== null && b !== null && a * b < 0 && abs(a - b) < ahead * 1.6) { f.hop = .001; f.hopH = a > 0 ? .13 : .11; }
       }
     } else if (!f.on && want) { // touch down where the foot is now drawn, so nothing pops
-      f.x = W.toe.x + f.ox; f.z = W.toe.z + f.oz; f.yaw = W.yaw + f.oy; f.ox = f.oz = f.oy = 0; f.pin = 0; f.on = true;
+      f.x = W.toe.x + f.ox; f.z = W.toe.z + f.oz; f.yaw = W.yaw + f.oy; f.ox = f.oz = f.oy = 0; f.pin = 0; f.on = true; if (moving || stance) av.touch = (av.touch || 0) | 1 << i;
     }
   }
   S.fresh = false;
@@ -98,7 +98,7 @@ export function plant(av, dt, group, crouch = 0, stance = false) {
       f.step = min(1, f.step + dt / (stance ? .17 : .25)); const c = max(0, min(1, (f.step - .2) / .66)), u = c * c * (3 - 2 * c);
       let nx = f.sx + (W.toe.x - f.sx) * u, nz = f.sz + (W.toe.z - f.sz) * u; const far = hypot(nx - f.x, nz - f.z), most = 5 * dt; // the pose may change at once, a foot may not
       if (far > most) { nx = f.x + (nx - f.x) * most / far; nz = f.z + (nz - f.z) * most / far; } f.x = nx; f.z = nz; f.yaw = f.syaw + wrap(W.yaw - f.syaw) * u; W.lift += Math.sqrt(sin(PI * f.step)) * .078 * k;
-      if (f.step >= 1) f.step = 0;
+      if (f.step >= 1) { f.step = 0; av.touch = (av.touch || 0) | 4 << i; } // a small step on the spot, softer
     }
     if (f.on) { tx = f.x; tz = f.z; W.dy = wrap(f.yaw - W.yaw); }
     else if (f.pin) { // lift-off: the ball of the foot comes straight up off its spot before it goes anywhere

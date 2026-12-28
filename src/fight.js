@@ -96,8 +96,8 @@ export class Fights {
   land(F, m, K) {
     const G = this.G, foe = F.foe; F.aimed = false; if (!foe || !this.alive(foe)) return; const b = F.b, s = F.av?.scale || 1, a = b.yaw + atan2(m.at[0], m.at[2]), r = (hypot(m.at[0], m.at[2]) + .07) * s, fx = b.x + sin(a) * r, fz = b.z + cos(a) * r; spot(F, foe, m, A); const miss = hypot(A.x - fx, A.z - fz); if (miss > .42) return;
     F.aim.copy(A); F.aimed = true; F.stop = .05; const shut = foe.shut && foe.clip, i = NAMES.indexOf(F.clip), at = { x: A.x, z: A.z };
-    if (foe.id) { G.sfx(shut ? 'step_floor' : 'punch', at); G.multi.tell('fh', { a: i, y: +a.toFixed(2) }, foe.id); this.take(foe, a, F.clip, 0); return this.felt(F, K[1]); } // a friend's own game decides how much it hurt
-    G.sfx(shut ? 'step_floor' : 'punch', at); this.take(foe, a, F.clip, shut); if (b === G.player) this.felt(F, K[1]); this.hurt(foe, F, K, shut, a);
+    const thud = () => G.audio.sfx('punch', { ...at, intensity: shut ? .35 : .65 + K[1] * .5 }); if (foe.id) { thud(); G.multi.tell('fh', { a: i, y: +a.toFixed(2) }, foe.id); this.take(foe, a, F.clip, 0); return this.felt(F, K[1]); } // a friend's own game decides how much it hurt
+    thud(); this.take(foe, a, F.clip, shut); if (b === G.player) this.felt(F, K[1]); this.hurt(foe, F, K, shut, a);
   }
   felt(F, pow) { this.G.jolt?.(1.2 + pow * 2.2); }
   // how the body goes: the head is thrown away from the fist, the back follows, the feet give ground
