@@ -100,8 +100,9 @@ function squad(G, srv) {
   // The server summary's "who" is filtered to live members by the API. Never use the story cast.
   const names = M.on || M.srv ? G.calls.list.map(p => p.en)
     : (srv?.who || []).filter(n => n && n.toLowerCase() !== mine);
-  return `<button class="squad" data-a="mp">${icon('mp')}<span>${en ? 'Squad' : 'ટીમ'}
-    <small>${names.length ? names.slice(0, 3).map(esc).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : '') : en ? 'Invite friends' : 'મિત્રોને બોલાવો'}</small></span>${icon('add')}</button>`;
+  const host = !M.on && !M.srv && !srv && M.state !== 'wait';
+  return `<button class="squad" data-a="${host ? 'host' : 'mp'}">${icon('mp')}<span>${en ? 'Squad' : 'ટીમ'}
+    <small>${names.length ? names.slice(0, 3).map(esc).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : '') : host ? (en ? 'Host a room' : 'રૂમ ખોલો') : en ? 'Invite friends' : 'મિત્રોને બોલાવો'}</small></span>${icon('add')}</button>`;
 }
 
 export function home(h, first) {
@@ -160,6 +161,7 @@ export function home(h, first) {
         h.close(); return G.play();
       case 'saves': return C.list();
       case 'acct': return C.account();
+      case 'host': return G.lobby.open('host');
       case 'mp': return G.lobby.open();
       case 'who': return G.lobby.open('solo');
       case 'heist': return G.lobby.open('heist');

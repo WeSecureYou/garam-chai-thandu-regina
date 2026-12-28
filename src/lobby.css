@@ -72,7 +72,7 @@
 .picks button:hover:not(:disabled){background:var(--veil-2)}.picks button:hover:not(:disabled) canvas{transform:none}
 .picks button.on{background:var(--t0);color:var(--on-light)}.picks .on canvas{transform:none}
 .picks button:focus-visible{outline-offset:-2px}
-body:not(.touch):has(.sheet.lob) #notes{top:calc(var(--my,30px) + 60px)!important;bottom:auto;left:auto;right:4.4vw}
+body:has(.sheet.lob) #notes{visibility:hidden}
 @media(max-height:560px) and (orientation:landscape){
   .sheet.lob{--my:10px;gap:var(--s2) var(--s4)}
   .lob-main{gap:var(--s2);width:min(430px,56vw)}
@@ -81,7 +81,11 @@ body:not(.touch):has(.sheet.lob) #notes{top:calc(var(--my,30px) + 60px)!importan
   .jobs{grid-template-columns:1fr 1fr}.jobs button{grid-template-columns:22px minmax(0,1fr);padding:var(--s1) var(--s2)}.jobs b{font-size:17px}.jobs span{font-size:13px}
   .lob-you{gap:var(--s3);grid-template-columns:130px minmax(0,1fr)}.picks button{flex-basis:60px}.picks canvas{max-width:44px}.picks span{font-size:12.5px}
   .srvs{gap:var(--s3)}.srvs b{font-size:22px}.sheet.lob input{height:44px}.sheet.lob .jn .quiet{height:44px}
-  .lob-party{padding:var(--s2) var(--s3)}.lob-party li i{width:30px;height:30px}
+  .lob-party{padding:6px 12px}
+  .sheet .lob-party h2{font-size:18px;margin-bottom:4px}
+  .lob-party ul{gap:4px}
+  .lob-party li{gap:8px}.lob-party li i{width:30px;height:30px}
+  .lob-party li span{font-size:16px}.lob-party li small{font-size:13px;line-height:1.15}
 }
 @media(max-width:760px) and (orientation:portrait){
   .sheet.lob{grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr);background:linear-gradient(0deg,var(--g0) 34%,var(--smoke-2) 66%,transparent)}
@@ -100,4 +104,11 @@ body:not(.touch):has(.sheet.lob) #notes{top:calc(var(--my,30px) + 60px)!importan
   .lob-main:has(.jn){display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;width:min(610px,100%)}
   .lob-main:has(.jn) :is(h1,.lob-tabs,.bad){grid-column:1/-1}
   .lob-main:has(.jn)>.quiet{align-self:end;margin:0;min-height:50px}
+}
+.sheet.lob .lob-party{max-height:100%;overflow-y:auto;min-height:0}
+@media(orientation:portrait) and (max-width:760px){
+  .sheet.lob .lob-party{max-height:23dvh;padding:8px 12px}
+  .lob-party ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .lob-party li{gap:6px}.lob-party li i{width:32px;height:32px}
+  .lob-party li span{font-size:16px}
 }

@@ -20,16 +20,22 @@ export class Invites {
     const o = this.q.shift(); if (!o) return; const G = this.G, ttl = o.ttl || 22, d = document.createElement('div'), k = !document.body.classList.contains('touch'); d.className = 'inv'; d.setAttribute('role', 'alertdialog');
     const shortcut = code => k ? `<kbd>${esc(keyName(code))}</kbd>` : '';
     const seconds = n => `${n} ${G.hud.lang() === 'en' ? 's' : 'સે.'}`;
-    d.innerHTML = `<div class="tx"><b>${this.b(o.title)}</b>${o.sub ? `<span>${this.b(o.sub)}</span>` : ''}</div>
+    const race = o.key?.startsWith('race:');
+    const late = race ? this.b(X('મોડી એન્ટ્રી માટે જગ્યા જોઈએ.', 'Late entry depends on space.')) : '';
+    d.innerHTML = `<div class="tx"><b>${this.b(o.title)}</b>${o.sub ? `<span>${this.b(o.sub)}${late ? ' · ' + late : ''}</span>` : ''}</div>
       <em role="timer">${seconds(ttl)}</em>
       <div class="bt"><button data-v="0">${shortcut('KeyN')}${this.b(o.no || X('હમણાં નહીં', 'Not now'))}</button>
         <button class="y" data-v="1">${shortcut('KeyY')}${this.b(o.yes || X('ચાલ!', 'Join'))}</button></div>`;
     d.setAttribute('aria-label', G.hud.lang() === 'en' ? o.title.en : o.title.gu);
     document.body.append(d); const c = this.cur = { o, d, end: performance.now() + ttl * 1000 }; d.onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v !== undefined) this.answer(+v); }; G.sfx('phone'); const em = d.querySelector('em'); c.tm = setInterval(() => { const l = Math.ceil((c.end - performance.now()) / 1000); if (l > 0 && em.textContent !== seconds(l)) em.textContent = seconds(l); if (l <= 0) this.answer(0, 1); }, 250);
   }
-  answer(v, late, silent) { const c = this.cur; if (!c) return; clearInterval(c.tm); this.cur = null; c.d.classList.add('out'); setTimeout(() => c.d.remove(), 260); if (v && !late && !silent) this.G.sfx('bell'); if (!silent) c.o.on?.(v); setTimeout(() => !this.cur && this.next(), 500); }
+  answer(v, late, silent) { const c = this.cur; if (!c) return; clearInterval(c.tm); this.cur = null; c.d.classList.add('out'); setTimeout(() => c.d.remove(), 260); if (v && !late && !silent) this.G.sfx('bell'); if (!silent) c.o.on?.(v);
+    if (v && !silent && c.o.key?.startsWith('race:') && this.G.multi.raceSaid?.v) {
+      this.waitForGrid = { by: c.o.key.slice(5), until: c.end + 6000 };
+    }
+    setTimeout(() => !this.cur && this.next(), 500); }
   // Y or N while a card is up
-  key(k) { if (!this.cur || k !== 'KeyY' && k !== 'KeyN') return false; this.answer(k === 'KeyY' ? 1 : 0); return true; }
+  key(k) { if (this.G.phone.bell || !this.cur || k !== 'KeyY' && k !== 'KeyN') return false; this.answer(k === 'KeyY' ? 1 : 0); return true; }
   drop(key, silent) { this.q = this.q.filter(q => q.key !== key); if (this.cur?.o.key === key) this.answer(0, 1, silent); }
   dropFrom(id) { const suf = ':' + id; this.q = this.q.filter(q => !(q.key && q.key.endsWith(suf))); if (this.cur?.o.key?.endsWith(suf)) this.answer(0, 1, true); }
   dropRoom() { const re = /^(meet|chase|race|job):|^(heist|ev)$/; this.q = this.q.filter(q => !(q.key && re.test(q.key))); if (this.cur?.o.key && re.test(this.cur.o.key)) this.answer(0, 1, true); }

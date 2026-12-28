@@ -110,3 +110,47 @@ body.touch #ui #prompt{border-radius:var(--r1);min-height:44px;padding:10px 16px
 
 /* A drive can end directly inside a building, before navigation gets another outdoor tick. */
 body.in #ui #nav{display:none}
+
+/* Calls take the answer keys first. Invitations keep their actual deadline. */
+body:has(#ring) :is(.inv,#nav,#prompt),
+body:has(#phone,#ring,.inv,#oncall) :is(#notes,#chat:not(.op)),
+body:has(.inv,#ring) #oncall:not(.vid){visibility:hidden}
+body:has(#oncall) #nav{visibility:hidden}
+body:has(#phone) :is(.inv,#ring,#oncall:not(.vid)){
+  left:max(14px,var(--sl));transform:none;max-width:min(390px,42vw)
+}
+@media(orientation:landscape){
+  body.touch:has(#phone):not(.pad-left.t-car) :is(.inv,#ring,#oncall:not(.vid)){
+    left:auto;right:max(14px,var(--sr))
+  }
+  body.touch:not(.t-car):has(.inv,#ring,#oncall:not(.vid)) .over:has(#phone){right:46vw}
+}
+@media(orientation:portrait){
+  body:has(#phone) :is(.inv,#ring,#oncall:not(.vid)){
+    left:14px;width:calc(100% - 28px);max-width:none;max-height:150px;overflow:auto
+  }
+  body:not(.t-car):has(.inv,#ring,#oncall:not(.vid)) .over:has(#phone){top:calc(var(--st) + 170px)}
+  body.touch.t-car:has(#phone) :is(.inv,#ring,#oncall:not(.vid)){top:calc(var(--drive-phone-h) + 8px)}
+}
+
+#passenger:not([hidden]){
+  bottom:calc(30px + var(--sb));left:50%;transform:translateX(-50%);
+  display:grid;grid-template-columns:auto auto auto;align-items:center;gap:8px;
+  width:min(430px,calc(100vw - 28px));padding:10px;background:var(--smoke-2);
+  border-radius:var(--r2);color:var(--t0);font:600 16px/1.25 var(--f);pointer-events:auto
+}
+#passenger strong{grid-column:1/3;overflow-wrap:anywhere}
+#passenger span{text-align:right;color:var(--t1);font-size:14px;overflow-wrap:anywhere}
+#passenger button{min-height:44px;padding:5px;background:var(--veil-2);border-radius:var(--r1);color:inherit;font:inherit}
+#passenger button:disabled{color:var(--t1);background:none}
+#ui:has(#passenger:not([hidden])) :is(#prompt,#btns,#aux,#street),
+body:has(#phone,.inv,#ring,.sheet) #passenger{visibility:hidden}
+@media(orientation:landscape) and (max-height:560px){
+  #passenger:not([hidden]){left:calc(10px + var(--sl));transform:none;bottom:calc(10px + var(--sb));width:min(36vw,340px);gap:4px;font-size:14px}
+}
+#group-status{white-space:pre-line;overflow-wrap:anywhere;line-height:1.25;background:var(--smoke-2);color:var(--t0);padding:8px 12px;border-radius:var(--r2);font-size:16px}
+#group-status::first-line{font-weight:740}
+#notes:has(#group-status) .nt{display:none}
+@media(orientation:landscape) and (max-height:560px){
+  #group-status{max-height:92px;overflow:auto;font-size:14px}
+}

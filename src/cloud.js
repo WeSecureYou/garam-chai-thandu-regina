@@ -115,7 +115,20 @@ export class Cloud {
   }
   // who is on this server right now, and what somebody chose for its weather, season or hour (wx: what this player just chose)
   // always on the screen: which game this is, and how many are in it
-  badge() { const G = this.G, M = G.multi, el = this.bel ||= document.getElementById('net'); if (!el || !M) return; const S = M.srv || this.slot.srv, n = M.others.size + 1, t = S || M.on ? `${S ? S.name : M.code} · ${this.b(M.on ? X(`${n} ઑનલાઇન`, `${n} online`) : X('જોડાય છે…', 'connecting…'))}` : this.b(X('એકલા રમે છે', 'Solo game')); if (el.textContent !== t) el.textContent = t; }
+  badge() {
+    const G = this.G, M = G.multi, el = this.bel ||= document.getElementById('net');
+    if (!el || !M) return;
+    const S = M.srv || this.slot.srv, n = M.others.size + 1;
+    const linked = M.on && (M.hosting || M.up?.open);
+    const name = S?.name || M.code || this.roomName;
+    const waiting = M.state === 'wait' || M.on && !linked || S && !M.on;
+    if (linked) this.roomName = name;
+    else if (!waiting) this.roomName = null;
+    const text = linked ? `${name} · ${this.b(X(`${n} ઑનલાઇન`, `${n} online`))}`
+      : waiting ? [name, this.b(this.roomName ? X('ફરી જોડાય છે…','Reconnecting…') : X('જોડાય છે…','Connecting…'))].filter(Boolean).join(' · ')
+      : this.b(X('એકલા રમે છે', 'Solo game'));
+    if (el.textContent !== text) el.textContent = text;
+  }
   async now(wx) {
     this.badge();
     const G = this.G, M = G.multi, S = M?.srv; if (!S && M) this.rejoin(); if (!S || !this.tok || G.demo && !wx || this.nowB && !wx) return; this.nowB = 1; const r = await this.call('now', { srv: S.id, wx }); this.nowB = 0; if (r.error || M.srv !== S || !Array.isArray(r.who)) return;

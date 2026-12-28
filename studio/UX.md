@@ -128,3 +128,66 @@ forms used dummy text and were never submitted.
 - **Picture controls.** The fourth Gujarati quality option wrapped in both phone
   orientations. Shorter labels kept the four options on a single row. The
   background now stays dark behind the rightmost choices on sunny streets.
+
+## Playing with friends
+
+Compared the merge base 4155dd2 to 663cc3a using separate Chromium players
+on the same Mac. The host used a 1280 × 720 laptop layout. The guest used
+390 × 844 touch and rotated to 844 × 390. Four-player checks used the local
+game server, separate accounts and actual peer connections.
+
+### From the title to a friend
+
+| Step | Before | After |
+| --- | --- | --- |
+| Host opens a room | Play with friends → Host a room, 568 ms | Squad → direct room, 557 ms |
+| Guest opens the form and submits | Open, focus, submit, 932 ms | Open, submit, 831 ms |
+| Host starts both players | One click, 137 ms | One click, 166 ms |
+| Positions after start | 1.6 m apart | 1.6 m apart |
+
+Both players went from three actions to two apiece. The guest entered a code
+in the baseline and pasted an invite link and pressed Enter in the new run.
+Counts omit typing or pasting, sharing and account setup. The three measured
+segments totalled 1.64 s and 1.55 s respectively, excluding time spent waiting
+for each other and collecting pictures. These are single observations of an
+automated local session. They do not establish a network speed improvement.
+
+- A wrong code stayed selected for correction. Closing the guest's link
+  reproduced a stale “2 online” badge. The new badge kept the room name,
+  showed “Reconnecting…” and returned to “2 online” after recovery.
+- An invitation and a ringing call each intersected the phone in all three
+  layouts before and in none afterwards. With both pending, N declined the
+  call and left the invitation available. Gujarati invitation cards cleared
+  steering and pedals with the phone open in both driving orientations.
+- The touch passenger moved through seats 1, 2 and 3. The laptop passenger
+  got out with F. The driver received the request to stop. The first pass
+  showed a duplicate chat line on the driving hint.
+- In a four-player heist the host saw one accepted player and one undecided
+  after a decline. For the race the host saw one in, one out and one deciding.
+  The accepted guest saw which host would start. A late acceptance after the
+  flag put three people on the grid and left the declining player out.
+- The server reports recent presence and invite receipt separately. Neither
+  reveals actual loading progress. The host recorded zero start acknowledgements
+  in both builds despite two racing guests. Reported for multiplayer review.
+
+### Follow-up check
+
+The second two-player and four-player browser run used the code through
+d881d34. Both sessions finished without page errors.
+
+- A simulated full-room response originally showed the generic network error
+  instead. Focusing the final response fixed the message and kept the code
+  selected. A browser context switched offline now leaves a readable error in
+  the form. Both messages were visible at all three sizes. This checked the
+  full-room response handler without needing eight connected players.
+- The driver set a pin and the passenger panel named Cameron Street. The
+  request to stop appeared once in the driver's notice area, clear of the
+  turn hint, pedals and driving lesson. It remained in chat history.
+- Before the follow-up, the fourth name was cut off in landscape. Each of
+  the four clients now fits the entire connected roster with zero vertical
+  overflow. The last row clears the bottom by 16 px on laptop, 8 px in
+  portrait and 6 px in landscape. Gujarati landscape also showed four names.
+- The peer setup repeated in 541 ms to open, 881 ms to join and 121 ms for
+  the shared start. Players again stood 1.6 m apart. The race acknowledgement
+  issue reproduced. All checks used desktop Chromium with touch emulation
+  on the phone layouts.
