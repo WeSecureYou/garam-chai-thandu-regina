@@ -11,7 +11,7 @@ export const bare = (x, z) => inR(x, z, MID - 122, 1425, MID + 122, 1716);
 // how thick the wood on the shore is, by place, and how tall. In front of the building the trees are low and rounded, so both
 // wings stand clear of them from across the water; past its ends they are old and tall
 const low = (x, z) => x > MID - 118 && x < MID + 118 && z > 1400 && z < 1716;
-const thick = (x, z) => low(x, z) ? .5 : x < 60 && z > 1430 && z < 2150 ? .86 : z < 1260 ? 0 : .42; // none on the north shore: that is where people stand and look
+const thick = (x, z) => low(x, z) ? .34 : x < 60 && z > 1430 && z < 2150 ? .86 : z < 1260 ? 0 : .42; // none on the north shore: that is where people stand and look
 let plan = null;
 function draw(M) {
   plan = new Map(); const put = (id, x, z, s) => { const k = Math.floor(x / TILE) + ',' + Math.floor(z / TILE); (plan.get(k) || plan.set(k, []).get(k)).push({ id, x, z, ry: hash(x, z, 3) * 6.28, s }); };
@@ -29,7 +29,7 @@ function draw(M) {
       for (const row of [5, 11, 18]) {
         const h = hash(x, z, row), h2 = hash(z, x, row); if (h > thick(x, z) * (row === 5 ? .75 : 1)) continue;
         const o = row + h2 * 5, X = x + dz / l * side * o + (h2 - .5) * 3, Z = z - dx / l * side * o + (h - .5) * 3; if (pip(X, Z, p) || bare(X, Z)) continue;
-        const h3 = hash(X, Z, 12), q = low(X, Z); put(h2 < (q ? .03 : .12) ? 'spruce' : 'elm', X, Z, q ? .24 + h3 * .26 : .5 + h3 * h3 * .85);
+        const h3 = hash(X, Z, 12), q = low(X, Z); put(h2 < (q ? .03 : .12) ? 'spruce' : 'elm', X, Z, q ? .2 + h3 * .2 : .5 + h3 * h3 * .85);
       }
     }
     left -= l;
