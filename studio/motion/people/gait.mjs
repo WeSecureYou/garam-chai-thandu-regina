@@ -44,7 +44,10 @@ const at = (av, n) => bone(av, n).getWorldPosition(new THREE.Vector3());
 function run(B, drive, T, player) {
   const { av, scene, group } = B, P = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, y: 0, fy: 0, landT: 0, jumpT: 0, v: 0 }, rows = [];
   let rest = null;
-  for (let t = -2; t < T; t += DT) {
+  let seed = 7;
+  for (let t = -2, DT = 1 / 60; t < T; t += DT) {
+    // JIT=1: frames of uneven length, as on a busy machine
+    DT = process.env.JIT && t >= 0 && (seed = seed * 16807 % 2147483647) % 7 === 0 ? 1 / 16 : 1 / 60;
     const d = drive(Math.max(0, t), P); let v, state, m = null;
     const sp = t < 0 ? 0 : d.sp;
     if (player) {
@@ -127,6 +130,9 @@ for (let i = 0; i < 12; i++) {
   const at = 2 + i * .12, B = () => { const b = body('m_elder', { age: 72, height: 1.72 }, 3); b.av.style = { stoop: .12, chin: .05, wide: 0, glance: 0, walk: 'slow', sp: .85, arms: 'swing' }; b.av.gait = 'slow'; return b; };
   go('slow stop at ' + at.toFixed(2), S, B, t => ({ sp: t < at ? .85 : 0 }), at + 2, at - .2, at + 2, false);
 }
+
+// and the player pulling up from a jog or a walk at any point of the stride
+for (const [n, v] of [['jog', 2.6], ['walk', 1.4]]) for (let i = 0; i < 10; i++) { const at = 1.5 + i * .09; go(`${n} stop at ${at.toFixed(2)}`, S, player, t => ({ sp: t < at ? v : 0 }), at + 2, at - .2, at + 2); }
 
 const only = process.argv[2];
 let fails = 0;
