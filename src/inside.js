@@ -10,6 +10,9 @@ import { LEAN } from './lean.js';
 import { brandFor, drawSign, word, MENUS, THEMES } from './brands.js';
 import { Kit, sharedMats } from './storefront.js';
 import { buildVaultRoom } from './vaultroom.js';
+import { roomFor } from './rooms.js';
+import { RoomKit, lookOut } from './roomkit.js';
+import { roomLit } from './roomlight.js';
 export const OX = 9000, OZ = 9000;
 const tex = (w, h, f, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; };
 const FLOOR = {
@@ -27,28 +30,39 @@ const HUES = ['#d9443a', '#f0b429', '#2f7fc1', '#3f9b5b', '#f4efe4', '#7b3f98', 
 const UNITS_ = { box: () => new THREE.BoxGeometry(1, 1, 1), cyl: () => new THREE.CylinderGeometry(.5, .5, 1, 10), ball: () => new THREE.IcosahedronGeometry(.5, 1) };
 // staff wear the brand's colours; one look per brand and place in the team, so bodies are reused between visits
 const LOOKS = new Map();
-function uniform(b, i) { const k = b.id + i; let L = LOOKS.get(k); if (!L) { L = randomPedLook(311 + i * 17 + b.id.length * 5); const [shirt, cap] = b.uni; L.top = { ...L.top, color: shirt }; L.dye = [shirt, '#23272e']; if (/fastfood|coffee|pizza/.test(b.theme)) L.hat = { type: 'toque', color: cap, trim: cap }; LOOKS.set(k, L); } return L; }
+function uniform(b, i, coat) { const k = b.id + i + (coat || ''); let L = LOOKS.get(k); if (!L) { L = randomPedLook(311 + i * 17 + b.id.length * 5); const [shirt, cap] = coat ? [coat, coat] : b.uni; L.top = { ...L.top, color: shirt }; L.dye = [shirt, '#23272e']; if (!coat && /fastfood|coffee|pizza/.test(b.theme)) L.hat = { type: 'toque', color: cap, trim: cap }; LOOKS.set(k, L); } return L; }
 export class Inside {
-  constructor(G, kind, o) {
+  constructor(G, kind, o, slow) {
     this.G = G; this.kind = kind; this.o = o; this.g = new THREE.Group(); this.g.position.set(OX, 0, OZ); this.seg = []; this.st = []; this.npc = []; this.geo = new Map(); this.junk = []; this.t = 0; this.heat = 0; this.inst = new Map(); G.scene.add(this.g); this.night = G.sky.U.night.value > .4; this.lights = [];
     const theme = o.theme || { food: 'restaurant', cafe: 'coffee', pharm: 'pharmacy', tech: 'electronics', wear: 'clothing' }[kind];
+    const R = roomFor(theme, kind, o); if (R) { this.few = LEAN || G.set?.q === 'low'; this.view = slow?.view; this.steps = this.raise(R, o); if (!slow) for (const _ of this.steps); return; }
     this[THEMES.includes(theme) ? theme : kind](o); this.flush();
+  }
+  // the rooms of rooms.js: built a step at a time, lit by their own lamps
+  *raise(R, o) {
+    this.b = o.brand || brandFor(o.name || 'Cafe', 2); this.basket = []; this.name = o.name || this.b.name; const K = new RoomKit(this, o.seed || 7); yield* R(this, o, K); yield;
+    const look = this.look || {}; yield* K.shine(look); yield* this.flushing(); yield* K.flush(); const lv = look.level || 3, c = new THREE.Color(look.air || '#fff4e4');
+    // people and their shadows still use the game's own sun and sky: here they stand for the lamps overhead
+    this.light = (S, scene) => { S.cascade.rest(); S.sun.target.position.set(OX, 0, OZ); S.sun.position.set(OX + 2.5, 16, OZ + 4); S.sun.color.copy(c); S.sun.intensity = lv * (look.sun ?? .2); S.hemi.color.copy(c); S.hemi.groundColor.set(look.ground || '#8f7d68'); S.hemi.intensity = lv * .42; scene.fog.density = 0; scene.environmentIntensity = .12; K.grid.use(this.g.position, K.mirror, !this.few); };
   }
   // ----- building blocks
   mat(c, r = .7, m = 0, e) { return `${c}|${r}|${m}|${e || 0}`; }
   put(geo, m, x, y, z, ry = 0, rx = 0, rz = 0) { geo = geo.index ? geo.toNonIndexed() : geo; geo.applyMatrix4(new THREE.Matrix4().compose(V.set(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(1, 1, 1))); for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k); (this.geo.get(m) || this.geo.set(m, []).get(m)).push(geo); }
-  box(w, h, d, m, x, y, z, ry = 0, r = .02) { this.put(r ? new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1)) : new THREE.BoxGeometry(w, h, d), m, x, y + h / 2, z, ry); }
+  box(w, h, d, m, x, y, z, ry = 0, r = .02) { this.kit?.grid?.block(w, h, d, x, y, z, ry); this.put(r ? new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1)) : new THREE.BoxGeometry(w, h, d), m, x, y + h / 2, z, ry); }
   cyl(r, h, m, x, y, z, r2 = r, n = 20) { this.put(new THREE.CylinderGeometry(r2, r, h, n), m, x, y + h / 2, z); }
-  pic(w, h, map, x, y, z, ry = 0, glow = 0, rx = 0) { const m = new THREE.MeshStandardMaterial({ map, roughness: .6 }); if (glow) { m.emissive.set('#fff'); m.emissiveMap = map; m.emissiveIntensity = glow; } const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.set(x, y, z); q.rotation.set(rx, ry, 0, 'YXZ'); this.g.add(q); this.junk.push(map, m, q.geometry); return q; }
-  flush() { for (const [k, l] of this.geo) { const [c, r, m, e] = k.split('|'), mt = new THREE.MeshStandardMaterial({ color: c, roughness: +r, metalness: +m }); if (+e) { mt.emissive.set(c); mt.emissiveIntensity = +e; } const q = new THREE.Mesh(mergeGeometries(l), mt); q.castShadow = !+e; q.receiveShadow = true; this.g.add(q); this.junk.push(q.geometry, mt); } this.geo.clear();
+  pic(w, h, map, x, y, z, ry = 0, glow = 0, rx = 0) { const m = new THREE.MeshStandardMaterial({ map, roughness: .6 }); if (glow) { m.emissive.set('#fff'); m.emissiveMap = map; m.emissiveIntensity = glow; } if (this.kit) { roomLit(m); this.G.r.initTexture?.(map); } const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.set(x, y, z); q.rotation.set(rx, ry, 0, 'YXZ'); this.g.add(q); this.junk.push(map, m, q.geometry); return q; }
+  flush() { for (const _ of this.flushing()); }
+  *flushing() { for (const [k, l] of this.geo) { const [c, r, m, e] = k.split('|'), mt = new THREE.MeshStandardMaterial({ color: c, roughness: +r, metalness: +m }); if (+e) { mt.emissive.set(c); mt.emissiveIntensity = +e; } if (this.kit) { roomLit(mt); yield; } const q = new THREE.Mesh(mergeGeometries(l), mt); q.castShadow = !+e; q.receiveShadow = true; this.g.add(q); this.junk.push(q.geometry, mt); } this.geo.clear();
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
     if (this.inst.size) { const mt = new THREE.MeshStandardMaterial({ roughness: .55 }); this.junk.push(mt); for (const [u, l] of this.inst) { const g = UNITS_[u](), m = new THREE.InstancedMesh(g, mt, l.length); l.forEach(([x, y, z, sx, sy, sz, c, ry, rx], i) => { m.setMatrixAt(i, m4.compose(p.set(x, y, z), q.setFromEuler(e.set(rx, ry, 0, 'YXZ')), sc.set(sx, sy, sz))); m.setColorAt(i, col.set(c)); }); m.receiveShadow = true; this.g.add(m); this.junk.push(g, m); } this.inst.clear(); }
     this.lit(); }
   // the city's own point lights are borrowed so the light count, and every compiled shader, stays the same
-  lit() { const P = this.G.pl, L = this.lights, n = Math.min(P.length, L.length), k = Math.min(2.2, Math.sqrt(L.length / Math.max(1, n))); P.forEach((l, i) => { const q = i < n && L[Math.floor(i * L.length / n)]; if (!q) { l.intensity = 0; return; } l.position.set(OX + q[0], q[1], OZ + q[2]); l.color.set(q[3]); l.intensity = q[4] * .62 * k; l.distance = q[5] * 1.25; }); }
+  lit() { const P = this.G.pl, L = this.lights, n = Math.min(P.length, L.length), k = Math.min(2.2, Math.sqrt(L.length / Math.max(1, n))); P.forEach((l, i) => { const q = i < n && L[Math.floor(i * L.length / n)]; if (!q) { l.intensity = 0; return; } l.position.set(OX + q[0], q[1], OZ + q[2]); l.color.set(q[3]); l.intensity = q[4] * (this.kit ? .1 : .62) * k; l.distance = q[5] * 1.25; }); }
   hard(x, z, w, d) { const a = OX + x - w / 2, b = OX + x + w / 2, c = OZ + z - d / 2, e = OZ + z + d / 2, W = this.G.walls; for (const q of [[a, c, a, e], [a, e, b, e], [b, e, b, c], [b, c, a, c]]) this.seg.push(W.add(...q, 1.1)); }
   spot(x, z, r, k, label, act, busy) { this.st.push({ x: OX + x, z: OZ + z, r, k, label, act, busy }); }
-  glass(w, h, x, y, z) { const m = new THREE.MeshStandardMaterial({ color: '#bfe0e8', roughness: .04, metalness: .2, transparent: true, opacity: .16, depthWrite: false }), q = new THREE.Mesh(new THREE.BoxGeometry(w, h, .012), m); q.position.set(x, y, z); this.g.add(q); this.junk.push(q.geometry, m); }
+  glass(w, h, x, y, z) { const m = new THREE.MeshStandardMaterial({ color: '#bfe0e8', roughness: .04, metalness: .2, transparent: true, opacity: .16, depthWrite: false }), q = new THREE.Mesh(new THREE.BoxGeometry(w, h, .012), this.kit ? roomLit(m) : m); q.position.set(x, y, z); this.g.add(q); this.junk.push(q.geometry, m); }
+  // panes of a room of rooms.js share one glass
+  glassAt(w, h, x, y, z, ry = 0) { const m = this.pane ||= roomLit(new THREE.MeshStandardMaterial({ color: '#cfe6ea', roughness: .05, metalness: .1, transparent: true, opacity: .1, depthWrite: false })), q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.set(x, y, z); q.rotation.y = ry; q.renderOrder = 3; this.g.add(q); this.junk.push(q.geometry, m); }
   lamp(x, y, z, c = '#ffe3bd', i = 16, d = 11) { this.lights.push([x, y, z, c, i, d]); }
   person(x, z, yaw, o = {}) { const G = this.G, c = G.takeChar(o.who || null, o.seed || 1 + Math.floor(Math.random() * 900)); c.group.position.set(OX + x, o.y || 0, OZ + z); c.group.rotation.set(0, yaw, 0); G.scene.add(c.group); const n = { c, x: OX + x, z: OZ + z, yaw, st: o.st || 'idle', talk: 0, name: o.name }; this.npc.push(n); return n; }
   room(w, d, { wall = '#efe9df', accent, floor = 'oak', h = 3.1, wins = [], trim = '#ffffff', gap } = {}) {
@@ -141,7 +155,7 @@ export class Inside {
     const i = big ? 26 : 18, r = big ? 17 : 12, warm = /fastfood|coffee|pizza|restaurant/.test(b.theme) ? '#ffd4a0' : '#fff1da'; for (const [x, z] of [[-.28, -.25], [.28, -.25], [-.28, .25], [.28, .25], [0, 0]]) this.lamp(x * w, h - .7, z * d, warm, i, r);
     this.basket = []; this.name = o.name || b.name;
   }
-  staff(o, x, z, yaw, i = 0, opt = {}) { return this.person(x, z, yaw, { who: uniform(this.b, i), seed: 60 + i * 7, ...opt }); }
+  staff(o, x, z, yaw, i = 0, opt = {}) { return this.person(x, z, yaw, { who: uniform(this.b, i, opt.coat), seed: 60 + i * 7, ...opt }); }
   customer(x, z, yaw, i, opt = {}) { return this.person(x, z, yaw, { seed: (this.o.seed || 7) % 600 + 90 + i * 13, ...opt }); }
   // someone browsing: walks the route round and round, maybe pushing a trolley
   walker(route, i, trolley) {
@@ -198,6 +212,8 @@ export class Inside {
   booth(x, z, c) { const S = this.mat(c, .8), side = x < 0 ? 1 : -1; for (const s of [-1, 1]) { this.box(1.3, .46, .42, S, x, 0, z + s * .72, 0, .05); this.box(1.3, .75, .14, S, x, .4, z + s * .93, 0, .05); this.hard(x, z + s * .8, 1.3, .45); } this.table(x, z, 1.1, .68, '#c99a66'); this.spot(x + side * 1.1, z, .9, 'E', { gu: 'બેસીને જમો', en: 'Sit and eat' }, () => this.dine()); }
   dine() { const G = this.G, i = this.tray; if (!i) return G.hud.note({ gu: 'પહેલાં કંઈ ઓર્ડર કર', en: 'Order something first' }, 'warn'); this.tray = null; G.consume(i.prop || 'bite'); G.life.s.mood = Math.min(100, G.life.s.mood + 6); G.hud.note({ gu: 'નિરાંતે બેસીને જમ્યા. મજા પડી!', en: 'A proper sit-down meal. Lovely.' }, 'ok'); }
   diningSet(x, z, c, seat) { this.table(x, z, .9, .9, '#b88a5c'); this.chair(x - .72, z, Math.PI / 2, c); this.chair(x + .72, z, -Math.PI / 2, c); if (seat !== undefined) this.customer(x - .7, z, Math.PI / 2, seat, { st: 'sit', y: .5 }); this.spot(x, z + .95, .85, 'E', { gu: 'બેસીને જમો', en: 'Sit and eat' }, () => this.dine()); }
+  // what the jobs need to know of a room of rooms.js: the till, the store room, where stock goes
+  posts(till, back, spots) { this.till_ = till; this.back = [OX + back[0], OZ + back[1]]; this.stockSpots = spots.map(([x, z]) => [OX + x, OZ + z]); }
   // counter with staff behind it, facing the room
   service(o, z, w, c, x = 0) { this.counter(x, z, w, c, '#e9e2d4'); this.till(x + w * .22, z); this.till(x - w * .22, z); const p = this.keeper = this.staff(o, x + w * .22, z - .8, 0, 0); this.back = [OX + this.w / 2 - 1.2, OZ - this.d / 2 + 1]; this.stockSpots = [[OX + x - w / 2 + .3, OZ + z - 1], [OX + x, OZ + z - 1], [OX + x + w / 2 - .3, OZ + z - 1]]; this.till_ = [x, z]; return p; }
   // ----- food
@@ -349,4 +365,11 @@ export class Inside {
     if (this.job) this.job(dt); this.anim?.(dt); if (this.ready) this.ready.t -= dt; if (this.kind === 'jail') return; if (G.police.stars) { this.heat += dt; if (this.kind === 'home') { G.police.hide += dt * 1.2; if (G.police.hide > 4 + G.police.stars * .8) { G.police.hide = 0; G.police.stars--; G.police.heat = G.police.stars; G.hud.stars(G.police.stars); } } else if (this.heat > 34) { G.busted(); this.heat = -99; } else if (this.heat > 20 && !this.warned) { this.warned = 1; G.hud.note({ gu: 'પોલીસ દરવાજે આવી ગઈ. ભાગ!', en: 'Police are at the door. Run!' }, 'bad'); } }
   }
   dispose() { const G = this.G; G.scene.remove(this.g); for (const s of this.seg) G.walls.remove(s); for (const n of this.npc) { G.scene.remove(n.c.group); n.c.group.position.y = 0; G.giveChar(n.c); } for (const j of this.junk) j.dispose?.(); for (const l of G.pl) { l.intensity = 0; l.distance = 17; } }
+}
+// Going in with the screen dark: the room is built a few milliseconds per frame. Rooms of the old kind are built by enterNow.
+export async function inStages(G, kind, o) {
+  const theme = o.theme || { food: 'restaurant', cafe: 'coffee', pharm: 'pharmacy', tech: 'electronics', wear: 'clothing' }[kind]; if (!roomFor(theme, kind, o)) return;
+  const I = new Inside(G, kind, o, { view: await lookOut(G, o) });
+  for (let done; !done;) { const t = performance.now(); do done = I.steps.next().done; while (!done && performance.now() - t < 8); await new Promise(r => { const k = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(k); r(); }); }); }
+  return I;
 }
