@@ -20,6 +20,7 @@ import { miniRoom } from './room-mini.js';
 import { pubRoom } from './room-pub.js';
 import { noodleRoom } from './room-noodle.js';
 import { subRoom } from './room-sub.js';
+import { clinicRoom, gymRoom } from './room-clinic.js';
 
 const ROOM = { coffee: timsRoom, pharmacy: pharmacyRoom, fuelshop: gasRoom, electronics: techRoom, restaurant: restaurantRoom, fastfood: fastRoom, pizza: pizzaRoom, bigbox: barnRoom, furniture: homeRoom };
 const DOLLAR = /dollar|giant tiger|party|bulk barn|toys/i, DESK = /realty|insur|clinic|dental|dentist|law|legal|account|tax|financ|travel|agency|consult|physio|chiro|optical|medical|centre for|services?\b|studio|school|academy|fitness|gym|yoga/i;
@@ -29,12 +30,13 @@ const SHOP = /shop|store|gift|books?\b|comic|records|music|gallery|art\b|arts\b|
 // the map files some offices, libraries and clinics under shops and restaurants; and small food markets under gas stations
 const PUB = /\bpub\b|tavern|brewing|brewery|saloon|irish|jolly roger|krib|rugby/i;
 const NOODLE = /sushi|ramen|izakaya|teppan|miso|arigato|noodle|japan|milu|chinese|china|viet|thai|asian|\bwok\b|\bpho\b|phomilu|dragon|korea|kimchi|peking|saigon|chop suey|mai phoung|qu.n ngon|rice guy|fusion/i;
+const DOCTOR = /dent(al|ist)|orthodon|medical (clinic|specialists)|family medicine|health (professionals|authority|clinic)|animal clinic|veterin|^dr\.? |doctor |physio|chiro|optom|diagnostics|ultrasound|mental health/i, GYM = /\bgym\b|fitness|yoga|pilates|crossfit|jiu jitsu|karate|martial|dance|ballet|conditioning|steel mace|adrenaline|ymca(?! child)/i;
 const PUBLIC = /passport office|hall of fame|administration centre|performance centre|public library|trustee|barrister|medical clinic|health authority|public relations|parish|^dr\.? |phoenix group|\bhospital\b|transit garage/i, BEAUTY = /beauty bar|grooming/i;
 const MARKET = /made market|smart store|crescent market|fresh fish|halal|seoul mart|butcher|organic market|farmers.? market|marketplace|fine foods|independent grocer|food mart|foodservice|\bmeats?\b(?!:)|fashion foods|filipino market|spice bazaar|mini.?mart/i, GIFTS = /bead store|weed store|vintique|pet market|don's photo/i;
 export function roomFor(theme, kind, o) {
   if (o.fake) return miniRoom; const name = o.name || '', b = o.brand || (theme || kind === 'mart') && name && brandFor(name, 1), menu = b?.menu;
   if (kind === 'mart' && !theme) { theme = b?.theme; if (!theme || theme === 'bank') return receptionRoom; }
-  if (theme === 'pharmacy' && CLINIC.test(name) && !DRUGS.test(name)) return receptionRoom;
+  if (kind !== 'bank' && !/library|school\b(?! of)/i.test(name)) { if (DOCTOR.test(name) || theme === 'pharmacy' && CLINIC.test(name) && !DRUGS.test(name)) return /association/i.test(name) ? receptionRoom : clinicRoom; if (GYM.test(name)) return gymRoom; }
   if (PUBLIC.test(name)) return receptionRoom; if (BEAUTY.test(name)) return salonRoom;
   if (kind === 'bank') return bankRoom;
   if (kind === 'office') return receptionRoom;
