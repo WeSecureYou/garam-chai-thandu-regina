@@ -12,7 +12,7 @@ const T = Object.assign(Object.create(Traffic.prototype), { G }), H = 1 / 60;
 console.log('what                 km/h  after the blow   bounced   spin    turned   slid    stands after  dent   health   what is broken      second car');
 for (const [name, set] of [
   ['wall, square', (a, L, W) => { wall = [0, -1, -(L / 2 + 6)]; }], ['wall at 45 deg', (a, L, W) => { const s = Math.SQRT1_2; wall = [-s, -s, -(L / 2 + 8) * s]; }], ['wall, scraping 12 deg', a => { a.yaw = .21; const v = a.vz; a.vx = Math.sin(.21) * v; a.vz = Math.cos(.21) * v; wall = [-1, 0, -(1.6 + a.spec.width / 2)]; }],
-  ['tree, middle', (a, L) => { post = [.05, L / 2 + 6]; }], ['tree, corner', (a, L, W) => { post = [W * .38, L / 2 + 6]; }],
+  ['tree, middle', (a, L) => { post = [.05, L / 2 + 6]; }], ['tree, 35 cm off middle', (a, L) => { post = [.35, L / 2 + 6]; }], ['tree, corner', (a, L, W) => { post = [W * .38, L / 2 + 6]; }],
   ['parked car, square', (a, L, W, b) => { b.z = L / 2 + b.spec.length / 2 + 6; b.x = .1; b.mode = 'parked'; }], ['parked car, corner', (a, L, W, b) => { b.z = L / 2 + b.spec.length / 2 + 6; b.x = W * .7; b.mode = 'parked'; }], ['side of a car', (a, L, W, b) => { b.yaw = Math.PI / 2; b.z = L / 2 + b.spec.width / 2 + 6; b.x = 1.1; b.mode = 'loose'; }], ['head-on', (a, L, W, b, v) => { b.yaw = Math.PI; b.z = L / 2 + b.spec.length / 2 + 12; b.x = .45; b.mode = 'loose'; b.vz = -v; }],
 ]) for (const kmh of [20, 40, 60, 80, 100]) {
   wall = post = null; const a = new Car(id, 0, 0, 0, 'player', G), b = new Car('sedan', 900, 0, 0, 'parked', G), v = kmh / 3.6; G.player.car = a; a.vz = v; set(a, a.spec.length, a.spec.width, b, v);
