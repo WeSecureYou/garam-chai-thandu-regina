@@ -247,7 +247,7 @@ function* clip(geo, kind, matrix, box, two, surf) {
   }
   if (two) for (let i = 0, m = door.length; i < m; i += 3) door.push(door[i], door[i + 2], door[i + 1]);
   const make = list => { const g = new THREE.BufferGeometry(); for (const k in made) g.setAttribute(k, made[k]); g.setIndex(total > 65535 ? new THREE.Uint32BufferAttribute(list, 1) : new THREE.Uint16BufferAttribute(list, 1)); g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox; return g; };
-  return { body: make(out), door: make(door) };
+  const body = make(out); body.userData.from = geo; return { body, door: make(door) };
 }
 
 // ---- procedural geometry builder with per-vertex colour and automatic face normals
@@ -765,10 +765,13 @@ function shape(spec, id, model) {
   };
 }
 
+// is this mesh drawn with `geo`, or with what a second door left of it?
+const rests = (m, geo) => { for (let g = m.geometry; g; g = g.userData.from) if (g === geo) return true; return false; };
+
 function meshes(group, skip) {
   const L = [], inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
   const walk = o => {
-    if (o === skip || !o.visible) return;
+    if (skip.has(o) || !o.visible || o.userData.swung) return;
     if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && !Array.isArray(o.material) && o.renderOrder < 3) {
       L.push([o, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)]);
     }
@@ -862,14 +865,14 @@ export function carPose(av, c) {
 }
 
 export class CarEntry {
-  constructor(G) { this.G = G; this.list = []; this.job = null; this.ready = null; this.nearT = 0; }
+  constructor(G) { this.G = G; this.late = []; this.list = []; this.job = null; this.ready = null; this.nearT = 0; }
   has(person) { return this.list.some(a => a.person === person); }
   get mine() { const G = this.G; return this.list.find(a => a.person === G.me) || null; }
 
   // person: the createCharacter object; its group is already a child of car.v.group, and stays one meanwhile
   start(car, person, out, from, fromYaw) {
     const old = this.list.find(a => a.person === person), was = { x: person.group.position.x, z: person.group.position.z, yaw: person.group.rotation.y }; this.stop(person);
-    const spec = car.spec || car.v.spec, S = shape(spec, car.id || car.v.spec.id, car.v.real?.name || car.id || car.v.spec.id), g = person.group, d = spec.driver, group = car.v.group;
+    const spec = car.spec || car.v.spec, S = shape(spec, car.id || car.v.spec.id, car.v.real?.name || car.id || car.v.spec.id), g = person.group, d = car.place || spec.driver, group = car.v.group;
     const a = { car, person, group, g, S, d, out, p: out ? 1 : 0, walk: 0, walkT: 0, t: 0, age: 0, hold: 0, quick: false, cut: null, mats: null, extras: null, gen: null, pivot: null, jamb: null, need: 0, tries: 0, pose: { sit: 0, duck: 0, wheel: 0, look: 0, speed: 0, hw: [0, 0], fw: [0, 0], hand: [new THREE.Vector3(), new THREE.Vector3()], foot: [new THREE.Vector3(), new THREE.Vector3()] } };
     a.stand = { x: S.side * (S.hw + (S.door ? .46 : .36)), z: S.two ? d.z : S.z0 - .05, yaw: S.two ? 0 : -S.side * (S.door ? 1.1 : .75) };
     const G = this.G, me = person === G.me, P = G.player; a.time = S.door ? 2.4 : 1.7; a.rush = me ? !!(G.keys.ShiftLeft || G.keys.ShiftRight || G.pad?.dash || hypot(P.vx, P.vz) > 4.2 || G.police?.stars > 0) : false;
@@ -893,23 +896,26 @@ export class CarEntry {
   end(a) { this.restore(a); if (a.out) this.stepOut(a); else if (a.g.parent === a.group) { a.g.position.set(a.d.x, a.d.y, a.d.z); a.g.rotation.set(0, 0, 0); } }
 
   restore(a) {
+    if (a.pivot && this.under(a)) { a.pivot.rotation.y = 0; this.late.push({ pivot: a.pivot, jamb: a.jamb, cut: a.cut }); a.pivot = a.jamb = null; } // the door across the car was cut after this one and is still open: this one stays, shut, until then
     if (a.pivot) {
-      for (const c of a.cut) { if (c.m.geometry === c.body) c.m.geometry = c.whole; c.m.userData.whole = null; }
+      for (const c of a.cut) { if (c.m.geometry === c.body) c.m.geometry = c.whole; c.m.userData.whole = c.whole.userData.from || null; }
       a.pivot.removeFromParent(); a.pivot = null;
     }
     if (a.jamb) { a.jamb.removeFromParent(); a.jamb = null; }
-    a.gen = null; a.cut = null; a.extras = null; a.mats = null;
+    a.gen = null; a.cut = null; a.extras = null; a.mats = null; const i = this.late.findIndex(l => !this.under(l)); if (i >= 0) this.restore(this.late.splice(i, 1)[0]);
   }
+  under(a) { return a.cut.some(c => c.m.geometry !== c.body && rests(c.m, c.body)); }
   stepOut(a) {
     const G = this.G, to = a.person === G.me ? (!G.player.car && G.player) : a.to; if (!to) return;
     G.scene.add(a.g); a.g.position.set(to.x, to.y || 0, to.z); a.g.rotation.set(0, to.yaw, 0);
   }
   // the car may change its shape meanwhile (a sharper model loads, a dent): then the cut no longer fits
-  fits(a) { return a.cut.every(c => { if (c.m.geometry !== (a.pivot ? c.body : c.whole)) return false; let o = c.m; while (o && o !== a.group) o = o.parent; return !!o; }); }
+  fits(a) { return a.cut.every(c => { if (a.pivot ? !rests(c.m, c.body) : c.m.geometry !== c.whole) return false; let o = c.m; while (o && o !== a.group) o = o.parent; return !!o; }); }
   cutting(a) {
     if (a.cut && !this.fits(a)) { this.restore(a); a.need = a.tries++ < 3 ? 1 : 0; }
-    // one cut at a time in one car: a second one would take the hole of the first for the car's real shape
-    if (a.need && !this.list.some(b => b !== a && b.group === a.group && (b.pivot || b.gen || b === a.after)) && !--a.need) a.gen = cutAll(a.group, a.g, a.S);
+    // one cut at a time at one door: a second one would take the hole of the first for the car's real shape. The door across
+    // the car is cut from what the first has left, once that one swings
+    if (a.need && !this.list.some(b => b !== a && b.group === a.group && (b === a.after || (b.S.side === a.S.side ? b.pivot || b.gen : b.gen || (b.need || b.cut) && !b.pivot && b.p > .1 && b.p < .99))) && !--a.need) a.gen = cutAll(a.group, new Set(this.list.map(b => b.g)), a.S);
     if (a.gen) {
       const r = this.work(a.gen, 3);
       if (r.done) {
@@ -932,11 +938,11 @@ export class CarEntry {
 
   swing(a) {
     const hingeX = a.extras?.hingeX ?? (a.S.hw * .93);
-    a.pivot = new THREE.Group(); a.pivot.name = 'door'; a.pivot.position.set(a.S.side * hingeX, 0, a.S.z1); a.group.add(a.pivot);
+    a.pivot = new THREE.Group(); a.pivot.name = 'door'; a.pivot.userData.swung = 1; a.pivot.position.set(a.S.side * hingeX, 0, a.S.z1); a.group.add(a.pivot);
     for (const c of a.cut) {
       const m = new THREE.Mesh(c.door, c.m.material); m.castShadow = c.m.castShadow; m.receiveShadow = c.m.receiveShadow; m.renderOrder = c.m.renderOrder; m.customDepthMaterial = c.m.customDepthMaterial;
       m.matrixAutoUpdate = false; m.matrix.copy(c.mx).premultiply(Q4.makeTranslation(-a.pivot.position.x, 0, -a.pivot.position.z));
-      m.userData.real = 1; a.pivot.add(m); c.m.userData.whole = c.whole; c.m.geometry = c.body;
+      m.userData.real = 1; a.pivot.add(m); c.m.userData.whole = c.whole.userData.from || c.whole; c.m.geometry = c.body;
     }
     // Add solid inner door card, window frame, rubber seals (reusing car's existing materials -> zero new shaders)
     const ex = a.extras;
@@ -955,7 +961,7 @@ export class CarEntry {
       }
       if (ex.jambGeo) {
         const jm = new THREE.Mesh(ex.jambGeo, trimMat);
-        jm.name = 'door-jamb'; jm.castShadow = false; jm.receiveShadow = true; jm.userData.real = 1;
+        jm.name = 'door-jamb'; jm.userData.swung = 1; jm.castShadow = false; jm.receiveShadow = true; jm.userData.real = 1;
         a.jamb = jm; a.group.add(jm);
       }
     }
@@ -964,7 +970,7 @@ export class CarEntry {
   // a car close enough to get into has its door cut ahead of time, a little each frame
   prepare(car) {
     if (!car || this.ready === car || this.job?.car === car) return;
-    const spec = car.spec, S = shape(spec, car.id, car.v.real?.name || car.id); this.job = S.door ? { car, gen: cutAll(car.v.group, this.G.me.group, S) } : null; this.ready = car;
+    const spec = car.spec, S = shape(spec, car.id, car.v.real?.name || car.id); this.job = S.door ? { car, gen: cutAll(car.v.group, new Set([this.G.me.group]), S) } : null; this.ready = car;
   }
   work(gen, ms) { const t = performance.now(); for (;;) { const r = gen.next(); if (r.done) return r; if (performance.now() - t > ms) return r; } }
 
@@ -979,10 +985,12 @@ export class CarEntry {
       const a = this.list[i], me = a.person === G.me;
       // anything that takes the player elsewhere ends it at once
       if (a.g.parent !== a.group) { this.restore(a); this.list.splice(i, 1); continue; }
-      if (me && (G.inside || P.rag || G.dying || (a.out ? P.car || hypot(P.x - a.px, P.z - a.pz) > .6 : P.car !== a.car))) { this.end(a); this.list.splice(i, 1); continue; }
+      if (me && (G.inside || P.rag || G.dying || (a.out ? P.car || P.ride || hypot(P.x - a.px, P.z - a.pz) > .6 : a.ride ? P.ride !== a.ride || P.seat : P.car !== a.car))
+        || a.rider && abs(a.car.speed || 0) > (a.out ? 1.5 : 6)) { // or the driver sets off
+        this.end(a); this.list.splice(i, 1); continue; }
       if (me && !a.quick) { const k = G.keys, [x, y] = G.axes(0); if (k.ShiftLeft || k.ShiftRight || G.pad?.dash || 0) a.rush = true; a.push = abs(x) > .3 || abs(y) > .3 ? (a.push || 0) + dt : 0; if (a.push > .5) a.quick = true; }
       this.cutting(a); if ((a.age += dt) > 12) a.done = true; // whatever happens, nobody is stuck in a doorway
-      this.advance(a, dt * (me && a.car.speed > 3 ? 2.4 : a.rush || a.keep || a.after ? 1.7 : a.quick ? 1.3 : 1));
+      this.advance(a, dt * ((me || a.rider) && a.car.speed > 3 ? 2.4 : a.rush || a.keep || a.after ? 1.7 : a.quick ? 1.3 : 1));
       if (a.done) {
         const next = this.list.find(b => b.after === a);
         if (next) {

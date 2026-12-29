@@ -31,7 +31,7 @@ export function climbsOut(M, id, o) {
   const G = M.G, { c, v, f, d } = o; if (o.left) drop(M, o.left);
   if (!c || !v || !f || !(o.dist < 30) || d.i || d.o || d.wm || d.wy !== undefined || d.rg || abs(d.y) > .5 || c.group.parent !== v.group || hypot(f.vx, f.vz) > 3) return false;
   const x = d.x - f.x, z = d.z - f.z; if (hypot(x, z) > f.r + 2.2 || (x * cos(f.yaw) - z * sin(f.yaw)) * (Math.sign(f.spec.driver.x) || 1) <= 0) return false; // put somewhere else, or out on the far side: no way through the door
-  if (G.player.ride === f) M.getOff();
+  if (G.player.ride === f) M.getOff(0, 1);
   o.eng?.stop(); o.eng = null; v.setLights?.({ head: 0, brake: 0, indicator: 0, beacon: 0 }); f.vx = f.vz = 0;
   G.entry.start(f, c, true).to = o; o.left = { id, o, c, v, f, x: d.x, z: d.z, t: 0, park: null }; (M.lefts ||= new Set()).add(o.left); o.v = o.f = null; return true;
 }
@@ -54,14 +54,25 @@ export function leaving(M, dt) {
 }
 
 // ----- beside the driver: the same way in and out as the driver's, on the other side
-const beside = (car, spec) => ({ __proto__: car, spec: { ...spec, driver: { ...spec.driver, x: -spec.driver.x } } });
+const beside = (G, car) => { // and onto the very place the game seats them, which a real cabin moves a little
+  const s = car.spec, at = { position: { set(x, y, z) { at.x = x; at.y = y; at.z = z; } }, rotation: { set() {} } }; G.multi?.seat?.(at, s, 0, car.v); return { __proto__: car, spec: { ...s, driver: { ...s.driver, x: -s.driver.x } }, place: at.y === undefined || at.x * s.driver.x > 0 ? null : at };
+};
 const can = (G, o, car) => car && o.d.os === 0 && o.dist < 30 && abs(car.spec.driver.x) > .2 && hypot(car.vx || 0, car.vz || 0) < 1.5 && !G.fp && o.d.wm === 0;
 export function sitsDown(G, o, car) { // called on the frame a friend turns up in a seat, before they are put in it
   const g = o.c.group; if (g.parent !== G.scene || !can(G, o, car) || hypot(g.position.x - car.x, g.position.z - car.z) > 6) return;
-  const from = { x: g.position.x, z: g.position.z }, yaw = g.rotation.y; car.v.group.add(g); G.entry.start(beside(car, car.spec), o.c, false, from, yaw).rider = true; o.seat = car;
+  const from = { x: g.position.x, z: g.position.z }, yaw = g.rotation.y; car.v.group.add(g); G.entry.start(beside(G, car), o.c, false, from, yaw).rider = true; o.seat = car;
 }
 export function standsUp(G, o) { // and on the frame they are no longer in it; true while they are on the way
   const car = o.seat, g = o.c.group; if (o.up && G.entry.has(o.c) && g.parent?.parent) return true; o.up = 0; o.seat = null;
   if (!car || g.parent !== car.v?.group || !g.parent.parent || !can(G, o, car) || o.d.rg || abs(o.d.y) > .5) return false; const S = Math.sign(car.spec.driver.x), x = o.d.x - car.x, z = o.d.z - car.z;
-  if (hypot(x, z) > car.r + 2.2 || (x * cos(car.yaw) - z * sin(car.yaw)) * S >= 0) return false; const a = G.entry.start(beside(car, car.spec), o.c, true); a.to = o; a.rider = true; o.up = 1; return true;
+  if (hypot(x, z) > car.r + 2.2 || (x * cos(car.yaw) - z * sin(car.yaw)) * S >= 0) return false; const a = G.entry.start(beside(G, car), o.c, true); a.to = o; a.rider = true; o.up = 1; return true;
+}
+// the same on the passenger's own screen: the game has them in the seat, or on their feet at `to`, at once; this is what they see
+export function boards(G, car) {
+  const P = G.player, g = G.me.group, S = car.spec.driver.x; if (P.seat || g.parent !== G.scene || !(abs(S) > .2) || hypot(car.vx || 0, car.vz || 0) > 1.5 || P.y > .5 || P.rag || G.water?.swimming || hypot(P.x - car.x, P.z - car.z) > 6) return false;
+  car.v.group.add(g); const a = G.entry.start(beside(G, car), G.me, false, { x: P.x, z: P.z }, P.yaw); a.rider = true; a.ride = car; return true;
+}
+export function alights(G, car, seat, to) {
+  const S = car.spec.driver.x, x = to.x - car.x, z = to.z - car.z; if (seat || G.me.group.parent !== car.v?.group || !car.v.group.parent || !(abs(S) > .2) || hypot(car.vx || 0, car.vz || 0) > 1.5 || (x * cos(car.yaw) - z * sin(car.yaw)) * S >= 0) return false;
+  const a = G.entry.start(beside(G, car), G.me, true); a.px = to.x; a.pz = to.z; a.rider = true; return true;
 }

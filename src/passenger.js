@@ -27,7 +27,7 @@ export class Passenger {
   action(which) {
     const G = this.G, P = G.player, M = G.multi;
     if (!P.ride || !P.rideId || !M.on || G.dying || G.paused || G.typing || G.phone.el?.isConnected) return;
-    if (which === 'out') return M.getOff();
+    if (which === 'out') return M.getOff(0, 1);
     if (which === 'stop' && !(performance.now() < this.sent)) {
       const m = G.hud.lang() === 'en' ? stopRequest.en : stopRequest.gu;
       M.tell('chat', { m }, P.rideId);
