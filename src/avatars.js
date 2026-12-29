@@ -155,7 +155,7 @@ const CAST_MAP = {
   sevpuri: 'm_vest',
   constable: 'm_police',
   hetal: 'f_hetal',
-  champakmasi: 'f_champa',
+  champakmasi: 'f_auntie', // brown skin and black hair, as her description in characters.js says
   student_m: 'm_track',
   student_f: 'f_coat',
   office: 'm_office',
