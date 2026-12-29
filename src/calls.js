@@ -51,7 +51,7 @@ export class Calls {
     if (d.t === 'dm') { o.mt = (o.mt || []).filter(q => now - q < 6000); if (o.mt.length > 7) return; o.mt.push(now); const k = String(d.q || '').slice(0, 12); this.land(p.id, p.en, d.m, k, Date.now()); G.multi.tell('dma', { q: k }, key); }
     else if (d.t === 'dma') { const m = this.thread(p.id).find(q => q.m && q.k === d.q); if (m) { m.ok = 1; this.show(p.id); } }
     else if (d.t === 'dmt') { this.typed[p.id] = now + 2600; if (G.phone.app === 'msgs' && G.phone.arg === p.id) { this.show(p.id); clearTimeout(this.tyT); this.tyT = setTimeout(() => this.show(p.id), 2700); } }
-    else if (d.t === 'ring') this.ringing(p, !!d.v);
+    else if (d.t === 'ring') d.b && !this.c && !G.phone.bell ? this.rejoined(p) : this.ringing(p, !!d.v);
     else if (this.c?.p.key === key) { if (d.t === 'rok' && this.c.st === 'out') this.join(); if (d.t === 'rnc' && this.c.st === 'out') this.end(d.b ? X('લાઇન વ્યસ્ત છે', 'Line busy') : X('ફોન કાપી નાખ્યો', 'Call declined'), 1); if (d.t === 'rend') this.end(X('ફોન પૂરો', 'Call ended'), 1); }
     else if (d.t === 'rend' && G.phone.bell?.real?.key === key) this.unring(true);
   }
@@ -68,9 +68,18 @@ export class Calls {
   async join() { const c = this.c, M = this.G.multi; c.st = 'link'; clearInterval(c.tone); this.draw(); await this.open(c); if (this.c !== c) return; const to = c.p.key === 'host' ? M.up?.peer : c.p.key, m = to && M.p?.call(to, c.me); if (!m) return this.end(X('જોડાયું નહીં', 'Could not connect')); this.wire(m); }
   media(m) { const c = this.c, M = this.G.multi, key = m.peer === M.up?.peer && !M.hosting ? 'host' : m.peer; if (!c || c.st !== 'link' || c.p.key !== key || c.m) return m.close(); m.answer(c.me); this.wire(m); }
   wire(m) {
-    const c = this.c, G = this.G; c.m = m; m.on('stream', s => { if (this.c !== c || c.st === 'on') return; c.st = 'on'; c.t = 0; clearTimeout(c.out); clearInterval(c.tone); const a = c.a = new Audio(); a.srcObject = s; a.autoplay = true; a.playsInline = true; this.level(); a.play().catch(() => addEventListener('pointerdown', () => a.play().catch(() => {}), { once: true })); try { const x = G.audio.ctx, n = c.an = x.createAnalyser(); n.fftSize = 512; x.createMediaStreamSource(s).connect(n); c.buf = new Float32Array(512); } catch { /* only the moving mouth is lost */ } G.sfx('bell'); this.draw(); });
+    const c = this.c, G = this.G; c.m = m; m.on('stream', s => { if (this.c !== c || c.st === 'on') return; c.st = 'on'; c.t = c.t0 || 0; clearTimeout(c.out); clearInterval(c.tone); const a = c.a = new Audio(); a.srcObject = s; a.autoplay = true; a.playsInline = true; this.level(); a.play().catch(() => addEventListener('pointerdown', () => a.play().catch(() => {}), { once: true })); try { const x = G.audio.ctx, n = c.an = x.createAnalyser(); n.fftSize = 512; x.createMediaStreamSource(s).connect(n); c.buf = new Float32Array(512); } catch { /* only the moving mouth is lost */ } G.sfx('bell'); this.draw(); });
     m.on('close', () => this.c === c && this.end(X('ફોન પૂરો', 'Call ended'), 1)); m.on('error', () => this.c === c && this.end(X('લાઇન કપાઈ ગઈ', 'The line dropped')));
   }
+  // The host left and the room opens again under a new one, which cuts every line: who was talking is kept, and once both are
+  // back the one with the lower lasting id calls and the other picks up without being asked.
+  hold() { const c = this.c, pid = c?.p.o?.d.id; if (c?.st !== 'on' || !pid) return; this.was = { pid, video: c.video, t: c.t, at: performance.now() }; this.end(X('લાઇન કપાઈ ગઈ', 'The line dropped'), 1); }
+  kept(pid) { const w = this.was; if (!w || w.pid !== pid) return null; this.was = null; return performance.now() - w.at < 45000 && !this.c && !this.G.phone.bell && !this.G.dying && !this.G.life.s.jail ? w : null; }
+  back(key, o) {
+    const M = this.G.multi; if (!this.was || !(M.sid < o.d.id)) return; const w = this.kept(o.d.id), p = w && this.from(key); if (!p) return; const c = this.c = { p, video: w.video, st: 'out', t: 0, t0: w.t }, ring = () => c.st === 'out' && M.tell('ring', { v: w.video ? 1 : 0, b: 1 }, key);
+    this.card(); this.open(c); ring(); c.tone = setInterval(ring, 2000); c.out = setTimeout(() => this.c === c && c.st !== 'on' && this.end(X('જોડાયું નહીં', 'Could not connect')), 15000);
+  }
+  rejoined(p) { const w = this.kept(p.o.d.id); if (!w) return this.G.multi.tell('rend', {}, p.key); const c = this.c = { p, video: w.video, st: 'mic', t: 0, t0: w.t }; this.card(); this.open(c); this.say_(c); }
   level() { const c = this.c, S = this.G.set; if (c?.a) c.a.volume = Math.min(1, Math.max(0, (S.vol ?? 1) * (S.vox ?? 1))); }
   ringing(p, video) {
     const G = this.G, ph = G.phone, c = this.c; if (ph.bell?.real?.key === p.key) return; if (c?.p.key === p.key) { // a repeat, or both of you rang at once
@@ -96,7 +105,7 @@ export class Calls {
   }
   draw() { const c = this.c; if (!c?.el) return; const l = c.st === 'on' ? tm(c.t) : this.G.phone.b(c.st === 'mic' ? X('માઇક ખૂલે છે…', 'Opening the microphone…') : c.st === 'out' ? X('રિંગ વાગે છે…', 'Ringing…') : X('જોડાય છે…', 'Connecting…')), s = c.el.querySelector('small'); if (s.textContent !== l) s.textContent = l; c.el.querySelector('[data-c=mute]').classList.toggle('on', !!c.mute); }
   update(dt) {
-    const c = this.c, b = this.G.phone.bell; if (b?.real && !this.G.multi.others.has(b.real.key)) this.unring(true); if (!c) return; c.t += dt; if (!this.G.multi.others.has(c.p.key)) return this.end(X('લાઇન કપાઈ ગઈ', 'The line dropped'), 1);
+    const c = this.c, b = this.G.phone.bell; if (b?.real && !this.G.multi.others.has(b.real.key)) this.unring(true); if (!c) return; c.t += dt; if (!this.G.multi.others.has(c.p.key)) { this.hold(); return this.end(X('લાઇન કપાઈ ગઈ', 'The line dropped'), 1); }
     if (c.an && (c.lt = (c.lt || 0) - dt) < 0) { c.lt = .08; c.an.getFloatTimeDomainData(c.buf); let s = 0; for (const v of c.buf) s += v * v; c.talk = Math.sqrt(s / c.buf.length) > .012; this.level(); } this.draw(); if (c.face && (c.ft = (c.ft || 0) + dt) > .033) { c.face.render(c.ft, !!c.talk && c.st === 'on', false); c.ft = 0; }
   }
   // ----- the screens

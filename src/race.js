@@ -97,7 +97,10 @@ export class Race {
     let g = this.marks[n]; if (!g) { const G = this.G, m = new THREE.MeshBasicMaterial({ color: '#ffab1a', transparent: true, opacity: .8, fog: false }), a = new THREE.Mesh(new THREE.TorusGeometry(7.2, .13, 8, 40, Math.PI), m), t = document.createElement('canvas'); t.width = 256; t.height = 32; const x = t.getContext('2d'); for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#fff' : '#111'; x.fillRect(i * 16, j * 16, 16, 16); } g = this.marks[n] = new THREE.Group(); const f = new THREE.Mesh(new THREE.PlaneGeometry(14.2, 1.3), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(t), side: THREE.DoubleSide })); f.position.y = 5.6; g.add(a, f); g.a = a; g.f = f; G.scene.add(g); } return g;
   }
   gotAi(id, d) {
-    const R = this.on; if (!R || R.isLead || R.lead !== id || !Array.isArray(d.a)) return;
+    const R = this.on, M = this.G.multi; if (!R?.mates?.includes(id) || !Array.isArray(d.a)) return;
+    // after the host has gone, several may be driving the rivals: the lowest lasting id goes on, the others follow
+    if (R.isLead || R.lead !== id) { const now = R.isLead ? M.sid : M.others.get(R.lead)?.d.id; if (now && !(M.others.get(id)?.d.id < now)) return; this.takeLead(id); }
+    R.aiH = R.t;
     const w = num(d.w);
     for (const a of d.a.slice(0, R.aiCars.length)) {
       if (!Array.isArray(a)) continue;
@@ -112,7 +115,7 @@ export class Race {
   }
   takeLead(newLead) {
     const R = this.on, G = this.G; if (!R || !R.mates || !R.aiCars.length) return;
-    R.lead = newLead;
+    R.lead = newLead; R.aiH = R.t;
     if (newLead === G.multi.me && !R.isLead) {
       R.isLead = true;
       for (const e of R.aiCars) {
@@ -122,8 +125,13 @@ export class Race {
         this.follow(R.L, e);
         e.c.brain = dt => this.rival(e, dt);
       }
+    } else if (newLead !== G.multi.me && R.isLead) {
+      R.isLead = false; for (const e of R.aiCars) { if (e.c.gone) continue; e.net = 1; e.c.mode = 'net'; e.c.brain = null; e.buf = []; e.fin = 0; }
     }
   }
+  // A friend's line broke, or the host left and everybody has a new id: their place in the race is kept by their lasting id.
+  lost(id, o, soft) { const R = this.on, i = R?.mates ? R.mates.indexOf(id) : -1; if (i < 0 || !o.d.id) return; (R.was ||= new Map()).set(o.d.id, { i, fin: o.fin, lead: soft && R.lead === id }); R.mates[i] = ''; }
+  back(id, o) { const R = this.on, w = R?.was?.get(o.d.id); if (!w || !o.d.q && R.t > 8) return; /* a page opened again is no longer driving */ R.was.delete(o.d.id); R.mates[w.i] = id; o.fin = w.fin; if (w.lead) R.lead = id; }
   rank() { const R = this.on, A = [...R.all]; if (R.mates) for (const id of R.mates) { const o = this.G.multi.others.get(id); if (o) A.push({ d: o.d.q || 0, fin: o.fin, n: X(o.d.n, o.d.n), net: 1 }); } return A.sort((a, b) => (a.fin || 1e6) - (b.fin || 1e6) || b.d - a.d); }
   update(dt) {
     const G = this.G, R = this.on; if (!R?.me) return; const L = R.L, me = R.me, c = me.c, P = G.player; if (G.dying || G.life.s.jail || P.car !== c && !R.hold || c.gone) return this.end(X('રેસ છોડી દીધી', 'You left the race'));
@@ -139,7 +147,8 @@ export class Race {
             for (const id of live) G.multi.tell('rai', { w, a: list }, id);
           }
         }
-      } else {
+      } else if (R.t - (R.aiH ||= 0) > 3) this.takeLead(G.multi.me); // whoever drove the rivals has finished, left or gone silent
+      else {
         const lo = G.multi.others.get(R.lead), q = this.aq ||= {};
         for (const e of R.aiCars) if (!e.c.gone && e.buf.length) {
           const at = lo?.at !== undefined ? lo.at : e.buf.at(-1).w;
