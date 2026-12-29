@@ -18,6 +18,13 @@ export function fallOf(o, dt) {
   const k = 1 - exp(-dt * 20); r.t += dt; r.a += (q[1] - r.a) * k; r.e += (q[2] - r.e) * k; r.up += (q[3] - r.up) * k; r.roll += (q[4] - r.roll) * k; r.limp = !!q[5]; if (r.up < .004) r.up = 0; return r;
 }
 
+// ----- into the driver's seat. What we draw is a moment old, so the place still slides from beside the car into it while the
+// message already says they drive: a car that stands is put where it stands, not on top of the person beside it.
+export function inPlace(o) {
+  const d = o.d; if (!d.v || !o.c || hypot(d.vx, d.vz) > 3 || hypot(d.x - o.x, d.z - o.z) > 6) return o.snap = 0; if (!o.v && !d.i) o.snap = 1; if (!o.snap) return;
+  if (hypot(d.x - o.x, d.z - o.z) < .12 && abs(atan2(sin(d.a - o.yaw), cos(d.a - o.yaw))) < .06) return o.snap = 0; o.x = d.x; o.z = d.z; o.yaw = d.a; o.vx = o.vz = 0;
+}
+
 // ----- out of the driver's seat. The car a friend has left comes back a moment later as a parked car: until the driver
 // stands beside it, the one they sat in stays, with its door, and the parked one waits unseen in the same place.
 export function climbsOut(M, id, o) {

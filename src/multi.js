@@ -19,7 +19,7 @@ import { Car, COLORS } from './actors.js';
 import { COURSES } from './race.js';
 import { Ride } from './ride.js';
 import { LEAN } from './lean.js';
-import { packFall, checkFall, fallOf, climbsOut, leaving, drop, sitsDown, standsUp } from './seen.js';
+import { packFall, checkFall, fallOf, inPlace, climbsOut, leaving, drop, sitsDown, standsUp } from './seen.js';
 const PRE = 'gctr-regina-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', ST = ['idle', 'walk', 'run', 'jump', 'punch', 'garba', 'wave', 'talk', 'drinkchai', 'fall', 'sit', 'fight'];
 export const QUICK = [X('કેમ છો!', 'Kem cho!'), X('ચા પીવા આવો', 'Come for chai'), X('મારી પાછળ આવો', 'Follow me'), X('રેસ લગાવીએ?', 'Want to race?'), X('પોલીસ આવી!', 'Police!'), X('મસ્ત!', 'Nice one!')];
 const num = (v, d = 0) => Number.isFinite(v) ? v : d;
@@ -135,7 +135,7 @@ export class Multi {
     if (this.reRide && (performance.now() > this.reRide.until || P.car || G.inside)) this.reRide = null; { const o = this.reRide?.id && this.others.get(this.reRide.id); if (o?.d.v && !o.v && !P.ride) { P.x = o.d.x; P.z = o.d.z; } } // your friend drove on while your page opened: their car is only built near you
     for (const [id, o] of this.others) {
       const d = o.d; if (performance.now() - o.seen > 9000) { this.gone(id); continue; } const same = d.i && d.i === here, q0 = this.pose(o, now, dt), ox = o.x, oz = o.z;
-      if (q0) { o.x = q0.x; o.z = q0.z; o.y = q0.y; o.yaw = q0.a; o.vx = q0.vx; o.vz = q0.vz; o.sa = q0.sa; } o.sp += (Math.hypot(o.x - ox, o.z - oz) / Math.max(dt, .001) - o.sp) * .15; const dist = o.dist = Math.hypot(o.x - F.x, o.z - F.z);
+      if (q0) { o.x = q0.x; o.z = q0.z; o.y = q0.y; o.yaw = q0.a; o.vx = q0.vx; o.vz = q0.vz; o.sa = q0.sa; inPlace(o); } o.sp += (Math.hypot(o.x - ox, o.z - oz) / Math.max(dt, .001) - o.sp) * .15; const dist = o.dist = Math.hypot(o.x - F.x, o.z - F.z);
       if (dist > (o.c ? 340 : 270) && P.rideId !== id || (d.i || here) && !same) { if (P.ride && P.ride === o.f && d.i && !same) G.hud.note(X(`${d.n} અંદર ગયા`, `${d.n} went inside`), 'warn'); if (o.c || o.v) this.strip(o); continue; } if (!o.c) { if (made++) continue; // one newcomer a frame: building two at once shows as a hitch
         o.c = createCharacter(who(d.c)[0], 1); S.add(o.c.group); } if (o.bub && now > o.bubT) { o.bub = null; this.untag(o); } if (!o.tag) S.add(o.tag = this.label(d.n, o.bub));
       const key = d.v ? `${d.v}:${d.p}:${d.g}` : 0; if ((o.v?.key || 0) !== key && (d.v || !climbsOut(this, id, o))) { const on = !!(P.ride && P.ride === o.f && d.v); if (on) S.add(G.me.group); this.unCar(o, on); o.ddNote = 0; if (d.v) { const sp = VEHICLES[d.v]; o.v = createVehicle(d.v, { color: d.p >= 0 ? PAINTS[d.p][0] : undefined, seed: d.l }); o.v.key = key; o.v.lkSig = ''; S.add(o.v.group); underglow(o.v, sp, GLOWS[d.g][0]); o.f = this.fake(d.v, sp); o.f.v = o.v; o.f.x = o.x; o.f.z = o.z; o.f.yaw = o.yaw; if (on) { P.ride = o.f; P.rideId = id; const L = this.seats(sp), used = [...this.others].some(([k, q]) => k !== this.me && q.d.o === id && q.d.os === (P.seat || 0)); if ((P.seat || 0) >= L.length || used) { const n = this.free(id, sp); if (n < 0) { this.getOff(); G.hud.note(X('ગાડીમાં જગ્યા નથી', 'There is no seat left in that car'), 'warn'); } else { P.seat = n; this.send(); } } } } else if (!d.o) S.add(o.c.group); }
