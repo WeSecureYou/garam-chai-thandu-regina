@@ -192,6 +192,18 @@ export class Hud {
       if (this.prompt.hidden !== !advice) this.prompt.hidden = !advice;
       return;
     }
+    // The vendor remains usable, but the job vehicle is the next action.
+    const step = o?.optional && G.missions.cur?.s;
+    if (step?.type === 'drive' && step.car && !G.player.car && !G.entry.mine) {
+      if (G.nearCar() === step.car) {
+        k = 'F';
+        o = { gu: `${step.car.spec.gu}માં બેસો`, en: `Get in: ${step.car.spec.en}` };
+      } else {
+        this.put('prompt', this.lang() === 'en' ? 'Walk to the marked vehicle' : 'નિશાનવાળી ગાડી પાસે જાઓ');
+        this.prompt.hidden = false;
+        return;
+      }
+    }
     if (this.learn && (!o || o.optional || o === UI.pickupFare) && this.coach()) return;
     if (coarse && o === UI.pickupFare) o = { gu: 'મુસાફર માટે હૉર્ન વગાડો', en: 'Tap Horn to pick up a fare' };
     if (o) o = { gu: cut(o.gu), en: cut(o.en) }; if (!o) { if (!this.prompt.hidden) this.prompt.hidden = true; return; } const dc = codeFromShort(k), lbl = dc ? keyName(dc) : k; this.put('prompt', `<kbd data-k="${esc(dc || k)}">${esc(lbl)}</kbd>${esc(this.lang() === 'en' ? o.en : o.gu)}${this.lang() === 'both' && !coarse ? ' · ' + esc(o.en) : ''}`); this.prompt.hidden = false; }
