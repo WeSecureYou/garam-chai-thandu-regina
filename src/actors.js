@@ -215,25 +215,28 @@ export class Car {
     for (let k = 0; k <= m; k++) for (const post of [0, 1]) {
       const o = this.cs[k] - (S && m ? k === m ? S[post ? 4 : 0] : k === 0 ? -S[post ? 5 : 1] : 0 : 0), p = { x: this.x + sn * o, z: this.z + cs * o }, ox = p.x, oz = p.z, n = post ? this.G.hitPost(p, this.r) : W.push(p, this.r); if (!n) continue; this.x += p.x - ox; this.z += p.z - oz;
       const vn = this.vx * n.x + this.vz * n.z; if (vn >= 0) continue; const px = p.x - n.x * this.r, pz = p.z - n.z * this.r;
-      if (vn < -6) { impulse(this, null, -n.x, -n.z, px, pz, .35); const d = this.hit(-vn, px, pz, n.x, n.z, post ? .16 : Math.abs(n.x * sn + n.z * cs) > .82 ? this.spec.width / 2 : .45); this.x -= n.x * d; this.z -= n.z * d; }
+      if (vn < -6) {
+        // the nose is flat, not round like the circle that finds the post: up to half a metre off the middle the engine takes the whole speed
+        const side = Math.abs((px - this.x + p.x - ox) * cs - (pz - this.z + p.z - oz) * sn) / this.spec.width * 2, ahead = this.vx * sn + this.vz * cs, engine = post && k === m ? Math.max(-vn, ahead * clamp((.85 - side) / .3, 0, 1)) : -vn;
+        impulse(this, null, -n.x, -n.z, px, pz, .35); const d = this.hit(-vn, px, pz, n.x, n.z, post ? .16 : Math.abs(n.x * sn + n.z * cs) > .82 ? this.spec.width / 2 : .45, engine); this.x -= n.x * d; this.z -= n.z * d; }
       else { const b = 1.15; this.vx -= n.x * vn * b; this.vz -= n.z * vn * b; const tx = -n.z, tz = n.x, vt = this.vx * tx + this.vz * tz, mu = Math.min(.14, .025 + -vn * .014); this.vx -= tx * vt * mu; this.vz -= tz * vt * mu; this.yr += clamp((cs * n.x - sn * n.z) * o * -vn * .05, -1.6, 1.6); this.hit(-vn, px, pz, n.x, n.z); }
     }
   }
   // the body rocks on its springs away from the blow, bits fall off, and the metal stays bent
-  // v is the speed at which hitting a solid wall would have done the same, w half the width of the contact. Returns the metres crushed
-  hit(v, x = this.x, z = this.z, nx = 0, nz = 0, w = .4) {
+  // v is the speed at which hitting a solid wall would have done the same (engine: the same for the engine alone), w half the width of the contact. Returns the metres crushed
+  hit(v, x = this.x, z = this.z, nx = 0, nz = 0, w = .4, engine = v) {
     if (v < 1.2) return 0; const G = this.G, sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), soft = clamp(9 / Math.sqrt(this.spec.mass || 1200) * 4, .5, 1.6), k = Math.min(v, 14) * .055 * soft; this.bpv += (nx * sn + nz * cs) * -k; this.blv += (nx * cs - nz * sn) * k; if (v < 2.5) return 0;
     if (v >= 3.5) this.shock = 1; // whoever is at the wheel stands on the brake until it is over or a pedal is pressed
     if (v >= 4.5 && !this.spec.twoWheeler) this.knock = Math.max(this.knock > 0 ? this.knock : 0, clamp(v * .13, .5, 2.2));
-    let d = 0; if (nx || nz) { this.wound(v, x, z); const X = x - this.x, Z = z - this.z; d = this.v.dent?.(X * cs - Z * sn, X * sn + Z * cs, nx * cs - nz * sn, nx * sn + nz * cs, v, w) || 0; }
+    let d = 0; if (nx || nz) { this.wound(v, x, z, engine); const X = x - this.x, Z = z - this.z; d = this.v.dent?.(X * cs - Z * sn, X * sn + Z * cs, nx * cs - nz * sn, nx * sn + nz * cs, v, w) || 0; }
     this.dmg = v < 7 ? Math.max(this.dmg, Math.min(.3, this.dmg + v * v * 6e-4)) : clamp(this.dmg + v * v * .0011, 0, 1); // energy: 30 km/h 8 %, 60 km/h 30 %, 100 km/h 85 %; knocks alone never wreck a car
     if (this.hurt?.eng >= 1 && !G.race?.on && this.mode !== 'race') this.dmg = 1;
     if (G.time - this.crashT > .25) { this.crashT = G.time; G.sfx('crash', this, clamp(v / 14, .2, 1)); G.wreck.crash(x, .55, z, v, nx, nz, this.vx, this.vz); if (this.mode === 'player') { G.jolt(v, nx, nz); G.onCrash?.(v); } } this.v.setDamage(this.dmg); return d;
   }
   // what a hard blow does that stays: by where on the car it landed. A repair (setDamage(0)) takes it all away.
-  wound(v, x, z) {
+  wound(v, x, z, engine = v) {
     if (v < 8.5) return; const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), X = x - this.x, Z = z - this.z, along = X * sn + Z * cs, side = X * cs - Z * sn, sp = this.spec, H = this.v.hurt ||= { eng: 0, pull: 0, lamps: 0, glass: 0, bonnet: 0, wheel: [0, 0, 0, 0] };
-    if (along > sp.length * .24) { if (v > 9.2) H.lamps |= v > 17 ? 5 : side < 0 ? 4 : 1; if (v > 12.5) H.eng = Math.min(this.G.race?.on ? .4 : 1, Math.max(H.eng, .12) + (v - 12.5) ** 2 * .0045); if (v > 10) H.bonnet = Math.min(1, H.bonnet + (v - 10) * .07); } else if (along < -sp.length * .24 && v > 9.2) H.lamps |= v > 17 ? 10 : side < 0 ? 8 : 2;
+    if (along > sp.length * .24) { if (v > 9.2) H.lamps |= v > 17 ? 5 : side < 0 ? 4 : 1; if (engine > 12.5) H.eng = Math.min(this.G.race?.on ? .4 : 1, Math.max(H.eng, .12) + (engine - 12.5) ** 2 * .0045); if (v > 10) H.bonnet = Math.min(1, H.bonnet + (v - 10) * .07); } else if (along < -sp.length * .24 && v > 9.2) H.lamps |= v > 17 ? 10 : side < 0 ? 8 : 2;
     { const end = Math.abs(along) / sp.length > Math.abs(side) / sp.width; if (v > (end ? along > 0 ? 20 : 17 : 13)) H.glass |= end ? along > 0 ? 1 : 2 : side > 0 ? 4 : 8; } // a windscreen holds in most hits
     if (!sp.twoWheeler && Math.abs(Math.abs(along) - sp.wheelbase / 2) < .95 && Math.abs(side) > sp.width * .2) { const i = (along < 0 ? 2 : 0) + (side < 0 ? 1 : 0); const u = v - 13; if (u > 0) { H.wheel[i] = Math.min(.2, H.wheel[i] + u * .013); H.pull = clamp(H.pull + (side > 0 ? 1 : -1) * u * .01 * (i < 2 ? 1 : .5), -.12, .12); } }
     this._sy = null; this.v.mark = null;
