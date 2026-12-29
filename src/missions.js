@@ -1,3 +1,4 @@
+import { keyName } from './keys.js';
 import * as THREE from 'three';
 import { MISSIONS, UI } from './story.js';
 import { TO } from './lines.js';
@@ -75,6 +76,24 @@ export class Missions {
         } else n = `${Math.min(s.seconds, Math.floor(s.n))} / ${s.seconds}`;
       }
       else if (s.type === 'chase') { const d = Math.hypot(s.car.x - me.x, s.car.z - me.z); this.pts = [s.car]; this.r = 2.8; if (s.go) { s.bar = clamp(s.bar + (d < 13 ? dt / 6 : -dt / 30), 0, 1); if (s.car.dmg > .35) s.bar = 1; s.far = d > 330 ? (s.far || 0) + dt : 0; if (s.far > 14) return this.fail({ gu: 'ગાડી ભાગી ગઈ', en: 'They got away' }); n = `${Math.round(s.bar * 100)}%`; hud = { gu: 'પાછળ ચોંટી રહો અને ગાડી રોકો!', en: 'Stay on their tail to stop them!' }; if (s.bar >= 1) return this.step(); } else hud = s; }
+    }
+    // Keep the pickup instructions above the map, including the count and the real horn control.
+    if (c?.m === MISSIONS[0] && !G.talk) {
+      if (s.type === 'drive') {
+        title = { gu: 'ધ્રુવિલને લેવા જાઓ', en: 'Pick up Dhruvil' };
+        if (P.car?.id === s.vehicle) hud = { gu: 'કોર્નવોલ સેન્ટર જાઓ', en: 'Drive to Cornwall Centre' };
+      } else if (s.type === 'honk') {
+        const key = keyName('KeyH');
+        title = { gu: `હોર્ન · ${n}`, en: `Horn · ${n}` };
+        hud = !P.car ? { gu: 'ગાડીમાં બેસો', en: 'Get in a vehicle' }
+          : !near(this.pts[0], 45) ? { gu: 'કોર્નવોલ સેન્ટર પાછા જાઓ', en: 'Return to Cornwall Centre' }
+          : G.pad ? { gu: 'ધ્રુવિલને બોલાવવા હોર્ન દબાવો', en: 'Tap Horn to call Dhruvil' }
+          : { gu: `ધ્રુવિલને બોલાવવા ${key} દબાવો`, en: `Press ${key} to call Dhruvil` };
+        n = '';
+      } else if (s.type === 'goto') {
+        title = { gu: 'ધ્રુવિલને ઉતારો', en: 'Drop off Dhruvil' };
+        hud = { gu: 'યુનિવર્સિટી કેમ્પસ જાઓ', en: 'Drive to the University campus' };
+      }
     }
     this.marks.forEach((k, i) => { const p = this.pts?.[i]; k.visible = !!p && !G.talk; if (p) { k.position.set(p.x, 0, p.z); k.scale.set(this.r, 1.4 + this.r * .7, this.r); } }); if (c && !G.talk) G.hud.objective(title, hud, n); else if (!c && G.life.s.heist && G.multi.crew.size) G.hud.objective({ gu: 'મિત્રો સાથે લૂંટ', en: 'Heist with friends' }, { gu: 'ખજાનો વૉલ્ટમાં અંદર જાવ', en: 'Go into the Khajano Vault' }); else if (!c && !this.fare && m && !G.talk) this.meeting(m); this.taxi(dt);
   }
