@@ -117,7 +117,7 @@
     {"id": "bld-west", "at": {"x": -200, "z": 60, "yaw": -2, "cp": 0}, "cam": {"from": [-60, 75, 250], "to": [-250, 8, 20]}, "hour": 10, "weather": "sunny", "season": "summer"},
     {"id": "bld-stpaul", "at": {"x": -312, "z": -78, "yaw": 2.3, "cp": 0}, "cam": {"from": [-316, 2, -70], "to": [-266, 14, -122]}, "hour": 17, "weather": "sunny", "season": "summer"},
     {"id": "bld-landtitles", "at": {"x": -8, "z": 96, "yaw": -0.6, "cp": 0}, "cam": {"from": [-4, 3, 92], "to": [-32, 8, 124]}, "hour": 10, "weather": "sunny", "season": "summer"},
-    {"id": "bld-hail", "at": {"x": 4, "z": 298, "yaw": -1.6, "cp": 0}, "cam": {"from": [4, 2, 297], "to": [-20, 4, 300]}, "hour": 9, "weather": "sunny", "season": "summer"},
+    {"id": "bld-hail", "at": {"x": 4, "z": 298, "yaw": -1.6, "cp": 0}, "cam": {"from": [2, 2, 289], "to": [-18, 4, 299]}, "hour": 9, "weather": "sunny", "season": "summer"},
     {"id": "bld-phone", "at": {"x": -396, "z": 724, "yaw": -1.5, "cp": 0}, "cam": {"from": [-408, 2.5, 716], "to": [-440, 6.5, 715], "fov": 72}, "hour": 16, "weather": "sunny", "season": "summer"},
     { "id": "wall-porch", "at": { "x": 1409.5, "z": -205, "yaw": -1.0, "cp": -0.02 }, "hour": 14.5, "weather": "clear" },
     { "id": "wall-entry", "at": { "x": 919.6, "z": 2507.1, "yaw": -1.75, "cp": -0.02 }, "hour": 14, "weather": "clear" },

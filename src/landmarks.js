@@ -675,6 +675,9 @@ function globe(b) {
     const face_ = [e.P(r - 3.7, 13.8, .3), e.P(r + 3.7, 13.8, .3)]; for (let k = n; k >= 0; k--) face_.push(at(k, R, .3)); poly(face_, N(e), C('#a3947b'), T.plain);
     for (let k = 0; k < n; k++) { poly([at(k, R, .75), at(k + 1, R, .75), at(k + 1, R + .55, .75), at(k, R + .55, .75)], N(e), trim, T.plain); poly([at(k, R + .55, .75), at(k + 1, R + .55, .75), at(k + 1, R + .55, -.6), at(k, R + .55, -.6)], [0, 1, 0], SNOW, T.snow); poly([at(k, R, .3), at(k + 1, R, .3), at(k + 1, R, .75), at(k, R, .75)], [0, -1, 0], trim, T.plain); }
   }
+  // stone balconies over the corner doors, on heavy brackets
+  for (const e of edges(sq(r))) if (e.nx < -.7 || e.nz < -.7) { slab(e, r - 2.3, r + 2.3, 5.1, 5.45, 0, 1.45, trim, T.slab); for (const s of [-1.8, 1.45]) { slab(e, r + s, r + s + .35, 4.3, 5.1, 0, 1.1, trim, T.slab); slab(e, r + s, r + s + .35, 3.6, 4.3, 0, .6, trim, T.slab); }
+    slab(e, r - 2.3, r + 2.3, 6.25, 6.45, 1.15, 1.45, trim); for (const s of [-2.3, 2]) slab(e, r + s, r + s + .3, 5.45, 6.3, 0, 1.45, trim); if (!LOW) for (let s = -1.85; s < 1.8; s += .34) slab(e, r + s, r + s + .16, 5.45, 6.25, 1.2, 1.36, trim); }
   walls(sq(3.2), 13.8, 24, stone, T.slab); ring(sq(3.2), 17.8, 18.15, .4, trim); ring(sq(3.2), 19.9, 20.25, .4, trim); ring(sq(3.2), 23.6, 24.25, .6, trim);
   for (const e of edges(sq(3.2))) { const m = 3.2;
     for (const c of [.02, 2 * m - 1.62]) { slab(e, c, c + 1.6, 13.8, 17.8, 0, .3, stone, T.slab); slab(e, c, c + 1.6, 18.15, 19.9, 0, .3, stone, T.slab); slab(e, c + .3, c + 1, 20.25, 23.6, 0, .2, trim); }
@@ -1386,11 +1389,13 @@ function landtitles(b) {
 const slabRing = (P, y0, y1, d, col) => ring(P, y0, y1, d, col, { top: col, tl: T.plain });
 // Municipal Hail Building, 2100 Cornwall Street: orange brick, the entrance side in yellow stone with two columns. Its boards are not shown
 function hail(b) {
-  const P = pts(b.p), brick = C('#8f5636'), stone = C('#d6c39a'), H = 8.4;
+  const bb = bbox(pts(b.p)), brick = C('#8f5636'), stone = C('#d6c39a'), H = 8.4, W = 9.6, Z = bb.z0 + W;
+  const P = rectP(bb.x0, bb.z0, bb.x1, Z), R = rectP(bb.x0, Z, bb.x1 - 1.2, bb.z1); // the front stands at the corner, on the north end
   for (const e of edges(P)) { rect(e, 0, e.len, 0, 1, 0, stone, T.slab); rect(e, 0, e.len, 1, H, 0, brick, T.bare);
-    if (e.nx > .7) { const w = 9.5, a = 0; slab(e, a, a + w, 0, .9, 0, .5, stone, T.slab); for (const q of [.9, w - .9]) { const p = e.P(a + q, 0, .35); column(p[0], p[2], .42, .9, 7.2, stone, 10); } rect(e, a + 2, a + w - 2, .9, 4.6, .06, stone, T.slab); pane(e, a + 2.4, a + 5, 1.6, 4.1, .1); pane(e, a + 5.4, a + 7, 1, 4.1, .1); slab(e, a + 2, a + w - 2, 4.6, 5, 0, .3, stone); for (let k = 0; k < 3; k++) win(e, a + 3 + k * 1.75, 1.2, 5.3, 1.9, stone, .05); bays({ ...e, len: e.len - w }, 4, sc => { for (const y of [1.6, 5.3]) win(e, w + sc, 1.6, y, 1.9, stone, .05); }, 1); }
-    else if (e.nz > -.7) bays(e, 4.5, sc => { for (const y of [1.6, 5.3]) win(e, sc, 1.4, y, 1.8, null, .05); }, 1); }
+    if (e.nx > .7) { slab(e, 0, W, 0, .9, 0, .5, stone, T.slab); for (const q of [.9, W - .9]) { const p = e.P(q, 0, .35); column(p[0], p[2], .42, .9, 7.2, stone, 10); } rect(e, 2, W - 2, .9, 4.6, .06, stone, T.slab);
+      const at = u => e.tz < 0 ? u : W - u, G = (u0, u1, y0, y1) => pane(e, Math.min(at(u0), at(u1)), Math.max(at(u0), at(u1)), y0, y1, .1); G(2.4, 5, 1.6, 4.1); G(5.4, 7, 1, 4.1); slab(e, 2, W - 2, 4.6, 5, 0, .3, stone); slab(e, 2.3, W - 2.3, 5, 5.25, 0, .15, stone); for (let k = 0; k < 3; k++) win(e, W / 2 + (k - 1) * 1.8, 1.2, 5.4, 1.8, null, .05); } }
   ring(P, 7.2, 7.7, .3, stone); ring(P, 7.7, 8, .7, stone); parapet(P, 8, H + .6, brick, T.bare); roof(P, H - .2);
+  for (const e of edges(R)) { if (e.nz < -.7) continue; rect(e, 0, e.len, 0, 4.6, 0, brick, T.bare); rect(e, 0, e.len, 0, .5, .05, stone, T.slab); if (e.nx > .7) bays(e, 4.4, sc => win(e, sc, 2.4, 1, 2.3, stone, .05), .6); } ring(R, 4.4, 4.75, .12, stone); roof(R, 4.6);
 }
 // St. Paul's Cathedral, McIntyre Street and 12th Avenue: buff brick on fieldstone, steep brown roofs, a square tower with louvred lancets and a tapering shingled spire at the street corner
 function stpaul(b) {
