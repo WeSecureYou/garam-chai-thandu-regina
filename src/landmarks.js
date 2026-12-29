@@ -503,16 +503,18 @@ function saskpower(b) {
   // the long wavy north front and the two slanting backs have a window in every bay between white piers over ochre panels;
   // the curved ends are blank cream walls with one column of windows at each edge, as in photograph A
   const floors = 12, fh = (H - 7.6) / 13, TY = H - 2 - fh, full = new Set(['117,139.6', '120.6,137.2', '126.6,134.2', '140.6,128.5', '153.9,127.1', '161,125.6', '167.6,122.9', '177.1,116.3', '194.3,119.2', '186,126.6', '141,142', '135.6,143.5', '131.2,145.3', '125.4,148.4']), key = q => q.map(v => Math.round(v * 10) / 10).join();
-  const ochre = C('#e6d9b4'), E = edges(P); let any = false; for (const e of E) if (full.has(key(e.a)) && full.has(key(e.c))) any = true;
+  const ochre = C('#e6d9b4'), gold = C('#bfa566'), E = edges(P); let any = false; for (const e of E) if (full.has(key(e.a)) && full.has(key(e.c))) any = true;
+  const isFront = e => any && (full.has(key(e.a)) || full.has(key(e.c))) && e.len > 4;
   for (const e of E) {
-    if (e.len < .05) continue; const front = any && (full.has(key(e.a)) || full.has(key(e.c))) && e.len > 4; rect(e, 0, e.len, 4.6, TY, 0, front ? ochre : cream, T.slab);
+    if (e.len < .05) continue; const front = isFront(e); rect(e, 0, e.len, front || e.nz < -.2 ? 4.6 : 0, TY, 0, front ? e.nz > .2 ? gold : ochre : cream, T.slab);
     if (!front) { if (e.len > 4.5) for (const s of e.len > 9 ? [1.4, e.len - 1.4] : [e.len / 2]) for (let k = 0; k < floors; k++) win(e, s, 1.1, 6.2 + k * fh, fh * .5, null, .03); continue; }
     bays(e, 2.9, (sc, w) => { for (let k = 0; k < floors; k++) { const y = 6 + k * fh; pane(e, sc - w / 2 + .42, sc + w / 2 - .42, y, y + fh * .5, .06); if (!LOW) for (const q of [-1, 1]) rect(e, sc + q * w / 7 - .04, sc + q * w / 7 + .04, y, y + fh * .5, .1, white); } slab(e, sc - w / 2 - (sc > w ? .4 : 0), sc - w / 2 + .4, 5.5, TY + .5, 0, .28, white); });
     slab(e, e.len - .36, e.len, 5.5, TY + .5, 0, .4, white);
   }
   ring(S, TY - .2, TY + .15, .42, white); roof(P, TY);
   // top storey all of glass, a step behind the front, with a white fin at every bay
-  const top = offset(S, -1.3); for (const e of edges(top)) { if (e.len < .3) continue; rect(e, 0, e.len, TY, H - 2, 0, white, T.metal); if (e.len > 1.5) bays(e, 2.9, (sc, w) => { pane(e, sc - w / 2 + .1, sc + w / 2 - .1, TY + .75, H - 2.35, .05); rect(e, sc - w / 2 + .1, sc + w / 2 - .1, TY + 1.5, TY + 1.58, .08, white); slab(e, sc - w / 2 - .1, sc - w / 2 + .1, TY, H - 1.9, 0, 1.1, white); }); }
+  const top = offset(S, -1.3); for (const e of edges(top)) { if (e.len < .3) continue; rect(e, 0, e.len, TY, H - 2, 0, white, T.metal); const m = e.P(e.len / 2, 0, 1.3), near = E.reduce((a, q) => { const s = Math.max(0, Math.min(q.len, (m[0] - q.a[0]) * q.tx + (m[2] - q.a[1]) * q.tz)), d = Math.hypot(q.a[0] + q.tx * s - m[0], q.a[1] + q.tz * s - m[2]); return d < a[0] ? [d, q] : a; }, [1e9])[1]; // the blank ends stay blank up to the roof
+    if (e.len > 1.5 && isFront(near)) bays(e, 2.9, (sc, w) => { pane(e, sc - w / 2 + .1, sc + w / 2 - .1, TY + .75, H - 2.35, .05); rect(e, sc - w / 2 + .1, sc + w / 2 - .1, TY + 1.5, TY + 1.58, .08, white); slab(e, sc - w / 2 - .1, sc - w / 2 + .1, TY, H - 1.9, 0, 1.1, white); }); }
   ring(top, H - 2.3, H - 1.95, .3, white); roof(top, H - 2);
   const ph = offset(clean(P, 6), -3); walls(ph, H - 2, H + 2.2, white, T.metal); roof(ph, H + 2.2);
   for (const e of edges(ph)) if (e.len > 5 && e.nz > -.3) bays(e, 3.4, sc => pane(e, sc - 1.2, sc + 1.2, H - 1.2, H + .7, .05));
@@ -1205,8 +1207,8 @@ function willoughby(b) {
 
 // Trust & Loan Company Building, 1965 Hamilton Street: a small bank of brown brick with two stone columns under a heavy cornice
 function trustloan(b) {
-  const P = pts(b.p), bb = bbox(P), brick = C('#99644f'), stone = C('#c3b8a2'), stoneD = C('#a89c84'), wood = C('#4a2a1e'), dk = C('#2a2422'), H = 8.6;
-  for (const e of edges(P)) { rect(e, 0, e.len, 0, H, 0, brick, T.bare); if (e.nx > -.7) { if (Math.abs(e.nz) > .7) bays(e, 5, sc => win(e, sc, 1.2, 4.9, 1.5, stone), 1.4); slab(e, 0, e.len, 0, .8, 0, .12, stoneD); } }
+  const P = pts(b.p), bb = bbox(P), brick = C('#a0523d'), stone = C('#c3b8a2'), stoneD = C('#a89c84'), wood = C('#4a2a1e'), dk = C('#2a2422'), H = 8.6;
+  for (const e of edges(P)) { rect(e, 0, e.len, 0, H, 0, brick, T.bare); if (e.nx > -.7) { if (e.len > 4) bays(e, 4.2, sc => { win(e, sc, 1.1, 4.9, 1.6, stone); win(e, sc, 1.1, 1.3, 1.7, stone); }, 1.2); slab(e, 0, e.len, 0, .8, 0, .12, stoneD); } }
   const f = edge([bb.x0, bb.z1], [bb.x0, bb.z0]), Le = f.len, c = Le / 2;
   slab(f, 0, Le, 0, .75, -.1, .7, stone, T.lime); slab(f, 0, Le, 6.05, 6.4, 0, .45, stone, T.lime); slab(f, -.25, Le + .25, 7.15, 7.45, 0, .75, stoneD); for (const s of [.2, .9, Le - 1.2, Le - .5]) slab(f, s, s + .3, 6.85, 7.15, 0, .65, stoneD);
   for (const s of [0, Le - 1.9]) slab(f, s, s + 1.9, 6.4, H + .1, 0, .3, brick, T.bare); slab(f, 1.9, Le - 1.9, 7.45, H + .55, -.4, .14, brick, T.bare); slab(f, 1.8, Le - 1.8, H + .55, H + .8, -.45, .28, stoneD); for (const s of [0, Le - 1.9]) slab(f, s - .08, s + 1.98, H + .1, H + .32, -.4, .4, stoneD);
@@ -1324,8 +1326,8 @@ function canlifetower(b) {
     ring(Q, top - .25, top + .35, .4, C('#6d6f6e'), { l: T.metal }); roof(Q, top); };
   for (const e of edges(P)) { rect(e, 0, e.len, 0, 5, 0, dk); bays(e, 4.2, (sc, w) => { pane(e, sc - w / 2 + .4, sc + w / 2 - .4, .3, 3.7, .05); slab(e, sc - w / 2 - .4, sc - w / 2 + .4, 0, 5, 0, .25, gran, T.slab); }); slab(e, 0, e.len, 4, 5, 0, .3, gran, T.slab); } roof(P, 5);
   part([[116, Z0], [X1, Z0], [X1, -20], [116, -20]], 5, 22.2, 1.4);
-  part([[116.1, Z0], [X1 - .1, Z0], [X1 - .1, -29], [139, -24], [116.1, -24]], 22.2, 26.6, 4.3);
-  part([[116.2, Z0], [X1 - .2, Z0], [X1 - .2, -36], [141, -31.5], [126, -31.5], [116.2, -40]], 26.6, 35, 8.1);
+  part([[116.1, Z0], [X1 - .1, Z0], [X1 - .1, -29.5], [139.4, -29.5], [139.4, -24], [116.1, -24]], 22.2, 26.6, 4.3);
+  part([[116.2, Z0], [X1 - .2, Z0], [X1 - .2, -40], [139.6, -40], [139.6, -35.8], [134.6, -35.8], [134.6, -31.5], [121, -31.5], [121, -36], [116.2, -36]], 26.6, 35, 8.1);
   mast(122, -66, 136, -52, 35, 2.6, C('#a9aaa7'));
 }
 // RBC, 11th Avenue and Hamilton Street: eight storeys of pale grey metal bands and dark ribbons. Its signs are not shown: no free picture of them
@@ -1444,7 +1446,7 @@ function gardens(b) {
 
 // Blessed Sacrament church, Scarth Street: tan brick under steep green roofs in a cross, a silver spire at the west front, rectory and garage behind
 function blessed(b) {
-  POINTED = true; const tan = C('#a98d5f'), trim = C('#cdc4b0'), green = C('#0f6450'), silver = C('#b4babd'), dk = C('#2a2622'), white = C('#e6e4dc');
+  POINTED = true; const tan = C('#b8a076'), trim = C('#cdc4b0'), green = C('#0f6450'), silver = C('#b4babd'), dk = C('#2a2622'), white = C('#e6e4dc');
   const gab = (e, y, h, back, l = T.metal) => gable(e, e.len / 2, e.len + .7, y, h, -back, .35, tan, T.bare, green, l);
   const nave = rectP(117.2, 172.2, 156, 187.8), east = rectP(150, 171.2, 164.3, 190.3), arm = rectP(140.2, 168, 156, 191.4);
   for (const [R, y] of [[nave, 6.5], [east, 5.5], [arm, 6]]) for (const e of edges(R)) { rect(e, 0, e.len, 0, y, 0, tan, T.bare); rect(e, 0, e.len, 0, .9, .06, C('#8f8674'), T.lime); }
