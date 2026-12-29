@@ -1,6 +1,7 @@
 // Shops whose name does not say what they sell, or says the wrong thing: which room they open, and what is on their list.
 // A row is [room, menu, names]; a name matches from its start. Checked with: NAMES=1 node studio/shopcheck.mjs .
 const T = [
+  ['paan', 'paan', "royal paan"], ['parlour', 'cafe', "13th ave coffee|stone's throw|the french press|abstractions|the safe caf|skye caf|caf(é|e) français|craft services|cr(è|e)me caf|elle's cafe|bobbi joe|nicky's cafe|cafe royale|cuppa t|brewed awaking|momentum|tracks cafe"],
   ['sushi', 'sushi', "bon sushi|edo grill|yoshi|i love sushi|let's sushi|hachisushi|wasabi$|panda - ramen|arigato"],
   ['pho', 'pho', "viet thai|phomilu|viet-trung|qu[aáà]n ngon|saigon by|mai phoung|regina pho|thai garden|thai basil|mekong|angkor|hung kitchen|hgoy hoa"],
   ['kids', 'kids', "the children's place|carter's|kids clothing|nico lady"], ['suits', 'suits', "dean renwick|colin o'brian|boss$|mr\\. big and tall|trinos|moores"],
