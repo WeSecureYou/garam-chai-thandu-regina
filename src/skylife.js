@@ -955,11 +955,12 @@ export class SkyLife {
               uCamPos.z + fwd.y * (u + aBData.z) + rgt.y * (at.y + aBData.x)
             );
             sc = 1.0;
-            // Rhythmic goose wingbeat with outer wing lag
+            // Rhythmic goose wingbeat with outer wing lag, joined continuously at |x| = 0.56
             float beat = uTime * 5.2 + aBData.w;
-            flap = sin(beat) * 0.52;
-            if (aPart > 2.5) flap = sin(beat - 0.55) * 0.72;
-            p.y += abs(p.x) * flap;
+            float innerFlap = sin(beat) * 0.52;
+            float outerFlap = sin(beat - 0.55) * 0.72;
+            float ax = abs(p.x);
+            p.y += min(ax, 0.56) * innerFlap + max(ax - 0.56, 0.0) * outerFlap;
             sc *= smoothstep(750.0, 620.0, length(at));
           } else if (aBKind < 1.5) {
             // Loose flock of starlings / crows at dusk (and faint in morning/day)
