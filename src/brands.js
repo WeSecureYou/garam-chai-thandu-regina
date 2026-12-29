@@ -54,6 +54,8 @@ export const MENUS = {
   suits: [I('સૂટ', 'Wool suit', 399, { m: 22, w: 10 }), I('શર્ટ', 'Dress shirt', 69.99, { m: 8 }), I('ટાઈ', 'Tie', 34.99, { m: 6 }), I('મફલર', 'Scarf', 39.99, { w: 14 })],
   garden: [I('લાલ ફૂલનું કૂંડું', 'Poinsettia', 14.99, { m: 12 }), I('છોડનું કૂંડું', 'Potted plant', 9.99, { m: 8 }), I('બીજ', 'Seeds', 3.49, { m: 4 }), I('રોડ સોલ્ટ, વીસ કિલો', 'Ice salt, 20 kg', 11.99)],
   bikes: [I('સાઇકલનું તાળું', 'Bike lock', 39.99), I('હેલ્મેટ', 'Helmet', 59.99, { m: 4 }), I('ગરમ મોજાં', 'Winter gloves', 34.99, { w: 16 })],
+  sushi: [eat('વેજ સુશી', 'Veggie sushi', 8.99, 28), eat('સૅમન નિગિરી', 'Salmon nigiri', 11.5, 32), bowl('મિસો સૂપ', 'Miso soup', 4.5, 18, { w: 18 }), sip('ગ્રીન ટી', 'Green tea', 2.49, 18)],
+  pho: [bowl('ગરમ ફો', 'Hot pho', 14.5, 56, { w: 24 }), eat('સ્પ્રિંગ રોલ', 'Spring rolls', 7.25, 24), bowl('થાઈ કરી', 'Thai curry', 15.5, 54, { w: 16 }), sip('બરફવાળી કોફી', 'Vietnamese coffee', 5.25, 6, { e: 18 })],
   jewel: [I('ચાંદીની વીંટી', 'Silver ring', 79.99, { m: 14 }), I('સોનાની ચેન', 'Gold chain', 349, { m: 24 }), I('બુટ્ટી', 'Earrings', 39.99, { m: 10 }), I('ઘડિયાળ', 'Watch', 189, { m: 16 })],
   leaf: [I('લાકડાની ટ્રે', 'Wooden tray', 16.99, { m: 4 }), sip('હેમ્પ ચા', 'Hemp tea', 6.99, 8, { m: 8 }), I('સુગંધી મીણબત્તી', 'Scented candle', 14.99, { m: 8 }), I('ટોપી', 'Shop toque', 24.99, { w: 20 })],
   books: [I('નવલકથા', 'Novel', 21.99, { m: 16 }), I('કોમિક', 'Comic', 5.99, { m: 8 }), I('બોર્ડ ગેમ', 'Board game', 44.99, { m: 22 }), I('બુકમાર્ક', 'Bookmark', 3.49, { m: 2 })],
