@@ -1241,13 +1241,13 @@ function hill3(b) {
 
 // Co-operators Place, 1900 Albert Street: a ten storey glass block at 12th Avenue, a lower part with sandstone bands beside it, and a low wing to the south
 function cooperators(b) {
-  const bb = bbox(pts(b.p)), H = b.h, tint = mirror(.42, .7, 1), span = mirror(.36, .62, .95), bar = C('#46596a'), tan = C('#c3a27e'), dk = C('#2b333a'), lobby = C('#a8b7b4'), teal = C('#1268a4'), o = { tint, span, bar, sh: .28 };
+  const bb = bbox(pts(b.p)), H = b.h, tint = mirror(.32, .6, .98), span = mirror(.26, .52, .92), bar = C('#3a4a58'), tan = C('#cca87e'), dk = C('#1b2025'), lobby = C('#a8b7b4'), bandBlue = C('#0b64b2'), o = { tint, span, bar, sh: .28 };
   const north = [[bb.x0, bb.z0], [-436.9, bb.z0], [-433, -74.6], [-430.3, -71.6], [-429.5, -41.4], [-433.5, -38.6], [bb.x0, -38.6]], fh = H / 10;
   for (const e of edges(north)) {
     rect(e, 0, e.len, 0, H, 0, dk);
     if (e.len < 6) { curtain(e, 0, e.len, 2 * fh, H, 1.6, fh, o); pane(e, .1, e.len - .1, .3, 2 * fh - .5, .05, lobby); continue; }
-    curtain(e, 0, e.len, 2 * fh, H, 1.6, fh, o); rect(e, 0, e.len, 8 * fh - .1, 8 * fh + .9, .13, teal, T.metal); // the brighter band under the top two storeys
-    curtain(e, 0, e.len, .4, fh - .3, 2.4, fh, { tint: lobby, span, bar, sh: 0 }); curtain(e, 0, e.len, fh + .3, 2 * fh - .2, 2.4, fh, { tint: C('#5d5148'), span, bar, sh: 0 });
+    curtain(e, 0, e.len, 2 * fh, H, 1.6, fh, o); rect(e, 0, e.len, 8 * fh - .1, 8 * fh + .95, .14, bandBlue, T.plain); // saturated cobalt band under top two storeys
+    curtain(e, 0, e.len, .4, fh - .3, 2.4, fh, { tint: lobby, span, bar, sh: 0 }); curtain(e, 0, e.len, fh + .3, 2 * fh - .2, 2.4, fh, { tint: C('#1a2026'), span, bar, sh: 0 });
   }
   ring(north, H - .15, H + .5, .1, bar, { l: T.metal }); roof(north, H + .5); box(bb.x0 + 8, bb.z0 + 9, bb.x0 + 24, bb.z0 + 25, H + .5, H + 3.6, C('#8d979e'), T.metal);
   const banded = (P, nf, top = 0) => { for (const e of edges(P)) { rect(e, 0, e.len, 0, nf * fh, 0, dk); for (let f = 0; f < nf; f++) { const y = f * fh; if (f > 0 || top) slab(e, 0, e.len, y - .1, y + 1.35, 0, .25, tan, T.slab, tan, T.slab); const n = Math.max(1, Math.round(e.len / 1.6)); for (let i = 0; i < n; i++) pane(e, i * e.len / n + .03, (i + 1) * e.len / n - .03, y + (f ? 1.4 : .3), y + fh - .12, .05, f ? tint : lobby); } } ring(P, nf * fh - .1, nf * fh + 1.1, .25, tan, { l: T.slab }); roof(P, nf * fh + .9); };
