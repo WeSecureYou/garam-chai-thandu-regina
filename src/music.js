@@ -285,14 +285,14 @@ function sheetHtml(phone) {
     return `<button class="mus-sh-row${has ? ' on' : ''}" data-a="mus:shtog:${i}">${plCoverHtml(p, 'mus-sh-cov')}<span class="mus-tx"><b>${esc(p.name)}</b><em>${plMeta(phone, p)}</em></span><span class="mus-sh-tick">${has ? IC.check : IC.plus}</span></button>`;
   }).join('');
   return `<div class="mus-sheet-wrap" data-a="mus:shclose"><div class="mus-sheet" role="dialog" aria-label="${escQ(b('પ્લેલિસ્ટમાં ઉમેરો', 'Add to playlist'))}" data-hold>
-    <div class="mus-sh-head">${picHtml(t)}<div class="mus-tx"><b>${title}</b><em>${sub}</em></div><button class="mus-sq" data-a="mus:shclose" aria-label="Close">✕</button></div>
+    <div class="mus-sh-head">${picHtml(t)}<div class="mus-tx"><b>${title}</b><em>${sub}</em></div><button class="mus-sq" data-a="mus:shclose" aria-label="${phone.b(X('બંધ કરો', 'Close'))}">✕</button></div>
     <div class="mus-sh-body">
       <div class="mus-sh-quick"><button data-a="mus:shnext">${b('પછી વગાડો', 'Play next')}</button><button data-a="mus:shqueue">${b('કતારમાં ઉમેરો', 'Add to queue')}</button></div>
       ${libRow}
       <div class="mus-sh-sec">${b('પ્લેલિસ્ટ', 'Playlists')} · ${m.playlists.length}/${PL_MAX}</div>
       ${pls || `<p class="mut">${b('હજી કોઈ પ્લેલિસ્ટ નથી. નીચે બનાવો.', 'No playlists yet. Create one below.')}</p>`}
       <form class="mus-sh-new" onsubmit="return false">
-        <input id="mussheetpl" type="text" maxlength="${PL_NAME_MAX}" placeholder="${escQ(b('નવી પ્લેલિસ્ટનું નામ', 'New playlist name'))}" value="${escQ(S.sheetNew || '')}" aria-label="New playlist name">
+        <input id="mussheetpl" type="text" maxlength="${PL_NAME_MAX}" placeholder="${escQ(b('નવી પ્લેલિસ્ટનું નામ', 'New playlist name'))}" value="${escQ(S.sheetNew || '')}" aria-label="${phone.b(X('નવી પ્લેલિસ્ટનું નામ', 'New playlist name'))}">
         <button type="button" class="cta" data-a="mus:shnew">${b('બનાવો', 'Create')}</button>
       </form>
     </div>
@@ -348,7 +348,7 @@ function afterRender(phone) {
 
 const titleOf = (phone, t) => phone.b({ gu: t?.gu || t?.t || '', en: t?.t || t?.gu || '' });
 const picHtml = t => `<span class="mus-picwrap"><i>${IC.note}</i>${picOf(t) ? `<img src="${escQ(picOf(t))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>`;
-const addBtn = (src, idx, extra = '') => `<button class="mus-sq mus-add" data-a="mus:sh:${src}:${idx}" aria-label="Add to playlist" title="Add to playlist">${IC.plus}</button>${extra}`;
+const addBtn = (phone, src, idx, extra = '') => `<button class="mus-sq mus-add" data-a="mus:sh:${src}:${idx}" aria-label="${phone.b(X('પ્લેલિસ્ટમાં ઉમેરો', 'Add to playlist'))}" title="${phone.b(X('પ્લેલિસ્ટમાં ઉમેરો', 'Add to playlist'))}">${IC.plus}</button>${extra}`;
 function trackRow(phone, t, main, extra = '') {
   const T = phone.G.tube, cur = same(T.cur, t);
   return `<div class="mus-row${cur ? ' cur' : ''}"><button class="mus-main" data-a="mus:${main}">${picHtml(t)}<span class="mus-tx"><b>${titleOf(phone, t)}</b><em>${esc(t.by || (t.file ? phone.b(X('મારું ગીત', 'My song')) : 'YouTube'))}${t.len ? ' · ' + fmtLen(t.len) : ''}</em></span>${cur ? `<span class="mus-eq">${IC.note}</span>` : ''}</button>${extra}</div>`;
@@ -359,8 +359,8 @@ function foot(phone) {
   const tabs = [['home', 'ઘર', 'Home', IC.home], ['search', 'શોધ', 'Search', IC.search], ['library', 'લાઈબ્રેરી', 'Library', IC.lib], ['radio', 'રેડિયો', 'Radio', IC.radio]];
   const mini = cur && S.tab !== 'now' ? `<button class="mus-mini" data-a="mus:tab:now">${picHtml({ ...cur, t: T.liveTitle || cur.t })}
     <span class="mus-tx"><b>${esc(T.liveTitle || (phone.G.hud.lang() === 'en' ? cur.t : cur.gu || cur.t) || 'YouTube')}</b><em>${esc(T.liveAuthor || cur.by || 'YouTube')}</em></span>
-    <span class="mus-minibtn" data-a="mus:toggle" role="button" aria-label="Play or pause">${T.isPlaying() ? IC.pause : IC.play}</span></button>` : '';
-  return `<div class="mus-foot">${mini}<nav class="mus-tabs" aria-label="Music">${tabs.map(([k, gu, en, i]) => `<button data-a="mus:tab:${k}" class="${S.tab === k ? 'on' : ''}" aria-label="${en}">${i}<span>${phone.b(X(gu, en))}</span></button>`).join('')}</nav></div>`;
+    <span class="mus-minibtn" data-a="mus:toggle" role="button" aria-label="${phone.b(X('વગાડો કે રોકો', 'Play or pause'))}">${T.isPlaying() ? IC.pause : IC.play}</span></button>` : '';
+  return `<div class="mus-foot">${mini}<nav class="mus-tabs" aria-label="${phone.b(X('સંગીત', 'Music'))}">${tabs.map(([k, gu, en, i]) => `<button data-a="mus:tab:${k}" class="${S.tab === k ? 'on' : ''}" aria-label="${en}">${i}<span>${phone.b(X(gu, en))}</span></button>`).join('')}</nav></div>`;
 }
 
 // how the music reaches the car: YouTube through its own window (laptops), the player's own files everywhere
@@ -369,12 +369,12 @@ function speakers(phone) {
   return `<h4>${b('ગાડીનાં સ્પીકર', 'Car speakers')}</h4>` + (T.win ? `<p class="mut">${b('YouTube ગાડીનાં સ્પીકરમાં વાગે છે ✓', 'YouTube is playing through the car’s speakers ✓')}</p><button class="cta alt" data-a="mus:winoff">${b('પાછું સાદું કરો', 'Back to the normal player')}</button>`
     : T.canLink ? `<p class="mut">${b('ગીત સીધું ગાડીનાં સ્પીકરમાંથી સંભળાશે. એક નાની બારી ખૂલશે; એમાં શરૂ કરો દબાવી આ ટેબ શેર કરવાની હા પાડો.', 'Hear YouTube from the car itself. A small window opens: press Start there and allow sharing that tab.')}</p><button class="cta" data-a="mus:win">${b('YouTube ગાડીનાં સ્પીકરમાં', 'YouTube through the car’s speakers')}</button>`
     : `<p class="mut">${b('આ બ્રાઉઝર YouTube નો અવાજ ગેમને આપતું નથી. નીચે ઉમેરેલાં તમારાં ગીતો અને રેડિયો ગાડીનાં સ્પીકરમાં વાગશે.', 'This browser does not let the game shape YouTube’s sound. Your own songs below, and the radio, do play through the car’s speakers.')}</p>`)
-    + `<h4>${b('મારાં ગીતો', 'My songs')}${L.length ? ' · ' + L.length : ''}</h4>` + L.map((t, i) => trackRow(phone, t, `my:${i}`, addBtn('my', i, `<button class="mus-sq" data-a="mus:mydel:${i}" aria-label="Remove">✕</button>`))).join('')
+    + `<h4>${b('મારાં ગીતો', 'My songs')}${L.length ? ' · ' + L.length : ''}</h4>` + L.map((t, i) => trackRow(phone, t, `my:${i}`, addBtn(phone, 'my', i, `<button class="mus-sq" data-a="mus:mydel:${i}" aria-label="${phone.b(X('દૂર કરો', 'Remove'))}">✕</button>`))).join('')
     + `<button class="cta${L.length ? ' alt' : ''}" data-a="mus:myadd">${b('મારી ગીતની ફાઇલ ઉમેરો', 'Add my music files')}</button><p class="fine">${b('ફાઇલ આ ડિવાઇસ પર જ રહે છે.', 'Files stay on this device.')}</p>`;
 }
 
 function plRow(phone, p, i, extra = '') {
-  return `<div class="mus-row"><button class="mus-main" data-a="mus:plopen:${i}">${plCoverHtml(p)}<span class="mus-tx"><b>${esc(p.name)}</b><em>${plMeta(phone, p)}</em></span></button><button class="mus-sq" data-a="mus:plplay:${i}" aria-label="Play">${IC.play}</button>${extra}</div>`;
+  return `<div class="mus-row"><button class="mus-main" data-a="mus:plopen:${i}">${plCoverHtml(p)}<span class="mus-tx"><b>${esc(p.name)}</b><em>${plMeta(phone, p)}</em></span></button><button class="mus-sq" data-a="mus:plplay:${i}" aria-label="${phone.b(X('વગાડો', 'Play'))}">${IC.play}</button>${extra}</div>`;
 }
 
 function home(phone) {
@@ -382,8 +382,8 @@ function home(phone) {
   const rec = m.recent.slice(0, 6);
   const pls = m.playlists;
   return `<h4>${phone.b(X('ગુજરાતી સંગ્રહ · YouTube', 'Gujarati collections · YouTube'))}</h4>
-  <div class="mus-cards">${TUBE.map((t, i) => `<div class="mus-card"><button class="mus-cardtap" data-a="mus:col:${i}"><span class="mus-cardpic">${picHtml(t)}</span><b>${titleOf(phone, t)}</b><em>${esc(t.by || 'YouTube')}</em></button><button class="mus-cardadd" data-a="mus:sh:col:${i}" aria-label="Add to playlist">${IC.plus}</button></div>`).join('')}</div>
-  ${rec.length ? `<h4>${phone.b(X('આગળ સાંભળો', 'Continue listening'))}</h4>` + rec.map((t, i) => trackRow(phone, t, `rec:${i}`, addBtn('rec', i))).join('') : ''}
+  <div class="mus-cards">${TUBE.map((t, i) => `<div class="mus-card"><button class="mus-cardtap" data-a="mus:col:${i}"><span class="mus-cardpic">${picHtml(t)}</span><b>${titleOf(phone, t)}</b><em>${esc(t.by || 'YouTube')}</em></button><button class="mus-cardadd" data-a="mus:sh:col:${i}" aria-label="${phone.b(X('પ્લેલિસ્ટમાં ઉમેરો', 'Add to playlist'))}">${IC.plus}</button></div>`).join('')}</div>
+  ${rec.length ? `<h4>${phone.b(X('આગળ સાંભળો', 'Continue listening'))}</h4>` + rec.map((t, i) => trackRow(phone, t, `rec:${i}`, addBtn(phone, 'rec', i))).join('') : ''}
   ${speakers(phone)}
   <h4>${phone.b(X('તમારી પ્લેલિસ્ટ', 'Your playlists'))}${pls.length ? ' · ' + pls.length : ''}</h4>
   ${pls.length ? pls.map((p, i) => plRow(phone, p, i)).join('') : `<p class="mut">${phone.b(X('હજી કોઈ પ્લેલિસ્ટ નથી. લાઈબ્રેરીમાં બનાવો.', 'No playlists yet. Make one in Library.'))}</p>`}
@@ -406,26 +406,26 @@ function searchView(phone) {
   } else if (S.state === 'done' && S.results?.length === 0) body = `<p class="mut">${phone.b(X(`“${S.q}” માટે કોઈ ગીત મળ્યું નથી. બીજા શબ્દો અજમાવો.`, `No songs found for “${S.q}”. Try other words.`))}</p>`;
   else if (S.state === 'done') body = S.results.map((t, i) => {
     const menu = S.menu === i ? `<div class="mus-menu"><button data-a="mus:nextres:${i}">${phone.b(X('પછી વગાડો', 'Play next'))}</button><button data-a="mus:queueres:${i}">${phone.b(X('કતારમાં ઉમેરો', 'Add to queue'))}</button><button data-a="mus:sh:res:${i}">${phone.b(X('પ્લેલિસ્ટમાં ઉમેરો', 'Add to playlist'))}</button><button data-a="mus:addres:${i}">${phone.b(X('લાઈબ્રેરીમાં ઉમેરો', 'Add to library'))}</button></div>` : '';
-    return trackRow(phone, t, `playres:${i}`, addBtn('res', i, `<button class="mus-sq" data-a="mus:menu:${i}" aria-label="More">${IC.dots}</button>`)) + menu;
+    return trackRow(phone, t, `playres:${i}`, addBtn(phone, 'res', i, `<button class="mus-sq" data-a="mus:menu:${i}" aria-label="${phone.b(X('વધુ', 'More'))}">${IC.dots}</button>`)) + menu;
   }).join('');
   else body = `<p class="mut">${phone.b(X('ગીતનું નામ કે ગાયક લખો, પછી શોધો દબાવો અથવા Enter દબાવો.', 'Type a song or singer, then tap Search or press Enter.'))}</p>
     <div class="chips">${['Praful Dave', 'Hemu Gadhvi', 'Gujarati bhajan', 'Old Gujarati film songs'].map(q => `<button data-a="mus:try:${escQ(q)}">${esc(q)}</button>`).join('')}</div>`;
-  return `<form class="mus-search" onsubmit="return false"><span class="mus-sic">${IC.search}</span><input id="musq" type="search" autocomplete="off" autocapitalize="off" enterkeyhint="search" placeholder="${escQ(phone.b(X('ગીતો શોધો', 'Search songs')))}" value="${escQ(S.q)}" aria-label="Search"><button type="button" class="mus-go" data-a="mus:search">${phone.b(X('શોધો', 'Search'))}</button></form>
+  return `<form class="mus-search" onsubmit="return false"><span class="mus-sic">${IC.search}</span><input id="musq" type="search" autocomplete="off" autocapitalize="off" enterkeyhint="search" placeholder="${escQ(phone.b(X('ગીતો શોધો', 'Search songs')))}" value="${escQ(S.q)}" aria-label="${phone.b(X('શોધો', 'Search'))}"><button type="button" class="mus-go" data-a="mus:search">${phone.b(X('શોધો', 'Search'))}</button></form>
   ${body}
   <h4>${phone.b(X('લિંકથી ઉમેરો', 'Add from a link'))}</h4>
-  <form class="add" onsubmit="return false"><input type="url" inputmode="url" id="muslink" placeholder="youtube.com/watch?v=…" value="${escQ(S.link || '')}" aria-label="YouTube link"><button type="button" class="cta" data-a="mus:addlink">${phone.b(X('ઉમેરો', 'Add'))}</button></form>
+  <form class="add" onsubmit="return false"><input type="url" inputmode="url" id="muslink" placeholder="youtube.com/watch?v=…" value="${escQ(S.link || '')}" aria-label="${phone.b(X('YouTube લિંક', 'YouTube link'))}"><button type="button" class="cta" data-a="mus:addlink">${phone.b(X('ઉમેરો', 'Add'))}</button></form>
   <p class="fine">YouTube</p>`;
 }
 
 function plDetailView(phone, p, idx) {
   const S = st(phone), b = (gu, en) => phone.b(X(gu, en));
   const delArmed = S.plDelArm === idx;
-  const renForm = S.plRenameOpen ? `<form class="add mus-inline" onsubmit="return false"><input id="musplren" type="text" maxlength="${PL_NAME_MAX}" value="${escQ(S.plRenameVal)}" placeholder="${escQ(b('નવું નામ', 'New name'))}" aria-label="Rename playlist"><button type="button" class="cta" data-a="mus:plren">${b('સાચવો', 'Save')}</button></form>` : '';
+  const renForm = S.plRenameOpen ? `<form class="add mus-inline" onsubmit="return false"><input id="musplren" type="text" maxlength="${PL_NAME_MAX}" value="${escQ(S.plRenameVal)}" placeholder="${escQ(b('નવું નામ', 'New name'))}" aria-label="${phone.b(X('પ્લેલિસ્ટનું નામ બદલો', 'Rename playlist'))}"><button type="button" class="cta" data-a="mus:plren">${b('સાચવો', 'Save')}</button></form>` : '';
   const items = p.items.length
     ? p.items.map((t, i) => trackRow(phone, t, `plitem:${idx}:${i}`,
-      `<button class="mus-sq mus-sm" data-a="mus:plup:${idx}:${i}" ${i ? '' : 'disabled'} aria-label="Move up">${IC.up}</button>`
-      + `<button class="mus-sq mus-sm" data-a="mus:pldn:${idx}:${i}" ${i < p.items.length - 1 ? '' : 'disabled'} aria-label="Move down">${IC.down}</button>`
-      + addBtn(`pl:${idx}`, i, `<button class="mus-sq mus-sm" data-a="mus:plrm:${idx}:${i}" aria-label="Remove">✕</button>`))).join('')
+      `<button class="mus-sq mus-sm" data-a="mus:plup:${idx}:${i}" ${i ? '' : 'disabled'} aria-label="${phone.b(X('ઉપર ખસેડો', 'Move up'))}">${IC.up}</button>`
+      + `<button class="mus-sq mus-sm" data-a="mus:pldn:${idx}:${i}" ${i < p.items.length - 1 ? '' : 'disabled'} aria-label="${phone.b(X('નીચે ખસેડો', 'Move down'))}">${IC.down}</button>`
+      + addBtn(phone, `pl:${idx}`, i, `<button class="mus-sq mus-sm" data-a="mus:plrm:${idx}:${i}" aria-label="${phone.b(X('દૂર કરો', 'Remove'))}">✕</button>`))).join('')
     : `<p class="mut">${b('આ પ્લેલિસ્ટ ખાલી છે. કોઈ પણ ગીત પર + દબાવીને અહીં ઉમેરો.', 'This playlist is empty. Tap + on any song to add it here.')}</p>`;
   return `<button class="mus-back" data-a="mus:plclose">${b('‹ લાઈબ્રેરી', '‹ Library')}</button>
     <div class="mus-plhead">${plCoverHtml(p, 'mus-plcov')}<div class="mus-plmeta"><h3>${esc(p.name)}</h3><em>${plMeta(phone, p)} · ${p.items.length}/${PL_ITEMS_MAX}</em></div></div>
@@ -447,22 +447,22 @@ function library(phone) {
   const saved = s.tube || [];
   if (S.plView >= 0 && m.playlists[S.plView]) return plDetailView(phone, m.playlists[S.plView], S.plView);
   const head = `<h4>${b('સાચવેલાં ગીતો', 'Saved songs')} · ${saved.length}/${LIB_MAX}</h4>`;
-  const rows = saved.length ? saved.map((t, i) => trackRow(phone, t, `lib:${i}`, addBtn('lib', i, `<button class="mus-sq" data-a="mus:lmenu:${i}" aria-label="More" aria-expanded="${S.lmenu === i}">${IC.dots}</button>`))
-    + (S.lmenu === i ? `<div class="mus-menu"><button data-a="mus:up:${i}" ${i ? '' : 'disabled'} aria-label="Move up">↑ ${b('ઉપર', 'Up')}</button><button data-a="mus:down:${i}" ${i < saved.length - 1 ? '' : 'disabled'} aria-label="Move down">↓ ${b('નીચે', 'Down')}</button><button data-a="mus:nextlib:${i}">${b('પછી વગાડો', 'Play next')}</button><button data-a="mus:qlib:${i}">${b('કતારમાં ઉમેરો', 'Add to queue')}</button><button data-a="mus:del:${i}">${b('કાઢો', 'Remove')}</button></div>` : '')).join('')
+  const rows = saved.length ? saved.map((t, i) => trackRow(phone, t, `lib:${i}`, addBtn(phone, 'lib', i, `<button class="mus-sq" data-a="mus:lmenu:${i}" aria-label="${phone.b(X('વધુ', 'More'))}" aria-expanded="${S.lmenu === i}">${IC.dots}</button>`))
+    + (S.lmenu === i ? `<div class="mus-menu"><button data-a="mus:up:${i}" ${i ? '' : 'disabled'} aria-label="${phone.b(X('ઉપર ખસેડો', 'Move up'))}">↑ ${b('ઉપર', 'Up')}</button><button data-a="mus:down:${i}" ${i < saved.length - 1 ? '' : 'disabled'} aria-label="${phone.b(X('નીચે ખસેડો', 'Move down'))}">↓ ${b('નીચે', 'Down')}</button><button data-a="mus:nextlib:${i}">${b('પછી વગાડો', 'Play next')}</button><button data-a="mus:qlib:${i}">${b('કતારમાં ઉમેરો', 'Add to queue')}</button><button data-a="mus:del:${i}">${b('કાઢો', 'Remove')}</button></div>` : '')).join('')
     : `<p class="mut">${b('હજી કોઈ ગીત સાચવ્યું નથી. કોઈ પણ ગીત પર + દબાવો.', 'Nothing saved yet. Tap + on any song to save it.')}</p>`;
   const pls = m.playlists.map((p, i) => {
     const armed = S.plDelArm === i;
     return plRow(phone, p, i, `<button class="mus-sq${armed ? ' mus-danger' : ''}" data-a="mus:pldel:${i}" aria-label="${armed ? 'Confirm delete playlist' : 'Delete playlist'}">${armed ? '✓' : '✕'}</button>`);
   }).join('');
   const impForm = S.impOpen ? `<form class="mus-imp" onsubmit="return false">
-    <input id="musimplink" type="url" inputmode="url" placeholder="youtube.com/playlist?list=…" value="${escQ(S.impLink || '')}" aria-label="YouTube playlist link">
-    <input id="musimpname" type="text" maxlength="${PL_NAME_MAX}" placeholder="${escQ(b('પ્લેલિસ્ટનું નામ', 'Playlist name'))}" value="${escQ(S.impName || '')}" aria-label="Playlist name">
+    <input id="musimplink" type="url" inputmode="url" placeholder="youtube.com/playlist?list=…" value="${escQ(S.impLink || '')}" aria-label="${phone.b(X('YouTube પ્લેલિસ્ટની લિંક', 'YouTube playlist link'))}">
+    <input id="musimpname" type="text" maxlength="${PL_NAME_MAX}" placeholder="${escQ(b('પ્લેલિસ્ટનું નામ', 'Playlist name'))}" value="${escQ(S.impName || '')}" aria-label="${phone.b(X('પ્લેલિસ્ટનું નામ', 'Playlist name'))}">
     <div class="chips"><button type="button" data-a="mus:impdo">${b('ઉમેરો', 'Import')}</button><button type="button" data-a="mus:imptog">${b('રદ કરો', 'Cancel')}</button></div>
     <p class="fine">${b('YouTube શોધ API પ્લેલિસ્ટનાં ગીતોની યાદી નથી આપતું; આ લિંક આખી પ્લેલિસ્ટ તરીકે ઉમેરાશે.', 'The YouTube search API does not list songs inside a playlist; the link is saved as a playable playlist item.')}</p>
   </form>` : '';
   return `<h4>${b('પ્લેલિસ્ટ', 'Playlists')} · ${m.playlists.length}/${PL_MAX}</h4>
   ${pls || `<p class="mut">${b('હજી કોઈ પ્લેલિસ્ટ નથી.', 'No playlists yet.')}</p>`}
-  <form class="add" onsubmit="return false"><input id="muspl" type="text" maxlength="${PL_NAME_MAX}" placeholder="${escQ(b('નવી પ્લેલિસ્ટનું નામ', 'New playlist name'))}" value="${escQ(S.plNewName || '')}" aria-label="Playlist name"><button type="button" class="cta" data-a="mus:newpl">${b('બનાવો', 'Create')}</button></form>
+  <form class="add" onsubmit="return false"><input id="muspl" type="text" maxlength="${PL_NAME_MAX}" placeholder="${escQ(b('નવી પ્લેલિસ્ટનું નામ', 'New playlist name'))}" value="${escQ(S.plNewName || '')}" aria-label="${phone.b(X('પ્લેલિસ્ટનું નામ', 'Playlist name'))}"><button type="button" class="cta" data-a="mus:newpl">${b('બનાવો', 'Create')}</button></form>
   <div class="chips"><button data-a="mus:imptog">${b('YouTube પ્લેલિસ્ટ લિંક ઉમેરો', 'Import YouTube playlist link')}</button></div>
   ${impForm}
   ${head}${rows}
@@ -483,22 +483,22 @@ function nowView(phone) {
   if (!cur) return `<div class="mus-slot" data-mus-slot><span>${b('હાલ કંઈ વાગતું નથી', 'Nothing is playing')}</span></div><p class="mut">${b('ઘર, શોધ કે લાઈબ્રેરીમાંથી ગીત પસંદ કરો.', 'Pick a song from Home, Search or Library.')}</p>`;
   const { t, d } = T.getPos(), pc = d ? Math.min(1000, Math.round(t / d * 1000)) : 0, saved = inLib(G, cur);
   const title = T.liveTitle || (G.hud.lang() === 'en' ? cur.t : cur.gu || cur.t) || 'YouTube';
-  const qSaveForm = S.qSaveOpen && T.queue.length ? `<form class="add mus-inline" onsubmit="return false"><input id="musqsave" type="text" maxlength="${PL_NAME_MAX}" placeholder="${escQ(b('પ્લેલિસ્ટનું નામ', 'Playlist name'))}" value="${escQ(S.qSaveName || '')}" aria-label="Playlist name"><button type="button" class="cta" data-a="mus:qsave">${b('સાચવો', 'Save')}</button></form>` : '';
+  const qSaveForm = S.qSaveOpen && T.queue.length ? `<form class="add mus-inline" onsubmit="return false"><input id="musqsave" type="text" maxlength="${PL_NAME_MAX}" placeholder="${escQ(b('પ્લેલિસ્ટનું નામ', 'Playlist name'))}" value="${escQ(S.qSaveName || '')}" aria-label="${phone.b(X('પ્લેલિસ્ટનું નામ', 'Playlist name'))}"><button type="button" class="cta" data-a="mus:qsave">${b('સાચવો', 'Save')}</button></form>` : '';
   return `<div class="mus-np"><div class="mus-slot" data-mus-slot>${T.win || cur.file ? `<span>${b(cur.file ? 'ગાડીનાં સ્પીકરમાં વાગે છે' : 'મ્યુઝિકની બારીમાં વાગે છે', cur.file ? 'Playing through the car’s speakers' : 'Playing in the music window')}</span>` : ''}</div><div>
   <div class="mus-nowt"><h3>${esc(title)}</h3><p>${cur.file ? esc(cur.by || b('મારું ગીત', 'My song')) : esc(T.liveAuthor || cur.by || 'YouTube') + ' · YouTube'}</p></div>
-  <input type="range" class="mus-seek" min="0" max="1000" step="1" value="${pc}" data-mus-seek aria-label="Seek">
+  <input type="range" class="mus-seek" min="0" max="1000" step="1" value="${pc}" data-mus-seek aria-label="${phone.b(X('ગીતમાં આગળ કે પાછળ જાઓ', 'Seek'))}">
   <div class="mus-times"><span data-mus-cur>${fmtLen(t) || '0:00'}</span><span data-mus-dur>${fmtLen(d || cur.len)}</span></div>
   <div class="mus-ctl">
-    <button data-a="mus:shuffle" class="${T.shuffle ? 'on' : ''}" aria-label="Shuffle">${IC.shuffle}</button>
-    <button data-a="mus:prev" aria-label="Previous">${IC.prev}</button>
-    <button class="big" data-a="mus:toggle" aria-label="Play or pause">${T.isPlaying() ? IC.pause : IC.play}</button>
-    <button data-a="mus:next" aria-label="Next">${IC.next}</button>
-    <button data-a="mus:repeat" class="${T.repeat !== 'off' ? 'on' : ''}" aria-label="Repeat">${IC.repeat}<small>${T.repeat === 'one' ? '1' : T.repeat === 'all' ? b('બધું', 'All') : b('બંધ', 'Off')}</small></button>
+    <button data-a="mus:shuffle" class="${T.shuffle ? 'on' : ''}" aria-label="${phone.b(X('આડાઅવળા ક્રમમાં વગાડો', 'Shuffle'))}">${IC.shuffle}</button>
+    <button data-a="mus:prev" aria-label="${phone.b(X('પાછલું ગીત', 'Previous'))}">${IC.prev}</button>
+    <button class="big" data-a="mus:toggle" aria-label="${phone.b(X('વગાડો કે રોકો', 'Play or pause'))}">${T.isPlaying() ? IC.pause : IC.play}</button>
+    <button data-a="mus:next" aria-label="${phone.b(X('આગલું ગીત', 'Next'))}">${IC.next}</button>
+    <button data-a="mus:repeat" class="${T.repeat !== 'off' ? 'on' : ''}" aria-label="${phone.b(X('ફરી વગાડો', 'Repeat'))}">${IC.repeat}<small>${T.repeat === 'one' ? '1' : T.repeat === 'all' ? b('બધું', 'All') : b('બંધ', 'Off')}</small></button>
   </div></div></div>
   <label class="mus-vol"><span class="mus-vic">${IC.vol}</span><input type="range" min="0" max="1" step=".05" value="${G.set.radio ?? .8}" data-v="radio"><b>${Math.round((G.set.radio ?? .8) * 100)}</b></label>
   <div class="chips"><button data-a="mus:sh:cur:0">${IC.plus} ${b('પ્લેલિસ્ટમાં ઉમેરો', 'Add to playlist')}</button>${cur.file ? '' : saved ? `<button disabled>${b('લાઈબ્રેરીમાં છે ✓', 'In library ✓')}</button>` : `<button data-a="mus:addcur">${b('લાઈબ્રેરીમાં ઉમેરો', 'Add to library')}</button>`}<button data-a="mus:stop">${b('બંધ કરો', 'Stop')}</button></div>
   <h4>${b('કતાર', 'Queue')}${T.queue.length ? ' · ' + T.queue.length : ''}</h4>
-  ${T.queue.length ? T.queue.map((q, i) => trackRow(phone, q, `qplay:${i}`, addBtn('q', i, `<button class="mus-sq" data-a="mus:qrm:${i}" aria-label="Remove from queue">✕</button>`))).join('')
+  ${T.queue.length ? T.queue.map((q, i) => trackRow(phone, q, `qplay:${i}`, addBtn(phone, 'q', i, `<button class="mus-sq" data-a="mus:qrm:${i}" aria-label="${phone.b(X('યાદીમાંથી દૂર કરો', 'Remove from queue'))}">✕</button>`))).join('')
     + `<div class="chips"><button data-a="mus:qsaveopen">${b('કતાર પ્લેલિસ્ટ તરીકે સાચવો', 'Save queue as playlist')}</button><button data-a="mus:qclear">${b('કતાર ખાલી કરો', 'Clear queue')}</button></div>${qSaveForm}`
     : `<p class="mut">${b('કતાર ખાલી છે. કોઈ પણ ગીત પર + દબાવીને ઉમેરો.', 'Queue is empty. Tap + on any song to add one.')}</p>`}`;
 }
