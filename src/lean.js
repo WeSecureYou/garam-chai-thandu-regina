@@ -1,8 +1,9 @@
-// Phones have little memory to spare. Once a picture or shape is on the graphics chip, its working copy here is let go.
+// Once a picture or shape is on the graphics chip, its working copy here is let go: on every device, not only phones. On High the copies
+// were 1 GB, and Safari stops the game about 0.15 s every half minute to clean up when a page holds that much.
 export const LEAN = matchMedia('(pointer:coarse)').matches || new URLSearchParams(location.search).has('lean');
-export const leanTex = t => { if (!LEAN || !t) return t; const c = t.image; t.onUpdate = () => { t.onUpdate = null; if (c instanceof HTMLCanvasElement) c.width = c.height = 1; else if (t.image?.data) t.image.data = null; }; return t; };
+export const leanTex = t => { if (!t) return t; const c = t.image; t.onUpdate = () => { t.onUpdate = null; if (c instanceof HTMLCanvasElement) c.width = c.height = 1; else if (t.image?.data) t.image.data = null; }; return t; };
 const drop = function () { this.array = new this.array.constructor(0); };
-export const leanGeo = g => { if (!LEAN || !g || g.userData.lean) return g; g.userData.lean = 1; g.computeBoundingSphere(); g.computeBoundingBox(); for (const k in g.attributes) g.attributes[k].onUpload?.(drop); g.index?.onUpload(drop); return g; };
+export const leanGeo = g => { if (!g || g.userData.lean) return g; g.userData.lean = 1; g.boundingSphere || g.computeBoundingSphere(); g.boundingBox || g.computeBoundingBox(); for (const k in g.attributes) g.attributes[k].onUpload?.(drop); g.index?.onUpload(drop); return g; };
 // Models carry bump and shine pictures that phones never use: they are skipped before they are unpacked (4 to 16 MB each).
 export const leanLoad = l => { if (LEAN) l.register(p => ({ name: 'lean', beforeRoot() { for (const m of p.json.materials || []) { const b = m.pbrMetallicRoughness; delete m.normalTexture; delete m.occlusionTexture; if (b?.metallicRoughnessTexture) { delete b.metallicRoughnessTexture; b.roughnessFactor = .78; } } return null; } })); return l; };
 export const CAP = { model: 512 };

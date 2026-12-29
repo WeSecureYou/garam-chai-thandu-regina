@@ -117,10 +117,11 @@ function paintInside(g, x, y, w, h, b) {
   r('rgba(0,0,0,.32)', 0, 0, 1, .06); r('rgba(0,0,0,.28)', 0, .92, 1, .08);
 }
 
-function paintSheet(b, seed, gu) {
+// in steps, one a frame: after Safari has let go of its fonts, the words alone cost 60 ms in one go
+function* paintSheet(b, seed, gu) {
   const k = LEAN ? .5 : 1, c = canvas(1024 * k, 1024 * k), g = c.getContext('2d'); g.scale(k, k);
   // Crisp brand sign (alpha-cutout for raised channel letters)
-  drawSign(g, 1024, 256, b);
+  drawSign(g, 1024, 256, b); yield;
 
   // Pylon face: branded header + real fuel prices for petrol stations, or drive-thru/hours LED board
   g.save(); g.translate(0, 256);
@@ -140,9 +141,9 @@ function paintSheet(b, seed, gu) {
     word(g, b.drive ? 'DRIVE-THRU' : hoursText(b.hours).en, 256, 274, 34, '#fff', { max: 420 });
     word(g, PROMOS[seed % PROMOS.length].gu, 256, 322, 24, '#9fe0ff', { font: 'guj', wt: 600, max: 420 });
   }
-  g.restore();
+  g.restore(); yield;
 
-  paintInside(g, 512, 256, 512, 384, b);
+  paintInside(g, 512, 256, 512, 384, b); yield;
 
   // Two designed window promo posters with graphic framing, badge & small print
   for (const i of [0, 1]) {
@@ -159,7 +160,7 @@ function paintSheet(b, seed, gu) {
     lines.forEach((t, n) => word(g, t, x + 128, 748 + n * 40, 30, fg, { font: 'guj', max: 204 }));
     word(g, p.en, x + 128, 886, 15, fg, { font: 'sans', wt: 700, max: 204 });
     word(g, 'ASK INSIDE · DETAILS APPLY', x + 128, 922, 11, fg, { font: 'sans', wt: 600, max: 204 });
-    g.restore();
+    g.restore(); yield;
   }
 
   // Crisp vinyl door hours decal with border & payment badges
@@ -173,7 +174,7 @@ function paintSheet(b, seed, gu) {
   word(g, t.gu, 640, 766, 26, '#111', { font: 'guj', max: 208 });
   word(g, t.en, 640, 804, 21, '#333', { max: 208 });
   word(g, '♿  VISA · MC · Interac', 640, 850, 17, '#444', { font: 'sans', wt: 700, max: 208 });
-  g.restore();
+  g.restore(); yield;
 
   // Window neon OPEN / ખુલ્લું sign
   g.save();
@@ -374,16 +375,22 @@ function buildChannelGeos(b) {
   return { front, side };
 }
 
-const sheets = new Map();
-function takeSheet(b, seed) {
-  let s = sheets.get(b.id); if (s) { s.n++; return s; }
-  const t = texture(paintSheet(b, seed));
+// Sheets in use, and the last few that no shop near you needs any more: you often drive past the same chain again.
+const sheets = new Map(), spare = new Map(), SPARE = LEAN ? 3 : 8;
+function* sheetSteps(b, seed) {
+  const c = yield* paintSheet(b, seed); yield;
+  const ch = signTypeFor(b) === 'channel' ? buildChannelGeos(b) : null, t = texture(c);
   const art = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: .2, vertexColors: true, alphaTest: .4, roughness: .48 });
   const side = new THREE.MeshLambertMaterial({ map: t, vertexColors: true, alphaTest: .4 });
-  const ch = signTypeFor(b) === 'channel' ? buildChannelGeos(b) : null;
-  s = { n: 1, t, art, side, ch, id: b.id }; sheets.set(b.id, s); return s;
+  return { n: 0, t, art, side, ch, id: b.id };
 }
-const giveSheet = s => { if (--s.n) return; s.t.dispose(); s.art.dispose(); s.side.dispose(); if (s.ch) { s.ch.front.dispose(); if (s.ch.side) s.ch.side.dispose(); } sheets.delete(s.id); };
+const ready = b => sheets.has(b.id) || spare.has(b.id);
+function putBy(s) { spare.delete(s.id); spare.set(s.id, s); if (spare.size > SPARE) { const [id, o] = spare.entries().next().value; spare.delete(id); o.t.dispose(); o.art.dispose(); o.side.dispose(); if (o.ch) { o.ch.front.dispose(); o.ch.side?.dispose(); } } }
+function takeSheet(b, seed) {
+  let s = sheets.get(b.id) || spare.get(b.id); if (!s) { const it = sheetSteps(b, seed); let r; do r = it.next(); while (!r.done); s = r.value; }
+  spare.delete(b.id); sheets.set(b.id, s); s.n++; return s;
+}
+const giveSheet = s => { if (--s.n) return; sheets.delete(s.id); putBy(s); };
 
 const THEME_WALL = { fastfood: '#8c8076', coffee: '#6e5546', pizza: '#a0503c', restaurant: '#4a4038', supermarket: '#cfc8ba', bigbox: '#b9b4aa', electronics: '#3d4450', pharmacy: '#e4e2dc', clothing: '#2f2f33', fuelshop: '#d8d4cb', furniture: '#d5cec2', boutique: '#b7a48e', bank: '#c9c6bf' };
 
@@ -392,6 +399,7 @@ export class Storefronts {
   update(dt) {
     const G = this.G, F = G.focus;
     if (G.inside) return;
+    if (this.job) { const q = this.job.next(); if (q.done) { this.job = null; if (!ready({ id: q.value.id })) putBy(q.value); } }
     if ((this.t -= dt) < 0) { this.t = .25; this.stream(F); }
     const night = G.sky.U.night.value, M = sharedMats(); M.glow.color.setScalar(.45 + night * .75);
     for (const f of this.live.values()) {
@@ -407,7 +415,7 @@ export class Storefronts {
     want.sort((a, b) => a[0] - b[0]); if (want.length > MAX) want.length = MAX;
     const keep = new Set(want.map(w => w[1]));
     for (const [s, f] of this.live) if (!keep.has(s)) this.free(s, f);
-    for (const [, s] of want) if (!this.live.has(s)) { this.live.set(s, this.make(s)); break; }
+    for (const [, s] of want) if (!this.live.has(s)) { if (ready(s.brand)) { this.live.set(s, this.make(s)); break; } this.job ||= sheetSteps(s.brand, s.seed); }
   }
   free(s, f) { this.G.scene.remove(f.g); for (const g of f.geos) g.dispose(); for (const w of f.walls) this.G.walls.remove(w); giveSheet(f.sheet); this.live.delete(s); }
   clear() { for (const [s, f] of this.live) this.free(s, f); }

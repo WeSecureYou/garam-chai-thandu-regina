@@ -18,7 +18,7 @@ const BAG = [X('લો તમારી થેલી! કેચપ અંદર �
 const ids = () => Object.entries(VEHICLES).filter(([k, v]) => v.weight && !v.twoWheeler && !v.open && !v.lux && v.length < 5.3 && v.height < 2.1 && k !== 'police').map(q => q[0]);
 
 export class DriveThru {
-  constructor(G) { this.G = G; this.plans = new Map(); this.live = new Map(); this.t = 0; this.order_ = null; this.kinds = ids(); }
+  constructor(G) { this.G = G; this.plans = new Map(); this.live = new Map(); this.arts = new Map(); this.t = 0; this.order_ = null; this.kinds = ids(); }
   // a lane along one wall of the building, keeping the wall on the driver's left
   plan(s) {
     const G = this.G, a = s.yaw, ox = s.x - Math.sin(a) * 1.7, oz = s.z - Math.cos(a) * 1.7;
@@ -42,15 +42,17 @@ export class DriveThru {
   }
   // world position to lane coordinates: x towards the wall, s along the lane
   local(q, x, z) { const dx = x - q.x, dz = z - q.z; return { x: dx * q.hz - dz * q.hx, s: dx * q.hx + dz * q.hz }; }
-  paint(s) {
+  // one board per chain, painted a few lines a frame and kept: its words cost up to 60 ms in one go
+  *paint(s) {
     const b = s.brand, c = canvas(512, 512), g = c.getContext('2d'), L = MENUS[b.menu] || [];
-    g.fillStyle = '#14110f'; g.fillRect(0, 0, 512, 384); g.fillStyle = b.bg; g.fillRect(0, 0, 512, 64); word(g, b.show, 256, 34, 40, b.fg, { max: 490 });
-    L.slice(0, 7).forEach((i, k) => { const y = 90 + k * 42; word(g, i.gu, 16, y, 24, '#fff', { font: 'guj', align: 'left', max: 210 }); word(g, i.en, 236, y, 17, '#c9b99c', { font: 'sans', wt: 600, align: 'left', max: 190 }); word(g, money(i.c), 466, y, 22, '#ffd76a', { max: 80 }); });
+    g.fillStyle = '#14110f'; g.fillRect(0, 0, 512, 384); g.fillStyle = b.bg; g.fillRect(0, 0, 512, 64); word(g, b.show, 256, 34, 40, b.fg, { max: 490 }); yield;
+    for (const [k, i] of L.slice(0, 7).entries()) { if (k % 3 === 2) yield; const y = 90 + k * 42; word(g, i.gu, 16, y, 24, '#fff', { font: 'guj', align: 'left', max: 210 }); word(g, i.en, 236, y, 17, '#c9b99c', { font: 'sans', wt: 600, align: 'left', max: 190 }); word(g, money(i.c), 466, y, 22, '#ffd76a', { max: 80 }); } yield;
     g.fillStyle = b.bg; g.fillRect(0, 384, 512, 128); word(g, s.kind === 'bank' ? 'ATM · ' + b.show : 'DRIVE-THRU', 256, 430, 56, b.fg, { max: 490 }); word(g, s.kind === 'bank' ? 'ગાડીમાં બેઠાં પૈસા' : 'ગાડીમાં બેઠાં ઓર્ડર', 256, 482, 34, b.fg, { font: 'guj', max: 490 });
-    return c;
+    const t = texture(c); return [this.key(s), { t, art: new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: .3, vertexColors: true, roughness: .6 }) }];
   }
+  key(s) { return s.brand.id + (s.kind === 'bank' ? ' atm' : ''); }
   make(s, q) {
-    const G = this.G, b = s.brand, k = new Kit(), t = texture(this.paint(s)), art = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: .3, vertexColors: true, roughness: .6 });
+    const G = this.G, b = s.brand, k = new Kit(), { art } = this.arts.get(this.key(s));
     const menuUV = [0, .25, 1, 1], stripUV = [0, 0, 1, .25], L = q.L;
     k.box('#3d3f42', .1, .001, L / 2, 3.5, .009, L + 7);
     for (const x of [-1.3, 1.3]) k.box('#e8b81e', x, .012, L / 2, .1, .012, L);
@@ -73,7 +75,7 @@ export class DriveThru {
       const u = q.pick; k.box(b.bg, 2.05, 0, u, .6, 2.1, 1.1); k.box('#1a1d22', 1.73, .95, u, .05, .6, .7); k.box('#7fd0ff', 1.7, 1.22, u, .02, .26, .42, 0, 'glow'); k.box('#9aa0a6', 1.68, .92, u, .1, .05, .5); k.quad('art', 1.73, 1.85, u, 1, .25, stripUV, -Math.PI / 2); k.box(b.bg, 1.85, 2.2, u, 1.1, .1, 1.5);
     }
     const g = new THREE.Group(); g.position.set(q.x, 0, q.z); g.rotation.y = q.yaw; const geos = k.build(g, { ...sharedMats(), art }); G.scene.add(g);
-    const f = { s, q, g, geos, art, t, cars: [], spawn: 0 };
+    const f = { s, q, g, geos, art, cars: [], spawn: 0 };
     if (!q.atm) { const n = LEAN ? 1 : 1 + s.seed % 3; for (let i = 0; i < n; i++) this.addCar(f, q.pay - i * 6.5); }
     return f;
   }
@@ -83,14 +85,14 @@ export class DriveThru {
   }
   place(f, c) { const q = f.q, g = c.v.group; g.position.set(q.x + q.hx * c.s, 0, q.z + q.hz * c.s); g.rotation.set(0, q.yaw, 0); g.visible = true; }
   dropCar(c) { this.G.scene.remove(c.v.group); const P = this.G.pool; if (P && (P[c.id] ||= []).length < (LITE ? 0 : LEAN ? 1 : 5)) P[c.id].push(c.v); else c.v.dispose(); }
-  free(s, f) { this.G.scene.remove(f.g); for (const c of f.cars) this.dropCar(c); for (const g of f.geos) g.dispose(); f.t.dispose(); f.art.dispose(); this.live.delete(s); }
+  free(s, f) { this.G.scene.remove(f.g); for (const c of f.cars) this.dropCar(c); for (const g of f.geos) g.dispose(); this.live.delete(s); }
   stream(F) {
     this.list ||= this.G.shops.list.filter(s => s.brand?.drive);
     for (const [s, f] of this.live) if (Math.hypot(s.x - F.x, s.z - F.z) > FAR) this.free(s, f);
     for (const s of this.list) {
       if (this.live.has(s) || this.live.size >= (LEAN ? 2 : 4)) continue; const d = Math.hypot(s.x - F.x, s.z - F.z); if (d > NEAR) continue;
       let q = this.plans.get(s); if (q === undefined) { q = this.plan(s); if (q && [...this.plans.values()].some(o => o && Math.hypot(o.x - q.x, o.z - q.z) < 14)) q = null; this.plans.set(s, q); }
-      if (q) { this.live.set(s, this.make(s, q)); break; }
+      if (q) { if (this.arts.has(this.key(s))) this.live.set(s, this.make(s, q)); else this.job = this.paint(s); break; }
     }
   }
   queue(f, dt) {
@@ -113,7 +115,7 @@ export class DriveThru {
   offer(o, gu, en, act) { this.G.hud.hint('E', { gu, en }); this.G.act = act; }
   update(dt) {
     const G = this.G, P = G.player, F = G.focus; if (G.inside) return;
-    if ((this.t -= dt) < 0) { this.t = .5; this.stream(F); }
+    if (this.job) { const j = this.job.next(); if (j.done) { this.job = null; this.arts.set(...j.value); } } else if ((this.t -= dt) < 0) { this.t = .5; this.stream(F); }
     for (const [s, f] of this.live) {
       const at = this.queue(f, dt), c = P.car; f.art.emissiveIntensity = .2 + G.sky.U.night.value * .8;
       if (!at || !c || Math.abs(c.speed) > 3 || G.talk) continue;

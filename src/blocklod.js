@@ -27,8 +27,8 @@ export class Lod {
   add(geo, mat, parent, cell = 0, bins = null) {
     const out = [];
     for (const e of bins || sortBlocks(geo.attributes.position.array, geo.index.array, cell)) {
-      const g = new THREE.BufferGeometry(); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); g.setIndex(new THREE.BufferAttribute(e.ix, 1)); leanGeo(g);
-      g.boundingBox = new THREE.Box3(new THREE.Vector3(...e.lo), new THREE.Vector3(...e.hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
+      const g = new THREE.BufferGeometry(); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); g.setIndex(new THREE.BufferAttribute(e.ix, 1));
+      g.boundingBox = new THREE.Box3(new THREE.Vector3(...e.lo), new THREE.Vector3(...e.hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); leanGeo(g);
       const m = new THREE.Mesh(g, mat), n = e.n; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.lod = { e, cut: [n[0] * 3, (n[0] + n[1]) * 3, (n[0] + n[1] + n[2]) * 3, Infinity] }; delete e.ix; g.setDrawRange(0, m.userData.lod.cut[1]); m.onBeforeShadow = thin; m.onAfterShadow = whole; parent.add(m); this.list.push(m); out.push(m);
     }
     this.now = true; return out;
