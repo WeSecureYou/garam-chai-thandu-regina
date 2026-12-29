@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { hash, paved, pip, TILE } from './world.js';
 import { SZ, onSeason } from './season.js';
+import { FOLIAGE_SSS } from './nature.js';
 const rng = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 
 const STEP = .5;
@@ -23,15 +24,24 @@ export class Meadow {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: THREE.DoubleSide });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, { uO: this.o, uR: { value: this.R }, uGA: SZ.gA, uGB: SZ.gB, uT: SZ.time, uSno: SZ.sno });
-      s.vertexShader = 'uniform vec3 uO,uGA,uGB; uniform float uR,uT,uSno; varying vec3 vG;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      s.vertexShader = 'uniform vec3 uO,uGA,uGB; uniform float uR,uT,uSno; varying vec3 vG; varying float vH;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vH=clamp(position.y/.10,0.,1.);
         vec2 gp=instanceMatrix[3].xz; float gh=fract(sin(dot(floor(gp*7.),vec2(12.99,78.23)))*43758.55), gd=distance(gp,uO.xz);
         transformed*=(1.-smoothstep(uR*.55,uR,gd+gh*2.))*(1.-smoothstep(0.,.3,uSno));
         transformed.xz+=vec2(sin(uT*1.7+gp.x*.8+gp.y*.3),cos(uT*1.4+gp.y*.7))*.22*transformed.y;
         vG=mix(uGA,uGB,gh)*1.9;`);
-      s.fragmentShader = 'varying vec3 vG;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb*=vG;')
+      s.fragmentShader = 'varying vec3 vG; varying float vH;\n' + FOLIAGE_SSS + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb*=vG;')
         .replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;')
-        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90=0.; material.specularColorBlended*=.3;');
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90=0.; material.specularColorBlended*=.3;')
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+        {
+          vec3 sssTint = diffuseColor.rgb * vec3(1.35, 1.18, .82);
+          reflectedLight.directDiffuse += foliageSSS(sssTint, geometryNormal, geometryViewDir, directionalLights[0].direction, directionalLights[0].color, .20, .06, 2.5, 1.15, .25 + .75 * vH);
+        }
+        #endif`);
     };
+    m.customProgramCacheKey = () => 'meadow-sss1';
     this.m = new THREE.InstancedMesh(clump(), m, this.max); this.m.count = 0; this.m.frustumCulled = false; this.m.receiveShadow = true; G.scene.add(this.m); this.lx = this.lz = 1e9;
     onSeason(({ snowy }) => { this.m.visible = !snowy; });
   }
