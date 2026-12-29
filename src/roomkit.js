@@ -103,6 +103,7 @@ skin('lemon', '#efd02c', ['#d6ac12', '#fbe978'], 700); skin('lime', '#5f9a22', [
 [['#d99a12', 'હળદર'], ['#b3200f', 'મરચું'], ['#8a6a2c', 'ધાણાજીરું'], ['#5a3318', 'ગરમ મસાલો'], ['#2d2620', 'રાઈ'], ['#c9ab5a', 'મેથી'], ['#d9742a', 'મસૂર'], ['#7d9a3e', 'મગ']].forEach(([c, t], i) => front('spice' + i, (g, r) => { band(g, c, 0, 128); for (let j = 0; j < 500; j++) dot(g, r() < .5 ? 'rgba(255,240,200,.2)' : 'rgba(30,10,0,.2)', r() * 128, r() * 128, .8 + r() * 1.8); band(g, '#f2ede0', 0, 20); band(g, '#f7f2e4', 50, 34); write(g, t, 64, 67, 24, '#3a1c0c', { max: 112 }); g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(14, 20, 9, 108); }));
 skin('besan', '#e2a22a', ['#f3c662', '#b9771a'], 500); skin('pista', '#93b04a', ['#c4d489', '#5f7d28'], 500); skin('kaju', '#ece2cc', ['#ffffff', '#cfc3a6'], 300); skin('jalebi', '#e8780f', ['#ffb04a', '#b9500a'], 200); skin('meat', '#a3282a', ['#d98a80', '#7a1518', '#f0d6cc'], 260); skin('fish', '#aab4ba', ['#e3e9ec', '#6d7a84'], 700); skin('marigold', '#f08c0e', ['#ffc02e', '#c95c04'], 900);
 const DRAW = new Map(FRONTS);
+export const newFront = (name, draw) => DRAW.set(name, draw); // a room may bring its own printed fronts
 
 // shapes are one unit high and wide, centred; their uv covers one front
 const inCell = (g, n) => { const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, (.03 + Math.min(1, Math.max(0, a.getX(i))) * .94) / n, (.03 + Math.min(1, Math.max(0, a.getY(i))) * .94) / n); return g; };
@@ -171,7 +172,7 @@ export class RoomKit {
   // a small round downlight sunk in the ceiling
   pot(x, y, z, color = '#ffe7c2', i = 1, down = 1) { const I = this.I; I.put(new THREE.CylinderGeometry(.095, .095, .02, 16), I.mat('#efece4', .5), x, y - .01, z); I.put(new THREE.CylinderGeometry(.065, .065, .012, 16), I.mat(color, 1, 0, 2.2), x, y - .024, z); this.tubes.push([x, z, .16, .16, color]); this.light(x, y - .06, z, color, i, down); }
   // a mirror; mirrors() puts the picture in once the room stands
-  mirror(w, h, x, y, z, ry) { const I = this.I; this.mirrorMat ||= this.keep(new THREE.MeshBasicMaterial({ color: '#7d8488', map: this.up(canvasTex(4, 4, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 4, 4); })) })); const g = this.keep(new THREE.PlaneGeometry(w, h)), q = new THREE.Mesh(g, this.mirrorMat); q.position.set(x, y, z); q.rotation.y = ry; I.g.add(q); const k = ry.toFixed(1), M = this.mirrors.get(k) || this.mirrors.set(k, { x, y, z: 0, ry, list: [] }).get(k); M.list.push([q, Math.sin(ry) ? z * -Math.sin(ry) : x, w, h]); }
+  mirror(w, h, x, y, z, ry, near) { const I = this.I; this.mirrorMat ||= this.keep(new THREE.MeshBasicMaterial({ color: '#7d8488', map: this.up(canvasTex(4, 4, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 4, 4); })) })); const g = this.keep(new THREE.PlaneGeometry(w, h)), q = new THREE.Mesh(g, this.mirrorMat); q.position.set(x, y, z); q.rotation.y = ry; I.g.add(q); const k = ry.toFixed(1), M = this.mirrors.get(k) || this.mirrors.set(k, { x, y, z: near ? z + Math.cos(ry) * .12 : 0, ry, list: [] }).get(k); M.list.push([q, near ? 0 : Math.sin(ry) ? z * -Math.sin(ry) : x, w, h]); }
   // many little lit screens as one mesh
   screens(list, mt) { this.lit = [list, roomLit(mt)]; }
   // floor, walls, ceiling and the way out, which is always in the south wall

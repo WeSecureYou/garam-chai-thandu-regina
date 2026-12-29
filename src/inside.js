@@ -43,7 +43,7 @@ export class Inside {
   }
   // the rooms of rooms.js: built a step at a time, lit by their own lamps
   *raise(R, o) {
-    this.b = o.brand || brandFor(o.name || 'Cafe', 2); const kn = !o.fake && known(o.name); if (kn) this.b = { ...this.b, menu: kn[1] }; this.basket = []; this.name = o.name || this.b.name; const K = new RoomKit(this, o.seed || 7); yield* R(this, o, K); yield;
+    this.b = o.brand || brandFor(o.name || 'Cafe', 2); const kn = !o.fake && known(o.name); if (kn) this.b = { ...this.b, menu: kn[1] }; this.basket = []; this.name = o.name || this.b.name; const K = new RoomKit(this, o.seed || 7); yield* R(this, o, K); if (o.warm) this.walker([[0, 0], [0, 1]], 0, true); /* a cart, for its shader */ if (o.warm) for (const _ of new Air(this).fill()); /* run once here: the first run of this code is ten times slower than the rest and stopped the first shop for 0.1 s */ yield;
     const look = this.look || {}; yield* K.shine(look); if (!o.warm) { const air = new Air(this); yield* air.fill(); this.air = air; } yield* this.flushing(); yield* K.flush(); const lv = look.level || 3, c = new THREE.Color(look.air || '#fff4e4');
     // people and their shadows still use the game's own sun and sky: here they stand for the lamps overhead
     this.light = (S, scene) => { S.cascade.rest(); S.sun.target.position.set(OX, 0, OZ); S.sun.position.set(OX + 2.5, 16, OZ + 4); S.sun.color.copy(c); S.sun.intensity = lv * (look.sun ?? .2); S.hemi.color.copy(c); S.hemi.groundColor.set(look.ground || '#8f7d68'); S.hemi.intensity = lv * .42; scene.fog.density = 0; scene.environmentIntensity = .12; K.grid.use(this.g.position, K.mirror, !this.few); };
@@ -162,7 +162,7 @@ export class Inside {
   customer(x, z, yaw, i, opt = {}) { return this.person(x, z, yaw, { seed: (this.o.seed || 7) % 600 + 90 + i * 13, ...opt }); }
   // someone browsing: walks the route round and round, maybe pushing a trolley
   walker(route, i, trolley) {
-    const n = this.customer(route[0][0], route[0][1], 0, i); n.route = route.map(([x, z]) => [OX + x, OZ + z]); n.ri = 0; n.wait = i * 1.3; n.spd = .9 + (i % 3) * .15; n.stuck = 0;
+    const far = route.reduce((b, p, k) => p[1] < route[b][1] ? k : b, 0), n = this.customer(...route[far], 0, i); /* begins at the stop farthest from the door: nobody stands before the camera of who comes in */ n.route = route.map(([x, z]) => [OX + x, OZ + z]); n.ri = far; n.wait = i * 1.3; n.spd = .9 + (i % 3) * .15; n.stuck = 0;
     if (trolley) {
       // a wire cart: basket narrower at the nose, chrome frame, brand-coloured handle and child seat
       const k = new Kit(), c = this.b.trolley || '#c4262e', M = '#c3c9ce', D = '#7b8288', nose = .36, tail = -.42, wd = z => .24 - (z - tail) * .075;
