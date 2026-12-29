@@ -77,7 +77,7 @@
     {"id": "bld-mcstreet", "at": {"x": 104, "z": -20, "yaw": 3.14, "cp": 0}, "cam": {"from": [104, 1.7, -20], "to": [102, 34, -115]}, "hour": 13, "weather": "sunny", "season": "summer"},
     {"id": "bld-globe", "at": {"x": 92, "z": -283, "yaw": 0.654, "cp": 0}, "cam": {"from": [92, 1.7, -283], "to": [128, 18, -236]}, "hour": 16, "weather": "sunny", "season": "summer"},
     {"id": "bld-gov", "at": {"x": -2470, "z": -690, "yaw": -0.996, "cp": 0}, "cam": {"from": [-2470, 2.2, -690], "to": [-2504, 5, -668]}, "hour": 9, "weather": "sunny", "season": "summer"},
-    {"id": "bld-rosary", "at": {"x": -1002, "z": 290, "yaw": 0.036, "cp": 0}, "cam": {"from": [-1034, 3, 272], "to": [-1004, 20, 345]}, "hour": 18, "weather": "sunny", "season": "summer"},
+    {"id": "bld-rosary", "at": {"x": -1002, "z": 265, "yaw": 0.036, "cp": 0}, "cam": {"from": [-1002, 2.2, 265], "to": [-1000, 23, 345]}, "hour": 18, "weather": "sunny", "season": "summer"},
     {"id": "bld-science", "at": {"x": 1206, "z": 1628, "yaw": 0.822, "cp": 0}, "cam": {"from": [1206, 3, 1628], "to": [1262, 9, 1680]}, "hour": 11, "weather": "sunny", "season": "summer"},
     {"id": "bld-science2", "at": {"x": 1206, "z": 1722, "yaw": 2.0, "cp": 0}, "cam": {"from": [1212, 2, 1724], "to": [1262, 7, 1697]}, "hour": 14, "weather": "sunny", "season": "summer"},
     {"id": "bld-2206", "at": {"x": -20, "z": -770, "yaw": 3.0, "cp": 0}, "cam": {"from": [-20, 2, -770], "to": [-27, 9, -801]}, "hour": 13, "weather": "sunny", "season": "summer"},
