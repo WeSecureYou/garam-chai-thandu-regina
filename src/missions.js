@@ -1,3 +1,4 @@
+import { keyName } from './keys.js';
 import * as THREE from 'three';
 import { MISSIONS, UI } from './story.js';
 import { TO } from './lines.js';
@@ -11,7 +12,15 @@ export class Missions {
   constructor(G) { this.G = G; this.npcs = {}; this.cur = null; this.marks = []; const g = new THREE.CylinderGeometry(1, 1, 1, 40, 1, true).translate(0, .5, 0); this.beam = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color('#ffab1a') }, t: { value: 0 } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;uniform vec3 c;uniform float t;void main(){float a=pow(1.-u.y,2.2)*(.55+.45*sin(u.x*75.398+t*2.));gl_FragColor=vec4(c*1.7,a*.8);\n#include <colorspace_fragment>\n}' }); for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(g, this.beam); m.visible = false; m.renderOrder = 10; G.scene.add(m); this.marks.push(m); } this.box = new THREE.Mesh(new THREE.BoxGeometry(.55, .45, .55), new THREE.MeshStandardMaterial({ color: '#c98a45', roughness: .8, emissive: '#5a2c00', emissiveIntensity: .5 })); this.boxes = []; }
   next() { return MISSIONS.find(m => !this.G.save.done.includes(m.id)); }
   target() { return this.pin || this.next(); }
-  goTo(m) { this.pin = m; this.G.waypoint = null; this.G.routeT = 0; this.G.hud.objective(m, { gu: `${CAST[m.giver].gu}ને મળો — ${PN[m.placeAt][0]}`, en: `Meet ${CAST[m.giver].en} at ${PN[m.placeAt][1]}` }); }
+  meeting(m) {
+    const G = this.G;
+    if (m === MISSIONS[0] && !G.waypoint) {
+      return G.hud.objective({ gu: 'હેતલને મળો', en: 'Meet Hetal' },
+        { gu: 'વિક્ટોરિયા પાર્ક · નકશામાં પીળું ◆ જુઓ', en: 'Victoria Park · Find the yellow ◆ on the map' });
+    }
+    G.hud.objective(m, { gu: `${CAST[m.giver].gu}ને મળો — ${PN[m.placeAt][0]}`, en: `Meet ${CAST[m.giver].en} at ${PN[m.placeAt][1]}` });
+  }
+  goTo(m) { this.pin = m; this.G.waypoint = null; this.G.routeT = 0; this.this.meeting(m); }
   npc(id, p) { let n = this.npcs[id]; if (!n) n = this.npcs[id] = { id, talk: 0 }; if (p) { n.x = p.x; n.z = p.z; n.yaw = p.yaw; } return n; }
   person(id, place) { const G = this.G; if (id === 'champakmasi' && place === 'chaistall') { const s = G.stalls.list[0]; return { x: s.cx, z: s.cz, yaw: s.yaw, vendor: s }; } const p = G.places[place]; return this.npc(id, { x: p.x + Math.cos(p.yaw) * 1.6, z: p.z - Math.sin(p.yaw) * 1.6, yaw: p.yaw }); }
   mark(list, r = 2.2) { this.pts = list; this.r = r; }
@@ -46,7 +55,7 @@ export class Missions {
   talking(dt) { const G = this.G, T = G.talk; if (T.chat) return G.talks.tick(dt); T.t -= dt; T.age += dt; if (T.t < 0) this.advance(); if (T.person?.vendor?.v) T.person.vendor.v.talk = G.talk?.who === 'champakmasi' ? .2 : 0; }
   update(dt) {
     if (this.G.race.on) { for (const k of this.marks) k.visible = false; return; }
-    const G = this.G, P = G.player, me = P.car || P, c = this.cur, s = c?.s; this.beam.uniforms.t.value += dt; const near = (p, r) => p && Math.hypot(p.x - me.x, p.z - me.z) < r; let hud = s, n = '';
+    const G = this.G, P = G.player, me = P.car || P, c = this.cur, s = c?.s; this.beam.uniforms.t.value += dt; const near = (p, r) => p && Math.hypot(p.x - me.x, p.z - me.z) < r; let title = c?.m, hud = s, n = '';
     // cast standing around
     const m = !c && this.target(); if (m && !G.talk) { const p = this.person(m.giver, m.placeAt); this.pts = [p]; this.r = 1.5; if (near(p, 3.4)) { if (P.car) G.hud.hint('F', UI.exitVehicle); else { G.hud.hint('E', { gu: `${CAST[m.giver].gu} સાથે વાત કરો`, en: `Talk to ${CAST[m.giver].en}` }); G.act = () => this.start(m); } } } else if (!c && !G.talk) this.pts = [];
     for (const k in this.npcs) { const q = this.npcs[k], d = Math.hypot(q.x - G.focus.x, q.z - G.focus.z), use = (m && m.giver === k) || (s && s.p === q) || G.talk?.person === q; if ((use || q.ch) && d < 120 && (use || d < 60)) { if (!q.ch) { q.ch = G.takeChar(k, 1); G.scene.add(q.ch.group); } const g = q.ch.group; g.position.set(q.x, 0, q.z); const ty = d < 9 ? Math.atan2(me.x - q.x, me.z - q.z) : q.yaw; g.rotation.y += angd(g.rotation.y, ty) * Math.min(1, dt * 5); const tk = G.talk?.who === k; q.ch.update(dt, { speed: 0, state: tk ? 'talk' : d < 26 && d > 9 && use ? 'wave' : 'idle', talking: tk, look: d < 9 ? G.headPos : undefined }); } else if (q.ch) { G.scene.remove(q.ch.group); G.giveChar(q.ch); q.ch = null; } }
@@ -57,10 +66,36 @@ export class Missions {
       else if (s.type === 'drive') { if (P.car?.id === s.vehicle) { this.pts = [s.at]; this.r = 6; if (near(s.at, 11)) return this.step(); } else { if (s.car?.gone || (s.car && s.car.dmg > .97)) s.car = G.deliverCar(s.vehicle); if (s.car) s.car.keep = true; this.pts = s.car ? [s.car] : []; this.r = 3; hud = { gu: `${VEHICLES[s.vehicle].gu}માં બેસો`, en: `Get in the ${VEHICLES[s.vehicle].en}` }; } }
       else if (s.type === 'deliver' || s.type === 'race') { const p = s.list[s.n]; this.pts = [p]; this.r = 5; n += ` · ${s.n} / ${s.list.length}`; if (near(p, s.type === 'race' ? 13 : 8)) { s.n++; G.sfx('coin'); G.routeT = 0; if (s.n >= s.list.length) return this.step(); } }
       else if (s.type === 'collect') { for (const p of s.list) { p.b.rotation.y += dt * 1.5; p.b.position.y = .75 + Math.sin(this.beam.uniforms.t.value * 2.4) * .12; } const i = s.list.findIndex(p => near(p, P.car ? 3.2 : 1.7)); if (i >= 0) { G.scene.remove(s.list[i].b); s.list.splice(i, 1); s.n++; G.sfx('coin'); G.routeT = 0; } n = `${s.n} / ${s.count}`; this.pts = s.list; this.r = .9; if (!s.list.length) return this.step(); }
-      else if (s.type === 'escape') { if (!G.police.stars) return this.step(); } else if (s.type === 'warm') { const q = G.stalls.nearest(me.x, me.z); s.w = q.s; this.pts = [q.s]; this.r = 3.2; if (q.d < 6) { s.n += dt; G.player.warm = Math.min(100, P.warm + dt * 4); } n = `${Math.min(s.seconds, Math.floor(s.n))} / ${s.seconds}`; if (s.n >= s.seconds) return this.step(); }
+      else if (s.type === 'escape') { if (!G.police.stars) return this.step(); } else if (s.type === 'warm') { const q = G.stalls.nearest(me.x, me.z); s.w = q.s; this.pts = [q.s]; this.r = 3.2; if (q.d < 6) { s.n += dt; G.player.warm = Math.min(100, P.warm + dt * 4); } if (s.n >= s.seconds) return this.step();
+        if (c.m === MISSIONS[0]) {
+          const left = Math.ceil(s.seconds - s.n);
+          title = q.d < 6 ? { gu: `અહીં રહો · ${left} સે`, en: `Stay here · ${left}s` }
+            : { gu: 'લારી પાસે જાઓ', en: 'Go to the food stall' };
+          hud = q.d < 6 ? { gu: 'કંઈ ખરીદવાની જરૂર નથી', en: 'No purchase needed' }
+            : { gu: `ત્યાં ${left} સેકન્ડ ઊભા રહો`, en: `Stay nearby for ${left}s` };
+        } else n = `${Math.min(s.seconds, Math.floor(s.n))} / ${s.seconds}`;
+      }
       else if (s.type === 'chase') { const d = Math.hypot(s.car.x - me.x, s.car.z - me.z); this.pts = [s.car]; this.r = 2.8; if (s.go) { s.bar = clamp(s.bar + (d < 13 ? dt / 6 : -dt / 30), 0, 1); if (s.car.dmg > .35) s.bar = 1; s.far = d > 330 ? (s.far || 0) + dt : 0; if (s.far > 14) return this.fail({ gu: 'ગાડી ભાગી ગઈ', en: 'They got away' }); n = `${Math.round(s.bar * 100)}%`; hud = { gu: 'પાછળ ચોંટી રહો અને ગાડી રોકો!', en: 'Stay on their tail to stop them!' }; if (s.bar >= 1) return this.step(); } else hud = s; }
     }
-    this.marks.forEach((k, i) => { const p = this.pts?.[i]; k.visible = !!p && !G.talk; if (p) { k.position.set(p.x, 0, p.z); k.scale.set(this.r, 1.4 + this.r * .7, this.r); } }); if (c && !G.talk) G.hud.objective(c.m, hud, n); else if (!c && G.life.s.heist && G.multi.crew.size) G.hud.objective({ gu: 'મિત્રો સાથે લૂંટ', en: 'Heist with friends' }, { gu: 'ખજાનો વૉલ્ટમાં અંદર જાવ', en: 'Go into the Khajano Vault' }); else if (!c && !this.fare && m && !G.talk) G.hud.objective(m, { gu: `${CAST[m.giver].gu}ને મળો — ${PN[m.placeAt][0]}`, en: `Meet ${CAST[m.giver].en} at ${PN[m.placeAt][1]}` }); this.taxi(dt);
+    // Keep the pickup instructions above the map, including the count and the real horn control.
+    if (c?.m === MISSIONS[0] && !G.talk) {
+      if (s.type === 'drive') {
+        title = { gu: 'ધ્રુવિલને લેવા જાઓ', en: 'Pick up Dhruvil' };
+        if (P.car?.id === s.vehicle) hud = { gu: 'કોર્નવોલ સેન્ટર જાઓ', en: 'Drive to Cornwall Centre' };
+      } else if (s.type === 'honk') {
+        const key = keyName('KeyH');
+        title = { gu: `હોર્ન · ${n}`, en: `Horn · ${n}` };
+        hud = !P.car ? { gu: 'ગાડીમાં બેસો', en: 'Get in a vehicle' }
+          : !near(this.pts[0], 45) ? { gu: 'કોર્નવોલ સેન્ટર પાછા જાઓ', en: 'Return to Cornwall Centre' }
+          : G.pad ? { gu: 'ધ્રુવિલને બોલાવવા હોર્ન દબાવો', en: 'Tap Horn to call Dhruvil' }
+          : { gu: `ધ્રુવિલને બોલાવવા ${key} દબાવો`, en: `Press ${key} to call Dhruvil` };
+        n = '';
+      } else if (s.type === 'goto') {
+        title = { gu: 'ધ્રુવિલને ઉતારો', en: 'Drop off Dhruvil' };
+        hud = { gu: 'યુનિવર્સિટી કેમ્પસ જાઓ', en: 'Drive to the University campus' };
+      }
+    }
+    this.marks.forEach((k, i) => { const p = this.pts?.[i]; k.visible = !!p && !G.talk; if (p) { k.position.set(p.x, 0, p.z); k.scale.set(this.r, 1.4 + this.r * .7, this.r); } }); if (c && !G.talk) G.hud.objective(title, hud, n); else if (!c && G.life.s.heist && G.multi.crew.size) G.hud.objective({ gu: 'મિત્રો સાથે લૂંટ', en: 'Heist with friends' }, { gu: 'ખજાનો વૉલ્ટમાં અંદર જાવ', en: 'Go into the Khajano Vault' }); else if (!c && !this.fare && m && !G.talk) this.meeting(m); this.taxi(dt);
   }
   // ----- rickshaw fares
   taxi(dt) { const G = this.G, P = G.player, c = P.car, f = this.fare; if (this.cur || G.talk) { this.fare = null; return; } if (!f) { if (c?.id !== 'rickshaw') return; const p = G.peds.list.find(p => p.near && (p.st === 'walk') && Math.hypot(p.x - c.x, p.z - c.z) < 9); if (p && Math.abs(c.speed) < 3) { G.hud.hint('H', UI.pickupFare); this.cand = p; } else this.cand = null; return; }

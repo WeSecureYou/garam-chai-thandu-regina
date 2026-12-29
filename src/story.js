@@ -37,17 +37,17 @@ export const MISSIONS = [
         count: 3,
         place: 'cornwall',
         gu: 'ધ્રુવિલને બહાર બોલાવવા ૩ વાર હોર્ન વગાડો',
-        en: 'Honk 3 times at Cornwall Centre to call Dhruvil out',
-        lines: [
-          { who: 'dhruvil', gu: 'આવ્યો ભાઈ આવ્યો! મારી બંને આંખના ચશ્માં પર ઝાકળ જામી ગઈ છે, કાંઈ દેખાતું નથી!', en: 'Coming bro, coming! My glasses are completely fogged over, I cannot see a thing!' }
-        ]
+        en: 'Honk 3 times at Cornwall Centre to call Dhruvil out'
       },
       {
         type: 'goto',
         place: 'university',
         radius: 12,
         gu: 'ધ્રુવિલને યુનિવર્સિટી કેમ્પસ ઉતારો',
-        en: 'Drop Dhruvil off at the University campus'
+        en: 'Drop Dhruvil off at the University campus',
+        lines: [
+          { who: 'dhruvil', gu: 'આવ્યો ભાઈ આવ્યો! મારી બંને આંખના ચશ્માં પર ઝાકળ જામી ગઈ છે, કાંઈ દેખાતું નથી!', en: 'Coming bro, coming! My glasses are completely fogged over, I cannot see a thing!' }
+        ]
       }
     ],
     outro: [
