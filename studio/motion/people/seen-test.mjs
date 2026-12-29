@@ -13,6 +13,7 @@ async function world(seed) {
   const G = { scene, me: {}, player: { vx: 0, vz: 0 }, keys: {}, axes: () => [0, 0], sfx() {}, nearCar: () => null }; G.entry = new CarEntry(G); const M = { G, pkCars: new Map(), others: new Map(), getOff() {}, scrap(v) { scene.remove(v.group); } };
   const o = { c, dist: 6, d: { v: 0, o: 0, os: 0, i: 0, wm: 0, y: 0 }, x: 0, z: 0, y: 0, yaw: 0, vx: 0, vz: 0 }; M.others.set('a', o); return { scene, q, c, car, G, M, o, spec };
 }
+const toe = q => ['L', 'R'].map(s => q.av.bones.get(`Bip01_${s}_Foot`).getWorldPosition(new THREE.Vector3()));
 const step = (W, r) => { W.scene.updateMatrixWorld(true); const h = hip(W.q); if (r.h) { const d = h.distanceTo(r.h); if (d > r.max) { r.max = d; r.at = r.t; } } r.h = h; r.t += DT; };
 { // ----- the driver climbs out
   const W = await world(1), { G, M, o, c, spec } = W, f = W.car(3, 5, .7), sd = Math.sign(spec.driver.x), n = f.r + .55; f.v.group.add(c.group); c.group.position.set(spec.driver.x, spec.driver.y, spec.driver.z); for (let i = 0; i < 20; i++) c.update(DT, { state: 'drive', speed: 0 });
@@ -31,7 +32,8 @@ const step = (W, r) => { W.scene.updateMatrixWorld(true); const h = hip(W.q); if
 }
 { // ----- the passenger
   const W = await world(2), { G, o, c, spec } = W, f = W.car(3, 5, .7), sd = -Math.sign(spec.driver.x), n = f.r + 1; W.scene.add(c.group); c.group.position.set(f.x + Math.cos(f.yaw) * n * sd, 0, f.z - Math.sin(f.yaw) * n * sd); for (let i = 0; i < 20; i++) c.update(DT, { state: 'idle', speed: 0 });
-  const r = { max: 0, t: 0 }; step(W, r); o.d.o = 'me'; let sat = 0; for (let i = 0; i < 300; i++) { S.sitsDown(G, o, f); if (!G.entry.has(c)) { sat ||= i * DT; c.group.position.set(-spec.driver.x, spec.driver.y, spec.driver.z); c.group.rotation.set(0, 0, 0); c.update(DT, { state: 'sit', speed: 0 }); } G.entry.update(DT); step(W, r); }
+  const r = { max: 0, t: 0 }; step(W, r); o.d.o = 'me'; let sat = 0, feet = null, hop = 0; for (let i = 0; i < 300; i++) { S.sitsDown(G, o, f); if (!G.entry.has(c)) { sat ||= i * DT; c.group.position.set(-spec.driver.x, spec.driver.y, spec.driver.z); c.group.rotation.set(0, 0, 0); c.update(DT, { state: 'sit', speed: 0, cabin: !process.env.PLAIN }); } G.entry.update(DT); step(W, r); const n = toe(W.q); if (sat && feet) hop = Math.max(hop, ...n.map((p, k) => p.distanceTo(feet[k]))); feet = n; }
+  say(hop < .12, `sat down, their feet move at most ${F(hop * 100, 1)} cm a frame`);
   say(sat > 1.5 && r.max < .14, `the passenger sits after ${F(sat)} s, hips at most ${F(r.max * 100, 1)} cm a frame (at ${F(r.at)} s)`);
   r.max = 0; r.t = 0; o.d.o = 0; o.d.x = o.x = f.x + Math.cos(f.yaw) * (f.r + .6) * sd; o.d.z = o.z = f.z - Math.sin(f.yaw) * (f.r + .6) * sd; o.yaw = f.yaw; let up = 0;
   for (let i = 0; i < 300; i++) { if (!S.standsUp(G, o)) { up ||= i * DT; if (c.group.parent !== W.scene) W.scene.add(c.group); c.group.position.set(o.x, 0, o.z); c.group.rotation.set(0, o.yaw, 0); c.update(DT, { state: 'idle', speed: 0 }); } G.entry.update(DT); step(W, r); }
