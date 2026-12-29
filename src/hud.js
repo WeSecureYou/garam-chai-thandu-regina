@@ -27,6 +27,18 @@ const touchify = s => cut(s).replace(/\btap Space\b/gi, 'tap Drift').replace(/\b
 const tap = o => coarse ? { ...o, gu: touchify(o.gu), en: touchify(o.en) } : o;
 export class Hud {
   constructor(G) {
+    // Rebuilding a panel can leave focus on body. Catch Tab there too.
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Tab' || e.defaultPrevented || !this.sheet?.isConnected) return;
+      const root = this.sheet.querySelector('[role="dialog"]') || this.sheet;
+      const nodes = [...root.querySelectorAll('button,input,textarea,a[href],select,summary,[tabindex]')]
+        .filter(q => q.tabIndex >= 0 && !q.matches(':disabled') && !q.closest('[inert]') && q.getClientRects().length);
+      const i = nodes.indexOf(document.activeElement);
+      if (i < 0 || (e.shiftKey ? i === 0 : i === nodes.length - 1)) {
+        e.preventDefault();
+        (nodes[e.shiftKey ? nodes.length - 1 : 0] || this.sheet).focus();
+      }
+    }, true);
     for (const event of ['offline', 'online']) addEventListener(event, () => {
       this.connection();
       if (event === 'online' && G.cloud?.tok) G.cloud.refresh().then(() => {
@@ -208,7 +220,13 @@ export class Hud {
     if (coarse && o === UI.pickupFare) o = { gu: 'મુસાફર માટે હૉર્ન વગાડો', en: 'Tap Horn to pick up a fare' };
     if (o) o = { gu: cut(o.gu), en: cut(o.en) }; if (!o) { if (!this.prompt.hidden) this.prompt.hidden = true; return; } const dc = codeFromShort(k), lbl = dc ? keyName(dc) : k; this.put('prompt', `<kbd data-k="${esc(dc || k)}">${esc(lbl)}</kbd>${esc(this.lang() === 'en' ? o.en : o.gu)}${this.lang() === 'both' && !coarse ? ' · ' + esc(o.en) : ''}`); this.prompt.hidden = false; }
   big(a, b, bad, t = 3.6) { a = this.me(a); this.toast.hidden = true; void this.toast.offsetWidth; this.toast.className = 'sh' + (bad ? ' bad' : ''); this.toast.innerHTML = `<div class="a">${esc(this.lang() === 'en' ? a.en : a.gu)}</div><div class="b">${b || ''}</div>`; this.toast.hidden = false; clearTimeout(this.bt); this.bt = setTimeout(() => this.toast.hidden = true, t * 1000); }
-  close() { this.tip = null; this.showDoors(this.G.player.car); this.sheet?.remove(); this.sheet = null; this.bk = null; const f = this.onClose; this.onClose = null; f?.(); }
+  close() { this.tip = null; this.showDoors(this.G.player.car); this.sheet?.remove(); this.sheet = null; this.bk = null; const f = this.onClose; this.onClose = null;
+    const opener = this.opener; this.opener = null;
+    f?.();
+    if (!this.sheet && document.activeElement === document.body) {
+      (opener?.isConnected && opener !== document.body ? opener : document.getElementById('c'))?.focus({ preventScroll: true });
+    }
+  }
   // a centred panel over the game; lock hides the close button until the task is finished
   card({ title, sub, body = '', close, cls = '', lock }) {
     const cancel = this.lang() === 'en' ? 'Close' : 'બંધ કરો';
@@ -224,17 +242,23 @@ export class Hud {
     (x || s.querySelector('button:enabled'))?.focus({ preventScroll: true });
     return s;
   }
-  raw(html, onClose) { const s = this.open(html, onClose); s.className = 'over'; document.activeElement?.blur(); return s; }
+  raw(html, onClose) { const s = this.open(html, onClose); s.className = 'over'; return s; }
   escape(code) { const s = this.sheet; if (!s) return; if (s._esc?.(code)) return; if (this.bk?.isConnected) this.bk.click(); else if (s.locked) return; else if (s.className === 'over') this.close(); }
-  open(html, onClose) { this.sheet?.remove(); document.documentElement.lang = this.lang() === 'en' ? 'en' : 'gu'; this.sheet = $(`<div class="sheet">${html}</div>`); document.body.append(this.sheet); this.onClose = onClose; this.bk = null;
-    this.sheet.addEventListener('keydown', e => {
-      if (e.key !== 'Tab' || e.defaultPrevented) return;
-      e.stopPropagation();
-      const nodes = [...e.currentTarget.querySelectorAll('button:enabled,input:enabled,a[href],select:enabled,summary,[tabindex="0"]')].filter(q => q.getClientRects().length);
-      if (!nodes.length) return;
-      const i = nodes.indexOf(document.activeElement);
-      if (i < 0 || (e.shiftKey ? i === 0 : i === nodes.length - 1)) { e.preventDefault(); nodes[e.shiftKey ? nodes.length - 1 : 0].focus(); }
-    }); this.G.unlock(); this.sheet.querySelector('button:not([disabled])')?.focus({ preventScroll: true }); return this.sheet; }
+  open(html, onClose) {
+    if (!this.sheet) this.opener = document.activeElement;
+    this.sheet?.remove();
+    document.documentElement.lang = this.lang() === 'en' ? 'en' : 'gu';
+    const s = this.sheet = $(`<div class="sheet" tabindex="-1">${html}</div>`);
+    document.body.append(s); this.onClose = onClose; this.bk = null;
+    this.G.unlock();
+    s.focus({ preventScroll: true });
+    queueMicrotask(() => {
+      if (s.isConnected && document.activeElement === s) {
+        [...s.querySelectorAll('button:enabled')].find(q => q.getClientRects().length)?.focus({ preventScroll: true });
+      }
+    });
+    return s;
+  }
   requireAccount() {
     const C = this.G.cloud;
     if (localTest || (C.tok && C.named)) return true;
