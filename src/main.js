@@ -126,7 +126,7 @@ class Game {
     await load(8, 'ચા ઉકળે છે...', 'Boiling the chai'); const fonts = Promise.all([['600', 'Baloo Bhai 2'], ['800', 'Baloo Bhai 2'], ['400', 'Hind Vadodara'], ['600', 'Hind Vadodara'], ['700', 'Hind Vadodara']].flatMap(([w, f]) => [document.fonts.load(`${w} 30px "${f}"`, 'ગુજરાતી'), document.fonts.load(`${w} 30px "${f}"`, 'Regina')])).catch(() => {});
     await load(18, 'રેજાઈનાનો નકશો ખોલીએ છીએ', 'Unfolding the Regina map');
     // These downloads are independent. Keep fonts ready before painting signs.
-    const maps = Promise.all(['map.json', 'map-outer.json'].map(f => fetch(import.meta.env.BASE_URL + f + '?v=2').then(r => { if (!r.ok) throw Error(f + ' ' + r.status); return r.json(); })));
+    const maps = Promise.all(['map.json', 'map-outer.json'].map(f => fetch(import.meta.env.BASE_URL + f + '?v=2').then(r => { if (!r.ok) throw Error(f + ' ' + r.status); return r.json(); }))).catch(cause => { throw new Error('map-load', { cause }); });
     const [[raw, outer]] = await Promise.all([maps, fonts, loadScans(LEAN ? 'low' : this.set.q), loadNature()]);
     this.M = parseMap(raw, outer); plantSigns(this.M); for (const f of Object.values(FAKE)) GU[f.en] = f.gu; this.walls = new Walls(this.M); this.roads = new RoadGrid(this.M);
     const r = this.r = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !this.q.bloom && !LITE, powerPreference: 'high-performance', stencil: false }); r.debug.checkShaderErrors = /shaders/.test(location.search); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.0; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; if (SPARE.tex) r.capabilities.maxTextureSize = SPARE.tex; // larger pictures are shrunk as they are handed over
@@ -484,4 +484,17 @@ class Game {
 }
 const HALLS = { mall: { gu: 'કોર્નવોલ સેન્ટર', en: 'Cornwall Centre' }, sasktel: { gu: 'SaskTel લોબી', en: 'SaskTel Lobby' }, airport: { gu: 'રેજાઈના એરપોર્ટ', en: 'Regina Airport' }, cabin: { gu: 'ગરબા એર', en: 'Garba Air' }, arrivals: { gu: 'આગમન', en: 'Arrivals' }, showroom: { gu: 'રાજા મોટર્સ', en: 'Raja Motors' }, hospital: { gu: 'હોસ્પિટલ', en: 'Hospital' } };
 const FLOORING = { grip: 1, speed: 1, drag: 0, k: 'floor' }, PNX = { gu: 'રેજાઈનાની કોટડી', en: 'Regina holding cells' };
-const mixN = THREE.MathUtils.lerp, V = new THREE.Vector3(), W3 = new THREE.Vector3(); $('c').addEventListener('webglcontextlost', () => gaveUp((G.set?.q || 'low') === 'low', 'આ ડિવાઇસમાં મેમરી ઓછી પડે છે. બીજી ઍપ અને ટૅબ બંધ કરીને ફરી ખોલ. · This device is short of memory. Close other apps and tabs, then try again.')); const G = new Game(); if (/^(localhost|127\.)/.test(location.hostname)) window.G = G; const askKey = () => Dials.mine().then(v => { const link = Dials.link; Dials.link = false; if (v) G.key = true; G.owns(); if (v && link) G.hud?.note(X('આ ડિવાઇસ હવે તારું. મેનૂમાં કંટ્રોલ ખૂલે છે.', 'This device is yours now. Open Control in the menu.'), 'ok'); }); askKey(); addEventListener('hashchange', askKey); addEventListener('gctr-stop', () => { G.frame = () => {}; G.audio?.rest('stop', true); }); G.init().catch(e => { console.error(e); $('lt') && ($('lt').textContent = 'અરે! કંઈક ખોટું થયું · Something went wrong: ' + e.message); });
+const mixN = THREE.MathUtils.lerp, V = new THREE.Vector3(), W3 = new THREE.Vector3(); $('c').addEventListener('webglcontextlost', () => gaveUp((G.set?.q || 'low') === 'low', 'આ ડિવાઇસમાં મેમરી ઓછી પડે છે. બીજી ઍપ અને ટૅબ બંધ કરીને ફરી ખોલ. · This device is short of memory. Close other apps and tabs, then try again.')); const G = new Game(); if (/^(localhost|127\.)/.test(location.hostname)) window.G = G; const askKey = () => Dials.mine().then(v => { const link = Dials.link; Dials.link = false; if (v) G.key = true; G.owns(); if (v && link) G.hud?.note(X('આ ડિવાઇસ હવે તારું. મેનૂમાં કંટ્રોલ ખૂલે છે.', 'This device is yours now. Open Control in the menu.'), 'ok'); }); askKey(); addEventListener('hashchange', askKey); addEventListener('gctr-stop', () => { G.frame = () => {}; G.audio?.rest('stop', true); }); G.init().catch(e => {
+  console.error(e);
+  const label = $('lt');
+  if (!label) return;
+  label.setAttribute('role', 'alert');
+  label.textContent = e.message === 'map-load'
+    ? 'નકશો લોડ થયો નથી. ઇન્ટરનેટ તપાસીને ફરી પ્રયાસ કરો. · The map didn’t load. Check your connection and try again.'
+    : 'ગેમ શરૂ થઈ નથી. ફરી પ્રયાસ કરો. · The game couldn’t start. Try again.';
+  const retry = document.createElement('button');
+  retry.textContent = 'ફરી પ્રયાસ કરો · Try again';
+  retry.onclick = () => location.reload();
+  label.after(retry);
+  retry.focus();
+});
