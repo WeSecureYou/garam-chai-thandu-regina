@@ -543,7 +543,7 @@ export class Sky {
       .lerp(C('#0f191e').lerp(C('#6a7a82'), day), w.storm * .85)
       .lerp(C('#cddcff'), this.flash * .45);
 
-    const dull = day * (1 - gold * .6) * overcast * (1 - .85 * w.storm) * (1 - .45 * w.rain) * (1 - .5 * w.fall) * (1 - .7 * sno), fill = 1 + DULL.fill * dull; u.uPale.value = mix(1, DULL.sky, dull); hor.lerp(C('#c6cdd3'), dull * .7);
+    const dull = day * (1 - gold * .6) * overcast * (1 - .85 * w.storm) * (1 - .45 * w.rain) * (1 - .5 * w.fall) * (1 - .7 * sno), wet = day * (1 - gold * .6) * Math.max(w.rain, w.storm) * (1 - w.fall) * (1 - .7 * sno), fill = 1 + DULL.fill * dull + DULL.rain * wet, teal = w.storm * .85 * (1 - DULL.rainTone * wet); u.uPale.value = mix(1, DULL.sky, dull); hor.lerp(C('#c6cdd3'), dull * .7).lerp(C('#98a5ac'), DULL.rainTone * wet * w.storm * .6);
     MOOD.dusk.value = twilight * (1 - night) * (1 - overcast);
     u.uGold.value = gold;
     u.uDusk.value = twilight;
@@ -587,7 +587,7 @@ export class Sky {
     const clear = this.clear = day * (1 - overcast) * (1 - .42 * sno) * (1 - w.rain) * ss(.04, .25, y);
     this.sun.intensity = mix(1, DULL.sun, dull) * (sun * (1.42 + 1.28 * clear) * (1 + .55 * low) + moon) * clouds + this.flash * 1.4;
     this.sunVisibility = ss(-.01, .06, y) * clouds * (1 - w.cloud * .48);
-    this.exposure = .91 + .23 * gold + .22 * twilight + .38 * night - .02 * overcast + .30 * w.storm * day - .04 * w.rain * day + .06 * clear; this.exposure *= 1 + DULL.open * dull;
+    this.exposure = .91 + .23 * gold + .22 * twilight + .38 * night - .02 * overcast + .30 * w.storm * day - .04 * w.rain * day + .06 * clear; this.exposure *= 1 + DULL.open * dull + DULL.rainOpen * wet;
 
     const px = this.range * 2 / this.sun.shadow.mapSize.x * 4;
     const fx = Math.round(focus.x / px) * px;
@@ -599,12 +599,12 @@ export class Sky {
     // Cool skylight on the shaded side; deeper contrast under cars/awnings on cloudy & storm days.
     this.hemi.color.set('#6f8fd0').lerp(C('#bfcadb'), day).lerp(C('#849ed2'), twilight)
       .lerp(C('#7796e0'), low * .6)
-      .lerp(C('#b8c8da'), overcast * .78).lerp(C('#5a7882'), w.storm * .85);
+      .lerp(C('#b8c8da'), overcast * .78).lerp(C('#5a7882'), teal);
     this.groundEnvU.uGr.value.set(SEASONS[this.season].bounce).multiplyScalar(.42);
     this.hemi.groundColor.set('#4c5774').lerp(C(SEASONS[this.season].bounce).multiplyScalar(mix(.58, .88, sno)), day)
       .lerp(C('#a2978b'), sno * clear * .62) // sunlit snow throws warm light back up
       .lerp(C('#3a424e'), overcast * .75)
-      .lerp(C('#222e33'), w.storm * .85)
+      .lerp(C('#222e33'), teal)
       .lerp(C('#d8a070'), Math.max(gold, clear * .65) * .52 * (1 - sno * .7) * (1 - overcast)).multiplyScalar(.76);
     this.hemi.intensity = fill * (.54 + .42 * day + .18 * overcast * day * (1 - w.rain * .6) + .12 * twilight - .22 * clear + .38 * night + .16 * w.storm * day - .04 * low) + this.flash * 2.4;
 
