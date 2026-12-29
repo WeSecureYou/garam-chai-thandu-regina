@@ -8,7 +8,7 @@ import { SZ } from './season.js';
 const { sin, cos, PI, min, max, hypot, atan2, random } = Math, sat = v => v < 0 ? 0 : v > 1 ? 1 : v, rnd = (a, b) => a + random() * (b - a), sm = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const h2 = (x, z, s) => { const v = sin(x * 127.1 + z * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
 const noise = (x, z, s) => { const i = Math.floor(x), j = Math.floor(z), u = sm(0, 1, x - i), v = sm(0, 1, z - j), a = h2(i, j, s), b = h2(i + 1, j, s), c = h2(i, j + 1, s), d = h2(i + 1, j + 1, s); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
-const HOLES = 3, SLABS = 16;
+const HOLES = 5, SLABS = 16;
 export const HOLE_Y = -.05; // the water stands a hand below the top of the ice
 
 // white lines running out from where the load stands, with rings between them
@@ -71,7 +71,7 @@ export class Ice {
   // it gives way here
   open(x, z, r, quiet) {
     const G = this.G, near = this.hole(x, z, r * .4); if (near) { if (r > near.r + .3) this.shape(near, min(4.6, r)); near.t = 0; return near; }
-    const h = this.pool.find(q => !q.on) || this.holes[0]; if (this.holes.includes(h)) this.holes.splice(this.holes.indexOf(h), 1);
+    const h = this.pool.find(q => !q.on) || this.holes.reduce((a, b) => b.t > a.t ? b : a); if (h.on && h.t < 1) return null; /* every hole has somebody in it (they keep its t at 0): none is taken away from them */ if (this.holes.includes(h)) this.holes.splice(this.holes.indexOf(h), 1);
     Object.assign(h, { on: 1, x, z, t: 0 }); this.shape(h, r); this.holes.push(h); h.g.position.set(x, 0, z); h.g.rotation.y = random() * 6.28; h.g.visible = true;
     const S = min(1.5, .55 + r * .26); h.bits.forEach((b, i) => { b.sit = i < 6 ? 1 : 0; b.a = b.sit ? (i + random() * .6) / 6 * 6.28 : random() * 6.28; b.d = b.sit ? r * rnd(1.02, 1.12) : r * Math.sqrt(random()) * .8; b.yaw = random() * 6.28; b.k = S * (b.sit ? rnd(.35, .7) : rnd(.22, .95)); b.w = rnd(.6, 1.25); b.t = random() * 6; b.tx = b.sit ? rnd(-.12, -.5) : 0; b.tz = rnd(-.12, .12); b.v = rnd(-.12, .12); });
     this.star.visible = false; this.load = 0; if (!quiet && !G.demo) { G.sfx('ice_break', { x, z, vx: 0, vz: 0 }); G.water.spray(x, z, 26, 2.6 + r * .4, 1.1 + r * .3, 0, 0, .06); }
