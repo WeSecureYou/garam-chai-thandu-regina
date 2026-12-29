@@ -543,7 +543,7 @@ export class Sky {
       .lerp(C('#0f191e').lerp(C('#6a7a82'), day), w.storm * .85)
       .lerp(C('#cddcff'), this.flash * .45);
 
-    const dull = day * (1 - gold * .6) * overcast * (1 - .85 * w.storm) * (1 - .45 * w.rain) * (1 - .5 * w.fall) * (1 - .7 * sno), wet = day * (1 - gold * .6) * Math.max(w.rain, w.storm) * (1 - w.fall) * (1 - .7 * sno), fill = 1 + DULL.fill * dull + DULL.rain * wet, teal = w.storm * .85 * (1 - DULL.rainTone * wet); u.uPale.value = mix(1, DULL.sky, dull); hor.lerp(C('#c6cdd3'), dull * .7).lerp(C('#98a5ac'), DULL.rainTone * wet * w.storm * .6);
+    const dull = day * (1 - gold * .6) * overcast * (1 - .85 * w.storm) * (1 - .45 * w.rain) * (1 - .5 * w.fall) * (1 - .7 * sno), wet = day * (1 - gold * .6) * Math.max(w.rain * .3, w.storm) * (1 - w.fall) * (1 - .7 * sno), fill = 1 + DULL.fill * dull + DULL.rain * wet, teal = w.storm * .85 * (1 - DULL.rainTone * wet); u.uPale.value = mix(1, DULL.sky, dull); hor.lerp(C('#c6cdd3'), dull * .7).lerp(C('#98a5ac'), DULL.rainTone * wet * w.storm * .6);
     MOOD.dusk.value = twilight * (1 - night) * (1 - overcast);
     u.uGold.value = gold;
     u.uDusk.value = twilight;
