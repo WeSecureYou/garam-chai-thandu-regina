@@ -111,8 +111,12 @@ const bulge = q => sqrt(abs(sin(PI * q / BAFFLE)));
 function* build(R, o) {
   const { V, C, W, I, J, idx, n } = R, S = new Shell(R), fine = o.detail, low = o.detail === 0, q = (a, b, c) => (fine === 2 ? a : fine === 1 ? b : c);
   // points spread over the skin, so that sparse triangles still give a full silhouette
-  const pts = []; for (let t = 0; t < I.length; t += 3) { if (t % 1200 === 0) yield; const a = V[I[t]], b = V[I[t + 1]], c = V[I[t + 2]], cl = C[I[t]];
-    for (const [u, v] of [[1, 0], [0, 1], [0, 0], [.5, .5], [.5, 0], [0, .5], [.33, .33]]) pts.push([a.x * u + b.x * v + c.x * (1 - u - v), a.y * u + b.y * v + c.y * (1 - u - v), a.z * u + b.z * v + c.z * (1 - u - v), cl, C[I[t]] === 'arm' ? (a.x > 0 ? 1 : -1) : 0]); }
+  // (corners and edges are shared by neighbours: each is taken once for every body part it counts for, as only the farthest points matter)
+  const pts = [], had = new Set(), PART = { torso: 0, leg: 1, neck: 2, arm: 3, head: 4, hand: 5, foot: 6 };
+  for (let t = 0; t < I.length; t += 3) { if (t % 1200 === 0) yield; const i = I[t], j = I[t + 1], k = I[t + 2], a = V[i], b = V[j], c = V[k], cl = C[i], part = PART[cl];
+    const add = (l, m, u, v) => { if (l >= 0) { const key = ((l < m ? l * n + m : m * n + l) * 7 + part) * 2 + (cl === 'arm' && a.x > 0 ? 1 : 0); if (had.has(key)) return; had.add(key); }
+      pts.push([a.x * u + b.x * v + c.x * (1 - u - v), a.y * u + b.y * v + c.y * (1 - u - v), a.z * u + b.z * v + c.z * (1 - u - v), cl, cl === 'arm' ? (a.x > 0 ? 1 : -1) : 0]); };
+    add(i, i, 1, 0); add(j, j, 0, 1); add(k, k, 0, 0); add(i, j, .5, .5); add(i, k, .5, 0); add(j, k, 0, .5); add(-1, -1, .33, .33); }
   const neck = J.Neck.y, hem = -.15, ankle = min(J.L_Foot.y, J.R_Foot.y), knownW = i => [[idx[i], 1]];
   yield;
   // nearest skin decides which bones carry a new point
@@ -122,7 +126,8 @@ function* build(R, o) {
   yield;
   /* torso: rings up the body */
   const NY = q(50, 24, 11), NA = q(60, 26, 14), top = neck + .005, cy = [], step = (top - hem) / (NY - 1);
-  for (let r = 0; r < NY; r++) { if (r % 4 === 3) yield; const y = hem + step * r; let a = 9, b = -9; for (const p of pts) if (p[3] !== 'arm' && abs(p[1] - y) < .05) { a = min(a, p[2]); b = max(b, p[2]); } cy.push(a < 9 ? (a + b) / 2 : 0); }
+  const lo = new Float64Array(NY).fill(9), hi = new Float64Array(NY).fill(-9); for (const p of pts) { if (p[3] === 'arm') continue; const r0 = (p[1] - hem) / step, w = .05 / step + 1; for (let r = max(0, Math.ceil(r0 - w)), e = min(NY - 1, r0 + w); r <= e; r++) if (abs(p[1] - (hem + step * r)) < .05) { if (p[2] < lo[r]) lo[r] = p[2]; if (p[2] > hi[r]) hi[r] = p[2]; } }
+  yield; for (let r = 0; r < NY; r++) cy.push(lo[r] < 9 ? (lo[r] + hi[r]) / 2 : 0);
   for (let k = 0; k < 4; k++) for (let r = 1; r < NY - 1; r++) cy[r] = (cy[r - 1] + cy[r] * 2 + cy[r + 1]) / 4;
   const ang = c => c / NA * PI * 2, shoulder = abs(J.L_UpperArm.x);
   yield;
@@ -187,7 +192,8 @@ function* build(R, o) {
     const NA2 = q(40, 22, 12), NE = q(16, 9, 5), dir = new THREE.Vector3();
     const base = []; for (let c = 0; c < NA2; c++) { const a = c / NA2 * PI * 2; let e = .2; for (let k = 0; k < 8; k++) { const z = c0.z + cos(e) * cos(a) * .11, yy = cut(z); e = Math.asin(clamp((yy - c0.y) / .112, -.7, .8)); } base.push(e); }
     const rows = []; for (let r = 0; r < NE; r++) { const t = r / (NE - 1); rows.push(t); }
-    const far = []; for (let r = 0; r < NE; r++) { for (let c = 0; c < NA2; c++) { const a = c / NA2 * PI * 2, e = base[c] + (PI / 2 - base[c]) * rows[r]; dir.set(cos(e) * sin(a), sin(e), cos(e) * cos(a)); let m = 0; for (const d of head) { const k = d.dot(dir); if (k > m && k > d.length() * .93) m = k; } far.push(min(m, .117)); } yield; }
+    const HX = Float64Array.from(head, d => d.x), HY = Float64Array.from(head, d => d.y), HZ = Float64Array.from(head, d => d.z), HL = Float64Array.from(head, d => d.length() * .93);
+    const far = []; for (let r = 0; r < NE; r++) { for (let c = 0; c < NA2; c++) { const a = c / NA2 * PI * 2, e = base[c] + (PI / 2 - base[c]) * rows[r]; dir.set(cos(e) * sin(a), sin(e), cos(e) * cos(a)); const { x, y, z } = dir; let m = 0; for (let i = 0; i < HX.length; i++) { const k = HX[i] * x + HY[i] * y + HZ[i] * z; if (k > m && k > HL[i]) m = k; } far.push(min(m, .117)); } yield; }
     yield;
     const rad = reach(NE, NA2, put => { for (let k = 0; k < far.length; k++) put(k / NA2 | 0, k % NA2, far[k]); }, .1);
     const w = knownW('Head');
@@ -250,7 +256,8 @@ function* build(R, o) {
   yield;
   /* gloves: the hand itself, pushed out; the covered skin goes */
   const key = i => `${round(V[i].x * 2000)},${round(V[i].y * 2000)},${round(V[i].z * 2000)}`, NR = new Map();
-  for (let t = 0; t < I.length; t += 3) { if (t % 900 === 0) yield; const [a, b, c] = [V[I[t]], V[I[t + 1]], V[I[t + 2]]], f = b.clone().sub(a).cross(c.clone().sub(a)); for (let k = 0; k < 3; k++) { const h = key(I[t + k]); (NR.get(h) || NR.set(h, new THREE.Vector3()).get(h)).add(f); } }
+  let near0 = Infinity; for (let i = 0; i < n; i++) if (C[i] === 'hand') near0 = min(near0, abs(V[i].x)); near0 -= .001; // nothing nearer to the middle of the body touches a hand
+  for (let t = 0; t < I.length; t += 3) { if (t % 900 === 0) yield; const a = V[I[t]], b = V[I[t + 1]], c = V[I[t + 2]]; if (abs(a.x) < near0 && abs(b.x) < near0 && abs(c.x) < near0) continue; const f = b.clone().sub(a).cross(c.clone().sub(a)); for (let k = 0; k < 3; k++) { if (abs(V[I[t + k]].x) < near0) continue; const h = key(I[t + k]); (NR.get(h) || NR.set(h, new THREE.Vector3()).get(h)).add(f); } }
   const gone = new Uint8Array(I.length / 3), made = new Map();
   const skin = i => { let k = made.get(i); if (k !== undefined) return k; const v = V[i], nn = NR.get(key(i)).clone().normalize(); k = S.vert(v.x + nn.x * .0042, v.y + nn.y * .0042, v.z + nn.z * .0042, GLOVE, 0, W[i]); made.set(i, k); return k; };
   for (let t = 0, j = 0; t < I.length; t += 3, j++) {
