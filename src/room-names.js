@@ -1,6 +1,9 @@
 // Shops whose name does not say what they sell, or says the wrong thing: which room they open, and what is on their list.
 // A row is [room, menu, names]; a name matches from its start. Checked with: NAMES=1 node studio/shopcheck.mjs .
 const T = [
+  ['baker', 'baker', "northgate bakery|dessart|99 cake|isamarga|cobs bread|brewed awakening bakery|sweet chaperone|fresh and sweet"], ['baker', 'choc', "filigree|le macaron|lindt"],
+  ['scoop', 'scoop', "dandy's artisan|polar palace"], ['scoop', 'boba', "gong cha|so tealicious|nhu y tea"], ['scoop', 'juice', "juice zone|jugo juice|booster juice"],
+  ['bottles', 'bottles', "sobey'?s liquor|co-op liquor|dewdney liquor|willow park wine|urban cellars|the lb liquor|cost can liq|winecraft"],
   ['art', 'art', "viada studio|cre8tive|10 tiny canvases|the atelier|studio 13|perimeters studio|the junction creative|star art studio|base studio|studio s$|assiniboia gallery|slate fine art"],
   ['flowers', 'flowers', "rose and vine|the flower hut|wascana flower|grower direct|pink rose|crocus and ivy"], ['music', 'music', "b sharp music|st johns music|long & mcquade|vintage vinyl"], ['travel', 'travel', "marlin travel|easy fly|sunbird travel|c world travel"],
   ['sport', 'sport', "rider store|the running room|west 49|jd sports|extreme hockey|vari-sport|havik|atmosphere|olympic super|sport chek"], ['shoes', 'clothes', "iannone's|payless shoe|designer shoe|the shoe company"],
