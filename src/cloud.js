@@ -94,14 +94,27 @@ export class Cloud {
     if ((this.st = (this.st || 0) + dt) > 5) { this.st = 0; this.stash(); if (this.newPrefs && this.tok) this.sendPrefs(); } if (!G.paused && (this.t += dt) > (this.slot.rev ? 60 : 45)) { this.t = 0; this.push(); }
   }
   async sendPrefs(keep) { if (keep && JSON.stringify(this.prefs).length > 3e4) keep = 0; this.newPrefs = 0; const r = await this.call('prefs', { prefs: this.prefs }, keep); if (r.error && r.error !== 'size') this.newPrefs = 1; }
+  saveError(error) {
+    if (this.saveWarning === error) return;
+    this.saveWarning = error;
+    const message = error === 'full' ? ERR.full
+      : error === 'auth' ? X('ઑનલાઇન સેવ ન થયું. ફરી સાઇન ઇન કરો.', 'Cloud save failed. Sign in again.')
+      : error === 'size' ? X('ગેમ ઑનલાઇન સેવ કરવા માટે બહુ મોટી છે. આ જ ઉપકરણ પર રમો.', 'Too large to save online. Keep playing on this device.')
+      : X('ઑનલાઇન સેવ ન થયું. ઇન્ટરનેટ તપાસો. ફરી આપમેળે પ્રયાસ થશે.', 'Cloud save failed. Check your connection. We’ll retry automatically.');
+    this.G.hud.note(message, 'warn');
+  }
   // to the database. keep: the page is closing, so nobody waits for the answer
   async push(keep) {
-    const G = this.G, S = this.slot; if (this.newPrefs && this.tok) this.sendPrefs(keep); if (this.busy && !keep || this.gateB || S.stop || this.fresh() && !S.srv) return; const d = this.data(), js = JSON.stringify(d); if (js === this.sent) return; if (!this.tok && (keep || !await this.need())) return;
+    const G = this.G, S = this.slot; if (this.newPrefs && this.tok) this.sendPrefs(keep); if (this.busy && !keep || this.gateB || S.stop || this.fresh() && !S.srv) return; const d = this.data(), js = JSON.stringify(d); if (js === this.sent) return; if (!this.tok && (keep || !await this.need())) {
+      if (!keep && this.lapsed) this.saveError('auth');
+      return;
+    }
     if (keep && js.length > 6e4) return; this.busy = 1; const body = { id: S.id, name: S.name || '', srv: S.srv?.id, data: d, sum: this.sum(), rev: S.rev }; let r;
     if (this.newPrefs) this.sendPrefs(keep); r = await this.call('save', body, keep); this.busy = 0; if (S !== this.slot && S.id !== this.slot.id) return;
-    if (r.rev && !r.conflict) { this.sent = js; this.slot.rev = r.rev; this.slot.dirty = 0; LS.set('gctr-slot', this.slot); this.shelf(S.id, null); this.take_(r); }
+    if (r.rev && !r.conflict) { this.saveWarning = null; this.sent = js; this.slot.rev = r.rev; this.slot.dirty = 0; LS.set('gctr-slot', this.slot); this.shelf(S.id, null); this.take_(r); }
     else if (r.conflict) { const c = await this.call('load', { id: S.id }); if (!c.save || c.save.sum?.dev === this.dev) this.slot.rev = r.rev; else { this.slot.stop = 1; G.hud.note(X('આ ગેમ બીજા ડિવાઇસ પર ચાલુ છે. હવે ત્યાંની ગેમ સેવ થશે.', 'This game is being played on another device. That one is being saved now.'), 'warn'); } }
-    else if (r.error === 'gone') { this.slot.rev = 0; this.slot.id = newId(); } else if (r.error === 'full' && !this.toldFull) { this.toldFull = 1; G.hud.note(ERR.full, 'warn'); } else if (r.error === 'srv') { await this.refresh(); this.heal(); } else if (r.error === 'member') { S.stop = 2; G.hud.note(X(`તું હવે ${S.srv?.name || 'એ'} સર્વરમાં નથી. તારી એકલાની ગેમ ખૂલે છે.`, `You are no longer on ${S.srv?.name || 'that server'}. Opening your solo game.`), 'warn'); await this.home(); }
+    else if (r.error === 'gone') { this.slot.rev = 0; this.slot.id = newId(); } else if (r.error === 'srv') { await this.refresh(); this.heal(); } else if (r.error === 'member') { S.stop = 2; G.hud.note(X(`તું હવે ${S.srv?.name || 'એ'} સર્વરમાં નથી. તારી એકલાની ગેમ ખૂલે છે.`, `You are no longer on ${S.srv?.name || 'that server'}. Opening your solo game.`), 'warn'); await this.home(); }
+    else if (!keep && r.error) this.saveError(r.error);
   }
   // money, cars, help and powers sent to this saved game; each one is taken once
   take_(r) {
