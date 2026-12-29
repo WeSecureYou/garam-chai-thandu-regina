@@ -21,6 +21,7 @@ import { Finish } from './finish.js';
 import { LEAN } from './lean.js';
 import { QUAL, weak, noChip, died, mark, gaveUp, LITE, SPARE, opening, sharp, spent } from './power.js';
 import { parseMap, City, Walls, RoadGrid, pip, boxOf, hash, TILE } from './world.js';
+import { CityView } from './cityview.js';
 import { Sky, WEATHER } from './sky.js';
 import { SkyLife } from './skylife.js';
 import { TIMES } from './daylight.js';
@@ -146,6 +147,7 @@ class Game {
     // The menu comes first. What only driving and walking need is built behind it, in small steps, and Play waits for the rest (see play).
     await load(65, 'ગાડીઓ તૈયાર કરીએ છીએ', 'Preparing vehicles'); this.demo = true; this.paused = true; this.demoA = 0;
     if (LITE) { this.frame(1 / 60); await load(97, 'ચા તૈયાર છે!', 'Chai is ready'); this.r.compile(this.scene, this.cam); this.menu(); } else { this.menu(); await tick(); await this.prewarm(); await load(97, 'ચા તૈયાર છે!', 'Chai is ready'); this.frame(1 / 60); await this.shaders(); }
+    if (new URLSearchParams(location.search).get('cull') !== 'off') this.cam.cityView = new CityView(this.city.group);
     { const w = $('load'); if (this.demo && !LITE) { w.classList.add('off'); setTimeout(() => w.remove(), 600); } else w.remove(); } this.pulse = new Pulse(this); setTimeout(() => opening(0), 25000); gate(this); let last = performance.now(); const loop = t => { requestAnimationFrame(loop); if (t - last < (this.cap60 || this.set.hz === '60' ? 10.6 : 6.2)) return; // up to 120 a second on a fast screen, phones too (144 Hz draws 144, 240 Hz every second one)
       const dt = Math.min(.05, (t - last) / 1000); this.now = t; this.perf(t - last); this.pulse.frame(t - last); last = t; if (dt > 0 && !document.hidden) { const c = performance.now(); this.frame(dt); this.cpu = (this.cpu || 5) * .95 + (performance.now() - c) * .05; } }; requestAnimationFrame(loop); this.live = 1; this.r.patient = true; clothes.ahead = true; warmPeople(this.r).catch(() => {});
   }
