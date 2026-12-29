@@ -135,13 +135,16 @@ function barkRows(geos) {
 const SNOW = 'vec3(.78,.81,.87)';
 // Analytic view-dependent translucency for backlit leaves, needles and grass.
 // Method ported to GLSL from DeerRT (src/instances.ts, src/grass.ts) and ThreeRT MeshSSSNodeMaterial (MIT).
-export const FOLIAGE_SSS = `vec3 foliageSSS(vec3 tint, vec3 n, vec3 v, vec3 l, vec3 lightCol, float dist, float amb, float pw, float sc, float gate) {
+// sunLeaf is the sun as it arrives here, shadow included (src/cascade.js): a leaf in shade keeps only what the crown scatters.
+export const FOLIAGE_SSS = `#define SUN_LEAF
+vec3 sunLeaf = vec3(0.);
+vec3 foliageSSS(vec3 tint, vec3 n, vec3 v, vec3 l, vec3 lightCol, float dist, float amb, float pw, float sc, float gate) {
   if (gate <= 0. || lightCol.r + lightCol.g + lightCol.b <= 0.) return vec3(0.);
   vec3 h = l + n * dist;
   float hl = length(h);
   vec3 away = -(hl > 1e-4 ? h / hl : l);
   float s = pow(clamp(dot(v, away), 0., 1.), pw);
-  return tint * lightCol * ((s * sc + amb) * .31830989 * gate);
+  return tint * mix(lightCol, sunLeaf, .8) * ((s * sc + amb) * .31830989 * gate);
 }
 `;
 const uFlatLeaf = { value: 0 };
@@ -210,7 +213,7 @@ function treeMaterial(bark) {
           float sssMask = sssSpruce
             ? smoothstep(.004, .018, diffuseColor.g - diffuseColor.r * .55) * sssSnow * mix(.30, .06, smoothstep(.2, .6, uSno))
             : step(.5, uLeaf) * smoothstep(.015, .05, max(diffuseColor.r, diffuseColor.g)) * sssSnow;
-          vec3 sssTint = diffuseColor.rgb * (sssSpruce ? vec3(1.05, 1.18, .38) : vec3(1.45, 1.32, .45));
+          vec3 sssTint = diffuseColor.rgb * (sssSpruce ? vec3(1.05, 1.18, .38) : vec3(1.18, 1.22, .42));
           reflectedLight.directDiffuse += foliageSSS(sssTint, geometryNormal, geometryViewDir, directionalLights[0].direction, directionalLights[0].color, .25, .04, 3.4, 1.7, sssMask);
         }
         #endif`)
@@ -296,7 +299,7 @@ function flatMesh(cap, hide = null) {
           float sssMask = sssSpruce
             ? smoothstep(.004, .018, diffuseColor.g - diffuseColor.r * .55) * sssSnow * mix(.26, .04, smoothstep(.2, .6, uSno))
             : step(.5, uFlatLeaf) * smoothstep(.015, .05, max(diffuseColor.r, diffuseColor.g)) * sssSnow * .82;
-          vec3 sssTint = diffuseColor.rgb * (sssSpruce ? vec3(1.05, 1.18, .38) : vec3(1.38, 1.25, .42));
+          vec3 sssTint = diffuseColor.rgb * (sssSpruce ? vec3(1.05, 1.18, .38) : vec3(1.14, 1.18, .40));
           reflectedLight.directDiffuse += foliageSSS(sssTint, geometryNormal, geometryViewDir, directionalLights[0].direction, directionalLights[0].color, .25, .04, 3.4, 1.5, sssMask);
         }
         #endif`)
@@ -491,8 +494,8 @@ export async function loadNature() {
         {
           float sssSnow = 1. - smoothstep(.20, .38, diffuseColor.b);
           float sssMask = step(.5, uLeaf) * smoothstep(.015, .05, max(diffuseColor.r, diffuseColor.g)) * sssSnow;
-          vec3 sssTint = diffuseColor.rgb * vec3(1.40, 1.28, .44);
-          reflectedLight.directDiffuse += foliageSSS(sssTint, geometryNormal, geometryViewDir, directionalLights[0].direction, directionalLights[0].color, .25, .04, 3.2, 1.6, sssMask);
+          vec3 sssTint = diffuseColor.rgb * vec3(1.10, 1.16, .42);
+          reflectedLight.directDiffuse += foliageSSS(sssTint, geometryNormal, geometryViewDir, directionalLights[0].direction, directionalLights[0].color, .25, .04, 3.2, .8, sssMask);
         }
         #endif`);
   };
