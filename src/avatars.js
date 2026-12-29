@@ -130,6 +130,7 @@ function loadAvatar(id) {
 // Laptops put everybody's pictures on the graphics chip while the title screen is up: the first sight of
 // a new face used to stop the game for up to 80 ms. One picture per frame, so the title stays smooth too.
 import { motionPose } from './moves.js';
+import { setLimp, limpClock, limpShift, limpPose } from './limp.js';
 import { plant } from './feet.js';
 import { joint } from './joints.js';
 import { carry, walkStyle } from './walks.js';
@@ -562,6 +563,7 @@ export class RealisticAvatar {
     this.actions = {}; // clips join the mixer the first time they are needed
     this.sex = meta.gender === 'f' ? 'f_' : 'm_';
     this.weights = {};
+    this.sore = (seed * 13 + meta.id.length) & 1; // the leg they limp on, should they be hurt
     this.gait = look.id === 'jigo' || look.player ? 'cool' : ['walk', 'walk', 'cool', 'stroll', 'brisk'][(seed * 7 + meta.id.length) % 5 | 0] || 'walk';
     this.stand = ['idle', 'idle2', 'wait', 'idle'][(seed * 3 + meta.id.length) % 4 | 0] || 'idle';
     this.style = look.id || look.player || look.avatar ? null : walkStyle(look, seed, SZ.sno.value > .4 ? 1 : 0); if (this.style) this.gait = this.style.walk;
@@ -642,7 +644,8 @@ export class RealisticAvatar {
     let i = 0; while (i < 2 && v > N[i + 1]) i++; const u = smooth(i ? N[i] : max(N[0] * 1.12, 1.9 * S), i ? N[i + 1] : max(N[1] * .94, 2.4 * S), v), go = smooth(.05, .5, v);
     T[L[i]] = (T[L[i]] || 0) + go * (1 - u); if (u > 0) T[L[i + 1]] = (T[L[i + 1]] || 0) + go * u; T[this.stand] = (T[this.stand] || 0) + 1 - go;
     const st = (k) => { const a = this.action(k); return (a?.info.nativeSpeed || 1.4) * S * (a?.info.dur || 1); }, stride = st(L[i]) * (1 - u) + st(L[i + 1]) * u; // metres in one full cycle
-    this.phase = (this.phase + dt * clamp(v / (stride * max(go, .55) * (this.feet && this.short || 1)), .35, this.short < .97 ? 2.3 : 2) * (this.backing ? -1 : 1) + 1) % 1;
+    this.strides = u < .5 && this.action(L[i])?.info.dur > 2 ? 2 : 1; const beat = clamp(v / (stride * max(go, .55) * (this.feet && this.short || 1)), .35, this.short < .97 ? 2.3 : 2), way = this.backing ? -1 : 1;
+    this.phase = (this.phase + dt * beat * (this.limp ? limpClock(this) : 1) * way + 1) % 1; this.lead = this.limp ? limpShift(this) * v / beat * way : 0;
     for (const k in this.actions) if (GAITS.has(k) && this.actions[k]) { const a = this.actions[k], D = a.getClip().duration; a.timeScale = 0; a.time = ((this.phase + (a.info.left || 0)) % 1) * D * .9999; }
   }
   // mouth, brows and eyes: rest places plus the directions up, out and forward as each bone sees them
@@ -678,7 +681,7 @@ export class RealisticAvatar {
     this.headY = _vA.y + 0.08 * this.scale;
   }
 
-  update(dt, { speed = 0, state = "idle", talking = false, look, prop, prog = 0, rag, cabin, motion, car, fight } = {}, parentGroup) {
+  update(dt, { speed = 0, state = "idle", talking = false, look, prop, prog = 0, rag, cabin, motion, car, fight, hurt = 0 } = {}, parentGroup) {
     dt = min(dt, 0.1);
     this.t += dt;
     this.accDt += dt;
@@ -701,6 +704,8 @@ export class RealisticAvatar {
     this.root.userData.skipBones = 0;
     const stepDt = this.accDt;
     this.accDt = 0;
+
+    if (hurt || this.limp) setLimp(this, stepDt, hurt, speed);
 
     const root = this.root;
     root.rotation.set(0, 0, 0);
@@ -841,6 +846,7 @@ export class RealisticAvatar {
     if (parentGroup && this.lodLevel < 2 && (FREE.has(state) || state === 'fight' && !fight.clip)) this.strafe(stepDt, speed, parentGroup); else this.backing = false;
     if (parentGroup && this.lodLevel < 2 && FREE.has(state) || state === 'jump' && !motion && parentGroup) motion ||= this.derive(stepDt, speed, state, parentGroup);
     if (motion && parentGroup && this.lodLevel < 2) motionPose(this, stepDt, motion);
+    if (this.limp && this.lodLevel < 2 && (state === 'walk' || state === 'run')) limpPose(this, speed);
     if (state === 'fight' && parentGroup) fightPose(this, fight, stepDt, parentGroup, speed);
     if (car) { carPose(this, car); if (car.sit > .98 && !car.fw[0] && !car.two && this.lodLevel < 2 && parentGroup) this.pedals(parentGroup); }
     if ((state === 'eat' || state === 'drinkchai') && this.reach && this.lodLevel < 2) this.feed(this.reach);
