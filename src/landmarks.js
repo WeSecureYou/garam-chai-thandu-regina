@@ -883,20 +883,36 @@ function darke(b) {
 }
 
 function college(b) {
-  const P = pts(b.p), bb = bbox(P), H = b.h, brick = C('#a65a40'), trim = C('#ded3ba'), dk = C('#3a2a20');
+  const P = pts(b.p), bb = bbox(P), brick = C('#7d4133'), brickD = C('#633226'), trim = C('#d6cfbc'), trimD = C('#b8b09c'), dk = C('#2d221c');
   for (const e of edges(P)) {
-    rect(e, 0, e.len, 0, 3.4, 0, trim, T.lime); rect(e, 0, e.len, 3.4, 13, 0, brick, T.bare);
-    if (e.len > 3) bays(e, 3.6, (sc, w, i) => { win(e, sc, 1.5, .9, 1.7, trim); for (const y of [4.3, 7.4]) { win(e, sc, 1.5, y, 2.1, trim); rect(e, sc - .04, sc + .04, y, y + 2.1, .14, trim); } archWin(e, sc, 1.4, 10.5, 11.6, trim, .05, 5); if (i % 2 === 0) slab(e, sc - w / 2 - .28, sc - w / 2 + .28, 3.4, 12.6, 0, .25, brick, T.bare); });
+    rect(e, 0, e.len, 0, 3.5, 0, brickD, T.bare); rect(e, 0, e.len, 3.5, 13.0, 0, brick, T.bare);
+    if (e.len > 3) bays(e, 3.6, (sc, w, i) => {
+      const tr = LOW && e.nz > .5 ? null : trim;
+      win(e, sc, 1.5, .95, 1.75, tr);
+      // tall stacked collegiate Gothic window bays (2nd + 3rd floor joined by pale stone mullions)
+      win(e, sc, 1.55, 4.35, 2.25, tr);
+      if (!LOW) { rect(e, sc - .035, sc + .035, 4.35, 6.6, .13, trim); slab(e, sc - .88, sc + .88, 6.62, 7.25, 0, .14, trimD); }
+      win(e, sc, 1.55, 7.35, 2.2, tr);
+      if (!LOW) rect(e, sc - .035, sc + .035, 7.35, 9.55, .13, trim);
+      archWin(e, sc, 1.5, 10.35, 11.45, tr, .05, 5);
+      if (i % 2 === 0) slab(e, sc - w / 2 - .28, sc - w / 2 + .28, 3.5, 12.6, 0, .28, brickD, T.bare);
+    });
   }
-  ring(P, 3.2, 3.8, .28, trim, { soffit: false }); ring(P, 12.6, 13.4, .5, trim); roof(P, 13.4); parapet(P, 13.4, 14.4, brick, T.bare);
+  ring(P, 0, .75, .14, trim, { soffit: false, l: T.lime });
+  ring(P, 3.3, 3.85, .28, trim, { soffit: false, l: T.lime }); ring(P, 12.6, 13.4, .52, trim, { l: T.lime }); roof(P, 13.4); parapet(P, 13.4, 14.35, brick, T.bare);
   const f = facing(P, 0, -1), m = f.len / 2;
-  slab(f, m - 5, m + 5, 0, 15.6, -.1, .8, brick, T.bare); gable(f, m, 10.6, 15.6, 2.6, -2.5, .85, brick, T.bare); slab(f, m - 5.3, m + 5.3, 15.2, 15.7, .1, 1.1, trim);
-  for (const k of [-2.8, 0, 2.8]) { win(f, m + k, 1.5, 7.4, 2.1, trim, .84); archWin(f, m + k, 1.4, 10.6, 12.2, trim, .84, 5); }
-  poly(archPts(f, m, 4.4, 0, 3.2, .86, 10), N(f), trim, T.plain); poly(archPts(f, m, 3, 0, 3.1, .92, 10), N(f), dk, T.plain); slab(f, m - 3, m + 3, 5, 5.5, .8, 1.9, trim);
+  // projecting central entrance pavilion: stone Gothic arch + stacked limestone mullioned bay windows + small stepped gable
+  slab(f, m - 4.8, m + 4.8, 0, 15.6, -.1, .82, brick, T.bare); gable(f, m, 10.4, 15.6, 2.2, -2.5, .86, brick, T.bare); slab(f, m - 5.1, m + 5.1, 15.2, 15.7, .1, 1.12, trim, T.lime);
+  slab(f, m - 2.35, m + 2.35, 5.2, 13.4, .82, 1.48, trim, T.lime);
+  for (const [y, h] of [[5.6, 2.1], [8.1, 2.1], [10.6, 2.1]]) { win(f, m, 3.4, y, h, trim, 1.46); if (!LOW) for (const q of [-.9, 0, .9]) rect(f, m + q - .04, m + q + .04, y, y + h, 1.56, trim); }
+  for (const k of [-3.3, 3.3]) { win(f, m + k, 1.45, 4.35, 2.2, trim, .84); win(f, m + k, 1.45, 7.35, 2.2, trim, .84); archWin(f, m + k, 1.35, 10.45, 11.95, trim, .84, 5); }
+  poly(archPts(f, m, 4.5, 0, 3.1, .86, 10), N(f), trim, T.lime); poly(archPts(f, m, 3.05, 0, 3.0, .92, 10), N(f), dk, T.plain); slab(f, m - 3.0, m + 3.0, 4.95, 5.45, .8, 1.85, trim, T.lime);
+  // projecting limestone oriel bay window on the left wing (distinctive in Regina College Building.JPG)
+  if (f.len > 30) { const ox = Math.max(7, m * .46); slab(f, ox - 2.0, ox + 2.0, 3.2, 8.2, 0, 1.5, trim, T.lime); slab(f, ox - 2.18, ox + 2.18, 8.2, 8.7, 0, 1.68, trimD, T.lime); win(f, ox, 2.8, 4.1, 3.1, trim, 1.48); if (!LOW) for (const q of [-.75, .75]) rect(f, ox + q - .04, ox + q + .04, 4.1, 7.2, 1.58, trim); }
   hip(bb.x0 + 4, bb.z0 + 3, bb.x1 - 4, bb.z1 - 7, 13.45, 3.6);
   const tx = bb.cx - 9, tz = bb.z0 + 5, sq = k => rectP(tx - k, tz - k, tx + k, tz + k);
-  walls(sq(4.2), 13.4, 23, brick, T.bare); ring(sq(4.2), 18.6, 19.1, .25, trim); ring(sq(4.2), 22.4, 23.3, .4, trim); roof(sq(4.2), 23.32);
-  for (const e of edges(sq(4.2))) { for (const s of [0, e.len - .9]) slab(e, s, s + .9, 13.4, 24, 0, .3, brick, T.bare); for (const k of [-1.2, 0, 1.2]) win(e, 4.2 + k, .8, 19.7, 2, trim); win(e, 4.2, 2.4, 15.4, 2.2, trim); }
+  walls(sq(4.2), 13.4, 23, brick, T.bare); ring(sq(4.2), 18.6, 19.1, .28, trim, { l: T.lime }); ring(sq(4.2), 22.4, 23.3, .42, trim, { l: T.lime }); roof(sq(4.2), 23.32);
+  for (const e of edges(sq(4.2))) { for (const s of [0, e.len - .9]) slab(e, s, s + .9, 13.4, 24, 0, .3, brickD, T.bare); for (const k of [-1.2, 0, 1.2]) win(e, 4.2 + k, .8, 19.7, 2, trim); win(e, 4.2, 2.4, 15.4, 2.2, trim); }
   for (const e of edges(sq(4.4))) for (let s = 0; s < e.len - 1; s += (e.len - 1.3) / 4) slab(e, s, s + 1.3, 23.3, 24.7, -.6, 0, brick, T.bare);
 }
 
