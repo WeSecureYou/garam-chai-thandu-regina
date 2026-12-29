@@ -402,7 +402,7 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
   const plain = q => { if (q.m.geometry !== q.base) q.m.geometry.dispose(); q.m.geometry = q.base; whole(q); }, whole = q => { if (Array.isArray(q.m.material)) q.m.material = q.m.material[0]; };
   // a smashed lamp on one side: its half of the lens goes dark, the other half stays as it was
   const smash = q => {
-    const k = q.m.userData.k; if (k !== 'head' && k !== 'tail') return; whole(q); const b = (state.broke || 0) >> (k === 'head' ? 0 : 1) & 5, g = q.m.geometry; if (!b || g === q.base || !g.index) return;
+    whole(q); const k = /drl/i.test(q.m.material.name) ? 'head' : q.m.userData.k; if (k !== 'head' && k !== 'tail') return; const b = (state.broke || 0) >> (k === 'head' ? 0 : 1) & 5, g = q.m.geometry; if (!b || g === q.base || !g.index) return;
     const I = g.index, P = g.attributes.position, on = [], off = []; for (let i = 0; i < I.count; i += 3) { const a = I.getX(i); (b & (P.getX(a) > 0 ? 1 : 4) ? off : on).push(a, I.getX(i + 1), I.getX(i + 2)); }
     g.setIndex([...on, ...off]); g.clearGroups(); g.addGroup(0, on.length, 0); g.addGroup(on.length, off.length, 1); q.m.material = [q.m.material, dead];
   };
