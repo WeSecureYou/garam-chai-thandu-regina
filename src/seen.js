@@ -57,7 +57,7 @@ export function leaving(M, dt) {
 const beside = (G, car) => { // and onto the very place the game seats them, which a real cabin moves a little
   const s = car.spec, at = { position: { set(x, y, z) { at.x = x; at.y = y; at.z = z; } }, rotation: { set() {} } }; G.multi?.seat?.(at, s, 0, car.v); return { __proto__: car, spec: { ...s, driver: { ...s.driver, x: -s.driver.x } }, place: at.y === undefined || at.x * s.driver.x > 0 ? null : at };
 };
-const can = (G, o, car) => car && o.d.os === 0 && o.dist < 30 && abs(car.spec.driver.x) > .2 && hypot(car.vx || 0, car.vz || 0) < 1.5 && !G.fp && o.d.wm === 0;
+const can = (G, o, car) => car && o.d.os === 0 && o.dist < 30 && abs(car.spec.driver.x) > .2 && hypot(car.vx || 0, car.vz || 0) < 1.5 && !(G.fp && G.entry.cabin(car.v.group) === false) && o.d.wm === 0; // from a cabin whose door cannot be cut they are simply there
 export function sitsDown(G, o, car) { // called on the frame a friend turns up in a seat, before they are put in it
   const g = o.c.group; if (g.parent !== G.scene || !can(G, o, car) || hypot(g.position.x - car.x, g.position.z - car.z) > 6) return;
   const from = { x: g.position.x, z: g.position.z }, yaw = g.rotation.y; car.v.group.add(g); G.entry.start(beside(G, car), o.c, false, from, yaw).rider = true; o.seat = car;

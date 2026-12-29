@@ -166,7 +166,7 @@ function* clip(geo, kind, matrix, box, two, surf) {
   }
   const at = (v, k) => { if (v < N) return P[v * 3 + k]; const [i, j, t] = extra[v - N]; return lerp(at(i, k), at(j, k), t); };
   // well inside the opening, clear of the seat, everything belongs to the door: its inner skin, armrest and window channel
-  const inside = (x, y, z) => x > box.seat && z > box.z0 + .05 && z < box.z1 - .16 && y > box.y0 + .035 && y < box.y1 - .1;
+  const inside = (x, y, z) => box.all ? box.all(x, y, z) : x > box.seat && z > box.z0 + .05 && z < box.z1 - .16 && y > box.y0 + .035 && y < box.y1 - .1;
   const planes = [[0, box.x, 1], [1, box.y0, 1], [1, box.y1, -1], [2, box.z0, 1], [2, box.z1, -1]];
   const fan = (to, poly) => { for (let i = 1; i < poly.length - 1; i++) to.push(poly[0], poly[i], poly[i + 1]); };
 
@@ -832,6 +832,37 @@ function* cutAll(group, skip, S) {
   return { cut: found, mats, extras };
 }
 
+// ---- the same door seen from a seat in first person, where the car's own shape is hidden and a cabin model stands in its place:
+// the door card, from beside the seat out and up to the window line, and the mirror on it. Pillars and roof stay
+const ALL = { surfAt: () => null };
+function* cutCabin(cab, group, skip, S) {
+  group.updateWorldMatrix(true, true); const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), box = new THREE.Box3(), list = [], p = new THREE.Vector3(), dx = [], top = [], cut = [], mz = (S.z0 + S.z1) / 2;
+  const walk = o => { if (skip.has(o) || !o.visible) return; const t = o.material; if (o.isMesh && !Array.isArray(t) && !t.isShaderMaterial && !t.transparent && o.renderOrder < 3) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const mx = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld); box.copy(o.geometry.boundingBox).applyMatrix4(mx); if ((S.side > 0 ? box.max.x : -box.min.x) > S.hw * .6 && box.max.y > S.y0 && box.min.y < S.y1 && box.max.z > S.z0 && box.min.z < S.z1) list.push([o, mx]); } for (const c of o.children) walk(c); }; walk(cab);
+  for (const [m, mx] of list) { const P = m.geometry.attributes.position; for (let i = 0; i < P.count; i++) { if (i % 9000 === 8999) yield; p.fromBufferAttribute(P, i).applyMatrix4(mx); const x = p.x * S.side; if (x > S.hw * .6 && abs(p.z - mz) < .3 && p.y > S.y0 + .2 && p.y < S.y0 + .5) dx.push(x); } }
+  if (dx.length < 12) return { cut }; const at = (L, q) => L.sort((a, b) => a - b)[L.length * q | 0], skin = at(dx, .95), x0 = skin - .15;
+  // the window line: going up the card, the first height with nothing for 9 cm above it, at three places along the door
+  const H = .015, rows = [-.2, 0, .2].map(() => new Uint8Array(80));
+  for (const [m, mx] of list) { const P = m.geometry.attributes.position, I = m.geometry.index, n = I ? I.count : P.count; for (let f = 0; f < n; f += 3) {
+    if (f % 9000 === 8997) yield; let y0 = 9, y1 = -9, z0 = 9, z1 = -9, x = 9; for (let k = 0; k < 3; k++) { p.fromBufferAttribute(P, I ? I.getX(f + k) : f + k).applyMatrix4(mx); y0 = min(y0, p.y); y1 = max(y1, p.y); z0 = min(z0, p.z); z1 = max(z1, p.z); x = min(x, p.x * S.side); }
+    if (x > x0) for (let r = 0; r < 3; r++) { const z = mz + (r - 1) * .2; if (z1 > z - .02 && z0 < z + .02) for (let k = max(0, (y0 - S.y0) / H | 0); k <= min(79, (y1 - S.y0) / H | 0); k++) rows[r][k] = 1; } } }
+  for (const r of rows) for (let k = 18; k < 74; k++) if (!r.subarray(k, k + 6).some(v => v)) { top.push(S.y0 + k * H); break; }
+  const belt = (top.length ? at(top, .5) : S.y0 + .5) + .004, low = { ...S, all: (x, y, z) => x > skin - .11 || z > S.z0 + .5 /* the seat stands there */, x: x0, y1: belt }, high = { ...S, all: () => true, x: skin + .07, y0: belt - .1, y1: belt + .5, z0: S.z1 - .5, z1: S.z1 + .25 };
+  for (const [m, mx] of list) {
+    const g = m.geometry, key = `cab ${S.side} ${S.y0.toFixed(3)} ${S.z0.toFixed(3)} ${mx.elements.map(v => v.toFixed(3))}`; let M = cuts.get(g), c; if (!M) cuts.set(g, M = new Map());
+    if (!(c = M.get(key))) { const a = yield* clip(g, 'paint', mx, low, false, ALL), b = yield* clip(a?.body || g, 'paint', mx, high, false, ALL); M.set(key, c = { body: b?.body || a?.body, doors: [a?.door, b?.door].filter(Boolean) }); }
+    c.doors.forEach((door, i) => cut.push({ m, mx, whole: g, body: i ? null : c.body, door }));
+  }
+  if (!cut.length) return { cut };
+  // the card is only a skin with nothing behind it: a dark core fills it, and the posts and the sill frame the opening
+  const own = list.filter(([m]) => m.material.vertexColors && !m.material.map && m.geometry.attributes.color), ref = (own.find(([m]) => !m.material.metalness) || own[0])?.[0], mats = { trim: ref?.material }, K = `cab ${S.side} ${S.y0.toFixed(3)} ${S.z0.toFixed(3)}`; let EM = extrasCache.get(cut[0].whole); if (!EM) extrasCache.set(cut[0].whole, EM = new Map()); if (EM.has(K)) return { cut, mats, extras: EM.get(K) };
+  const sd = S.side, hx = S.hw * .93, X = dx[dx.length * .99 | 0] + .008, dark = [.012, .012, .014], door = new Builder(), jamb = new Builder(), Y0 = S.y0 + .01, Y1 = belt - .012, box8 = (B, x, X, y, Y, z, Z) => { const q = (a, b, c, d) => sd > 0 ? B.quad(a, b, c, d, dark) : B.quad(d, c, b, a, dark), P = (i, j, k) => [sd * (i ? X : x), j ? Y : y, k ? Z : z];
+    q(P(0, 0, 0), P(0, 0, 1), P(0, 1, 1), P(0, 1, 0)); q(P(1, 0, 0), P(1, 1, 0), P(1, 1, 1), P(1, 0, 1)); q(P(0, 0, 0), P(0, 1, 0), P(1, 1, 0), P(1, 0, 0)); q(P(0, 0, 1), P(1, 0, 1), P(1, 1, 1), P(0, 1, 1)); q(P(0, 1, 0), P(0, 1, 1), P(1, 1, 1), P(1, 1, 0)); q(P(0, 0, 0), P(1, 0, 0), P(1, 0, 1), P(0, 0, 1)); };
+  box8(door, X - hx, X + .04 - hx, Y0, Y1, S.z0 + .01 - S.z1, -.01); box8(jamb, x0, hx, Y0, Y1, S.z1 + .004, S.z1 + .03); box8(jamb, x0 + .06, hx, Y0, Y1, S.z0 - .03, S.z0 - .004); box8(jamb, x0, hx, S.y0 - .03, S.y0, S.z0, S.z1);
+  // colours in as many parts as the cabin's own have: any other number is a new shader, built while the picture waits
+  const geo = B => { const g = B.toGeo(), n = g.attributes.position.count, s = ref?.geometry.attributes.color.itemSize || 3, c = new Float32Array(n * s).fill(1); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) c[i * s + k] = dark[k]; g.setAttribute('color', new THREE.BufferAttribute(c, s)); return g; };
+  const extras = { innerGeo: geo(door), jambGeo: geo(jamb), hingeX: hx }; EM.set(K, extras); return { cut, mats, extras };
+}
+
 // ---- door swing angle (radians). Getting in: a slow start (it weighs something), a soft stop with a small rebound, drawn
 // half shut by the hand while its owner sits down, then pulled to with a quick last part. Getting out is the same turned round.
 const HALF = 40 * PI / 180;
@@ -898,24 +929,27 @@ export class CarEntry {
   restore(a) {
     if (a.pivot && this.under(a)) { a.pivot.rotation.y = 0; this.late.push({ pivot: a.pivot, jamb: a.jamb, cut: a.cut }); a.pivot = a.jamb = null; } // the door across the car was cut after this one and is still open: this one stays, shut, until then
     if (a.pivot) {
-      for (const c of a.cut) { if (c.m.geometry === c.body) c.m.geometry = c.whole; c.m.userData.whole = c.whole.userData.from || null; }
+      for (const c of a.cut) { if (!c.body) continue; if (c.m.geometry === c.body) c.m.geometry = c.whole; c.m.userData.whole = c.whole.userData.from || null; }
       a.pivot.removeFromParent(); a.pivot = null;
     }
     if (a.jamb) { a.jamb.removeFromParent(); a.jamb = null; }
     a.gen = null; a.cut = null; a.extras = null; a.mats = null; const i = this.late.findIndex(l => !this.under(l)); if (i >= 0) this.restore(this.late.splice(i, 1)[0]);
   }
-  under(a) { return a.cut.some(c => c.m.geometry !== c.body && rests(c.m, c.body)); }
+  under(a) { return a.cut.some(c => c.body && c.m.geometry !== c.body && rests(c.m, c.body)); }
   stepOut(a) {
     const G = this.G, to = a.person === G.me ? (!G.player.car && G.player) : a.to; if (!to) return;
     G.scene.add(a.g); a.g.position.set(to.x, to.y || 0, to.z); a.g.rotation.set(0, to.yaw, 0);
   }
   // the car may change its shape meanwhile (a sharper model loads, a dent): then the cut no longer fits
-  fits(a) { return a.cut.every(c => { if (a.pivot ? !rests(c.m, c.body) : c.m.geometry !== c.whole) return false; let o = c.m; while (o && o !== a.group) o = o.parent; return !!o; }); }
+  fits(a) { return a.cut.every(c => { if (!c.body) return true; if (a.pivot ? !rests(c.m, c.body) : c.m.geometry !== c.whole) return false; let o = c.m; while (o && o !== a.group) o = o.parent; return !!o; }); }
+  // the cabin model the player looks out of, if it stands in for this very car; false: one whose doors cannot be cut
+  cabin(group) { const k = this.G.cockpit, it = k?._on && !k._parked && k._car?.v?.group === group && k._int; return it ? it.kind === 'cab' && !it.rear?.visible && it.group : null; }
   cutting(a) {
+    const cab = a.S.door ? this.cabin(a.group) : null; if (a.cab !== cab) { if (a.cab !== undefined && !a.after) { this.restore(a); a.need = 1; } a.cab = cab; } // the player changed the view meanwhile
     if (a.cut && !this.fits(a)) { this.restore(a); a.need = a.tries++ < 3 ? 1 : 0; }
     // one cut at a time at one door: a second one would take the hole of the first for the car's real shape. The door across
     // the car is cut from what the first has left, once that one swings
-    if (a.need && !this.list.some(b => b !== a && b.group === a.group && (b === a.after || (b.S.side === a.S.side ? b.pivot || b.gen : b.gen || (b.need || b.cut) && !b.pivot && b.p > .1 && b.p < .99))) && !--a.need) a.gen = cutAll(a.group, new Set(this.list.map(b => b.g)), a.S);
+    if (a.need && !this.list.some(b => b !== a && b.group === a.group && (b === a.after || (b.S.side === a.S.side ? b.pivot || b.gen : b.gen || (b.need || b.cut) && !b.pivot && b.p > .1 && b.p < .99))) && !--a.need) { const skip = new Set(this.list.map(b => b.g)); a.gen = cab ? cutCabin(cab, a.group, skip, a.S) : cab === null ? cutAll(a.group, skip, a.S) : null; }
     if (a.gen) {
       const r = this.work(a.gen, 3);
       if (r.done) {
@@ -942,7 +976,7 @@ export class CarEntry {
     for (const c of a.cut) {
       const m = new THREE.Mesh(c.door, c.m.material); m.castShadow = c.m.castShadow; m.receiveShadow = c.m.receiveShadow; m.renderOrder = c.m.renderOrder; m.customDepthMaterial = c.m.customDepthMaterial;
       m.matrixAutoUpdate = false; m.matrix.copy(c.mx).premultiply(Q4.makeTranslation(-a.pivot.position.x, 0, -a.pivot.position.z));
-      m.userData.real = 1; a.pivot.add(m); c.m.userData.whole = c.whole.userData.from || c.whole; c.m.geometry = c.body;
+      m.userData.real = 1; a.pivot.add(m); if (c.body) c.m.userData.whole = c.whole.userData.from || c.whole; if (c.body) c.m.geometry = c.body;
     }
     // Add solid inner door card, window frame, rubber seals (reusing car's existing materials -> zero new shaders)
     const ex = a.extras;
@@ -965,6 +999,16 @@ export class CarEntry {
         a.jamb = jm; a.group.add(jm);
       }
     }
+  }
+
+  // somebody else's door and body need room: whoever stands in the way is moved aside, never swept through
+  room(a, dt) {
+    const G = this.G, P = G.player, S = a.S; if (P.car || P.ride || P.rag || G.inside || P.y > .6 || !S.door) return; const l = a.group.worldToLocal(W[6].set(P.x, a.group.position.y, P.z)), x0 = l.x, z0 = l.z; if (abs(x0) > S.hw + 2.4 || abs(z0 - S.z0) > 3) return;
+    const R = .5, away = (x, z, d) => { const q = hypot(l.x - x, l.z - z) || 1e-3; if (q < d) { l.x += (l.x - x) / q * (d - q); l.z += (l.z - z) / q * (d - q); } };
+    if (a.pivot) { const hx = S.side * (a.extras?.hingeX ?? S.hw * .93), L = S.z1 - S.z0, now = abs(a.pivot.rotation.y), th = now > .02 ? min(MAX_OPEN, now + (a.p < .4 && !a.out || a.p > .75 && a.out ? .35 : 0)) : 0, u = (l.x - hx) * S.side, w = S.z1 - l.z, r = hypot(u, w), f = atan2(u, w);
+      if (th > 0) { if (f > -.2 && f < th && r < L + R) { const over = r * sin(th - f) + R; if (over < L + R - r) { l.x += S.side * cos(th) * over; l.z += sin(th) * over; } else { l.x += S.side * u / r * (L + R - r); l.z -= w / r * (L + R - r); } } else { const k = clamp(u * sin(th) + w * cos(th), 0, L); away(hx + S.side * sin(th) * k, S.z1 - cos(th) * k, R); } } }
+    if (abs(a.g.position.x) > S.hw - .1) away(a.g.position.x, a.g.position.z, .6);
+    const dx = l.x - x0, dz = l.z - z0, d = hypot(dx, dz); if (d < 1e-4) return; const k = min(1, 3 * dt / d); a.group.localToWorld(l.set(x0 + dx * k, 0, z0 + dz * k)); P.x = l.x; P.z = l.z; G.walls?.push(P, .3);
   }
 
   // a car close enough to get into has its door cut ahead of time, a little each frame
@@ -1003,7 +1047,7 @@ export class CarEntry {
         }
         this.end(a); this.list.splice(i, 1); continue;
       }
-      this.place(a, dt);
+      this.place(a, dt); if (!me && !this.mine) this.room(a, dt);
     }
   }
 
