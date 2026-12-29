@@ -6,3 +6,6 @@ SPEC.md
 shots
 .worktrees
 __pycache__/
+
+# Keep externally licensed character assets out of the public repository.
+characters/
