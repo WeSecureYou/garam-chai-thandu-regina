@@ -126,7 +126,7 @@ const prairie = (lean) => `
 
     // Overcast & storm sky background — matches uHorizon seamlessly at the bottom.
     if (uOvercast > 0.01) {
-      vec3 ovBase = mix(vec3(0.28, 0.33, 0.39), uHorizon, exp(-y * 6.0));
+      vec3 ovBase = mix(vec3(0.28, 0.33, 0.39) * uPale, uHorizon, exp(-y * 6.0));
       vec3 stBase = mix(vec3(0.09, 0.12, 0.155), uHorizon, exp(-y * 5.0));
       vec3 overcastSky = mix(ovBase, stBase, uStorm * 0.92);
       sky = mix(sky, overcastSky, uOvercast * 0.82 + 0.18 * smoothstep(0.72, 0.98, uOvercast));
