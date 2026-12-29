@@ -409,7 +409,7 @@ export function carTabHTML(G, car, kind = '') {
         <label>${L('પટ્ટી ૨', 'Secondary')} <input type="color" data-cfx-c="1" value="${esc(c2)}"></label>
         <div class="cp-vol cp-amb-vol">
           <span>${L('તેજ', 'Brightness')}</span>
-          <input type="range" min="0" max="1.5" step="0.05" value="${cfg.ambb}" data-cfx-b aria-label="Ambient brightness">
+          <input type="range" min="0" max="1.5" step="0.05" value="${cfg.ambb}" data-cfx-b aria-label="${L('અંદરની લાઇટનું તેજ', 'Ambient brightness')}">
           <b>${Math.round(cfg.ambb * 100)}%</b>
         </div>
       </div>

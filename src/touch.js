@@ -43,7 +43,14 @@ export class Touch {
   }
   update() {
     const G = this.G, c = G.player.car, mode = G.talk ? 'talk' : c ? 'car' : G.player.ride ? 'ride' : 'foot', B = document.body.classList; if (this.mode !== mode) { this.mode = mode; for (const m of ['talk', 'car', 'foot', 'ride']) B.toggle('t-' + m, m === mode); this.reset(); }
-    const l = G.set.lang === 'en' ? 'en' : 'gu'; if (this.l !== l) { this.l = l; for (const s of this.el.querySelectorAll('span[data-gu]')) s.textContent = s.dataset[l]; }
+    const l = G.set.lang === 'en' ? 'en' : 'gu'; if (this.l !== l) {
+      this.l = l;
+      for (const s of this.el.querySelectorAll('span[data-gu]')) {
+        s.textContent = s.dataset[l];
+        s.parentElement.setAttribute('aria-label', s.textContent === 'N' ? 'ન્યુટ્રલ' : s.textContent);
+      }
+      this.el.querySelector('#chb').setAttribute('aria-label', l === 'en' ? 'Chat' : 'ચેટ');
+    }
     const flood = c?.wet && G.water.cars.get(c);
     if (this.flood !== !!flood) {
       this.flood = !!flood;

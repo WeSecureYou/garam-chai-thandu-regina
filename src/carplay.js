@@ -289,10 +289,10 @@ export function createCarPlayPanel(G) {
     const songs = L(`${n} ગીત`, `${n} ${n === 1 ? 'song' : 'songs'}`);
     return dur ? `${songs} · ${dur}` : songs;
   }
-  const addBtn = (src, idx, extra = '') => `<button class="cp-sq cp-add" data-cp="sh:${src}:${idx}" aria-label="Add to playlist">${IC.plus}</button>${extra}`;
+  const addBtn = (src, idx, extra = '') => `<button class="cp-sq cp-add" data-cp="sh:${src}:${idx}" aria-label="${L('પ્લેલિસ્ટમાં ઉમેરો', 'Add to playlist')}">${IC.plus}</button>${extra}`;
   function row(t, main, extra = '') {
     const cur = same(T.cur, t);
-    return `<div class="cp-row${cur ? ' cur' : ''}"><button class="pic" data-cp="${main}" aria-label="Play"><span>${IC.note}</span>${picOf(t) ? `<img src="${escQ(picOf(t))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</button><button class="tx" data-cp="${main}" style="text-align:left"><b>${esc(titleOf(t))}</b><em>${esc(t.by || (t.file ? L('મારું ગીત', 'My song') : 'YouTube'))}${t.len ? ' · ' + fmtLen(t.len) : ''}</em></button>${extra}</div>`;
+    return `<div class="cp-row${cur ? ' cur' : ''}"><button class="pic" data-cp="${main}" aria-label="${L('વગાડો', 'Play')}"><span>${IC.note}</span>${picOf(t) ? `<img src="${escQ(picOf(t))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</button><button class="tx" data-cp="${main}" style="text-align:left"><b>${esc(titleOf(t))}</b><em>${esc(t.by || (t.file ? L('મારું ગીત', 'My song') : 'YouTube'))}${t.len ? ' · ' + fmtLen(t.len) : ''}</em></button>${extra}</div>`;
   }
   function searchBody() {
     if (st.state === 'load') return `<p class="cp-note">${L('YouTube પર શોધીએ છીએ…', 'Searching YouTube…')}</p>`;
@@ -303,7 +303,7 @@ export function createCarPlayPanel(G) {
         ? `<p class="cp-note">${L('શોધ હાલ બંધ છે. લિંક ચોંટાડો, અથવા રેડિયો વગાડો.', 'Search is not available right now. Paste a link, or play radio.')}</p>`
         : `<p class="cp-note">${L('ઇન્ટરનેટ નથી કે YouTube મળતું નથી.', 'No connection, or YouTube could not be reached.')}</p>`;
     if (st.state === 'done' && !st.results?.length) return `<p class="cp-note">${L(`“${st.q}” માટે કોઈ ગીત મળ્યું નથી.`, `No songs found for “${st.q}”.`)}</p>`;
-    if (st.state === 'done') return st.results.map((t, i) => row(t, `playres:${i}`, addBtn('res', i, `<button class="cp-sq" data-cp="menu:${i}" aria-label="More">${IC.dots}</button>`))
+    if (st.state === 'done') return st.results.map((t, i) => row(t, `playres:${i}`, addBtn('res', i, `<button class="cp-sq" data-cp="menu:${i}" aria-label="${L('વધુ', 'More')}">${IC.dots}</button>`))
       + (st.menu === i ? `<div class="cp-menu"><button data-cp="nextres:${i}">${L('પછી વગાડો', 'Play next')}</button><button data-cp="queueres:${i}">${L('કતારમાં ઉમેરો', 'Add to queue')}</button><button data-cp="sh:res:${i}">${L('પ્લેલિસ્ટમાં ઉમેરો', 'Add to playlist')}</button><button data-cp="addres:${i}">${L('લાઈબ્રેરીમાં ઉમેરો', 'Add to library')}</button></div>` : '')).join('');
     return `<div class="cp-chips">${['Praful Dave', 'Hemu Gadhvi', 'Gujarati bhajan'].map(q => `<button data-cp="try:${escQ(q)}">${esc(q)}</button>`).join('')}</div>`;
   }
@@ -311,7 +311,7 @@ export function createCarPlayPanel(G) {
     const m = musicStore(G);
     if (st.plView >= 0 && m.playlists[st.plView]) {
       const idx = st.plView, p = m.playlists[idx], armed = st.plDelArm === idx;
-      const renForm = st.plRenameOpen ? `<form class="cp-search" onsubmit="return false"><input id="cpplren" type="text" maxlength="${PL_NAME_MAX}" value="${escQ(st.plRenameVal)}" placeholder="${L('નવું નામ', 'New name')}" aria-label="Rename playlist"><button type="button" class="cp-go" data-cp="plren">${L('સાચવો', 'Save')}</button></form>` : '';
+      const renForm = st.plRenameOpen ? `<form class="cp-search" onsubmit="return false"><input id="cpplren" type="text" maxlength="${PL_NAME_MAX}" value="${escQ(st.plRenameVal)}" placeholder="${L('નવું નામ', 'New name')}" aria-label="${L('પ્લેલિસ્ટનું નામ બદલો', 'Rename playlist')}"><button type="button" class="cp-go" data-cp="plren">${L('સાચવો', 'Save')}</button></form>` : '';
       return `<button class="cp-back" data-cp="plclose">${L('‹ બધી પ્લેલિસ્ટ', '‹ All playlists')}</button>
         <div class="cp-plhead">${plCoverHtml(p, 'cp-plcov')}<div class="tx"><b>${esc(p.name)}</b><em>${plMeta(p)} · ${p.items.length}/${PL_ITEMS_MAX}</em></div></div>
         <div class="cp-chips">
@@ -323,24 +323,24 @@ export function createCarPlayPanel(G) {
         </div>
         ${renForm}
         ${p.items.length ? p.items.map((t, i) => row(t, `plitem:${idx}:${i}`,
-          `<button class="cp-sq cp-sm" data-cp="plup:${idx}:${i}" ${i ? '' : 'disabled'} aria-label="Move up">${IC.up}</button>`
-          + `<button class="cp-sq cp-sm" data-cp="pldn:${idx}:${i}" ${i < p.items.length - 1 ? '' : 'disabled'} aria-label="Move down">${IC.down}</button>`
-          + addBtn(`pl:${idx}`, i, `<button class="cp-sq cp-sm" data-cp="plrm:${idx}:${i}" aria-label="Remove">✕</button>`))).join('')
+          `<button class="cp-sq cp-sm" data-cp="plup:${idx}:${i}" ${i ? '' : 'disabled'} aria-label="${L('ઉપર ખસેડો', 'Move up')}">${IC.up}</button>`
+          + `<button class="cp-sq cp-sm" data-cp="pldn:${idx}:${i}" ${i < p.items.length - 1 ? '' : 'disabled'} aria-label="${L('નીચે ખસેડો', 'Move down')}">${IC.down}</button>`
+          + addBtn(`pl:${idx}`, i, `<button class="cp-sq cp-sm" data-cp="plrm:${idx}:${i}" aria-label="${L('દૂર કરો', 'Remove')}">✕</button>`))).join('')
           : `<p class="cp-note">${L('આ પ્લેલિસ્ટ ખાલી છે. કોઈ પણ ગીત પર + દબાવીને અહીં ઉમેરો.', 'This playlist is empty. Tap + on any song to add it here.')}</p>`}`;
     }
     const rows = m.playlists.map((p, i) => {
       const armed = st.plDelArm === i;
-      return `<div class="cp-row"><button class="pic" data-cp="plopen:${i}" aria-label="Open">${plCoverHtml(p, 'cp-piccov')}</button><button class="tx" data-cp="plopen:${i}" style="text-align:left"><b>${esc(p.name)}</b><em>${plMeta(p)}</em></button><button class="cp-sq" data-cp="plplay:${i}" aria-label="Play">${IC.play}</button><button class="cp-sq${armed ? ' cp-danger' : ''}" data-cp="pldel:${i}" aria-label="Delete">${armed ? '✓' : '✕'}</button></div>`;
+      return `<div class="cp-row"><button class="pic" data-cp="plopen:${i}" aria-label="${L('ખોલો', 'Open')}">${plCoverHtml(p, 'cp-piccov')}</button><button class="tx" data-cp="plopen:${i}" style="text-align:left"><b>${esc(p.name)}</b><em>${plMeta(p)}</em></button><button class="cp-sq" data-cp="plplay:${i}" aria-label="${L('વગાડો', 'Play')}">${IC.play}</button><button class="cp-sq${armed ? ' cp-danger' : ''}" data-cp="pldel:${i}" aria-label="${L('કાઢી નાખો', 'Delete')}">${armed ? '✓' : '✕'}</button></div>`;
     }).join('');
     const impForm = st.impOpen ? `<form class="cp-imp" onsubmit="return false">
-      <input id="cpimplink" type="url" inputmode="url" placeholder="youtube.com/playlist?list=…" value="${escQ(st.impLink)}" aria-label="YouTube playlist link">
-      <input id="cpimpname" type="text" maxlength="${PL_NAME_MAX}" placeholder="${L('પ્લેલિસ્ટનું નામ', 'Playlist name')}" value="${escQ(st.impName)}" aria-label="Playlist name">
+      <input id="cpimplink" type="url" inputmode="url" placeholder="youtube.com/playlist?list=…" value="${escQ(st.impLink)}" aria-label="${L('YouTube પ્લેલિસ્ટની લિંક', 'YouTube playlist link')}">
+      <input id="cpimpname" type="text" maxlength="${PL_NAME_MAX}" placeholder="${L('પ્લેલિસ્ટનું નામ', 'Playlist name')}" value="${escQ(st.impName)}" aria-label="${L('પ્લેલિસ્ટનું નામ', 'Playlist name')}">
       <div class="cp-chips"><button type="button" data-cp="impdo">${L('ઉમેરો', 'Import')}</button><button type="button" data-cp="imptog">${L('રદ કરો', 'Cancel')}</button></div>
       <p class="cp-note">${L('YouTube શોધ API પ્લેલિસ્ટનાં ગીતોની યાદી નથી આપતું; આ લિંક આખી પ્લેલિસ્ટ તરીકે ઉમેરાશે.', 'The YouTube search API does not list songs inside a playlist; the link is saved as a playable playlist item.')}</p>
     </form>` : '';
     return `<div class="cp-sec">${L('પ્લેલિસ્ટ', 'Playlists')} ${m.playlists.length}/${PL_MAX}</div>
       ${rows || `<p class="cp-note">${L('હજી કોઈ પ્લેલિસ્ટ નથી.', 'No playlists yet.')}</p>`}
-      <form class="cp-search" onsubmit="return false"><input id="cppl" type="text" maxlength="${PL_NAME_MAX}" placeholder="${L('નવી પ્લેલિસ્ટનું નામ', 'New playlist name')}" value="${escQ(st.plNewName)}" aria-label="Playlist name"><button type="button" class="cp-go" data-cp="newpl">${L('બનાવો', 'Create')}</button></form>
+      <form class="cp-search" onsubmit="return false"><input id="cppl" type="text" maxlength="${PL_NAME_MAX}" placeholder="${L('નવી પ્લેલિસ્ટનું નામ', 'New playlist name')}" value="${escQ(st.plNewName)}" aria-label="${L('પ્લેલિસ્ટનું નામ', 'Playlist name')}"><button type="button" class="cp-go" data-cp="newpl">${L('બનાવો', 'Create')}</button></form>
       <div class="cp-chips"><button data-cp="imptog">${L('YouTube પ્લેલિસ્ટ લિંક ઉમેરો', 'Import YouTube playlist link')}</button></div>${impForm}`;
   }
   function sheetHtml() {
@@ -355,13 +355,13 @@ export function createCarPlayPanel(G) {
       return `<button class="cp-sh-row${has ? ' on' : ''}" data-cp="shtog:${i}">${plCoverHtml(p, 'cp-sh-cov')}<span class="tx"><b>${esc(p.name)}</b><em>${plMeta(p)}</em></span><span class="cp-sh-tick">${has ? IC.check : IC.plus}</span></button>`;
     }).join('');
     return `<div class="cp-sheet-wrap" data-cp="shclose"><div class="cp-sheet" role="dialog" aria-label="${L('પ્લેલિસ્ટમાં ઉમેરો', 'Add to playlist')}" data-hold>
-      <div class="cp-sh-head"><div class="pic">${picOf(t) ? `<img src="${escQ(picOf(t))}" alt="" onerror="this.remove()">` : `<span>${IC.note}</span>`}</div><div class="tx"><b>${esc(titleOf(t))}</b><em>${esc(t.by || (t.file ? L('મારું ગીત', 'My song') : 'YouTube'))}</em></div><button class="cp-sq" data-cp="shclose" aria-label="Close">✕</button></div>
+      <div class="cp-sh-head"><div class="pic">${picOf(t) ? `<img src="${escQ(picOf(t))}" alt="" onerror="this.remove()">` : `<span>${IC.note}</span>`}</div><div class="tx"><b>${esc(titleOf(t))}</b><em>${esc(t.by || (t.file ? L('મારું ગીત', 'My song') : 'YouTube'))}</em></div><button class="cp-sq" data-cp="shclose" aria-label="${L('બંધ કરો', 'Close')}">✕</button></div>
       <div class="cp-sh-body">
         <div class="cp-chips"><button data-cp="shnext">${L('પછી વગાડો', 'Play next')}</button><button data-cp="shqueue">${L('કતારમાં ઉમેરો', 'Add to queue')}</button></div>
         ${libRow}
         <div class="cp-sec" style="margin-top:10px">${L('પ્લેલિસ્ટ', 'Playlists')} · ${m.playlists.length}/${PL_MAX}</div>
         ${pls || `<p class="cp-note">${L('હજી કોઈ પ્લેલિસ્ટ નથી. નીચે બનાવો.', 'No playlists yet. Create one below.')}</p>`}
-        <form class="cp-search" onsubmit="return false"><input id="cpsheetpl" type="text" maxlength="${PL_NAME_MAX}" placeholder="${L('નવી પ્લેલિસ્ટનું નામ', 'New playlist name')}" value="${escQ(st.sheetNew)}" aria-label="New playlist name"><button type="button" class="cp-go" data-cp="shnew">${L('બનાવો', 'Create')}</button></form>
+        <form class="cp-search" onsubmit="return false"><input id="cpsheetpl" type="text" maxlength="${PL_NAME_MAX}" placeholder="${L('નવી પ્લેલિસ્ટનું નામ', 'New playlist name')}" value="${escQ(st.sheetNew)}" aria-label="${L('નવી પ્લેલિસ્ટનું નામ', 'New playlist name')}"><button type="button" class="cp-go" data-cp="shnew">${L('બનાવો', 'Create')}</button></form>
       </div>
     </div></div>`;
   }
@@ -371,13 +371,13 @@ export function createCarPlayPanel(G) {
     const closeIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
     const rail = `<aside class="cp-rail" aria-label="CarPlay">
       <div class="cp-brand"><b>CarPlay</b></div>
-      <nav class="cp-tabs" aria-label="CarPlay tabs">
+      <nav class="cp-tabs" aria-label="${L('CarPlay ટૅબ', 'CarPlay tabs')}">
         <button type="button" class="${st.tab === 'music' ? 'on' : ''}" aria-pressed="${st.tab === 'music'}" data-cp="tab:music">${IC.note}<span>${L('સંગીત', 'Music')}</span></button>
         <button type="button" class="${st.tab === 'car' ? 'on' : ''}" aria-pressed="${st.tab === 'car'}" data-cp="tab:car">${carIcon}<span>${L('ગાડી', 'Car')}</span></button>
       </nav>
       <div class="cp-rail-foot">
         <span class="cp-key">${esc(keyName('KeyU'))}</span>
-        <button type="button" class="cp-x" data-cp="close" aria-label="Close">${closeIcon}</button>
+        <button type="button" class="cp-x" data-cp="close" aria-label="${L('બંધ કરો', 'Close')}">${closeIcon}</button>
       </div>
     </aside>`;
     if (st.tab === 'car') { // colours, drive mode, climate and switches of this car
@@ -387,31 +387,31 @@ export function createCarPlayPanel(G) {
     }
     const cur = T.cur, { t: pos, d: dur } = T.getPos(), pc = dur ? Math.round(pos / dur * 1000) : 0;
     const saved = cur && inLib(G, cur);
-    const qSaveForm = st.qSaveOpen && T.queue.length ? `<form class="cp-search" onsubmit="return false"><input id="cpqsave" type="text" maxlength="${PL_NAME_MAX}" placeholder="${L('પ્લેલિસ્ટનું નામ', 'Playlist name')}" value="${escQ(st.qSaveName)}" aria-label="Playlist name"><button type="button" class="cp-go" data-cp="qsave">${L('સાચવો', 'Save')}</button></form>` : '';
+    const qSaveForm = st.qSaveOpen && T.queue.length ? `<form class="cp-search" onsubmit="return false"><input id="cpqsave" type="text" maxlength="${PL_NAME_MAX}" placeholder="${L('પ્લેલિસ્ટનું નામ', 'Playlist name')}" value="${escQ(st.qSaveName)}" aria-label="${L('પ્લેલિસ્ટનું નામ', 'Playlist name')}"><button type="button" class="cp-go" data-cp="qsave">${L('સાચવો', 'Save')}</button></form>` : '';
     const m = musicStore(G);
     el.innerHTML = `<div class="cp-box" role="dialog" aria-label="CarPlay">${rail}
       <main class="cp-main"><div class="cp-grid"><div>
         <div class="cp-slot" data-cp-slot>${T.win && cur || cur?.file ? `<span>${L('ગાડીનાં સ્પીકરમાં વાગે છે', 'Playing through the car’s speakers')}</span>` : cur ? '' : `<span>${L('હાલ કંઈ વાગતું નથી', 'Nothing is playing')}</span>`}</div>
         ${cur ? `<div class="cp-now"><h3>${esc(T.liveTitle || titleOf(cur))}</h3><p>${cur.file ? esc(cur.by || L('મારું ગીત', 'My song')) : esc(T.liveAuthor || cur.by || 'YouTube') + ' / YouTube'}</p></div>
-        <input type="range" class="cp-seek" min="0" max="1000" step="1" value="${pc}" data-cp-seek aria-label="Seek">
+        <input type="range" class="cp-seek" min="0" max="1000" step="1" value="${pc}" data-cp-seek aria-label="${L('ગીતમાં આગળ કે પાછળ જાઓ', 'Seek')}">
         <div class="cp-times"><span data-cp-cur>${fmtLen(pos) || '0:00'}</span><span data-cp-dur>${fmtLen(dur || cur.len)}</span></div>` : `<p class="cp-note">${L('રેડિયો સ્ટેશન પસંદ કરો અથવા શોધમાંથી ગીત વગાડો.', 'Pick a radio station, or play a song from Search.')}</p>`}
         <div class="cp-ctl">
-          <button data-cp="shuffle" class="${T.shuffle ? 'on' : ''}" aria-label="Shuffle">${IC.shuffle}</button>
-          <button data-cp="prev" aria-label="Previous">${IC.prev}</button>
-          <button class="big" data-cp="toggle" aria-label="Play or pause">${T.isPlaying() ? IC.pause : IC.play}</button>
-          <button data-cp="next" aria-label="Next">${IC.next}</button>
-          <button data-cp="repeat" class="${T.repeat !== 'off' ? 'on' : ''}" aria-label="Repeat">${IC.repeat}<small>${T.repeat === 'one' ? '1' : T.repeat === 'all' ? L('બધું', 'All') : L('બંધ', 'Off')}</small></button>
+          <button data-cp="shuffle" class="${T.shuffle ? 'on' : ''}" aria-label="${L('આડાઅવળા ક્રમમાં વગાડો', 'Shuffle')}">${IC.shuffle}</button>
+          <button data-cp="prev" aria-label="${L('પાછલું ગીત', 'Previous')}">${IC.prev}</button>
+          <button class="big" data-cp="toggle" aria-label="${L('વગાડો કે રોકો', 'Play or pause')}">${T.isPlaying() ? IC.pause : IC.play}</button>
+          <button data-cp="next" aria-label="${L('આગલું ગીત', 'Next')}">${IC.next}</button>
+          <button data-cp="repeat" class="${T.repeat !== 'off' ? 'on' : ''}" aria-label="${L('ફરી વગાડો', 'Repeat')}">${IC.repeat}<small>${T.repeat === 'one' ? '1' : T.repeat === 'all' ? L('બધું', 'All') : L('બંધ', 'Off')}</small></button>
         </div>
-        ${cur ? `<div class="cp-vol"><span class="cp-vic">${IC.vol}</span><input type="range" min="0" max="1" step=".05" value="${G.set.radio ?? .8}" data-cp-vol aria-label="Volume"><b data-cp-volb>${Math.round((G.set.radio ?? .8) * 100)}</b></div>` : ''}
+        ${cur ? `<div class="cp-vol"><span class="cp-vic">${IC.vol}</span><input type="range" min="0" max="1" step=".05" value="${G.set.radio ?? .8}" data-cp-vol aria-label="${L('અવાજ', 'Volume')}"><b data-cp-volb>${Math.round((G.set.radio ?? .8) * 100)}</b></div>` : ''}
         <div class="cp-chips">${cur ? `<button data-cp="sh:cur:0">${L('+ પ્લેલિસ્ટમાં ઉમેરો', '+ Add to playlist')}</button>` : ''}${T.win ? `<button data-cp="winoff">${L('સાદા પ્લેયરમાં', 'Normal player')}</button>` : T.canLink ? `<button data-cp="win">${L('ગાડીનાં સ્પીકરમાં', 'Through the car’s speakers')}</button>` : ''}${cur?.file ? '' : saved ? `<button disabled>${L('લાઈબ્રેરીમાં છે', 'In library')}</button>` : cur ? `<button data-cp="addcur">${L('લાઈબ્રેરીમાં ઉમેરો', 'Add to library')}</button>` : ''}<button data-cp="stop">${L('બંધ કરો', 'Stop')}</button></div>
         <div class="cp-sec">${L('કતાર', 'Queue')}${T.queue.length ? ' ' + T.queue.length : ''}</div>
-        ${T.queue.length ? T.queue.map((q, i) => row(q, `qplay:${i}`, addBtn('q', i, `<button class="cp-sq" data-cp="qrm:${i}" aria-label="Remove">✕</button>`))).join('') + `<div class="cp-chips"><button data-cp="qsaveopen">${L('કતાર પ્લેલિસ્ટ તરીકે સાચવો', 'Save queue as playlist')}</button><button data-cp="qclear">${L('કતાર ખાલી કરો', 'Clear queue')}</button></div>${qSaveForm}` : `<p class="cp-note">${L('કતાર ખાલી છે.', 'Queue is empty.')}</p>`}
+        ${T.queue.length ? T.queue.map((q, i) => row(q, `qplay:${i}`, addBtn('q', i, `<button class="cp-sq" data-cp="qrm:${i}" aria-label="${L('દૂર કરો', 'Remove')}">✕</button>`))).join('') + `<div class="cp-chips"><button data-cp="qsaveopen">${L('કતાર પ્લેલિસ્ટ તરીકે સાચવો', 'Save queue as playlist')}</button><button data-cp="qclear">${L('કતાર ખાલી કરો', 'Clear queue')}</button></div>${qSaveForm}` : `<p class="cp-note">${L('કતાર ખાલી છે.', 'Queue is empty.')}</p>`}
         ${m.recent.length ? `<div class="cp-sec">${L('આગળ સાંભળો', 'Recent')}</div>` + m.recent.slice(0, 5).map((t, i) => row(t, `rec:${i}`, addBtn('rec', i))).join('') : ''}
       </div><div>
         <div class="cp-sec cp-sec-top">${L('YouTube પર શોધો', 'Search YouTube')}</div>
-        <form class="cp-search" onsubmit="return false"><input id="cpq" type="search" autocomplete="off" enterkeyhint="search" placeholder="${L('ગીતો શોધો', 'Search songs')}" value="${escQ(st.q)}" aria-label="Search"><button type="button" class="cp-go" data-cp="search">${L('શોધો', 'Search')}</button></form>
+        <form class="cp-search" onsubmit="return false"><input id="cpq" type="search" autocomplete="off" enterkeyhint="search" placeholder="${L('ગીતો શોધો', 'Search songs')}" value="${escQ(st.q)}" aria-label="${L('શોધો', 'Search')}"><button type="button" class="cp-go" data-cp="search">${L('શોધો', 'Search')}</button></form>
         ${searchBody()}
-        <form class="cp-search" onsubmit="return false"><input id="cplink" type="url" inputmode="url" placeholder="${L('YouTube લિંક ચોંટાડો', 'Paste a YouTube link')}" aria-label="YouTube link"><button type="button" class="cp-go" data-cp="addlink">${L('ઉમેરો', 'Add')}</button></form>
+        <form class="cp-search" onsubmit="return false"><input id="cplink" type="url" inputmode="url" placeholder="${L('YouTube લિંક ચોંટાડો', 'Paste a YouTube link')}" aria-label="${L('YouTube લિંક', 'YouTube link')}"><button type="button" class="cp-go" data-cp="addlink">${L('ઉમેરો', 'Add')}</button></form>
         ${playlistsSection()}
         ${mySongs().length ? `<div class="cp-sec">${L('મારાં ગીતો', 'My songs')}</div>` + mySongs().map((t, i) => row(t, `my:${i}`, addBtn('my', i))).join('') : ''}
         <div class="cp-sec">${L('રમતનાં સ્ટેશન', 'Game stations')}</div>

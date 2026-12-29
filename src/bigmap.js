@@ -534,7 +534,7 @@ export function openBigMap(hud, back) {
 
   tones();
   const s = hud.sheet = $(`<div id="full" class="fm">
-    <canvas aria-label="Regina map"></canvas>
+    <canvas aria-label="${t(X('રેજાઈનાનો નકશો', 'Regina map'))}"></canvas>
     <aside class="fm-leg" id="fm-leg" aria-label="${esc(t(X('નકશાની સૂચિ', 'Places')))}">
       <div class="fm-top"><button class="back fm-back" type="button">${esc(enMode() ? UI.close.en : UI.close.gu)}</button></div>
       <div class="fm-find">
@@ -557,8 +557,8 @@ export function openBigMap(hud, back) {
     <div class="zm fm-zm">
       <button data-z="2" class="w" type="button">${esc(t(X('હું', 'Me')))}</button>
       <button data-z="0" class="w" type="button">${esc(t(X('આખું શહેર', 'Whole city')))}</button>
-      <button data-z="-1" type="button" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 12h16"/></svg></button>
-      <button data-z="1" type="button" aria-label="Zoom in"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 12h16M12 4v16"/></svg></button>
+      <button data-z="-1" type="button" aria-label="${t(X('નાનું કરો', 'Zoom out'))}"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 12h16"/></svg></button>
+      <button data-z="1" type="button" aria-label="${t(X('મોટું કરો', 'Zoom in'))}"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 12h16M12 4v16"/></svg></button>
     </div>
     <div class="fm-card" id="fm-card" hidden></div>
   </div>`);
@@ -574,6 +574,7 @@ export function openBigMap(hud, back) {
   const qClr = s.querySelector('#fm-q-clr');
   const backBtn = s.querySelector('.fm-back');
   hud.bk = backBtn;
+  backBtn.focus({ preventScroll: true });
 
   function calcRoute(p) {
     if (!p) return null;
@@ -1129,7 +1130,7 @@ export function openBigMap(hud, back) {
       if (e.key === 'Escape') {
         e.preventDefault(); e.stopPropagation();
         if (qEl.value) { searchQ = ''; qEl.value = ''; renderLegend(); }
-        else qEl.blur();
+        else backBtn.focus({ preventScroll: true });
       } else if (e.key === 'Enter') {
         const row = bodyEl.querySelector('.foc') || bodyEl.querySelector('.fm-res,.fm-lrow');
         const first = row?.querySelector('.fm-cat') || row;

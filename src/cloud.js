@@ -10,14 +10,14 @@ import { clamp } from './actors.js';
 import { Trouble } from './trouble.js';
 
 const X = (gu, en) => ({ gu, en });
-const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode or full */ } } };
+const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
 const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(36).padStart(2, '0')).join(''), nap = t => new Promise(r => setTimeout(r, t));
 const KEEP = ['vol', 'radio', 'fx', 'music', 'vox', 'vspd', 'vpit', 'vtone', 'lang', 'name', 'season', 'seat', 'live', 'voice', 'mblur', 'surr', 'glance', 'bob', 'keys', 'pad'], MAX = 6;
 const num = (v, d = 0) => Number.isFinite(v) ? v : d;
 const ERR = {
-  name: X('નામ ૩ થી ૨૦ અક્ષરનું, જગ્યા વગર', 'A name needs 3 to 20 letters or numbers, no spaces'), pass: X('પાસવર્ડ ઓછામાં ઓછો ૬ અક્ષરનો', 'The password needs at least 6 characters'), taken: X('આ નામ કોઈએ લઈ લીધું છે', 'That name is taken'), login: X('નામ કે પાસવર્ડ ખોટો છે', 'Wrong name or password'), code: X('નામ કે કોડ ખોટો છે', 'Wrong name or recovery code'),
-  sname: X('સર્વરનું નામ ૩ થી ૨૪ અક્ષરનું', 'A server name needs 3 to 24 letters or numbers'), staken: X('આ નામનું સર્વર છે જ. બીજું નામ આપ.', 'A server with that name exists. Pick another name.'), nosrv: X('આવું સર્વર મળ્યું નહીં', 'No server with that name'), needpass: X('આ સર્વરને પાસવર્ડ જોઈએ', 'This server needs a password'), spass: X('સર્વરનો પાસવર્ડ ખોટો છે', 'Wrong server password'), sfull: X('સર્વર ભરાઈ ગયું છે', 'That server is full'), many: X('તારાં ઘણાં સર્વર છે. એક કાઢી નાખ.', 'You have a lot of servers. Delete one first.'),
-  full: X('છ ગેમ થઈ ગઈ. એક કાઢી નાખ.', 'You have six saved games. Delete one first.'), slow: X('થોડી વાર પછી ફરી કર', 'Too many tries. Wait a bit.'), gone: X('આ ગેમ હવે નથી', 'That game is gone'), net: X('ઇન્ટરનેટ નથી લાગતું', 'No connection right now'), busy: X('સર્વર જવાબ નથી આપતું. ફરી કર.', 'The server is not answering. Try again.'), auth: X('ફરી સાઇન ઇન કર', 'Please sign in again'), off: X('હમણાં ઑનલાઇન સેવ બંધ છે', 'Online saving is off right now'),
+  name: X('નામ ૩ થી ૨૦ અક્ષરનું, જગ્યા વગર', 'A name needs 3 to 20 letters or numbers, no spaces'), pass: X('પાસવર્ડ ઓછામાં ઓછો ૬ અક્ષરનો', 'The password needs at least 6 characters'), taken: X('આ નામ વપરાય છે. બીજું નામ પસંદ કરો.', 'That name is taken. Choose another.'), login: X('નામ કે પાસવર્ડ ખોટો છે. ફરી તપાસો અથવા રિકવરી કોડ વાપરો.', 'Check your name and password or use your recovery code.'), code: X('નામ અને રિકવરી કોડ તપાસીને ફરી પ્રયાસ કરો.', 'Check your name and recovery code, then try again.'),
+  sname: X('સર્વરનું નામ ૩ થી ૨૪ અક્ષરનું', 'A server name needs 3 to 24 letters or numbers'), staken: X('આ નામનું સર્વર છે જ. બીજું નામ આપ.', 'A server with that name exists. Pick another name.'), nosrv: X('સર્વર મળ્યું નથી. મિત્રને સાચું નામ પૂછો.', 'Server not found. Ask your friend for the exact name.'), needpass: X('આ સર્વરને પાસવર્ડ જોઈએ', 'This server needs a password'), spass: X('પાસવર્ડ ખોટો છે. હોસ્ટને પાસવર્ડ પૂછીને ફરી પ્રયાસ કરો.', 'Wrong server password. Check with the host and try again.'), sfull: X('સર્વર ભરાઈ ગયું છે. જગ્યા થાય ત્યારે ફરી જોડાઓ.', 'Server full. Try again when someone leaves.'), many: X('તારાં ઘણાં સર્વર છે. એક કાઢી નાખ.', 'You have a lot of servers. Delete one first.'),
+  full: X('છ ગેમ થઈ ગઈ. એક કાઢી નાખ.', 'You have six saved games. Delete one first.'), slow: X('થોડી વાર પછી ફરી કર', 'Too many tries. Wait a bit.'), gone: X('આ ગેમ હવે નથી. બીજી સેવ કરેલી ગેમ પસંદ કરો.', 'That game is gone. Choose a different save.'), net: X('જોડાણ તૂટી ગયું. ઇન્ટરનેટ તપાસીને ફરી પ્રયાસ કરો.', 'Connection lost. Check your internet and try again.'), busy: X('સર્વર જવાબ નથી આપતું. ફરી કર.', 'The server is not answering. Try again.'), auth: X('ફરી સાઇન ઇન કર', 'Please sign in again'), off: X('ઑનલાઇન સેવ બંધ છે. થોડી વાર પછી ફરી પ્રયાસ કરો.', 'Online saving is unavailable. Try again later.'),
 };
 export const why = r => ERR[r?.error] || ERR.busy;
 const ago = t => { const m = Math.max(0, Math.round((Date.now() - t) / 6e4)); return m < 2 ? X('હમણાં જ', 'just now') : m < 60 ? X(`${m} મિનિટ પહેલાં`, `${m} min ago`) : m < 1440 ? X(`${Math.round(m / 60)} કલાક પહેલાં`, `${Math.round(m / 60)} h ago`) : X(`${Math.round(m / 1440)} દિવસ પહેલાં`, `${Math.round(m / 1440)} days ago`); };
@@ -88,20 +88,33 @@ export class Cloud {
     s.onclick = async e => { const b = e.target.closest('[data-a]'), a = b?.dataset.a; if (!a || b.disabled) return; b.disabled = true; if (a === 'again') this.gate(); else if (a === 'solo') { await this.home(); h.close(); G.play(); } else h.title(true); };
   }
   // on this device
-  stash() { const G = this.G; if (this.slot.stop === 2) return; G.persist(); const d = this.data(); this.slot = { ...this.slot, at: d.at, mi: d.mi, char: d.char, sum: this.sum(), t: Date.now(), dirty: 1 }; LS.set('gctr-slot', this.slot); this.own(); }
+  stash() { const G = this.G; if (this.slot.stop === 2) return; G.persist(); const d = this.data(); this.slot = { ...this.slot, at: d.at, mi: d.mi, char: d.char, sum: this.sum(), t: Date.now(), dirty: 1 }; G.localWrite('slot', LS.set('gctr-slot', this.slot)); this.own(); }
   tick(dt) {
     const G = this.G; if (G.demo || !G.playing) return; this.trouble.tick(dt); const st = G.save.st ||= { min: 0, km: 0 }, P = G.player; if (!G.paused) { st.min = num(st.min) + dt / 60; if (P.car) st.km = num(st.km) + Math.abs(P.car.speed) * dt / 1000; }
     if ((this.st = (this.st || 0) + dt) > 5) { this.st = 0; this.stash(); if (this.newPrefs && this.tok) this.sendPrefs(); } if (!G.paused && (this.t += dt) > (this.slot.rev ? 60 : 45)) { this.t = 0; this.push(); }
   }
   async sendPrefs(keep) { if (keep && JSON.stringify(this.prefs).length > 3e4) keep = 0; this.newPrefs = 0; const r = await this.call('prefs', { prefs: this.prefs }, keep); if (r.error && r.error !== 'size') this.newPrefs = 1; }
+  saveError(error) {
+    if (this.saveWarning === error) return;
+    this.saveWarning = error;
+    const message = error === 'full' ? ERR.full
+      : error === 'auth' ? X('ઑનલાઇન સેવ ન થયું. ફરી સાઇન ઇન કરો.', 'Cloud save failed. Sign in again.')
+      : error === 'size' ? X('ગેમ ઑનલાઇન સેવ કરવા માટે બહુ મોટી છે. આ જ ઉપકરણ પર રમો.', 'Too large to save online. Keep playing on this device.')
+      : X('ઑનલાઇન સેવ ન થયું. ઇન્ટરનેટ તપાસો. ફરી આપમેળે પ્રયાસ થશે.', 'Cloud save failed. Check your connection. We’ll retry automatically.');
+    this.G.hud.note(message, 'warn');
+  }
   // to the database. keep: the page is closing, so nobody waits for the answer
   async push(keep) {
-    const G = this.G, S = this.slot; if (this.newPrefs && this.tok) this.sendPrefs(keep); if (this.busy && !keep || this.gateB || S.stop || this.fresh() && !S.srv) return; const d = this.data(), js = JSON.stringify(d); if (js === this.sent) return; if (!this.tok && (keep || !await this.need())) return;
+    const G = this.G, S = this.slot; if (this.newPrefs && this.tok) this.sendPrefs(keep); if (this.busy && !keep || this.gateB || S.stop || this.fresh() && !S.srv) return; const d = this.data(), js = JSON.stringify(d); if (js === this.sent) return; if (!this.tok && (keep || !await this.need())) {
+      if (!keep && this.lapsed) this.saveError('auth');
+      return;
+    }
     if (keep && js.length > 6e4) return; this.busy = 1; const body = { id: S.id, name: S.name || '', srv: S.srv?.id, data: d, sum: this.sum(), rev: S.rev }; let r;
     if (this.newPrefs) this.sendPrefs(keep); r = await this.call('save', body, keep); this.busy = 0; if (S !== this.slot && S.id !== this.slot.id) return;
-    if (r.rev && !r.conflict) { this.sent = js; this.slot.rev = r.rev; this.slot.dirty = 0; LS.set('gctr-slot', this.slot); this.shelf(S.id, null); this.take_(r); }
+    if (r.rev && !r.conflict) { this.saveWarning = null; this.sent = js; this.slot.rev = r.rev; this.slot.dirty = 0; LS.set('gctr-slot', this.slot); this.shelf(S.id, null); this.take_(r); }
     else if (r.conflict) { const c = await this.call('load', { id: S.id }); if (!c.save || c.save.sum?.dev === this.dev) this.slot.rev = r.rev; else { this.slot.stop = 1; G.hud.note(X('આ ગેમ બીજા ડિવાઇસ પર ચાલુ છે. હવે ત્યાંની ગેમ સેવ થશે.', 'This game is being played on another device. That one is being saved now.'), 'warn'); } }
-    else if (r.error === 'gone') { this.slot.rev = 0; this.slot.id = newId(); } else if (r.error === 'full' && !this.toldFull) { this.toldFull = 1; G.hud.note(ERR.full, 'warn'); } else if (r.error === 'srv') { await this.refresh(); this.heal(); } else if (r.error === 'member') { S.stop = 2; G.hud.note(X(`તું હવે ${S.srv?.name || 'એ'} સર્વરમાં નથી. તારી એકલાની ગેમ ખૂલે છે.`, `You are no longer on ${S.srv?.name || 'that server'}. Opening your solo game.`), 'warn'); await this.home(); }
+    else if (r.error === 'gone') { this.slot.rev = 0; this.slot.id = newId(); } else if (r.error === 'srv') { await this.refresh(); this.heal(); } else if (r.error === 'member') { S.stop = 2; G.hud.note(X(`તું હવે ${S.srv?.name || 'એ'} સર્વરમાં નથી. તારી એકલાની ગેમ ખૂલે છે.`, `You are no longer on ${S.srv?.name || 'that server'}. Opening your solo game.`), 'warn'); await this.home(); }
+    else if (!keep && r.error) this.saveError(r.error);
   }
   // money, cars, help and powers sent to this saved game; each one is taken once
   take_(r) {
@@ -249,7 +262,16 @@ export class Cloud {
       <section class="acct">${body}<p class="connectivity" role="status"></p>${!code && !rec ? privacy : ''}</section></div>`);
     s.classList.add('main','access');
     if (signed && !code) { h.back(s, finish); s.querySelector('header').prepend(h.bk); }
-    else { s.locked = true; s._esc = () => true; }
+    else {
+      s.locked = true;
+      s._esc = key => {
+        if (key !== 'Escape' || s.getAttribute('aria-busy') === 'true') return true;
+        const details = s.querySelector('details[open]');
+        if (details) { details.open = false; details.querySelector('summary').focus(); }
+        else if (!code && !log) s.querySelector('[data-a="m:log"]')?.click();
+        return true;
+      };
+    }
     const f = s.querySelector('form');
     if (f && this.named) f.elements.name.value = this.me.name;
     h.connection();
