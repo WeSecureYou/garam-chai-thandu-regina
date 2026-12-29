@@ -1,3 +1,4 @@
+import { LEAN } from './lean.js';
 import { encounterHint } from './encounters.js';
 import { groupStatus } from './group-status.js';
 import { Passenger } from './passenger.js';
@@ -270,8 +271,13 @@ export class Hud {
       G.audio.unlock(); this.close(); G.play(); G.missions.goTo(MISSIONS[button.dataset.i]);
     };
   }
+  qualityNote() {
+    const en = this.lang() === 'en';
+    return LEAN ? (en ? 'Changes apply immediately.' : 'ફેરફાર તરત લાગુ થશે.')
+      : (en ? 'The game reloads at this spot.' : 'ગેમ અહીં જ ફરી લોડ થશે.');
+  }
   settings(back) {
-    const G = this.G, S = G.set, u = UI, seg = (k, l, opts, v) => `<div class="row"><span>${this.t(l, '')}</span><span class="seg">${opts.map(([id, t]) => `<button data-k="${k}" data-v="${id}" aria-pressed="${id === v}" class="${id === v ? 'on' : ''}">${esc(t)}</button>`).join('')}</span></div>`;
+    const G = this.G, S = G.set, u = UI, seg = (k, l, opts, v) => `<div class="row"><span>${this.t(l, '')}${k === 'q' ? `<small>${this.qualityNote()}</small>` : ''}</span><span class="seg">${opts.map(([id, t]) => `<button data-k="${k}" data-v="${id}" aria-pressed="${id === v}" class="${id === v ? 'on' : ''}">${esc(t)}</button>`).join('')}</span></div>`;
     const vol = (k, gu, en, d, lo = 0, hi = 1) => `<label class="row vol"><span>${this.t({ gu, en }, '')}</span><input type="range" min="${lo}" max="${hi}" step=".05" value="${S[k] ?? d}" data-v="${k}"><b>${Math.round((S[k] ?? d) * 100)}</b></label>`;
     const s = this.open('<header><h2></h2></header><nav class="tabs"></nav><div class="rows"></div>');
     s.classList.add('set');
