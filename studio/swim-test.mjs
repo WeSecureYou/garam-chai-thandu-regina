@@ -58,6 +58,15 @@ export default async ({ page, E, wait }) => {
     console.log(T.filter((q, i) => !(i % 4)).map(q => `  cy ${q.cy} nose ${q.nose} cabin ${q.cabin} air ${q.air} ${q.shown ? 'shown' : ''}`).join('\n'));
     say(!T.at(-1).car, 'out of air: leaves the car', T.at(-1)); await wait(1200); await shot('car-4-up'); say(await until(() => st().m === 'land', 60000), 'reaches the bank', await cs());
   }
+  // somebody is in a hole while the ice breaks in more places than there are holes to draw: theirs must stay
+  if (PART.includes('holes')) {
+    await E(() => { G.set.season = 'winter'; G.seasons(true); stand(14); }); await wait(1500);
+    await E(() => { const P = G.player; G.water.ice.open(P.x, P.z, 1.15); window.H0 = [P.x, P.z]; }); await wait(2500);
+    const seen = () => E(() => { const P = G.player, W = G.water; return { in: !!W.ice.hole(P.x, P.z), swims: W.swimming, y: +P.y.toFixed(2), holes: W.ice.holes.length }; });
+    const h0 = await seen(); say(h0.in && h0.swims, 'in a hole in the ice', h0);
+    for (let i = 0; i < 7; i++) { await E(i => { const k = i - 3; G.water.ice.open(H0[0] + L.uz * k * 6, H0[1] - L.ux * k * 6 + 9, 1.15); }, i); await wait(300); }
+    await wait(700); const h1 = await seen(); await shot('holes'); say(h1.in && h1.swims, 'still in it after seven more broke open', h1);
+  }
   if (PART.includes('ice')) {
     await E(() => { G.set.season = 'winter'; G.seasons(true); G.sky.force('sunny'); G.sky.time = 13; stand(-6); window.I = G.water.ice; });
     say(await until(() => I.frozen, 9000), 'winter', 0); await wait(3500);
