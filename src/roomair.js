@@ -19,10 +19,10 @@ export class Air {
       for (let i = 0; i < N; i += 9) {
         A.set(p[i], p[i + 1], p[i + 2]); B.set(p[i + 3], p[i + 4], p[i + 5]).sub(A); D.set(p[i + 6], p[i + 7], p[i + 8]).sub(A); const u = Math.max(1, Math.ceil(B.length() / .07)), v = Math.max(1, Math.ceil(D.length() / .07)); n += u * v;
         for (let q = 0; q <= u; q++) for (let r = 0; r <= v; r++) { const e = q / u, f = r / v; if (e + f > 1.0001) break; this.mark(A.x + B.x * e + D.x * f, A.y + B.y * e + D.y * f, A.z + B.z * e + D.z * f); }
+        if (n > 2500) { n = 0; yield; }
       }
-      if (n > 40000) { n = 0; yield; }
     }
-    const goods = (x, y, z, w, h, d, ry) => { const c = Math.abs(Math.cos(ry || 0)), s = Math.abs(Math.sin(ry || 0)); this.brick(x, y, z, w * c + d * s, h, w * s + d * c); if (++n > 3000) { n = 0; return 1; } };
+    const goods = (x, y, z, w, h, d, ry) => { const c = Math.abs(Math.cos(ry || 0)), s = Math.abs(Math.sin(ry || 0)); this.brick(x, y, z, w * c + d * s, h, w * s + d * c); n += 12; if (n > 2500) { n = 0; return 1; } };
     if (K) for (const l of K.items.values()) for (const [x, y, z, w, h, d, , ry] of l) if (goods(x, y, z, w, h, d, ry)) yield;
     for (const l of I.inst?.values() || []) for (const [x, y, z, w, h, d, , ry] of l) if (goods(x, y, z, w, h, d, ry)) yield;
   }
