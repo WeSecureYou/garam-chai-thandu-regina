@@ -47,7 +47,6 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - Driving frames are GPU-bound: in snow the ground shader under 2x MSAA is over half the scene. Start there, not on CPU.
 - Editing `src/` during a capture reloads the page and kills it. Take before shots from a second worktree.
 - The first seconds of Play swing with the Mac (one build: 1 to 11 stops): compare builds alternated, in one go.
-- Changed the wall painter in `src/citytex.js`? Run `node tools/facades.mjs`, or the build fails.
 - A damper on a light wheel blows up when c/mu*H > 2 (F1 gave NaN): solve it implicitly, as `src/suspension.js` does.
 - A shader that fails to compile draws nothing (ground: white or black), with no error: capture with `Q='high&shaders'` or set `G.r.debug.checkShaderErrors`.
 - Water is drawn before the ground and writes depth: what should show at its edge (wet sand, swash) must lie above 0.14.
@@ -56,7 +55,6 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - Never judge longest frames in a run that also takes pictures: each picture stops the game. Time first, picture after.
 - To hide part of the player's body from one camera only, shorten `drawRange` in `onBeforeRender`: no new shader, and the shadow stays whole.
 - One prop model that throws stops the game loading: build every `*_KINDS` model in node (vite ssrLoadModule) first.
-- Hiding one object to count its draw calls swings with shadow updates: time whole frames into a render target instead.
 - Traffic numbers swing with the seed (one build: 0 to 6 collisions). Compare at least four seeds of `studio/motion/traffic-test.mjs`, the live build on the same ones.
 - Rebuilding a car's metal is 15 ms a blow: hand it to `S.damage`, which bends it in slices of 2.5 ms a frame, never `deform` in one go during play.
 - A test that steps the game by hand does not move the sky: set `G.U.night.value` too, or night things close as if by day.
@@ -67,3 +65,5 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - Crashes without a browser, in seconds: `studio/motion/{crumple-still,dent-test,blow-test}.mjs` draw the dents, hit every vehicle, measure the slide.
 - What a friend sees is drawn about 0.1 s late, but their message says at once what they do: on the frame they change (car, seat, fall) place them by the message, not by the late position.
 - A friend's side can be tested without a browser: `studio/motion/people/seen-test.mjs` runs exit, seat and fall over a 20-a-second line in seconds.
+- New geometry with a cabin's material needs colours in four parts, as the cabins have: three parts is a new shader. `studio/motion/people/cab-test.mjs` checks it for every car.
+- A person's meshes are hidden from `traverse`: a test that lists what is drawn must add `av.lod0` by hand.
