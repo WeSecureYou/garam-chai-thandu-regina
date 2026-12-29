@@ -133,6 +133,21 @@ function barkRows(geos) {
 }
 
 const SNOW = 'vec3(.78,.81,.87)';
+// Analytic view-dependent translucency for backlit leaves, needles and grass.
+// Method ported to GLSL from DeerRT (src/instances.ts, src/grass.ts) and ThreeRT MeshSSSNodeMaterial (MIT).
+// sunLeaf is the sun as it arrives here, shadow included (src/cascade.js): a leaf in shade keeps only what the crown scatters.
+export const FOLIAGE_SSS = `#define SUN_LEAF
+vec3 sunLeaf = vec3(0.);
+vec3 foliageSSS(vec3 tint, vec3 n, vec3 v, vec3 l, vec3 lightCol, float dist, float amb, float pw, float sc, float gate) {
+  if (gate <= 0. || lightCol.r + lightCol.g + lightCol.b <= 0.) return vec3(0.);
+  vec3 h = l + n * dist;
+  float hl = length(h);
+  vec3 away = -(hl > 1e-4 ? h / hl : l);
+  float s = pow(clamp(dot(v, away), 0., 1.), pw);
+  return tint * mix(lightCol, sunLeaf, .8) * ((s * sc + amb) * .31830989 * gate);
+}
+`;
+const uFlatLeaf = { value: 0 };
 // Far-off twigs are thinner than a pixel. A plain cut-off turns their soft small copies into solid leaf-like clumps or
 // into nothing, so each pixel draws its own cut-off instead and a crown keeps its real share of sky (hashed alpha test).
 const TWIGS = `float twigCover(float a, vec2 uv, float res, float far) {
@@ -159,7 +174,7 @@ function treeMaterial(bark) {
         float sw = aTree.w * aTree.w;
         transformed.xz += vec2(sin(uT * 1.3 + ip.x * .31 + position.y * .45), cos(uT * 1.1 + ip.z * .29 + position.x * .4)) * .05 * sw;
         transformed.y += aTree.x * sin(uT * 3.7 + position.x * 4.1 + position.z * 3.3 + vMix * 19.) * .012 * sw;`);
-    s.fragmentShader = 'uniform float uSno,uLeaf;uniform vec3 uLA,uLB;uniform sampler2D uBark;varying vec2 vBark;varying vec3 vTree;varying float vMix;\n' + TWIGS
+    s.fragmentShader = 'uniform float uSno,uLeaf;uniform vec3 uLA,uLB;uniform sampler2D uBark;varying vec2 vBark;varying vec3 vTree;varying float vMix;\n' + TWIGS + FOLIAGE_SSS
       + s.fragmentShader
       .replace('#include <map_fragment>', `
         float barkH = 0.;
@@ -190,6 +205,18 @@ function treeMaterial(bark) {
         }
         diffuseColor.rgb *= vTree.z;`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90 = 0.; material.specularColorBlended *= .18;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+        if (vTree.x > .5) {
+          bool sssSpruce = vMapUv.x > .5 && vMapUv.y < .5;
+          float sssSnow = (1. - smoothstep(.16, .32, diffuseColor.b)) * (1. - smoothstep(.08, .18, diffuseColor.b - diffuseColor.g * .55));
+          float sssMask = sssSpruce
+            ? smoothstep(.004, .018, diffuseColor.g - diffuseColor.r * .55) * sssSnow * mix(.30, .06, smoothstep(.2, .6, uSno))
+            : step(.5, uLeaf) * smoothstep(.015, .05, max(diffuseColor.r, diffuseColor.g)) * sssSnow;
+          vec3 sssTint = diffuseColor.rgb * (sssSpruce ? vec3(1.05, 1.18, .38) : vec3(1.18, 1.22, .42));
+          reflectedLight.directDiffuse += foliageSSS(sssTint, geometryNormal, geometryViewDir, directionalLights[0].direction, directionalLights[0].color, .25, .04, 3.4, 1.7, sssMask);
+        }
+        #endif`)
       .replace('#include <normal_fragment_begin>', `vec3 normal = normalize(vNormal);
         ${LOW ? '' : `if (vTree.x < .5) { // furrows you can see the sun catch
           vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
@@ -199,7 +226,7 @@ function treeMaterial(bark) {
         }`}
         vec3 nonPerturbedNormal = normal;`);
   };
-  m.customProgramCacheKey = () => 'grown_tree_' + (LOW ? 'l' : 'h');
+  m.customProgramCacheKey = () => 'grown_tree_sss_' + (LOW ? 'l' : 'h');
   return m;
 }
 
@@ -241,6 +268,8 @@ function flatMesh(cap, hide = null) {
   g.setAttribute('aCell', cell);
   const m = new THREE.MeshStandardMaterial({ alphaTest: .4, side: THREE.DoubleSide, roughness: 1 });
   m.onBeforeCompile = s => {
+    s.uniforms.uFlatLeaf = uFlatLeaf;
+    s.uniforms.uSno = SZ.sno;
     if (hide) Object.assign(s.uniforms, hide);
     s.vertexShader = (hide ? 'uniform vec4 uNear; uniform vec2 uThin;\n' : '') + 'attribute vec2 aCell; varying float vTone;\n' + s.vertexShader
       .replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = vMapUv * .5 + aCell;')
@@ -256,15 +285,27 @@ function flatMesh(cap, hide = null) {
         vec4 mvPosition = viewMatrix * root;
         gl_Position = ${hide ? 'keep < .5 ? vec4(2., 2., 2., 1.) : ' : ''}projectionMatrix * mvPosition;`)
       .replace('#include <worldpos_vertex>', 'vec4 worldPosition = root;');
-    s.fragmentShader = 'varying float vTone;\n' + TWIGS + s.fragmentShader
+    s.fragmentShader = 'uniform float uFlatLeaf, uSno; varying float vTone;\n' + TWIGS + FOLIAGE_SSS + s.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
         if (vMapUv.x > .5 && vMapUv.y < .5) diffuseColor.a = min(1., diffuseColor.a * (1. + log2(max(1., length(fwidth(vMapUv)) * ${LOW ? '512.' : '1024.'})) * .06));
         else diffuseColor.a = twigCover(diffuseColor.a, vMapUv, ${LOW ? '512.' : '1024.'}, 1.);
         diffuseColor.rgb *= mix(.58, 1., smoothstep(.12, .8, fract(vMapUv.y * 2.))) * vTone; // a crown shades its own lower half`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90 = 0.; material.specularColorBlended *= .18;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+        {
+          bool sssSpruce = vMapUv.x > .5 && vMapUv.y < .5;
+          float sssSnow = (1. - smoothstep(.16, .32, diffuseColor.b)) * (1. - smoothstep(.08, .18, diffuseColor.b - diffuseColor.g * .55));
+          float sssMask = sssSpruce
+            ? smoothstep(.004, .018, diffuseColor.g - diffuseColor.r * .55) * sssSnow * mix(.26, .04, smoothstep(.2, .6, uSno))
+            : step(.5, uFlatLeaf) * smoothstep(.015, .05, max(diffuseColor.r, diffuseColor.g)) * sssSnow * .82;
+          vec3 sssTint = diffuseColor.rgb * (sssSpruce ? vec3(1.05, 1.18, .38) : vec3(1.14, 1.18, .40));
+          reflectedLight.directDiffuse += foliageSSS(sssTint, geometryNormal, geometryViewDir, directionalLights[0].direction, directionalLights[0].color, .25, .04, 3.4, 1.5, sssMask);
+        }
+        #endif`)
       .replace('#include <normal_fragment_begin>', '// the side of the crown that is turned to you: dark against the sun, bright with the sun behind you, like the real tree near by\nvec3 normal = normalize((viewMatrix * vec4(0., .6, 0., 0.)).xyz + normalize(vViewPosition) * .8); vec3 nonPerturbedNormal = normal;');
   };
-  m.customProgramCacheKey = () => hide ? 'flat_tree_far' : 'flat_tree';
+  m.customProgramCacheKey = () => hide ? 'flat_tree_far_sss' : 'flat_tree_sss';
   const mesh = new THREE.InstancedMesh(g, m, cap);
   mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.receiveShadow = true; mesh.count = 0; mesh.visible = false;
   return mesh;
@@ -367,7 +408,7 @@ async function loadTrees() {
   onSeason(({ id, snowy }) => {
     const k = stateOf(id, snowy);
     material.map = maps[k] ||= mkTex(twig(k), false);
-    material.userData.uLeaf.value = k === 'leaf' ? 1 : 0;
+    material.userData.uLeaf.value = uFlatLeaf.value = k === 'leaf' ? 1 : 0;
   });
   forest = { geos, material, flat: k => flats[k] ||= mkTex(flatAtlas(geos, twig(k), k === 'snow'), false) };
 }
@@ -404,8 +445,22 @@ export async function loadNature() {
   };
   const grassM = [tuft(false), tuft(true)];
   const grassMat = new THREE.MeshStandardMaterial({ map: grassM[0], alphaTest: .36, side: THREE.DoubleSide, roughness: .95, metalness: 0 });
-  grassMat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vec3(0.,1.,0.)); vec3 nonPerturbedNormal=normal;'); };
-  grassMat.customProgramCacheKey = () => 'pgrass';
+  grassMat.onBeforeCompile = s => {
+    s.uniforms.uSno = SZ.sno;
+    s.fragmentShader = 'uniform float uSno;\n' + FOLIAGE_SSS + s.fragmentShader
+      .replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vec3(0.,1.,0.)); vec3 nonPerturbedNormal=normal;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+        {
+          vec3 sssUp = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);
+          float sssSnow = 1. - smoothstep(.22, .42, diffuseColor.b);
+          float sssGate = mix(.12, 1., 1. - smoothstep(.2, .6, uSno)) * sssSnow;
+          vec3 sssTint = diffuseColor.rgb * vec3(1.35, 1.18, .72);
+          reflectedLight.directDiffuse += foliageSSS(sssTint, sssUp, geometryViewDir, directionalLights[0].direction, directionalLights[0].color, .20, .06, 2.6, 1.35, sssGate);
+        }
+        #endif`);
+  };
+  grassMat.customProgramCacheKey = () => 'pgrass-sss1';
 
   // Dormant winter shrub card
   const SC = cv(256, 256), sg = SC.getContext('2d'), rs = rng(513);
@@ -430,6 +485,21 @@ export async function loadNature() {
   }
   const shrubM = [mkTex(SC, false), mkTex(SL, false)];
   const shrubMat = new THREE.MeshStandardMaterial({ map: shrubM[0], alphaTest: .35, side: THREE.DoubleSide, roughness: .94 });
+  const uShrubLeaf = { value: 0 };
+  shrubMat.onBeforeCompile = s => {
+    s.uniforms.uLeaf = uShrubLeaf;
+    s.fragmentShader = 'uniform float uLeaf;\n' + FOLIAGE_SSS + s.fragmentShader
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+        {
+          float sssSnow = 1. - smoothstep(.20, .38, diffuseColor.b);
+          float sssMask = step(.5, uLeaf) * smoothstep(.015, .05, max(diffuseColor.r, diffuseColor.g)) * sssSnow;
+          vec3 sssTint = diffuseColor.rgb * vec3(1.10, 1.16, .42);
+          reflectedLight.directDiffuse += foliageSSS(sssTint, geometryNormal, geometryViewDir, directionalLights[0].direction, directionalLights[0].color, .25, .04, 3.2, .8, sssMask);
+        }
+        #endif`);
+  };
+  shrubMat.customProgramCacheKey = () => 'pshrub-sss1';
 
   // Distant winter treeline silhouette strip
   const TC = cv(512, 128), tg = TC.getContext('2d'), rt = rng(889);
@@ -458,6 +528,7 @@ export async function loadNature() {
   onSeason(({ id }) => {
     const s = SEASONS[id], live = id === 'spring' || id === 'summer';
     grassMat.map = grassM[live ? 1 : 0]; shrubMat.map = shrubM[s.leaf];
+    uShrubLeaf.value = s.leaf ? 1 : 0;
     shrubMat.color.set(s.leaf ? id === 'fall' ? '#c06a3a' : s.lA : '#ffffff');
   });
 
@@ -471,10 +542,17 @@ export async function loadNature() {
   }
   const flowerMat = new THREE.MeshStandardMaterial({ map: mkTex(FC, false), alphaTest: .4, side: THREE.DoubleSide, roughness: .9 });
   flowerMat.onBeforeCompile = s => {
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz); vec3 nonPerturbedNormal=normal;')
-      .replace('#include <color_fragment>', '#if defined(USE_COLOR)||defined(USE_INSTANCING_COLOR)||defined(USE_COLOR_ALPHA)\n float fq=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))-min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)); diffuseColor.rgb*=mix(vec3(1.),vColor.rgb,1.-smoothstep(.02,.07,fq));\n#endif');
+    s.fragmentShader = FOLIAGE_SSS + s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz); vec3 nonPerturbedNormal=normal;')
+      .replace('#include <color_fragment>', '#if defined(USE_COLOR)||defined(USE_INSTANCING_COLOR)||defined(USE_COLOR_ALPHA)\n float fq=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))-min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)); diffuseColor.rgb*=mix(vec3(1.),vColor.rgb,1.-smoothstep(.02,.07,fq));\n#endif')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+        {
+          vec3 sssTint = diffuseColor.rgb * vec3(1.30, 1.22, .68);
+          reflectedLight.directDiffuse += foliageSSS(sssTint, geometryNormal, geometryViewDir, directionalLights[0].direction, directionalLights[0].color, .25, .05, 3.0, 1.3, 1.);
+        }
+        #endif`);
   };
-  flowerMat.customProgramCacheKey = () => 'flower';
+  flowerMat.customProgramCacheKey = () => 'flower-sss1';
   extraTex = { grassMat, shrubMat, treeLineTex, flowerMat };
 }
 
