@@ -1058,21 +1058,28 @@ function through(e, s0, s1, w, ys, top, d, col, l = T.lime, n = 8) {
 // Government House, Dewdney Avenue: two storeys of buff brick, sash windows with white frames, low roofs of blue grey metal on
 // dark brackets, a glazed lantern, and on the east front a porch open on three sides under a stone balcony
 function govhouse(b) {
-  const P = pts(b.p), S = clean(P, 1.5), stone = C('#988569'), base = C('#a3977d'), trim = C('#c2b391'), white = C('#eeece4'), metal = C('#8c9aa3'), dark = C('#332c27'), wood = C('#3b271c');
-  for (const e of edges(P)) { if (e.len < .05) continue; rect(e, 0, e.len, 0, 8.4, 0, stone, T.bare); if (e.len > 2.4) bays(e, 3.1, sc => { const front = e.nx > .7 && e.len > 25; if (front && (Math.abs(sc - 10) < 2.6 || sc > 28)) { win(e, sc, 1.1, 5.1, 1.95, white); return; } win(e, sc, 1.25, 1.35, 2.3, white); win(e, sc, 1.1, 5.1, 1.95, white); }, .2); }
-  ring(P, 0, 1, .1, base, { l: T.lime }); ring(S, 4.2, 4.45, .1, trim, { soffit: false }); ring(S, 7.7, 8.05, .22, dark); ring(S, 8.05, 8.55, .6, dark, { top: metal, tl: T.metal }); roof(P, 8.5);
-  if (!LOW) for (const e of edges(S)) if (e.len > 4) for (let q = .5; q < e.len; q += 1.15) slab(e, q - .09, q + .09, 7.75, 8.08, .2, .55, dark, T.plain, dark, T.plain);
-  for (const [x0, z0, x1, z1, h] of [[-2522.6, -683.4, -2503.2, -649, 2.7], [-2519, -643.6, -2461.4, -632.8, 2], [-2522.8, -702, -2504.5, -682.6, 2.2], [-2534, -662.2, -2517, -654.4, 1.6], [-2478.4, -650.4, -2461.4, -641, 1.7]]) hip(x0, z0, x1, z1, 8.56, h, metal, T.metal);
-  // the lantern along the ridge
-  const Q = rectP(-2515, -676.8, -2509.6, -668.2); for (const e of edges(Q)) { rect(e, 0, e.len, 9.4, 12.1, 0, dark); bays(e, 1.2, (sc, w) => { rect(e, sc - w / 2 + .1, sc + w / 2 - .1, 10.75, 11.75, .03, white); pane(e, sc - w / 2 + .2, sc + w / 2 - .2, 10.85, 11.65, .06); }, .15); } roof(Q, 12.1, metal, T.metal); ring(Q, 11.9, 12.2, .3, dark, { top: metal, tl: T.metal });
-  for (const [x, z, y] of [[-2511.5, -663.2, 12.4], [-2510, -679, 12], [-2508.5, -681.4, 13], [-2512, -694, 11.6], [-2492, -638, 11.6]]) { box(x - .55, z - .45, x + .55, z + .45, 8.6, y - .5, stone, T.bare); box(x - .7, z - .6, x + .7, z + .6, y - .5, y, trim, T.lime); }
-  // the porch, the stone tablet above it and the lesser door in the corner by the visitor wing
+  const P = pts(b.p), S = clean(P, 1.5), brick = C('#c7b385'), brickD = C('#b09b6e'), base = C('#cdc5b2'), trim = C('#d4c8ab'), white = C('#f0eee6'), metal = C('#748692'), dark = C('#35302a'), wood = C('#3b271c');
+  for (const e of edges(P)) { if (e.len < .05) continue; rect(e, 0, e.len, 0, 8.4, 0, brick, T.bare); if (e.len > 2.4) bays(e, 3.1, sc => { const front = e.nx > .7 && e.len > 25, back = e.nx < -.7; if (front && (Math.abs(sc - 10) < 2.6 || sc > 28)) { win(e, sc, 1.1, 5.1, 1.95, white); return; } const tr = LOW && back ? null : white; win(e, sc, 1.25, 1.35, 2.3, tr); win(e, sc, 1.1, 5.1, 1.95, tr); }, .2); }
+  ring(P, 0, 1.05, .12, base, { l: T.lime }); ring(S, 4.18, 4.46, .12, trim, { soffit: false }); ring(S, 7.65, 8.05, .24, brickD); ring(S, 8.05, 8.55, .62, dark, { top: metal, tl: T.metal }); roof(P, 8.5);
+  if (!LOW) for (const e of edges(S)) if (e.len > 4) for (let q = .5; q < e.len; q += 1.15) slab(e, q - .09, q + .09, 7.72, 8.08, .2, .56, dark, T.plain, dark, T.plain);
+  for (const [x0, z0, x1, z1, h] of [[-2522.6, -683.4, -2503.2, -649, 2.7], [-2519, -643.6, -2461.4, -632.8, 2.1], [-2522.8, -702, -2504.5, -682.6, 2.2], [-2534, -662.2, -2517, -654.4, 1.6], [-2478.4, -650.4, -2461.4, -641, 1.7]]) hip(x0, z0, x1, z1, 8.56, h, metal, T.metal);
+  // glazed lantern along the ridge with white-framed sash row
+  const Q = rectP(-2515, -676.8, -2509.6, -668.2); for (const e of edges(Q)) { rect(e, 0, e.len, 9.4, 12.15, 0, dark); bays(e, 1.2, (sc, w) => { rect(e, sc - w / 2 + .08, sc + w / 2 - .08, 10.65, 11.75, .03, white); pane(e, sc - w / 2 + .18, sc + w / 2 - .18, 10.75, 11.65, .06); }, .15); } roof(Q, 12.15, metal, T.metal); ring(Q, 11.9, 12.22, .32, dark, { top: metal, tl: T.metal });
+  for (const [x, z, y] of [[-2511.5, -663.2, 12.4], [-2510, -679, 12], [-2508.5, -681.4, 13.1], [-2512, -694, 11.6], [-2492, -638, 11.6]]) { box(x - .55, z - .45, x + .55, z + .45, 8.6, y - .55, brick, T.bare); box(x - .72, z - .62, x + .72, z + .62, y - .55, y, trim, T.lime); }
+  // east front porch open on 3 sides, pale stone bases, arched openings, stone balcony with recessed panels, VR gable tablet above
   const f = edge([-2503.8, -682.5], [-2503.9, -649.7]), c = 10, D = 4.6, hw = 2.9, sideE = [edge([f.P(c + hw, 0, 0)[0], f.P(c + hw, 0, 0)[2]], [f.P(c + hw, 0, D)[0], f.P(c + hw, 0, D)[2]]), edge([f.P(c - hw, 0, D)[0], f.P(c - hw, 0, D)[2]], [f.P(c - hw, 0, 0)[0], f.P(c - hw, 0, 0)[2]])];
-  through(f, c - hw, c + hw, 3.3, 2.2, 4.4, D, stone, T.bare); for (const e of sideE) through(e, 0, D, 3, 2.2, 4.4, 0, stone, T.bare);
-  poly([f.P(c - hw, 4.2, 0), f.P(c + hw, 4.2, 0), f.P(c + hw, 4.2, D), f.P(c - hw, 4.2, D)], [0, -1, 0], trim, T.plain); slab(f, c - hw - .15, c + hw + .15, 4.4, 4.7, 0, D + .15, trim, T.lime);
-  slab(f, c - hw, c + hw, 4.7, 5.7, D - .3, D, trim, T.lime); for (const k of [-hw, hw - .3]) slab(f, c + k, c + k + .3, 4.7, 5.7, 0, D, trim, T.lime); for (let k = -2; k <= 2; k++) rect(f, c + k - .3, c + k + .3, 4.95, 5.4, D + .02, C('#8d7f66'));
-  poly(archPts(f, c, 2, 0, 2.3, .06, 8), N(f), wood, T.plain); slab(f, c - 1.1, c + 1.1, 8.3, 9.5, .2, .7, trim, T.lime);
-  slab(f, 28.2, 32.6, 0, 4.5, 0, 1.3, stone, T.bare); slab(f, 28, 32.8, 4.5, 5.4, 0, 1.4, trim, T.lime); poly(archPts(f, 30.4, 2.1, 0, 2.3, 1.34, 8), N(f), wood, T.plain);
+  through(f, c - hw, c + hw, 3.3, 2.2, 4.4, D, brick, T.bare); for (const e of sideE) through(e, 0, D, 3, 2.2, 4.4, 0, brick, T.bare);
+  slab(f, c - hw - .08, c - hw + 1.05, 0, 1.0, D - 1.0, D + .08, base, T.lime); slab(f, c + hw - 1.05, c + hw + .08, 0, 1.0, D - 1.0, D + .08, base, T.lime);
+  poly([f.P(c - hw, 4.2, 0), f.P(c + hw, 4.2, 0), f.P(c + hw, 4.2, D), f.P(c - hw, 4.2, D)], [0, -1, 0], trim, T.plain); slab(f, c - hw - .18, c + hw + .18, 4.4, 4.72, 0, D + .18, trim, T.lime);
+  slab(f, c - hw, c + hw, 4.72, 5.72, D - .3, D, trim, T.lime); for (const k of [-hw, hw - .3]) slab(f, c + k, c + k + .3, 4.72, 5.72, 0, D, trim, T.lime); for (let k = -2; k <= 2; k++) rect(f, c + k - .32, c + k + .32, 4.95, 5.42, D + .03, C('#9b8d72'));
+  poly(archPts(f, c, 2.1, 0, 2.35, .06, 8), N(f), wood, T.plain);
+  // VR stone tablet gable on the roofline above the porch (lettering omitted)
+  slab(f, c - 1.25, c + 1.25, 8.2, 9.55, .15, .65, trim, T.lime); gable(f, c, 2.7, 9.55, .75, .15, .68, trim, T.lime, trim, T.lime);
+  // lesser arched entrance in the corner by the visitor wing
+  slab(f, 28.2, 32.6, 0, 4.5, 0, 1.3, brick, T.bare); slab(f, 28, 32.8, 4.5, 5.35, 0, 1.4, trim, T.lime); poly(archPts(f, 30.4, 2.1, 0, 2.3, 1.34, 8), N(f), wood, T.plain);
+  // visitor wing north face (seen left in photo): three arched double doors with white fanlights & stone surrounds
+  const vw = edge([-2519, -643.6], [-2461.4, -643.6]);
+  for (const s of [36, 42, 48]) { slab(vw, s - 1.8, s + 1.8, 0, 4.1, -.15, .3, base, T.lime); poly(archPts(vw, s, 2.5, .05, 2.35, .34, 8), N(vw), white, T.plain); poly(archPts(vw, s, 2.0, .05, 2.3, .38, 8), N(vw), C('#485866'), T.glass); rect(vw, s - .05, s + .05, .05, 3.25, .4, white); rect(vw, s - 1.0, s + 1.0, 2.3, 2.4, .4, white); }
 }
 
 function mackenzie(b) {
