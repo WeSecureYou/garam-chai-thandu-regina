@@ -1218,6 +1218,11 @@ function stretch(ctx, b, k) {
   for (let t = 0; t + F < n; t += H) { let p = Math.round(t / k); if (t) { const want = prev + H; let bs = -1e9, bp = p; for (let q = Math.max(0, p - R); q <= p + R && q + F < x.length; q += 6) { let c = 0, e = 1e-6; for (let i = 0; i < H; i += 9) { c += x[want + i] * x[q + i]; e += x[q + i] * x[q + i]; } c /= Math.sqrt(e); if (c > bs) { bs = c; bp = q; } } p = bp; } if (p + F >= x.length) break; prev = p; for (let i = 0; i < F; i++) y[t + i] += x[p + i] * (.5 - .5 * Math.cos(6.283185 * i / F)); } return o;
 }
 import { Surround } from './surround.js';
+// When the sound clock stands still (sound paused or blocked by the browser, no speaker), the browser keeps every glide it is
+// handed and searches them all for the next one: 40 a frame cost 1 ms more a frame with each minute. So the same moment is
+// taken only a few times for one knob; the first glide after the clock moves again carries on.
+if (globalThis.AudioParam) { const P = AudioParam.prototype, glide = P.setTargetAtTime; P.setTargetAtTime = function (to, at, tau) { if (at !== this._at) { this._at = at; this._n = 0; } else if (++this._n > 8) return this; return glide.call(this, to, at, tau); }; }
+
 export class GameAudio {
   constructor() {
     this.ctx = null;
