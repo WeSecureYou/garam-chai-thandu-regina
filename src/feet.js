@@ -53,8 +53,8 @@ export function plant(av, dt, group, crouch = 0, stance = false) {
     joint.at(L.toe, W.toe); joint.at(L.foot, W.ank); joint.turn(L.foot, W.rot);
     W.yaw = atan2(W.toe.x - W.ank.x, W.toe.z - W.ank.z);
     // how far along the direction of travel the clip holds this foot
-    const al = (W.toe.x - P0.x) * S.dx + (W.toe.z - P0.z) * S.dz, sh = (reach - 1) * al;
-    W.toe.x += S.dx * sh; W.toe.z += S.dz * sh; W.ank.x += S.dx * sh; W.ank.z += S.dz * sh; W.al = al * reach;
+    const al = (W.toe.x - P0.x) * S.dx + (W.toe.z - P0.z) * S.dz, lead = moving && !stance ? av.lead || 0 : 0, sh = (reach - 1) * al + lead;
+    W.toe.x += S.dx * sh; W.toe.z += S.dz * sh; W.ank.x += S.dx * sh; W.ank.z += S.dz * sh; W.al = al * reach + lead;
   }
   const along = (x, z) => (x - P0.x) * S.dx + (z - P0.z) * S.dz;
   for (let i = 0; i < 2; i++) {

@@ -3,7 +3,9 @@
 // the roof, how far standing feet slide, and whether the door ends shut. usage:
 //   node studio/motion/people/enter-test.mjs [out.png|-] [car ids...]; env OUT=1 getting out, RUN=1 in a hurry, FAR=1 from the other side, PULL=1 out of somebody's hands, BESIDE=1 the passenger's side, DT the frame time
 import fs from 'node:fs';
-import { THREE, person, Still } from './still.mjs';
+import { registerHooks } from 'node:module';
+registerHooks({ load(url, cx, next) { return url.endsWith('.json') ? { format: 'module', shortCircuit: true, source: 'export default ' + fs.readFileSync(new URL(url), 'utf8') } : next(url, cx); } }); // as vite does
+const { THREE, person, Still } = await import('./still.mjs');
 const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js');
 const { CarEntry } = await import('../../../src/carentry.js'), { VEHICLES } = await import('../../../src/vehicles.js'), { REAL } = await import('../../../src/carmodels.js');
 const [out, ...ids] = process.argv.slice(2), cars = ids.length ? ids : ['m5', 'sedan', 'suv', 'hatch', 'p911', 'pickup'], OUT = !!process.env.OUT, RUN = !!process.env.RUN, DT = +(process.env.DT || 1 / 60), CW = 230, CH = 230, N = 10, S = out && out !== '-' && new Still(CW * N, CH * cars.length);

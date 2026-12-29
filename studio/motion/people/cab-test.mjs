@@ -1,0 +1,37 @@
+// A friend gets in and out beside the player, who looks out of the driver's eyes; and a player on foot stands where the
+// friend's door opens. Plain node: the real cabins, src/seen.js, CarEntry and bodies. Prints how near anything comes to the
+// eye, whether the cabin's door opens and ends whole, and how far the player is moved aside.
+// usage: node studio/motion/people/cab-test.mjs [out.png|-] [car ids...]; env YAW how far the eye looks to the side
+import { THREE, person, Still, cab, look, VEHICLES, REAL, CABS, cabinOf } from './cab-view.mjs';
+const { CarEntry } = await import('../../../src/carentry.js'), S = await import('../../../src/seen.js');
+const [out, ...ids] = process.argv.slice(2), cars = ids.length ? ids : Object.keys(VEHICLES).filter(id => REAL[id] && id !== 'f1' && cabinOf({ id, v: { real: { name: REAL[id].f[0] } } }) && CABS[REAL[id].f[0]]), DT = 1 / 60, N = 7, W = 300, H = 190, pic = new Still(W * N, H * cars.length * 2), YAW = +(process.env.YAW || .75), F = (x, n = 2) => x.toFixed(n); let bad = 0; const V = () => new THREE.Vector3();
+const seat = (g, d) => { g.position.set(-d.x, d.y, d.z); g.rotation.set(0, 0, 0); };
+for (const [row, id] of cars.entries()) {
+  const { group: cabin, eye, spec, name } = await cab(id), scene = new THREE.Group(), car = new THREE.Group(), q = await person('m_office', { height: 1.78 }, 2), c = { group: q.group, _avatar: q.av, update: (dt, o) => q.av.update(dt, o, q.group) }, d = spec.driver, sd = -Math.sign(d.x); scene.add(car); car.add(cabin);
+  const f = { id, spec, v: { group: car, spec, real: { name } }, x: 0, z: 0, yaw: 0, vx: 0, vz: 0, r: spec.width / 2, speed: 0 }, G = { scene, me: {}, fp: 1, player: { car: f, x: 0, z: 0, y: 0 }, keys: {}, axes: () => [0, 0], sfx() {}, nearCar: () => null }; G.entry = new CarEntry(G); G.cockpit = { _on: true, _parked: 0, _car: f, _int: { kind: 'cab', group: cabin } };
+  const o = { c, dist: 1, d: { v: 0, o: 'me', os: 0, i: 0, wm: 0, y: 0 }, x: sd * (f.r + 1), z: -.6, y: 0, yaw: 0 }, whole = new Map(), all = () => { const L = []; scene.traverse(m => m.isMesh && m.visible && L.push(m)); return L; }; cabin.traverse(m => m.isMesh && whole.set(m, m.geometry)); const kinds = new Map(); for (const m of whole.keys()) { let k = kinds.get(m.material); if (!k) kinds.set(m.material, k = new Set()); k.add(m.geometry.attributes.color?.itemSize); } let tri = 0; for (const m of whole.keys()) tri += m.geometry.index.count / 3;
+  scene.add(c.group); c.group.position.set(o.x, 0, o.z); for (let i = 0; i < 20; i++) c.update(DT, { state: 'idle', speed: 0 });
+  const C = new THREE.PerspectiveCamera(72, W / H, .05, 50); C.position.set(eye[0], eye[1] + .02, eye[2] + .07); C.lookAt(C.position.x + sd * Math.sin(YAW), C.position.y - .16, C.position.z + Math.cos(YAW)); C.updateMatrixWorld(true);
+  for (const way of [0, 1]) {
+    let t = 0, near = 9, open = 0, head = 9, shots = 0, slow = 0, wait = 0, top = 0, alien = 0; if (way) { Object.assign(o.d, { o: 0, x: sd * (f.r + .6), z: 0 }); Object.assign(o, { x: o.d.x, z: 0 }); }
+    for (let i = 0; i < 260; i++, t += DT) {
+      if (way) { if (!S.standsUp(G, o)) { if (c.group.parent !== scene) scene.add(c.group); c.group.position.set(o.x, 0, o.z); c.group.rotation.set(0, 0, 0); c.update(DT, { state: 'idle', speed: 0 }); } }
+      else { S.sitsDown(G, o, f); if (!G.entry.has(c)) { car.add(c.group); seat(c.group, d); c.update(DT, { state: 'sit', speed: 0, cabin: true }); } }
+      const t0 = performance.now(); G.entry.update(DT); slow = Math.max(slow, performance.now() - t0); const a = G.entry.list[0]; if (a?.gen) wait++; if (a?.jamb) { a.jamb.geometry.computeBoundingBox(); top = a.jamb.geometry.boundingBox.max.y; } if (a?.pivot) for (const m of [a.jamb, ...a.pivot.children]) { const u = m.material, n = m.geometry.attributes.color?.itemSize, k = kinds.get(u); if (u.vertexColors && !k?.has(n)) alien++; } if (a?.pivot) open = Math.max(open, Math.abs(a.pivot.rotation.y) * 57.3); scene.updateMatrixWorld(true);
+      head = Math.min(head, q.av.bones.get('Bip01_Head').getWorldPosition(V()).distanceTo(C.position)); for (const s of ['L', 'R']) near = Math.min(near, q.av.bones.get(`Bip01_${s}_Hand`).getWorldPosition(V()).distanceTo(C.position)); if (a?.pivot) for (const m of a.pivot.children) { m.geometry.boundingBox || m.geometry.computeBoundingBox(); }
+      if (shots < N && t > .35 + shots * .42) { const body = new Set(q.av.lod0), r = look(pic, [shots * W, (row * 2 + way) * H, W - 2, H - 2], C, [...all(), ...q.av.lod0.filter(m => m.visible)], m => m.isSkinnedMesh ? [200, 170, 140] : a?.pivot && m.parent === a.pivot ? [215, 120, 90] : [165, 168, 176]); for (const [m, n] of r) if (body.has(m) || m.parent === a?.pivot) near = Math.min(near, n); shots++; }
+    }
+    let odd = 0; for (const [m, g] of whole) if (m.geometry !== g) odd++; const ok = open > 55 && !odd && !G.entry.list.length && near > .2 && !alien && top > eye[1] - .45 && top < eye[1] - .08; if (!ok) bad++;
+    console.log(`${ok ? 'ok ' : 'BAD'} ${id.padEnd(6)} ${way ? 'out' : 'in '} the cabin's door opens to ${open.toFixed(0)} deg, its window line ${((eye[1] - top) * 100).toFixed(0)} cm under the eye, ${odd} parts left cut; the friend's head ${F(head)} m from the eye, nearest hand, body or door ${F(near)} m | cut in ${wait} frames of ${(tri / 1000).toFixed(0)}k triangles, the longest ${slow.toFixed(1)} ms`);
+  }
+}
+{ // on foot, right where the door comes
+  for (const [dx, dz] of [[.5, .3], [.9, .3], [1.2, .6], [.35, .9]]) {
+    const { group: cabin, spec, name } = await cab('sedan'), scene = new THREE.Group(), car = new THREE.Group(), q = await person('m_office', { height: 1.78 }, 2), c = { group: q.group, _avatar: q.av, update: (dt, o) => q.av.update(dt, o, q.group) }, d = spec.driver, sd = -Math.sign(d.x); scene.add(car); car.add(cabin); car.add(c.group); seat(c.group, d); for (let i = 0; i < 20; i++) c.update(DT, { state: 'sit', speed: 0 });
+    const f = { id: 'sedan', spec, v: { group: car, spec, real: { name } }, x: 0, z: 0, yaw: 0, vx: 0, vz: 0, r: spec.width / 2, speed: 0 }, P = { x: sd * (f.r + dx), z: dz, y: 0 }, G = { scene, me: {}, player: P, keys: {}, axes: () => [0, 0], sfx() {}, nearCar: () => null, cockpit: { _on: true, _parked: 0, _car: f, _int: { kind: 'cab', group: cabin } } }; G.entry = new CarEntry(G);
+    const o = { c, dist: 1, seat: f, d: { v: 0, o: 0, os: 0, i: 0, wm: 0, y: 0, x: sd * (f.r + .6), z: -.9 }, x: sd * (f.r + .6), z: -.9, y: 0, yaw: 0 }, p0 = { ...P }; let near = 9, body = 9, most = 0; S.standsUp(G, o);
+    for (let i = 0; i < 240; i++) { const x = P.x, z = P.z; G.entry.update(DT); most = Math.max(most, Math.hypot(P.x - x, P.z - z)); scene.updateMatrixWorld(true); const a = G.entry.list[0]; if (!a) break; if (a.pivot && Math.abs(a.pivot.rotation.y) > .3) { const L = a.S.z1 - a.S.z0; for (let k = 0; k <= 10; k++) { const w = a.pivot.localToWorld(V().set(0, 0, -L * k / 10)); near = Math.min(near, Math.hypot(w.x - P.x, w.z - P.z)); } } const h = q.av.bones.get('Bip01_Pelvis').getWorldPosition(V()); body = Math.min(body, Math.hypot(h.x - P.x, h.z - P.z)); }
+    const ok = near > .33 && body > .4 && most < .06; if (!ok) bad++; console.log(`${ok ? 'ok ' : 'BAD'} on foot ${dx} m beside the car, ${dz} m along: moved aside ${F(Math.hypot(P.x - p0.x, P.z - p0.z))} m, at most ${(most * 100).toFixed(1)} cm a frame; the door comes no nearer than ${F(near)} m, their body ${F(body)} m`);
+  }
+}
+if (out && out !== '-') pic.save(out); console.log(bad ? `${bad} BAD` : 'all limits met');

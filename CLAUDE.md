@@ -47,7 +47,6 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - Driving frames are GPU-bound: in snow the ground shader under 2x MSAA is over half the scene. Start there, not on CPU.
 - Editing `src/` during a capture reloads the page and kills it. Take before shots from a second worktree.
 - The first seconds of Play swing with the Mac (one build: 1 to 11 stops): compare builds alternated, in one go.
-- Changed the wall painter in `src/citytex.js`? Run `node tools/facades.mjs`, or the build fails.
 - A damper on a light wheel blows up when c/mu*H > 2 (F1 gave NaN): solve it implicitly, as `src/suspension.js` does.
 - A shader that fails to compile draws nothing (ground: white or black), with no error: capture with `Q='high&shaders'` or set `G.r.debug.checkShaderErrors`.
 - Water is drawn before the ground and writes depth: what should show at its edge (wet sand, swash) must lie above 0.14.
@@ -68,3 +67,5 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - Code that first runs when a shop opens is about ten times slower in the browser than in node: let the warm-up room run it once while loading.
 - Stripes at the same place on the screen in two different rooms come from a screen pass, not from the walls or their light: compare two pictures before touching either.
 - `I.mat()` and the surface names of `K.put()` are both plain strings: a colour handed to `K.put` throws "reading '0'".
+- New geometry with a cabin's material needs colours in four parts, as the cabins have: three parts is a new shader. `studio/motion/people/cab-test.mjs` checks it for every car.
+- A person's meshes are hidden from `traverse`: a test that lists what is drawn must add `av.lod0` by hand.

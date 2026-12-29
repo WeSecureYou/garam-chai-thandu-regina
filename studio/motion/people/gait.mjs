@@ -59,7 +59,7 @@ function run(B, drive, T, player) {
     }
     if (d.turn !== undefined && t >= 0) { P.yaw = d.turn; }
     group.position.set(P.x, 0, P.z); group.rotation.set(0, P.yaw, 0);
-    av.update(DT, { speed: v, state, motion: m }, group); scene.updateMatrixWorld(true);
+    av.update(DT, { speed: v, state, motion: m, hurt: d.hurt || 0 }, group); scene.updateMatrixWorld(true);
     const f = ['L', 'R'].map(s => ({ toe: at(av, s + '_Toe0'), ank: at(av, s + '_Foot'), on: !!av.feet?.f[s === 'L' ? 0 : 1].on }));
     const pel = at(av, 'Pelvis').y;
     if (t < 0) { rest = { toe: Math.min(f[0].toe.y, f[1].toe.y), ank: Math.min(f[0].ank.y, f[1].ank.y), pel }; continue; }
@@ -72,14 +72,14 @@ function measure(rows) {
   const r0 = rows[0].rest, up = (q, k) => q[k].y - r0[k];
   const flat = q => up(q, 'toe') < .018 && up(q, 'ank') < .018, down = q => up(q, 'toe') < .03 || up(q, 'ank') < .025;
   let sep = 0, flatSep = 0, pel = 0, sink = 0, lifts = 0, lands = 0, bad = 0, dist = 0, air = 0, stride = 0;
-  const slide = [], was = [null, null], touch = [];
+  const slide = [], was = [null, null], touch = [], foot = [];
   for (let n = 0; n < rows.length; n++) {
     const r = rows[n], [a, b] = r.f, d = hyp(a.ank.x - b.ank.x, a.ank.z - b.ank.z);
     sep = Math.max(sep, d); if (flat(a) && flat(b)) flatSep = Math.max(flatSep, d);
     pel = Math.max(pel, r.pel); sink = Math.max(sink, r.sink);
     if (!down(a) && !down(b)) air++;
     for (let i = 0; i < 2; i++) {
-      const q = r.f[i], c = was[i];
+      const q = r.f[i], c = was[i]; if (n && q.on && !rows[n - 1].f[i].on && foot.at(-1)?.[1] !== i && rows.slice(n, n + 9).every(z => z.f[i].on)) foot.push([r.t, i]);
       if (down(q)) {
         if (!c) {
           was[i] = { x: q.toe.x, z: q.toe.z, d: 0, n: 1 };
@@ -92,10 +92,11 @@ function measure(rows) {
     }
   }
   for (const c of was) if (c && c.n >= 3) slide.push(c.d);
+  const gap = [[], []]; for (let k = 1; k < foot.length; k++) if (foot[k][1] !== foot[k - 1][1] && foot[k][0] - foot[k - 1][0] < 1.5) gap[foot[k - 1][1]].push(foot[k][0] - foot[k - 1][0]); const mean = q => q.length ? q.reduce((x, y) => x + y, 0) / q.length : 0; // how long each foot carries until the other one lands
   slide.sort((x, y) => x - y);
   const cyc = rows.reduce((s, r, n) => n ? s + ((r.phase - rows[n - 1].phase + 1) % 1) : 0, 0);
   return {
-    sep, flatSep, pel, sink, air: air / rows.length, heel: lands ? bad / lands : 0, lands,
+    carry: [mean(gap[0]), mean(gap[1])], sep, flatSep, pel, sink, air: air / rows.length, heel: lands ? bad / lands : 0, lands,
     hz: touch.length > 1 ? (touch.length - 1) / (touch.at(-1) - touch[0]) : 0, cad: 2 * cyc / (rows.at(-1).t - rows[0].t),
     slide: slide.length ? slide[slide.length >> 1] : 0, worst: slide.at(-1) || 0,
   };
@@ -125,6 +126,13 @@ for (const [who, look, seed] of [['old man', { age: 72, height: 1.68 }, 3], ['ol
   lazy(who + ' stop', S, (t, s) => ({ sp: t < 2.5 ? s : 0 }), 4, 2.5);
 }
 
+// hurt: the player at the speed that is left, and three people in the street, each on their own sore leg; the last figure is
+// how long the sore leg carries against the good one
+const H = [.75, .6, .06];
+go('hurt player', H, player, () => ({ sp: 1.1, hurt: 1 }), 7, 2); go('hurt player half', H, player, () => ({ sp: 1.7, hurt: .5 }), 7, 2);
+for (const [who, model, look, seed] of [['old man', 'm_elder', { age: 72, height: 1.68 }, 3], ['woman', 'f_auntie', { age: 36, height: 1.6 }, 12], ['young', 'm_dhruvil', { age: 22, height: 1.76 }, 6]]) go('hurt ' + who, H, () => body(model, look, seed), () => ({ sp: 1, hurt: 1 }), 7, 2, 7, false);
+go('hurt start', S, player, () => ({ sp: 1.1, hurt: 1 }), 4, 0, .55); for (const at of [2, 2.3, 2.6, 2.9]) go(`hurt stop at ${at}`, S, player, t => ({ sp: t < at ? 1.1 : 0, hurt: 1 }), at + 1.6, at + .3);
+
 // the slow walker stopping at any point of the stride
 for (let i = 0; i < 12; i++) {
   const at = 2 + i * .12, B = () => { const b = body('m_elder', { age: 72, height: 1.72 }, 3); b.av.style = { stoop: .12, chin: .05, wide: 0, glance: 0, walk: 'slow', sp: .85, arms: 'swing' }; b.av.gait = 'slow'; return b; };
@@ -139,10 +147,10 @@ let fails = 0;
 console.log('case                  sep flat  pel sink  air heel  step/s cad slide worst  (cm; hz)');
 for (const c of cases) {
   if (only && !c.name.includes(only)) continue;
-  const rows = run(c.B(), c.drive, c.T, c.isPlayer).filter(r => r.t >= c.from && r.t <= c.to), m = measure(rows);
-  const over = [m.sep > c.lim[0] + .005 && 'sep', m.flatSep > c.lim[1] + .005 && 'flat', m.pel > c.lim[2] + .005 && 'hips', m.slide > .02 && 'slide'].filter(Boolean);
+  const body_ = c.B(), rows = run(body_, c.drive, c.T, c.isPlayer).filter(r => r.t >= c.from && r.t <= c.to), m = measure(rows);
+  const over = [m.sep > c.lim[0] + .005 && 'sep', m.flatSep > c.lim[1] + .005 && 'flat', m.pel > c.lim[2] + .005 && 'hips', m.slide > .02 && 'slide', c.name.startsWith('hurt') && c.T === 7 && !(m.carry[body_.av.sore] / m.carry[1 - body_.av.sore] < .88) && 'even'].filter(Boolean);
   fails += over.length ? 1 : 0;
-  console.log(c.name.padEnd(20), cm(m.sep), cm(m.flatSep), cm(m.pel), cm(m.sink), F(m.air), F(m.heel), F(m.hz), F(m.cad), cm(m.slide), cm(m.worst), over.length ? 'OVER ' + over.join(' ') : '');
+  console.log(c.name.padEnd(20), cm(m.sep), cm(m.flatSep), cm(m.pel), cm(m.sink), F(m.air), F(m.heel), F(m.hz), F(m.cad), cm(m.slide), cm(m.worst), c.name.startsWith('hurt') && c.T === 7 ? `${'LR'[body_.av.sore]} ${F(m.carry[body_.av.sore], 2)}:${F(m.carry[1 - body_.av.sore], 2)} s` : '', over.length ? 'OVER ' + over.join(' ') : '');
   if (process.env.TRACE) for (let i = 0; i < rows.length; i += +process.env.TRACE > 1 ? +process.env.TRACE : 4) {
     const r = rows[i], [a, b] = r.f, o = r.rest;
     console.log(`  t ${r.t.toFixed(2)} v ${r.v.toFixed(2)} sep ${cm(hyp(a.ank.x - b.ank.x, a.ank.z - b.ank.z))} pel ${cm(r.pel)} sink ${cm(r.sink)} ` + r.f.map(q => `| z ${cm(q.ank.z)} heel ${cm(q.ank.y - o.ank)} toe ${cm(q.toe.y - o.toe)} ${q.on ? 'L' : ' '}`).join(' '));
