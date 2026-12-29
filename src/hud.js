@@ -192,7 +192,7 @@ export class Hud {
       if (this.prompt.hidden !== !advice) this.prompt.hidden = !advice;
       return;
     }
-    if (this.learn && (!o || o === UI.pickupFare) && this.coach()) return;
+    if (this.learn && (!o || o.optional || o === UI.pickupFare) && this.coach()) return;
     if (coarse && o === UI.pickupFare) o = { gu: 'મુસાફર માટે હૉર્ન વગાડો', en: 'Tap Horn to pick up a fare' };
     if (o) o = { gu: cut(o.gu), en: cut(o.en) }; if (!o) { if (!this.prompt.hidden) this.prompt.hidden = true; return; } const dc = codeFromShort(k), lbl = dc ? keyName(dc) : k; this.put('prompt', `<kbd data-k="${esc(dc || k)}">${esc(lbl)}</kbd>${esc(this.lang() === 'en' ? o.en : o.gu)}${this.lang() === 'both' && !coarse ? ' · ' + esc(o.en) : ''}`); this.prompt.hidden = false; }
   big(a, b, bad, t = 3.6) { a = this.me(a); this.toast.hidden = true; void this.toast.offsetWidth; this.toast.className = 'sh' + (bad ? ' bad' : ''); this.toast.innerHTML = `<div class="a">${esc(this.lang() === 'en' ? a.en : a.gu)}</div><div class="b">${b || ''}</div>`; this.toast.hidden = false; clearTimeout(this.bt); this.bt = setTimeout(() => this.toast.hidden = true, t * 1000); }
