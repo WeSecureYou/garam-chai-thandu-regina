@@ -1153,21 +1153,30 @@ function fnuniv(b) {
 }
 
 function archer(b) {
-  const P = pts(b.p), S = clean(P, 1.5), H = 7.6, conc = C('#c3bdae'), concD = C('#a39d8f'), dk = C('#444b50');
+  const P = pts(b.p), S = clean(P, 1.5), H = 7.6, conc = C('#e4e0d5'), concD = C('#c4bfb2');
   // low 1960s campus podium around the stack tower
-  for (const e of edges(P)) { tex(e, 0, e.len, 0, 4, -.001, C('#8795a0'), T.curtain, 3, 4); if (e.len > 3) bays(e, 6, (sc, w) => slab(e, sc - w / 2, sc - w / 2 + .6, 0, 4, 0, .35, concD)); rect(e, 0, e.len, 4, H, 0, conc, T.lime); }
+  for (const e of edges(P)) { tex(e, 0, e.len, 0, 4, -.001, C('#4a5660'), T.curtain, 3, 4); if (e.len > 3) bays(e, 6, (sc, w) => slab(e, sc - w / 2, sc - w / 2 + .6, 0, 4, 0, .35, concD)); rect(e, 0, e.len, 4, H, 0, conc, T.lime); }
   ring(S, 3.7, 4.6, .65, conc); ring(S, H - .6, H + .3, .5, conc); roof(P, H + .31);
   for (const e of edges(P)) if (e.len > 3) bays(e, 3, sc => win(e, sc, 1, 5, 1.6, null, .03));
 }
-// the tower of the same library: pale concrete, tall dark slots, arched feet and a heavy flat top
+// the tower of the same library: whiter cream precast panels, tall narrow dark window slots, wide dark arches at base, ribbed penthouse
 function archertower(b) {
-  const P = pts(b.p), H = b.h + 4, conc = C('#d2cec2'), concD = C('#aaa598'), dk = C('#3d4246');
+  const P = pts(b.p), H = b.h + 4, conc = C('#eceae0'), concD = C('#cbc7bc'), seam = C('#bdb9ae'), dk = C('#232c30'), slot = C('#2a3a40');
   for (const e of edges(P)) {
     rect(e, 0, e.len, 0, H - 4, 0, conc, T.lime);
-    bays(e, 8, (sc, w) => { pane(e, sc - .9, sc + .9, 11.4, H - 5, .05); rect(e, sc - .06, sc + .06, 11.4, H - 5, .1, concD); slab(e, sc - w / 2 - .5, sc - w / 2 + .5, 8, H - 4, 0, .5, conc); poly(archPts(e, sc, 3.4, 7.9, 9, .06, 8), N(e), dk, T.plain); }, .5);
+    bays(e, 7.6, (sc, w) => {
+      // recessed tall narrow dark window slot with horizontal floor mullions
+      rect(e, sc - .92, sc + .92, 11.2, H - 4.4, .03, slot);
+      pane(e, sc - .78, sc + .78, 11.2, H - 4.4, .06, slot);
+      if (!LOW) for (let y = 14.5; y < H - 4.8; y += 3.8) rect(e, sc - .86, sc + .86, y, y + .12, .09, dk);
+      slab(e, sc - w / 2 - .35, sc - w / 2 + .35, 8, H - 4, 0, .35, conc, T.lime);
+      if (!LOW) for (let y = 11.2; y < H - 4.5; y += 4.2) rect(e, sc - w / 2 + .35, sc + w / 2 - .35, y, y + .05, .04, seam);
+      // wide dark recessed arch at the base of each bay
+      poly(archPts(e, sc, Math.min(w - 1.1, 4.4), 7.6, 8.9, .06, 8), N(e), dk, T.plain);
+    }, .5);
   }
-  ring(P, H - 4.4, H - 3.6, .7, concD); walls(offset(P, .5), H - 3.6, H, conc, T.lime); ring(offset(P, .5), H - .4, H + .3, .4, concD); roof(offset(P, .5), H + .3);
-  const bb = bbox(P); box(bb.cx - 9, bb.cz - 5, bb.cx + 9, bb.cz + 5, H + .3, H + 2.6, concD, T.metal);
+  ring(P, H - 4.5, H - 3.6, .75, conc, { l: T.lime }); walls(offset(P, .45), H - 3.6, H - .2, C('#dad9d2'), T.metal); ring(offset(P, .45), H - .35, H + .25, .35, concD); roof(offset(P, .45), H + .25);
+  const bb = bbox(P); box(bb.cx - (bb.w * .42), bb.cz - 5.5, bb.cx + (bb.w * .42), bb.cz + 5.5, H + .25, H + 2.8, C('#d6d5ce'), T.metal);
 }
 
 // ---------------------------------------------------------------- seven more of downtown, each after a photograph (studio/BUILDINGS.md)
