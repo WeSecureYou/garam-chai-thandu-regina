@@ -10,7 +10,7 @@ import { clamp } from './actors.js';
 import { Trouble } from './trouble.js';
 
 const X = (gu, en) => ({ gu, en });
-const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode or full */ } } };
+const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
 const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(36).padStart(2, '0')).join(''), nap = t => new Promise(r => setTimeout(r, t));
 const KEEP = ['vol', 'radio', 'fx', 'music', 'vox', 'vspd', 'vpit', 'vtone', 'lang', 'name', 'season', 'seat', 'live', 'voice', 'mblur', 'surr', 'glance', 'bob', 'keys', 'pad'], MAX = 6;
 const num = (v, d = 0) => Number.isFinite(v) ? v : d;
@@ -88,7 +88,7 @@ export class Cloud {
     s.onclick = async e => { const b = e.target.closest('[data-a]'), a = b?.dataset.a; if (!a || b.disabled) return; b.disabled = true; if (a === 'again') this.gate(); else if (a === 'solo') { await this.home(); h.close(); G.play(); } else h.title(true); };
   }
   // on this device
-  stash() { const G = this.G; if (this.slot.stop === 2) return; G.persist(); const d = this.data(); this.slot = { ...this.slot, at: d.at, mi: d.mi, char: d.char, sum: this.sum(), t: Date.now(), dirty: 1 }; LS.set('gctr-slot', this.slot); this.own(); }
+  stash() { const G = this.G; if (this.slot.stop === 2) return; G.persist(); const d = this.data(); this.slot = { ...this.slot, at: d.at, mi: d.mi, char: d.char, sum: this.sum(), t: Date.now(), dirty: 1 }; G.localWrite('slot', LS.set('gctr-slot', this.slot)); this.own(); }
   tick(dt) {
     const G = this.G; if (G.demo || !G.playing) return; this.trouble.tick(dt); const st = G.save.st ||= { min: 0, km: 0 }, P = G.player; if (!G.paused) { st.min = num(st.min) + dt / 60; if (P.car) st.km = num(st.km) + Math.abs(P.car.speed) * dt / 1000; }
     if ((this.st = (this.st || 0) + dt) > 5) { this.st = 0; this.stash(); if (this.newPrefs && this.tok) this.sendPrefs(); } if (!G.paused && (this.t += dt) > (this.slot.rev ? 60 : 45)) { this.t = 0; this.push(); }

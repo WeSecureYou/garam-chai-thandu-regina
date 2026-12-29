@@ -112,7 +112,7 @@ import { Calls } from './calls.js';
 const $ = id => document.getElementById(id), touch = matchMedia('(pointer:coarse)').matches, tick = () => new Promise(r => setTimeout(r, LITE ? 90 : 0));
 const load = async (p, gu, en) => { $('lb').style.width = p + '%'; $('lt').textContent = gu + ' · ' + en; await tick(); };
 const GU = { 'Tim Hortons': 'ટિમ હોર્ટન્સ', 'Subway': 'સબવે', 'Dollarama': 'ડોલરામા', 'Safeway': 'સેફવે', 'Shoppers Drug Mart': 'શોપર્સ ડ્રગ માર્ટ', '7-Eleven': 'સેવન ઇલેવન', 'Starbucks': 'સ્ટારબક્સ', 'Cornwall Centre': 'કોર્નવોલ સેન્ટર', 'Brandt Centre': 'બ્રાન્ડ્ટ સેન્ટર', 'Regina City Hall': 'રેજાઈના સિટી હોલ', 'Casino Regina': 'કસિનો રેજાઈના', 'Regina Public Library Central Branch': 'રેજાઈના પબ્લિક લાઇબ્રેરી', 'Globe Theatre': 'ગ્લોબ થિયેટર', 'Royal Saskatchewan Museum': 'રોયલ સસ્કેચવન મ્યુઝિયમ', 'Conexus Arts Centre': 'કોનેક્સસ આર્ટ્સ સેન્ટર', 'Saskatchewan Science Centre': 'સાયન્સ સેન્ટર', 'Value Village': 'વેલ્યુ વિલેજ', 'Rasoi Indian Restaurant': 'રસોઈ', 'Caraway Grill': 'કેરાવે ગ્રિલ', 'Dawat India': 'દાવત ઇન્ડિયા', 'Royal Paan': 'રોયલ પાન', 'Spice Bazaar': 'સ્પાઇસ બજાર', 'Tandoori Kebab': 'તંદૂરી કબાબ', 'Canada Post': 'કેનેડા પોસ્ટ', 'Hotel Saskatchewan Radisson Plaza': 'હોટેલ સસ્કેચવન', 'Holy Rosary Cathedral': 'હોલી રોઝરી કેથેડ્રલ', 'Western Pizza': 'વેસ્ટર્ન પિઝા', 'Houston Pizza': 'હ્યુસ્ટન પિઝા', 'Italian Star Deli': 'ઇટાલિયન સ્ટાર ડેલી', 'A&W': 'એ એન્ડ ડબલ્યુ', "McDonald's": 'મેકડોનાલ્ડ્સ', 'Bushwakker Brewing': 'બુશવેકર', 'Esso': 'એસો', 'Petro-Canada': 'પેટ્રો કેનેડા', "Domino's": 'ડોમિનોઝ', 'Burger King': 'બર્ગર કિંગ', 'Smitty\'s': 'સ્મિટીઝ', '13th Ave Coffee House': '૧૩મી એવન્યુ કોફી હાઉસ', 'Saskatchewan Legislative Building': 'સસ્કેચવન લેજિસ્લેચર', 'Regina Police Service HQ': 'રેજાઈના પોલીસ', 'Regina Halal Market': 'રેજાઈના હલાલ માર્કેટ', 'Regina General Hospital': 'રેજાઈના જનરલ હોસ્પિટલ', 'Pasqua Hospital': 'પાસક્વા હોસ્પિટલ' };
-const store = { get(k, d) { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch { return { ...d }; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
+const store = { get(k, d) { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch { return { ...d }; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
 const START = { cash: 60, done: [] };
 const quiet = o => new Proxy(o, { get(t, k) { const v = t[k]; if (typeof v !== 'function') return v; return (...a) => { try { return v.apply(t, a); } catch (e) { if (!t['_w' + k]) { t['_w' + k] = 1; console.warn('audio', k, e.message); } } }; } });
 
@@ -211,7 +211,18 @@ class Game {
   can(k) { return !!(this.dial?.[k] || this.cloud?.slot?.pow?.[k]); }
   crime(v) { if (!this.demo && !this.can('calm') && !this.race.on) this.police.crime(v); if (!this.demo && !this.race.on) this.hustle?.add(.1 * v); }
   pay(d) { const had = this.save.cash; this.save.cash = Math.max(Math.min(0, had), had + Number(d)); this.hud.money(Math.round(d)); if (d > 0) { this.sfx('coin'); if (Math.floor(Math.log10(Math.max(999, had))) < Math.floor(Math.log10(this.save.cash))) this.audio.cue('money'); } this.persist(); }
-  persist() { const C = this.cloud; if (C?.slot.stop !== 2) store.set('gctr-save', C ? { ...this.save, own: C.mark() } : this.save); store.set('gctr-set', this.set); }
+  persist() {
+    const C = this.cloud;
+    if (C?.slot.stop !== 2) this.localWrite('game', store.set('gctr-save', C ? { ...this.save, own: C.mark() } : this.save));
+    this.localWrite('settings', store.set('gctr-set', this.set));
+  }
+  localWrite(key, ok) {
+    if (!this.hud) return;
+    const failed = this.failedWrites ||= new Set();
+    if (ok) { failed.delete(key); return; }
+    if (!failed.size) this.hud.note({ gu: 'આ ઉપકરણ પર સેવ ન થયું. સાઇટને ડેટા સાચવવાની મંજૂરી આપો અથવા જગ્યા ખાલી કરો.', en: 'Couldn’t save on this device. Allow site data or free up storage.' }, 'warn');
+    failed.add(key);
+  }
   // start over, or carry on from a saved game
   adopt(save) {
     this.uber.end(); this.thru.clear(); this.race.end(); this.water?.reset(); if (this.inside) this.leaveNow(true); if (this.plane.on) this.plane.exit(); this.tube.stop(); if (this.missions.cur) { this.missions.clean(); this.missions.cur = null; } this.hud.objective(); this.save = save && Array.isArray(save.done) ? { ...START, ...save } : { cash: 60, done: [] }; this.life.load(); this.friends.list.forEach(f => { f.join = 0; this.friends.drop(f); });
