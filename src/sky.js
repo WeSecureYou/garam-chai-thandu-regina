@@ -382,30 +382,22 @@ export class Sky {
     this.lean = lean;
     this.iceHalo = new THREE.Mesh(hg, new THREE.ShaderMaterial({
       uniforms: this.hu, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `attribute float aIdx; uniform vec4 uLP[${lampsN}],uLC[${lampsN}]; uniform int uLN; uniform float uA,uFog,uNight; varying vec2 vP; varying vec3 vC; varying float vS,vNear;
-        void main(){ int id = int(aIdx); vP = position.xy; vS = aIdx;
+      vertexShader: `attribute float aIdx; uniform vec4 uLP[${lampsN}],uLC[${lampsN}]; uniform int uLN; uniform float uA,uFog,uNight; varying vec2 vP; varying vec3 vC;
+        void main(){ int id = int(aIdx); vP = position.xy;
           // street lamps only: a signal head or a shop sign gets no cone of its own
           if(id >= uLN || max(uA, uNight) < .01 || (uA < .01 && abs(uLP[id].y - 6.2) > .05)){ gl_Position = vec4(2.,2.,2.,1.); vC = vec3(0.); return; }
           vec4 lp = uLP[id]; vec4 v = viewMatrix * vec4(lp.xyz, 1.); float z = -v.z;
           float R = 4.3; // the quad hangs below its lamp and ends at the ground
-          v.xy += (position.xy - vec2(0., .42)) * R; gl_Position = projectionMatrix * v; vNear = smoothstep(2., 9., z);
+          v.xy += (position.xy - vec2(0., .42)) * R; gl_Position = projectionMatrix * v;
           vC = uLC[id].rgb * max(lp.w, .35) * smoothstep(1.5, 5., z) * exp(-z * uFog * .55); }`,
-      fragmentShader: `uniform float uA,uNight,uT; varying vec2 vP; varying vec3 vC; varying float vS,vNear;
-        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      fragmentShader: `uniform float uA,uNight; varying vec2 vP; varying vec3 vC;
         void main(){ vec2 q = vP - vec2(0., .42); float d = length(q);
           float edge = (1. - smoothstep(.75, 1., abs(vP.x))) * smoothstep(-1., -.62, vP.y) * (1. - smoothstep(.72, 1., vP.y));
           // a soft ball round the lamp and a faint cone of lit air under it
           float ball = exp(-d*d*7.) * .16 + exp(-d*d*40.) * .22;
           float w = .09 + max(0., -q.y) * .42, cone = (1. - smoothstep(w * .25, w, abs(q.x))) * smoothstep(.06, -.12, q.y) * exp(q.y * 1.25);
           float g = ball + cone * .085;
-          // snow drifting down through the light
-          float s = 0.;
-          for(int k = 0; k < 2; k++){ float f = k == 0 ? 17. : 27.;
-            vec2 c = vP * f + vec2(sin(uT * .7 + vP.y * 5. + float(k) * 2.) * .5 + vS * 7.3, uT * (1.5 + float(k) * .9) + float(k) * 11.), id = floor(c);
-            vec2 o = vec2(h(id), h(id + 3.1)) - .5;
-            s += step(.80, h(id + 9.7)) * (1. - smoothstep(.04, .2, length(fract(c) - .5 - o * .55))); }
-          float lit = exp(-d*d*3.2) * .5 + cone * .7;
-          g = (g + s * lit * .55 * vNear) * uNight + uA * (exp(-d*d*5.5) * .45);
+          g = g * uNight + uA * (exp(-d*d*5.5) * .45);
           if(g * edge < .002) discard;
           gl_FragColor = vec4(vC * g * edge, 1.);
 #include <colorspace_fragment>
