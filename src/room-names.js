@@ -1,6 +1,8 @@
 // Shops whose name does not say what they sell, or says the wrong thing: which room they open, and what is on their list.
 // A row is [room, menu, names]; a name matches from its start. Checked with: NAMES=1 node studio/shopcheck.mjs .
 const T = [
+  ['kids', 'kids', "the children's place|carter's|kids clothing|nico lady"], ['suits', 'suits', "dean renwick|colin o'brian|boss$|mr\\. big and tall|trinos|moores"],
+  ['garden', 'garden', "west 25th|superstore garden|home depot garden|dutch growers|canadian tire - garden|plant ranch|unique gardens"], ['bikes', 'bikes', "dutch cycle|western cycle|fresh air exp"],
   ['baker', 'baker', "northgate bakery|dessart|99 cake|isamarga|cobs bread|brewed awakening bakery|sweet chaperone|fresh and sweet"], ['baker', 'choc', "filigree|le macaron|lindt"],
   ['scoop', 'scoop', "dandy's artisan|polar palace"], ['scoop', 'boba', "gong cha|so tealicious|nhu y tea"], ['scoop', 'juice', "juice zone|jugo juice|booster juice"],
   ['bottles', 'bottles', "sobey'?s liquor|co-op liquor|dewdney liquor|willow park wine|urban cellars|the lb liquor|cost can liq|winecraft"],
