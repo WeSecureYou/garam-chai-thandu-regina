@@ -72,7 +72,7 @@
     {"id": "bld-trust", "at": {"x": 199, "z": 46, "yaw": 1.499, "cp": 0}, "cam": {"from": [207, 4, 33], "to": [220, 4.6, 47.5]}, "hour": 17, "weather": "sunny", "season": "summer"},
     {"id": "bld-delta", "at": {"x": 318, "z": -488, "yaw": -0.896, "cp": 0}, "cam": {"from": [318, 1.7, -488], "to": [238, 34, -424]}, "hour": 10, "weather": "sunny", "season": "summer"},
     {"id": "bld-cityhall", "at": {"x": -255, "z": 112, "yaw": 3.142, "cp": 0}, "cam": {"from": [-255, 15, 84], "to": [-255, 24, 0]}, "hour": 14, "weather": "sunny", "season": "summer"},
-    {"id": "bld-casino", "at": {"x": 312, "z": -482, "yaw": -3.094, "cp": 0}, "cam": {"from": [312, 1.7, -482], "to": [309, 10, -545]}, "hour": 13, "weather": "sunny", "season": "summer"},
+    {"id": "bld-casino", "at": {"x": 309, "z": -496, "yaw": -3.14, "cp": 0}, "cam": {"from": [309, 2.2, -496], "to": [309, 9.5, -538], "fov": 50}, "hour": 13.5, "weather": "sunny", "season": "summer"},
     {"id": "bld-mc1", "at": {"x": 104, "z": -78, "yaw": -2.385, "cp": 0}, "cam": {"from": [104, 1.7, -78], "to": [70, 38, -114]}, "hour": 14, "weather": "sunny", "season": "summer"},
     {"id": "bld-mcstreet", "at": {"x": 104, "z": -20, "yaw": 3.14, "cp": 0}, "cam": {"from": [104, 1.7, -20], "to": [102, 34, -115]}, "hour": 13, "weather": "sunny", "season": "summer"},
     {"id": "bld-globe", "at": {"x": 92, "z": -283, "yaw": 0.654, "cp": 0}, "cam": {"from": [92, 1.7, -283], "to": [128, 18, -236]}, "hour": 16, "weather": "sunny", "season": "summer"},

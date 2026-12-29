@@ -481,7 +481,7 @@ function hotelsask(b) {
 
 // ---------------------------------------------------------------- Casino Regina (1912 Union Station) and its hall
 function casino(b) {
-  const P = pts(b.p), stone = C('#a0968a'), trim = C('#b0a798'), green = C('#1f5a46'), dk = C('#3a3f43'), hall = C('#9b9185');
+  const P = pts(b.p), stone = C('#cfc6b4'), trim = C('#ded7c6'), shade = C('#b7ae9c'), green = C('#1b5b47'), dk = C('#3a3f43'), hall = C('#c7beac');
   // station front: the south facing edge of the head house
   const mids = edges(P).map((e, i) => ({ e, i, d: Math.hypot((e.a[0] + e.c[0]) / 2 - 309, (e.a[1] + e.c[1]) / 2 + 536) })).sort((a, b) => a.d - b.d);
   const fe = mids[0].e;
@@ -489,30 +489,49 @@ function casino(b) {
   const head = [q(0, 0), q(W, 0), q(W, D), q(0, D)];
   for (const [i, e] of edges(P).entries()) {
     if (e.len < .05 || i === mids[0].i) continue;
-    rect(e, 0, e.len, 0, 9.6, 0, hall, T.slab);
+    rect(e, 0, e.len, 0, 9.6, 0, hall, T.plain);
     if (e.len > 6) bays(e, 7, (sc, w) => { win(e, sc, 2, 1.4, 2.6, trim); win(e, sc, 2, 5.6, 1.8, trim); slab(e, sc - w / 2 - .3, sc - w / 2 + .3, 0, 9.6, 0, .25, trim); }, .5);
   }
-  const S = clean(P, 2); ring(S, 8.9, 9.6, .35, trim); roof(P, 9.6); parapet(S, 9.6, 10.8, hall, T.slab);
-  // head house
-  rect(fe, 0, W, 0, 15, .001, stone, T.slab);
+  const S = clean(P, 2); ring(S, 8.9, 9.6, .35, trim); roof(P, 9.6); parapet(S, 9.6, 10.8, hall, T.plain);
+  // head house: smooth warm buff limestone
+  rect(fe, 0, W, 0, 15, .001, stone, T.plain);
   const H = edges(head);
-  for (const e of H.slice(1)) { rect(e, 0, e.len, 9.6, 15, 0, stone, T.slab); bays(e, 4.4, sc => win(e, sc, 1.4, 11.2, 1.9, trim), .6); }
-  ring(head, 13.2, 13.6, .25, trim); ring(head, 14.6, 15.4, .7, trim); roof(head, 15.42); parapet(head, 15.42, 16.6, stone, T.slab);
+  for (const e of H.slice(1)) { rect(e, 0, e.len, 9.6, 15, 0, stone, T.plain); bays(e, 4.4, sc => win(e, sc, 1.4, 11.2, 1.9, trim), .6); }
+  ring(head, 13.2, 13.6, .25, trim); ring(head, 14.6, 15.4, .7, trim); roof(head, 15.42); parapet(head, 15.42, 16.6, stone, T.plain);
   const m = W / 2;
-  for (const side of [-1, 1]) { let k = 0; for (let s = m + side * 8.4; s > 1.6 && s < W - 1.6; s += side * 3.7, k++) {
-    win(fe, s, 1.7, 1.1, 3.1, trim); win(fe, s, 1.6, 7, 2.5, trim); win(fe, s, 1.6, 10.9, 1.8, trim);
-    poly([fe.P(s - 1.05, 4.5, .12), fe.P(s + 1.05, 4.5, .12), fe.P(s + 1.05, 3.1, 1.05), fe.P(s - 1.05, 3.1, 1.05)], [fe.nx, .8, fe.nz], green, T.plain);
-    if (k) slab(fe, s - side * 1.85 - .22, s - side * 1.85 + .22, 0, 13.2, 0, .22, trim); } }
-  slab(fe, 0, .8, 0, 14.6, 0, .35, trim); slab(fe, W - .8, W, 0, 14.6, 0, .35, trim);
+  const gWin = (s, w, y, h) => {
+    win(fe, s, w, y, h, green, .06);
+    if (!LOW && w > 1.8) rect(fe, s - .04, s + .04, y, y + h, .13, green);
+  };
+  for (const side of [-1, 1]) {
+    // 1st bay beside central arch: narrow single window + green awning + flanking pilasters
+    const s1 = m + side * 8.6;
+    if (s1 > 1.4 && s1 < W - 1.4) {
+      gWin(s1, 1.25, 1.0, 3.2); gWin(s1, 1.2, 6.9, 2.5); gWin(s1, 1.15, 10.9, 1.75);
+      poly([fe.P(s1 - .85, 4.55, .12), fe.P(s1 + .85, 4.55, .12), fe.P(s1 + .85, 3.2, 1.02), fe.P(s1 - .85, 3.2, 1.02)], [fe.nx, .8, fe.nz], green, T.plain);
+      slab(fe, s1 + side * 2.15 - .42, s1 + side * 2.15 + .42, 0, 14.3, 0, .3, trim, T.plain);
+    }
+    // outer bays: paired double windows with central green mullion and wider green awning
+    for (let k = 0, s = m + side * 14.2; s > 1.8 && s < W - 1.8; s += side * 5.2, k++) {
+      gWin(s, 2.25, 1.0, 3.2); gWin(s, 2.2, 6.9, 2.5); gWin(s, 2.1, 10.9, 1.75);
+      poly([fe.P(s - 1.35, 4.55, .12), fe.P(s + 1.35, 4.55, .12), fe.P(s + 1.35, 3.2, 1.02), fe.P(s - 1.35, 3.2, 1.02)], [fe.nx, .8, fe.nz], green, T.plain);
+      if (k === 0 && s + side * 2.6 > 1.2 && s + side * 2.6 < W - 1.2) slab(fe, s + side * 2.6 - .24, s + side * 2.6 + .24, 0, 13.2, 0, .24, trim, T.plain);
+    }
+  }
+  slab(fe, 0, .9, 0, 14.6, 0, .38, trim, T.plain); slab(fe, W - .9, W, 0, 14.6, 0, .38, trim, T.plain);
+  // horizontal string courses across front facade
+  slab(fe, -.1, W + .1, 5.2, 5.5, 0, .2, shade, T.plain); slab(fe, -.1, W + .1, 9.8, 10.15, 0, .22, shade, T.plain);
   // central bay: great arched window over the doors
-  slab(fe, m - 7, m - 5.4, 0, 15.4, 0, .7, stone, T.slab); slab(fe, m + 5.4, m + 7, 0, 15.4, 0, .7, stone, T.slab);
-  slab(fe, m - 7.2, m + 7.2, 14.4, 16.2, 0, .85, trim); slab(fe, m - 4.5, m + 4.5, 16.2, 17.9, 0, .5, trim);
+  slab(fe, m - 7, m - 5.4, 0, 15.4, 0, .7, stone, T.plain); slab(fe, m + 5.4, m + 7, 0, 15.4, 0, .7, stone, T.plain);
+  slab(fe, m - 7.2, m + 7.2, 14.4, 16.2, 0, .85, trim, T.plain); slab(fe, m - 4.5, m + 4.5, 16.2, 17.9, 0, .5, trim, T.plain);
+  // circular carved crest medallion on stepped parapet center (sign omitted)
+  { const n = LOW ? 8 : 14, at = (r, a) => fe.P(m + Math.cos(a) * r, 16.65 + Math.sin(a) * r, .54); poly(Array.from({ length: n }, (_, i) => at(.82, i / n * 6.28319)), N(fe), shade, T.plain); poly(Array.from({ length: n }, (_, i) => at(.64, i / n * 6.28319)), N(fe), trim, T.plain); }
   poly(archPts(fe, m, 9.6, 5, 8.6, .08, 12), N(fe), trim, T.plain); glass(archPts(fe, m, 7.8, 5.4, 8.6, .16, 12), N(fe));
   for (const s of [-3.1, -1.1, -.37, .37, 1.1, 3.1]) rect(fe, m + s - .05, m + s + .05, 5.4, 8.6 + Math.sqrt(15.2 - s * s), .22, green);
   for (const y of [6.6, 7.8, 9, 10.2]) { const x = Math.sqrt(15.2 - Math.max(0, y - 8.6) ** 2); rect(fe, m - x, m + x, y, y + .1, .2, green); }
-  for (const s of [-2.1, 2.1]) slab(fe, m + s - .3, m + s + .3, 5.4, 8.6 + Math.sqrt(15.2 - 2.4 ** 2), .1, .4, trim); // two stone posts part the great window
-  { const n = LOW ? 8 : 16, at = (r, a) => fe.P(m + Math.cos(a) * r, 8.6 + Math.sin(a) * r, .34); for (let i = 0; i < n; i++) { const a = i / n * Math.PI, c = (i + 1) / n * Math.PI; poly([at(3.9, a), at(4.9, a), at(4.9, c), at(3.9, c)], N(fe), trim, T.plain); } slab(fe, m - .4, m + .4, 12.3, 13.9, .3, .6, trim); } // the moulding round the arch and its keystone
-  if (!LOW) for (let s = .5; s < W; s += .8) slab(fe, s - .17, s + .17, 14.25, 14.6, 0, .55, trim); // small blocks under the cornice
+  for (const s of [-2.1, 2.1]) slab(fe, m + s - .3, m + s + .3, 5.4, 8.6 + Math.sqrt(15.2 - 2.4 ** 2), .1, .4, trim, T.plain); // two stone posts part the great window
+  { const n = LOW ? 8 : 16, at = (r, a) => fe.P(m + Math.cos(a) * r, 8.6 + Math.sin(a) * r, .34); for (let i = 0; i < n; i++) { const a = i / n * Math.PI, c = (i + 1) / n * Math.PI; poly([at(3.9, a), at(4.9, a), at(4.9, c), at(3.9, c)], N(fe), trim, T.plain); } slab(fe, m - .4, m + .4, 12.3, 13.9, .3, .6, trim, T.plain); } // the moulding round the arch and its keystone
+  if (!LOW) for (let s = .5; s < W; s += .8) slab(fe, s - .17, s + .17, 14.25, 14.6, 0, .55, trim, T.plain); // small blocks under the cornice
   for (let i = -2; i <= 2; i++) win(fe, m + i * 1.9, 1.4, .1, 3.1, C('#8a7440'));
   slab(fe, m - 6, m + 6, 3.6, 4.5, 0, 3.6, green); slab(fe, m - 3.2, m + 3.2, 4.5, 5.3, 3, 3.4, green);
   for (const s of [-5.7, -2, 2, 5.7]) { const p = fe.P(m + s, 0, 3.35); cyl(p[0], p[2], .11, .11, 0, 3.6, dk, 8); }
