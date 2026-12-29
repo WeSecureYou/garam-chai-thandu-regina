@@ -52,17 +52,17 @@ export class Dials {
   // a free place in a lane near x, z, along the road and clear of every other car, with room to pull out
   lane(x, z, spec, far = 70) {
     const G = this.G, n = G.roads.near(x, z, e => e.main); if (!n || n.d > far) return null; const e = n.e, L = spec.length / 2 + 1.3, W = [e.w / 2 - spec.width / 2 - .35, e.w / 4]; // by the kerb, or in the lane where cars are parked along it
-    for (let k = 0; k < 24; k++) { const s = n.s + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 5; if (s < 6 || s > e.len - 6) continue; const j = Math.max(1, e.cum.findIndex(c => c >= s)), ax = e.p[j * 2 - 2], az = e.p[j * 2 - 1], dx = e.p[j * 2] - ax, dz = e.p[j * 2 + 1] - az, l = Math.hypot(dx, dz) || 1, t = s - e.cum[j - 1], yaw = Math.atan2(dx, dz); for (const w of W) { const q = { x: ax + dx / l * t - dz / l * w, z: az + dz / l * t + dx / l * w, yaw }; if (this.open(q.x, q.z, spec.width / 2, L, yaw)) return q; } }
+    for (let k = 0; k < 24; k++) { const s = n.s + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 5; if (s < 6 || s > e.len - 6) continue; const j = Math.max(1, e.cum.findIndex(c => c >= s)), ax = e.p[j * 2 - 2], az = e.p[j * 2 - 1], dx = e.p[j * 2] - ax, dz = e.p[j * 2 + 1] - az, l = Math.hypot(dx, dz) || 1, t = s - e.cum[j - 1], yaw = Math.atan2(dx, dz); for (const w of W) { const q = { x: ax + dx / l * t - dz / l * w, z: az + dz / l * t + dx / l * w, yaw }; if (this.vacant(q.x, q.z, spec.width / 2, L, yaw)) return q; } }
     return null;
   }
-  open(x, z, r, long = r, yaw) {
+  vacant(x, z, r, long = r, yaw) {
     const G = this.G, me = G.player.car, C = G.props?.clutter, sn = Math.sin(yaw || 0), cs = Math.cos(yaw || 0); if (G.onIce(x, z) || G.surface(x, z).k === 'water' || G.walls.inside(G.M, x, z)) return false;
     const near = c => c && c !== me && [0, .8, 1.6].some(t => Math.hypot(c.x + c.vx * t - x, c.z + c.vz * t - z) < c.spec.length / 2 + long + .6); // nor where one is just about to be
     if (G.traffic.cars.some(near) || G.multi.driven([]).some(near)) return false; if (yaw === undefined && C?.carAt(x, z, long + 2)) return false;
     for (let o = -long + r; ; o += r) { const q = { x: x + sn * Math.min(o, long - r), z: z + cs * Math.min(o, long - r) }; if (G.hitPost({ ...q }, r) || G.walls.push({ ...q }, r) || yaw !== undefined && C?.inCar(q.x, q.z, r + .15)) return false; if (o >= long - r) return true; }
   }
   // the nearest open ground round x, z, from the middle of a lake too
-  ground(x, z, r = .5, from = 0) { for (let R = from; R < 700; R += R < 6 ? 1.5 : R < 40 ? 4 : R * .2) for (let i = 0, n = R ? R > 40 ? 16 : 10 : 1; i < n; i++) { const a = i / n * 6.283 + R, q = { x: x + Math.sin(a) * R, z: z + Math.cos(a) * R }; if (this.open(q.x, q.z, r)) return q; } return null; }
+  ground(x, z, r = .5, from = 0) { for (let R = from; R < 700; R += R < 6 ? 1.5 : R < 40 ? 4 : R * .2) for (let i = 0, n = R ? R > 40 ? 16 : 10 : 1; i < n; i++) { const a = i / n * 6.283 + R, q = { x: x + Math.sin(a) * R, z: z + Math.cos(a) * R }; if (this.vacant(q.x, q.z, r)) return q; } return null; }
   outside() { const G = this.G; if (G.inside) { if (G.life.s.jail) G.life.s.jail = null; G.leaveNow(true); } if (G.player.ride) G.multi.getOff(); G.entry.stop?.(G.me); }
   tp(p) {
     const G = this.G, P = G.player; if (!p) return; this.outside(); const c = P.car; let x = c ? p.rx ?? p.x : p.x, z = c ? p.rz ?? p.z : p.z, yaw = p.yaw ?? P.yaw;

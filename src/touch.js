@@ -17,7 +17,7 @@ export const TOUCH_HTML = `<div id="touch"><div id="tm">${b('Escape', 'menu', '�
 <div id="pedals" class="incar"><button data-p="brake" aria-label="Brake"><span data-gu="બ્રેક" data-en="Brake">બ્રેક</span></button><button data-p="gas" aria-label="Gas"><span data-gu="ગેસ" data-en="Gas">ગેસ</span></button></div></div>`;
 export class Touch {
   constructor(G, press) {
-    this.G = G; this.gas = this.brake = 0; this.want = this.x = 0; const T = this.el = document.getElementById('touch'), q = s => T.querySelector(s); document.body.classList.add('touch'); this.c = {}; this.act = q('#btns [data-k=KeyE]'); this.car = q('#btns [data-k=KeyF]'); this.low = q('#btns [data-k=KeyQ]'); this.hit = q('#btns [data-k=Hit]'); this.up = q('#btns [data-k=Space] span'); this.out = q('#aux [data-k=KeyF]'); this.nos = q('#aux [data-k=KeyX]'); this.neu = q('#aux [data-k=KeyN]');
+    this.G = G; this.gas = this.brake = 0; this.want = this.x = 0; const T = this.el = document.getElementById('touch'), q = s => T.querySelector(s); document.body.classList.add('touch'); this.c = {}; this.act = q('#btns [data-k=KeyE]'); this.car = q('#btns [data-k=KeyF]'); this.low = q('#btns [data-k=KeyQ]'); this.fast = q('#btns [data-k=ShiftLeft]'); this.hit = q('#btns [data-k=Hit]'); this.up = q('#btns [data-k=Space] span'); this.out = q('#aux [data-k=KeyF]'); this.nos = q('#aux [data-k=KeyX]'); this.neu = q('#aux [data-k=KeyN]');
     for (const e of T.querySelectorAll('[data-k]')) { const up = () => { G.keys[e.dataset.k] = 0; if (e !== this.neu) e.classList.remove('on'); }; e.onpointerdown = v => { v.preventDefault(); if (e !== this.neu) e.classList.add('on'); press(e.dataset.k); }; e.onpointerup = e.onpointercancel = up; }
     for (const e of T.querySelectorAll('[data-p]')) { const k = e.dataset.p; e.onpointerdown = v => { v.preventDefault(); this[k] = 1; e.classList.add('on'); }; e.onpointerup = e.onpointercancel = () => { this[k] = 0; e.classList.remove('on'); }; }
     // walking stick; pushing right past the rim runs
@@ -27,7 +27,12 @@ export class Touch {
     const s = q('#steer'), kn = s.querySelector('i'); let id = null; const sv = e => { const r = s.getBoundingClientRect(), sens = (G.set.pad?.steer ?? 100) / 100, v = clamp((e.clientX - r.left - r.width / 2) / (r.width * .40) * sens, -1, 1); this.want = -Math.sign(v) * Math.pow(Math.abs(v), 1.35); kn.style.transform = `translateX(${v * (s.offsetWidth || r.width) * .30}px)`; s.classList.toggle('l', v < -.12); s.classList.toggle('r', v > .12); };
     s.onpointerdown = e => { id = e.pointerId; s.setPointerCapture(id); sv(e); }; s.onpointermove = e => e.pointerId === id && sv(e); s.onpointerup = s.onpointercancel = () => { id = null; this.want = 0; kn.style.transform = ''; s.classList.remove('l', 'r'); }; this.reset = () => { id = sid = null; this.want = this.x = this.gas = this.brake = 0; this.dash = false; G.stick = null; nub.style.transform = kn.style.transform = ''; s.classList.remove('l', 'r'); for (const e of T.querySelectorAll('.on')) e.classList.remove('on'); };
     document.getElementById('mini').addEventListener('pointerdown', e => { e.preventDefault(); press('KeyM'); });
-    document.getElementById('prompt').addEventListener('pointerdown', e => { const k = document.querySelector('#prompt kbd'), c = k?.dataset.k || (k?.textContent && 'Key' + k.textContent); if (/^Key[EFH]$/.test(c)) { e.preventDefault(); press(c); G.keys[c] = 0; } });
+    const prompt = document.getElementById('prompt');
+    // Finish the tap before opening the phone so it cannot click the new backdrop.
+    prompt.addEventListener('click', () => {
+      if (prompt.querySelector('kbd[data-k=KeyP]')) { press('KeyP'); G.keys.KeyP = 0; }
+    });
+    prompt.addEventListener('pointerdown', e => { const k = document.querySelector('#prompt kbd'), c = k?.dataset.k || (k?.textContent && 'Key' + k.textContent); if (/^Key[EFH]$/.test(c)) { e.preventDefault(); press(c); G.keys[c] = 0; } });
   }
   set(k, v, e, c = 'off') { if (this.c[k] !== v) { this.c[k] = v; e.classList.toggle(c, !v); } }
   // [turn, go] while driving: the wheel moves smoothly, and with the thumb off it the car settles along its lane
@@ -39,7 +44,33 @@ export class Touch {
   update() {
     const G = this.G, c = G.player.car, mode = G.talk ? 'talk' : c ? 'car' : G.player.ride ? 'ride' : 'foot', B = document.body.classList; if (this.mode !== mode) { this.mode = mode; for (const m of ['talk', 'car', 'foot', 'ride']) B.toggle('t-' + m, m === mode); this.reset(); }
     const l = G.set.lang === 'en' ? 'en' : 'gu'; if (this.l !== l) { this.l = l; for (const s of this.el.querySelectorAll('span[data-gu]')) s.textContent = s.dataset[l]; }
-    if (mode === 'car') { this.set('out', Math.abs(c.speed) < 6, this.out); this.set('nos', !!G.tune?.nitro(c), this.nos); this.neu?.classList.toggle('on', !!G.box?.neutral); }
-    else if (mode === 'foot') { const f = !!(G.dial.fly || G.water?.swimming) && !G.inside; this.set('low', f, this.low); if (this.f !== f) { this.f = f; Object.assign(this.up.dataset, f ? { gu: 'ઉપર', en: 'Up' } : { gu: 'કૂદો', en: 'Jump' }); this.up.textContent = this.up.dataset[l]; } this.set('act', !!G.act, this.act); this.set('hit', !!G.fight?.near, this.hit); const near = !G.inside && !!(G.player.ride || G.lift || G.nearCar() || G.parkedCar()); this.set('car', near, this.car); }
+    const flood = c?.wet && G.water.cars.get(c);
+    if (this.flood !== !!flood) {
+      this.flood = !!flood;
+      this.el.classList.toggle('flood', this.flood);
+    }
+    if (mode === 'car') { this.set('out', flood ? Math.abs(c.speed) <= 6 && !(flood.out > 0) : Math.abs(c.speed) < 6, this.out); this.set('nos', !!G.tune?.nitro(c), this.nos); this.neu?.classList.toggle('on', !!G.box?.neutral); }
+    else if (mode === 'foot') {
+      const W = G.water, swim = W?.swimming && !G.inside, fly = G.dial.fly && !G.inside;
+      const limited = swim && (W.ice.frozen || !!W.weak);
+      this.set('low', !!fly || (swim && !limited), this.low);
+      this.set('up', !limited, this.up.parentElement);
+      this.set('fast', !limited, this.fast);
+      const labels = swim ? 'swim' : fly ? 'fly' : 'walk';
+      if (this.labels !== labels || this.labelLang !== l) {
+        this.labels = labels; this.labelLang = l;
+        const label = (span, gu, en) => {
+          Object.assign(span.dataset, { gu, en });
+          span.parentElement.setAttribute('aria-label', span.textContent = span.dataset[l]);
+        };
+        label(this.up, swim || fly ? 'ઉપર' : 'કૂદો', swim || fly ? 'Up' : 'Jump');
+        label(this.low.querySelector('span'), swim ? 'ડૂબકી' : 'નીચે', swim ? 'Dive' : 'Down');
+        label(this.fast.querySelector('span'), swim ? 'ઝડપથી' : 'દોડો', swim ? 'Fast' : 'Run');
+      }
+      this.set('act', !swim && !!G.act, this.act);
+      this.set('hit', !swim && !!G.fight?.near, this.hit);
+      const nearby = !swim && !G.inside && !G.lift && G.nearCar();
+      this.set('car', !swim && !G.inside && !!(G.lift || (nearby ? !nearby.dead : G.parkedCar())), this.car);
+    }
   }
 }

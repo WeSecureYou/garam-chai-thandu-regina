@@ -155,7 +155,7 @@ const CAST_MAP = {
   sevpuri: 'm_vest',
   constable: 'm_police',
   hetal: 'f_hetal',
-  champakmasi: 'f_champa',
+  champakmasi: 'f_auntie', // brown skin and black hair, as her description in characters.js says
   student_m: 'm_track',
   student_f: 'f_coat',
   office: 'm_office',
@@ -353,6 +353,7 @@ function getCupGeo() {
 }
 
 const IK = Array.from({ length: 8 }, () => new THREE.Vector3()), IQ = Array.from({ length: 6 }, () => new THREE.Quaternion());
+let PHONE = null; const PM = new THREE.Matrix4();
 // small held props, built once and shared
 const FOOD = {}; const fm = (c, r = .6, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 function foodProp(kind) {
@@ -727,6 +728,7 @@ export class RealisticAvatar {
     if (isSeated && this.actions.sit) { const still = state !== 'sit'; this.actions.sit.timeScale = still ? 0 : 1; if (still) this.actions.sit.time = 0; } // hands stay on the wheel, no chatting gestures while driving
     // The mixer leaves a bone alone while its clip holds still, so last frame's hand-made turns are taken off first;
     // otherwise they pile up and arms and heads slowly wind round.
+    if (T.film && this.actions.film) { const f = this.actions.film; f.timeScale = f.time > 1.7 && f.time < 4.2 ? .35 : 1; } // the phone stays up for a good while
     this.release(); const HB = this.held ||= [...this.bones.values()].filter((b) => !/Finger|Eye|Mouth|lip|Cheek|Jaw|Nub/i.test(b.name)).map((b) => ({ b, q: b.quaternion.clone() }));
     if (this.posed) for (const h of HB) h.b.quaternion.copy(h.q);
     if (this.shifted) { this.bones.get('Bip01').position.copy(this.hip); this.shifted = false; } // the mixer leaves a still bone alone
@@ -844,6 +846,7 @@ export class RealisticAvatar {
     if ((state === 'eat' || state === 'drinkchai') && this.reach && this.lodLevel < 2) this.feed(this.reach);
     // Toggle chai cup prop
     this.holdFood(state === 'eat' || state === 'drinkchai' ? prop : null, prog);
+    this.holdPhone(state === 'film' && !moving && this.lodLevel < 2);
 
     // Head look-at (smooth gaze toward world-space `look` Vector3)
     let yaw = 0, pitch = 0;
@@ -987,6 +990,13 @@ export class RealisticAvatar {
     const R = this.root, hd = this.bones.get('Bip01_Head'); if (!hd) return; R.updateWorldMatrix(true, true); const q = R.getWorldQuaternion(IQ[3]), k = this.scale, at = (v, x, y, z) => v.set(x * k, y * k, z * k).applyQuaternion(q).add(this._mo), tall = kind === 'glass' || kind === 'cup' || kind === 'stick', low = kind === 'chai' ? -.075 : -.07; this._mo ||= new THREE.Vector3(); hd.getWorldPosition(this._mo); // from the head joint, in body directions
     const L = this._ft ||= [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], e = m * m * (3 - 2 * m); at(L[0], -.1, -.3, .3); at(L[1], bowl ? -.085 : -.06, tall ? -.1 : low, bowl ? .2 : .175); L[0].lerp(L[1], e); L[2].set(-.55, -1, -.25).applyQuaternion(q); this.ik('R', L[0], L[2]); if (bowl) { at(L[3], .07, -.3, .27); L[2].set(.55, -1, -.25).applyQuaternion(q); this.ik('L', L[3], L[2]); }
     this.tip = tall && kind !== 'stick' || kind === 'chai' ? e : 0;
+  }
+  // whoever films has a phone: held flat between both hands, its lit screen towards the eyes
+  holdPhone(on) {
+    if (!on) { if (this.cell) this.cell.visible = false; return; } const B = this.bones, h = B.get('Bip01_Head'), [a, b, c, d] = this.cellB ||= ['R_Finger01', 'R_Finger11', 'L_Finger01', 'L_Finger11'].map((n) => B.get('Bip01_' + n)); if (!h || !a || !b || !c || !d) return;
+    if (!this.cell) { const p = this.cell = new THREE.Group(); PHONE ||= [new THREE.BoxGeometry(.16, .076, .009), new THREE.PlaneGeometry(.148, .068).translate(0, 0, .0051), knitMat('#14151a', .35, false), Object.assign(knitMat('#0b0d10', .3, false), { emissive: new THREE.Color('#a9c8e8'), emissiveIntensity: .8 })]; p.add(new THREE.Mesh(PHONE[0], PHONE[2]), new THREE.Mesh(PHONE[1], PHONE[3])); this.root.add(p); }
+    const R = this.root, at = (o, v) => R.worldToLocal(o.getWorldPosition(v)), r = at(a, IK[0]).add(at(b, IK[1])).multiplyScalar(.5), x = at(c, IK[2]).add(at(d, IK[3])).multiplyScalar(.5).sub(r), l = x.length(), p = this.cell; if (l < .01) return; x.divideScalar(l);
+    p.visible = true; p.position.copy(r).addScaledVector(x, Math.min(l / 2, .085)); const z = at(h, IK[4]).sub(p.position); z.addScaledVector(x, -z.dot(x)).normalize(); p.quaternion.setFromRotationMatrix(PM.makeBasis(x, IK[5].crossVectors(z, x), z));
   }
   // food and drink in the hands; it shrinks bite by bite as `prog` goes from 0 to 1
   holdFood(kind, prog = 0) {

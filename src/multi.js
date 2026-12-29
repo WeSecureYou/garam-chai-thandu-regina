@@ -167,7 +167,7 @@ export class Multi {
   bumped(o, d) {
     const G = this.G, c = G.player.car, f = o?.f; if (!c || c.gone || !o.v || G.inside || G.dying || Math.hypot(o.x - c.x, o.z - c.z) > c.rad + f.rad + 9) return; const x = clamp(num(d.x), -30, 30), z = clamp(num(d.z), -30, 30), w = Math.hypot(x, z), n = performance.now(); if (w < 1) return;
     const nx = x / w, nz = z / w, v = w - (o.gT > n ? Math.max(0, o.gx * nx + o.gz * nz) : 0); o.kx = clamp(num(d.mx), -30, 30); o.kz = clamp(num(d.mz), -30, 30); o.kT = n + 350; if (v < .5) return;
-    c.vx += nx * v; c.vz += nz * v; this.took(o, nx * v, nz * v); const h = Math.abs(nx * Math.sin(c.yaw) + nz * Math.cos(c.yaw)) > .7 ? c.spec.length / 2 : c.spec.width / 2; c.hit(v * 1.45, c.x - nx * h, c.z - nz * h, nx, nz);
+    c.vx += nx * v; c.vz += nz * v; this.took(o, nx * v, nz * v); const h = Math.abs(nx * Math.sin(c.yaw) + nz * Math.cos(c.yaw)) > .7 ? c.spec.length / 2 : c.spec.width / 2; c.hit(v * .95, c.x - nx * h, c.z - nz * h, nx, nz);
   }
   // may I come over? Their yes brings you to them, and into their car when a seat is free
   comeTo(id) { const G = this.G, o = this.others.get(id); if (!o) return; this.asks = { id, t: performance.now() }; this.tell('jn', {}, id); G.hud.note(X(`${o.d.n}ને પૂછ્યું`, `Asked ${o.d.n}`), 'ok'); }

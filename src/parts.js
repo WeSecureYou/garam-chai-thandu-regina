@@ -1156,7 +1156,7 @@ function buildPanelGeos(real, M, t) {
     const ref = M.topAt(0, M.fz - .1, M.beltY), limit = M.frontMaxZ - .14;
     let z1 = M.fz - .1; while (z1 < limit && M.topAt(0, z1 + CELL, -9) > ref - .14) z1 += CELL;
     const z0 = M.cowlZ + .03;
-    panel(z0, z1, M.sillW * .72, M.sillW * .56, M.topAt(0, z0 + .1, M.beltY) - .17, M.topAt(0, z1 - .03, ref) - .1, .3);
+    panel(z0, z1, M.sillW * .72, M.sillW * .56, M.topAt(0, z0 + .1, M.beltY) - .17, M.topAt(0, z1 - .03, ref) - .1, .3); for (const g of out) g.userData.bonnet = 1;
   }
   if (t.croof) panel(M.roofEndZ + .02, M.roofFrontZ, M.roofW * .9, M.roofW * .9, M.roofY - .14, M.roofY - .14, .55);
   if (t.cboot && M.isWagon) { // tailgate below the window: only the outermost rear-facing skin
@@ -1238,23 +1238,26 @@ export function applyParts(v, carId, look, dmg = 0) {
   const cPanels = buildPanelGeos(real, M, t);
   const group = new THREE.Group(); group.name = 'parts';
   const cMat = getCarbonMat();
-  const allCarbon = [...carbonParts, ...cPanels];
+  // in a crash what sits on the bonnet goes with the bonnet and what hangs on the bumper goes with the bumper
+  const seat = (g, list) => { if (real.sheet === undefined || !real.known) return; const P = g.attributes.position, m = g.userData.lid = new Uint8Array(P.count); let i = 0; for (const [n, on] of list || [[P.count, 0]]) for (const e = i + n; i < e; i++) m[i] = on ? real.sheet & 1 : P.getZ(i) > M.fz + .3 && P.getY(i) < .75 ? real.sheet & 2 : 0; };
+  const allCarbon = [...carbonParts, ...cPanels], runs = allCarbon.map(q => [q.attributes.position.count, q.userData.bonnet]);
   if (allCarbon.length) {
     // Keep damage-synced panels in the same draw call if no damage, or split only when damaged
     const cg = allCarbon.length > 1 ? mergeGeometries(allCarbon) : allCarbon[0];
     if (allCarbon.length > 1) for (const q of allCarbon) if (q !== cg) q.dispose();
-    const cm = new THREE.Mesh(cg, cMat);
+    seat(cg, runs); const cm = new THREE.Mesh(cg, cMat);
     cm.castShadow = !LEAN; cm.receiveShadow = true; cm.userData.parts = 1;
     group.add(cm); geos.push(cg);
-    if (cPanels.length) panelMeshes.push({ m: cm, base: cg });
-    if (dmg > .02 && real.deform && cPanels.length) cm.geometry = real.deform(cg, dmg);
+    panelMeshes.push({ m: cm, base: cg }); // a splitter goes in with the bumper it hangs on
+    if (dmg > .02 && real.deform) cm.geometry = real.deform(cg, dmg);
   }
   if (metalParts.length) {
     const mg = metalParts.length > 1 ? mergeGeometries(metalParts) : metalParts[0];
     if (metalParts.length > 1) for (const q of metalParts) if (q !== mg) q.dispose();
-    const mm = new THREE.Mesh(mg, getMetalMat());
+    seat(mg); const mm = new THREE.Mesh(mg, getMetalMat());
     mm.castShadow = !LEAN; mm.receiveShadow = true; mm.userData.parts = 1;
-    group.add(mm); geos.push(mg);
+    group.add(mm); geos.push(mg); if (!t.cal) { // calipers sit in the wheels, which stay where they are
+      panelMeshes.push({ m: mm, base: mg }); if (dmg > .02 && real.deform) mm.geometry = real.deform(mg, dmg); }
   }
   if (tipParts.length) {
     const tg = tipParts.length > 1 ? mergeGeometries(tipParts) : tipParts[0];
@@ -1265,8 +1268,8 @@ export function applyParts(v, carId, look, dmg = 0) {
   }
   const plate = buildPlates(M, t.plate);
   if (plate) {
-    const pm = new THREE.Mesh(plate.g, plate.mat);
-    pm.userData.parts = 1; group.add(pm);
+    seat(plate.g); const pm = new THREE.Mesh(plate.g, plate.mat);
+    pm.userData.parts = 1; group.add(pm); panelMeshes.push({ m: pm, base: plate.g }); if (dmg > .02 && real.deform) pm.geometry = real.deform(plate.g, dmg);
     geos.push(plate.g); mats.push(plate.mat); texs.push(plate.tex);
   }
 
