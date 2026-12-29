@@ -97,8 +97,11 @@ stood beside it. Signs and logos are missing on purpose until there is one free 
 | Cooper Place | 2350 Albert Street | same picture | no, not looked at yet | 11 storeys (open list of tall buildings); top not in the picture |
 | First Baptist Church | 2241 Victoria Avenue | First Baptist Church Regina.jpg, Grahampurse, CC BY-SA 4.0; First Baptist Church, Regina, Saskatchewan.jpg, unknown, public domain (1920); A | no, not looked at yet | back and west side guessed; carved letters missing |
 | Cornwall, flats | south of the Hotel Saskatchewan | A | no, not looked at yet | height read from A, 21.3 m (open map 27.8); only the east side is visible, west side guessed |
+| White gridded block | 12th Avenue, north side of Victoria Park | A | no, not looked at yet | name not known; north and west side guessed |
+| Black glass front with the old telephone building and radio mast behind it | 12th Avenue and Lorne Street | A; B | no, not looked at yet | mast about 38 m, read from A; where the glass ends and the brick begins read to about 3 m; west side guessed |
+| Sport, Culture and Recreation, annex | 12th Avenue | A | no, not looked at yet | door and street floor partly hidden in A; west and north side guessed |
 
-**Score: 26 matches (all without their signs or lettering; 15 of them only from the air), 32 compared and still off, 12 modelled earlier and not compared, 4 modelled on 28 December and not looked at closely in the game yet, of 95,812.**
+**Score: 26 matches (all without their signs or lettering; 15 of them only from the air), 32 compared and still off, 12 modelled earlier and not compared, 7 modelled on 28 December and not looked at closely in the game yet, of 95,812.**
 
 ## Street by street
 Footprints are the open map's everywhere. Measured floors and heights are in `tools/measured.json`, with the source of each.

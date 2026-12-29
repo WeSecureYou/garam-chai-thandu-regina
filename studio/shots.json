@@ -105,6 +105,8 @@
     {"id": "bld-baptist", "at": {"x": -82, "z": 84, "yaw": 0, "cp": 0}, "cam": {"from": [-80, 1.8, 82], "to": [-82.5, 7.5, 118]}, "hour": 11, "weather": "sunny", "season": "summer"},
     {"id": "bld-cornwallflats", "at": {"x": 70, "z": 235, "yaw": -1.9, "cp": 0}, "cam": {"from": [88, 5, 246], "to": [28, 11, 195]}, "hour": 9, "weather": "sunny", "season": "summer"},
     {"id": "air-baptist", "at": {"x": 40, "z": 150, "yaw": 0, "cp": 0}, "cam": {"from": [587.7, 209.1, 318.3], "to": [-75, 10, 140], "fov": 7}, "hour": 17, "weather": "sunny", "season": "summer"},
+    {"id": "bld-parknorth", "at": {"x": 5, "z": -62, "yaw": 0.8, "cp": 0}, "cam": {"from": [8, 2.2, -58], "to": [-62, 12, -118]}, "hour": 15, "weather": "sunny", "season": "summer"},
+    {"id": "air-parknorth", "at": {"x": 40, "z": -40, "yaw": 0, "cp": 0}, "cam": {"from": [587.7, 209.1, 318.3], "to": [-85, 14, -120], "fov": 7}, "hour": 17, "weather": "sunny", "season": "summer"},
     {"id": "bld-saskpower", "at": {"x": 104, "z": 92, "yaw": 0.951, "cp": 0}, "cam": {"from": [104, 1.7, 92], "to": [160, 22, 132]}, "hour": 17, "weather": "sunny", "season": "summer"},
     {"id": "bld-hotel", "at": {"x": 106, "z": 78, "yaw": -0.747, "cp": 0}, "cam": {"from": [100, 22, 84], "to": [56, 24, 132]}, "hour": 9, "weather": "sunny", "season": "summer"},
     {"id": "bld-canlife", "at": {"x": 14, "z": -184, "yaw": -2.492, "cp": 0}, "cam": {"from": [4, 11, -196], "to": [-20, 13, -228]}, "hour": 10, "weather": "sunny", "season": "summer"},
