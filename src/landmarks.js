@@ -423,14 +423,14 @@ function roundel(e, sc, y, r, trim) { const circ = (rr, d, n = 16) => Array.from
 
 // ---------------------------------------------------------------- Hotel Saskatchewan
 function hotelsask(b) {
-  const P = pts(b.p), bb = bbox(P), tan = C('#bba47e'), lime = C('#cfc8b8'), trim = C('#ebe5d5'), navy = C('#1f2c4a'), gold = C('#c8a24a');
+  const P = pts(b.p), bb = bbox(P), tan = C('#b59d76'), lime = C('#e0d9ca'), trim = C('#ebe5d5'), navy = C('#1f2c4a'), gold = C('#c8a24a');
   for (const e of edges(P)) {
     if (e.len < .05) continue;
-    rect(e, 0, e.len, 0, 11.6, 0, lime, T.lime);
-    bays(e, 4, sc => { win(e, sc, 1.7, 1.2, 2.8, trim); win(e, sc, 1.5, 5.1, 2.1, trim); archWin(e, sc, 1.4, 8.2, 9.8, trim, .05, 3); });
+    rect(e, 0, e.len, 0, 11.6, 0, lime, T.slab); // two tall storeys of pale stone; round-headed windows through both in the middle of the front
+    bays(e, 4, sc => { if (e.nz < -.7 && Math.abs(sc - e.len / 2) < 15) { if (Math.abs(sc - e.len / 2) > 2.4) archWin(e, sc, 1.8, 2.2, 8.2, trim, .05, 7); else archWin(e, sc, 1.5, 6.4, 8.4, trim, .05, 7); } else { win(e, sc, 1.8, 1.2, 2.9, trim); win(e, sc, 1.7, 6, 3.3, trim); } });
   }
   ring(P, 0, .7, .15, C('#8f8a80')); ring(P, 4.1, 4.5, .25, trim, { soffit: false }); ring(P, 11.2, 12, .55, trim);
-  roof(P, 12);
+  roof(P, 12); { const Q = offset(P, -.3); for (const e of edges(Q)) if (e.len > 3) { slab(e, 0, e.len, 12, 12.2, -.35, 0, lime); slab(e, 0, e.len, 12.85, 13.05, -.35, 0, lime); if (!LOW) for (let s = .2; s < e.len; s += .55) slab(e, s, s + .22, 12.2, 12.85, -.26, -.08, lime); } } // balustrade
   // tan brick shaft: two end pavilions and a recessed middle above the limestone base
   const x0 = bb.x0 + .5, x1 = bb.x1 - .5, za = bb.z0 + .4, zr = bb.z0 + 5.4, zb = bb.z1 - .4, W = 17;
   const U = [[x0, za], [x0 + W, za], [x0 + W, zr], [x1 - W, zr], [x1 - W, za], [x1, za], [x1, zb], [x0, zb]];
@@ -503,7 +503,7 @@ function saskpower(b) {
   // the long wavy north front and the two slanting backs have a window in every bay between white piers over ochre panels;
   // the curved ends are blank cream walls with one column of windows at each edge, as in photograph A
   const floors = 13, fh = (H - 7.6) / floors, full = new Set(['117,139.6', '120.6,137.2', '126.6,134.2', '140.6,128.5', '153.9,127.1', '161,125.6', '167.6,122.9', '177.1,116.3', '194.3,119.2', '186,126.6', '141,142', '135.6,143.5', '131.2,145.3', '125.4,148.4']), key = q => q.map(v => Math.round(v * 10) / 10).join();
-  const ochre = C('#eee6cf'), E = edges(P); let any = false; for (const e of E) if (full.has(key(e.a)) && full.has(key(e.c))) any = true;
+  const ochre = C('#e6d9b4'), E = edges(P); let any = false; for (const e of E) if (full.has(key(e.a)) && full.has(key(e.c))) any = true;
   for (const e of E) {
     if (e.len < .05) continue; const front = any && (full.has(key(e.a)) || full.has(key(e.c))) && e.len > 4; rect(e, 0, e.len, 4.6, H - 2.5, 0, front ? ochre : cream, T.slab);
     if (!front) { if (e.len > 4.5) for (const s of e.len > 9 ? [1.4, e.len - 1.4] : [e.len / 2]) for (let k = 0; k < floors; k++) win(e, s, 1.1, 6.2 + k * fh, fh * .5, null, .03); continue; }
@@ -1032,7 +1032,7 @@ function fnuniv(b) {
   // glass tipi standing in the notch of the south front
   const tx = 2135.5, tz = 3211, R = 7.8, n = 12, tip = 16.6;
   for (let i = 0; i < n; i++) { const a = i / n * 6.28319, c = (i + 1) / n * 6.28319, m = (a + c) / 2, A = [tx + Math.cos(a) * R, 0, tz + Math.sin(a) * R], B = [tx + Math.cos(c) * R, 0, tz + Math.sin(c) * R], tipA = [tx + Math.cos(a) * .5, tip, tz + Math.sin(a) * .5], tipB = [tx + Math.cos(c) * .5, tip, tz + Math.sin(c) * .5], nn = [Math.cos(m), R / tip, Math.sin(m)];
-    poly([A, B, tipB, tipA], nn, glassC, T.blue, p => [Math.hypot(p[0] - A[0], p[2] - A[2]) / 2, p[1] / 2]); strip(A, tipA, .42, nn, C('#6f6a60')); strip(tipA, [tx - Math.cos(a) * 2.1, tip + 4.2, tz - Math.sin(a) * 1.8], .3, [Math.cos(a + 1.57), 0, Math.sin(a + 1.57)], C('#d8d0bc')); }
+    poly([A, B, tipB, tipA], nn, glassC, T.blue, p => [Math.hypot(p[0] - A[0], p[2] - A[2]) / 2, p[1] / 2]); strip(A, tipA, .5, nn, C('#45423d')); { const u = 1.9 + Math.abs(Math.sin(i * 12.9)) * .9, h = tip + 3.6 + Math.abs(Math.sin(i * 7.3)) * 1.6, z = [tx - Math.cos(a) * u, h, tz - Math.sin(a) * u], y = [tx + Math.cos(a) * .9, tip - 1, tz + Math.sin(a) * .9]; for (const [p, q] of [[Math.cos(a + 1.57), Math.sin(a + 1.57)], [Math.cos(a), Math.sin(a)]]) for (const k of [-1, 1]) { const o = [p * k * .13, 0, q * k * .13], c = [-q * .13, 0, p * .13]; poly([[y[0] + o[0] - c[0], y[1], y[2] + o[2] - c[2]], [y[0] + o[0] + c[0], y[1], y[2] + o[2] + c[2]], [z[0] + o[0] + c[0], z[1], z[2] + o[2] + c[2]], [z[0] + o[0] - c[0], z[1], z[2] + o[2] - c[2]]], [p * k, 0, q * k], C('#d8c9a8'), T.plain); } } }
 }
 
 function archer(b) {
@@ -1378,9 +1378,9 @@ function court(b) {
 function landtitles(b) {
   const P = pts(b.p), bb = bbox(P), brick = C('#7b4439'), white = C('#e4e0d6'), H = 13;
   for (const e of edges(P)) { rect(e, 0, e.len, 0, 1.7, 0, C('#cfcac0'), T.slab); rect(e, 0, e.len, 1.7, 10, 0, brick, T.bare); slab(e, 0, e.len, 1.6, 1.9, 0, .2, white); const front = e.nz < -.7;
-    bays(e, front ? 6.4 : 5.6, (sc, w, i, n) => { const mid = front && i === (n - 1) / 2; if (!mid) win(e, sc, 1.9, 2.7, 2.7, white, .05); archWin(e, sc, 2.5, 6.5, 8, null, .05); slab(e, sc - 1.5, sc + 1.5, 6.2, 6.5, 0, .25, white); slab(e, sc - w / 2 - .5, sc - w / 2 + .5, 1.9, 9.5, 0, .28, brick, T.bare); slab(e, sc - w / 2 - .65, sc - w / 2 + .65, 9.5, 10, 0, .4, white); }, 1);
-    if (front) { const m = e.len / 2; for (const k of [-1, 1]) slab(e, m + k * 1.7 - .4, m + k * 1.7 + .4, 1.7, 5.6, 0, .7, white); pane(e, m - 1.2, m + 1.2, 1.8, 4.9, .1); slab(e, m - 2.3, m + 2.3, 5.1, 5.7, 0, 1.2, white); slab(e, m - 2.1, m + 2.1, 5.7, 6.6, .9, 1.1, white); for (let k = 0; k < 6; k++) slab(e, m - 2.6, m + 2.6, 0, 1.7 - k * .28, 0, .8 + k * .45, C('#cfcac0'), T.slab, C('#cfcac0'), T.slab); } }
-  slabRing(P, 10, 11.5, .3, white); ring(P, 11.5, 11.8, .5, white); if (!LOW) for (const e of edges(P)) bays(e, .8, sc => slab(e, sc - .17, sc + .17, 11.45, 11.8, .5, .85, white)); ring(P, 11.8, 12.3, 1.1, white); parapet(P, 11.8, H + .4, brick, T.bare); roof(P, H - .4);
+    bays(e, front ? 6.4 : 5.6, (sc, w, i, n) => { const mid = front && i === (n - 1) / 2; if (!mid) win(e, sc, 1.9, 2.7, 2.7, white, .05); archWin(e, sc, 2.5, 6.5, 8, null, .05); slab(e, sc - 1.5, sc + 1.5, 6.2, 6.5, 0, .25, white); slab(e, sc - w / 2 - .7, sc - w / 2 + .7, 1.9, 9.4, 0, .5, brick, T.bare); slab(e, sc - w / 2 - .85, sc - w / 2 + .85, 9.4, 10, 0, .62, white); }, 1);
+    if (front) { const m = e.len / 2; for (const k of [-1, 1]) slab(e, m + k * 1.7 - .4, m + k * 1.7 + .4, 1.7, 5.6, 0, .7, white); pane(e, m - 1.2, m + 1.2, 1.8, 4.9, .1); slab(e, m - 2.3, m + 2.3, 5.1, 5.7, 0, 1.2, white); slab(e, m - 2.1, m + 2.1, 5.7, 6.6, .9, 1.1, white); for (let k = 0; k < 6; k++) slab(e, m - 2.6, m + 2.6, 0, 1.7 - k * .28, 0, .8 + k * .45, C('#cfcac0'), T.slab, C('#cfcac0'), T.slab); for (const k of [-3.3, 3.3]) { const p = e.P(m + k, 0, 2.6); cyl(p[0], p[2], .09, .07, 0, 2.7, C('#3a3f42'), 6); cyl(p[0], p[2], .14, .27, 2.7, 2.95, C('#f4f1e6'), 8); cyl(p[0], p[2], .27, .1, 2.95, 3.22, C('#f4f1e6'), 8); } } }
+  slabRing(P, 10, 11.5, .5, white); ring(P, 11.5, 11.8, .5, white); if (!LOW) for (const e of edges(P)) bays(e, .8, sc => slab(e, sc - .17, sc + .17, 11.45, 11.8, .5, .85, white)); ring(P, 11.8, 12.3, 1.1, white); parapet(P, 11.8, H + .4, brick, T.bare); roof(P, H - .4);
   const cx = bb.cx, cz = bb.cz + 3, gr = C('#9fb8ad'); cyl(cx, cz, 5, 5, H - .4, H + 2.2, white, 8); for (let k = 0; k < 8; k++) pane(tangent(cx, cz, k * Math.PI / 4 + Math.PI / 8, 4.7, 3), .3, 2.7, H + .2, H + 1.9, .05); cyl(cx, cz, 5.4, 1.2, H + 2.2, H + 5, gr, 8, T.metal); disc(cx, cz, 1.2, H + 5, gr, 8);
 }
 const slabRing = (P, y0, y1, d, col) => ring(P, y0, y1, d, col, { top: col, tl: T.plain });
