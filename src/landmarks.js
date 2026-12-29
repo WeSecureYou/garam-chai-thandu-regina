@@ -827,23 +827,33 @@ function agriculture(b) {
   const glassy = C('#4c5a64'), olive = C('#75735a'); part(x0, bb.z1 - 17, x1 - 3, bb.z1, 24, glassy); part(x0, bb.z1 - 40, x1, bb.z1 - 17, 37, glassy, 1); part(x0, bb.z1 - 58, x1, bb.z1 - 40, 33, olive); part(x0, bb.z0, x1, bb.z1 - 58, 29, glassy);
 }
 
-// Delta: grey-beige concrete bands and ribbon windows, 25 floors, with a strip of dark blue glass on the cut north-east corner
+// Delta: warm grey-taupe concrete bands and narrow ribbon windows, 24 floors, deep blue glass cut corner, ribbed convention centre podium
 function delta(b) {
-  const P = pts(b.p), bb = bbox(P), H = b.h - 5, conc = C('#b3a996'), concD = C('#91887b'), dk = C('#2f3338'), tint = C('#6f7d8c'), blue = C('#4a6288');
-  for (const e of edges(P)) { rect(e, 0, e.len, 0, 9, 0, dk); bays(e, 5, (sc, w) => { pane(e, sc - w / 2 + .1, sc + w / 2 - .1, .2, 3, .06, tint); pane(e, sc - w / 2 + .1, sc + w / 2 - .1, 3.1, 5.2, .06, tint); slab(e, sc - w / 2 - .3, sc - w / 2 + .3, 0, 5.4, 0, .3, conc, T.slab); }); slab(e, -.3, e.len + .3, 5.4, 9.4, 0, .6, conc, T.slab); if (!LOW) for (let q = .2; q < e.len; q += .5) rect(e, q, q + .16, 5.6, 7.2, .63, concD); }
-  roof(P, 9.41);
-  const x0 = bb.x0 + 8, z0 = bb.z0 + 6, x1 = bb.x1 - 6, z1 = bb.z1 - 8, k = 5, R = [[x0 + k, z0], [x1 - k, z0], [x1, z0 + k], [x1, z1 - k], [x1 - k, z1], [x0 + k, z1], [x0, z1 - k], [x0, z0 + k]], fl = 22, y0 = 9.4, fh = (H - 1.6 - y0) / fl;
-  for (const e of edges(R)) {
-    if (Math.abs(e.nx * e.nz) > .2) { const m = 1; rect(e, 0, e.len, y0, H, 0, conc, T.slab); for (let q = 0; q < fl * 2; q++) for (const [a, c] of [[m, e.len / 2 - .12], [e.len / 2 + .12, e.len - m]]) pane(e, a, c, y0 + .2 + q * fh / 2, y0 + .12 + (q + 1) * fh / 2, .06, blue); rect(e, m - .1, e.len - m + .1, y0, H - 1.6, .04, dk); continue; }
-    rect(e, 0, e.len, y0, H, 0, dk);
-    for (const s of [0, e.len - 1.1]) slab(e, s, s + 1.1, y0, H, 0, .28, conc, T.slab);
-    for (let q = 0; q <= fl; q++) slab(e, 1.1, e.len - 1.1, y0 + q * fh - (q ? .75 : 0), q === fl ? H : y0 + q * fh + 1, 0, .24, conc, T.slab, conc, T.slab); // the band: parapet of one room, head of the window below
-    const n = Math.max(2, Math.round((e.len - 2.2) / 4.1)), w = (e.len - 2.2) / n;
-    for (let q = 0; q < fl; q++) for (let i = 0; i < n; i++) { const a = 1.1 + i * w; pane(e, a + .05, a + w * .3, y0 + q * fh + 1, y0 + (q + 1) * fh - .75, .05, tint); pane(e, a + w * .33, a + w - .12, y0 + q * fh + 1, y0 + (q + 1) * fh - .75, .05, tint); }
+  const P = pts(b.p), bb = bbox(P), H = b.h - 5, conc = C('#a89e90'), concD = C('#8a8072'), dk = C('#272b30'), tint = C('#4c5968'), blue = mirror(.24, .42, .68), metal = C('#8f969a');
+  const f = facing(P, 0, -1), m = f.len / 2;
+  for (const e of edges(P)) {
+    // recessed glass storefront behind round columns + wide concrete fascia + vertical ribbed upper band
+    rect(e, 0, e.len, 0, 9.2, 0, dk);
+    bays(e, 5.2, (sc, w) => { pane(e, sc - w / 2 + .1, sc + w / 2 - .1, .2, 4.6, .06, tint); slab(e, sc - w / 2 - .24, sc - w / 2 + .24, 0, 4.8, 0, .38, conc, T.slab); });
+    slab(e, -.25, e.len + .25, 4.8, 8.6, 0, .62, conc, T.slab);
+    slab(e, -.2, e.len + .2, 8.6, 9.2, 0, .72, concD, T.slab);
+    if (!LOW) for (let q = .25; q < e.len; q += .55) rect(e, q, q + .18, 4.95, 5.95, .64, concD);
   }
-  // the crown leans inwards, with a concrete rib at every corner
-  { const I = offset(R, -4.5), metal = C('#9aa0a0'); for (let i = 0; i < R.length; i++) { const j = (i + 1) % R.length, e = edge(R[i], R[j]), n = [e.nx, .9, e.nz]; poly([[R[i][0], H, R[i][1]], [R[j][0], H, R[j][1]], [I[j][0], H + 5, I[j][1]], [I[i][0], H + 5, I[i][1]]], n, metal, T.metal); strip([R[i][0], H, R[i][1]], [I[i][0], H + 5, I[i][1]], 1.1, n, conc); } roof(I, H + 5); box(bb.cx - 5, bb.cz - 4, bb.cx + 5, bb.cz + 4, H + 5, H + 6.4, concD, T.metal); }
-  const f = facing(P, 0, -1), m = f.len / 2; slab(f, m - 7, m + 7, 4.2, 4.8, .3, 3.6, dk);
+  roof(P, 9.21);
+  // sloped metal clerestory roof on convention centre side beside the tower
+  { const cx0 = bb.x0 + 2, cx1 = bb.x1 - 12, cz0 = bb.z0 + 1, cz1 = bb.z0 + 14; const cw = edge([cx0, cz0], [cx1, cz0]); poly([[cx0, 9.22, cz0], [cx1, 9.22, cz0], [cx1, 12.2, cz1], [cx0, 12.2, cz1]], [0, 1, -.6], metal, T.metal); rect(cw, 0, cw.len, 9.22, 10.6, -13, conc, T.slab); }
+  const x0 = bb.x0 + 8, z0 = bb.z0 + 6, x1 = bb.x1 - 6, z1 = bb.z1 - 8, k = 5, R = [[x0 + k, z0], [x1 - k, z0], [x1, z0 + k], [x1, z1 - k], [x1 - k, z1], [x0 + k, z1], [x0, z1 - k], [x0, z0 + k]], fl = 23, y0 = 9.2, fh = (H - 1.6 - y0) / fl;
+  for (const e of edges(R)) {
+    if (Math.abs(e.nx * e.nz) > .2) { rect(e, 0, e.len, y0, H, 0, conc, T.slab); const m2 = .9; for (let q = 0; q < fl * 2; q++) for (const [a, c] of [[m2, e.len / 2 - .1], [e.len / 2 + .1, e.len - m2]]) pane(e, a, c, y0 + .2 + q * fh / 2, y0 + .12 + (q + 1) * fh / 2, .06, blue); rect(e, m2 - .08, e.len - m2 + .08, y0, H - 1.5, .035, dk); continue; }
+    rect(e, 0, e.len, y0, H, 0, dk);
+    for (const s of [0, e.len - 1.1]) slab(e, s, s + 1.1, y0, H, 0, .3, conc, T.slab);
+    for (let q = 0; q <= fl; q++) slab(e, 1.1, e.len - 1.1, y0 + q * fh - (q ? .72 : 0), q === fl ? H : y0 + q * fh + 1.02, 0, .25, conc, T.slab, conc, T.slab);
+    const n = Math.max(2, Math.round((e.len - 2.2) / 4.2)), w = (e.len - 2.2) / n;
+    for (let q = 0; q < fl; q++) for (let i = 0; i < n; i++) { const a = 1.1 + i * w; pane(e, a + .05, a + w * .32, y0 + q * fh + 1.02, y0 + (q + 1) * fh - .72, .05, tint); pane(e, a + w * .35, a + w - .12, y0 + q * fh + 1.02, y0 + (q + 1) * fh - .72, .05, tint); }
+  }
+  // crown leans inwards with concrete ribs at each corner
+  { const I = offset(R, -4.5); for (let i = 0; i < R.length; i++) { const j = (i + 1) % R.length, e = edge(R[i], R[j]), n = [e.nx, .9, e.nz]; poly([[R[i][0], H, R[i][1]], [R[j][0], H, R[j][1]], [I[j][0], H + 5, I[j][1]], [I[i][0], H + 5, I[i][1]]], n, metal, T.metal); strip([R[i][0], H, R[i][1]], [I[i][0], H + 5, I[i][1]], 1.1, n, conc); } roof(I, H + 5); box(bb.cx - 5, bb.cz - 4, bb.cx + 5, bb.cz + 4, H + 5, H + 6.4, concD, T.metal); }
+  slab(f, m - 7, m + 7, 4.2, 4.85, .3, 3.8, dk);
 }
 
 function avord(b) { // 13 storeys of narrow windows over an open floor and a car park above shops, counted in A and in Regina Avord Tower.jpg
