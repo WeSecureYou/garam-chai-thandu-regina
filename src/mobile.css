@@ -172,5 +172,8 @@ body:has(#phone,.inv,#ring,.sheet) #passenger{visibility:hidden}
   body.touch #stars{grid-area:3/1/4/3;margin:0}
   body.touch #stars svg{width:17px;height:17px}
   body.touch.t-car #ui:has(#speed:not([hidden])) :is(#prompt,#sub){bottom:calc(116px + var(--sb))!important}
-  body.touch.t-car #ui #sub:not(:empty){font-size:14px;line-height:1.2;padding:6px 10px}
+  body.touch.t-car #ui #sub:not(:empty){padding:5px 10px!important;line-height:1.2}
+  body.touch.t-car #ui #sub :is(.g,.w){display:inline;font-size:15px;line-height:1.2}
+  body.touch.t-car #ui #sub .w:not(:empty){margin-inline-end:6px}
+  body.touch.t-car #ui #sub:empty{display:none}
 }
