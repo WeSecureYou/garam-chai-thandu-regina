@@ -1,7 +1,7 @@
 // Getting in and out of real car bodies in plain node: the game's own CarEntry, avatar and door, no browser.
 // Prints how long it takes, in how many frames a leg goes through the sill, a pillar or the door, or the head through
 // the roof, how far standing feet slide, and whether the door ends shut. usage:
-//   node studio/motion/people/enter-test.mjs [out.png|-] [car ids...]; env OUT=1 getting out, RUN=1 in a hurry, FAR=1 from the other side, PULL=1 out of somebody's hands, DT the frame time
+//   node studio/motion/people/enter-test.mjs [out.png|-] [car ids...]; env OUT=1 getting out, RUN=1 in a hurry, FAR=1 from the other side, PULL=1 out of somebody's hands, BESIDE=1 the passenger's side, DT the frame time
 import fs from 'node:fs';
 import { THREE, person, Still } from './still.mjs';
 const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js');
@@ -21,7 +21,7 @@ function tris(root, S, inv, keep) { // the shell round the door, as triangles in
 }
 function cross(p, q, L, S) { D.subVectors(q, p); for (const [a, b, c] of L) { E1.subVectors(b, a); E2.subVectors(c, a); H.crossVectors(D, E2); const d = E1.dot(H); if (Math.abs(d) < 1e-12) continue; const f = 1 / d; T.subVectors(p, a); const u = f * T.dot(H); if (u < 0 || u > 1) continue; Q.crossVectors(T, E1); const v = f * D.dot(Q); if (v < 0 || u + v > 1) continue; const t = f * E2.dot(Q); if (t > 0 && t < 1) { const x = p.x + D.x * t; if (x * S.side > S.hw * .72) return { x, y: p.y + D.y * t, z: p.z + D.z * t }; } } return null; }
 for (const [row, id] of cars.entries()) {
-  const spec = VEHICLES[id], name = REAL[id].f[0], root = await body(name), group = new THREE.Group(), scene = new THREE.Group(); group.add(root); scene.add(group); const a = await person('m_dhruvil', { id: 'jigo', player: true, height: 1.78 }), side = Math.sign(spec.driver.x) || 1, me = { group: a.group, _avatar: a.av, update: (dt, o) => { a.av.update(dt, o, a.group); } }, log = [];
+  const own = VEHICLES[id], spec = process.env.BESIDE ? { ...own, driver: { ...own.driver, x: -own.driver.x } } : own, name = REAL[id].f[0], root = await body(name), group = new THREE.Group(), scene = new THREE.Group(); group.add(root); scene.add(group); const a = await person('m_dhruvil', { id: 'jigo', player: true, height: 1.78 }), side = Math.sign(spec.driver.x) || 1, me = { group: a.group, _avatar: a.av, update: (dt, o) => { a.av.update(dt, o, a.group); } }, log = [];
   const car = { id, spec, x: 0, z: 0, yaw: 0, r: spec.width / 2, speed: 0, v: { group, spec, real: { name } } }, P = { x: (process.env.FAR ? -side : side) * (spec.width / 2 + 1.6), z: -1.3, y: 0, yaw: side > 0 ? -.6 : .6, vx: RUN ? 5 : 0, vz: 0, car }, G = { me, player: P, scene, keys: RUN ? { ShiftLeft: true } : {}, axes: () => [0, 0], sfx: n => log.push([n, t]), nearCar: () => null, life: { s: {} } }; let t = 0; const en = new CarEntry(G); G.entry = en;
   const seat = () => { group.add(a.group); a.group.position.set(spec.driver.x, spec.driver.y, spec.driver.z); a.group.rotation.set(0, 0, 0); }; for (let i = 0; i < 20; i++) a.av.update(DT, { state: OUT ? 'sit' : 'idle', speed: 0 }, a.group);
   let job; seat(); if (OUT) { P.car = null; P.x = side * (car.r + .55); P.z = 0; P.yaw = 0; job = en.start(car, me, true); job.px = P.x; job.pz = P.z; } else job = en.start(car, me, false, { x: P.x, z: P.z }, P.yaw);

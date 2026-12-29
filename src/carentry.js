@@ -1004,7 +1004,7 @@ export class CarEntry {
     // the door does not move before it is cut out
     if (a.S.door && !a.cut && (a.need || a.gen) && a.hold < .5 && (a.out ? a.p > .97 : a.p >= .1 && !a.after)) { a.hold += dt; return; }
     // a driver who is thrown out is on their own feet at once, where the car is now: it may still be rolling
-    if (a.to && a.p <= 0) { const w = a.group.localToWorld(W[4].set(a.stand.x, 0, a.stand.z)); a.to.x = w.x; a.to.z = w.z; a.to.yaw = a.group.rotation.y + a.stand.yaw; a.done = true; return; }
+    if (a.to && a.keep && a.p <= 0) { const w = a.group.localToWorld(W[4].set(a.stand.x, 0, a.stand.z)); a.to.x = w.x; a.to.z = w.z; a.to.yaw = a.group.rotation.y + a.stand.yaw; a.done = true; return; }
     if (!a.out) { if (a.walk < 1) a.walk = min(1, a.walk + dt / a.walkT); else if (!(a.after && this.list.includes(a.after))) a.p = min(1, a.p + dt / a.time); a.done = a.p >= 1; }
     else { if (a.p > 0) a.p = max(0, a.p - dt / (a.time * .94)); else a.walk = min(1, a.walk + dt / a.walkT); a.done = a.walk >= 1; }
   }
@@ -1033,7 +1033,7 @@ export class CarEntry {
     const feet = p < .45; c.plant = feet; c.sit = sit; c.two = false; c.speed = feet ? a.v || 0 : 0;
     g.position.set(x, y, z); g.rotation.set(0, yaw, 0); g.updateWorldMatrix(true, false);
     const under = sm(.5, .64, p) * (1 - sm(.74, .88, p)); c.duck = under * (S.y1 - d.y < 1.05 ? 1 : .6); c.roll = -sd * .42 * under; c.back = .14 * sm(.1, .2, p) * (1 - sm(.24, .34, p)) - .1 * sm(0, .08, p) * (1 - sm(.1, .16, p));
-    c.wheel = sm(.92, 1, p); c.look = a.out ? sin(PI * 2 * sm(0, .5, 1 - p)) * (p > .5 ? .9 : 0) : 0; c.knee = lerp(.2, 1.1, sm(.45, .6, p));
+    c.wheel = a.rider ? 0 : sm(.92, 1, p); c.look = a.out ? sin(PI * 2 * sm(0, .5, 1 - p)) * (p > .5 ? .9 : 0) : 0; c.knee = lerp(.2, 1.1, sm(.45, .6, p));
 
     // hands: the near one on the outer handle, the far one on the door's edge and then its pull, both moving with the door
     const px = sd * (a.extras?.hingeX ?? (S.hw * .93)), th = -sd * ang, on = (q, X, Y, Z) => { const rx = X - px, rz = Z - S.z1; a.group.localToWorld(q.set(px + rx * cos(th) + rz * sin(th), Y, S.z1 - rx * sin(th) + rz * cos(th))); };
@@ -1079,7 +1079,7 @@ export class CarEntry {
       }
     }
     g.position.set(x, y, z); g.rotation.set(0, yaw, 0); g.updateWorldMatrix(true, false);
-    c.sit = sit; c.two = S.two || S.open; c.speed = speed; c.duck = sin(PI * sm(.34, .86, p)) * (S.open ? .35 : 1); c.wheel = sm(.86, 1, p); c.look = a.out ? sin(PI * 2 * sm(0, .5, 1 - p)) * (p > .5 ? .9 : 0) : 0;
+    c.sit = sit; c.two = S.two || S.open; c.speed = speed; c.duck = sin(PI * sm(.34, .86, p)) * (S.open ? .35 : 1); c.wheel = a.rider ? 0 : sm(.86, 1, p); c.look = a.out ? sin(PI * 2 * sm(0, .5, 1 - p)) * (p > .5 ? .9 : 0) : 0;
 
     // hands: to the handle and with the door as it moves (uses exact same doorAng & hingeX as pivot)
     const near = sd > 0 ? 1 : 0, far = 1 - near, hx = sd * (S.hw + .04), hy = min(d.y + .42, 1.5), hz = S.z0 + .14;

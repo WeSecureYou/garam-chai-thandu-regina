@@ -65,3 +65,5 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - Which shops exist, by door and with the room each opens: `NAMES=1 node studio/shopcheck.mjs $PWD`; `map.json` also names places without a door.
 - New or changed car model? Run `node tools/lids.mjs write` (finds bonnet, bumper and grille), or it bends as one lump in a crash.
 - Crashes without a browser, in seconds: `studio/motion/{crumple-still,dent-test,blow-test}.mjs` draw the dents, hit every vehicle, measure the slide.
+- What a friend sees is drawn about 0.1 s late, but their message says at once what they do: on the frame they change (car, seat, fall) place them by the message, not by the late position.
+- A friend's side can be tested without a browser: `studio/motion/people/seen-test.mjs` runs exit, seat and fall over a 20-a-second line in seconds.
