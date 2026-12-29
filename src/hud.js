@@ -126,7 +126,7 @@ export class Hud {
   // Teach acceleration before offering an optional fare on the first outing.
   coach() {
     const G = this.G, P = G.player, drive = !!P.car;
-    if (G.talk || G.dying || G.inside || G.race.on || P.ride || G.plane.on || G.phone.el?.isConnected) return false;
+    if (G.talk || G.dying || G.inside || G.entry.mine || G.race.on || P.ride || G.plane.on || G.phone.el?.isConnected) return false;
     if (drive && (G.pad?.gas || G.pad?.brake || G.keys.KeyW || G.keys.KeyS || Math.abs(P.car.speed) > 1)) this.learn = false;
     if (!drive && (G.stick || G.keys.KeyW || G.keys.KeyA || G.keys.KeyS || G.keys.KeyD || Math.hypot(P.vx, P.vz) > .5)) this.walked = true;
     if (!this.learn || (!drive && this.walked) || this.subT > 0 || !this.toast.hidden || G.inv.cur) return false;
