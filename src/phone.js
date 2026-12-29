@@ -152,7 +152,7 @@ export class Phone {
     if (this.s.jail && mine) app = 'dials';
     else if (this.s.jail) return G.hud.note(X('ફોન કોન્સ્ટેબલે લઈ લીધો છે', 'The constable is holding your phone'), 'warn');
     this.app = app; this.arg = null; this._lastOrigin = null; this._animCls = '';
-    const held = G.keys, s = G.hud.raw(`<div id="phone"><div class="ph"><div class="walls"><img alt=""><img class="soft" alt=""><i></i></div><div class="scr"></div><div class="foot"></div><div class="stat"><b></b><i class="cam-dot"></i>${bars}</div><button class="shut" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button><div class="nav"><button class="nb" data-a="back" aria-label="Back">${chev}</button><button class="bar" aria-label="Home"><i></i>${UI_IC.house}<span>${this.b(X('હોમ', 'Home'))}</span></button></div></div></div>`, () => { this.hang(true); G.play(); });
+    const held = G.keys, s = G.hud.raw(`<div id="phone"><div class="ph"><div class="walls"><img alt=""><img class="soft" alt=""><i></i></div><div class="scr"></div><div class="foot"></div><div class="stat"><b></b><i class="cam-dot"></i>${bars}</div><button class="shut" aria-label="${this.b(X('બંધ કરો', 'Close'))}"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button><div class="nav"><button class="nb" data-a="back" aria-label="${this.b(X('પાછા', 'Back'))}">${chev}</button><button class="bar" aria-label="${this.b(X('હોમ', 'Home'))}"><i></i>${UI_IC.house}<span>${this.b(X('હોમ', 'Home'))}</span></button></div></div></div>`, () => { this.hang(true); G.play(); });
     this.el = s; this.held = 0; this.drag(s); if (G.playing && !G.demo) { G.paused = false; G.keys = held; } // life goes on while you look at the phone, with your foot where it was
     s._esc = code => {
       if (code !== 'Escape') return false;
@@ -361,20 +361,20 @@ export class Phone {
           </div>
         </div>
         <div class="bento">
-          <button class="lt lt-map" data-a="app:find" aria-label="Find My">
+          <button class="lt lt-map" data-a="app:find" aria-label="${this.b(X('મિત્રો શોધો', 'Find My'))}">
             <canvas class="lt-map-cv"></canvas>
             <span class="lt-pill">${this.b(X('લોકો', 'Friends'))}</span>
           </button>
-          <button class="lt lt-wx${G.sky.temp <= 0 ? ' cold' : ''}${isNight ? ' night' : ''}" data-a="app:mapp" aria-label="Weather">
+          <button class="lt lt-wx${G.sky.temp <= 0 ? ' cold' : ''}${isNight ? ' night' : ''}" data-a="app:mapp" aria-label="${this.b(X('હવામાન', 'Weather'))}">
             <span class="lt-wx-top">${weatherGlyph(G.sky.kind, isNight)}<b>${tempStr}</b></span>
             <span class="lt-sub">${wxText}</span>
           </button>
-          <button class="lt lt-cash${hasBank && L.bank ? ' has-bank' : ''}" data-a="app:bank" style="${hasBank && L.bank ? `--bc:${L.bank.c}` : ''}" aria-label="Bank">
+          <button class="lt lt-cash${hasBank && L.bank ? ' has-bank' : ''}" data-a="app:bank" style="${hasBank && L.bank ? `--bc:${L.bank.c}` : ''}" aria-label="${this.b(X('બૅન્ક', 'Bank'))}">
             <span class="lt-k">${UI_IC.wallet}${hasBank ? esc(L.bank.short) : this.b(X('રોકડ', 'Cash'))}</span>
             <b class="lt-big">${moneyNum}</b>
             <span class="lt-sub">${hasBank ? `${this.b(X('રોકડ', 'Cash'))} ${money(Math.round(G.save.cash))}` : this.b(X('ખાતું ખોલાવો', 'Open a bank'))}</span>
           </button>
-          <button class="lt lt-car" data-a="app:garage" aria-label="Garage">
+          <button class="lt lt-car" data-a="app:garage" aria-label="${this.b(X('ગાડીઓ', 'Garage'))}">
             <span class="lt-car-tx">
               <span class="lt-k">${this.b(X('તમારી ગાડી', 'Your ride'))}</span>
               <b>${esc(en ? rideSpec.en : rideSpec.gu)}</b>
@@ -382,12 +382,12 @@ export class Phone {
             </span>
             <span class="lt-car-img"><img data-veh="${esc(ride.id)}" data-col="${esc(ride.col)}" alt=""></span>
           </button>
-          <button class="lt lt-mus${stn || yt ? ' playing' : ''}" data-a="app:radio" aria-label="Music">
+          <button class="lt lt-mus${stn || yt ? ' playing' : ''}" data-a="app:radio" aria-label="${this.b(X('સંગીત', 'Music'))}">
             <span class="lt-k">${UI_IC.play}${this.b(X('સંગીત', 'Audio'))}</span>
             <b class="lt-mid">${esc(trackTitle)}</b>
             <span class="lt-sub">${trackSub}</span>
           </button>
-          <button class="lt lt-job" data-a="app:${curM ? 'missions' : 'jobs'}" aria-label="Next job">
+          <button class="lt lt-job" data-a="app:${curM ? 'missions' : 'jobs'}" aria-label="${this.b(X('આગળનું કામ', 'Next job'))}">
             <span class="lt-k">${UI_IC.clock}${this.b(X('આગલું', 'Up next'))}</span>
             <b class="lt-mid">${jobTitle}</b>
             <span class="lt-sub">${jobSub}</span>
@@ -401,7 +401,9 @@ export class Phone {
 
   render() {
     if (!this.el || this.call) return;
-    this.el.querySelector('.shut path').setAttribute('d', this.app && !(this.touch && this.G.player.car) ? 'M4 11l8-7 8 7v9h-5v-6H9v6H4z' : 'M7 7l10 10M17 7L7 17');
+    const home = this.app && !(this.touch && this.G.player.car) && !this.s.jail;
+    this.el.querySelector('.shut').setAttribute('aria-label', this.b(home ? X('હોમ', 'Home') : X('બંધ કરો', 'Close')));
+    this.el.querySelector('.shut path').setAttribute('d', home ? 'M4 11l8-7 8 7v9h-5v-6H9v6H4z' : 'M7 7l10 10M17 7L7 17');
     const G = this.G, s = this.s, h = G.sky.time;
     const tm = `${Math.floor(h)}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`;
     this.el.querySelector('.stat b').textContent = tm;
@@ -456,7 +458,7 @@ export class Phone {
 
     const br = BRAND[this.app];
     const customHead = this.app === 'bank' || this.app === 'ride' || this.app === 'msgs';
-    el.innerHTML = (br ? `<div class="brandbar">${this.arg !== null ? `<button class="bk" data-a="back" aria-label="Back">${chev}</button>` : ''}${br[0] ? L_(br[0]) : ''}<b>${br[1]}</b></div>` : this.arg !== null && !customHead ? `<button class="bk" data-a="back" aria-label="Back">${chev}<span>${this.b(X('પાછા', 'Back'))}</span></button>` : '') + this[this.app]();
+    el.innerHTML = (br ? `<div class="brandbar">${this.arg !== null ? `<button class="bk" data-a="back" aria-label="${this.b(X('પાછા', 'Back'))}">${chev}</button>` : ''}${br[0] ? L_(br[0]) : ''}<b>${br[1]}</b></div>` : this.arg !== null && !customHead ? `<button class="bk" data-a="back" aria-label="${this.b(X('પાછા', 'Back'))}">${chev}<span>${this.b(X('પાછા', 'Back'))}</span></button>` : '') + this[this.app]();
 
     el.scrollTop = this.keep ? y : 0;
     if (rail) { const q = el.querySelector('.sg-rail'); if (q && this.keep) q.scrollLeft = rail; }
@@ -542,16 +544,16 @@ export class Phone {
     const cl = (h, d) => (d === s.d ? '' : `${esc(this.b(X('દિ', 'Day')))} ${d + 1}, `) + `${Math.floor(h)}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`;
     if (this.arg) {
       const p = G.calls.by(this.arg);
-      if (p) return `<button class="bk wa-bk" data-a="back" aria-label="Back">${chev}</button>` + G.calls.talk(p);
+      if (p) return `<button class="bk wa-bk" data-a="back" aria-label="${this.b(X('પાછા', 'Back'))}">${chev}</button>` + G.calls.talk(p);
       const f = !G.calls.real && G.friends.by(this.arg);
       if (f) {
         const T = G.friends.thread(f.id);
         T.forEach(m => m.u = 0);
-        return `<button class="bk wa-bk" data-a="back" aria-label="Back">${chev}</button>
+        return `<button class="bk wa-bk" data-a="back" aria-label="${this.b(X('પાછા', 'Back'))}">${chev}</button>
           <div class="wa">
             <div class="top">${av(f, 40)}<span><b>${esc(G.friends.name(f))}</b><small>${this.b(DOING[f.join ? 'join' : f.act])}</small></span>
-              <button data-a="dial:${f.id}:v" aria-label="Video call">${SYS.video}</button>
-              <button data-a="dial:${f.id}" aria-label="Call">${SYS.phone}</button>
+              <button data-a="dial:${f.id}:v" aria-label="${this.b(X('વીડિયો કૉલ કરો', 'Video call'))}">${SYS.video}</button>
+              <button data-a="dial:${f.id}" aria-label="${this.b(X('કૉલ કરો', 'Call'))}">${SYS.phone}</button>
             </div>
             <div class="wa-msgs">
               ${T.map(m => `<div class="bub ${m.m ? 'mine' : ''}"><p>${this.t(m.t)}</p><small>${cl(m.h, m.d)}${m.m ? ` ${UI_IC.checks}` : ''}</small></div>`).join('') || `<p class="mut wa-empty">${this.b(X('પહેલો મેસેજ મોકલ', 'Say something first'))}</p>`}
@@ -559,13 +561,13 @@ export class Phone {
             </div>
             <div class="bot">
               <div class="chips">${this.texts(f).map((q, i) => `<button data-a="send:${f.id}:${i}">${this.b(q)}</button>`).join('')}</div>
-              ${G.brain.up ? `<form class="mine" data-f="${f.id}"><input maxlength="200" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" placeholder="${this.b(X('મેસેજ', 'Message'))}" value="${esc(this.draft || '')}"><button type="submit" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M4 12 20 4l-5 16-3.5-6.5z" fill="currentColor"/></svg></button></form>` : ''}
+              ${G.brain.up ? `<form class="mine" data-f="${f.id}"><input maxlength="200" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" placeholder="${this.b(X('મેસેજ', 'Message'))}" value="${esc(this.draft || '')}"><button type="submit" aria-label="${this.b(X('મોકલો', 'Send'))}"><svg viewBox="0 0 24 24"><path d="M4 12 20 4l-5 16-3.5-6.5z" fill="currentColor"/></svg></button></form>` : ''}
             </div>
           </div>`;
       }
       const L = s.msgs.filter(m => m.f.en === this.arg);
       L.forEach(m => m.u = 0);
-      return `<button class="bk wa-bk" data-a="back" aria-label="Back">${chev}</button><div class="wa"><div class="top">${av({ gu: L[0]?.f.gu || '?' }, 40)}<span><b>${this.b(L[0]?.f || X('ચેટ', 'Chat'))}</b></span></div><div class="wa-msgs">${[...L].reverse().map(m => `<div class="bub"><p>${this.t(m.t)}</p><small>${esc(m.d)}</small></div>`).join('')}</div></div>`;
+      return `<button class="bk wa-bk" data-a="back" aria-label="${this.b(X('પાછા', 'Back'))}">${chev}</button><div class="wa"><div class="top">${av({ gu: L[0]?.f.gu || '?' }, 40)}<span><b>${this.b(L[0]?.f || X('ચેટ', 'Chat'))}</b></span></div><div class="wa-msgs">${[...L].reverse().map(m => `<div class="bub"><p>${this.t(m.t)}</p><small>${esc(m.d)}</small></div>`).join('')}</div></div>`;
     }
     const by = new Map();
     for (const m of s.msgs) {
@@ -600,7 +602,7 @@ export class Phone {
   calls(v) {
     this.s.missed = 0;
     if (this.G.calls.real) return this.head(v ? 'FaceTime' : 'કોન્ટેક્ટ', v ? 'FaceTime' : 'Contacts') + this.G.calls.contacts(v);
-    return this.head(v ? 'FaceTime' : 'કોન્ટેક્ટ', v ? 'FaceTime' : 'Contacts') + this.G.calls.alone() + `<div class="cell">${this.people().map(p => `<div class="rw ct">${av(p.f)}<button class="tx" data-a="dial:${p.id}${v ? ':v' : ''}">${esc(p.n)}<em>${p.sub}</em></button><button class="ci" data-a="dial:${p.id}" aria-label="Call">${SYS.phone}</button><button class="ci" data-a="dial:${p.id}:v" aria-label="FaceTime">${SYS.video}</button></div>`).join('')}</div><p class="fine">${this.b(X('રસ્તે કોઈ સાથે સારી વાત કર, તો નંબર આપશે.', 'Be kind to people on the street and they may give you their number.'))}</p>`;
+    return this.head(v ? 'FaceTime' : 'કોન્ટેક્ટ', v ? 'FaceTime' : 'Contacts') + this.G.calls.alone() + `<div class="cell">${this.people().map(p => `<div class="rw ct">${av(p.f)}<button class="tx" data-a="dial:${p.id}${v ? ':v' : ''}">${esc(p.n)}<em>${p.sub}</em></button><button class="ci" data-a="dial:${p.id}" aria-label="${this.b(X('કૉલ કરો', 'Call'))}">${SYS.phone}</button><button class="ci" data-a="dial:${p.id}:v" aria-label="FaceTime">${SYS.video}</button></div>`).join('')}</div><p class="fine">${this.b(X('રસ્તે કોઈ સાથે સારી વાત કર, તો નંબર આપશે.', 'Be kind to people on the street and they may give you their number.'))}</p>`;
   }
   face() { return this.calls(true); }
   dial(id, video, answered) {
@@ -611,7 +613,7 @@ export class Phone {
     const fr = G.friends.by(id), scr = this.el.querySelector('.scr');
     scr.className = 'scr callv' + (video ? ' vid' : '');
     this.el.querySelector('.ph').className = 'ph in-call';
-    scr.innerHTML = `${video ? '<canvas></canvas>' : `<div class="who">${av(p.f, 108)}</div>`}<div class="ct"><h3>${esc(p.n)}</h3><p class="tmr">${this.b(video ? X('FaceTime કરે છે…', 'FaceTime ringing…') : X('રિંગ વાગે છે…', 'calling…'))}</p></div><div class="cap"></div><div class="ans"></div><button class="end" data-a="hang" aria-label="End call">${SYS.phone}</button>`;
+    scr.innerHTML = `${video ? '<canvas></canvas>' : `<div class="who">${av(p.f, 108)}</div>`}<div class="ct"><h3>${esc(p.n)}</h3><p class="tmr">${this.b(video ? X('FaceTime કરે છે…', 'FaceTime ringing…') : X('રિંગ વાગે છે…', 'calling…'))}</p></div><div class="cap"></div><div class="ans"></div><button class="end" data-a="hang" aria-label="${this.b(X('કૉલ પૂરો કરો', 'End call'))}">${SYS.phone}</button>`;
     if (!video) this.hydrateFaces(scr);
     const c = this.call = { p, video, t: 0, live: 0, talk: 0, mine: 0 }, cap = scr.querySelector('.cap'), ans = scr.querySelector('.ans'), tmr = scr.querySelector('.tmr');
     const view = {
@@ -640,7 +642,7 @@ export class Phone {
     if (this.bell || this.call || this.G.calls.c || this.el?.isConnected || this.G.talk || this.G.paused) return;
     const G = this.G, d = document.createElement('div');
     d.id = 'ring';
-    d.innerHTML = `${av(f, 46)}<span><b>${esc(G.friends.name(f))}</b><small>${video ? 'FaceTime' : this.b(X('ફોન આવે છે', 'is calling you'))}</small></span><button class="no" aria-label="Decline">${SYS.phone}<kbd>${esc(keyName('KeyN'))}</kbd></button><button class="yes" aria-label="Answer">${video ? SYS.video : SYS.phone}<kbd>${esc(keyName('KeyY'))}</kbd></button>`;
+    d.innerHTML = `${av(f, 46)}<span><b>${esc(G.friends.name(f))}</b><small>${video ? 'FaceTime' : this.b(X('ફોન આવે છે', 'is calling you'))}</small></span><button class="no" aria-label="${this.b(X('નકારો', 'Decline'))}">${SYS.phone}<kbd>${esc(keyName('KeyN'))}</kbd></button><button class="yes" aria-label="${this.b(X('ઉપાડો', 'Answer'))}">${video ? SYS.video : SYS.phone}<kbd>${esc(keyName('KeyY'))}</kbd></button>`;
     document.body.append(d); this.hydrateFaces(d);
     let n = 0; const tm = setInterval(() => { G.sfx('phone'); if (++n > 5) this.answer(false, true); }, 2300);
     G.sfx('phone'); this.bell = { f, video, d, tm };
@@ -684,7 +686,7 @@ export class Phone {
     if (M.state === 'wait') return this.head('જોડાય છે…', 'Connecting…') + `<p class="mut">${this.b(X('થોડી સેકન્ડ', 'This takes a few seconds'))}</p>`;
     if (M.on && this.arg) return this.friend(this.arg);
     if (M.on) return this.head('સાથે રમો', 'Play together') + `<div class="hero"><small>${this.b(X('રૂમ કોડ', 'Room code'))}</small><b class="code">${M.code}</b><p>${this.b(X('મિત્રને આ કોડ કે લિંક મોકલ', 'Send this code or the link to a friend'))}</p><button class="cta" data-a="mcopy">${this.b(X('લિંક કૉપિ કરો', 'Copy invite link'))}</button></div><h4>${P.length + 1} ${this.b(X('ખેલાડી', P.length ? 'players' : 'player'))}</h4><div class="cell">${this.row(esc(this.G.myName()), this.b(X('તું', 'You')))}${P.map(o => this.row(esc(o.d.n), o.d.i ? this.b(X('અંદર', 'Indoors')) : o.d.v ? this.b(VEHICLES[o.d.v]) : this.b(X('પગપાળા', 'On foot')), '›', `arg:${[...M.others].find(q => q[1] === o)[0]}`)).join('')}</div>${P.length ? `<h4>${this.b(X('સાથે કરો', 'Do together'))}</h4><div class="cell">${this.row(this.b(X('મારી પાસે બોલાવો', 'Call everyone to me')), this.b(X('હા પાડે તે સીધા તારી પાસે આવી જાય', 'Whoever says yes appears next to you')), '›', 'mmeet')}${this.row(this.b(X('રેસ', 'Race')), this.b(X('રસ્તો પસંદ કરો, બધાને આમંત્રણ જશે', 'Pick a course, everyone gets asked')), '›', 'app:race')}${this.row(this.b(X('લૂંટ', 'Heist')), this.b(X('પ્લાન પસંદ કરો અને ટોળકી બનાવો', 'Pick a plan and build the crew')), '›', 'app:crew')}${this.row(this.b(X('મિશન', 'Missions')), G.missions.cur && !G.missions.cur.m.job ? this.b(X('ચાલુ મિશનમાં બધાને બોલાવો', 'Bring everyone into the one you are on')) : this.b(X('મિશન શરૂ કરો, પછી બોલાવો', 'Start one, then bring them in')), '›', G.missions.cur && !G.missions.cur.m.job ? 'mjob' : 'app:missions')}</div><p class="fine">${this.b(X('મિત્રની ગાડી પાસે ઊભા રહીને સાથે બેસી શકાય. સમય, હવામાન અને ઋતુ રૂમ ખોલનારનાં ચાલે.', 'Stand by a friend’s car to ride along. Time, weather and season follow whoever opened the room.'))}</p>` : ''}<h4>${this.b(X('બધાને કહો', 'Say to everyone'))}</h4><div class="chips">${QUICK.map((q, i) => `<button data-a="msay:${i}">${this.b(q)}</button>`).join('')}<button data-a="mdance">${this.b(X('ગરબા!', 'Garba!'))}</button></div>${M.hosting ? this.btn('સાથે શું કરવું છે?', 'Start something together', 'mlob', { k: 'cta alt' }) : ''}<button class="cta alt red" data-a="mleave">${this.b(X('રૂમ છોડો', 'Leave room'))}</button>`;
-    return this.head('સાથે રમો', 'Play together') + `<p class="mut">${this.t(X('મિત્રો સાથે એક જ રેજાઈનામાં ફરો. આઠ જણ સુધી.', 'Share one Regina with up to seven friends.'))}</p>${M.err ? `<p class="mut neg">${this.b(M.err)}</p>` : ''}<div class="cell"><label class="rw"><span class="tx">${this.b(X('તારું નામ', 'Your name'))}</span><input id="nick" maxlength="14" value="${esc(this.G.myName())}"></label></div><button class="cta" data-a="mhost">${this.b(X('નવો રૂમ બનાવો', 'Create a room'))}</button><h4>${this.b(X('કોડ છે?', 'Have a code?'))}</h4><form class="add" onsubmit="return false"><input id="mcode" maxlength="5" placeholder="ABCDE" autocapitalize="characters" autocomplete="off" aria-label="Room code"><button type="button" class="cta" data-a="mjoin">${this.b(X('જોડાઓ', 'Join'))}</button></form><p class="fine">${this.b(X('બ્રાઉઝર સીધા જોડાય છે (PeerJS). ખેલાડીઓને તારું નામ અને રમતમાં જગ્યા દેખાય, અને કનેક્શન માટે IP એકબીજાને જાય.', 'Browsers connect directly through PeerJS. Players see your name and in-game position, and your IP address is shared with them to make the connection.'))}</p>`;
+    return this.head('સાથે રમો', 'Play together') + `<p class="mut">${this.t(X('મિત્રો સાથે એક જ રેજાઈનામાં ફરો. આઠ જણ સુધી.', 'Share one Regina with up to seven friends.'))}</p>${M.err ? `<p class="mut neg">${this.b(M.err)}</p>` : ''}<div class="cell"><label class="rw"><span class="tx">${this.b(X('તારું નામ', 'Your name'))}</span><input id="nick" maxlength="14" value="${esc(this.G.myName())}"></label></div><button class="cta" data-a="mhost">${this.b(X('નવો રૂમ બનાવો', 'Create a room'))}</button><h4>${this.b(X('કોડ છે?', 'Have a code?'))}</h4><form class="add" onsubmit="return false"><input id="mcode" maxlength="5" placeholder="ABCDE" autocapitalize="characters" autocomplete="off" aria-label="${this.b(X('રૂમનો કોડ', 'Room code'))}"><button type="button" class="cta" data-a="mjoin">${this.b(X('જોડાઓ', 'Join'))}</button></form><p class="fine">${this.b(X('બ્રાઉઝર સીધા જોડાય છે (PeerJS). ખેલાડીઓને તારું નામ અને રમતમાં જગ્યા દેખાય, અને કનેક્શન માટે IP એકબીજાને જાય.', 'Browsers connect directly through PeerJS. Players see your name and in-game position, and your IP address is shared with them to make the connection.'))}</p>`;
   }
 
   // ----- settings
@@ -693,7 +695,7 @@ export class Phone {
     const seg = (k, L, v) => `<span class="seg">${L.map(([id, t]) => `<button data-a="opt:${k}:${id}" class="${id === v ? 'on' : ''}">${t}</button>`).join('')}</span>`;
     const sl = (k, gu, e, d, lo = 0, hi = 1) => `<label class="rw vol"><span class="tx">${this.b(X(gu, e))}</span><input type="range" min="${lo}" max="${hi}" step=".05" value="${S[k] ?? d}" data-v="${k}" style="--v:${(((S[k] ?? d) - lo) / (hi - lo) * 100).toFixed(0)}%"></label>`;
     const now = G.set.wall || WALLS[0], own = ownWall();
-    const walls = `<h4>${this.b(X('વૉલપેપર', 'Wallpaper'))}</h4><div class="wl"><label class="wl-add"><input id="wallpic" type="file" accept="image/*"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>${this.b(X('તારો ફોટો', 'Your photo'))}</span></label>${own ? `<button data-wall="mine" class="${now === 'mine' ? 'on' : ''}" aria-label="Your photo"><img src="${own}" alt=""></button>` : ''}${WALLS.map(w => `<button data-wall="${w}" class="${now === w ? 'on' : ''}" aria-label="${w}"><img src="walls/${w}-t.webp" loading="lazy" alt=""></button>`).join('')}</div>`;
+    const walls = `<h4>${this.b(X('વૉલપેપર', 'Wallpaper'))}</h4><div class="wl"><label class="wl-add"><input id="wallpic" type="file" accept="image/*"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>${this.b(X('તારો ફોટો', 'Your photo'))}</span></label>${own ? `<button data-wall="mine" class="${now === 'mine' ? 'on' : ''}" aria-label="${this.b(X('તમારો ફોટો', 'Your photo'))}"><img src="${own}" alt=""></button>` : ''}${WALLS.map(w => `<button data-wall="${w}" class="${now === w ? 'on' : ''}" aria-label="${w}"><img src="walls/${w}-t.webp" loading="lazy" alt=""></button>`).join('')}</div>`;
     return this.head('સેટિંગ્સ', 'Settings') + walls + `<div class="cell"><label class="rw">${av({ gu: G.myName() || 'જી', c: '#ff9f0a' }, 54)}<span class="tx"><input id="nick" maxlength="26" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(G.myName())}"><em>${this.b(X('રમતનું નામ', 'Name in the game'))}</em></span></label></div><div class="cell">${this.row(this.b(X('Wi-Fi', 'Wi-Fi')), '', G.inside?.kind === 'home' && !this.s.cut.wifi ? 'SaskTel-Home' : this.b(X('જોડાયેલ નથી', 'Not connected')))}${this.row(this.b(X('મોબાઇલ ડેટા', 'Mobile data')), '', this.s.cut.phone ? this.b(X('બંધ', 'Off')) : 'SaskTel 5G')}</div><div class="cell">${sl('vol', 'કુલ અવાજ', 'Everything', .75)}${sl('radio', 'રેડિયો અને YouTube', 'Radio and YouTube', .8)}${sl('fx', 'ગાડીઓ, હોર્ન અને રસ્તો', 'Cars, horns and streets', .8)}${sl('music', 'પાછળનું સંગીત', 'Background score', .7)}${sl('vox', 'પાત્રોના અવાજ', 'Character voices', 1)}${sl('vspd', 'બોલવાની ઝડપ', 'Speaking speed', .8, .6, 1.3)}${sl('vpit', 'અવાજ ઊંચો કે જાડો', 'Voice pitch', 1, .8, 1.25)}${sl('seat', 'ગાડીમાં સીટની ઊંચાઈ', 'Seat height in cars', .5)}${sl('mblur', 'ઝડપનો બ્લર', 'Motion blur', .35)}<div class="rw"><span class="tx">${this.b(X('અવાજનો રંગ', 'Voice tone'))}</span>${seg('vtone', TONES.map(([k, g, e]) => [k, en ? e : g]), S.vtone || 'natural')}</div></div><div class="cell">${sl('bass', 'ગાડીનો બાસ', 'Car bass', .6)}<div class="rw"><span class="tx">${this.b(X('સ્મૂધનેસ', 'Frame rate'))}</span>${seg('hz', [['120', '120'], ['60', '60']], S.hz || '120')}</div><div class="rw"><span class="tx">${this.b(X('ગાડીમાં 3D સરાઉન્ડ', 'In-car 3D surround'))}</span>${seg('surr', [['on', en ? 'On' : 'ચાલુ'], ['off', en ? 'Off' : 'બંધ']], S.surr || 'on')}</div><div class="rw"><span class="tx">${this.b(X('વળાંકમાં નજર', 'Look into turns'))}</span>${seg('glance', [['on', en ? 'On' : 'ચાલુ'], ['off', en ? 'Off' : 'બંધ']], S.glance || 'on')}</div><div class="rw"><span class="tx">${this.b(X('ચાલતાં માથાનું હલનચલન', 'Head motion on foot'))}</span>${seg('bob', [['on', en ? 'Full' : 'પૂરું'], ['less', en ? 'Less' : 'ઓછું'], ['off', en ? 'Off' : 'બંધ']], S.bob || 'on')}</div></div><div class="cell"><div class="rw"><span class="tx">${this.b(X('ભાષા', 'Language'))}</span>${seg('lang', [['both', 'બન્ને'], ['gu', 'ગુજ'], ['en', 'En']], S.lang)}</div><div class="rw"><span class="tx">${this.b(X('ગ્રાફિક્સ', 'Graphics'))}</span>${seg('q', [['low', en ? 'Low' : 'ઓછું'], ['med', en ? 'Mid' : 'મધ્યમ'], ['high', en ? 'High' : 'ઊંચું']], S.q)}</div></div><p class="mut">${G.hud.qualityNote()}</p><div class="cell">${this.row(this.b(X('કંટ્રોલ્સ', 'Controls')), '', '›', 'keys')}${G.own ? this.row(this.b(X('બધા કંટ્રોલ', 'All controls')), '', '›', 'dials') : ''}</div>`;
   }
 
@@ -734,7 +736,7 @@ export class Phone {
   bank() {
     const s = this.s, L = this.L, G = this.G, ids = L.acctIds();
     const r2 = v => Math.round(v * 100) / 100, owe = id => L.basic(id)?.bal || 0;
-    if (this.arg === 'credit') return `<button class="bk bk-light" data-a="back" aria-label="Back">${chev}<span>${this.b(X('પાછા', 'Back'))}</span></button>` + this.credit();
+    if (this.arg === 'credit') return `<button class="bk bk-light" data-a="back" aria-label="${this.b(X('પાછા', 'Back'))}">${chev}<span>${this.b(X('પાછા', 'Back'))}</span></button>` + this.credit();
 
     // No account yet: show bold brand-colour bank chooser cards
     if (!ids.length) {
@@ -760,7 +762,7 @@ export class Phone {
       const net = r2(a.chq + a.sav), toB = ids.length > 1 ? L.bankBy(s.bank === id ? ids.find(k => k !== id) : s.bank) : null;
       const blocked = owe(id) > 0 ? X(`પહેલાં ${B.short}નું કાર્ડ ભરી દે (${money(owe(id))}).`, `Pay off your ${B.short} card first (${money(owe(id))}).`) : net < 0 ? X(`પહેલાં ${B.short}નો ઓવરડ્રાફ્ટ ભર (${money(-net)}).`, `Cover the ${B.short} overdraft first (${money(-net)}).`) : null;
       return `<div class="bk-hero" style="--bc:${B.c}">
-        <span class="bk-top-row"><button class="bk bk-on-brand" data-a="back" aria-label="Back">${chev}</button><b>${esc(B.name)}</b></span>
+        <span class="bk-top-row"><button class="bk bk-on-brand" data-a="back" aria-label="${this.b(X('પાછા', 'Back'))}">${chev}</button><b>${esc(B.name)}</b></span>
         <div class="bk-bal"><small>${this.b(X('ખાતું બંધ કરો', 'Close account'))}</small><strong>${money(net)}</strong></div>
       </div>
       <div class="bk-sheet">
@@ -783,7 +785,7 @@ export class Phone {
       const chip = (k, v, cur, lbl, off) => `<button data-a="xfset:${k}:${v}" class="${cur === v ? 'on' : ''}" ${off ? 'disabled' : ''}>${lbl}</button>`;
       const B = L.bankBy(x.fb) || L.bank;
       return `<div class="bk-hero compact" style="--bc:${B.c}">
-        <span class="bk-top-row"><button class="bk bk-on-brand" data-a="back" aria-label="Back">${chev}</button><b>${this.b(X('પૈસા ફેરવો', 'Move money'))}</b></span>
+        <span class="bk-top-row"><button class="bk bk-on-brand" data-a="back" aria-label="${this.b(X('પાછા', 'Back'))}">${chev}</button><b>${this.b(X('પૈસા ફેરવો', 'Move money'))}</b></span>
         <p>${this.b(X('મફત અને તરત જ', 'Free, instant transfer'))}</p>
       </div>
       <div class="bk-sheet">
@@ -796,7 +798,7 @@ export class Phone {
         ${same ? `<p class="mut neg">${this.b(X('બંને ખાતાં એક જ છે!', 'Pick two different accounts.'))}</p>` : ''}
         <h4>${this.b(X('રકમ', 'Amount'))}</h4>
         <div class="chips">${[50, 100, 250, 500, 1000].map(v => `<button data-a="xfgo:${v}" ${same || srcBal < v ? 'disabled' : ''}>$${v}</button>`).join('')}<button data-a="xfgo:all" ${same || srcBal < .01 ? 'disabled' : ''}>${this.b(X('બધા', 'All'))}</button></div>
-        <form class="add" onsubmit="return false"><input id="xfamt" type="number" min="0.01" step="0.01" placeholder="${this.b(X('રકમ', 'Amount'))}" aria-label="Amount"><button type="button" class="cta" data-a="xfgo:in" ${same || srcBal < .01 ? 'disabled' : ''}>${this.b(X('મોકલો', 'Send'))}</button></form>
+        <form class="add" onsubmit="return false"><input id="xfamt" type="number" min="0.01" step="0.01" placeholder="${this.b(X('રકમ', 'Amount'))}" aria-label="${this.b(X('રકમ', 'Amount'))}"><button type="button" class="cta" data-a="xfgo:in" ${same || srcBal < .01 ? 'disabled' : ''}>${this.b(X('મોકલો', 'Send'))}</button></form>
         ${this.fine()}
       </div>`;
     }
@@ -806,7 +808,7 @@ export class Phone {
       const mv = (gu, en, f, t, v, off) => `<button data-a="move:${f}:${t}:${v}:${id}:${id}" ${off ? 'disabled' : ''}>${this.b(X(gu, en))}</button>`;
       const list = s.tx.filter(t => t.b === id || t.b2 === id || (!t.b && isMain));
       return `<div class="bk-hero" style="--bc:${B.c}">
-        <span class="bk-top-row"><button class="bk bk-on-brand" data-a="back" aria-label="Back">${chev}</button><b>${esc(B.name)}</b></span>
+        <span class="bk-top-row"><button class="bk bk-on-brand" data-a="back" aria-label="${this.b(X('પાછા', 'Back'))}">${chev}</button><b>${esc(B.name)}</b></span>
         ${this.bankCard(B, a.chq, X('ચેકિંગ બેલેન્સ', 'Chequing balance'), isMain ? this.b(X('મુખ્ય ખાતું', 'Main')) : '')}
         <div class="bk-split">
           <span><small>${this.b(X('બચત', 'Savings'))}</small><b>${money(r2(a.sav))}</b></span>
@@ -936,7 +938,7 @@ export class Phone {
       if (!R || R.len < 60) {
         return `<div class="ub-full">
           <canvas class="crs ub-map" data-r="pick"></canvas>
-          <button class="ub-back" data-a="back" aria-label="Back">${chev}</button>
+          <button class="ub-back" data-a="back" aria-label="${this.b(X('પાછા', 'Back'))}">${chev}</button>
           <div class="ub-sheet">
             <h3>${b(X('નજીક જ છે!', 'Right around the corner'))}</h3>
             <p class="mut">${b(X('આટલા માટે ઉબેર? બે ડગલાં ચાલી નાખ.', 'You can walk there in a moment.'))}</p>
@@ -951,7 +953,7 @@ export class Phone {
       const priceNow = U.fare(R.len, selClass[5]);
       return `<div class="ub-full">
         <canvas class="crs ub-map" data-r="${esc(id)}"></canvas>
-        <button class="ub-back" data-a="back" aria-label="Back">${chev}</button>
+        <button class="ub-back" data-a="back" aria-label="${this.b(X('પાછા', 'Back'))}">${chev}</button>
         <div class="ub-top-pill dest"><b>${b(p.t)}</b><span>${b(navDist(R.len))} · ${b(navMins(R.time))}</span></div>
         <div class="ub-sheet ub-pick-sheet">
           <div class="ub-hero-ride">
