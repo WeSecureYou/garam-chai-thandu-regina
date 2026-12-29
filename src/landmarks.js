@@ -765,21 +765,34 @@ const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 // x, z and outward direction of each street door
 export const CORNWALL_DOORS = [[72, -270, 0, 1], [142, -328, 1, 0], [165, -452.1, 0, -1]];
 
-// ---------------------------------------------------------------- Conexus Arts Centre: cream precast, sloped fly tower, finned base
+// ---------------------------------------------------------------- Conexus Arts Centre: warm cream precast, sloped fly tower, finned base, solid front piers
 function conexus(b) {
-  const P = pts(b.p), bb = bbox(P), cream = C('#d8d0bc'), seam = C('#b2a993'), dk = C('#4a443c'), bronze = C('#3c342c');
+  const P = pts(b.p), bb = bbox(P), cream = C('#e2d4b4'), creamD = C('#c9ba99'), seam = C('#b3a384'), brown = C('#534236'), bronze = C('#3a3129'), glassDk = C('#4e5862');
+  const s = facing(P, 0, -1), frontE = s || edges(P)[0];
   for (const e of edges(P)) {
-    tex(e, 0, e.len, 0, 8.4, -.001, C('#8a8076'), T.curtain, 3, 4.2);
-    if (e.len > 3) bays(e, 1.9, (sc, w) => slab(e, sc - .22, sc + .22, 0, 8.4, 0, .5, cream));
+    const isFront = e === frontE;
+    if (isFront) {
+      tex(e, 0, e.len, 0, 10.6, -.001, glassDk, T.curtain, 2.8, 4.2);
+      if (e.len > 6) bays(e, 5.2, (sc, w) => { slab(e, sc - w / 2 - .55, sc - w / 2 + .55, 0, 10.6, -.2, .75, cream, T.lime); if (!LOW) slab(e, sc - w / 2 - .38, sc - w / 2 + .38, 0, 10.6, .75, .95, creamD); });
+      slab(e, 0, e.len, 9.6, 10.6, -.1, .85, cream, T.lime);
+    } else {
+      rect(e, 0, e.len, 0, 8.8, -.001, brown, T.bare);
+      if (e.len > 3) bays(e, LOW ? 2.6 : 1.35, sc => slab(e, sc - .19, sc + .19, 1.4, 8.8, 0, .48, cream, T.lime));
+      slab(e, 0, e.len, 0, 1.4, 0, .35, creamD, T.lime);
+    }
   }
-  ring(P, 8.2, 9.4, .7, cream); roof(P, 9.4);
-  const vol = (x0, z0, x1, z1, y0, y1, y2 = y1) => { const R = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], top = [y1, y1, y2, y2]; edges(R).forEach((e, i) => { const j = (i + 1) % 4; poly([[R[i][0], y0, R[i][1]], [R[j][0], y0, R[j][1]], [R[j][0], top[j], R[j][1]], [R[i][0], top[i], R[i][1]]], N(e), cream, T.lime); for (let h = y0 + 2.4; h < Math.min(y1, y2) - .3; h += 2.4) rect(e, 0, e.len, h, h + .08, .04, seam); bays(e, 3.2, (sc, w, k) => { if (k) rect(e, sc - w / 2 - .035, sc - w / 2 + .035, y0, Math.min(y1, y2), .05, seam); }); }); poly(R.map((p, i) => [p[0], top[i], p[1]]), [0, 1, 0], SNOW, T.snow); };
-  vol(bb.cx - 24, bb.z0 + 12, bb.cx + 22, bb.z0 + 42, 9.4, 18);
-  vol(bb.cx - 18, bb.z0 + 42.1, bb.cx + 16, bb.z0 + 66, 9.4, 28, 33); // fly tower
-  vol(bb.cx - 25, bb.z0 + 66.1, bb.cx + 23, bb.z1 - 6, 9.4, 14.5);
-  vol(bb.cx - 26, bb.z0 + 40, bb.cx - 18.1, bb.z0 + 62, 9.4, 22);
-  for (const x of [-18.06, 16.06]) { const sx = Math.sign(x), X = bb.cx + x, z = bb.z0 + 60; poly([[X + sx * .05, 29.5, z - 1.8], [X + sx * .05, 27.4, z], [X + sx * .05, 29.5, z + 1.8], [X + sx * .05, 31.6, z]], [sx, 0, 0], C('#eee8d6'), T.plain); }
-  const s = facing(P, 0, -1), m = s.len / 2; slab(s, m - 9, m + 9, 3.8, 4.4, -.1, 4, cream); for (const k of [-8, -3, 3, 8]) { const p = s.P(m + k, 0, 3.6); cyl(p[0], p[2], .25, .25, 0, 3.8, bronze, 8); }
+  ring(P, 8.6, 10.2, .72, cream, { l: T.lime }); roof(P, 10.2);
+  const vol = (x0, z0, x1, z1, y0, y1, y2 = y1) => { const R = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], top = [y1, y1, y2, y2]; edges(R).forEach((e, i) => { const j = (i + 1) % 4; poly([[R[i][0], y0, R[i][1]], [R[j][0], y0, R[j][1]], [R[j][0], top[j], R[j][1]], [R[i][0], top[i], R[i][1]]], N(e), cream, T.lime); if (!LOW) { for (let h = y0 + 2.8; h < Math.min(y1, y2) - .3; h += 2.8) rect(e, 0, e.len, h, h + .08, .04, seam); bays(e, 4.0, (sc, w, k) => { if (k) rect(e, sc - w / 2 - .04, sc - w / 2 + .04, y0, Math.min(y1, y2), .05, seam); }); } }); poly(R.map((p, i) => [p[0], top[i], p[1]]), [0, 1, 0], SNOW, T.snow); };
+  // stepped auditorium, side stair towers, and sloped fly tower matching The Conexus Arts Centre, Regina, SK.jpg
+  vol(bb.cx - 25, bb.z0 + 10, bb.cx + 22, bb.z0 + 40, 10.2, 16.5);
+  vol(bb.cx - 26, bb.z0 + 28, bb.cx - 17, bb.z0 + 41, 10.2, 22.8); // front-left square stair block
+  vol(bb.cx - 20, bb.z0 + 40.1, bb.cx + 16, bb.z0 + 50, 10.2, 19.5, 25.5); // sloped hall roof rising to fly tower
+  vol(bb.cx - 18, bb.z0 + 50.1, bb.cx + 16, bb.z0 + 70, 10.2, 29, 34.5); // main sloped fly tower
+  vol(bb.cx - 25, bb.z0 + 70.1, bb.cx + 23, bb.z1 - 6, 10.2, 15.2);
+  // louvered dark-brown strip on side of fly tower + pale diamond relief
+  for (const x of [-18.06, 16.06]) { const sx = Math.sign(x), X = bb.cx + x, z = bb.z0 + 64; poly([[X + sx * .05, 30.2, z - 1.9], [X + sx * .05, 28.0, z], [X + sx * .05, 30.2, z + 1.9], [X + sx * .05, 32.4, z]], [sx, 0, 0], C('#f0ead8'), T.plain); }
+  const flf = edge([bb.cx - 18, bb.z0 + 50.05], [bb.cx + 16, bb.z0 + 50.05]); rect(flf, 2, flf.len - 2, 22, 28.2, -.05, brown);
+  const m = frontE.len / 2; slab(frontE, m - 10, m + 10, 3.8, 4.45, -.1, 4.2, cream, T.lime); for (const k of [-8.5, -3.2, 3.2, 8.5]) { const p = frontE.P(m + k, 0, 3.8); cyl(p[0], p[2], .26, .26, 0, 3.8, bronze, 8); }
 }
 
 // ---------------------------------------------------------------- generic helpers for office towers
