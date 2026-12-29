@@ -6,7 +6,7 @@ import { onTrack, inVenue } from './track.js';
 import { SZ, SEASONS, onSeason, bareCaps } from './season.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hash, sampleEdge, TILE, pip, paved } from './world.js';
+import { hash, sampleEdge, insideBend, TILE, pip, paved } from './world.js';
 import { getNatureExtra } from './nature.js';
 import { parkedShapes, snowFrom, PAINT } from './parked.js';
 import { signalMap, kerbDist } from './actors.js';
@@ -819,7 +819,7 @@ export class Clutter {
         const mine = G.player?.car; // you may be standing here already, after a jump across town
         const busy = e.c >= 1 && e.c <= 3 && (shopSide(1) || shopSide(-1)); // the kerb is full outside shops
         if (e.main && e.c >= 1 && e.c <= 3 && e.w >= 9 && e.w < 16 && (busy || (e.c > 1 && e.w < 12 && !e.one)) && i % 2 === 0 && s > r0 + 5 && s < e.len - r1 - 5) for (const sd of [-1, 1]) {
-          if (hash(e.id * 1.9 + sd, i, 83) > (busy ? .72 : e.c === 2 ? .42 : .34)) continue;
+          if (hash(e.id * 1.9 + sd, i, 83) > (busy ? .72 : e.c === 2 ? .42 : .34) || insideBend(e, s, q, sd)) continue;
           const o = e.w / 2 - .55, px = q.x - q.dz * sd * o, pz = q.z + q.dx * sd * o; if (G.occupied(px, pz, 4) || mine && Math.hypot(mine.x - px, mine.z - pz) < mine.spec.length / 2 + 3 || this.carAt(px, pz, 6) || G.walls.push({ x: px, z: pz }, 1.2)) continue;
           this.putCar(items, px, pz, Math.atan2(q.dx * sd, q.dz * sd) + (hash(px, pz) - .5) * .05);
         }

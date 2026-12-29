@@ -7,7 +7,7 @@ import { money } from './life.js';
 const N = LEAN ? 500 : 2200, r = (a, b) => a + Math.random() * (b - a);
 export class Tyres {
   constructor(G) {
-    this.G = G; this.i = 0; const g = this.g = new THREE.BufferGeometry(), ix = new Uint16Array(N * 6); for (let i = 0; i < N; i++) ix.set([0, 1, 2, 2, 1, 3].map(k => k + i * 4), i * 6);
+    this.G = G; this.i = 0; const g = this.g = new THREE.BufferGeometry(), ix = new Uint16Array(N * 6); for (let i = 0; i < N; i++) ix.set([0, 2, 1, 2, 3, 1].map(k => k + i * 4), i * 6);
     this.p = new THREE.BufferAttribute(new Float32Array(N * 12), 3).setUsage(THREE.DynamicDrawUsage); this.a = new THREE.BufferAttribute(new Float32Array(N * 12), 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', this.p); g.setAttribute('a', this.a); g.setIndex(new THREE.BufferAttribute(ix, 1));
     this.u = { t: { value: 0 }, k: { value: 1 } }; // a: when it was laid, how dark, side of the tyre
     const m = this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,

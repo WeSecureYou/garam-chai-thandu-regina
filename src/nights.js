@@ -42,7 +42,7 @@ export class Nights {
     for (const { a, w } of dirs) for (const o of w > 13 && !LEAN && !red ? [-.24, .24] : [0]) { const r = R + 6, q = a + o; T.carQueue.push([pick(P), x + S(q) * r, z + C(q) * r, q + Math.PI + rnd(.5, -.5) + (o ? 0 : .7), glow()]); }
     const ns = red ? LEAN ? 2 : 3 : LEAN ? 1 : 2; for (let i = 0; i < ns; i++) { const a = dirs[0].a + .8 + i * 6.283 / ns; T.starQueue.push([P[(i * 3 + Math.floor(rnd(P.length))) % P.length], x + S(a) * (R - 1.9), z + C(a) * (R - 1.9), a + Math.PI, glow(), a, i]); }
     const m = LEAN ? 8 : red ? 16 : 20; for (let i = 0; i < m; i++) { const a = i / m * 6.283 + rnd(.12, -.12); if (dirs.some(d => Math.abs(angd(d.a, a)) < .12)) continue; const r = R + rnd(1.6, .2); T.folkQueue.push({ a, r, x: x + S(a) * r, z: z + C(a) * r, seed: Math.floor(rnd(1e6)), yaw: a + Math.PI }); }
-    G.hud.note(red ? X('લાલ સિગ્નલ પર ડોનટ ચાલુ! જોવા જા', 'Donuts at the red light up ahead!') : X('નજીકમાં સ્ટ્રીટ ટેકઓવર! ગાડીઓ ઘૂમે છે', 'Street takeover nearby! Cars are spinning'), 'msg'); this.hype = 0; return true;
+    this.hype = 0; return true;
   }
   spin(q, T, dt, on, stop) { // donuts: the nose points in, the tail hangs out and smokes
     const c = q.c; if (c === this.G.player.car || c.gone) return; q.go = clamp((q.go ?? 1) + (stop ? -dt / .35 : dt), 0, 1); if (!stop) q.k = clamp(q.k + (on ? dt / 1.8 : -dt / 1.8), 0, 1); /* somebody there: the driver stops where the car is */ if (q.k <= 0) { c.burn = c.slip = c.vx = c.vz = 0; c.brake = true; return; }
@@ -68,7 +68,12 @@ export class Nights {
     const star = T.stars.find(q => q.k > .5 || q.c.burn > .5); if (d < 130 && star) { const id = star.c.spec.engine; if (!T.eng || T.eng.key !== id) { T.eng?.stop(); T.eng = G.audio.engine(id); if (T.eng) T.eng.key = id; } T.eng?.set({ rpm0to1: .82 + .12 * S(G.time * 9), throttle: 1, x: star.c.x, z: star.c.z }); if ((T.sk = (T.sk || 0) - dt) < 0) { T.sk = .85; G.sfx('skid', star.c); } } else if (T.eng) { T.eng.stop(); T.eng = null; }
     if (d < 85 && !T.raid && T.cars[0] && (T.bt = (T.bt || 0) - dt) < 0) { T.bt = .47; G.sfx('thump', T.cars[0]); }
     if (d < 45 && !T.raid && (T.say = (T.say ?? 2) - dt) < 0) { T.say = rnd(17, 10); const f = pick(T.folk); if (f) G.bark({ x: f.x, z: f.z, c: f.ch, ch: f.ch }, pick(LOUD)); }
-    if (d < 60 && !T.told) { T.told = 1; G.hud.note(me ? X('વચ્ચે જઈને ડોનટ માર: W + Space દબાવી વળાંક આપ', 'Roll into the middle and do a donut: hold W + Space and steer') : X('ગાડી લઈને આવ અને વચ્ચે ડોનટ માર', 'Bring a car and do a donut in the middle'), 'msg'); }
+    // A spectator can come back behind the wheel. Retire the tip once they try it.
+    if (d < 60 && !T.raid) {
+      const role = me ? 'driver' : 'spectator';
+      if (T.told !== role) { T.told = role; T.tipUntil = T.t + 6; }
+      if (me?.burn > .4) T.tipUntil = 0;
+    }
     if (!T.raid && T.t > T.end) { T.raid = 1; T.t = 0; T.end = 1e9; const f = pick(T.folk); if (d < 70 && !T.calm) { if (f) G.bark({ x: f.x, z: f.z, c: f.ch, ch: f.ch }, RUN); G.hud.note(RUN, 'warn'); } if (!T.calm && this.hype > 5 && d < 70) G.crime(1); for (let i = 0; i < (T.calm ? 0 : 2); i++) { const c = G.traffic.spawnAI(70, 170, 'police'); if (c) c.siren = 1; } for (const q of T.stars) setTimeout(() => this.free_(q.c), 1900 + rnd(900)); for (const c of T.cars) setTimeout(() => this.free_(c), rnd(5200, 1500)); }
     if (T.raid && T.t > 9) this.close();
   }

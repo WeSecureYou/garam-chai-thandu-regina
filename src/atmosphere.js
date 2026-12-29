@@ -72,7 +72,7 @@ const prairie = (lean) => `
   uniform sampler2D uCloudNoise;
   uniform vec3 uHorizon, uMoon, uBolt;
   uniform float uGold, uDusk, uDark, uIce, uOvercast, uRain, uHaze;
-  uniform float uCumulus, uStratus, uStorm, uTorn, uCrisp, uAurora, uFlash, uFogK;
+  uniform float uPale, uCumulus, uStratus, uStorm, uTorn, uCrisp, uAurora, uFlash, uFogK;
 
   vec3 prairieSky(vec3 d, vec3 sun, vec3 daylight, vec3 disc) {
     float y = max(d.y, 0.0);
@@ -126,7 +126,7 @@ const prairie = (lean) => `
 
     // Overcast & storm sky background — matches uHorizon seamlessly at the bottom.
     if (uOvercast > 0.01) {
-      vec3 ovBase = mix(vec3(0.28, 0.33, 0.39), uHorizon, exp(-y * 6.0));
+      vec3 ovBase = mix(vec3(0.28, 0.33, 0.39) * uPale, uHorizon, exp(-y * 6.0));
       vec3 stBase = mix(vec3(0.09, 0.12, 0.155), uHorizon, exp(-y * 5.0));
       vec3 overcastSky = mix(ovBase, stBase, uStorm * 0.92);
       sky = mix(sky, overcastSky, uOvercast * 0.82 + 0.18 * smoothstep(0.72, 0.98, uOvercast));
@@ -206,7 +206,7 @@ export function createAtmosphere(sun, moon, horizon, lean = false) {
     uBolt: { value: new THREE.Vector3(0.2, 0.25, -0.9) },
     uGold: { value: 0 }, uDusk: { value: 0 }, uDark: { value: 0 },
     uOvercast: { value: 0 }, uIce: { value: 0 }, uRain: { value: 0 }, uHaze: { value: 0 }, uFogK: { value: 0 },
-    uCumulus: { value: 0 }, uStratus: { value: 0 }, uStorm: { value: 0 },
+    uPale: { value: 1 }, uCumulus: { value: 0 }, uStratus: { value: 0 }, uStorm: { value: 0 },
     uTorn: { value: 0 }, uCrisp: { value: 0 }, uAurora: { value: 0 }, uFlash: { value: 0 },
   });
 
@@ -323,7 +323,7 @@ export function createAtmosphere(sun, moon, horizon, lean = false) {
           // Overcast soft structure.
           if (uOvercast > 0.01) {
             vec3 ovCol = mix(vec3(0.32, 0.36, 0.42), vec3(0.70, 0.74, 0.79), clamp(lit * 0.85 + h * 0.25, 0.0, 1.0));
-            stepCol = mix(stepCol, ovCol * mix(0.24, 1.0, dayFactor), uOvercast * 0.78 * (1.0 - uStorm * 0.6));
+            stepCol = mix(stepCol, ovCol * uPale * mix(0.24, 1.0, dayFactor), uOvercast * 0.78 * (1.0 - uStorm * 0.6));
           }
 
           // Storm: heavy dark bases, strong contrast, lightning flash inside.

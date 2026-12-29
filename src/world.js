@@ -42,6 +42,9 @@ export function parseMap(m, outer = { b: {}, s: {} }) {
 export function sampleEdge(e, s, out = {}) { // position + tangent at distance s
   s = Math.max(0, Math.min(e.len, s)); let i = 1; while (i < e.cum.length - 1 && e.cum[i] < s) i++; const t = (s - e.cum[i - 1]) / (e.cum[i] - e.cum[i - 1] || 1), p = e.p, x0 = p[i * 2 - 2], z0 = p[i * 2 - 1], dx = p[i * 2] - x0, dz = p[i * 2 + 1] - z0, l = Math.hypot(dx, dz) || 1; out.x = x0 + dx * t; out.z = z0 + dz * t; out.dx = dx / l; out.dz = dz / l; return out;
 }
+// is the kerb on side sd (1 right, -1 left, seen along the road) the inside of a sharp bend here? Nobody parks there: cars going round it would cut through
+const BD = {};
+export const insideBend = (e, s, q, sd) => { for (const r of [-9, -4.5, 4.5, 9]) { sampleEdge(e, s + r, BD); if ((BD.dz * q.dx - BD.dx * q.dz) * sd * Math.sign(r) > .39) return true; } return false; };
 // ---------- spatial hash of wall segments
 export class Walls {
   constructor(M) { this.C = 16; this.g = new Map(); this.box = []; for (const b of M.blds) this.house(b); }
@@ -388,6 +391,10 @@ vec2 pudRip(vec2 p,float t,float pool){
           float tone=clamp(n1.g*.55+n2.b*.55+(n3.r-.5)*.42-.05,0.,1.);
           if(l==1.) tone=mix(tone,step(.5,fract(vW.x/9.)),.42);
           gc=mix(uGA,uGB,tone)*(.78+.44*n1.b)*mix(clamp(gd,vec3(.32),vec3(1.75)),vec3(1.),gFar*.55);
+          { // no lawn is one green: straw where it dried out, deep green where water stands, seen from any distance
+            float dry=smoothstep(.45,.62,n1.r*.5+big*.3+n2.g*.2)*(l==1.?.3:1.), lush=smoothstep(.46,.62,n1.g*.6+n3.b*.4)*(1.-dry);
+            gc=mix(gc,gc*vec3(1.75,1.28,1.25)+vec3(.018,.013,.004),dry*.75); gc*=mix(vec3(1.),vec3(.72,.88,.70),lush*.7);
+          }
           if(uLit>.01){
             vec3 ld=scD(vW/1.7+warp*.2,11);
             float lm=uLit*smoothstep(.44,.66,n2.g*.62+n3.b*.38+(n1.r-.5)*.5)*(l==1.?.35:1.);
@@ -1697,7 +1704,7 @@ export class City {
     this.detail = (opt.view || 900) > 850 ? 2 : (opt.view || 900) > 600 ? 1 : 0;
     this.ground = new Ground(M, U, opt, this.groundU); this.group.add(this.ground.group); this.walls = opt.walls; this.mat = facadeMaterial(opt.aniso, U, opt.pics); this.mat.shadowSide = THREE.FrontSide;
     this.tiles = new Map(); this.queue = []; const T = new Map(), pend = new Map(), self = this; const tk = (x, z) => Math.floor(x / TILE) + ',' + Math.floor(z / TILE); const at = k => { let t = T.get(k); if (!t) T.set(k, t = { b: [], e: [], s: [] }); return t; }; this.T = { has: k => T.has(k) || pend.has(k) || !!M.outer.b[k] || !!M.outer.s[k], get: k => { self.grow(k); return T.get(k); } }; this.at = at; this.at0 = k => T.get(k); this.pend = pend; const far = new GB();
-    for (const b of M.blds) { b.h = HEIGHT[b.name] || b.h; if (b.h > 26 || /Legislative/.test(b.name)) { const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3); if (named(far, b)) continue; block(far, b, r, r2, b.name, null); if (/Legislative|Brandt|Rosary/.test(b.name)) { const big = M.blds.filter(q => q.n === b.n).every(q => q.r <= b.r); if (big) landmark(far, b, b.name); } } else at(tk(b.x, b.z)).b.push(b); }
+    for (const b of M.blds) { b.h = HEIGHT[b.name] || HEIGHT[b.i] || b.h; if (b.h > 26 || /Legislative/.test(b.name)) { const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3); if (named(far, b)) continue; block(far, b, r, r2, b.name, null); if (/Legislative|Brandt|Rosary/.test(b.name)) { const big = M.blds.filter(q => q.n === b.n).every(q => q.r <= b.r); if (big) landmark(far, b, b.name); } } else at(tk(b.x, b.z)).b.push(b); }
     this.lod = new Lod(); this.lod.far = this.detail >= 2 ? 1 : this.detail ? .85 : .7; this.lod.add(far.geo(), this.mat, this.group, 250);
     for (const e of M.edges) if (e.c <= 3) { let l = ''; for (let s = 0; s <= e.len + 19; s += 20) { const q = sampleEdge(e, s), k = tk(q.x, q.z); if (k !== l) { l = k; let a = pend.get(k); if (!a) pend.set(k, a = []); if (a.at(-1) !== e) a.push(e); } } }
     for (const s of M.signs) at(tk(s[0] / 10, s[1] / 10)).s.push(s);

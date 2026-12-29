@@ -45,7 +45,7 @@
   #ui #speed:not([hidden]) ~ #street{display:none}
   #ui #prompt{max-width:calc(100% - 36px);white-space:normal;text-align:center;line-height:1.32}
   #ui #sub:not(:empty){border-radius:var(--r1);background:var(--smoke-2);padding:8px 14px}
-  #ui #sub:not(:empty) ~ #prompt{visibility:hidden}
+  #ui:not(.guiding) #sub:not(:empty) ~ #prompt{visibility:hidden}
   #ui:has(#speed:not([hidden])) :is(#sub,#prompt){bottom:calc(132px + var(--sb))!important}
 }
 @media (max-width:760px) and (orientation:portrait){
