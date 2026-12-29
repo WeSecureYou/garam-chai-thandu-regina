@@ -262,7 +262,16 @@ export class Cloud {
       <section class="acct">${body}<p class="connectivity" role="status"></p>${!code && !rec ? privacy : ''}</section></div>`);
     s.classList.add('main','access');
     if (signed && !code) { h.back(s, finish); s.querySelector('header').prepend(h.bk); }
-    else { s.locked = true; s._esc = () => true; }
+    else {
+      s.locked = true;
+      s._esc = key => {
+        if (key !== 'Escape' || s.getAttribute('aria-busy') === 'true') return true;
+        const details = s.querySelector('details[open]');
+        if (details) { details.open = false; details.querySelector('summary').focus(); }
+        else if (!code && !log) s.querySelector('[data-a="m:log"]')?.click();
+        return true;
+      };
+    }
     const f = s.querySelector('form');
     if (f && this.named) f.elements.name.value = this.me.name;
     h.connection();
