@@ -25,10 +25,12 @@ import { casinoRoom } from './room-casino.js';
 import { spiceRoom, dinerRoom, grillRoom, tavernaRoom } from './room-dine.js';
 import { leafRoom, bookRoom, petRoom, nailRoom } from './room-trade.js';
 import { sportRoom, shoeRoom, bridalRoom, jewelRoom, cleanRoom } from './room-wear.js';
+import { artRoom, flowerRoom, musicRoom, travelRoom } from './room-craft.js';
+import { bakerRoom, scoopRoom, bottleRoom } from './room-sweet.js';
 import { known } from './room-names.js';
 
 const ROOM = { coffee: timsRoom, pharmacy: pharmacyRoom, fuelshop: gasRoom, electronics: techRoom, restaurant: restaurantRoom, fastfood: fastRoom, pizza: pizzaRoom, bigbox: barnRoom, furniture: homeRoom };
-const NAMED = { clothes: clothesRoom, thrift: thriftRoom, tech: techRoom, home: homeRoom, grocery: groceryRoom, mini: miniRoom, gas: gasRoom, barn: barnRoom, auto: autoRoom, gift: giftRoom, salon: salonRoom, clinic: clinicRoom, restaurant: restaurantRoom, spice: spiceRoom, diner: dinerRoom, grill: grillRoom, taverna: tavernaRoom, noodle: noodleRoom, pub: pubRoom, pizza: pizzaRoom, cafe: cafeRoom, fast: fastRoom, sub: subRoom, desk: receptionRoom, leaf: leafRoom, book: bookRoom, pets: petRoom, nails: nailRoom, sport: sportRoom, shoes: shoeRoom, bridal: bridalRoom, jewel: jewelRoom, clean: cleanRoom };
+const NAMED = { clothes: clothesRoom, thrift: thriftRoom, tech: techRoom, home: homeRoom, grocery: groceryRoom, mini: miniRoom, gas: gasRoom, barn: barnRoom, auto: autoRoom, gift: giftRoom, salon: salonRoom, clinic: clinicRoom, restaurant: restaurantRoom, spice: spiceRoom, diner: dinerRoom, grill: grillRoom, taverna: tavernaRoom, noodle: noodleRoom, pub: pubRoom, pizza: pizzaRoom, cafe: cafeRoom, fast: fastRoom, sub: subRoom, desk: receptionRoom, leaf: leafRoom, book: bookRoom, pets: petRoom, nails: nailRoom, sport: sportRoom, shoes: shoeRoom, bridal: bridalRoom, jewel: jewelRoom, clean: cleanRoom, art: artRoom, flowers: flowerRoom, music: musicRoom, travel: travelRoom, baker: bakerRoom, scoop: scoopRoom, bottles: bottleRoom };
 const DOLLAR = /dollar|giant tiger|party|bulk barn|toys/i, DESK = /realty|insur|clinic|dental|dentist|law|legal|account|tax|financ|travel|agency|consult|physio|chiro|optical|medical|centre for|services?\b|studio|school|academy|fitness|gym|yoga/i;
 const SALON = /barber|salon|hair|beauty|nail|\bspa\b|lash|brow|tattoo|cabello|cuts|clips|chatters/i, AUTO = /\btires?\b|\bauto(?!graph)|\blube|oil change|muffler|transmission|speedy glass|collision|battery|car ?wash/i;
 // what sells things over a counter, against offices, clinics, halls and flats, which get a reception

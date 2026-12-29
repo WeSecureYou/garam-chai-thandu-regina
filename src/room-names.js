@@ -1,6 +1,11 @@
 // Shops whose name does not say what they sell, or says the wrong thing: which room they open, and what is on their list.
 // A row is [room, menu, names]; a name matches from its start. Checked with: NAMES=1 node studio/shopcheck.mjs .
 const T = [
+  ['baker', 'baker', "northgate bakery|dessart|99 cake|isamarga|cobs bread|brewed awakening bakery|sweet chaperone|fresh and sweet"], ['baker', 'choc', "filigree|le macaron|lindt"],
+  ['scoop', 'scoop', "dandy's artisan|polar palace"], ['scoop', 'boba', "gong cha|so tealicious|nhu y tea"], ['scoop', 'juice', "juice zone|jugo juice|booster juice"],
+  ['bottles', 'bottles', "sobey'?s liquor|co-op liquor|dewdney liquor|willow park wine|urban cellars|the lb liquor|cost can liq|winecraft"],
+  ['art', 'art', "viada studio|cre8tive|10 tiny canvases|the atelier|studio 13|perimeters studio|the junction creative|star art studio|base studio|studio s$|assiniboia gallery|slate fine art"],
+  ['flowers', 'flowers', "rose and vine|the flower hut|wascana flower|grower direct|pink rose|crocus and ivy"], ['music', 'music', "b sharp music|st johns music|long & mcquade|vintage vinyl"], ['travel', 'travel', "marlin travel|easy fly|sunbird travel|c world travel"],
   ['sport', 'sport', "rider store|the running room|west 49|jd sports|extreme hockey|vari-sport|havik|atmosphere|olympic super|sport chek"], ['shoes', 'clothes', "iannone's|payless shoe|designer shoe|the shoe company"],
   ['bridal', 'clothes', "jessica bridal|the bridal boutique|nwl contemporary|lots of looks"], ['jewel', 'jewel', "leanne's jewel|elite goldsmiths|lovisa|claire's|hillberg|victoria jew"],
   ['clean', 'clothes', "deluxe tailors|belgian cleaners|cho's alterations|we stitch|natural cleaners|kim-le|seaspray laundry|busy bee cleaners"], ['salon', 'gift', 'sport clips'], ['gift', 'gift', 'michaels'],
@@ -18,7 +23,7 @@ const T = [
   ['gas', 'fuel', 'circle k|regina discount gas|prairie gas|co-op (gas|propane|cardlock)|mobil @'], ['gas', 'mini', 'lucky 33|cost can liq|willow park wine|urban cellars|sobeys liquor|co-op liquor'],
   ['barn', 'hardware', "cabela's|sherwin|u-haul|dutch growers|plant ranch|west 25th|unique gardens|nutrien|brandt peter|derkson|cowtown|village rv|johnny's hot tub|co-op home centre|superstore garden"], ['barn', 'sport', 'golf town|western cycle|dutch cycle|fresh air exp'],
   ['auto', 'hardware', "rudy's breaks|midas|micro tune|wow cars|tri's dent|crestview|kia$|vy infinity|wheaton|taylor volks|regina motor|adas|partsource|co-op car ?wash"],
-  ['gift', 'gift', "lindt|crocus and ivy|spirit halloween|bentley|barker's|pink rose|long & mcquade|burns - hanley|tiger tiger|stuffy riders|fabricland|succulicious|sephora"],
+  ['gift', 'gift', "lindt|spirit halloween|bentley|barker's|burns - hanley|tiger tiger|stuffy riders|fabricland|succulicious|sephora"],
   ['salon', 'gift', "instyle|scissors & spice|tommy gun's|tan fx|fabutan|cosmo prof"],
   ['clinic', 'pharm', 'fyidoctors|spectrum eye|pasqua hospital|regina general hospital'],
   ['spice', 'indian', "dawat|india palace|taste of pakistan|dosa and|rasoi|tandoori|i dine indian|da india|tamarind|little nepal|ginger garlic|afghan cuisine|marhaban|regency palace|turkish express"],
