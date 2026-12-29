@@ -1281,22 +1281,29 @@ function dominion(b) {
   soffit(sq(3.15), 29.3, brickD); walls(sq(3.15), 29.3, 30.5, stone, T.lime); ring(sq(3.15), 29.2, 29.5, .1, stoneL); roof(sq(3.15), 30.5); walls(sq(2.6), 30.5, 31.3, stone, T.lime); roof(sq(2.6), 31.3); walls(sq(1.9), 31.3, 32, stone, T.lime); roof(sq(1.9), 32);
 }
 
-// Leader Building, 1853 Hamilton Street (1912): white glazed terracotta, two end piers with ornate single windows, six bays of windows between them
+// Leader Building, 1853 Hamilton Street (1912): warm ivory glazed terracotta (fine tile blocks, no coarse limestone), two end piers with ornate single windows, six bays of windows between them
 function leader(b) {
-  const P = pts(b.p), bb = bbox(P), H = b.h, terra = C('#f0eee6'), shade = C('#d9d6cb'), dk = C('#2c2f31'), buff = C('#b89e7c'), frame = C('#eceae2'), y1 = 5.2, fh = (H - 1.6 - y1) / 5;
-  for (const e of edges(P)) { const west = e.nx < -.7; rect(e, 0, e.len, 0, H, 0, west ? terra : buff, west ? T.lime : T.brick); if (!west && e.len > 8) for (let f = 0; f < 5; f++) bays(e, 4.2, sc => win(e, sc, 1.1, y1 + f * fh + .8, 1.7, shade), 1); }
+  const P = pts(b.p), bb = bbox(P), H = b.h, terra = C('#f4f0e4'), terraD = C('#dfd9c6'), shade = C('#c7c0aa'), dk = C('#272b2e'), buff = C('#b89e7c'), frame = C('#ede9dc'), y1 = 5.2, fh = (H - 1.6 - y1) / 5;
+  for (const e of edges(P)) { const west = e.nx < -.7; rect(e, 0, e.len, 0, H, 0, west ? terra : buff, west ? T.plain : T.brick); if (!west && e.len > 8) for (let f = 0; f < 5; f++) bays(e, 4.2, sc => win(e, sc, 1.1, y1 + f * fh + .8, 1.7, shade), 1); }
   const f = edge([bb.x0 - .05, bb.z1 - .3], [bb.x0 - .05, bb.z0]), Le = f.len, pier = 5.4;
-  slab(f, 0, Le, 0, H - 1.4, -1.5, .15, terra, T.lime); for (const s of [0, Le - pier]) slab(f, s, s + pier, 0, H - 1.4, .15, .55, terra, T.lime);
-  for (let y = y1 + .6; y < H - 2; y += .62) for (const s of [.02, Le - pier + .02]) rect(f, s, s + pier - .04, y, y + .035, .565, shade); // the joints of the terracotta
-  // street: shop glass between piers, and the belt that carries the name
+  slab(f, 0, Le, 0, H - 1.4, -1.5, .15, terra, T.plain); for (const s of [0, Le - pier]) slab(f, s, s + pier, 0, H - 1.4, .15, .56, terra, T.plain);
+  // fine glazed terracotta tile joints on piers and spandrels
+  if (!LOW) for (let y = y1 + .55; y < H - 1.8; y += .58) for (const s of [.02, Le - pier + .02]) rect(f, s, s + pier - .04, y, y + .03, .572, shade);
+  // street: shop glass between piers, and the frieze belt that carries the carved name (omitted)
   const n = 6, w = (Le - 2 * pier) / n; for (let i = 0; i < 2; i++) { const a = pier + i * 3 * w + .4, z = a + 3 * w - .8; rect(f, a, z, .2, 3.9, .17, dk); for (let k = 0; k < 4; k++) pane(f, a + (z - a) * k / 4 + .05, a + (z - a) * (k + 1) / 4 - .05, .5, 3, .2); rect(f, a, z, 3.05, 3.2, .22, frame); pane(f, a + .05, z - .05, 3.25, 3.85, .2); }
   for (const s of [pier / 2, Le - pier / 2]) { rect(f, s - 1.2, s + 1.2, .15, 3.4, .57, dk); pane(f, s - 1.05, s + 1.05, .3, 3.3, .6); }
-  slab(f, -.1, Le + .1, 4.2, 4.45, 0, .8, shade); slab(f, 0, Le, 4.45, 5.05, 0, .66, terra, T.lime); slab(f, -.1, Le + .1, 5.05, y1, 0, .85, terra);
+  slab(f, -.1, Le + .1, 4.2, 4.45, 0, .82, shade); slab(f, 0, Le, 4.45, 5.05, 0, .68, terra, T.plain); slab(f, -.1, Le + .1, 5.05, y1, 0, .86, terra, T.plain);
   for (let k = 0; k < 5; k++) { const y = y1 + k * fh + .75;
-    for (let g3 = 0; g3 < 2; g3++) { const c = pier + (g3 + .5) * 3 * w; for (const q of [-1, 0, 1]) { const ww = q ? 1.15 : 1.75, sc = c + q * 1.95; rect(f, sc - ww / 2 - .14, sc + ww / 2 + .14, y - .12, y + 2.05, .18, shade); pane(f, sc - ww / 2, sc + ww / 2, y, y + 1.9, .22); rect(f, sc - ww / 2, sc + ww / 2, y + .92, y + 1, .26, frame); if (!q) rect(f, sc - .04, sc + .04, y, y + 1.9, .26, frame); }
-      if (k) for (const q of [-1.95, 0, 1.95]) { slab(f, c + q - .62, c + q + .62, y - .72, y - .3, .15, .24, shade, T.lime); poly([f.P(c + q - .4, y - .51, .26), f.P(c + q, y - .66, .26), f.P(c + q + .4, y - .51, .26), f.P(c + q, y - .36, .26)], N(f), terra); } }
-    for (const s of [pier / 2, Le - pier / 2]) { slab(f, s - 1.05, s + 1.05, y - .14, y + .02, .55, .78, terra); for (const q of [-.92, .92]) slab(f, s + q - .1, s + q + .1, y, y + 1.95, .55, .7, terra); slab(f, s - 1.15, s + 1.15, y + 1.95, y + 2.15, .55, .8, terra); rect(f, s - .82, s + .82, y, y + 1.95, .57, dk); pane(f, s - .76, s + .76, y + .05, y + 1.28, .6); pane(f, s - .76, s + .76, y + 1.4, y + 1.9, .6); rect(f, s - .03, s + .03, y, y + 1.9, .63, frame); roundel_(f, s, y + 2.35, .3, terra); } }
-  slab(f, -.1, Le + .1, y1 + 4 * fh + .02, y1 + 4 * fh + .3, 0, .85, shade); for (let s = .3; s < Le; s += .7) slab(f, s, s + .28, H - 1.75, H - 1.4, .5, .95, shade); slab(f, -.2, Le + .2, H - 1.4, H - .85, -.2, 1.25, terra); slab(f, 0, Le, H - .85, H + .5, -.4, .3, terra, T.lime);
+    for (let g3 = 0; g3 < 2; g3++) { const c = pier + (g3 + .5) * 3 * w; for (const q of [-1, 0, 1]) { const ww = q ? 1.15 : 1.75, sc = c + q * 1.95; rect(f, sc - ww / 2 - .14, sc + ww / 2 + .14, y - .12, y + 2.05, .18, shade); pane(f, sc - ww / 2, sc + ww / 2, y, y + 1.9, .22); rect(f, sc - ww / 2, sc + ww / 2, y + .92, y + 1.0, .26, frame); if (!q) rect(f, sc - .04, sc + .04, y, y + 1.9, .26, frame); }
+      // raised diamond-and-ring terracotta medallions in every spandrel band
+      if (k) for (const q of [-1.95, 0, 1.95]) { slab(f, c + q - .66, c + q + .66, y - .76, y - .26, .15, .28, terraD, T.plain); poly([f.P(c + q - .44, y - .51, .31), f.P(c + q, y - .7, .31), f.P(c + q + .44, y - .51, .31), f.P(c + q, y - .32, .31)], N(f), shade); poly([f.P(c + q - .26, y - .51, .33), f.P(c + q, y - .61, .33), f.P(c + q + .26, y - .51, .33), f.P(c + q, y - .41, .33)], N(f), terra); }
+      // ornate cartouche crest centered over each 3-window group at the 4th-floor cornice
+      if (k === 3 && !LOW) { slab(f, c - .55, c + .55, y + 2.08, y + 2.75, .16, .46, terraD, T.plain); slab(f, c - .32, c + .32, y + 2.18, y + 2.65, .46, .58, terra, T.plain); } }
+    for (const s of [pier / 2, Le - pier / 2]) { slab(f, s - 1.08, s + 1.08, y - .14, y + .03, .55, .8, terra, T.plain); for (const q of [-.94, .94]) slab(f, s + q - .1, s + q + .1, y, y + 1.95, .55, .72, terra, T.plain); slab(f, s - 1.18, s + 1.18, y + 1.95, y + 2.18, .55, .82, terra, T.plain); rect(f, s - .82, s + .82, y, y + 1.95, .57, dk); pane(f, s - .76, s + .76, y + .05, y + 1.28, .6); pane(f, s - .76, s + .76, y + 1.4, y + 1.9, .6); rect(f, s - .03, s + .03, y, y + 1.9, .63, frame); roundel_(f, s, y + 2.38, .34, shade); roundel_(f, s, y + 2.38, .22, terra); } }
+  // strong projecting cornice below top floor + modillion main cornice
+  slab(f, -.12, Le + .12, y1 + 4 * fh + .02, y1 + 4 * fh + .34, 0, .92, shade);
+  if (!LOW) for (let s = .3; s < Le; s += .7) slab(f, s, s + .28, H - 1.75, H - 1.4, .5, .95, shade);
+  slab(f, -.22, Le + .22, H - 1.4, H - .82, -.2, 1.3, terra, T.plain); slab(f, 0, Le, H - .82, H + .5, -.4, .32, terra, T.plain);
   roof(P, H); const bk = offset(P, -5); walls(bk, H, H + 2.6, C('#a5a49e'), T.metal); roof(bk, H + 2.6);
 }
 const roundel_ = (e, s, y, r, col) => poly(Array.from({ length: 10 }, (_, i) => e.P(s + Math.cos(i * .62832) * r * 1.7, y + Math.sin(i * .62832) * r, .72)), N(e), col);
