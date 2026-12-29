@@ -546,7 +546,7 @@ export class Phone {
       }
       const L = s.msgs.filter(m => m.f.en === this.arg);
       L.forEach(m => m.u = 0);
-      return `<button class="bk wa-bk" data-a="back" aria-label="Back">${chev}</button><div class="wa"><div class="top">${av({ gu: L[0]?.f.gu || '?' }, 40)}<span><b>${this.b(L[0]?.f || X('', ''))}</b></span></div><div class="wa-msgs">${[...L].reverse().map(m => `<div class="bub"><p>${this.t(m.t)}</p><small>${esc(m.d)}</small></div>`).join('')}</div></div>`;
+      return `<button class="bk wa-bk" data-a="back" aria-label="Back">${chev}</button><div class="wa"><div class="top">${av({ gu: L[0]?.f.gu || '?' }, 40)}<span><b>${this.b(L[0]?.f || X('ચેટ', 'Chat'))}</b></span></div><div class="wa-msgs">${[...L].reverse().map(m => `<div class="bub"><p>${this.t(m.t)}</p><small>${esc(m.d)}</small></div>`).join('')}</div></div>`;
     }
     const by = new Map();
     for (const m of s.msgs) {
