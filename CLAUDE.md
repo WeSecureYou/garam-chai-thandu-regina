@@ -53,10 +53,8 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - Water is drawn before the ground and writes depth: what should show at its edge (wet sand, swash) must lie above 0.14.
 - Queued Mac jobs wait 10-60 min: run them from a frozen copy of the tree and keep editing meanwhile.
 - People can be tested without a browser: `studio/motion/people/{gait,fight-test,enter-test,steps-test,fp-test}.mjs` run the real bodies in plain node in seconds.
-- Never judge longest frames in a run that also takes pictures: each picture stops the game. Time first, picture after.
 - To hide part of the player's body from one camera only, shorten `drawRange` in `onBeforeRender`: no new shader, and the shadow stays whole.
 - One prop model that throws stops the game loading: build every `*_KINDS` model in node (vite ssrLoadModule) first.
-- Hiding one object to count its draw calls swings with shadow updates: time whole frames into a render target instead.
 - Traffic numbers swing with the seed (one build: 0 to 6 collisions). Compare at least four seeds of `studio/motion/traffic-test.mjs`, the live build on the same ones.
 - Rebuilding a car's metal is 15 ms a blow: hand it to `S.damage`, which bends it in slices of 2.5 ms a frame, never `deform` in one go during play.
 - A test that steps the game by hand does not move the sky: set `G.U.night.value` too, or night things close as if by day.
@@ -67,3 +65,6 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - Crashes without a browser, in seconds: `studio/motion/{crumple-still,dent-test,blow-test}.mjs` draw the dents, hit every vehicle, measure the slide.
 - What a friend sees is drawn about 0.1 s late, but their message says at once what they do: on the frame they change (car, seat, fall) place them by the message, not by the late position.
 - A friend's side can be tested without a browser: `studio/motion/people/seen-test.mjs` runs exit, seat and fall over a 20-a-second line in seconds.
+- Code that first runs when a shop opens is about ten times slower in the browser than in node: let the warm-up room run it once while loading.
+- Stripes at the same place on the screen in two different rooms come from a screen pass, not from the walls or their light: compare two pictures before touching either.
+- `I.mat()` and the surface names of `K.put()` are both plain strings: a colour handed to `K.put` throws "reading '0'".

@@ -173,7 +173,7 @@ export class RoomKit {
   // a small round downlight sunk in the ceiling
   pot(x, y, z, color = '#ffe7c2', i = 1, down = 1) { const I = this.I; I.put(new THREE.CylinderGeometry(.095, .095, .02, 16), I.mat('#efece4', .5), x, y - .01, z); I.put(new THREE.CylinderGeometry(.065, .065, .012, 16), I.mat(color, 1, 0, 2.2), x, y - .024, z); this.tubes.push([x, z, .16, .16, color]); this.light(x, y - .06, z, color, i, down); }
   // a mirror; mirrors() puts the picture in once the room stands
-  mirror(w, h, x, y, z, ry, near) { const I = this.I; this.mirrorMat ||= this.keep(new THREE.MeshBasicMaterial({ color: '#7d8488', map: this.up(canvasTex(4, 4, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 4, 4); })) })); const g = this.keep(new THREE.PlaneGeometry(w, h)), q = new THREE.Mesh(g, this.mirrorMat); q.position.set(x, y, z); q.rotation.y = ry; I.g.add(q); const k = ry.toFixed(1), M = this.mirrors.get(k) || this.mirrors.set(k, { x, y, z: near ? z + Math.cos(ry) * .12 : 0, ry, list: [] }).get(k); M.list.push([q, near ? 0 : Math.sin(ry) ? z * -Math.sin(ry) : x, w, h]); }
+  mirror(w, h, x, y, z, ry, near) { const I = this.I; this.mirrorMat ||= this.keep(new THREE.MeshBasicMaterial({ color: '#7d8488', map: this.up(canvasTex(4, 4, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 4, 4); })) })); const g = this.keep(new THREE.PlaneGeometry(w, h)), q = new THREE.Mesh(g, this.mirrorMat); q.position.set(x, y, z); q.rotation.y = ry; I.g.add(q); const k = ry.toFixed(1), M = this.mirrors.get(k) || this.mirrors.set(k, { x, y, z: near ? z + Math.cos(ry) * .12 : 0, ry, wide: near ? 84 : 60, list: [] }).get(k); M.list.push([q, near ? 0 : Math.sin(ry) ? z * -Math.sin(ry) : x, w, h]); }
   // many little lit screens as one mesh
   screens(list, mt) { this.lit = [list, roomLit(mt)]; }
   // floor, walls, ceiling and the way out, which is always in the south wall
@@ -276,8 +276,8 @@ export async function lookOut(G, o) {
 }
 // fills the room's mirrors, one picture per wall they hang on
 export async function mirrors(I) {
-  const G = I.G; for (const { x, y, z, ry, list } of I.kit?.mirrors.values() || []) {
-    if (G.inside !== I || !G.frame) return; const v = await snap(G, { x: I.g.position.x + x, y, z: I.g.position.z + z, yaw: ry }, 60, 640); if (!v || G.inside !== I) return;
+  const G = I.G; for (const { x, y, z, ry, wide, list } of I.kit?.mirrors.values() || []) {
+    if (G.inside !== I || !G.frame) return; const v = await snap(G, { x: I.g.position.x + x, y, z: I.g.position.z + z, yaw: ry }, wide, 640); if (!v || G.inside !== I) return;
     const map = new THREE.CanvasTexture(v.canvas); map.colorSpace = THREE.SRGBColorSpace; I.kit.up(map); I.kit.mirrorMat.map = map; const m = I.kit.keep(I.kit.mirrorMat.clone()); m.map = map; m.color.setScalar(1.15);
     for (const [q, u, w, h] of list) { const a = q.geometry.attributes.uv, H = .78, W = H * w / h / v.aspect, mid = Math.min(1 - W / 2, Math.max(W / 2, .5 + u * .09)); for (let k = 0; k < a.count; k++) a.setXY(k, mid + (.5 - a.getX(k)) * W, .5 + (a.getY(k) - .5) * H - .03); a.needsUpdate = true; q.material = m; }
   }

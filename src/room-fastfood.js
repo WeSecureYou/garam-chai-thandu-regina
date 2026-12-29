@@ -41,7 +41,7 @@ export function* fastRoom(I, o, K) {
   // bins with a tray shelf on top, wet floor sign
   { const x = -w / 2 + .5, z = d / 2 - .8; K.box(.7, 1.1, .62, 'gloss:#3a3d41', x, 0, z, 0, .03); I.box(.02, .2, .4, black, x + .352, .72, z, 0, .01); for (let k = 0; k < 5; k++) K.box(.42, .012, .3, 'gloss:#5a3a2a', x, 1.1 + k * .014, z, (r() - .5) * .1, .005); K.solid(x, z, .7, .62); for (const s of [-1, 1]) I.put(new THREE.BoxGeometry(.28, .6, .015), I.mat('#f2c21a', .5), 1.7, .29, d / 2 - 1.7 + s * .11, 0, -s * .36); } greenery(K, w / 2 - .5, d / 2 - .55, 1.2, 'gloss:#3a3d41');
   I.lamp(0, 3.1, 2.5, '#fff6e6', 14, 11); I.lamp(0, 3.1, cz, '#fff6e6', 12, 9); I.lamp(-5, 3, 2, '#fff6e6', 10, 8); yield;
-  const p = I.keeper = I.staff(o, .9, cz - .62, 0, 0); yield; I.staff(o, -3.2, -d / 2 + 1.35, Math.PI, 1); yield; I.staff(o, line ? 2.6 : 2.4, cz - .6, 0, 2); I.posts([0, cz], [w / 2 - 1, -d / 2 + 1.6], [[-3, -d / 2 + 1.5], [1.4, -d / 2 + 1.5], [3.4, -d / 2 + 1.5]]);
+  const p = I.keeper = I.staff(o, .9, cz - .53, 0, 0); yield; I.staff(o, -3.2, -d / 2 + 1.35, Math.PI, 1); yield; I.staff(o, line ? 2.6 : 2.4, cz - .6, 0, 2); I.posts([0, cz], [w / 2 - 1, -d / 2 + 1.6], [[-3, -d / 2 + 1.5], [1.4, -d / 2 + 1.5], [3.4, -d / 2 + 1.5]]);
   I.spot(.6, cz + 1, 1.6, 'E', { gu: 'ઓર્ડર આપો', en: 'Order at the counter' }, () => I.ready ? I.collect() : I.menu(o, p)); yield;
   I.walker([[0, 4.5], [0, cz + 1.3], [-4.6, -.6], [-.4, .2]], 1); yield; if (!LEAN && !K.few) I.walker([[4.7, -.3], [4.7, cz + 1.6], [1, -.4], [1, 5], [1, -.2]], 2);
 }
