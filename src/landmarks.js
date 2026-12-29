@@ -502,17 +502,20 @@ function saskpower(b) {
   ring(S, 4.4, 5.5, .35, white);
   // the long wavy north front and the two slanting backs have a window in every bay between white piers over ochre panels;
   // the curved ends are blank cream walls with one column of windows at each edge, as in photograph A
-  const floors = 13, fh = (H - 7.6) / floors, full = new Set(['117,139.6', '120.6,137.2', '126.6,134.2', '140.6,128.5', '153.9,127.1', '161,125.6', '167.6,122.9', '177.1,116.3', '194.3,119.2', '186,126.6', '141,142', '135.6,143.5', '131.2,145.3', '125.4,148.4']), key = q => q.map(v => Math.round(v * 10) / 10).join();
+  const floors = 12, fh = (H - 7.6) / 13, TY = H - 2 - fh, full = new Set(['117,139.6', '120.6,137.2', '126.6,134.2', '140.6,128.5', '153.9,127.1', '161,125.6', '167.6,122.9', '177.1,116.3', '194.3,119.2', '186,126.6', '141,142', '135.6,143.5', '131.2,145.3', '125.4,148.4']), key = q => q.map(v => Math.round(v * 10) / 10).join();
   const ochre = C('#e6d9b4'), E = edges(P); let any = false; for (const e of E) if (full.has(key(e.a)) && full.has(key(e.c))) any = true;
   for (const e of E) {
-    if (e.len < .05) continue; const front = any && (full.has(key(e.a)) || full.has(key(e.c))) && e.len > 4; rect(e, 0, e.len, 4.6, H - 2.5, 0, front ? ochre : cream, T.slab);
+    if (e.len < .05) continue; const front = any && (full.has(key(e.a)) || full.has(key(e.c))) && e.len > 4; rect(e, 0, e.len, 4.6, TY, 0, front ? ochre : cream, T.slab);
     if (!front) { if (e.len > 4.5) for (const s of e.len > 9 ? [1.4, e.len - 1.4] : [e.len / 2]) for (let k = 0; k < floors; k++) win(e, s, 1.1, 6.2 + k * fh, fh * .5, null, .03); continue; }
-    bays(e, 2.9, (sc, w) => { for (let k = 0; k < floors; k++) { const y = 6 + k * fh; pane(e, sc - w / 2 + .42, sc + w / 2 - .42, y, y + fh * .5, .06); if (!LOW) for (const q of [-1, 1]) rect(e, sc + q * w / 7 - .04, sc + q * w / 7 + .04, y, y + fh * .5, .1, white); } slab(e, sc - w / 2 - (sc > w ? .4 : 0), sc - w / 2 + .4, 5.5, H - 2.5, 0, .28, white); });
-    slab(e, e.len - .36, e.len, 5.5, H - 2.5, 0, .4, white);
+    bays(e, 2.9, (sc, w) => { for (let k = 0; k < floors; k++) { const y = 6 + k * fh; pane(e, sc - w / 2 + .42, sc + w / 2 - .42, y, y + fh * .5, .06); if (!LOW) for (const q of [-1, 1]) rect(e, sc + q * w / 7 - .04, sc + q * w / 7 + .04, y, y + fh * .5, .1, white); } slab(e, sc - w / 2 - (sc > w ? .4 : 0), sc - w / 2 + .4, 5.5, TY + .5, 0, .28, white); });
+    slab(e, e.len - .36, e.len, 5.5, TY + .5, 0, .4, white);
   }
-  ring(S, H - 2.7, H - 2, .6, white); roof(P, H - 2);
+  ring(S, TY - .2, TY + .15, .42, white); roof(P, TY);
+  // top storey all of glass, a step behind the front, with a white fin at every bay
+  const top = offset(S, -1.3); for (const e of edges(top)) { if (e.len < .3) continue; rect(e, 0, e.len, TY, H - 2, 0, white, T.metal); if (e.len > 1.5) bays(e, 2.9, (sc, w) => { pane(e, sc - w / 2 + .1, sc + w / 2 - .1, TY + .75, H - 2.35, .05); rect(e, sc - w / 2 + .1, sc + w / 2 - .1, TY + 1.5, TY + 1.58, .08, white); slab(e, sc - w / 2 - .1, sc - w / 2 + .1, TY, H - 1.9, 0, 1.1, white); }); }
+  ring(top, H - 2.3, H - 1.95, .3, white); roof(top, H - 2);
   const ph = offset(clean(P, 6), -3); walls(ph, H - 2, H + 2.2, white, T.metal); roof(ph, H + 2.2);
-  for (const e of edges(ph)) if (e.len > 5) bays(e, 3.4, sc => pane(e, sc - 1.2, sc + 1.2, H - 1.2, H + .7, .05));
+  for (const e of edges(ph)) if (e.len > 5 && e.nz > -.3) bays(e, 3.4, sc => pane(e, sc - 1.2, sc + 1.2, H - 1.2, H + .7, .05));
   const bb = bbox(P); cyl(bb.cx, bb.cz - 3, .2, .06, H + 2.2, H + 14, dk, 6); for (const y of [H + 6, H + 10]) box(bb.cx - 1, bb.cz - 3.05, bb.cx + 1, bb.cz - 2.95, y, y + .12, dk);
 }
 function soffit_(P, y, col) { let t; const c = P.map(p => ({ x: p[0], y: p[1] })); const tri = earcut(c); for (const f of tri) poly(f.map(i => [P[i][0], y, P[i][1]]), [0, -1, 0], col, T.plain); }
