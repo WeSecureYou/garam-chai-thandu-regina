@@ -154,6 +154,16 @@ export class Phone {
     this.app = app; this.arg = null; this._lastOrigin = null; this._animCls = '';
     const held = G.keys, s = G.hud.raw(`<div id="phone"><div class="ph"><div class="walls"><img alt=""><img class="soft" alt=""><i></i></div><div class="scr"></div><div class="foot"></div><div class="stat"><b></b><i class="cam-dot"></i>${bars}</div><button class="shut" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button><div class="nav"><button class="nb" data-a="back" aria-label="Back">${chev}</button><button class="bar" aria-label="Home"><i></i>${UI_IC.house}<span>${this.b(X('હોમ', 'Home'))}</span></button></div></div></div>`, () => { this.hang(true); G.play(); });
     this.el = s; this.held = 0; this.drag(s); if (G.playing && !G.demo) { G.paused = false; G.keys = held; } // life goes on while you look at the phone, with your foot where it was
+    s._esc = code => {
+      if (code !== 'Escape') return false;
+      const dismiss = s.querySelector('button[data-a="mus:shclose"]');
+      if (dismiss) dismiss.click();
+      else if (this.call) this.hang();
+      else if (this.arg != null) this.do('back', []);
+      else s.querySelector('.bar').click();
+      if (s.isConnected && !s.contains(document.activeElement)) s.focus({ preventScroll: true });
+      return true;
+    };
     s.onclick = e => {
       if (e.target === s) return this.close();
       if (this.touch && G.player.car && e.target.closest('.shut')) return this.close();
@@ -216,7 +226,9 @@ export class Phone {
     ping(G, 'rise');
     s.addEventListener('focusin', e => { if (e.target.closest('.wa .mine,.sg-find')) G.typing = true; });
     s.addEventListener('focusout', e => { if (e.target.closest('.wa .mine,.sg-find')) G.typing = false; });
-    s.addEventListener('keydown', e => { if (e.target.closest('.wa .mine')) { e.stopPropagation(); if (e.key === 'Escape') e.target.blur(); } });
+    s.addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.closest('.wa .mine,.sg-find')) {
+        e.stopPropagation(); e.preventDefault(); s.focus({ preventScroll: true });
+      } else if (e.target.closest('.wa .mine')) e.stopPropagation(); });
     s.addEventListener('input', e => { const m = e.target.closest('.wa .mine'); if (m) { this.draft = e.target.value; if (/^p\d/.test(m.dataset.f)) G.calls.writing(m.dataset.f); } });
     s.addEventListener('submit', e => { const m = e.target.closest('.wa .mine'); if (!m) return; e.preventDefault(); const t = this.draft?.replace(/\s+/g, ' ').trim().slice(0, 200); if (!t) return; this.draft = ''; if (/^p\d/.test(m.dataset.f)) return void G.calls.text(m.dataset.f, t); G.typing = false; this.write(G.friends.by(m.dataset.f), X(t, t), -1); });
   }
@@ -394,6 +406,13 @@ export class Phone {
     const tm = `${Math.floor(h)}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`;
     this.el.querySelector('.stat b').textContent = tm;
     const el = this.el.querySelector('.scr'), y = el.scrollTop, pg = el.querySelector('.pg')?.scrollTop || 0, rail = el.querySelector('.sg-rail')?.scrollLeft || 0;
+    const focused = document.activeElement;
+    if (el.contains(focused)) queueMicrotask(() => {
+      if (!el.isConnected || document.activeElement !== document.body) return;
+      const action = focused.dataset.a;
+      const same = action && [...el.querySelectorAll('button[data-a]')].find(q => q.dataset.a === action);
+      (same || el.querySelector('button:enabled') || this.el).focus({ preventScroll: true });
+    });
     const un = (G.calls.real ? 0 : s.msgs.filter(m => m.u).length) + G.calls.unread;
     const due = s.bills.filter(b => b.due <= s.d + 1).length;
     const iv = s.apps.filter(a => a.st === 'interview').length;
