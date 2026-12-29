@@ -118,7 +118,8 @@ export function home(h, first) {
     : `${t('દિવસ','Day')} ${L.s.d + 1} <span>$${Math.round(L.worth).toLocaleString('en-CA')}</span>`;
   const resumed = !first && G.playing;
   const heading = resumed ? (M.on ? t('મેનુ','Menu') : t('વિરામ','Paused')) : S ? esc(S.name) : mode;
-  const title = resumed ? t('પાછા રમો','Resume') : existing ? t('ચાલુ રાખો','Continue') : t('રમવાનું શરૂ કરો','Start game');
+  const choose = !existing && G.set.char === undefined;
+  const title = choose ? t('પાત્ર પસંદ કરો','Choose character') : resumed ? t('પાછા રમો','Resume') : existing ? t('ચાલુ રાખો','Continue') : t('રમવાનું શરૂ કરો','Start game');
   const s = h.open(`<div class="home">
     <header class="mast">${brand(h)}
       <nav>${b('play-tab', t('રમો','Play'))}${b('who',t('પાત્ર','Character'))}${b('garage',t('ગેરેજ','Garage'))}${b('missions',t('મિશન','Missions'))}${b('map',t('નકશો','Map'))}</nav>
@@ -157,7 +158,7 @@ export function home(h, first) {
       case 'more': return expand(!s.classList.contains('expanded'));
       case 'play-tab': expand(false); go.focus(); return;
       case 'go':
-        if (!existing && G.set.char === undefined) { G.set.char = 0; return G.lobby.open('solo'); }
+        if (choose) { G.set.char = 0; return G.lobby.open('solo'); }
         h.close(); return G.play();
       case 'saves': return C.list();
       case 'acct': return C.account();

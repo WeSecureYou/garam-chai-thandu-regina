@@ -82,6 +82,7 @@ export class Director {
     const G=this.G, [duration,gu,en] = shots[id], lang = G.hud.lang();
     this.shot = {id, detail, duration, start:performance.now(), room:G.inside, rolling:!!moving(G)};
     this.title.textContent = (lang==='en' ? en : gu) || '';
+    if (id==='passed' && detail?.reward) this.title.textContent += '  +$'+money.format(detail.reward);
     this.sub.textContent = lang==='both' && en ? en : '';
     this.amount.textContent = id==='lose' ? '#'+detail : id==='start' || id==='passed' ? detail?.[lang==='en'?'en':'gu'] || '' : '';
     // Keep the current environment map through this cut. A scheduled

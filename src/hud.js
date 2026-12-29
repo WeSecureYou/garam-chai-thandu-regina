@@ -126,7 +126,7 @@ export class Hud {
   // Teach acceleration before offering an optional fare on the first outing.
   coach() {
     const G = this.G, P = G.player, drive = !!P.car;
-    if (G.talk || G.dying || G.inside || G.race.on || P.ride || G.plane.on || G.phone.el?.isConnected) return false;
+    if (G.talk || G.dying || G.inside || G.entry.mine || G.race.on || P.ride || G.plane.on || G.phone.el?.isConnected) return false;
     if (drive && (G.pad?.gas || G.pad?.brake || G.keys.KeyW || G.keys.KeyS || Math.abs(P.car.speed) > 1)) this.learn = false;
     if (!drive && (G.stick || G.keys.KeyW || G.keys.KeyA || G.keys.KeyS || G.keys.KeyD || Math.hypot(P.vx, P.vz) > .5)) this.walked = true;
     if (!this.learn || (!drive && this.walked) || this.subT > 0 || !this.toast.hidden || G.inv.cur) return false;
@@ -191,6 +191,18 @@ export class Hud {
       if (advice) this.put('prompt', esc(advice));
       if (this.prompt.hidden !== !advice) this.prompt.hidden = !advice;
       return;
+    }
+    // The vendor remains usable, but the job vehicle is the next action.
+    const step = o?.optional && G.missions.cur?.s;
+    if (step?.type === 'drive' && step.car && !G.player.car && !G.entry.mine) {
+      if (G.nearCar() === step.car) {
+        k = 'F';
+        o = { gu: `${step.car.spec.gu}માં બેસો`, en: `Get in: ${step.car.spec.en}` };
+      } else {
+        this.put('prompt', this.lang() === 'en' ? 'Walk to the marked vehicle' : 'નિશાનવાળી ગાડી પાસે જાઓ');
+        this.prompt.hidden = false;
+        return;
+      }
     }
     if (this.learn && (!o || o.optional || o === UI.pickupFare) && this.coach()) return;
     if (coarse && o === UI.pickupFare) o = { gu: 'મુસાફર માટે હૉર્ન વગાડો', en: 'Tap Horn to pick up a fare' };
