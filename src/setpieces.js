@@ -1449,14 +1449,14 @@ function buildMarketStall(idx, th, R) {
     g.box('painted', 0.52, 0.042, 2.92, {
       pos: [-1.5 + i * 0.5, midY + fold, 0], rot: [slope, 0, tilt], color: fadeC,
     });
-    // Hanging scalloped valance flap along front edge of each cloth strip
-    g.box('painted', 0.48, 0.16 + (i % 2) * 0.06, 0.035, {
-      pos: [-1.5 + i * 0.5, frontH - 0.12 + fold, 1.39], rot: [-0.14 + fold * 1.5, 0, 0], color: shadeHex(fadeC, 0.90),
+    // Hanging scalloped valance flap tucked above the fascia sign so Gujarati text stays 100% legible
+    g.box('painted', 0.48, 0.08 + (i % 2) * 0.035, 0.035, {
+      pos: [-1.5 + i * 0.5, frontH + 0.02 + fold * 0.6, 1.40], rot: [-0.10 + fold, 0, 0], color: shadeHex(fadeC, 0.90),
     });
   }
   // Weathered timber fascia sign board across the front top
-  g.box('painted', 3.3, 0.56, 0.06, { pos: [0, frontH - 0.26, 1.3], color: 0x2c2118 });
-  g.signPlane(3.2, 0.48, R[`stall${idx}`], { pos: [0, frontH - 0.26, 1.34] });
+  g.box('painted', 3.3, 0.56, 0.06, { pos: [0, frontH - 0.30, 1.3], color: 0x2c2118 });
+  g.signPlane(3.2, 0.48, R[`stall${idx}`], { pos: [0, frontH - 0.30, 1.34] });
   // Goods that read clearly up close
   if (idx === 0) {
     // Slatted wooden produce crates packed with clustered smaller tomatoes, greens & oranges
