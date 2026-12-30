@@ -134,3 +134,32 @@ From Wikimedia Commons, cropped to phone shape.
 
 ## Tools used in development (nothing of them ships)
 - NVIDIA Warp (https://github.com/NVIDIA/warp), Apache-2.0: chooses the car suspension numbers in `src/motiondata.js` offline (`studio/motion/sweep.py`).
+
+## Building clusters
+
+The WebGL2 cluster selection in `src/blocklod.js` adapts the method of
+[CoveRT](https://github.com/threert/CoveRT) and
+[ThreeRT virtual geometry](https://github.com/threert/ThreeRT/tree/main/packages/three/src/virtual).
+
+MIT License
+
+Copyright (c) 2026 CoveRT contributors
+Copyright (c) 2026 Meshy LLC
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

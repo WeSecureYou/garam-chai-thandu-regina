@@ -1680,7 +1680,7 @@ export class City {
     this.ground = new Ground(M, U, opt, this.groundU); this.group.add(this.ground.group); this.walls = opt.walls; this.mat = facadeMaterial(opt.aniso, U, opt.pics); this.mat.shadowSide = THREE.FrontSide;
     this.tiles = new Map(); this.queue = []; const T = new Map(), pend = new Map(), self = this; const tk = (x, z) => Math.floor(x / TILE) + ',' + Math.floor(z / TILE); const at = k => { let t = T.get(k); if (!t) T.set(k, t = { b: [], e: [], s: [] }); return t; }; this.T = { has: k => T.has(k) || pend.has(k) || !!M.outer.b[k] || !!M.outer.s[k], get: k => { self.grow(k); return T.get(k); } }; this.at = at; this.at0 = k => T.get(k); this.pend = pend; const far = new GB();
     for (const b of M.blds) { b.h = HEIGHT[b.name] || HEIGHT[b.i] || b.h; if (b.h > 26 || /Legislative/.test(b.name)) { const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3); if (named(far, b)) continue; block(far, b, r, r2, b.name, null); if (/Legislative|Brandt|Rosary/.test(b.name)) { const big = M.blds.filter(q => q.n === b.n).every(q => q.r <= b.r); if (big) landmark(far, b, b.name); } } else at(tk(b.x, b.z)).b.push(b); }
-    this.lod = new Lod(); this.lod.far = this.detail >= 2 ? 1 : this.detail ? .85 : .7; this.lod.add(far.geo(), this.mat, this.group, 250);
+    this.lod = new Lod(opt.clusters); this.lod.far = this.detail >= 2 ? 1 : this.detail ? .85 : .7; this.lod.add(far.geo(), this.mat, this.group, 250);
     for (const e of M.edges) if (e.c <= 3) { let l = ''; for (let s = 0; s <= e.len + 19; s += 20) { const q = sampleEdge(e, s), k = tk(q.x, q.z); if (k !== l) { l = k; let a = pend.get(k); if (!a) pend.set(k, a = []); if (a.at(-1) !== e) a.push(e); } } }
     for (const s of M.signs) at(tk(s[0] / 10, s[1] / 10)).s.push(s);
     this.signMat = []; this.view = opt.view || 900; this.gu = opt.gu || {}; this.jobs = []; this.tileMeta = new Map(); this.banks = new Set(); this.beyond = new FarCity(this);
@@ -1716,7 +1716,7 @@ export class City {
     try {
       const w = new Worker(helperUrl + (helperUrl.includes('?') ? '&' : '?') + (LEAN ? 'lean=1&' : '') + 'lite=' + LITE, { type: 'module' });
       const quit = e => { console.warn('block builder', e?.message || ''); w.terminate(); this.helper = null; this.sent.clear(); this.lx = null; };
-      w.onerror = quit; w.onmessage = ({ data: m }) => { if (m.ready) { w.postMessage({ nr: this.M.nr, detail: this.detail }); this.helper = w; return; } if (this.sent.delete(m.k)) m.bad ? quit({ message: m.bad }) : this.back.push(m); };
+      w.onerror = quit; w.onmessage = ({ data: m }) => { if (m.ready) { w.postMessage({ nr: this.M.nr, detail: this.detail, clusters: this.lod.clusters }); this.helper = w; return; } if (this.sent.delete(m.k)) m.bad ? quit({ message: m.bad }) : this.back.push(m); };
     } catch (e) { console.warn('block builder', e); }
   }
   send(k) {
