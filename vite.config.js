@@ -7,6 +7,7 @@ const walkers = existsSync('public/characters') ? readdirSync('public/characters
 const mark = d => { const h = createHash('md5'); for (const f of readdirSync(d, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => `${f.parentPath}/${f.name}`).sort()) h.update(f.slice(d.length)).update(readFileSync(f)); return JSON.stringify('?v=' + h.digest('hex').slice(0, 10)); };
 // A shader that is needed for the first time takes 20 to 80 ms to build, and three.js holds the whole picture up for it. With
 // this, a thing that has never been drawn waits a few frames off screen instead (only while playing: renderer.patient).
+// patient = 2 is the rehearsal while loading: a picture that only orders its shaders (rehearse in src/main.js).
 const patient = { name: 'patient-shaders', enforce: 'pre', transform(code, id) {
   if (!/three\/build\/three\.module\.js/.test(id)) return; const put = (a, b) => { if (code.split(a).length !== 2) throw new Error('three.js changed, look at patient-shaders in vite.config.js: ' + a); code = code.replace(a, () => b); };
   // Reuse Three's indexed multi-draw and counters without BatchedMesh transforms or a shader variant.
@@ -15,7 +16,7 @@ const patient = { name: 'patient-shaders', enforce: 'pre', transform(code, id) {
   if ( ranges ) renderer.renderMultiDraw( ranges.starts, ranges.counts, ranges.length );
   else renderer.render( drawStart, drawCount );`);
   put('const program = setProgram( camera, scene, geometry, material, object );', 'const program = setProgram( camera, scene, geometry, material, object );\nif ( program === null ) return;');
-  put('let refreshProgram = false;', 'if ( program.drawn !== true ) { if ( _this.patient === true && object.parent !== null && ( object.drawn !== true || material.isMeshDepthMaterial === true ) && program.isReady() === false ) return null; program.drawn = true; } if ( material.isMeshDepthMaterial !== true ) object.drawn = true;\nlet refreshProgram = false;');
+  put('let refreshProgram = false;', 'if ( program.drawn !== true ) { if ( _this.patient === 2 ? program.isReady() === false : _this.patient === true && object.parent !== null && ( object.drawn !== true || material.isMeshDepthMaterial === true ) && program.isReady() === false ) return null; program.drawn = true; } if ( material.isMeshDepthMaterial !== true ) object.drawn = true;\nlet refreshProgram = false;');
   // One material on plain and on instanced things needs two shaders, and three.js works out a long text key at every change between
   // them, only to find the shader it had a moment ago. Keep what it found, as long as nothing it was made from has changed.
   put('getProgramVariant( material, scene, object, colorSpace, toneMapping ) : getProgram( material, scene, object );', `getProgramVariant( material, scene, object, colorSpace, toneMapping ) : swapProgram( material, scene, object, envMap, fog, colorSpace, toneMapping, ( object.isInstancedMesh ? 1 : 0 ) | ( object.instanceColor ? 2 : 0 ) | ( object.morphTexture ? 4 : 0 ) | ( object.isSkinnedMesh ? 8 : 0 ) | ( object.isBatchedMesh ? 16 : 0 ) | ( object._colorsTexture ? 32 : 0 ) | ( vertexAlphas ? 64 : 0 ) | ( vertexTangents ? 128 : 0 ) | ( morphTargets ? 256 : 0 ) | ( morphNormals ? 512 : 0 ) | ( morphColors ? 1024 : 0 ) | ( object.isPoints ? 2048 : 0 ) | ( morphTargetsCount << 12 ) );`);
