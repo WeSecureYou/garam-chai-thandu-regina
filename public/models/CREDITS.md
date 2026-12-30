@@ -96,6 +96,7 @@ All added audio is CC0 (public domain); files are trimmed, mono and re-encoded a
 ## Shader methods (ported to GLSL)
 
 - Backlit foliage, needle and grass translucency (`src/nature.js`, `src/meadow.js`): analytic view-dependent translucency method ported from **DeerRT** (`src/instances.ts`, `src/grass.ts`) and **ThreeRT** (`MeshSSSNodeMaterial`), MIT License.
+- Mist that knows the place (`src/mist.js`): the idea of thick air in the wood and clear air on the meadow from **DeerRT** (`src/main.ts`, https://github.com/threert/DeerRT), MIT. Our own low layer and city grid.
 - Wascana water swells, shore edge and caustics (`src/lake.js`, `src/water.js`): eight deep-water wavelengths with dispersion speeds ported from **CoveRT** (`src/swell.ts`), MIT License; iterative harmonic caustics, wet rim darkening and river-pebble palette ported from **DeerRT** (`src/water.ts`, `src/plants.ts`), MIT License.
 
 ## DoorDash food photos (public/food)
