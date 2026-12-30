@@ -2,6 +2,7 @@
 // Shared rules (SPEC.md): metres, Y up, +Z forward (south), origin at ground centre.
 import { leanTex } from './lean.js';
 import { MELT, ICY, melty, onSeason } from './season.js';
+import { bankMaterial } from './world.js';
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -435,12 +436,13 @@ function getShared() {
 
   const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68, metalness: 0.05, bumpMap: bumpTex, bumpScale: 0.008 });
   const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.26, metalness: 0.85 });
-  const snow = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.02, bumpMap: bumpTex, bumpScale: 0.004 });
+  // Reuse the ground's crusty scanned snowbank shader/material (bank_v5: 0 new shader programs or textures).
+  const snow = bankMaterial();
   const glass = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.34, roughness: 0.08, metalness: 0.15, depthWrite: false, side: THREE.DoubleSide });
   const ice = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.08, envMapIntensity: 1.25 });
   const glowBase = new THREE.MeshStandardMaterial({ map: glowTex, emissiveMap: glowTex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.4, roughness: 0.25, metalness: 0.05 });
   const steamMat = new THREE.MeshStandardMaterial({ map: steamTex, transparent: true, opacity: 0.5, roughness: 1, metalness: 0, depthWrite: false, side: THREE.DoubleSide });
-  for (const m of [painted, metal, glass, snow]) melty(m);
+  for (const m of [painted, metal, glass]) melty(m);
   onSeason(({ snowy }) => { snow.visible = snowy; });
   _shared = { bumpTex, glowTex, steamTex, steamGeo, painted, metal, snow, glass, ice, glowBase, steamMat };
   return _shared;
@@ -454,7 +456,7 @@ const _tmpMat = new THREE.Matrix4();
 const _tmpQuat = new THREE.Quaternion();
 const _tmpEuler = new THREE.Euler();
 
-function normalizeGeo(rawGeo, colorHex, topColorHex = null, glowIndex = -1, uvRect = null) {
+function normalizeGeo(rawGeo, colorHex, topColorHex = null, glowIndex = -1, uvRect = null, noMelt = false) {
   const g = rawGeo.index ? rawGeo.toNonIndexed() : rawGeo.clone();
   for (const name of Object.keys(g.attributes)) {
     if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
@@ -485,7 +487,7 @@ function normalizeGeo(rawGeo, colorHex, topColorHex = null, glowIndex = -1, uvRe
   } else {
     for (let i = 0; i < count; i++) { colors[i * 3] = cB.r; colors[i * 3 + 1] = cB.g; colors[i * 3 + 2] = cB.b; }
   }
-  if (ICY.has(colorHex)) for (let i = 2; i < colors.length; i += 3) colors[i] += MELT;
+  if (!noMelt && ICY.has(colorHex)) for (let i = 2; i < colors.length; i += 3) colors[i] += MELT;
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   return g;
 }
@@ -494,7 +496,7 @@ class PartCollector {
   constructor() { this.buckets = { painted: [], metal: [], snow: [], glass: [], glow: [], sign: [], ice: [] }; }
   add(bucket, rawGeo, opts = {}) {
     const { pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], color = 0xffffff, topColor = null, glowIndex = -1, uvRect = null } = opts;
-    const g = normalizeGeo(rawGeo, color, topColor, glowIndex, uvRect);
+    const g = normalizeGeo(rawGeo, color, topColor, glowIndex, uvRect, bucket === 'snow');
     rawGeo.dispose();
     _tmpQuat.setFromEuler(_tmpEuler.set(rot[0], rot[1], rot[2]));
     _tmpMat.compose(new THREE.Vector3(pos[0], pos[1], pos[2]), _tmpQuat, new THREE.Vector3(scale[0], scale[1], scale[2]));
@@ -656,8 +658,67 @@ function addStool(c, pos, rotY = 0, seatColor = 0x7a4a26) {
   }
   pushSub(c, g, pos, rotY, 1);
 }
+// Organic low shovelled snow heap (open bottom, uneven outline, crusty relief, feathered skirt into ground, ~98 tris vs 108 old sphere).
 function snowMound(c, x, z, r) {
-  c.sphere('snow', r, 9, 6, { pos: [x, r * 0.18, z], scale: [1.25, 0.42, 1], color: 0xd6e4f2, topColor: 0xf7fbff });
+  const seed = Math.abs(Math.round(x * 73.1 + z * 131.7 + r * 37.3)) + 11;
+  const rng = mulberry32(seed);
+  const seg = 14, rings = 4;
+  const ph1 = rng() * 6.283, ph2 = rng() * 6.283, ph3 = rng() * 6.283, yaw = rng() * 6.283;
+  const ex = 1.15 + rng() * 0.30, ez = 0.85 + rng() * 0.25;
+  const peakX = (rng() - 0.5) * r * 0.28, peakZ = (rng() - 0.5) * r * 0.24;
+  const hMax = Math.min(0.24, Math.max(0.13, r * 0.19));
+  const rimPts = (ring, i) => {
+    const a = (i / seg) * 6.2831853;
+    const outline = 1.0 + 0.22 * Math.sin(a * 2 + ph1) + 0.13 * Math.cos(a * 3 + ph2) + 0.08 * Math.sin(a * 5 + ph3);
+    const t = ring / rings; // 0=center, 1=outer skirt buried slightly below y=0
+    const rad = r * outline * t;
+    const lx = Math.cos(a) * rad * ex + peakX * (1 - t);
+    const lz = Math.sin(a) * rad * ez + peakZ * (1 - t);
+    // Soft bell profile with slight shovelled ridge lumpiness, flattening gracefully to a soft skirt at the ground
+    const lump = (Math.sin(lx * 3.1 + ph2) * Math.cos(lz * 2.9 + ph1) * 0.18 + Math.sin((lx + lz) * 5.7 + ph3) * 0.08) * (1 - t * t);
+    const prof = Math.pow(Math.max(0, 1 - t * t), 1.45);
+    const y = t >= 1 ? -0.028 : Math.max(-0.025, hMax * (prof + lump) - 0.015 * t * t);
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    return [lx * cy - lz * sy, y, lx * sy + lz * cy, t];
+  };
+  const pos = [], uvs = [], col = [];
+  const cLo = new THREE.Color(0xc9ced6), cHi = new THREE.Color(0xedf0f4), tmp = new THREE.Color();
+  const pushV = (p) => {
+    pos.push(p[0], p[1], p[2]);
+    uvs.push(p[0] * 0.5, p[2] * 0.5);
+    const k = THREE.MathUtils.clamp((p[1] + 0.02) / (hMax + 0.02), 0, 1);
+    tmp.copy(cLo).lerp(cHi, Math.pow(k, 0.72));
+    col.push(tmp.r, tmp.g, tmp.b);
+  };
+  const center = [peakX * Math.cos(yaw) - peakZ * Math.sin(yaw), hMax * (1.0 + 0.10 * Math.sin(ph1 + ph2)), peakX * Math.sin(yaw) + peakZ * Math.cos(yaw), 0];
+  for (let i = 0; i < seg; i++) {
+    const p1 = rimPts(1, i), p2 = rimPts(1, (i + 1) % seg);
+    pushV(center); pushV(p2); pushV(p1);
+  }
+  for (let rg = 1; rg < rings; rg++) {
+    for (let i = 0; i < seg; i++) {
+      const a0 = rimPts(rg, i), a1 = rimPts(rg, (i + 1) % seg);
+      const b0 = rimPts(rg + 1, i), b1 = rimPts(rg + 1, (i + 1) % seg);
+      pushV(a0); pushV(a1); pushV(b0);
+      pushV(a1); pushV(b1); pushV(b0);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  // Blend outer skirt normals smoothly toward UP so the snow edge melts softly into the ground without a dark lens seam
+  const N = g.attributes.normal, P = g.attributes.position;
+  for (let i = 0; i < P.count; i++) {
+    const t = THREE.MathUtils.clamp(Math.hypot(P.getX(i), P.getZ(i)) / Math.max(0.1, r * 1.1), 0, 1);
+    const upK = 0.25 + 0.68 * t * t;
+    let nx = N.getX(i) * (1 - upK), ny = N.getY(i) * (1 - upK) + upK, nz = N.getZ(i) * (1 - upK);
+    const l = Math.hypot(nx, ny, nz) || 1;
+    N.setXYZ(i, nx / l, ny / l, nz / l);
+  }
+  g.translate(x, 0, z);
+  c.buckets.snow.push(g);
 }
 
 // ---------------------------------------------------------------------------
@@ -677,7 +738,7 @@ function buildGarba(R) {
   });
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2 + rng() * 0.2;
-    snowMound(c, Math.cos(a) * 15.9, Math.sin(a) * 15.9, 0.9 + rng() * 0.5);
+    snowMound(c, Math.cos(a) * 16.4, Math.sin(a) * 16.4, 0.85 + rng() * 0.35);
   }
 
   // Central octagonal mandap
@@ -797,7 +858,7 @@ function buildGarba(R) {
   c.rbox('painted', 0.7, 0.4, 0.5, 0.03, { pos: [2.3, 1.58, -13.6], rot: [0, -0.15, 0], color: 0x8c2b1d }, 1);
   c.torus('painted', 0.3, 0.045, 6, 14, { pos: [-1.4, 0.93, -11.6], rot: [Math.PI / 2, 0, 0], color: 0x22252a });
   c.torus('painted', 0.22, 0.04, 6, 12, { pos: [-1.4, 0.99, -11.6], rot: [Math.PI / 2, 0, 0], color: 0x22252a });
-  snowMound(c, -5.6, -10.6, 1.1); snowMound(c, 5.8, -10.4, 1.0);
+  snowMound(c, -6.1, -10.7, 0.95); snowMound(c, 6.2, -10.5, 0.95);
   lights.push({ pos: [0, 3.0, -12.4], color: 0xffc46b });
   return { merged: c.merge(), lights, steamEmitters: [], flicker: 0.35, signNight: 0.45 };
 }
