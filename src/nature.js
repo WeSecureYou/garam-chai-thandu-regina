@@ -136,14 +136,15 @@ function twigAtlas(S, season, leafImg) {
       }
 
       // Helper for bottle-brush needle passes (dark core -> mid body -> sunlit tips).
-      // Lifted prairie white spruce green so shadowed trees never collapse to black; crisp silvery blue for Colorado blue spruce.
+      // White spruce: softer boreal spruce green so it never fights bright winter snow.
+      // Colorado blue spruce: dusty grey-green with a subtle cool blue cast (saturation cut ~50% from teal/turquoise).
       const col = (pass, v) => isBlue
-        ? pass === 0 ? `rgb(${Math.round(24 + v * 16)},${Math.round(50 + v * 20)},${Math.round(54 + v * 22)})`
-          : pass === 1 ? `rgb(${Math.round(42 + v * 26)},${Math.round(82 + v * 32)},${Math.round(84 + v * 32)})`
-          : `rgb(${Math.round(68 + v * 34)},${Math.round(118 + v * 36)},${Math.round(116 + v * 34)})`
-        : pass === 0 ? `rgb(${Math.round(24 + v * 16)},${Math.round(48 + v * 20)},${Math.round(30 + v * 16)})`
-          : pass === 1 ? `rgb(${Math.round(40 + v * 24)},${Math.round(74 + v * 30)},${Math.round(42 + v * 22)})`
-          : `rgb(${Math.round(62 + v * 28)},${Math.round(102 + v * 32)},${Math.round(56 + v * 24)})`;
+        ? pass === 0 ? `rgb(${Math.round(28 + v * 14)},${Math.round(42 + v * 16)},${Math.round(42 + v * 14)})`
+          : pass === 1 ? `rgb(${Math.round(56 + v * 22)},${Math.round(76 + v * 22)},${Math.round(74 + v * 20)})`
+          : `rgb(${Math.round(84 + v * 26)},${Math.round(108 + v * 24)},${Math.round(104 + v * 22)})`
+        : pass === 0 ? `rgb(${Math.round(26 + v * 14)},${Math.round(44 + v * 16)},${Math.round(30 + v * 12)})`
+          : pass === 1 ? `rgb(${Math.round(46 + v * 20)},${Math.round(72 + v * 22)},${Math.round(48 + v * 18)})`
+          : `rgb(${Math.round(72 + v * 22)},${Math.round(100 + v * 24)},${Math.round(68 + v * 18)})`;
 
       // Paint a soft dense inner needle core under every shoot so sprays have lush volume (no gaps/chevrons)
       for (const s of segs) {
@@ -236,14 +237,45 @@ function twigAtlas(S, season, leafImg) {
         for (const [x, y, rx, ry, rot] of clumps) {
           softPuff(x + (sr() - 0.5) * 6, y - 6, rx * 0.58, ry * 0.50, rot, 'rgba(244,248,255,0.88)', 'rgba(244,248,255,0)');
         }
-        // Subtle frosty powder specks on adjacent outer needles (no dark scratches on white pillows)
-        for (let i = 0; i < 65; i++) {
+        // Generous snow dusting along outer side-shoot tips so winter boughs don't read as stark dark rings around white balls
+        for (let i = 0; i < sideNodes.length; i++) {
+          const [cx, cy, a, len] = sideNodes[i];
+          const nTip = 2 + Math.floor(sr() * 3);
+          for (let p = 0; p < nTip; p++) {
+            const along = len * (0.12 + sr() * 0.42);
+            const fx = cx + Math.sin(a) * along + (sr() - 0.5) * 20;
+            const fy = cy - Math.cos(a) * along + (sr() - 0.5) * 16;
+            const rx = 8 + sr() * 14, ry = 6 + sr() * 10;
+            softPuff(fx, fy + 1, rx, ry, a - 1.57, 'rgba(186,202,222,0.72)', 'rgba(186,202,222,0)');
+            softPuff(fx, fy - 2, rx * 0.82, ry * 0.78, a - 1.57, 'rgba(232,240,250,0.86)', 'rgba(232,240,250,0)');
+          }
+        }
+        // Dusting right on the top tip of the spray
+        softPuff(256 + 410 * Math.sin(mainLean) * 0.5, 72, 22, 16, 0, 'rgba(228,236,248,0.84)', 'rgba(228,236,248,0)');
+        softPuff(256 + 410 * Math.sin(mainLean) * 0.5, 68, 13, 10, 0, 'rgba(246,249,255,0.88)', 'rgba(246,249,255,0)');
+        // Fine frosty powder specks across outer needles
+        for (let i = 0; i < 95; i++) {
           const [cx, cy, a, len] = sideNodes[Math.floor(sr() * sideNodes.length)];
-          const along = (sr() - 0.35) * len * 0.8;
-          const fx = cx + Math.sin(a) * along + (sr() - 0.5) * 32;
+          const along = (sr() - 0.15) * len * 0.72;
+          const fx = cx + Math.sin(a) * along + (sr() - 0.5) * 34;
           const fy = cy - Math.cos(a) * along + (sr() - 0.5) * 28;
-          const r = 3 + sr() * 7;
-          softPuff(fx, fy, r * 1.2, r * 0.9, sr() * 3, 'rgba(228,236,248,0.65)', 'rgba(228,236,248,0)');
+          const r = 3.5 + sr() * 7.5;
+          softPuff(fx, fy, r * 1.2, r * 0.9, sr() * 3, 'rgba(230,238,250,0.70)', 'rgba(230,238,250,0)');
+        }
+      } else if (snowy) {
+        // Subtle light frost/snow dusting on outer tips of bare winter sprays so deep green sits naturally beside bright snow
+        for (let i = 0; i < sideNodes.length; i++) {
+          const [cx, cy, a, len] = sideNodes[i];
+          if (sr() < 0.35) continue;
+          const along = len * (0.20 + sr() * 0.35);
+          const fx = cx + Math.sin(a) * along + (sr() - 0.5) * 14;
+          const fy = cy - Math.cos(a) * along + (sr() - 0.5) * 12;
+          const r = 6 + sr() * 9;
+          g.save(); g.translate(fx, fy); g.scale(r * 1.2, r * 0.85);
+          const gr = g.createRadialGradient(0, 0, 0.1, 0, 0, 1);
+          gr.addColorStop(0, 'rgba(220,230,244,0.52)');
+          gr.addColorStop(1, 'rgba(220,230,244,0)');
+          g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 6.283); g.fill(); g.restore();
         }
       }
 

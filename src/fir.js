@@ -102,16 +102,16 @@ function subUv(cx, cy) {
 }
 
 // 4 Regina spruce variants: 2 white spruce, 2 Colorado blue spruce.
-// Heights (~9.4–10.4 m) and base widths (~2.5–2.9 m) match existing trees.bin spruce footprint so streets & yards stay clear.
+// Heights (~9.5–10.4 m) and broad base widths (~3.0–3.5 m) tapering to a thin pointed leader match today's trees.bin spruce cone.
 export const FIR_SPECS = [
   // Classic broad prairie white spruce, graceful sweeping lower boughs
-  { seed: 11, blue: false, tall: 10.0, radius: 0.22, live: 0.72, reach: 2.65, rise: 0.37, whorl: 6, twig: 0.62, gap: 0.36, dead: 14 },
-  // Dense pyramidal Colorado blue spruce (iconic Regina front-yard evergreen)
-  { seed: 23, blue: true,  tall:  9.7, radius: 0.21, live: 0.62, reach: 2.50, rise: 0.35, whorl: 6, twig: 0.60, gap: 0.34, dead: 10 },
+  { seed: 11, blue: false, tall: 10.0, radius: 0.22, live: 0.58, reach: 3.10, rise: 0.35, whorl: 6, twig: 0.58, gap: 0.34, dead: 14 },
+  // Dense narrow conical Colorado blue spruce (iconic Regina front-yard evergreen)
+  { seed: 23, blue: true,  tall:  9.8, radius: 0.21, live: 0.52, reach: 2.90, rise: 0.34, whorl: 6, twig: 0.56, gap: 0.33, dead: 10 },
   // Slightly taller older white spruce with more visible bark and dead lower twigs
-  { seed: 37, blue: false, tall: 10.4, radius: 0.24, live: 1.05, reach: 2.75, rise: 0.39, whorl: 5, twig: 0.65, gap: 0.37, dead: 20 },
-  // Compact fuller Colorado blue spruce
-  { seed: 49, blue: true,  tall:  9.4, radius: 0.20, live: 0.64, reach: 2.38, rise: 0.34, whorl: 6, twig: 0.58, gap: 0.33, dead: 12 },
+  { seed: 37, blue: false, tall: 10.4, radius: 0.24, live: 0.90, reach: 3.20, rise: 0.37, whorl: 5, twig: 0.60, gap: 0.36, dead: 20 },
+  // Compact narrow conical Colorado blue spruce
+  { seed: 49, blue: true,  tall:  9.5, radius: 0.20, live: 0.54, reach: 2.75, rise: 0.33, whorl: 6, twig: 0.54, gap: 0.32, dead: 12 },
 ];
 
 // Build one spruce LOD (lv: 0 = near <45 m, 1 = mid 45–85 m, 2 = far 85–160 m).
@@ -314,51 +314,52 @@ export function buildFir(fir, lv = 0) {
     }
   }
 
-  // ---- Living whorls of branches with hanging lower needles and upper-side snow clumps ----
+  // ---- Living whorls of branches forming a true conical spruce with a narrow pointed leader ----
+  // Mid LOD drops branch sticks so its triangle budget goes into more, smaller drooping sprays (never big countable fans).
   const flat = new THREE.Vector3(), way = new THREE.Vector3(), here = new THREE.Vector3();
   const out = new THREE.Vector3(), ahead = new THREE.Vector3(), beside = new THREE.Vector3(), prev = new THREE.Vector3();
-  const riseScale = lv === 0 ? 0.87 : lv === 1 ? 1.44 : 2.75;
-  const gapScale = lv === 0 ? 0.94 : lv === 1 ? 1.48 : 3.10;
-  const twigScale = lv === 0 ? 1.20 : lv === 1 ? 1.56 : 2.30;
+  const riseScale = lv === 0 ? 0.84 : lv === 1 ? 1.00 : 2.50;
+  const gapScale = lv === 0 ? 0.88 : lv === 1 ? 1.38 : 3.05;
+  const twigScale = lv === 0 ? 1.12 : lv === 1 ? 1.04 : 1.42;
   const useArch = false;
 
   let turn = next() * Math.PI * 2;
-  const topStop = tall - 0.22;
-  for (let y = live; y < topStop; y += rise * riseScale * (0.82 + 0.36 * next()) * (0.48 + 0.52 * (tall - y) / Math.max(0.5, tall - live))) {
+  const topStop = tall - 0.55;
+  for (let y = live; y < topStop; y += rise * riseScale * (0.84 + 0.32 * next()) * (0.58 + 0.42 * (tall - y) / Math.max(0.5, tall - live))) {
     const down = clamp((tall - y) / Math.max(0.5, tall - live), 0, 1);
     const heightFrac = 1 - down;
     turn += 1.15;
+    // Scale spray size sharply down near the top so upper whorls narrow into a crisp pointed cone instead of a blunt dome.
+    const heightSpray = 0.28 + 0.78 * Math.pow(down, 0.74);
     const count = lv === 2
-      ? Math.max(3, Math.round(whorl * (0.52 + 0.20 * down)))
+      ? Math.max(3, Math.round(whorl * (0.45 + 0.32 * down)))
       : lv === 1
-        ? Math.max(3, Math.round(whorl * 0.72) + (down > 0.45 ? 1 : 0))
-        : Math.max(4, whorl - (down < 0.18 ? 1 : 0));
+        ? Math.max(3, Math.round(whorl * (0.55 + 0.32 * down)))
+        : Math.max(4, Math.round(whorl * (0.65 + 0.35 * down)));
     for (let k = 0; k < count; k++) {
       // Occasional missing lower branch so the trunk peeks through organically without looking empty.
       if (lv === 0 && next() < 0.05 + 0.08 * down) continue;
       if (lv === 1 && next() < 0.05 + 0.08 * down) continue;
       const a = turn + ((k + vary(0.28)) / count) * Math.PI * 2;
-      const profile = Math.min(1, 1.36 * down) ** 0.78 * (1 - 0.12 * Math.max(0, down - 0.78));
-      const long = reach * profile * (0.80 + 0.34 * next()) * (lv === 2 ? 0.86 : 1.0) + twig * (lv === 2 ? 0.08 : 0.22);
-      // Lower branches droop under weight; upper branches sweep upward toward the spire.
-      const lift = 0.56 - 0.74 * Math.min(1, down * 1.48) + vary(0.10);
-      const sag = lv === 2 ? 0.38 : 0.52 + 0.14 * down;
+      // Straight-to-slightly-concave cone profile falling smoothly to ~0 at the leader tip (matches today's trees.bin outline).
+      const profile = Math.pow(down, 1.08);
+      const long = reach * profile * (0.82 + 0.28 * next()) * (lv === 2 ? 0.80 : 1.0) + 0.05;
+      // Lower branches droop under weight; upper branches angle steeply upward toward the spire.
+      const lift = 0.74 - 0.92 * Math.min(1, down * 1.18) + vary(0.08);
+      const sag = (lv === 2 ? 0.30 : 0.44 + 0.16 * down) * Math.min(1, down * 1.6);
       const joints = lv === 0 ? 3 : lv === 1 ? 2 : 1;
-      const pts = limb(y + vary(rise * 0.22), a, long, lift, sag, joints);
+      const pts = limb(y + vary(rise * 0.20), a, long, lift, sag, joints);
       out.set(Math.cos(a), 0, Math.sin(a));
 
       if (lv === 0) {
-        const thick = 0.011 + 0.012 * long;
-        stick(pts, thick, 0.004, 0.36 + 0.14 * heightFrac, 0.62 + 0.20 * heightFrac, 0.9);
-      } else if (lv === 1 && down > 0.35 && k % 2 === 0) {
-        const thick = 0.013 + 0.011 * long;
-        stick(pts, thick, 0.005, 0.38 + 0.12 * heightFrac, 0.62 + 0.18 * heightFrac, 0.85);
+        const thick = 0.010 + 0.011 * long;
+        stick(pts, thick, 0.004, 0.38 + 0.14 * heightFrac, 0.64 + 0.20 * heightFrac, 0.95);
       }
 
-      const stepD = gap * 0.58 * gapScale;
-      const dStart = Math.min(0.22 * long, twig * 0.45);
+      const stepD = gap * 0.58 * gapScale * (0.55 + 0.45 * heightSpray);
+      const dStart = Math.min(0.24 * long, twig * 0.42 * heightSpray);
       let nSide = 0;
-      for (let d = dStart; d < long; d += stepD * (0.82 + 0.36 * next()), nSide++) {
+      for (let d = dStart; d < long; d += stepD * (0.84 + 0.32 * next()), nSide++) {
         const s = d / long;
         atPts(pts, s, here);
         atPts(pts, Math.min(0.999, s + 0.12), ahead);
@@ -368,52 +369,58 @@ export function buildFir(fir, lv = 0) {
         if (beside.lengthSq() < 1e-6) beside.set(-out.z, 0, out.x);
         beside.normalize();
 
-        // Side hanging sprays — rolled and drooping to drape across whorl gaps so the crown reads lush and full.
+        // Side hanging sprays — rolled and drooping to drape naturally across whorl gaps.
         const sideSign = nSide % 2 ? 1 : -1;
-        flat.crossVectors(beside, ahead).normalize().applyAxisAngle(ahead, vary(0.45) + sideSign * (0.20 + 0.22 * next()));
+        flat.crossVectors(beside, ahead).normalize().applyAxisAngle(ahead, vary(0.42) + sideSign * (0.20 + 0.20 * next()));
         if (flat.y < 0) flat.negate();
-        way.copy(ahead).multiplyScalar(0.54 + vary(0.16)).addScaledVector(beside, sideSign * (0.76 + vary(0.12)));
-        way.y -= 0.22 + 0.32 * next();
+        way.copy(ahead).multiplyScalar(0.56 + vary(0.16)).addScaledVector(beside, sideSign * (0.72 + vary(0.12)));
+        way.y -= 0.22 + 0.28 * next();
         way.normalize();
 
-        const sprayLen = twig * twigScale * (0.78 + 0.34 * next()) * (1.0 - 0.22 * s) * (0.80 + 0.26 * down);
-        const ao = clamp(0.40 + 0.42 * s + 0.20 * heightFrac + vary(0.06), 0.38, 1.0);
-        // Upward, outer, sky-exposed sprays carry snow pillows in winter; lower/inner hanging sprays stay dark green/blue.
+        const sprayLen = twig * twigScale * heightSpray * (0.78 + 0.32 * next()) * (1.0 - 0.24 * s);
+        const ao = clamp(0.42 + 0.42 * s + 0.18 * heightFrac + vary(0.05), 0.40, 1.0);
+        // Upward, outer, sky-exposed sprays carry snow pillows + tip dusting in winter; inner/lower stay mostly bare with light frost.
         const snowEligible = lv === 2
-          ? (s > 0.20 && next() < 0.62)
-          : (flat.y > 0.48 && (s > 0.24 || heightFrac > 0.45) && next() < (0.48 + 0.34 * s * (0.45 + 0.55 * heightFrac)));
-        const wideScale = lv === 2 ? 0.80 : lv === 1 ? 0.72 : 0.64;
+          ? (s > 0.18 && next() < 0.68)
+          : (flat.y > 0.42 && (s > 0.20 || heightFrac > 0.42) && next() < (0.52 + 0.34 * s * (0.45 + 0.55 * heightFrac)));
+        const wideScale = lv === 2 ? 0.64 : lv === 1 ? 0.56 : 0.60;
         spray(here, way, flat, out, sprayLen, wideScale, ao, snowEligible, 0.08 * s, useArch);
 
         // On near LOD, add a flatter upper-crown snow pillow spray resting ON TOP of outer/mid branches.
-        if (lv === 0 && nSide % 2 === 0 && s > 0.30 && s < 0.92 && down > 0.14 && next() < 0.54) {
+        if (lv === 0 && nSide % 2 === 0 && s > 0.28 && s < 0.94 && down > 0.16 && next() < 0.58) {
           flat.copy(UP).addScaledVector(out, 0.22).addScaledVector(beside, vary(0.20)).normalize();
-          way.copy(ahead).multiplyScalar(0.84).addScaledVector(beside, vary(0.34));
+          way.copy(ahead).multiplyScalar(0.84).addScaledVector(beside, vary(0.32));
           way.y = Math.max(-0.06, way.y + 0.10);
           way.normalize();
-          here.y += 0.06;
-          const capLen = sprayLen * 0.92;
-          spray(here, way, flat, out, capLen, 0.66, clamp(ao + 0.14, 0.50, 1.0), true, 0.08 * s, false);
+          here.y += 0.055;
+          const capLen = sprayLen * 0.90;
+          spray(here, way, flat, out, capLen, 0.62, clamp(ao + 0.14, 0.52, 1.0), true, 0.08 * s, false);
         }
       }
 
-      // Tip spray continuing off the upturned end of the branch
-      atPts(pts, 0.96, here).addScaledVector(ahead, -twig * (lv === 2 ? 0.36 : 0.16));
+      // Tip spray continuing off the branch end — scaled sharply down toward the pointed spire.
+      atPts(pts, 0.94, here).addScaledVector(ahead, -twig * heightSpray * 0.18);
       flat.crossVectors(beside, ahead).normalize().applyAxisAngle(ahead, vary(0.35));
       if (flat.y < 0) flat.negate();
-      const tipAo = clamp(0.80 + 0.18 * heightFrac + vary(0.05), 0.70, 1.0);
-      const tipSnow = flat.y > 0.32 && next() < 0.72;
-      spray(here, ahead.clone().normalize(), flat, out, twig * twigScale * (lv === 2 ? 0.72 : 0.88), lv === 2 ? 0.78 : lv === 1 ? 0.72 : 0.64, tipAo, tipSnow, 0.12, false);
+      const tipAo = clamp(0.82 + 0.18 * heightFrac + vary(0.05), 0.72, 1.0);
+      const tipSnow = flat.y > 0.28 && next() < 0.78;
+      spray(here, ahead.clone().normalize(), flat, out, twig * twigScale * heightSpray * 0.82, lv === 2 ? 0.62 : 0.56, tipAo, tipSnow, 0.12, false);
     }
   }
 
-  // ---- Leader top spire (crossed vertical sprays + tight upper crown tuft) ----
+  // ---- Thin pointed leader spire (matches real spruce silhouette — narrow taper, never a blunt dome) ----
   const [tx, tz] = bend(fir, tall);
-  const topBase = new THREE.Vector3(tx, tall - twig * 1.05, tz);
-  for (const ang of [0, 1.57, 0.78, 2.35]) {
-    if (lv === 2 && (ang === 0.78 || ang === 2.35)) continue;
-    flat.set(Math.cos(ang), 0.28, Math.sin(ang)).normalize();
-    spray(topBase, UP, flat, new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang)), twig * 1.32, 0.54, 0.96, ang === 0 || ang === 0.78, 0.14, false);
+  for (let tier = 0; tier < 3; tier++) {
+    const ty = tall - 0.95 + tier * 0.28;
+    const tLen = twig * (0.72 - tier * 0.16);
+    const tWide = 0.34 - tier * 0.07;
+    const ang0 = tier * 0.52;
+    const nPair = tier === 2 ? 2 : (lv === 2 ? 2 : 3);
+    for (let i = 0; i < nPair; i++) {
+      const ang = ang0 + (i / nPair) * Math.PI;
+      flat.set(Math.cos(ang), 0.15, Math.sin(ang)).normalize();
+      spray(new THREE.Vector3(tx, ty, tz), UP, flat, new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang)), tLen, tWide, 0.95, i % 2 === 0 || tier === 2, 0.14, false);
+    }
   }
 
   return shape.geometry();
