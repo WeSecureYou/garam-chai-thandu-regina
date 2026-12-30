@@ -1026,9 +1026,168 @@ function buildToranagate(R) {
 // ---------------------------------------------------------------------------
 // Skating rink: 40 x 20 m rounded-rectangle ice, boards, glass, hut, floods
 // ---------------------------------------------------------------------------
+let _rinkIceMat = null;
+function getRinkIceMat() {
+  if (_rinkIceMat) return _rinkIceMat;
+  const W = 1024, H = 512, hw = RINK.hw - 0.06, hd = RINK.hd - 0.06;
+  const toX = x => ((x + hw) / (hw * 2)) * W;
+  const toY = z => ((z + hd) / (hd * 2)) * H;
+  const sx = W / (hw * 2), sy = H / (hd * 2);
+  const colC = document.createElement('canvas'); colC.width = W; colC.height = H;
+  const ctx = colC.getContext('2d');
+  const rghC = document.createElement('canvas'); rghC.width = W; rghC.height = H;
+  const rtx = rghC.getContext('2d');
+  // Glossy fresh-ice base (dark blue-slate colour, low roughness 0.12 = canvas 31)
+  ctx.fillStyle = '#9bb6c6'; ctx.fillRect(0, 0, W, H);
+  rtx.fillStyle = 'rgb(34,34,34)'; rtx.fillRect(0, 0, W, H);
+  const rng = mulberry32(42);
+  // Broad cloudy frost variation under & across the sheet (dull patches vs shiny patches)
+  for (let i = 0; i < 65; i++) {
+    const cx = rng() * W, cy = rng() * H, rx = 50 + rng() * 140, ry = 30 + rng() * 90;
+    const dull = rng() < 0.58;
+    const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, rx);
+    g.addColorStop(0, dull ? 'rgba(218,229,236,0.22)' : 'rgba(130,162,184,0.18)');
+    g.addColorStop(1, 'rgba(180,200,214,0)');
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(1, ry / rx); ctx.translate(-cx, -cy);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, rx, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    const rg = rtx.createRadialGradient(cx, cy, 4, cx, cy, rx);
+    const rv = dull ? Math.round(135 + rng() * 65) : Math.round(24 + rng() * 20);
+    rg.addColorStop(0, `rgba(${rv},${rv},${rv},0.55)`);
+    rg.addColorStop(1, `rgba(${rv},${rv},${rv},0)`);
+    rtx.save(); rtx.translate(cx, cy); rtx.scale(1, ry / rx); rtx.translate(-cx, -cy);
+    rtx.fillStyle = rg; rtx.beginPath(); rtx.arc(cx, cy, rx, 0, Math.PI * 2); rtx.fill();
+    rtx.restore();
+  }
+  // Shiny Zamboni resurface lanes (subtle longitudinal glossy bands contrasting with worn dull zones)
+  for (let lane = 0; lane < 5; lane++) {
+    const ly = H * (0.14 + lane * 0.18);
+    ctx.fillStyle = lane % 2 ? 'rgba(155,186,204,0.10)' : 'rgba(205,220,230,0.08)';
+    ctx.fillRect(0, ly - 32, W, 64);
+    rtx.fillStyle = lane % 2 ? 'rgba(26,26,26,0.28)' : 'rgba(60,60,60,0.18)';
+    rtx.fillRect(0, ly - 30, W, 60);
+  }
+  // Painted regulation hockey markings UNDER the ice (goal lines, blue lines, red center line, creases, faceoff circles)
+  ctx.save();
+  // Semi-circular blue-painted goal creases (goals stand at x = +/- 17.2)
+  for (const sgn of [-1, 1]) {
+    const gx = toX(sgn * 17.2), gy = toY(0), cr = 1.85 * sx;
+    ctx.fillStyle = 'rgba(72,146,204,0.52)';
+    ctx.beginPath();
+    ctx.arc(gx, gy, cr, sgn < 0 ? -Math.PI / 2 : Math.PI / 2, sgn < 0 ? Math.PI / 2 : -Math.PI / 2, false);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(182,58,52,0.72)'; ctx.lineWidth = 3.5; ctx.stroke();
+  }
+  // Red goal lines
+  ctx.fillStyle = 'rgba(182,58,52,0.70)';
+  for (const sgn of [-1, 1]) {
+    const lx = toX(sgn * 17.2);
+    ctx.fillRect(lx - 2.5, 0, 5, H);
+  }
+  // Blue zone lines
+  ctx.fillStyle = 'rgba(42,92,168,0.72)';
+  for (const sgn of [-1, 1]) {
+    const lx = toX(sgn * 6.8);
+    ctx.fillRect(lx - 4.5, 0, 9, H);
+  }
+  // Red center line (subtle dashed texture inside solid band)
+  const cx0 = toX(0);
+  ctx.fillStyle = 'rgba(186,56,50,0.74)';
+  ctx.fillRect(cx0 - 4.5, 0, 9, H);
+  ctx.fillStyle = 'rgba(220,232,240,0.45)';
+  for (let y = 14; y < H; y += 32) ctx.fillRect(cx0 - 2, y, 4, 14);
+  // Center blue faceoff circle + red dot
+  ctx.strokeStyle = 'rgba(42,92,168,0.72)'; ctx.lineWidth = 4.5;
+  ctx.beginPath(); ctx.ellipse(toX(0), toY(0), 3.1 * sx, 3.1 * sy, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = 'rgba(186,56,50,0.80)';
+  ctx.beginPath(); ctx.ellipse(toX(0), toY(0), 0.28 * sx, 0.28 * sy, 0, 0, Math.PI * 2); ctx.fill();
+  // Four red end-zone faceoff circles + dots + hash marks
+  for (const sxn of [-1, 1]) for (const szn of [-1, 1]) {
+    const fx = toX(sxn * 12.2), fy = toY(szn * 4.5);
+    ctx.strokeStyle = 'rgba(182,58,52,0.68)'; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.ellipse(fx, fy, 2.55 * sx, 2.55 * sy, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(182,58,52,0.78)';
+    ctx.beginPath(); ctx.ellipse(fx, fy, 0.22 * sx, 0.22 * sy, 0, 0, Math.PI * 2); ctx.fill();
+    for (const hs of [-1, 1]) {
+      ctx.fillRect(fx - 2, fy + hs * 2.55 * sy - (hs > 0 ? 0 : 7), 4, 7);
+    }
+  }
+  ctx.restore();
+  // Translucent ice glaze over the painted lines so markings sit clearly UNDER the ice
+  ctx.fillStyle = 'rgba(196,214,226,0.20)';
+  ctx.fillRect(0, 0, W, H);
+  // Worn dull skating oval, center circle & heavily chewed goal creases (high roughness = matte frost)
+  const paintWear = (wx, wz, rxm, rzm, alpha, rVal) => {
+    const cx = toX(wx), cy = toY(wz), rx = rxm * sx, ry = rzm * sy;
+    const g = ctx.createRadialGradient(cx, cy, rx * 0.1, cx, cy, rx);
+    g.addColorStop(0, `rgba(228,236,242,${alpha})`);
+    g.addColorStop(1, 'rgba(228,236,242,0)');
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(1, ry / rx); ctx.translate(-cx, -cy);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, rx, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    const rg = rtx.createRadialGradient(cx, cy, rx * 0.1, cx, cy, rx);
+    rg.addColorStop(0, `rgba(${rVal},${rVal},${rVal},${Math.min(1, alpha * 2.6)})`);
+    rg.addColorStop(1, `rgba(${rVal},${rVal},${rVal},0)`);
+    rtx.save(); rtx.translate(cx, cy); rtx.scale(1, ry / rx); rtx.translate(-cx, -cy);
+    rtx.fillStyle = rg; rtx.beginPath(); rtx.arc(cx, cy, rx, 0, Math.PI * 2); rtx.fill(); rtx.restore();
+  };
+  paintWear(0, 0, 4.4, 3.8, 0.24, 198);
+  paintWear(-16.1, 0, 3.0, 3.4, 0.34, 218);
+  paintWear(16.1, 0, 3.0, 3.4, 0.34, 218);
+  // Main worn skating oval ring (dull scuffed lane around shiny center/corners)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(226,236,242,0.22)'; ctx.lineWidth = 76;
+  ctx.beginPath(); ctx.ellipse(W * 0.5, H * 0.5, W * 0.33, H * 0.31, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+  rtx.save();
+  rtx.strokeStyle = 'rgba(182,182,182,0.58)'; rtx.lineWidth = 72;
+  rtx.beginPath(); rtx.ellipse(W * 0.5, H * 0.5, W * 0.33, H * 0.31, 0, 0, Math.PI * 2); rtx.stroke();
+  rtx.restore();
+  // Dense skate-blade scrape arcs & hockey-stop cuts across the ice (visible in BOTH color & roughness/bump!)
+  ctx.lineCap = 'round'; rtx.lineCap = 'round';
+  for (let i = 0; i < 420; i++) {
+    let x0, z0, dir, len, rad;
+    if (i < 170) {
+      // Sweeping oval crossovers
+      const a = rng() * Math.PI * 2;
+      const rx = (hw - 2.6) * (0.48 + rng() * 0.42), rz = (hd - 1.6) * (0.45 + rng() * 0.42);
+      x0 = Math.cos(a) * rx; z0 = Math.sin(a) * rz;
+      dir = Math.atan2(Math.cos(a) * rz, -Math.sin(a) * rx) + (rng() - 0.5) * 0.45;
+      len = 2.0 + rng() * 4.5; rad = (rng() < 0.5 ? 1 : -1) * (0.14 + rng() * 0.25);
+    } else if (i < 290) {
+      // Goal-crease & slot stop sprays
+      const sgn = i % 2 ? 1 : -1;
+      x0 = sgn * (11.5 + rng() * 6.2); z0 = (rng() - 0.5) * 9.0;
+      dir = rng() * Math.PI * 2; len = 0.7 + rng() * 2.1; rad = (rng() - 0.5) * 0.45;
+    } else {
+      // General scuffs across the neutral zone
+      x0 = (rng() - 0.5) * 32; z0 = (rng() - 0.5) * 16;
+      dir = rng() * Math.PI * 2; len = 1.0 + rng() * 3.0; rad = (rng() - 0.5) * 0.35;
+    }
+    const px = toX(x0), py = toY(z0);
+    const xm = x0 + Math.cos(dir + rad * 0.5) * len * 0.5, zm = z0 + Math.sin(dir + rad * 0.5) * len * 0.5;
+    const x1 = x0 + Math.cos(dir + rad) * len, z1 = z0 + Math.sin(dir + rad) * len;
+    const heavy = rng() < 0.28;
+    const aC = heavy ? (0.42 + rng() * 0.22) : (0.18 + rng() * 0.18);
+    ctx.strokeStyle = heavy ? `rgba(240,246,250,${aC})` : `rgba(218,230,238,${aC})`;
+    ctx.lineWidth = heavy ? 1.8 : 1.05;
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.quadraticCurveTo(toX(xm), toY(zm), toX(x1), toY(z1)); ctx.stroke();
+    rtx.strokeStyle = heavy ? 'rgba(225,225,225,0.72)' : 'rgba(175,175,175,0.44)';
+    rtx.lineWidth = heavy ? 2.1 : 1.25;
+    rtx.beginPath(); rtx.moveTo(px, py); rtx.quadraticCurveTo(toX(xm), toY(zm), toX(x1), toY(z1)); rtx.stroke();
+  }
+  const map = new THREE.CanvasTexture(colC);
+  map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 4;
+  const rgh = new THREE.CanvasTexture(rghC);
+  rgh.flipY = false; rgh.anisotropy = 4;
+  _rinkIceMat = new THREE.MeshStandardMaterial({
+    map, roughnessMap: rgh, bumpMap: rgh, bumpScale: 0.005,
+    roughness: 1.0, metalness: 0.06, envMapIntensity: 1.45,
+  });
+  return _rinkIceMat;
+}
+
 function buildRinkIceGeo(hw, hd, r) {
-  // Natural winter prairie ice surface with vertex-colored frost variation & worn skating-lane brightness
-  // (0 new shaders, textures, or draw calls — reuses the existing 'ice' bucket).
+  // Rounded-rectangle ice slab mapped [0..1]x[0..1] to the procedural hockey rink canvas texture
   const nx = 32, nz = 16;
   const cx = hw - r, cz = hd - r;
   const clampR = (x, z) => {
@@ -1040,31 +1199,9 @@ function buildRinkIceGeo(hw, hd, r) {
     }
     return [x, z];
   };
-  const h2 = (x, z) => {
-    const s = Math.sin(x * 0.29 + z * 0.17) * 0.35 + Math.cos(x * 0.63 - z * 0.41) * 0.25
-      + Math.sin(x * 1.18 + z * 0.92) * 0.20 + Math.cos((x - z) * 1.85) * 0.12;
-    return s; // ~[-0.92, +0.92]
-  };
-  const cClear = new THREE.Color(0x9cb1be), cBase = new THREE.Color(0xc4d2da), cFrost = new THREE.Color(0xe1e7eb);
-  const tmp = new THREE.Color();
-  const iceCol = (x, z) => {
-    // oval skating track wears bright frosted white; inner corners & goal creases also scuffed; board edges hold drifted snow/frost
-    const ov = Math.hypot(x / (hw * 0.68), z / (hd * 0.62));
-    const track = Math.exp(-Math.pow((ov - 0.98) / 0.28, 2));
-    const crease = Math.exp(-Math.pow((Math.abs(x) - 16.5) / 2.2, 2) - Math.pow(z / 2.4, 2));
-    const centerWear = Math.exp(-Math.pow(x / 3.4, 2) - Math.pow(z / 3.2, 2));
-    const edgeFrost = THREE.MathUtils.clamp((Math.hypot(Math.max(0, Math.abs(x) - cx), Math.max(0, Math.abs(z) - cz)) / r - 0.72) * 3.5, 0, 1);
-    const edgeStraight = THREE.MathUtils.clamp((Math.max(Math.abs(x) / hw, Math.abs(z) / hd) - 0.88) * 7.0, 0, 1);
-    const n = h2(x, z);
-    const frost = THREE.MathUtils.clamp(0.28 + n * 0.30 + track * 0.34 + crease * 0.38 + centerWear * 0.24 + Math.max(edgeFrost, edgeStraight) * 0.28, 0, 1);
-    if (frost < 0.45) tmp.copy(cClear).lerp(cBase, frost / 0.45);
-    else tmp.copy(cBase).lerp(cFrost, (frost - 0.45) / 0.55);
-    return [tmp.r, tmp.g, tmp.b];
-  };
-  const pos = [], norm = [], uv = [], col = [];
+  const pos = [], norm = [], uv = [];
   const pushV = (x, y, z, ny, nx2 = 0, nz2 = 0) => {
-    pos.push(x, y, z); norm.push(nx2, ny, nz2); uv.push(x * 0.08, z * 0.08);
-    const cc = iceCol(x, z); col.push(cc[0], cc[1], cc[2]);
+    pos.push(x, y, z); norm.push(nx2, ny, nz2); uv.push((x + hw) / (hw * 2), (z + hd) / (hd * 2));
   };
   for (let ix = 0; ix < nx; ix++) {
     const x0 = -hw + (ix / nx) * hw * 2, x1 = -hw + ((ix + 1) / nx) * hw * 2;
@@ -1089,7 +1226,6 @@ function buildRinkIceGeo(hw, hd, r) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   return g;
 }
 function buildSkating(R) {
@@ -1098,45 +1234,10 @@ function buildSkating(R) {
   const steamEmitters = [];
   const { hw, hd } = RINK;
 
-  // Natural frosted winter ice sheet + soft buried painted rink lines (flush at y=0.10 with goals)
+  // Textured hockey rink ice sheet: painted lines under ice, skate marks, dull/shiny roughnessMap (0 new shader programs)
   c.buckets.ice.push(buildRinkIceGeo(hw - 0.06, hd - 0.06, RINK.r));
-  c.box('painted', 0.15, 0.004, hd * 2 - 1, { pos: [0, 0.101, 0], color: 0xb65448 });
-  c.torus('painted', 3.0, 0.022, 4, 36, { pos: [0, 0.101, 0], rot: [Math.PI / 2, 0, 0], color: 0x466ba1 });
-  for (const gx of [-17, 17]) {
-    c.torus('painted', 1.8, 0.020, 4, 28, { pos: [gx, 0.101, 0], rot: [Math.PI / 2, 0, 0], color: 0xb65448 });
-  }
-  // Linear & gently curved matte skate-blade scrape streaks (NO closed donut/ring toruses)
-  // Pair pale shaved-frost ridges with faint slate groove shadows so marks read clearly across bright sun glare.
-  const rng = mulberry32(9);
-  for (let i = 0; i < 110; i++) {
-    const x = (rng() - 0.5) * 34, z = (rng() - 0.5) * 16;
-    const ax = Math.max(0, Math.abs(x) - (hw - RINK.r - 1.0)), az = Math.max(0, Math.abs(z) - (hd - RINK.r - 1.0));
-    if (Math.hypot(ax, az) > RINK.r - 0.6) continue;
-    const len = 1.2 + rng() * 2.8;
-    const wid = 0.018 + rng() * 0.020;
-    const tang = Math.atan2(-x * 0.35, z * 0.72) + (rng() < 0.28 ? (rng() - 0.5) * 1.2 : (rng() - 0.5) * 0.24);
-    const isCut = rng() < 0.30;
-    const col = isCut ? 0x9ab0be : (rng() < 0.6 ? 0xeaf0f4 : 0xd3dfe7);
-    c.box('painted', len, 0.003, isCut ? wid * 0.75 : wid, {
-      pos: [x, 0.1025 + (i % 3) * 0.0005, z], rot: [0, tang, 0], color: col,
-    });
-  }
-  // Short sweeping open-ended curved carve arcs along the main skating oval & goal creases
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2 + (rng() - 0.5) * 0.22;
-    const rx = (hw - 4.0) * (0.48 + rng() * 0.38), rz = (hd - 2.6) * (0.48 + rng() * 0.38);
-    const cx0 = Math.cos(a) * rx, cz0 = Math.sin(a) * rz;
-    const yaw0 = Math.atan2(-Math.sin(a) * rz, Math.cos(a) * rx);
-    const segs = 3, step = 0.85 + rng() * 0.55, curve = (rng() < 0.5 ? 1 : -1) * (0.08 + rng() * 0.10);
-    let px = cx0, pz = cz0, pyaw = yaw0;
-    for (let s = 0; s < segs; s++) {
-      const mx = px + Math.cos(pyaw) * step * 0.5, mz = pz + Math.sin(pyaw) * step * 0.5;
-      c.box('painted', step, 0.003, 0.022, { pos: [mx, 0.1032, mz], rot: [0, -pyaw, 0], color: s === 1 ? 0xedf2f6 : 0xd6e2ea });
-      px += Math.cos(pyaw) * step; pz += Math.sin(pyaw) * step; pyaw += curve;
-    }
-  }
 
-  // Boards + yellow kick plate + glass, following the rounded path
+  // Boards + yellow kick plate + glass + snow shavings piled along the inside base
   const pts = rinkSegs;
   for (let i = 0; i < pts.length; i++) {
     const a = pts[i], b = pts[(i + 1) % pts.length];
@@ -1150,11 +1251,17 @@ function buildSkating(R) {
     c.rbox('painted', len + 0.04, 0.16, 0.09, 0.02, { pos: [mx, 0.16, mz], rot: [0, yaw, 0], color: 0xf4c41c }, 1);
     c.rbox('painted', len + 0.04, 0.07, 0.11, 0.02, { pos: [mx, 1.11, mz], rot: [0, yaw, 0], color: 0xc23a1e }, 1);
     c.box('glass', len, 0.85, 0.02, { pos: [mx, 1.57, mz], rot: [0, yaw, 0], color: 0xd6edff });
+    // Inward normal points toward rink center (0, 0)
+    const nx = -dz / len, nz = dx / len;
+    const outSgn = Math.sign(nx * mx + nz * mz) || 1;
+    const inX = -nx * outSgn, inZ = -nz * outSgn;
+    // Snow shavings swept up against the inside base of the yellow kick plate (heavier in the rounded corners)
+    const inCorner = Math.abs(mx) > hw - RINK.r - 0.5 && Math.abs(mz) > hd - RINK.r - 0.5;
+    const shD = inCorner ? 0.58 : 0.34 + 0.10 * (0.5 + 0.5 * Math.sin(i * 2.3));
+    const shH = inCorner ? 0.15 : 0.08 + 0.04 * (0.5 + 0.5 * Math.cos(i * 1.9));
+    addSnowPillow(c, len + 0.12, shD, shH, [mx + inX * (shD * 0.42), 0.10 + shH * 0.28, mz + inZ * (shD * 0.42)], [0, yaw, 0], 120 + i);
     // support post outside every segment end
     const out = 0.28;
-    const nx = -dz / len, nz = dx / len;
-    const sgn = (Math.abs(mx) > Math.abs(mz) * 1.4) ? Math.sign(mx) : 0;
-    void sgn;
     c.cyl('metal', 0.03, 0.03, 1.1, 6, { pos: [a[0] + nx * out * Math.sign(nx * a[0] + nz * a[1] || 1), 0.55, a[1] + nz * out * Math.sign(nx * a[0] + nz * a[1] || 1)], color: 0x7c8794 });
   }
   // Gate posts at the south opening
@@ -1277,7 +1384,7 @@ function buildSkating(R) {
     c.extrude('painted', shape, 0.025, 0.005, { pos: [fx + 0.03, 3.15, -12.4], rot: [0, 0.3, 0], color: col });
   }
   addIcicles(c, [-2.5, 2.62, -12.15], [2.5, 2.62, -12.15], 12, 0.16, 95);
-  return { merged: c.merge(), lights, steamEmitters, flicker: 0.06, signNight: 0.55 };
+  return { merged: c.merge(), iceMat: getRinkIceMat(), lights, steamEmitters, flicker: 0.06, signNight: 0.55 };
 }
 // ---------------------------------------------------------------------------
 // Ice fishing camp: 4 weathered planked shacks, scalloped ice edge, holes & gear
@@ -2200,7 +2307,7 @@ const BUILD = { garbaground: buildGarba, tornagate: buildToranagate, skatingrink
 const _built = new Map();
 export function createSetpiece(id, seed = 1) {
   const sh = getShared(), atlas = getAtlas(id); if (!_built.has(id)) _built.set(id, BUILD[id](atlas.rects)); const b = _built.get(id);
-  const group = new THREE.Group(), glow = sh.glowBase.clone(), sign = atlas.mat.clone(), mats = { painted: sh.painted, metal: sh.metal, snow: sh.snow, glass: sh.glass, ice: sh.ice, glow, sign };
+  const group = new THREE.Group(), glow = sh.glowBase.clone(), sign = atlas.mat.clone(), mats = { painted: sh.painted, metal: sh.metal, snow: sh.snow, glass: sh.glass, ice: b.iceMat || sh.ice, glow, sign };
   for (const [k, g] of Object.entries(b.merged)) { const m = new THREE.Mesh(g, mats[k]); m.castShadow = k !== 'glass' && k !== 'glow'; m.receiveShadow = true; group.add(m); }
   const puffs = []; for (const e of b.steamEmitters) for (let i = 0; i < e.count; i++) puffs.push({ e, o: i / e.count, a: Math.sin(i * 91.7 + seed) * 3 });
   let steam = null; const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
