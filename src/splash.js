@@ -1,10 +1,13 @@
 // Water thrown in the air: a torn sheet (the crown), falling drops drawn as short streaks, clumps of spray and a
 // little mist. Everything flies on the graphics chip from where and when it was born; the processor only adds to it.
+// Sideways-thrown spray wings, air-dragged ballistic clumps and fall-back landing rings ported in method from
+// three-waterworks (src/spray-cloud.ts, src/wheel-spray.ts, MIT License).
 import * as THREE from 'three';
 import { LEVEL } from './lake.js';
 import { LEAN } from './lean.js';
 
 const G = 9.81;
+const FALL_CAP = 64;
 const FOG = `
   #ifdef USE_FOG
     float fk=1.-exp(-fogDensity*fogDensity*vD*vD); col=mix(col,fogColor,fk);
@@ -13,6 +16,9 @@ const FOG = `
 export class Splash {
   constructor(scene, noise, thin = LEAN) {
     this.t = 0; this.until = 0; this.thin = thin;
+    this.onLand = null;
+    this._fall = new Float32Array(FALL_CAP * 5); // [x, z, rad, amp, tLeft] pre-allocated (zero GC)
+    this._fallN = 0;
     const uni = this.uni = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uT: { value: 0 }, uLight: { value: new THREE.Color(1, 1, 1) } }]);
     uni.tN = { value: noise };
     // ---- drops, clumps, mist: one quad each
@@ -51,10 +57,12 @@ export class Splash {
           float a; vec3 col=uLight;
           if(vK<.5){ a=(1.-r*r)*.85; col*=1.05; }
           else {
-            // a ragged clump: many small drops, not a ball
-            float n=texture2D(tN,vU*(vK<1.5?1.3:.55)+vS*7.).b*.55+texture2D(tN,vU*(vK<1.5?3.1:1.4)-vS*3.).a*.55;
-            a=(1.-smoothstep(.25,1.,r))*smoothstep(.34,.78,n)*(vK<1.5?.7:.13);
-            col*=.9+.2*n;
+            // ragged water spray mist/clump from multi-scale soft blotches (no Voronoi Swiss-cheese holes)
+            float n1=texture2D(tN,vU*(vK<1.5?1.15:.52)+vS*7.).a;
+            float n2=texture2D(tN,vU*(vK<1.5?2.7:1.25)-vS*3.+vec2(.37,.19)).a;
+            float n=n1*.62+n2*.38;
+            a=(1.-smoothstep(.15,1.,r))*smoothstep(.26,.76,n)*(vK<1.5?.62:.16);
+            col*=.92+.18*n;
           }
           a*=vA; if(a<.01) discard;
           ${FOG}
@@ -79,13 +87,12 @@ export class Splash {
           float age=uT-cc.w; float th=position.x*6.28318, v=position.y;
           if(age<0.||age>cd.w||cd.w<=0.){ gl_Position=vec4(2.,2.,2.,1.); return; }
           vec2 dir=vec2(cos(th),sin(th));
-          // more is thrown forward and to the sides of the way it went in
-          float fwd=dot(dir,cd.xy), side=1.-abs(fwd), k=1.+cd.z*(max(fwd,0.)*.8+side*.45-max(-fwd,0.)*.35);
+          // more is thrown forward and aggressively out to the sides of the way it went in
+          float fwd=dot(dir,cd.xy), side=1.-abs(fwd), k=1.+cd.z*(max(fwd,0.)*.72+side*1.05-max(-fwd,0.)*.38);
           float n1=texture2D(tN,vec2(position.x*3.+cc.w*.13,.21)).a, n2=texture2D(tN,vec2(position.x*11.+cc.w*.37,.63)).a;
           float up=cs.w*k*(.55+.9*n1+.35*n2);
-          float fly=age*v; // higher up the sheet left the water earlier in its flight
           float h=up*age-.5*${G}*age*age; h=max(h,0.);
-          float rad=cs.x+cs.z*k*(age*(.35+.65*v))+v*v*.25*n2;
+          float rad=cs.x+cs.z*k*(age*(.42+.72*v)*(1.+.28*side))+v*v*.28*n2;
           vec3 p=vec3(cc.x+dir.x*rad, ${LEVEL.toFixed(3)}+h*v*(2.-v)-.03, cc.z+dir.y*rad);
           vec4 mv=viewMatrix*vec4(p,1.); vD=-mv.z; vU=vec3(position.x*(cs.x*6.+4.),v,age/cd.w); vS=cc.w;
           vA=smoothstep(0.,.05,age)*(1.-smoothstep(.55,1.,age/cd.w))*smoothstep(.4,1.6,vD);
@@ -93,12 +100,14 @@ export class Splash {
         }`,
       fragmentShader: `uniform sampler2D tN; uniform vec3 uLight; uniform vec3 fogColor; uniform float fogDensity; varying vec3 vU; varying float vA, vD, vS;
         void main(){
-          float n=texture2D(tN,vec2(vU.x*.5+vS,vU.y*.55-vU.z*.6)).b, n2=texture2D(tN,vec2(vU.x*1.6-vS,vU.y*1.8-vU.z*1.3)).b, big=texture2D(tN,vec2(vU.x*.23+vS*.3,vU.y*.3)).a;
-          // whole near the water, torn and stringy at the top, more torn as it ages
-          float hold=1.02-vU.y*.62-vU.z*.75, body=n*.45+n2*.3+big*.35;
-          float a=smoothstep(body-.22,body+.12,hold)*(.22+.45*n2)*vA;
+          float n1=texture2D(tN,vec2(vU.x*.48+vS,vU.y*.52-vU.z*.55)).a;
+          float n2=texture2D(tN,vec2(vU.x*1.55-vS,vU.y*1.75-vU.z*1.25)+vec2(.23,.41)).a;
+          float big=texture2D(tN,vec2(vU.x*.21+vS*.3,vU.y*.28)).a;
+          // whole near the water, torn into feathery liquid fingers at the top (no circular Voronoi holes)
+          float hold=1.08-vU.y*.66-vU.z*.74, body=n1*.42+n2*.30+big*.28;
+          float a=smoothstep(body-.26,body+.16,hold)*(.24+.48*n2)*vA;
           if(a<.012) discard;
-          vec3 col=uLight*(.52+.48*smoothstep(.35,.95,n2)+.22*vU.y)*vec3(.93,.99,1.02);
+          vec3 col=uLight*(.58+.44*smoothstep(.28,.92,n2)+.24*vU.y)*vec3(.94,.99,1.02);
           ${FOG}
           gl_FragColor=vec4(col,a);
           #include <tonemapping_fragment>
@@ -122,22 +131,50 @@ export class Splash {
     this.until = Math.max(this.until, this.t + life + .1); this.sheets.visible = true;
   }
 
+  // schedule a secondary ripple + drifting foam bloom when thrown spray falls back onto the surface
+  _planLand(x, z, r, amp, delay) {
+    if (!this.onLand || this._fallN >= FALL_CAP) return;
+    const o = this._fallN++ * 5;
+    this._fall[o] = x; this._fall[o + 1] = z; this._fall[o + 2] = r; this._fall[o + 3] = amp; this._fall[o + 4] = delay;
+  }
+
   // something of this mass hits the water going this fast (m/s along, m/s down), this wide and long
   impact(x, z, dx, dz, speed, down, mass, width = .5, length = .5) {
-    const e = Math.min(2.6, Math.pow(mass / 1400, .35) * (.35 + speed * .065 + down * .12)), big = mass > 500;
+    const e = Math.min(2.6, Math.pow(mass / 1400, .35) * (.38 + speed * .072 + down * .13)), big = mass > 500;
     if (e < .08) return;
-    const r = (width + length) * .25;
-    this.crown(x, z, r * .9, 1.1 + 1.5 * e, 2.2 + 2.6 * e, dx, dz, Math.min(1, speed / 9), .55 + .34 * e);
-    if (big && e > .5) this.crown(x - dx * r * .4, z - dz * r * .4, r * .45, .5 + .6 * e, 3.5 + 2.6 * e, dx, dz, .25, .6 + .32 * e);
-    const n = Math.round((this.thin ? .35 : 1) * (big ? 520 : 90) * Math.min(1.6, e));
+    const r = (width + length) * .25, bias = Math.min(1, speed / 8), sx = dz, sz = -dx;
+    this.crown(x, z, r * .92, 1.35 + 1.85 * e, 2.3 + 2.75 * e, dx, dz, bias, .6 + .36 * e);
+    if (big && e > .45) this.crown(x - dx * r * .35, z - dz * r * .35, r * .5, .85 + .95 * e, 3.6 + 2.6 * e, dx, dz, .45, .68 + .34 * e);
+    const n = Math.round((this.thin ? .34 : 1) * (big ? 580 : 105) * Math.min(1.6, e));
     for (let i = 0; i < n; i++) {
-      const a = Math.random() * 6.283, c = Math.cos(a), s = Math.sin(a), f = c * dx + s * dz, q = Math.random();
-      const out = (.5 + q * 2.6) * e * (1 + Math.max(0, f) * Math.min(1, speed / 8)), up = (1 + Math.random() ** 1.6 * 5.2) * Math.sqrt(e);
-      const rr = r * (.6 + Math.random() * .6), px = x + c * rr, pz = z + s * rr;
-      const kind = i % 40 === 0 ? 2 : i % 5 === 0 ? 1 : 0;
-      this.drop(px, LEVEL + .05 + Math.random() * .25 * e, pz, c * out + dx * speed * .2, kind === 2 ? up * .5 : up, s * out + dz * speed * .2,
-        kind === 0 ? .018 + Math.random() ** 3 * .07 : kind === 1 ? .12 + Math.random() * .3 * Math.min(1.5, e) : .3 + Math.random() * .4 * e,
-        kind === 2 ? .8 + Math.random() * .6 : .6 + Math.random() * .8, kind);
+      const a = Math.random() * 6.283, c = Math.cos(a), s = Math.sin(a), f = c * dx + s * dz, lat = 1 - Math.abs(f), q = Math.random();
+      // Bias spray strongly outward to the sides (V-wings) as well as ahead
+      const sideBoost = 1 + lat * (.65 + bias * .65) + Math.max(0, f) * bias * .5;
+      const out = (.65 + q * 3.1) * e * sideBoost;
+      const up = (1.15 + Math.random() ** 1.45 * 5.1) * Math.sqrt(e) * (.82 + .35 * lat);
+      const rr = r * (.58 + Math.random() * .65), px = x + c * rr, pz = z + s * rr;
+      const kind = i % 36 === 0 ? 2 : i % 4 === 0 ? 1 : 0;
+      const vx = c * out + dx * speed * .18, vz = s * out + dz * speed * .18;
+      this.drop(px, LEVEL + .05 + Math.random() * .24 * e, pz, vx, kind === 2 ? up * .45 : up, vz,
+        kind === 0 ? .020 + Math.random() ** 3 * .072 : kind === 1 ? .14 + Math.random() * .32 * Math.min(1.5, e) : .34 + Math.random() * .42 * e,
+        kind === 2 ? .9 + Math.random() * .65 : .65 + Math.random() * .82, kind);
+    }
+    // Schedule drifting-foam landing rings where the sideways thrown spray falls back into the lake
+    if (this.onLand) {
+      const pairs = big ? 4 : 3;
+      for (let i = 0; i < pairs; i++) {
+        const t = (i + .45) / pairs;
+        const vy = (1.9 + 2.5 * Math.sqrt(e)) * (.68 + .42 * t);
+        const delay = Math.min(1.35, Math.max(.32, 2 * vy / G * .88));
+        const drag = 1.1, travel = (1 - Math.exp(-drag * delay)) / drag;
+        const lat = (1.6 + 2.8 * e) * (.55 + .65 * t), fwd = (.2 + .9 * bias) * e * (1 - t * .5);
+        for (const sd of [-1, 1]) {
+          this._planLand(x + sx * sd * lat * travel + dx * fwd, z + sz * sd * lat * travel + dz * fwd,
+            (big ? .85 : .42) + .45 * t * e, (big ? .78 : .46) * (1 - t * .32), delay);
+        }
+      }
+      // Central fallback boil ring
+      this._planLand(x + dx * r * .3, z + dz * r * .3, r * .95 + .4, Math.min(1, .55 * e), .42);
     }
   }
 
@@ -155,6 +192,16 @@ export class Splash {
 
   update(dt, sunColor, sunAmount, sky) {
     this.t += dt; this.uni.uT.value = this.t;
+    if (this._fallN > 0 && this.onLand) {
+      const F = this._fall;
+      let w = 0;
+      for (let i = 0; i < this._fallN; i++) {
+        const o = i * 5, left = F[o + 4] - dt;
+        if (left <= 0) this.onLand(F[o], F[o + 1], F[o + 2], F[o + 3]);
+        else { const d = w++ * 5; if (d !== o) { F[d] = F[o]; F[d + 1] = F[o + 1]; F[d + 2] = F[o + 2]; F[d + 3] = F[o + 3]; } F[d + 4] = left; }
+      }
+      this._fallN = w;
+    }
     if (!this.drops.visible && !this.sheets.visible) return;
     this.uni.uLight.value.copy(sky).multiplyScalar(.55).addScalar(.06);
     const k = .42 * sunAmount; this.uni.uLight.value.r += sunColor.r * k; this.uni.uLight.value.g += sunColor.g * k; this.uni.uLight.value.b += sunColor.b * k;

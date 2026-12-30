@@ -101,6 +101,7 @@ All added audio is CC0 (public domain); files are trimmed, mono and re-encoded a
 - Noise under one colour step (`src/finish.js`, `src/atmosphere.js`): interleaved gradient noise as in **DeerRT** (`src/main.ts`, https://github.com/threert/DeerRT), MIT.
 - Moss and damp at the foot of trunks and field stones (`src/nature.js`, `src/season.js`): placement idea from **DeerRT** (`src/moss.ts`, https://github.com/threert/DeerRT), MIT. Drawn in our own bark shader, no assets.
 - Wascana water swells, shore edge and caustics (`src/lake.js`, `src/water.js`): eight deep-water wavelengths with dispersion speeds ported from **CoveRT** (`src/swell.ts`), MIT License; iterative harmonic caustics, wet rim darkening and river-pebble palette ported from **DeerRT** (`src/water.ts`, `src/plants.ts`), MIT License.
+- Lake splash, drifting foam, wake forcing, sphere buoyancy and wheel puddle sheets (`src/lake.js`, `src/splash.js`, `src/water.js`, `src/float.js`, `src/streets.js`): Mexican-hat splash displacement, bow-shoulder/stern wake forcing, two-timescale curl-drifted foam history, sideways spray sheets, impulse-limited `sphereBuoyancy`, and four-wheel puddle film/kick model ported from **three-waterworks** (`src/interaction.ts`, `src/foam-history.ts`, `src/spray-cloud.ts`, `src/buoyancy.ts`, `src/wheel-spray.ts`, https://github.com/voyager-so/three-waterworks), MIT License.
 
 ## DoorDash food photos (public/food)
 

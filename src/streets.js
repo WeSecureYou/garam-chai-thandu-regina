@@ -317,9 +317,9 @@ float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 void main(){vec2 q=gl_PointCoord-.5;float d=length(q)*2.,s;vec3 c;
 if(vA.z>.5&&vA.z<1.5){s=smoothstep(1.,.1,d);c=vec3(3.,1.5,.4);}
-else if(vA.z>5.5){ // low, wide mist with a torn edge: two soft octaves, no fine grain (it showed as squares)
-float w=n(q*vec2(4.,11.)+vA.w*13.)*.65+n(q*vec2(9.,21.)+vA.w*29.)*.35;s=smoothstep(1.,.15,length(q*vec2(2.,4.6))+(w-.5)*.9)*(.3+.7*smoothstep(.2,.8,w))*smoothstep(.5,.36,abs(q.x));
-s*=smoothstep(0.,vG.y*.2+.04,vG.x-q.y*vG.y);c=(vA.z<6.95?vec3(.74,.80,.88):vec3(.90,.93,.99))*uL+vec3(1.2,.08,.03)*vLit.x+vec3(.62,.55,.43)*vLit.y;}
+else if(vA.z>5.5){ // low, wide water/snow sheet with a torn fanned edge (shape tuned after three-waterworks wheel-spray.ts, MIT)
+float w=n(q*vec2(4.2,11.5)+vA.w*13.)*.62+n(q*vec2(9.5,22.)+vA.w*29.)*.38;s=smoothstep(1.,.12,length(q*vec2(1.9,4.3))+(w-.5)*.95)*(.34+.68*smoothstep(.18,.78,w))*smoothstep(.5,.34,abs(q.x));
+s*=smoothstep(0.,vG.y*.18+.035,vG.x-q.y*vG.y);c=(vA.z<6.95?vec3(.78,.84,.91):vec3(.90,.93,.99))*uL+vec3(1.2,.08,.03)*vLit.x+vec3(.62,.55,.43)*vLit.y;}
 else{float r=vA.w*6.283,cs=cos(r),sn=sin(r);vec2 p=mat2(cs,sn,-sn,cs)*q*4.+vA.w*37.;float w=n(p)*.62+n(p*2.3+7.)*.38;s=smoothstep(1.,0.,d+(w-.5)*.9)*smoothstep(1.,.75,d)*(.35+w);
 s*=smoothstep(0.,vG.y*.4+.04,vG.x-q.y*vG.y);c=(vA.z<.5?vec3(.74,.78,.84):vA.z<2.5?vec3(.42,.35,.26):vA.z<3.5?vec3(.5,.5,.52):vA.z<4.5?vec3(.66,.71,.77):vec3(.80,.80,.82))*(vA.z>4.5?max(uL,.42):uL)*(.8+.35*w);}
 if(vA.y*s<.006)discard;gl_FragColor=vec4(c,vA.y*s);
@@ -334,20 +334,80 @@ if(vA.y*s<.006)discard;gl_FragColor=vec4(c,vA.y*s);
     for (const c of G.multi.driven(G.traffic.cars)) { if (c === me || Math.hypot(c.vx || 0, c.vz || 0) < 2) continue; const dx = c.x - me.x, dz = c.z - me.z, f = -(dx * s + dz * k); if (f > 2 && f < best && Math.abs(dx * k - dz * s) < 6) { best = f; near = c; } }
     if (near) lamp(back, near);
   }
-  // above 30 km/h or so the rear tyres tear a low sheet off a wet road, or dust off a snowy one, that trails behind and beside
-  // the car for under a second; now and then one hits standing water and throws it to the side
+  // Four-wheel puddle contact & speed-scaled water sheets (method ported from three-waterworks src/wheel-spray.ts, MIT).
+  // Stays active after rain while G.U.pool.value is high (deep puddles), carrying a fading wetness film on each tyre.
   spray(dt) {
     const G = this.G, S = G.sky; if (G.inside) return; this.lamps();
-    const snow = SZ.sno.value > .4, wet = SZ.sno.value > .3 ? 0 : Math.min(1, S.w.rain * 1.5 + Math.max(0, S.damp - .55)), much = snow ? .8 : wet; if (much < .12) return;
-    const rr = (a, b) => a + Math.random() * (b - a), me = G.player.car, all = G.multi.driven(G.traffic.cars.includes(me) || !me ? G.traffic.cars : [...G.traffic.cars, me]);
+    const sno = SZ.sno.value, snow = sno > .4;
+    const pool = sno > .3 ? 0 : (G.U?.pool?.value || 0);
+    const wet = sno > .3 ? 0 : Math.min(1, S.w.rain * 1.5 + Math.max(0, S.damp - .55) + pool * .62);
+    const much = snow ? .8 : wet; if (much < .12) return;
+    const rr = (a, b) => a + Math.random() * (b - a), me = G.player.car;
+    const all = G.multi.driven(G.traffic.cars.includes(me) || !me ? G.traffic.cars : [...G.traffic.cars, me]);
+    const tNow = G.time || 0;
     for (const c of all) {
-      const f = Math.hypot(c.vx || 0, c.vz || 0); if (f < 8) continue; const d = Math.hypot(c.x - G.focus.x, c.z - G.focus.z); if (d > 60) continue;
-      const sx = Math.sin(c.yaw), cz = Math.cos(c.yaw), L = (c.spec.length || 4.5) * .36, w = c.r * .78, k = Math.min(1, f / 24);
-      // it is left 5 to 10 m/s behind the car, so it reaches 4 to 8 m before it is gone
-      const go = Math.min(1, (f - 8) / 6), keep = Math.max(.15, 1 - (6 + f * .14) / f), n = dt * (14 + 44 * k) * go * much * (d < 28 ? 1 : .5) * (LEAN ? c === me ? .7 : .35 : 1);
-      for (let i = Math.floor(n + Math.random()); i > 0; i--) { const s = Math.random() < .5 ? 1 : -1, b = -L - rr(0, .5), side = w + rr(0, .35), out = rr(.3, 3.2); this.emit(c.x + sx * b + cz * side * s, rr(.2, .34), c.z + cz * b - sx * side * s, c.vx * keep + cz * s * out, rr(.5, 1.9) * (.5 + .5 * k), c.vz * keep - sx * s * out, rr(.6, .95) + .3 * k, rr(.55, .75) + .2 * k, (snow ? .75 : .62) * Math.min(1, much + .2), snow ? 7 : 6, 3.4); }
-      if (snow) continue;
-      if ((c.pudT = (c.pudT ?? rr(.5, 2)) - dt * k) < 0) { c.pudT = rr(.7, 2.6) / (.4 + wet); const s = Math.random() < .5 ? 1 : -1; if (d < 45) for (let i = LEAN ? 6 : 20; i > 0; i--) { const u = Math.random(); this.emit(c.x + sx * (L + rr(-.5, .5)) + cz * w * s, .1, c.z + cz * (L + rr(-.5, .5)) - sx * w * s, c.vx * .55 + cz * s * (1.5 + u * 5) * (.4 + k), (1.2 + (1 - u) * 3.6) * (.45 + k * .8), c.vz * .55 - sx * s * (1.5 + u * 5) * (.4 + k), rr(.22, .6), rr(.45, .75), .30, 4, 8.5); } if (c === me) G.wetHit = Math.max(G.wetHit || 0, k * .55); }
+      if (c.wet || c.dead) continue;
+      const f = Math.hypot(c.vx || 0, c.vz || 0); if (f < 3.5) continue;
+      const d = Math.hypot(c.x - G.focus.x, c.z - G.focus.z); if (d > 62) continue;
+      const sx = Math.sin(c.yaw), cz = Math.cos(c.yaw), L = (c.spec.length || 4.5) * .36, w = c.r * .78;
+      const k = Math.min(1, f / 26), distK = d < 28 ? 1 : .5, leanK = LEAN ? (c === me ? .55 : .25) : 1;
+      if (snow) {
+        if (f < 8) continue;
+        const go = Math.min(1, (f - 8) / 6), keep = Math.max(.15, 1 - (6 + f * .14) / f);
+        const n = dt * (14 + 44 * k) * go * much * distK * leanK;
+        for (let i = Math.floor(n + Math.random()); i > 0; i--) {
+          const s = Math.random() < .5 ? 1 : -1, b = -L - rr(0, .5), side = w + rr(0, .35), out = rr(.3, 3.2);
+          this.emit(c.x + sx * b + cz * side * s, rr(.2, .34), c.z + cz * b - sx * side * s, c.vx * keep + cz * s * out, rr(.5, 1.9) * (.5 + .5 * k), c.vz * keep - sx * s * out, rr(.6, .95) + .3 * k, rr(.55, .75) + .2 * k, .75 * Math.min(1, much + .2), 7, 3.4);
+        }
+        continue;
+      }
+      // Track wetness film on all 4 tyres [FL, FR, RL, RR] (allocated once per car, zero GC)
+      const wf = c._wf || (c._wf = new Float32Array(4));
+      const keep = Math.max(.14, 1 - (5.5 + f * .13) / f);
+      // Road mist off damp asphalt starts ~22 km/h (6 m/s)
+      if (f > 6 && wet > .15) {
+        const go = Math.min(1, (f - 6) / 6);
+        const n = dt * (12 + 48 * k) * go * wet * distK * leanK;
+        for (let i = Math.floor(n + Math.random()); i > 0; i--) {
+          const s = Math.random() < .5 ? 1 : -1, b = -L - rr(0, .45), side = w + rr(0, .3), out = rr(.4, 2.2 + 2.4 * k);
+          this.emit(c.x + sx * b + cz * side * s, rr(.14, .28), c.z + cz * b - sx * side * s, c.vx * keep + cz * s * out, rr(.4, 1.4 + 1.2 * k), c.vz * keep - sx * s * out, rr(.52, .88) + .36 * k, rr(.45, .65) + .22 * k, .56 * Math.min(1, wet + .2), 6, 3.8);
+        }
+      }
+      // Four-wheel deep-puddle sheets & bow waves (active after rain whenever pool > 0.15)
+      if (pool > .15 && f > 3.5) {
+        const wb = (c.spec.wheelbase || (c.spec.length || 4.5) * .6) * .5;
+        const speedGo = Math.min(1, (f - 3.5) / 5.5);
+        const deepK = Math.min(1, pool * 1.15);
+        for (let wi = 0; wi < 4; wi++) {
+          const front = wi < 2, sd = wi & 1 ? 1 : -1;
+          const ax = front ? wb : -wb;
+          const wx = c.x + sx * ax + cz * w * sd;
+          const wz = c.z + cz * ax - sx * w * sd;
+          // Deterministic broad low-spot puddle patches along the road (always hits puddles when pool is high)
+          const pdN = .5 + .5 * Math.sin(wx * .09 + Math.sin(wz * .07) * 1.8) * Math.cos(wz * .085 - Math.sin(wx * .06) * 1.4);
+          const inPud = pool > .6 ? pdN > .22 : pdN > .42;
+          const pudD = inPud ? Math.min(1, (pdN - (pool > .6 ? .22 : .42)) * 2.2) * deepK : 0;
+          wf[wi] = Math.max(pudD, Math.max(0, wf[wi] - dt * 1.05));
+          if (wf[wi] < .08) continue;
+          // More water sheet with speed (wheel-spray.ts tireKick: bow wave ahead + fanned sheet trailing out)
+          const rate = (front ? 14 : 26) * (0.28 + 1.45 * k) * speedGo * wf[wi] * distK * leanK;
+          for (let i = Math.floor(dt * rate + Math.random()); i > 0; i--) {
+            const u = Math.random();
+            const pulse = .8 + .4 * Math.sin(tNow * 19 + wi * 3.1 + u * 8);
+            const lift = (.18 + (front ? .58 : .82) * Math.sin(.3 + 2.4 * u)) * f * .28 * pulse;
+            const spread = (.32 + .52 * Math.sin(2.5 * u)) * (1.2 + f * .22) * pulse;
+            const vx = c.vx * (front ? .52 : .42) + cz * sd * spread + sx * (front ? f * .14 : -f * .08);
+            const vz = c.vz * (front ? .52 : .42) - sx * sd * spread + cz * (front ? f * .14 : -f * .08);
+            const isSheet = (i & 1) === 1 || u > .48;
+            this.emit(wx + sx * rr(-.28, .22), rr(.06, .16), wz + cz * rr(-.28, .22), vx, Math.max(.45, Math.min(4.6, lift)), vz,
+              isSheet ? rr(.38, .68) + .48 * k : rr(.16, .34) + .22 * k,
+              isSheet ? rr(.32, .52) + .28 * k : rr(.38, .62) + .20 * k,
+              isSheet ? .34 + .28 * wf[wi] * k : .26 + .24 * wf[wi],
+              isSheet ? 6 : 4, isSheet ? 5.2 : 8.8);
+          }
+          if (c === me && pudD > .45 && k > .3) G.wetHit = Math.max(G.wetHit || 0, k * .45);
+        }
+      }
       // a car that passes close throws it on our glass
       if (me && c !== me && d < 13 && f > 8) { const ax = c.x - me.x, az = c.z - me.z, ah = ax * Math.sin(me.yaw) + az * Math.cos(me.yaw); if (ah > -2 && Math.random() < dt * 1.6 * wet) G.wetHit = 1; }
     }

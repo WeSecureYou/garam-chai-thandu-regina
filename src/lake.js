@@ -286,7 +286,7 @@ float gustAt(vec2 p){ vec2 q=p-uGust; return .5+.5*sin(q.x*.071+sin(q.y*.053)*2.
 // shore distance, shelter, current
 vec4 field(vec2 p){ vec2 u=(p-uWin.xy)*uWin.z; if(u.x<.004||u.y<.004||u.x>.996||u.y>.996) return vec4(16.,1.,-.3,-.06); vec4 t=texture2D(tSdf,u); return vec4(t.r*24.-8., t.g, t.b*2.-1.0039, t.a*2.-1.0039); }
 float ampAt(vec2 p, vec4 f){ return uAmp*(.55+.9*gustAt(p))*smoothstep(.15,2.8,f.x)*f.y; }
-vec3 ripple(vec2 p){ if(uRip.w<.5) return vec3(0.); vec2 u=(p-uRip.xy)*uRip.z; if(u.x<.01||u.y<.01||u.x>.99||u.y>.99) return vec3(0.); float k=smoothstep(0.,.06,min(min(u.x,u.y),min(1.-u.x,1.-u.y))); return texture2D(tRip,u).rgb*k; }
+vec4 ripple(vec2 p){ if(uRip.w<.5) return vec4(0.); vec2 u=(p-uRip.xy)*uRip.z; if(u.x<.01||u.y<.01||u.x>.99||u.y>.99) return vec4(0.); float k=smoothstep(0.,.06,min(min(u.x,u.y),min(1.-u.x,1.-u.y))); return texture2D(tRip,u)*k; }
 `;
 const NEAR_V = `
 uniform float uR, uT; varying vec3 vW3; varying vec2 vP;
@@ -350,7 +350,7 @@ void surface(){
   float chop=(.65+1.0*smoothstep(.35,.85,gust))*(.55+min(uAmp,1.3)*.55)*mix(.35,1.,smoothstep(0.,2.6,s))*(.6+.4*fl.y);
   vec2 d3=texture2D(tN,turn*(turn*q)*2.6+uT*vec2(.07,-.05)).gr-.5;
   n.xz-=(d0*.22+d1*.24*near+d2*.13+d3*.16*near*near)*chop;
-  vec3 rp=ripple(p);
+  vec4 rp=ripple(p);
   if(uRip.w>.5){ float e=1./uRip.z/256.; vec2 g=vec2(ripple(p+vec2(e,0.)).x-ripple(p-vec2(e,0.)).x, ripple(p+vec2(0.,e)).x-ripple(p-vec2(0.,e)).x)/(2.*e); n.xz-=g*1.25; }
   if(uRain>.02 && dist<40.) n.xz+=(ringN(p*1.9,uT*1.8)+ringN(p*2.7+19.,uT*2.1))*.35*min(1.,uRain*1.5)*(1.-smoothstep(14.,40.,dist));
   vec3 Ve=normalize(cameraPosition-vW3); wFace=dot(n.xz,Ve.xz/max(length(Ve.xz),1e-4))*(1.-smoothstep(60.,260.,dist)); n.xz+=Ve.xz/max(length(Ve.xz),1e-4)*.14*(1.-smoothstep(.04,.34,Ve.y))*step(0.,Ve.y);
@@ -368,7 +368,16 @@ void surface(){
     float swashVis=sw.z<.40?.75+.25*sin(sw.z*3.927):mix(.75,.25,smoothstep(.40,.92,sw.z));
     wFoam=lipBand*lipBreak*swashVis*.46;
   }
-  if(rp.z>.01) wFoam+=rp.z*smoothstep(.35,.80,tNoise(tN,p*.22)+rp.z*.25)*.62;
+  if(rp.z>.01 || rp.w>.01){
+    // Drifting fresh + lingering foam rafts (method ported from three-waterworks foam-history.ts, MIT)
+    vec2 fDrift=p-fl.zw*uT*.22;
+    float fn1=tNoise(tN,fDrift*.24+uT*vec2(.012,-.009));
+    float fn2=tNoise(tN,fDrift*.68-uT*vec2(.018,.014)+vec2(.31,.17));
+    float fMask=fn1*.56+fn2*.44;
+    float freshF=rp.z*smoothstep(.24,.74,fMask+rp.z*.28)*.88;
+    float driftF=rp.w*smoothstep(.34,.80,fMask+rp.w*.20)*.58;
+    wFoam+=max(freshF,driftF);
+  }
   if(crest>.055 && uAmp>.70) wFoam+=smoothstep(.055,.092,crest)*smoothstep(.70,1.05,uAmp)*smoothstep(.48,.76,tNoise(tN,p*.30+uT*.03))*.42;
   wFoam=clamp(wFoam,0.,1.);
   #endif
@@ -531,32 +540,72 @@ function bedMaterial(U) {
 }
 
 // ---------- ripples ----------
-// height now, height a step ago, foam. A step spreads each height to its neighbours; land sends it back.
+// r: height now, g: height a step ago, b: fresh aerated foam (fast decay), a: drifting lingering foam (slow decay).
+// Mexican-hat splash displacement & curl-drifted foam history ported from three-waterworks (src/interaction.ts, src/foam-history.ts, MIT).
 class Ripples {
   constructor(r, U, size = 256, span = 38.4) {
-    this.r = r; this.size = size; this.span = span; this.cell = span / size; this.acc = 0; this.q = [];
+    this.r = r; this.size = size; this.span = span; this.cell = span / size; this.acc = 0;
+    this.q = new Float32Array(64 * 4); this.qn = 0;
+    this.fq = new Float32Array(48 * 4); this.fqn = 0;
     const o = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
     this.a = new THREE.WebGLRenderTarget(size, size, o); this.b = new THREE.WebGLRenderTarget(size, size, o);
     this.x0 = this.z0 = 0; this.U = U;
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { t: { value: null }, uShift: { value: new THREE.Vector2() }, uImp: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uN: { value: 0 }, uOrg: { value: new THREE.Vector3() }, tSdf: U.tSdf, uWin: U.uWin, uRainK: { value: 0 }, uSeed: { value: 0 } },
+      uniforms: {
+        t: { value: null }, uShift: { value: new THREE.Vector2() },
+        uImp: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uN: { value: 0 },
+        uFoam: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uFN: { value: 0 },
+        uOrg: { value: new THREE.Vector3() }, tSdf: U.tSdf, uWin: U.uWin,
+        uFlow: { value: new THREE.Vector2(-.26, -.04) }, uT: { value: 0 }, uRainK: { value: 0 }, uSeed: { value: 0 },
+      },
       vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }',
-      fragmentShader: `precision highp float; varying vec2 v; uniform sampler2D t, tSdf; uniform vec2 uShift; uniform vec4 uImp[16]; uniform int uN; uniform vec3 uOrg; uniform vec4 uWin; uniform float uRainK, uSeed;
+      fragmentShader: `precision highp float; varying vec2 v; uniform sampler2D t, tSdf; uniform vec2 uShift, uFlow; uniform vec4 uImp[16], uFoam[8]; uniform int uN, uFN; uniform vec3 uOrg; uniform vec4 uWin; uniform float uT, uRainK, uSeed;
         float land(vec2 w){ vec2 u=(w-uWin.xy)*uWin.z; return step(texture2D(tSdf,u).r*24.-8.,0.); }
         void main(){
           float px=1./${size}.0; vec2 u=v+uShift, w=uOrg.xy+v*uOrg.z;
           if(land(w)>.5){ gl_FragColor=vec4(0.); return; }
           vec4 c=(u.x<0.||u.y<0.||u.x>1.||u.y>1.)?vec4(0.):texture2D(t,u);
-          float sum=0., fs=0.;
+          float sum=0., fs=0., ls=0.;
           vec2 o[4]; o[0]=vec2(px,0.); o[1]=vec2(-px,0.); o[2]=vec2(0.,px); o[3]=vec2(0.,-px);
-          for(int i=0;i<4;i++){ vec4 n=texture2D(t,clamp(u+o[i],0.,1.)); sum+=mix(n.r,c.r,land(w+o[i]*uOrg.z)); fs+=n.b; }
-          float h=(sum*.5-c.g)*.986;
-          h=mix(h,(sum*.25),.012);
-          float foam=mix(c.b,fs*.25,.08)*.988;
-          for(int i=0;i<16;i++){ if(i>=uN) break; vec4 m=uImp[i]; float d=length(w-m.xy)/m.z; if(d<1.){ float k=cos(d*1.5708); h+=m.w*k*k; foam+=abs(m.w)*k*2.2; } }
+          for(int i=0;i<4;i++){ vec4 n=texture2D(t,clamp(u+o[i],0.,1.)); sum+=mix(n.r,c.r,land(w+o[i]*uOrg.z)); fs+=n.b; ls+=n.a; }
+          float h=(sum*.5-c.g)*.987;
+          h=mix(h,(sum*.25),.010);
+          // Fresh aerated foam decays fast (~0.9 s half-life) and feeds drifting lingering foam (~4.3 s half-life)
+          float foam=mix(c.b,fs*.25,.09)*.984;
+          vec2 curl=vec2(cos(1.7*w.y+uT*.61),sin(1.2*w.x-uT*.72))*.22+uFlow*.55;
+          vec2 back=clamp(u-curl*(.02/uOrg.z),0.,1.);
+          float lBack=texture2D(t,back).a;
+          float linger=mix(lBack,ls*.25,.045)*.9968;
+          for(int i=0;i<16;i++){
+            if(i>=uN) break;
+            vec4 m=uImp[i]; float d=length(w-m.xy)/m.z;
+            if(d<1.6){
+              if(m.w<-.025 && d<1.5){
+                // Mexican-hat zero-net-volume splash displacement (three-waterworks interaction.ts, MIT)
+                float q=d*d*2.8;
+                float s=exp(-q);
+                h+=m.w*.95*s*(1.-q);
+                float a=abs(m.w)*s;
+                foam+=a*3.8;
+                linger+=a*2.6;
+              } else if(d<1.){
+                float k=cos(d*1.5708);
+                h+=m.w*k*k;
+                float a=abs(m.w)*k;
+                foam+=a*2.4;
+                linger+=a*1.35;
+              }
+            }
+          }
+          for(int i=0;i<8;i++){
+            if(i>=uFN) break;
+            vec4 f=uFoam[i]; float d=length(w-f.xy)/f.z;
+            if(d<1.){ float k=cos(d*1.5708); k*=k; foam+=f.w*k*.75; linger+=f.w*k; }
+          }
           if(uRainK>0.){ vec2 cl=floor(v*${size}.0); float r=fract(sin(dot(cl,vec2(12.9898,78.233))+uSeed)*43758.5453); if(r<uRainK*.00035) h-=.022; }
-          float edge=smoothstep(0.,.05,min(min(v.x,v.y),min(1.-v.x,1.-v.y)));
-          gl_FragColor=vec4(clamp(h,-.12,.12)*edge, c.r*edge, clamp(foam,0.,1.)*edge, 1.);
+          linger=max(linger,foam*.68);
+          float edge=smoothstep(0.,.06,min(min(v.x,v.y),min(1.-v.x,1.-v.y)));
+          gl_FragColor=vec4(clamp(h,-.14,.14)*edge, c.r*edge, clamp(foam,0.,1.)*edge, clamp(linger,0.,1.)*edge);
         }`,
       depthTest: false, depthWrite: false,
     });
@@ -566,18 +615,36 @@ class Ripples {
     for (const t of [this.a, this.b]) { r.setRenderTarget(t); r.clear(); } r.setClearColor(col, al); r.setRenderTarget(this.a); r.render(this.scene, this.cam); r.setRenderTarget(keep);
   }
   // a push on the water: where, how wide, how far down (metres)
-  drop(x, z, rad, amp) { if (this.q.length < 48) this.q.push(x, z, Math.max(rad, this.cell * 1.6), amp); }
-  step(dt, x, z, rain) {
+  drop(x, z, rad, amp) {
+    if (this.qn >= 64) return;
+    const o = this.qn++ * 4;
+    this.q[o] = x; this.q[o + 1] = z; this.q[o + 2] = Math.max(rad, this.cell * 1.6); this.q[o + 3] = amp;
+  }
+  // foam deposited by falling-back spray or wake turbulence without pushing a wave dent
+  foamDrop(x, z, rad, amt) {
+    if (this.fqn >= 48) return;
+    const o = this.fqn++ * 4;
+    this.fq[o] = x; this.fq[o + 1] = z; this.fq[o + 2] = Math.max(rad, this.cell * 2.0); this.fq[o + 3] = amt;
+  }
+  step(dt, x, z, rain, t = 0) {
     this.acc = Math.min(this.acc + dt, 3 / 50);
     const r = this.r, keep = r.getRenderTarget(), u = this.mat.uniforms, c = this.cell;
     while (this.acc >= 1 / 50) {
       this.acc -= 1 / 50;
       const nx = Math.round((x - this.span / 2) / c) * c, nz = Math.round((z - this.span / 2) / c) * c;
       u.uShift.value.set((nx - this.x0) / this.span, (nz - this.z0) / this.span); this.x0 = nx; this.z0 = nz;
-      const n = Math.min(16, this.q.length / 4); for (let i = 0; i < n; i++) u.uImp.value[i].fromArray(this.q, i * 4); this.q.splice(0, n * 4);
-      u.uN.value = n; u.uOrg.value.set(nx, nz, this.span); u.t.value = this.a.texture; u.uRainK.value = rain; u.uSeed.value = (u.uSeed.value + 17.31) % 1000;
+      const n = Math.min(16, this.qn);
+      for (let i = 0; i < n; i++) { const o = i * 4; u.uImp.value[i].set(this.q[o], this.q[o + 1], this.q[o + 2], this.q[o + 3]); }
+      if (this.qn > n) this.q.copyWithin(0, n * 4, this.qn * 4);
+      this.qn -= n;
+      const fn = Math.min(8, this.fqn);
+      for (let i = 0; i < fn; i++) { const o = i * 4; u.uFoam.value[i].set(this.fq[o], this.fq[o + 1], this.fq[o + 2], this.fq[o + 3]); }
+      if (this.fqn > fn) this.fq.copyWithin(0, fn * 4, this.fqn * 4);
+      this.fqn -= fn;
+      u.uN.value = n; u.uFN.value = fn; u.uT.value = t;
+      u.uOrg.value.set(nx, nz, this.span); u.t.value = this.a.texture; u.uRainK.value = rain; u.uSeed.value = (u.uSeed.value + 17.31) % 1000;
       r.setRenderTarget(this.b); r.render(this.scene, this.cam);
-      const t = this.a; this.a = this.b; this.b = t;
+      const sw = this.a; this.a = this.b; this.b = sw;
     }
     r.setRenderTarget(keep);
     this.U.tRip.value = this.a.texture; this.U.uRip.value.set(this.x0, this.z0, 1 / this.span, 1);
@@ -634,6 +701,7 @@ export class Lake {
   }
 
   push(x, z, rad, amp) { this.rip?.drop(x, z, rad, amp); }
+  foam(x, z, rad, amt = .45) { this.rip?.foamDrop(x, z, rad, amt); }
 
   _raw(x, z, out) {
     const f = this.field.at(x, z, this._f);
@@ -691,6 +759,6 @@ export class Lake {
       for (let i = 0; i < 8; i++) { const r = L[i]?.[1]; if (r && L[i][0] < 700 * 700) { U.uRoad.value[i].set(r[0], r[1], r[2], r[3]); U.uRoadW.value[i] = r[4] - .5; } else U.uRoadW.value[i] = 0; }
     }
     if (sky) { U.uSkyC.value.copy(sky.horizon?.isColor ? sky.horizon : G.scene.fog.color).multiplyScalar(1.1); U.uSun.value = sat((sky.sunDir.y - .02) * 3) * sat(1.2 - (w?.cloud ?? .3)); U.uSunDir.value.copy(sky.sunDir).normalize(); if (sky.sun?.color) U.uSunCol.value.copy(sky.sun.color); U.uRefl.value = 1.15 / Math.max(.35, G.scene.environmentIntensity || 1); }
-    if (this.rip && wet && this.near.visible && Math.abs(F.at(fx, fz, this._f)?.[0] ?? 16) < 40) this.rip.step(dt, fx, fz, U.uRain.value);
+    if (this.rip && wet && this.near.visible && Math.abs(F.at(fx, fz, this._f)?.[0] ?? 16) < 40) this.rip.step(dt, fx, fz, U.uRain.value, U.uT.value);
   }
 }
