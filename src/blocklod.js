@@ -96,7 +96,7 @@ export function installBlockClusters(game) {
   // Called only for ordinary indexed block meshes after Three binds the VAO and clips drawRange.
   // Shadow, reflection and mirror cameras retain their own unmodified draws.
   r.blockRanges = (mesh, camera, count) => {
-    if (!game.dial?.clusters || camera !== game.cam || count < MIN_INDICES) return null;
+    if (game.dial?.clusters === false || game.set?.q === 'low' || camera !== game.cam || count < MIN_INDICES) return null;
     const b = mesh.cityClusters, cut = mesh.userData.lod.cut;
     if (ranges.starts.length < b.length / 6) {
       ranges.starts = new Int32Array(b.length / 6);
