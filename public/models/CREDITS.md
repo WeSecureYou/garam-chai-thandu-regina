@@ -61,6 +61,7 @@ All fonts are licensed under the SIL Open Font License 1.1 (OFL), fetched from G
 ## Trees
 
 - public/models/trees/ (elm, ash, aspen, spruce and bark picture) is our own work, grown by tools/blender/trees.py. Summer ash leaves reuse public/scan/ash.webp (credited in public/scan/SOURCES.txt).
+- Procedural white spruce and Colorado blue spruce variants (`src/fir.js`, wired in `src/nature.js`): trunk with bark relief, dead lower twigs, whorls of drooping branches, and volumetric spray normals ported from **DeerRT** (`src/fir.ts`, `src/random.ts`, https://github.com/threert/DeerRT), MIT License.
 
 ## Buildings
 
