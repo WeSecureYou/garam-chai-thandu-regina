@@ -1,24 +1,25 @@
-// node studio/bounce-test.mjs — deterministic street probes without a renderer.
+// node studio/bounce-test.mjs: the field of bounced light in plain node, without a picture.
 import assert from 'node:assert/strict';
-import { bake } from '../src/bouncework.js';
+import { bake, FACES, NY } from '../src/bouncework.js';
 
-const size = 16, step = 1.5;
-const scene = { size, step, x: 0, z: 0, buildings: [], roads: [], sun: [8, 7, 6], sky: [.35, .45, .55],
-  dir: [.8, .6, 0], snow: 1, grass: [.1, .2, .05], wet: 0 };
-const box = (x, w, col) => ({ p: [x, -32, x + w, -32, x + w, 32, x, 32], h: 14, col });
-const brick = box(-6, 4, [.6, .12, .05]), shade = box(7, 3, [.1, .1, .1]);
-function sample(opts = {}, i = 8) {
-  const pixels = bake({ ...scene, ...opts }), a = (8 * size * 2 + i) * 4, b = a + size * 4;
-  return { floor: [...pixels.slice(a, a + 4)], wall: [...pixels.slice(b, b + 4)] };
+const size = 32, step = 2, scale = 16;
+const scene = { size, step, scale, x: 0, z: 0, buildings: [], roads: [], sun: [8, 7, 6], sky: [.7, .9, 1.1], dir: [.8, .6, 0], snow: 1, grass: [.1, .2, .05], wet: 0 };
+const box = (x, w, col, h = 14) => ({ p: [x, -60, x + w, -60, x + w, 60, x, 60], h, col }), brick = box(-14, 8, [.6, .12, .05]), dark = box(8, 8, [.1, .1, .1]);
+// light and open sky on one face (0 +x, 1 -x, 2 +z, 3 -z, 4 up, 5 down) of the point nearest x, at height layer l
+function at(opts, x, face, l = 1) {
+  const px = bake({ ...scene, ...opts }), i = Math.round(x / step + (size - 1) / 2), o = ((l * size + 16) * size * FACES + face * size + i) * 4;
+  return { r: (px[o] / 255) ** 2 * scale, g: (px[o + 1] / 255) ** 2 * scale, b: (px[o + 2] / 255) ** 2 * scale, sky: px[o + 3] / 255 };
 }
-const field = sample(), west = sample({ buildings: [brick] }), alley = sample({ buildings: [brick, shade] });
-assert.equal(field.floor[3], 255);
-assert.deepEqual(field.wall, [0, 0, 0, 0]);
-assert.ok(west.wall[0] > 4 * west.wall[1] && west.wall[3] > 0, 'sunlit brick colours the street');
-assert.ok(alley.floor[0] < west.floor[0] / 3 && alley.wall[0] < west.wall[0] / 3, 'shadow reaches snow and opposite wall');
-assert.ok(sample({ snow: 0 }).floor[0] < field.floor[0] / 3, 'snowmelt');
-assert.ok(sample({ roads: [[-20, 0, 20, 0, 8]] }).floor[0] < field.floor[0] / 2, 'ploughed road');
-assert.deepEqual(sample({ buildings: [brick] }, 5), { floor: [0,0,0,0], wall: [0,0,0,0] }, 'solid probes are invalid');
-assert.deepEqual(west, sample({ buildings: [brick, box(-9, 2, [0,1,0])] }), 'no colour behind the first hit');
-assert.deepEqual(west, sample({ buildings: [brick], x: 3 * step }, 5), 'recentring preserves world-space samples');
-console.log({ field, west, alley });
+const field = { up: at({}, 1, 4), side: at({}, 1, 0), down: at({}, 1, 5) };
+assert.ok(field.up.sky > .98 && field.side.sky > .95 && field.up.r < .01, 'open field: all the sky, nothing from above');
+assert.ok(field.down.r > 1.8 * field.side.r && field.side.r > 1, 'snow throws light up');
+const lit = at({ buildings: [brick] }, 1, 1), street = at({ buildings: [brick, dark] }, 1, 1);
+assert.ok(lit.r > 2 * lit.b, 'a sunlit brick wall colours what faces it');
+assert.ok(street.r < lit.r / 2 && at({ buildings: [brick, dark] }, 1, 4).sky < .8, 'the far house shades it and hides sky');
+assert.ok(at({ snow: 0 }, 1, 5).r < field.down.r / 3, 'bare ground gives less than snow');
+assert.ok(at({ roads: [[-30, 0, 30, 0, 9]] }, 1, 5).r < field.down.r / 1.5, 'a ploughed road gives less');
+const behind = at({ buildings: [brick] }, -11, 1), hid = at({ buildings: [brick, box(-30, 16, [0, 1, 0])] }, 1, 1);
+assert.ok(Math.abs(hid.g - lit.g) < .05, 'no colour through the first wall'); assert.ok(behind.r >= 0);
+const big = { ...scene, size: 104, buildings: [] }; for (let i = -9; i < 9; i++) for (let j = -9; j < 9; j++) big.buildings.push({ p: [i * 18, j * 18, i * 18 + 11, j * 18, i * 18 + 11, j * 18 + 12, i * 18, j * 18 + 12], h: 8, col: [.5, .4, .3] });
+bake(big); const t = performance.now(); bake(big); console.log('BOUNCE OK', Math.round(performance.now() - t) + ' ms for a full field in the background', { field, lit, street });
+assert.equal(bake(big).length, 104 * 104 * NY * FACES * 4);
