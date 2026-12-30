@@ -443,6 +443,25 @@ export class Clutter {
     this.tiles = new Map();
     this.queue = [];
     this.lx = 1e9; this.lz = 1e9;
+    // world.js city.T omits e.c===4 back lanes from d.e; index them locally for Med/High yard dressing (0 cost on Low)
+    if (this.tier >= 1) {
+      this.alleyTiles = new Map();
+      const tmpQ = {};
+      for (const e of G.M.edges) {
+        if (e.c !== 4 || e.len <= 28) continue;
+        let last = '';
+        for (let s = 0; s <= e.len; s += 20) {
+          sampleEdge(e, s, tmpQ);
+          const tk = Math.floor(tmpQ.x / TILE) + ',' + Math.floor(tmpQ.z / TILE);
+          if (tk !== last) {
+            last = tk;
+            let a = this.alleyTiles.get(tk);
+            if (!a) this.alleyTiles.set(tk, a = []);
+            if (a[a.length - 1] !== e) a.push(e);
+          }
+        }
+      }
+    }
     this.wireDirty = false;
     this.wireTime = 0;
 
@@ -864,102 +883,6 @@ export class Clutter {
               }
             }
           }
-          // Back lane yards (Med/High only — zero cost on Low): wooden board fences, occasional detached sheds/garages,
-          // wheelie bins, and stacked firewood reusing existing Dressing pool (0 extra draw calls)
-          if (this.tier >= 1 && e.c === 4 && e.len > 28) {
-            const okYard = (px, pz, r) => {
-              if (px < x0 || px >= x0 + TILE || pz < z0 || pz >= z0 + TILE) return false;
-              if (AIRFIELD(px, pz) || G.onIce(px, pz) || onTrack(px, pz, r + 3) || inZone(G.zones, px, pz, r + 1.2)) return false;
-              for (const a of AR) {
-                if (a.k !== 'k') continue;
-                const b = a.bb;
-                if (b && px >= b[0] - 1 && px <= b[2] + 1 && pz >= b[1] - 1 && pz <= b[3] + 1 && pip(px, pz, a.p)) return false;
-              }
-              if (!okClear(px, pz, r, e)) return false;
-              const nr = G.roads.near(px, pz, null);
-              return !nr || nr.d > nr.e.w / 2 + 1.65 + r * 0.45;
-            };
-            const yStep = this.tier === 2 ? 19 : 24;
-            for (const sd of [-1, 1]) {
-              for (let ys = 12; ys < e.len - 10; ys += yStep) {
-                const hy = hash(e.id * 3 + sd, ys, 101);
-                if (hy > 0.80) continue; // natural drive/open gaps
-                sampleEdge(e, ys, q);
-                const hw = e.w / 2;
-                // Board fence run along the yard line (2..5 bays, spaced 2.42m along the lane)
-                const nBays = 2 + Math.floor(hash(ys, e.id + sd, 103) * 4);
-                const hasShed = hash(e.id, ys * 2 + sd, 107) < 0.46;
-                const fenceOff = hw + 3.4 + (hy - 0.4) * 0.5;
-                let placedFence = false;
-                for (let bi = 0; bi < nBays; bi++) {
-                  const bs = ys + (bi - (nBays - 1) * 0.5) * 2.42;
-                  if (bs < 6 || bs > e.len - 6) continue;
-                  // Keep a clean entry gap at the end bay where a shed/garage door faces the lane
-                  if (hasShed && bi === nBays - 1) continue;
-                  sampleEdge(e, bs, q);
-                  const bnx = -q.dz * sd, bnz = q.dx * sd;
-                  const fx = q.x + bnx * fenceOff, fz = q.z + bnz * fenceOff;
-                  if (this.dress.kinds.boards && okYard(fx, fz, 0.9)) {
-                    dress.push({ id: 'boards', x: fx, z: fz, ry: Math.atan2(bnx, bnz), sx: 1.02 });
-                    place.claim(fx, fz, 1.15);
-                    for (const u of [-0.75, 0, 0.75]) post(fx + q.dx * u, fz + q.dz * u, 0.22);
-                    placedFence = true;
-                  }
-                }
-                // Detached shed / small garage behind the yard line facing the back lane
-                if (hasShed) {
-                  const ss = ys + Math.min(nBays * 1.1, 3.2);
-                  if (ss < e.len - 8) {
-                    sampleEdge(e, ss, q);
-                    const snx = -q.dz * sd, snz = q.dx * sd;
-                    const sScale = 1.24 + hash(ss, e.id, 109) * 0.16;
-                    const gx = q.x + snx * (hw + 6.0), gz = q.z + snz * (hw + 6.0);
-                    const sid = hash(e.id, ss, 113) < 0.5 ? 'shedA' : 'shedB';
-                    if (this.dress.kinds[sid] && okYard(gx, gz, 2.2)) {
-                      dress.push({ id: sid, x: gx, z: gz, ry: Math.atan2(-snx, -snz), s: sScale });
-                      place.claim(gx, gz, 2.1);
-                      post(gx, gz, 1.55);
-                    }
-                  }
-                }
-                // Wheelie bins tucked clear of the driving lane
-                if (hash(e.id + 7, ys, 127) < 0.62) {
-                  const bs = ys + (nBays * 0.8 + 0.8) * (hy < 0.4 ? -1 : 1);
-                  if (bs > 6 && bs < e.len - 6) {
-                    sampleEdge(e, bs, q);
-                    const bnx = -q.dz * sd, bnz = q.dx * sd;
-                    const bx0 = q.x + bnx * (hw + 2.05), bz0 = q.z + bnz * (hw + 2.05);
-                    if (this.dress.kinds.trash && okYard(bx0, bz0, 0.55)) {
-                      const jy = (hash(bx0, bz0, 131) - 0.5) * 0.35;
-                      dress.push({ id: 'trash', x: bx0, z: bz0, ry: Math.atan2(-bnx, -bnz) + jy });
-                      place.claim(bx0, bz0, 0.5);
-                      post(bx0, bz0, 0.32);
-                      const rx = bx0 + q.dx * 0.78, rz = bz0 + q.dz * 0.78;
-                      if (hash(ys, e.id, 137) < 0.7 && this.dress.kinds.recycle && okYard(rx, rz, 0.55)) {
-                        dress.push({ id: 'recycle', x: rx, z: rz, ry: Math.atan2(-bnx, -bnz) - jy * 0.7 });
-                        place.claim(rx, rz, 0.5);
-                        post(rx, rz, 0.32);
-                      }
-                    }
-                  }
-                }
-                // Stacked firewood beside fence line
-                if ((placedFence || hasShed) && hash(e.id, ys + 5, 139) < 0.44) {
-                  const ws = ys - 1.2;
-                  if (ws > 6 && ws < e.len - 6) {
-                    sampleEdge(e, ws, q);
-                    const wnx = -q.dz * sd, wnz = q.dx * sd;
-                    const wx = q.x + wnx * (fenceOff - 0.65), wz = q.z + wnz * (fenceOff - 0.65);
-                    if (this.dress.kinds.woodPile && okYard(wx, wz, 0.95)) {
-                      dress.push({ id: 'woodPile', x: wx, z: wz, ry: Math.atan2(-wnx, -wnz) });
-                      place.claim(wx, wz, 0.9);
-                      post(wx, wz, 0.65);
-                    }
-                  }
-                }
-              }
-            }
-          }
         }
 
         // Per-4m furniture pass
@@ -1225,6 +1148,101 @@ export class Clutter {
         if (!inVenue(fx, fz) && !onTrack(fx, fz, 3) && !G.onIce(fx, fz) && !G.walls.inside(G.M, fx, fz)) {
           const rn = G.roads.near(fx, fz, null);
           if (!rn || rn.d > rn.e.w / 2 + 4) push('prairieFence', fx, fz, 0);
+        }
+      }
+    }
+
+    // Back lane yards (Med/High only — zero cost on Low): wooden board fences, occasional detached sheds/garages,
+    // wheelie bins, and stacked firewood reusing existing Dressing pool (0 extra draw calls)
+    const alleyList = this.tier >= 1 ? this.alleyTiles?.get(k) : null;
+    if (alleyList) {
+      const okYard = (px, pz, r, e) => {
+        if (px < x0 || px >= x0 + TILE || pz < z0 || pz >= z0 + TILE) return false;
+        if (AIRFIELD(px, pz) || G.onIce(px, pz) || onTrack(px, pz, r + 3) || inZone(G.zones, px, pz, r + 1.2)) return false;
+        for (const a of AR) {
+          if (a.k !== 'k') continue;
+          const b = a.bb;
+          if (b && px >= b[0] - 1 && px <= b[2] + 1 && pz >= b[1] - 1 && pz <= b[3] + 1 && pip(px, pz, a.p)) return false;
+        }
+        if (!okClear(px, pz, r, e)) return false;
+        const nr = G.roads.near(px, pz, null);
+        return !nr || nr.d > nr.e.w / 2 + 1.65 + r * 0.45;
+      };
+      const yStep = this.tier === 2 ? 19 : 24;
+      for (const e of alleyList) {
+        if (++step % 3 === 0) yield;
+        for (const sd of [-1, 1]) {
+          for (let ys = 12; ys < e.len - 10; ys += yStep) {
+            const hy = hash(e.id * 3 + sd, ys, 101);
+            if (hy > 0.80) continue; // natural drive/open gaps
+            const hw = e.w / 2;
+            const nBays = 2 + Math.floor(hash(ys, e.id + sd, 103) * 4);
+            const hasShed = hash(e.id, ys * 2 + sd, 107) < 0.46;
+            const fenceOff = hw + 3.4 + (hy - 0.4) * 0.5;
+            let placedFence = false;
+            for (let bi = 0; bi < nBays; bi++) {
+              const bs = ys + (bi - (nBays - 1) * 0.5) * 2.42;
+              if (bs < 6 || bs > e.len - 6) continue;
+              if (hasShed && bi === nBays - 1) continue;
+              sampleEdge(e, bs, q);
+              const bnx = -q.dz * sd, bnz = q.dx * sd;
+              const fx = q.x + bnx * fenceOff, fz = q.z + bnz * fenceOff;
+              if (this.dress.kinds.boards && okYard(fx, fz, 0.9, e)) {
+                dress.push({ id: 'boards', x: fx, z: fz, ry: Math.atan2(bnx, bnz), sx: 1.02 });
+                place.claim(fx, fz, 1.15);
+                for (const u of [-0.75, 0, 0.75]) post(fx + q.dx * u, fz + q.dz * u, 0.22);
+                placedFence = true;
+              }
+            }
+            if (hasShed) {
+              const ss = ys + Math.min(nBays * 1.1, 3.2);
+              if (ss < e.len - 8) {
+                sampleEdge(e, ss, q);
+                const snx = -q.dz * sd, snz = q.dx * sd;
+                const sScale = 1.24 + hash(ss, e.id, 109) * 0.16;
+                const gx = q.x + snx * (hw + 6.0), gz = q.z + snz * (hw + 6.0);
+                const sid = hash(e.id, ss, 113) < 0.5 ? 'shedA' : 'shedB';
+                if (this.dress.kinds[sid] && okYard(gx, gz, 2.2, e)) {
+                  dress.push({ id: sid, x: gx, z: gz, ry: Math.atan2(-snx, -snz), s: sScale });
+                  place.claim(gx, gz, 2.1);
+                  post(gx, gz, 1.55);
+                }
+              }
+            }
+            if (hash(e.id + 7, ys, 127) < 0.62) {
+              const bs = ys + (nBays * 0.8 + 0.8) * (hy < 0.4 ? -1 : 1);
+              if (bs > 6 && bs < e.len - 6) {
+                sampleEdge(e, bs, q);
+                const bnx = -q.dz * sd, bnz = q.dx * sd;
+                const bx0 = q.x + bnx * (hw + 2.05), bz0 = q.z + bnz * (hw + 2.05);
+                if (this.dress.kinds.trash && okYard(bx0, bz0, 0.55, e)) {
+                  const jy = (hash(bx0, bz0, 131) - 0.5) * 0.35;
+                  dress.push({ id: 'trash', x: bx0, z: bz0, ry: Math.atan2(-bnx, -bnz) + jy });
+                  place.claim(bx0, bz0, 0.5);
+                  post(bx0, bz0, 0.32);
+                  const rx = bx0 + q.dx * 0.78, rz = bz0 + q.dz * 0.78;
+                  if (hash(ys, e.id, 137) < 0.7 && this.dress.kinds.recycle && okYard(rx, rz, 0.55, e)) {
+                    dress.push({ id: 'recycle', x: rx, z: rz, ry: Math.atan2(-bnx, -bnz) - jy * 0.7 });
+                    place.claim(rx, rz, 0.5);
+                    post(rx, rz, 0.32);
+                  }
+                }
+              }
+            }
+            if ((placedFence || hasShed) && hash(e.id, ys + 5, 139) < 0.44) {
+              const ws = ys - 1.2;
+              if (ws > 6 && ws < e.len - 6) {
+                sampleEdge(e, ws, q);
+                const wnx = -q.dz * sd, wnz = q.dx * sd;
+                const wx = q.x + wnx * (fenceOff - 0.65), wz = q.z + wnz * (fenceOff - 0.65);
+                if (this.dress.kinds.woodPile && okYard(wx, wz, 0.95, e)) {
+                  dress.push({ id: 'woodPile', x: wx, z: wz, ry: Math.atan2(-wnx, -wnz) });
+                  place.claim(wx, wz, 0.9);
+                  post(wx, wz, 0.65);
+                }
+              }
+            }
+          }
         }
       }
     }
