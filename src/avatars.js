@@ -77,15 +77,18 @@ function loadAnims() {
   if (!animsP) {
     animsP = new Promise((resolve, reject) => {
       const clips = {}, meta = {}, add = (gltf) => { for (const c of gltf.animations) clips[c.name] = c; Object.assign(meta, gltf.parser?.json?.asset?.extras?.anims); };
+      const walks = loader.loadAsync(BASE + 'walks.glb' + __PEOPLE__); walks.catch(() => {}); // both at once, put in the same order as ever
       loader.load(BASE + 'anims.glb' + __PEOPLE__, (gltf) => {
         add(gltf);
-        loader.load(BASE + 'walks.glb' + __PEOPLE__, (more) => { add(more); resolve({ clips, meta }); setTimeout(() => loader.load(BASE + 'fight.glb' + __PEOPLE__, add, undefined, () => {}), 6000); /* the first punch is a while away */ }, undefined, () => resolve({ clips, meta }));
+        walks.then((more) => { add(more); resolve({ clips, meta }); setTimeout(() => loader.load(BASE + 'fight.glb' + __PEOPLE__, add, undefined, () => {}), 6000); /* the first punch is a while away */ }).catch(() => resolve({ clips, meta }));
       }, undefined, (e) => { animsP = null; reject(e); });
     });
   }
   return animsP;
 }
 
+// asked for as soon as the line is free, long before the first person is made
+export const peopleAhead = () => { loadManifest().catch(() => {}); loadAnims().catch(() => {}); };
 const loadedAvatars = new Set();
 export const avatarLoaded = (look, seed) => loadedAvatars.has(pickAvatarId(look, seed));
 

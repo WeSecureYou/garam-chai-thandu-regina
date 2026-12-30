@@ -40,7 +40,9 @@ export const CABS = {
 const LAMPS = { f90: [.64, .7, 2.29, .32, .62, .88, -2.37, .28], m3c: [.62, .64, 2.22, .32, .55, .87, -2.3, .3], m4c: [.62, .67, 2.2, .3, .58, .89, -2.29, .3], x5m: [.66, .78, 2.36, .32, .62, 1.04, -2.37, .34], gt634: [.68, .68, 2.38, .32, .56, .88, -2.48, .34],
   m2c: [.651, .655, 2.04, .3, .616, .829, -2.065, .28], c7: [.683, .688, 2, .3, .606, .662, -2.2, .28], urus: [.718, .903, 2.34, .32, .643, 1.08, -2.4, .34], gtr: [.707, .737, 1.99, .3, .607, .913, -2.25, .26], r8: [.651, .569, 2.01, .3, .614, .745, -2.1, .28], ghost: [.731, .711, 2.58, .32, .71, .857, -2.65, .26], g63: [.668, .962, 2.29, .34, .785, .771, -2.2, .24] };
 const loader = leanLoad(new GLTFLoader()).setMeshoptDecoder(MeshoptDecoder), got = new Map(), v3 = new THREE.Vector3();
-const file = f => loader.loadAsync(DIR + f + '?v=16'); // raise when a model file changes
+// While the game opens, the spare cars wait here until the people have come down the line: the city cannot open without its people
+export const cargo = { hold: null, live: 0 };
+const file = async f => { while (cargo.hold) await cargo.hold; return loader.loadAsync(DIR + f + '?v=16'); }; // raise when a model file changes
 
 // ---- shared materials
 const Paint = RICH ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial, paints = new Map();
@@ -179,18 +181,27 @@ function tyrePatches(wheels) {
   for (const g of planes) g.dispose();
   return geometry;
 }
+// During play one car at a time is put together, 3 ms a frame: a late one never stops the picture
+let bench = Promise.resolve();
 async function build(name, mid) {
-  const { scene } = await file(name + (mid ? '_m' : '') + '.glb'); leanModel(scene); scene.updateMatrixWorld(true); const t = { body: [], wheels: [], n: 0, at: 0, tex: new Set(), sheet: 0 }, hubs = new Map(), known = LIDS[name + (mid ? '_m' : '')];
-  scene.traverse(o => {
-    if (!o.isMesh) return; let w = null; for (let q = o; q; q = q.parent) if (/^(body|wheel_)/.test(q.name)) w = q; /* the outermost name: two wheels may share one shape, and the shape carries the first one's name */ const nm = w?.name.match(/^wheel_([a-z]+)/)?.[1], k = o.material.name; let hub = null;
+  const { scene } = await file(name + (mid ? '_m' : '') + '.glb'), it = assemble(scene, name, mid); let r;
+  if (!cargo.live) { do r = it.next(); while (!r.done); return r.value; }
+  const turn = bench; let free; bench = new Promise(ok => { free = ok; }); await turn;
+  try { do { await new Promise(ok => { const k = setTimeout(ok, 120); requestAnimationFrame(() => { clearTimeout(k); ok(); }); }); const end = performance.now() + 3; do r = it.next(); while (!r.done && performance.now() < end); } while (!r.done); return r.value; } finally { free(); }
+}
+function* assemble(scene, name, mid) {
+  leanModel(scene); scene.updateMatrixWorld(true); const t = { body: [], wheels: [], n: 0, at: 0, tex: new Set(), sheet: 0 }, hubs = new Map(), known = LIDS[name + (mid ? '_m' : '')];
+  const all = []; scene.traverse(o => { if (o.isMesh) all.push(o); }); yield;
+  for (const o of all) {
+    yield; let w = null; for (let q = o; q; q = q.parent) if (/^(body|wheel_)/.test(q.name)) w = q; /* the outermost name: two wheels may share one shape, and the shape carries the first one's name */ const nm = w?.name.match(/^wheel_([a-z]+)/)?.[1], k = o.material.name; let hub = null;
     if (nm && !(hub = hubs.get(nm))) hubs.set(nm, hub = { nm, parts: [] });
     const g = bake(o), tex = k.startsWith('tex'); g.userData.k = k; if (tex) for (const q of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) o.material[q] && t.tex.add(o.material[q]);
     if (tex && LEAN) { o.material.normalMap = null; } if (known && !nm) { const on = known[t.body.length], m = lidOf(known, t.body.length, g.attributes.position.array, k); g.userData.lid = m || 0; if (on) t.sheet |= (on[0] ? 1 : 0) | (on[1] ? 2 : 0); }
     if (k === 'tex_badge' && name === 'f90') g.scale(0, 0, 0); // a flat, mirrored M5 CS lay over the real raised letters. It stays in the list, empty: src/lids.json counts the parts
     (nm ? hub.parts : t.body).push({ g, k: tex ? 'tex' : k, m: tex ? o.material : null });
-  });
+  }
   for (const h of hubs.values()) {
-    const b = new THREE.Box3();
+    yield; const b = new THREE.Box3();
     for (const p of h.parts) { p.g.computeBoundingBox(); b.union(p.g.boundingBox); }
     h.c = b.getCenter(new THREE.Vector3());
     h.r = (b.max.y - b.min.y) / 2;
@@ -215,8 +226,8 @@ async function build(name, mid) {
     }
     t.wheels.push(h);
   }
-  if (t.wheels.length) t.patches = tyrePatches(t.wheels);
-  const box = new THREE.Box3(); for (const p of t.body) { p.g.computeBoundingBox(); box.union(p.g.boundingBox); } t.box = box; t.spots = spots(t); cowl(name, t.body); try { furnish(name, t, mid); } catch (e) { console.warn('car seats', e.message); } return t;
+  yield; if (t.wheels.length) t.patches = tyrePatches(t.wheels);
+  const box = new THREE.Box3(); for (const p of t.body) { p.g.computeBoundingBox(); box.union(p.g.boundingBox); } t.box = box; yield; t.spots = spots(t); yield; cowl(name, t.body); yield; try { furnish(name, t, mid); } catch (e) { console.warn('car seats', e.message); } return t;
 }
 // Where the bodywork is at the lamp corners, found by looking at the shape itself
 function spots(t) {

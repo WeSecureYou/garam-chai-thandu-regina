@@ -1,6 +1,6 @@
 import { inZone } from './streetgrid.js';
 import { carReflections, warmStreet } from './carreflection.js';
-import { warmCars } from './carmodels.js';
+import { warmCars, cargo } from './carmodels.js';
 // ગરમ ચા, ઠંડું રેજાઈના — an original open-world comedy on the real streets of Regina.
 import { gate } from './gate.js';
 import { Invites } from './invites.js';
@@ -29,7 +29,7 @@ import { TIMES } from './daylight.js';
 import { Router, MapView } from './minimap.js';
 import { nearbyShopBlips } from './bigmap.js';
 import { createCharacter, randomPedLook, CAST } from './characters.js';
-import { warmPeople } from './avatars.js';
+import { warmPeople, peopleAhead } from './avatars.js';
 import { steer, steerEyes, hop, motion, jump, RUN, RUN_IN } from './moves.js';
 import { setKerb } from './feet.js';
 import { CarEntry } from './carentry.js';
@@ -134,6 +134,7 @@ class Game {
     // These downloads are independent. Keep fonts ready before painting signs.
     const maps = Promise.all(['map.json', 'map-outer.json'].map(f => fetch(import.meta.env.BASE_URL + f + '?v=2').then(r => { if (!r.ok) throw Error(f + ' ' + r.status); return r.json(); }))).catch(cause => { throw new Error('map-load', { cause }); });
     const [[raw, outer]] = await Promise.all([maps, fonts, loadScans(LEAN ? 'low' : this.set.q), loadNature()]);
+    if (!LITE && !LEAN) peopleAhead();
     this.M = parseMap(raw, outer); plantSigns(this.M); for (const f of Object.values(FAKE)) GU[f.en] = f.gu; this.walls = new Walls(this.M); this.roads = new RoadGrid(this.M);
     const r = this.r = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !this.q.bloom && !LITE, powerPreference: 'high-performance', stencil: false }); r.debug.checkShaderErrors = /shaders/.test(location.search); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.0; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; if (SPARE.tex) r.capabilities.maxTextureSize = SPARE.tex; // larger pictures are shrunk as they are handed over
     if (!LEAN && !LITE && this.set.q === 'high') this.bounce = new Bounce();
@@ -154,7 +155,7 @@ class Game {
     if (LITE) { this.frame(1 / 60); await load(97, 'ચા તૈયાર છે!', 'Chai is ready'); this.r.compile(this.scene, this.cam); this.menu(); this.r.husks = true; } else { this.menu(); await tick(); await this.prewarm(); await load(97, 'ચા તૈયાર છે!', 'Chai is ready'); this.frame(1 / 60); await this.shaders(); }
     if (new URLSearchParams(location.search).get('cull') !== 'off') this.cam.cityView = new CityView(this.city.group);
     { const w = $('load'); if (this.demo && !LITE) { w.classList.add('off'); setTimeout(() => w.remove(), 600); } else w.remove(); } this.pulse = new Pulse(this); setTimeout(() => opening(0), 25000); gate(this); let last = performance.now(); const loop = t => { requestAnimationFrame(loop); if (t - last < (this.cap60 || this.set.hz === '60' ? 10.6 : 6.2)) return; // up to 120 a second on a fast screen, phones too (144 Hz draws 144, 240 Hz every second one)
-      const dt = Math.min(.05, (t - last) / 1000); this.now = t; this.perf(t - last); this.pulse.frame(t - last); last = t; if (dt > 0 && !document.hidden) { const c = performance.now(); this.frame(dt); this.cpu = (this.cpu || 5) * .95 + (performance.now() - c) * .05; } }; requestAnimationFrame(loop); this.live = 1; this.r.patient = true; clothes.ahead = true; warmPeople(this.r).catch(() => {}); this.peds.walkers.load(this);
+      const dt = Math.min(.05, (t - last) / 1000); this.now = t; this.perf(t - last); this.pulse.frame(t - last); last = t; if (dt > 0 && !document.hidden) { const c = performance.now(); this.frame(dt); this.cpu = (this.cpu || 5) * .95 + (performance.now() - c) * .05; } }; requestAnimationFrame(loop); this.live = cargo.live = 1; this.r.patient = true; clothes.ahead = true; warmPeople(this.r).catch(() => {}); this.peds.walkers.load(this);
   }
   // the squares near by stand: from the builders' hands, or built here one by one where there are none
   async streets() { const x = this.player.x, z = this.player.z, C = this.city; await this.raised; let n = 0; while (C.queue.length > 26 && C.update(x, z, 2) > 26 && n++ < 60) if (n % 6 === 0) await load(58 + n / 10, 'રસ્તા તૈયાર કરીએ છીએ', 'Getting the streets ready'); C.beyond.n = 0; C.around(x, z, true); }
@@ -172,6 +173,8 @@ class Game {
   async built() { const end = performance.now() + 20000; while (performance.now() < end && !this.r.info.programs.every(p => p.isReady())) await new Promise(ok => setTimeout(ok, 10)); }
   async shaders() { await Promise.race([this.aimed(() => this.r.compileAsync(this.scene, this.cam)), new Promise(ok => setTimeout(ok, 4000))]); }
   async prewarm() { // build every model, LOD level, texture and shader once so nothing hitches while playing
+    const people = () => Promise.race([Promise.all([this.me, ...this.chars || [], ...this.peds.list.map(p => p.c)].map(c => c._avatarReady)), new Promise(r => setTimeout(r, 6000))]);
+    if (!LITE && !LEAN) { const h = cargo.hold = people().finally(() => { if (cargo.hold === h) cargo.hold = null; }); } // the cars on the street are already on their way, the spare ones come after the people
     // Start rail downloads while building the road vehicles. The hidden pass still waits for them.
     if (this.rail?.main) { this.rail.make('freight', 1); this.rail.make('pass', 1); }
     const ids = Object.keys(VEHICLES), bar = $('lb');
@@ -181,7 +184,7 @@ class Game {
     const st = Object.keys(STALLS).map(id => createStall(id, 5)); for (const s of st) g.add(s.group); await load(81, 'શહેર સજાવીએ છીએ', 'Setting up the city'); for (const c of (this.chars || []).concat(this.peds.list.map(p => p.c)).slice(0, 14)) { for (const l of [1, 2, 0]) setLod(c.group, l, [.028, .06]); } const sp = this.thin ? [] : this.pieces.list.map(p => createSetpiece(p.id, 7)); for (const s of sp) g.add(s.group);
     await this.streets();
     const rooms = this.thin ? [] : ['home', 'cafe'].map(k => new Inside(this, k, { home: this.life.home, name: 'Tim Hortons', seed: 3, warm: 1 }));
-    await Promise.race([Promise.all([this.me, ...this.chars || [], ...this.peds.list.map(p => p.c)].map(c => c._avatarReady)), new Promise(r => setTimeout(r, 6000))]); // the winter cloth compiles with the hero, not at the first passer-by
+    await people(); // the winter cloth compiles with the hero, not at the first passer-by
     this.peds.walkers.warm(g, this.me._avatar, this.set.q);
     warmStreet(this); const looks = await warmCars(); looks.push(new THREE.Mesh(looks[0].geometry, this.cockpit.mirrorMaterial())); g.add(...looks);
     g.position.set(this.player.x, -40, this.player.z); g.traverse(o => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; seen.push(o); } }); const dim = []; g.traverse(o => { if (o.isMesh && !o.castShadow) { o.castShadow = true; dim.push(o); } }); /* a car's parts cast only when near: their shadow shaders are built here too */ this.r.shadowMap.needsUpdate = true; this.scene.add(g); this.camera(.016); await load(88, 'લાઇટો ચાલુ કરીએ છીએ', 'Switching on the lights'); await this.trains();
