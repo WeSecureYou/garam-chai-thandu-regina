@@ -1,4 +1,5 @@
 // Streamed street furniture, trees, signal lights, food stalls, set pieces and particles.
+import { cellKey, streetKey, inZone } from './streetgrid.js';
 import { SZ } from './season.js';
 import * as THREE from 'three';
 import { treesReady, TreeField, FarWood } from './nature.js';
@@ -165,7 +166,7 @@ export class Props {
             const o = .85 + hash(e.id * 7.1 + sd, n, 47) * .35;
             const x = q.x + nx * (e.w / 2 + o), z = q.z + nz * (e.w / 2 + o);
             // keep out of buildings, stalls/carts/doors/zones, crossings and other roads
-            if (G.zones.some(zp => Math.hypot(zp[0] - x, zp[1] - z) < zp[2] + 1.0)) continue;
+            if (inZone(G.zones, x, z, 1)) continue;
             if (G.walls.push({ x, z }, .55) || G.walls.inside(G.M, x, z)) continue;
             const nr = G.roads.near(x, z, null);
             if (nr && nr.d < nr.e.w / 2 + (nr.e === e ? .65 : 3.2)) continue;
@@ -200,9 +201,26 @@ export class Props {
     for (let a = Math.floor(x0 / 600); a <= Math.floor((x0 + TILE) / 600); a++) for (let b = Math.floor(z0 / 600); b <= Math.floor((z0 + TILE) / 600); b++) for (const c of (yield, cowSpots(G.M, G.roads, a, b))) if (c.x >= x0 && c.x < x0 + TILE && c.z >= z0 && c.z < z0 + TILE && ok(c.x, c.z, .9, c.kerb || null)) out.push({ id: 'cow', x: c.x, z: c.z, ry: c.ry, s: 1 });
     out.posts = []; for (const p of out) if (HARD[p.id]) out.posts.push(this.post(p.x, p.z, HARD[p.id] * (p.s || 1))); return out; }
   // streets far behind us are forgotten and built again on the way back
-  forget(cx, cz) { for (const [k, t] of this.tiles) { const [i, j] = k.split(',').map(Number); if (Math.abs(i - cx) < 5 && Math.abs(j - cz) < 5) continue; this.tiles.delete(k); if (t.dress?.length) this.clutter?.dress?.remove(t.dress); for (const q of t.posts || []) { const n = q.home.indexOf(q); if (n >= 0) q.home.splice(n, 1); const c = Math.floor(q[0] / 8) + ',' + Math.floor(q[1] / 8); if (!q.home.length && this.posts.get(c) === q.home) this.posts.delete(c); } } }
-  post(x, z, r) { const k = Math.floor(x / 8) + ',' + Math.floor(z / 8); let a = this.posts.get(k); if (!a) this.posts.set(k, a = []); const q = [x, z, r]; q.home = a; a.push(q); return q; }
-  hit(p, r) { const i = Math.floor(p.x / 8), j = Math.floor(p.z / 8); let n = null; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const q of this.posts.get((i + a) + ',' + (j + b)) || []) { const dx = p.x - q[0], dz = p.z - q[1], R = r + q[2], d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { n = { x: dx / d, z: dz / d }; p.x += n.x * (R - d); p.z += n.z * (R - d); } } return n; }
+  forget(cx, cz) { for (const [k, t] of this.tiles) { const [i, j] = k.split(',').map(Number); if (Math.abs(i - cx) < 5 && Math.abs(j - cz) < 5) continue; this.tiles.delete(k); if (t.dress?.length) this.clutter?.dress?.remove(t.dress); for (const q of t.posts || []) { const n = q.home.indexOf(q); if (n >= 0) q.home.splice(n, 1); const c = streetKey(q[0], q[1]); if (!q.home.length && this.posts.get(c) === q.home) this.posts.delete(c); } } }
+  post(x, z, r) { const k = streetKey(x, z); let a = this.posts.get(k); if (!a) this.posts.set(k, a = []); const q = [x, z, r]; q.home = a; a.push(q); return q; }
+  hit(p, r) {
+    const i = Math.floor(p.x / 8), j = Math.floor(p.z / 8);
+    let n = null;
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) {
+      const posts = this.posts.get(cellKey(a, b));
+      if (!posts) continue;
+      for (const q of posts) {
+        const dx = p.x - q[0], dz = p.z - q[1], R = r + q[2];
+        if (Math.abs(dx) >= R || Math.abs(dz) >= R) continue;
+        const d = Math.hypot(dx, dz);
+        if (d < R && d > 1e-4) {
+          n = { x: dx / d, z: dz / d };
+          p.x += n.x * (R - d); p.z += n.z * (R - d);
+        }
+      }
+    }
+    return n;
+  }
   update(x, z, dt) {
     this.clutter?.update(x, z, dt); this.wood?.update(x, z, !dt);
     sway.value += dt;
