@@ -1322,14 +1322,14 @@ vec2 pudRip(vec2 p,float t,float pool){
               vec2 aU=vW/2.4+warp*.06;
               vec3 cTex=scD(aU,4);
               vec2 cNm=sN(aU,4)*.42;
-              float tGrit=0., tAgg=.5;
+              float tGrVal=0., tAgg=.5;
               if(gDCam<60.){
                 vec4 gr=textureGrad(tGrit,ROT1*vW/1.25,ROT1*wpX/1.25,ROT1*wpY/1.25);
-                tGrit=(gr.r-.5)*2.*(1.-smoothstep(32.,60.,gDCam));
+                tGrVal=(gr.r-.5)*2.*(1.-smoothstep(32.,60.,gDCam));
                 tAgg=gr.a;
               }
               // Base weathered dark diesel asphalt + hairline cracks
-              vec3 aspCol=vec3(.115,.112,.108)*(.86+.26*n1.b+(n2.g-.5)*.28)*max(.42,1.+tGrit*.58);
+              vec3 aspCol=vec3(.115,.112,.108)*(.86+.26*n1.b+(n2.g-.5)*.28)*max(.42,1.+tGrVal*.58);
               aspCol*=mix(clamp(cTex,vec3(.70),vec3(1.25)),vec3(1.),gFar*.55);
               if(gDCam<45.){
                 vec4 wr=textureGrad(tWear,vW/9.1+.21,wpX/9.1,wpY/9.1);
@@ -1359,7 +1359,7 @@ vec2 pudRip(vec2 p,float t,float pool){
               vec3 tCol=mix(aspCol,curbCol,isCurb);
               float tR=mix(mix(.88,.72,tAgg),mix(.84,.72,tAgg),isCurb);
               tR=mix(tR,.34,oilM*(1.-isCurb));
-              vec2 tN=cNm*(1.-gFar*.8);
+              vec2 tNm=cNm*(1.-gFar*.8);
               // Winter snow: ploughed traffic lanes under canopy stay bare/damp, banked drifts along edges & corners
               float underCanopy=(1.-smoothstep(6.2,9.2,abs(tL.x)))*(1.-smoothstep(3.8,5.8,abs(tL.y-2.0)));
               float edgeBank=smoothstep(-2.4,-.15,tSd+(n2.r-.5)*.9);
@@ -1374,13 +1374,13 @@ vec2 pudRip(vec2 p,float t,float pool){
               tCol*=mix(1.,.42,max(tW2*.88,tP2))*(1.-tPRim*.28);
               tR=mix(tR,mix(.20,.08,(1.-smoothstep(.18,.72,tAgg))),tW2);
               tR=mix(tR,.04,tP2);
-              tN=tN*mix(1.,.36,tW2)*mix(1.,.06,tP2)+pudRip(vW,uTime,tP2);
+              tNm=tNm*mix(1.,.36,tW2)*mix(1.,.06,tP2)+pudRip(vW,uTime,tP2);
               tCol=mix(tCol,snowCol,tSn);
               tR=mix(tR,snowR,tSn);
-              tN=mix(tN,snN,tSn);
+              tNm=mix(tNm,snN,tSn);
               c=mix(c,tCol,tM);
               gR=mix(gR,tR,tM);
-              gN=mix(gN,tN,tM);
+              gN=mix(gN,tNm,tM);
               gSnow=mix(gSnow,tSn,tM);
               gWet=mix(gWet,tW2,tM);
               gPud=mix(gPud,tP2,tM);

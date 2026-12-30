@@ -1576,16 +1576,16 @@ function buildElevator(R) {
   c.signPlane(5.6, 5.8, R.mural, { pos: [3.54, 16.0, 0], rot: [0, Math.PI / 2, 0] });
   // small framed windows on lower shaft
   for (const [wx, wy, wz, ry] of [[-2, 9.5, 3.82, 0], [2.2, 5.5, 3.82, 0], [-3.82, 8.5, -1.5, -Math.PI / 2], [3.82, 4.5, 2, Math.PI / 2]]) {
-    c.rbox('painted', 0.86, 1.06, 0.08, 0.02, { pos: [wx, wy, wz], rot: [0, ry, 0], color: 0x3b2a1e }, 1);
-    c.rbox('glow', 0.68, 0.88, 0.06, 0.02, { pos: [wx, wy, wz], rot: [0, ry, 0], glowIndex: 13 }, 1);
-    c.rbox('snow', 0.84, 0.08, 0.16, 0.03, { pos: [wx, wy - 0.54, wz], rot: [0, ry, 0], color: 0xe8f1fa }, 1);
+    c.box('painted', 0.86, 1.06, 0.08, { pos: [wx, wy, wz], rot: [0, ry, 0], color: 0x3b2a1e });
+    c.box('glow', 0.68, 0.88, 0.06, { pos: [wx, wy, wz], rot: [0, ry, 0], glowIndex: 13 });
+    c.box('snow', 0.84, 0.08, 0.16, { pos: [wx, wy - 0.54, wz], rot: [0, ry, 0], color: 0xe8f1fa });
   }
   // cupola/headhouse + hipped roof to 25 m, spire ball to 26 m
   c.rbox('painted', 5.8, 2.4, 5.8, 0.07, { pos: [0, 20.9, 0], color: redDark }, 2);
-  c.rbox('painted', 1.46, 0.96, 0.08, 0.02, { pos: [0, 21.1, 2.91], color: 0x3b2a1e }, 1);
-  c.rbox('glow', 1.28, 0.78, 0.06, 0.02, { pos: [0, 21.1, 2.93], glowIndex: 12 }, 1);
-  c.rbox('painted', 0.08, 0.96, 1.26, 0.02, { pos: [2.91, 21.1, 0], color: 0x3b2a1e }, 1);
-  c.rbox('glow', 0.06, 0.78, 1.08, 0.02, { pos: [2.93, 21.1, 0], glowIndex: 12 }, 1);
+  c.box('painted', 1.46, 0.96, 0.08, { pos: [0, 21.1, 2.91], color: 0x3b2a1e });
+  c.box('glow', 1.28, 0.78, 0.06, { pos: [0, 21.1, 2.93], glowIndex: 12 });
+  c.box('painted', 0.08, 0.96, 1.26, { pos: [2.91, 21.1, 0], color: 0x3b2a1e });
+  c.box('glow', 0.06, 0.78, 1.08, { pos: [2.93, 21.1, 0], glowIndex: 12 });
   c.rbox('painted', 6.3, 0.28, 6.3, 0.05, { pos: [0, 22.2, 0], color: 0xb08022 }, 1);
   c.cone('painted', 4.55, 2.7, 4, { pos: [0, 23.65, 0], rot: [0, Math.PI / 4, 0], color: 0x36393f, topColor: 0x484c52 });
   c.cone('snow', 2.5, 1.5, 4, { pos: [0, 24.35, 0], rot: [0, Math.PI / 4, 0], color: 0xe8f1fa, topColor: 0xffffff });
@@ -1607,11 +1607,11 @@ function buildElevator(R) {
   shed.rbox('painted', 5.6, 0.12, 2.5, 0.03, { pos: [0, 4.05, 1.05], rot: [-0.55, 0, 0], color: 0x3f3730 }, 1);
   shed.rbox('snow', 5.6, 0.1, 2.2, 0.04, { pos: [0, 4.18, -1.05], rot: [0.55, 0, 0], color: 0xe8f1fa }, 1);
   shed.rbox('snow', 5.6, 0.1, 2.2, 0.04, { pos: [0, 4.18, 1.05], rot: [-0.55, 0, 0], color: 0xe8f1fa }, 1);
-  shed.rbox('painted', 2.4, 2.7, 0.12, 0.03, { pos: [-0.7, 1.5, 2.02], color: 0x2c2e33 }, 1);
-  shed.rbox('painted', 2.15, 2.52, 0.1, 0.02, { pos: [-0.7, 1.5, 2.05], color: 0x4e5359 }, 1);
+  shed.box('painted', 2.4, 2.7, 0.12, { pos: [-0.7, 1.5, 2.02], color: 0x2c2e33 });
+  shed.box('painted', 2.15, 2.52, 0.1, { pos: [-0.7, 1.5, 2.05], color: 0x4e5359 });
   for (let i = 0; i < 5; i++) shed.box('painted', 2.14, 0.045, 0.03, { pos: [-0.7, 0.6 + i * 0.48, 2.11], color: 0x2d3136 });
-  shed.rbox('painted', 0.96, 0.96, 0.08, 0.02, { pos: [1.7, 2.3, 2.01], color: 0x3b2a1e }, 1);
-  shed.rbox('glow', 0.78, 0.78, 0.06, 0.02, { pos: [1.7, 2.3, 2.03], glowIndex: 12 }, 1);
+  shed.box('painted', 0.96, 0.96, 0.08, { pos: [1.7, 2.3, 2.01], color: 0x3b2a1e });
+  shed.box('glow', 0.78, 0.78, 0.06, { pos: [1.7, 2.3, 2.03], glowIndex: 12 });
   shed.rbox('painted', 3.4, 0.66, 0.06, 0.02, { pos: [0, 3.35, 2.04], color: 0x2c2118 }, 1);
   shed.signPlane(3.3, 0.58, R.receiving, { pos: [0, 3.35, 2.08] });
   pushSub(c, shed, [0, 0, 5.9], 0, 1);
@@ -1630,9 +1630,9 @@ function buildElevator(R) {
   annex.rbox('painted', 6.5, 0.12, 3.1, 0.03, { pos: [0, 3.85, 1.3], rot: [-0.5, 0, 0], color: 0x3f3730 }, 1);
   annex.rbox('snow', 6.5, 0.1, 2.8, 0.04, { pos: [0, 3.98, -1.3], rot: [0.5, 0, 0], color: 0xe8f1fa }, 1);
   annex.rbox('snow', 6.5, 0.1, 2.8, 0.04, { pos: [0, 3.98, 1.3], rot: [-0.5, 0, 0], color: 0xe8f1fa }, 1);
-  annex.rbox('painted', 1.6, 2.4, 0.1, 0.04, { pos: [-1.5, 1.4, 2.53], color: 0x3b3f44 }, 1);
-  annex.rbox('painted', 1.06, 0.96, 0.08, 0.02, { pos: [1.6, 2.2, 2.51], color: 0x3b2a1e }, 1);
-  annex.rbox('glow', 0.88, 0.78, 0.06, 0.02, { pos: [1.6, 2.2, 2.53], glowIndex: 12 }, 1);
+  annex.box('painted', 1.6, 2.4, 0.1, { pos: [-1.5, 1.4, 2.53], color: 0x3b3f44 });
+  annex.box('painted', 1.06, 0.96, 0.08, { pos: [1.6, 2.2, 2.51], color: 0x3b2a1e });
+  annex.box('glow', 0.88, 0.78, 0.06, { pos: [1.6, 2.2, 2.53], glowIndex: 12 });
   pushSub(c, annex, [-6.9, 0, -0.6], 0, 1);
   // twin galvanized steel silos east side with concrete footings, seam rings, vertical flange & red-oxide roofs
   for (const sz of [-1.9, 2.9]) {
@@ -1654,7 +1654,7 @@ function buildElevator(R) {
     const mid = a.clone().add(b).multiplyScalar(0.5);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
     const eul = new THREE.Euler().setFromQuaternion(q);
-    c.rbox('metal', 0.68, len, 0.52, 0.04, { pos: [mid.x, mid.y, mid.z], rot: [eul.x, eul.y, eul.z], color: 0x646b73, topColor: 0x899199 }, 1);
+    c.box('metal', 0.68, len, 0.52, { pos: [mid.x, mid.y, mid.z], rot: [eul.x, eul.y, eul.z], color: 0x646b73, topColor: 0x899199 });
     c.box('painted', 0.76, len, 0.12, { pos: [mid.x, mid.y, mid.z], rot: [eul.x, eul.y, eul.z], color: 0x3b3f44 });
     for (const t of [0.32, 0.60]) {
       const px = lerp(a.x, b.x, t), py = lerp(a.y, b.y, t), pz = lerp(a.z, b.z, t);
@@ -1672,9 +1672,9 @@ function buildElevator(R) {
   off.rbox('painted', 3.6, 0.12, 1.9, 0.03, { pos: [0, 2.95, 0.62], rot: [-0.5, 0, 0], color: 0x3f3730 }, 1);
   off.rbox('snow', 3.6, 0.09, 1.7, 0.03, { pos: [0, 3.05, -0.62], rot: [0.5, 0, 0], color: 0xe8f1fa }, 1);
   off.rbox('snow', 3.6, 0.09, 1.7, 0.03, { pos: [0, 3.05, 0.62], rot: [-0.5, 0, 0], color: 0xe8f1fa }, 1);
-  off.rbox('painted', 0.85, 1.95, 0.07, 0.03, { pos: [-0.7, 1.1, 1.32], color: 0x1a5c52 }, 1);
-  off.rbox('painted', 1.12, 0.96, 0.08, 0.02, { pos: [0.8, 1.7, 1.30], color: 0x3b2a1e }, 1);
-  off.rbox('glow', 0.92, 0.78, 0.06, 0.02, { pos: [0.8, 1.7, 1.32], glowIndex: 12 }, 1);
+  off.box('painted', 0.85, 1.95, 0.07, { pos: [-0.7, 1.1, 1.32], color: 0x1a5c52 });
+  off.box('painted', 1.12, 0.96, 0.08, { pos: [0.8, 1.7, 1.30], color: 0x3b2a1e });
+  off.box('glow', 0.92, 0.78, 0.06, { pos: [0.8, 1.7, 1.32], glowIndex: 12 });
   off.rbox('painted', 2.2, 0.55, 0.06, 0.02, { pos: [0, 2.45, 1.34], color: 0x2c2118 }, 1);
   off.signPlane(2.1, 0.47, R.office, { pos: [0, 2.45, 1.375] });
   off.cyl('metal', 0.07, 0.09, 0.7, 8, { pos: [1.0, 3.3, -0.5], color: 0x59616b });
