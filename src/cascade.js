@@ -23,7 +23,16 @@ chunks.shadowmap_pars_fragment += `
 `;
 
 const sunShadow = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;';
+// A face turned away from the sun gets nothing from it, whatever the shadow map says: five to ten reads saved on every such
+// wall, roof and car side. Leaves let the sun through and are left out; a coat of varnish has a normal of its own.
 put('lights_fragment_begin', sunShadow, `
+		#if defined( STANDARD ) && ! defined( SUN_LEAF )
+		if ( ! ( dot( geometryNormal, directLight.direction ) > 0.
+			#ifdef USE_CLEARCOAT
+			|| dot( geometryClearcoatNormal, directLight.direction ) > 0.
+			#endif
+			) || directLight.color.r + directLight.color.g + directLight.color.b <= 0. ) directLight.color = vec3( 0. ); else
+		#endif
 		#if defined( SUN_CASCADE ) && ( UNROLLED_LOOP_INDEX == 0 )
 		directLight.color *= ( directLight.visible && receiveShadow ) ? getCascadeShadow() : 1.0;
 		#else
@@ -46,6 +55,12 @@ put('lights_fragment_begin', sunShadow, `
 		if ( directLight.color.r + directLight.color.g + directLight.color.b > 0. )
 		#endif
 		${call}`); else console.error('cascade: three.js changed, dark lamps are worked out again'); }
+// and by day not even how far away it is, and in which direction
+for (const k of ['point', 'spot']) {
+  const from = `${k}Light = ${k}Lights[ i ];`, end = '#pragma unroll_loop_end', s = chunks.lights_fragment_begin, a = s.indexOf(from), z = s.lastIndexOf('}', s.indexOf(end, a));
+  if (a >= 0 && z > a) chunks.lights_fragment_begin = s.slice(0, a) + `${from}
+		if ( ${k}Light.color.r + ${k}Light.color.g + ${k}Light.color.b > 0. ) {` + s.slice(a + from.length, z) + '}\n\t' + s.slice(z); else console.error('cascade: three.js changed, lamps that are off are worked out again');
+}
 
 const f = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), c = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 
