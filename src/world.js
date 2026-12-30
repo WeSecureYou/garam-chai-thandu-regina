@@ -1790,10 +1790,10 @@ function block(g, b, r, r2, name, meta, mid = !!meta) {
     else if (wayIn) door = wallWithDoor(g, a, le, H, col, styled(ley, style), cw, fh, ou, ov);
     else g.wall(...a, 0, H, col, styled(ley, style), cw, fh, ou, ov);
     if (door) entrance(g, a, le, nx, nz, door, { k, r, r2, H, no: houseNo(b) });
-    if (!LEAN && !LITE && (k === 5 || (k === 2 && H < 6)) && le > 1) {
+    if (!LEAN && !LITE && (k === 5 || (k === 2 && H < 14 && (H < 6 || (i !== b.f && !sh)))) && le > 1) {
       // where this wall's own doors already are, so the snow bank leaves them clear
       const nd = k === 5 ? Math.min(5, Math.floor(le / 12)) : 0, doors = Array.from({ length: nd }, (_, q) => [le * (q + .5) / nd, 2.3]);
-      if (k === 2 && meta && le > 8 && H > 3.2 && !(front && le > 5)) doors.push([le * (.25 + r2 * .45), 1.1]);
+      if (k === 2 && H < 6 && meta && le > 8 && H > 3.2 && !(front && le > 5)) doors.push([le * (.25 + r2 * .45), 1.1]);
       dressWall(g, b, a, le, nx, nz, { H, col, r, r2, i, front: i === b.f, hashFn: hash, doors });
     }
     if (le > 1) { g.box((a[0] + a[2]) / 2, (a[1] + a[3]) / 2, le + .26, .42, H - .04, H + .22, Math.atan2(nx, nz), k === 6 ? STONE : LEAN || LITE ? DARK : capColour(r2), L.plain, LEAN || LITE ? SNOW : capColour(r2), LEAN || LITE ? L.snow : L.plain);
@@ -1807,7 +1807,7 @@ function block(g, b, r, r2, name, meta, mid = !!meta) {
         if (meta && i === b.f && H < 14 && r > .45) {
           addIcicleRow(g, a[0] + nx * .18, a[1] + nz * .18, a[2] + nx * .18, a[3] + nz * .18, H - .12, nx, nz, b.x + i * 7.3, .45, 2.2);
         }
-        if (meta && (k === 2 || k === 3 || k === 5 || k === 6) && i % 2 === 0 && H < 28) addDownpipe(g, a[0], a[1], nx, nz, 0, H - .2);
+        if (meta && (k === 2 || k === 3 || k === 5 || k === 6) && (i % 2 === 0 || (k === 5 && le > 20)) && H < 28) addDownpipe(g, a[0], a[1], nx, nz, 0, H - .2);
         if (meta && i !== b.f && H < 26) addWallDetails(g, a, le, nx, nz, { k, H, r, r2, i, front: i === b.f });
         if (meta && !fireDone && k === 2 && i !== b.f && H >= 7 && H < 24 && le > 6 && r < .48) {
           fireDone = true;
@@ -1993,60 +1993,59 @@ function garage(g, b, r, r2, d, detail) {
     } else {
       g.wall(ax, az, bx, bz, .28, b.h + .04, col, l, 3.0, 2.4);
     }
-    // Corner trim board + base trim + eave frieze
-    g.box(ax, az, .15, .15, .28, b.h + .02, ry, trim);
-    if (le > 1.8) g.box((ax + bx) * .5 + nx * .02, (az + bz) * .5 + nz * .02, le, .06, .26, .34, ry, trim);
-    if (le > 2.2) g.box((ax + bx) * .5 + nx * .025, (az + bz) * .5 + nz * .025, le, .07, b.h - .16, b.h + .02, ry, trim);
+    // Corner trim board (~9.5 cm) + slim base trim + eave frieze
+    g.box(ax, az, .095, .095, .28, b.h + .02, ry, trim);
+    if (le > 1.8) g.box((ax + bx) * .5 + nx * .018, (az + bz) * .5 + nz * .018, le, .045, .26, .315, ry, trim);
+    if (le > 2.2) g.box((ax + bx) * .5 + nx * .02, (az + bz) * .5 + nz * .02, le, .055, b.h - .11, b.h + .02, ry, trim);
 
     // Main overhead sectional garage door on the lane-facing wall
     if (i === doorIdx && le >= 2.8) {
       const mx = (ax + bx) * .5, mz = (az + bz) * .5;
       const dw = le >= 6.0 ? 4.4 : le >= 3.8 ? 2.6 : Math.max(1.9, le - .75);
       const dh = Math.min(2.18, b.h - .36);
-      // Separate jambs + header frame (never a solid box occluding the door slab!)
+      // Slim ~9.5 cm jambs + header frame (never a solid box occluding the door slab!)
       for (const s of [-1, 1]) {
-        g.box(mx + tx * s * (dw * .5 + .07) + nx * .06, mz + tz * s * (dw * .5 + .07) + nz * .06, .14, .14, 0, dh + .14, ry, trim);
+        g.box(mx + tx * s * (dw * .5 + .048) + nx * .045, mz + tz * s * (dw * .5 + .048) + nz * .045, .095, .10, 0, dh + .095, ry, trim);
       }
-      g.box(mx + nx * .06, mz + nz * .06, dw + .28, .14, dh, dh + .14, ry, trim);
+      g.box(mx + nx * .045, mz + nz * .045, dw + .19, .10, dh, dh + .095, ry, trim);
       // Door slab recessed just inside the jambs, dark rubber bottom seal
-      g.box(mx + nx * .035, mz + nz * .035, dw, .06, .02, dh, ry, doorC, L.plain);
-      g.box(mx + nx * .05, mz + nz * .05, dw + .02, .05, 0, .065, ry, DARK, L.plain);
-      // Horizontal sectional panel ribs + recessed vertical stile dividers (4 panels high)
+      g.box(mx + nx * .03, mz + nz * .03, dw, .05, .02, dh, ry, doorC, L.plain);
+      g.box(mx + nx * .042, mz + nz * .042, dw + .02, .045, 0, .06, ry, DARK, L.plain);
+      // Horizontal sectional panel ribs + raised-panel rectangles (4 panels high)
       const seamC = doorC.map(v => v * .52), panelC = doorC.map(v => v * .88);
       for (let k = 1; k < 4; k++) {
         const sy = .06 + (dh - .06) * (k / 4);
-        g.box(mx + nx * .072, mz + nz * .072, dw - .04, .026, sy - .022, sy + .022, ry, seamC, L.plain);
+        g.box(mx + nx * .062, mz + nz * .062, dw - .04, .022, sy - .02, sy + .02, ry, seamC, L.plain);
       }
-      // Subtle vertical raised-panel rectangles on lower 3 rows
       const cols = dw > 3.6 ? 4 : 2, pw = (dw - .28) / cols;
       for (let row = 0; row < 3; row++) {
         const ry0 = .14 + (dh - .52) * (row / 3), ry1 = ry0 + (dh - .52) / 3 - .14;
         for (let ci = 0; ci < cols; ci++) {
           const s = (ci - (cols - 1) * .5) * pw;
-          g.box(mx + tx * s + nx * .068, mz + tz * s + nz * .068, pw - .16, .016, ry0, ry1, ry, panelC, L.plain);
+          g.box(mx + tx * s + nx * .058, mz + tz * s + nz * .058, pw - .16, .014, ry0, ry1, ry, panelC, L.plain);
         }
       }
       // Steel lift handle on lower panel
-      g.box(mx + nx * .088, mz + nz * .088, .28, .03, .52, .57, ry, DARK, L.plain);
+      g.box(mx + nx * .076, mz + nz * .076, .26, .026, .52, .565, ry, DARK, L.plain);
       // Top row of small garage door lite windows (~70% of doors)
       if (fine && r2 > .28 && dw >= 2.3) {
         const nl = dw > 3.6 ? 4 : 3, lw = (dw - .42) / nl;
         for (let k = 0; k < nl; k++) {
           const s = (k - (nl - 1) * .5) * lw;
-          pane3(g, mx + tx * s + nx * .068, mz + tz * s + nz * .068, tx, tz, nx, nz, dh - .40, lw * .72, .26, trim, Math.floor(r * 73) + k, { bars: 0, rail: 0, lite: 1 });
+          pane3(g, mx + tx * s + nx * .058, mz + tz * s + nz * .058, tx, tz, nx, nz, dh - .40, lw * .72, .26, trim, Math.floor(r * 73) + k, { bars: 0, rail: 0, lite: 1 });
         }
       }
-      // Drip cap + light snow lip above door opening
-      g.box(mx + nx * .10, mz + nz * .10, dw + .36, .18, dh + .12, dh + .20, ry, trim, L.plain, SNOW, L.snow);
+      // Slim drip cap + light snow lip above door opening
+      g.box(mx + nx * .08, mz + nz * .08, dw + .26, .14, dh + .085, dh + .15, ry, trim, L.plain, SNOW, L.snow);
     } else if (fine && le >= 4.2) {
       // Side service man door or small framed window on longer walls
       const sideS = .30 + hash(ax, az, 17) * .40;
       const sx = ax + tx * (le * sideS), sz = az + tz * (le * sideS);
       if (i === (doorIdx + 1) % n) {
-        for (const s of [-1, 1]) g.box(sx + tx * s * .48 + nx * .045, sz + tz * s * .48 + nz * .045, .10, .10, .22, 2.18, ry, trim);
-        g.box(sx + nx * .045, sz + nz * .045, 1.06, .10, 2.08, 2.18, ry, trim);
-        g.box(sx + nx * .03, sz + nz * .03, .86, .06, .24, 2.08, ry, DOOR[Math.floor(r * 83) % DOOR.length].map(v => v * .82));
-        g.box(sx + nx * .075 + tx * .30, sz + nz * .075 + tz * .30, .04, .05, 1.08, 1.16, ry, DARK);
+        for (const s of [-1, 1]) g.box(sx + tx * s * .47 + nx * .04, sz + tz * s * .47 + nz * .04, .08, .08, .22, 2.16, ry, trim);
+        g.box(sx + nx * .04, sz + nz * .04, 1.02, .08, 2.08, 2.16, ry, trim);
+        g.box(sx + nx * .028, sz + nz * .028, .86, .055, .24, 2.08, ry, DOOR[Math.floor(r * 83) % DOOR.length].map(v => v * .82));
+        g.box(sx + nx * .07 + tx * .30, sz + nz * .07 + tz * .30, .038, .048, 1.08, 1.16, ry, DARK);
       } else {
         pane3(g, sx + nx * .012, sz + nz * .012, tx, tz, nx, nz, Math.min(1.12, b.h * .42), .92, .68, trim, Math.floor(hash(sx, sz, 29) * 97), { bars: 1, rail: 0, lite: 0 });
       }

@@ -121,19 +121,41 @@ export function addWallDetails(g, a, le, nx, nz, { k, H, r, r2, i, front }) {
     g.cyl(mp[0] - tx * .14, mp[1] - tz * .14, .025, .025, 1.84, Math.min(H - .8, 4.6), CONDUIT, L.plain, 5);
     g.cyl(mp[0] - tx * .14, mp[1] - tz * .14, .025, .025, .1, 1.22, CONDUIT, L.plain, 5);
   }
-  // Recessed louver / exhaust vent grille on commercial, apartment & warehouse side walls
+  // Recessed louver / exhaust vent grille on commercial, apartment & warehouse side walls (repeat on long walls)
   if (le > 8) {
-    const vs = le * (.68 + (r2 - .5) * .18);
-    const vy = Math.min(H - 1.8, k === 5 ? H - 2.2 : 2.8 + (r * 1.4));
-    const vp = at(vs, .08);
-    const vw = k === 5 ? 1.55 : .95, vh = k === 5 ? .95 : .68;
-    g.box(vp[0], vp[1], vw + .14, .14, vy - .06, vy + vh + .06, ry, METAL_D, L.plain);
-    g.box(vp[0] + nx * .03, vp[1] + nz * .03, vw, .10, vy, vy + vh, ry, LOUVER, L.plain);
-    // Horizontal louver blades
-    const nb = k === 5 ? 4 : 3;
-    for (let b = 0; b < nb; b++) {
-      const ly = vy + (b + .5) * (vh / nb);
-      g.box(vp[0] + nx * .07, vp[1] + nz * .07, vw - .04, .05, ly - .02, ly + .03, ry, METAL, L.plain);
+    const nBay = (k === 5 || k === 2) && le >= 22 ? Math.min(4, Math.floor(le / 17)) : 1;
+    const nd = k === 5 ? Math.min(5, Math.floor(le / 12)) : 0;
+    const nearLoad = (s) => { for (let q = 0; q < nd; q++) if (Math.abs(s - le * (q + .5) / nd) < 3.4) return true; return false; };
+    for (let bi = 0; bi < nBay; bi++) {
+      const vs = nBay === 1 ? le * (.68 + (r2 - .5) * .18) : le * ((bi + .5) / nBay) + ((bi % 2 ? 1 : -1) * 1.4);
+      if (vs < 2.2 || vs > le - 2.2) continue;
+      const vy = Math.min(H - 1.8, k === 5 ? H - 2.0 : 2.8 + (((r + bi * .37) % 1) * 1.4));
+      const vp = at(vs, .08);
+      const vw = k === 5 ? 1.55 : .95, vh = k === 5 ? .95 : .68;
+      g.box(vp[0], vp[1], vw + .14, .14, vy - .06, vy + vh + .06, ry, METAL_D, L.plain);
+      g.box(vp[0] + nx * .03, vp[1] + nz * .03, vw, .10, vy, vy + vh, ry, LOUVER, L.plain);
+      const nb = k === 5 ? 4 : 3;
+      for (let b = 0; b < nb; b++) {
+        const ly = vy + (b + .5) * (vh / nb);
+        g.box(vp[0] + nx * .07, vp[1] + nz * .07, vw - .04, .05, ly - .02, ly + .03, ry, METAL, L.plain);
+      }
+      // Extra downpipes & bulkhead lamps between loading doors on long plain walls
+      if (nBay > 1 && bi > 0) {
+        const ds = Math.min(le - 1.6, Math.max(1.6, le * (bi / nBay)));
+        addDownpipe(g, a[0] + tx * ds, a[1] + tz * ds, nx, nz, 0, H - .2);
+        // Steel man door / fire exit where clear of loading doors
+        const dms = ds + 2.6;
+        if (dms < le - 2.4 && !nearLoad(dms)) {
+          const dp = at(dms, .05);
+          g.box(dp[0], dp[1], 1.24, .10, 0, 2.30, ry, IRON, L.plain);
+          g.box(dp[0] + nx * .04, dp[1] + nz * .04, .98, .08, .06, 2.16, ry, lin(bi % 2 ? '#505a66' : '#684038'), L.plain);
+          g.box(dp[0] + nx * .46, dp[1] + nz * .46, 1.56, .88, 2.38, 2.50, ry, IRON, L.plain, SNOW, L.snow);
+          g.box(dp[0] + tx * .32 + nx * .09, dp[1] + tz * .32 + nz * .09, .05, .06, 1.02, 1.16, ry, GALV, L.plain);
+          // Wall lamp above the man door
+          g.box(dp[0] + nx * .13, dp[1] + nz * .13, .24, .20, 2.62, 2.84, ry, DARK, L.plain);
+          g.box(dp[0] + nx * .20, dp[1] + nz * .20, .18, .08, 2.65, 2.78, ry, BULB_WARM, L.plain);
+        }
+      }
     }
   }
   // Security bulkhead wall lamp on brick/apt/warehouse side walls
@@ -629,7 +651,7 @@ export function dressWall(g, b, a, le, nx, nz, { H, col, r, r2, i, front, hashFn
   const bay = 5.5 + r2 * 3;
   for (let s = bay; s < le - 1; s += bay) { run(s - .04, s + .04, .03, front ? 0 : foot, H - .1, col.map(v => v * .42), L.plain); }
   // stains: dark at the cap or sill and fading back into the wall
-  const nRun = Math.min(7, Math.floor(le / 4));
+  const nRun = Math.min(le >= 40 ? 12 : 7, Math.floor(le / 4));
   for (let q = 0; q < nRun; q++) {
     const s = .2 + R() * (le - 1), w = .1 + R() * R() * .7, len = Math.min(H - foot - .1, .4 + R() * R() * 2.6), d = .042 + q * .0006, k = .34 + R() * .3;
     run(s, Math.min(le - .1, s + w), d, H - .06 - len, H - .06, col, L.plain, [col[0] * k, col[1] * k, col[2] * k]);

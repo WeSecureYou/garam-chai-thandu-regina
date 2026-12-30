@@ -183,9 +183,9 @@ function* build(R, o) {
   }
 
   /* toque: a knit dome fitted to the head, with a turned-up cuff */
-  let cut = () => 9;
+  let cut = () => 9, toqueC = null;
   if (o.toque && J.LEye) {
-    const eye = J.LEye, c0 = new THREE.Vector3(0, eye.y + .022, eye.z - .085);
+    const eye = J.LEye, c0 = toqueC = new THREE.Vector3(0, eye.y + .022, eye.z - .085);
     cut = z => eye.y + .052 + (z - eye.z - .015) * .42;
     yield;
     const head = []; for (const p of pts) if (p[3] === 'head') { const d = new THREE.Vector3(p[0] - c0.x, p[1] - c0.y, p[2] - c0.z); if (d.length() < .14) head.push(d); }
@@ -197,10 +197,11 @@ function* build(R, o) {
     yield;
     const rad = reach(NE, NA2, put => { for (let k = 0; k < far.length; k++) put(k / NA2 | 0, k % NA2, far[k]); }, .1);
     const w = knownW('Head');
-    yield* S.grid(NE + 1, NA2, (r, c) => { const a = c / NA2 * PI * 2, t = r ? rows[r - 1] : 0, e = base[c] + (PI / 2 - base[c]) * t, R0 = rad[(r ? r - 1 : 0) * NA2 + c];
+    const nRib = Math.round(PI * 2 * .1 / .0115);
+    yield* S.grid(NE + 1, NA2 + 1, (r, c) => { const ci = c % NA2, a = c / NA2 * PI * 2, t = r ? rows[r - 1] : 0, e = base[ci] + (PI / 2 - base[ci]) * t, R0 = rad[(r ? r - 1 : 0) * NA2 + ci];
       const band = r && t < .3, rr = R0 + (r === 0 ? -.002 : band ? .0105 : .0075);
       const x = cos(e) * sin(a) * rr, y = c0.y + sin(e) * rr + .026 * smooth(.45, 1, t) - (r === 0 ? .004 : 0), z = c0.z + cos(e) * cos(a) * rr - .03 * smooth(.4, 1, t);
-      S.vert(x, y, z, TOQUE, band || r === 0 ? a * .1 : a * .075, w); });
+      S.vert(x, y, z, TOQUE, (c / NA2) * nRib * .0115, w); }, false);
   }
 
   /* scarf wound round the neck, one end down the front */
@@ -275,6 +276,19 @@ function* build(R, o) {
     const side = v.x > 0 ? 'L' : 'R', K = J[side + '_Calf'], F = J[side + '_Foot'], k = clamp((v.y - F.y) / (K.y - F.y), 0, 1), dx = v.x - (F.x + (K.x - F.x) * k), dz = v.z - (F.z + (K.z - F.z) * k), l = Math.hypot(dx, dz) || 1;
     const y = max(v.y, ankle + .085), r = min(max(l, .052), .075), ux = dx / l, uz = dz / l, [bx, bz, rx, rz] = shaft[side], out = (bx - F.x) * ux + (bz - F.z) * uz + 1 / Math.hypot(ux / (rx + .006), uz / (rz + .007)), push = (.018 + .004 * sin(y * 130 + dx * 60)) * smooth(ankle + .3, ankle + .15, y), to = v.y < ankle + .16 ? max(out + .011, y > v.y ? r + push : l + push) : l + push;
     drape.push([i, F.x + (K.x - F.x) * k + dx / l * to, y, F.z + (K.z - F.z) * k + dz / l * to]);
+  }
+  // Tuck any hair/temple triangle protruding above the toque cuff line smoothly inside the knit cuff
+  if (toqueC) {
+    for (let i = 0; i < n; i++) {
+      const v = V[i];
+      if (C[i] !== 'head' || v.y <= cut(v.z)) continue;
+      const dx = v.x - toqueC.x, dy = v.y - toqueC.y, dz = v.z - toqueC.z;
+      const d = Math.hypot(dx, dy, dz), maxR = .106;
+      if (d > maxR) {
+        const k = maxR / d;
+        drape.push([i, toqueC.x + dx * k, toqueC.y + dy * k, toqueC.z + dz * k]);
+      }
+    }
   }
   const keep = []; for (let j = 0; j < gone.length; j++) if (!gone[j]) keep.push(I[j * 3], I[j * 3 + 1], I[j * 3 + 2]);
   yield;
