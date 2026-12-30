@@ -1040,7 +1040,7 @@ function getRinkIceMat() {
   // Glossy fresh-ice base (dark blue-slate colour, low roughness 0.12 = canvas 31)
   ctx.fillStyle = '#9bb6c6'; ctx.fillRect(0, 0, W, H);
   rtx.fillStyle = 'rgb(34,34,34)'; rtx.fillRect(0, 0, W, H);
-  const rng = mulberry32(42);
+  const rawRng = mulberry32(42), rng = () => { const v = rawRng(); return v < 0 ? v + 1 : v; };
   // Broad cloudy frost variation under & across the sheet (dull patches vs shiny patches)
   for (let i = 0; i < 65; i++) {
     const cx = rng() * W, cy = rng() * H, rx = 50 + rng() * 140, ry = 30 + rng() * 90;
