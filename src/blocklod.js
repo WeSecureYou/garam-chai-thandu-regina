@@ -46,7 +46,7 @@ const AREA = [2.6, .7, .15], REACH = LEAN ? [240, 105, 38] : [430, 185, 68]; // 
 function thin() { const l = this.userData.lod, r = this.geometry.drawRange; l.full = r.count; r.count = Math.min(r.count, l.cut[2]); }
 function whole() { this.geometry.drawRange.count = this.userData.lod.full; }
 export class Lod {
-  constructor() { this.list = []; this.n = 0; this.far = 1; }
+  constructor(clusters = false) { this.clusters = clusters; this.list = []; this.n = 0; this.far = 1; }
   // cell: size of the squares in metres (0 = keep in one piece). The pieces share one vertex buffer.
   add(geo, mat, parent, cell = 0, bins = null) {
     const out = [];
@@ -54,6 +54,7 @@ export class Lod {
       const g = new THREE.BufferGeometry(); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); g.setIndex(new THREE.BufferAttribute(e.ix, 1));
       g.boundingBox = new THREE.Box3(new THREE.Vector3(...e.lo), new THREE.Vector3(...e.hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); leanGeo(g);
       const m = new THREE.Mesh(g, mat), n = e.n; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.lod = { e, cut: [n[0] * 3, (n[0] + n[1]) * 3, (n[0] + n[1] + n[2]) * 3, Infinity] }; delete e.ix; g.setDrawRange(0, m.userData.lod.cut[1]); m.onBeforeShadow = thin; m.onAfterShadow = whole; parent.add(m); this.list.push(m); out.push(m);
+      if (this.clusters) m.cityClusters = e.bounds || clusterBounds(g.attributes.position.array, g.index.array);
     }
     this.now = true; return out;
   }
@@ -62,4 +63,69 @@ export class Lod {
     if (this.n++ % 8 && !this.now) return; this.now = false; const f = this.far;
     for (const m of this.list) { const { e, cut } = m.userData.lod, dx = Math.max(e.lo[0] - x, 0, x - e.hi[0]), dz = Math.max(e.lo[2] - z, 0, z - e.hi[2]), d = Math.hypot(dx, dz) / f; m.geometry.drawRange.count = d < REACH[2] ? Infinity : cut[d < REACH[1] ? 2 : d < REACH[0] ? 1 : 0]; }
   }
+}
+
+// CPU adaptation of the bounded cluster selection in CoveRT / ThreeRT virtual geometry (MIT,
+// © 2026 CoveRT contributors and Meshy LLC, see public/models/CREDITS.md). Keep our size bands,
+// one index buffer and the existing shaders. Larger runs than GPU meshlets keep JS work bounded.
+const MIN_INDICES = 8000 * 3, STRIDE = 256 * 3;
+// Keep the existing index order. Within each size band, neighbours usually belong to the same
+// building. Scan once in the worker (or here for the initial city), before leanGeo drops the arrays.
+export function clusterBounds(P, ix) {
+  if (ix.length < MIN_INDICES) return null;
+  const b = new Float32Array(6 * Math.ceil(ix.length / STRIDE));
+  for (let i = 0, k = 0; i < ix.length; i += STRIDE, k += 6) {
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    const end = Math.min(ix.length, i + STRIDE);
+    for (let j = i; j < end; j++) {
+      const v = ix[j] * 3, x = P[v], y = P[v + 1], z = P[v + 2];
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); z0 = Math.min(z0, z);
+      x1 = Math.max(x1, x); y1 = Math.max(y1, y); z1 = Math.max(z1, z);
+    }
+    b[k] = x0; b[k + 1] = y0; b[k + 2] = z0;
+    b[k + 3] = x1; b[k + 4] = y1; b[k + 5] = z1;
+  }
+  return b;
+}
+
+export function installBlockClusters(game) {
+  const r = game.r;
+  if (!r.extensions.has('WEBGL_multi_draw')) return false;
+  const frustum = new THREE.Frustum(), matrix = new THREE.Matrix4(), box = new THREE.Box3();
+  const ranges = { starts: new Int32Array(0), counts: new Int32Array(0), length: 0 };
+  // Called only for ordinary indexed block meshes after Three binds the VAO and clips drawRange.
+  // Shadow, reflection and mirror cameras retain their own unmodified draws.
+  r.blockRanges = (mesh, camera, count) => {
+    if (!game.dial?.clusters || camera !== game.cam || count < MIN_INDICES) return null;
+    const b = mesh.cityClusters, cut = mesh.userData.lod.cut;
+    if (ranges.starts.length < b.length / 6) {
+      ranges.starts = new Int32Array(b.length / 6);
+      ranges.counts = new Int32Array(b.length / 6);
+    }
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld));
+    const near = frustum.planes[5], focal = r.inner * camera.projectionMatrix.elements[5] * .5;
+    const { starts, counts } = ranges;
+    let n = 0, last = -1;
+    for (let i = 0, k = 0; i < count; i += STRIDE, k += 6) {
+      box.min.fromArray(b, k); box.max.fromArray(b, k + 3);
+      box.expandByScalar(.1);
+      if (!frustum.intersectsBox(box)) continue;
+      // The parent drawRange caps detail. Thin a band further only when even its largest triangle
+      // projects to roughly half a pixel at the nearest corner. Runs crossing a cut use the coarser band.
+      if (i >= cut[0]) {
+        const v = near.normal, a = box.min, h = box.max;
+        const depth = near.constant + v.x * (v.x > 0 ? a.x : h.x) + v.y * (v.y > 0 ? a.y : h.y) + v.z * (v.z > 0 ? a.z : h.z);
+        const area = AREA[i >= cut[2] ? 2 : i >= cut[1] ? 1 : 0];
+        if (depth > focal * Math.sqrt(area)) continue;
+      }
+      const end = Math.min(i + STRIDE, count);
+      if (last === i) counts[n - 1] += end - i;
+      else { starts[n] = i * 4; counts[n++] = end - i; } // block indices are always Uint32
+      last = end;
+    }
+    if (n === 1 && counts[0] === count) return null;
+    ranges.length = n;
+    return ranges;
+  };
+  return true;
 }

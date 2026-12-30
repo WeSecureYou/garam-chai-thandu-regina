@@ -7,6 +7,11 @@ const mark = d => { const h = createHash('md5'); for (const f of readdirSync(d, 
 // this, a thing that has never been drawn waits a few frames off screen instead (only while playing: renderer.patient).
 const patient = { name: 'patient-shaders', enforce: 'pre', transform(code, id) {
   if (!/three\/build\/three\.module\.js/.test(id)) return; const put = (a, b) => { if (code.split(a).length !== 2) throw new Error('three.js changed, look at patient-shaders in vite.config.js: ' + a); code = code.replace(a, () => b); };
+  // Reuse Three's indexed multi-draw and counters without BatchedMesh transforms or a shader variant.
+  put('renderer.render( drawStart, drawCount );', `const ranges = object.cityClusters && _this.blockRanges && drawStart === 0 && !material.wireframe
+    && _this.blockRanges( object, camera, drawCount );
+  if ( ranges ) renderer.renderMultiDraw( ranges.starts, ranges.counts, ranges.length );
+  else renderer.render( drawStart, drawCount );`);
   put('const program = setProgram( camera, scene, geometry, material, object );', 'const program = setProgram( camera, scene, geometry, material, object );\nif ( program === null ) return;');
   put('let refreshProgram = false;', 'if ( program.drawn !== true ) { if ( _this.patient === true && object.parent !== null && ( object.drawn !== true || material.isMeshDepthMaterial === true ) && program.isReady() === false ) return null; program.drawn = true; } if ( material.isMeshDepthMaterial !== true ) object.drawn = true;\nlet refreshProgram = false;');
   // Filter only this camera's colour list, before sorting. Shadows walk the scene separately.
@@ -14,5 +19,7 @@ const patient = { name: 'patient-shaders', enforce: 'pre', transform(code, id) {
   return { code, map: null };
 } };
 export default defineConfig({ base: './', plugins: [patient], define: { __PEOPLE__: mark('public/people'), __SCAN__: mark('public/scan') }, build: { target: 'es2022', chunkSizeWarningLimit: 3000 },
+  // The dev server prebundles Three before normal transforms run.
+  optimizeDeps: { rolldownOptions: { plugins: [{ name: patient.name, transform: patient.transform }] } },
   // the background builder takes only the few functions it uses out of the shared files
   worker: { format: 'es', rolldownOptions: { treeshake: { moduleSideEffects: id => /blockwork|workenv|facadework/.test(id) } } } });

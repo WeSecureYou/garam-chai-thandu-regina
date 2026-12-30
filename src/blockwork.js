@@ -1,12 +1,12 @@
 // Builds the city's squares in a background thread, so that driving into a new part of town never holds up the picture.
 import './workenv.js';
 import { shape } from './world.js';
-import { sortBlocks, cellFor } from './blocklod.js';
+import { sortBlocks, cellFor, clusterBounds } from './blocklod.js';
 
-let nr = null, detail = 0;
+let nr = null, detail = 0, clusters = false;
 const pack = q => ({ attr: [['position', q.p], ['normal', q.n], ['color', q.c], ['aT', q.t]].map(([n, a]) => [n, new Float32Array(a)]) });
 onmessage = ({ data: d }) => {
-  if (d.nr) { nr = d.nr; detail = d.detail; return; }
+  if (d.nr) { nr = d.nr; detail = d.detail; clusters = d.clusters; return; }
   try {
     const it = shape(d.k, d, nr, d.zones, detail); let r; do r = it.next(); while (!r.done);
     const { g, bk, meta } = r.value, out = { k: d.k, meta }, send = [];
@@ -17,6 +17,10 @@ onmessage = ({ data: d }) => {
     }
     if (g.i.length) { const o = out.g = pack(g); o.bins = sortBlocks(o.attr[0][1], g.i, cellFor(g.i.length), o.attr[3][1]); for (const b of o.bins) { send.push(b.ix.buffer); if (b.walls) send.push(b.walls.buffer); } }
     for (const o of [out.bk, out.g]) if (o) for (const [, a] of o.attr) send.push(a.buffer);
+    if (clusters && out.g) for (const b of out.g.bins) {
+      b.bounds = clusterBounds(out.g.attr[0][1], b.ix);
+      if (b.bounds) send.push(b.bounds.buffer);
+    }
     postMessage(out, send);
   } catch (e) { postMessage({ k: d.k, bad: String(e?.stack || e) }); }
 };
