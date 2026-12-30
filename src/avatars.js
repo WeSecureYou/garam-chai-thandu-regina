@@ -1042,7 +1042,7 @@ export function attachRealisticAvatar(character, seed = 1) {
   character._avatarId = id;
   character._avatarDisposed = false;
   character.walk = look.id || look.player || look.avatar ? null : walkStyle(look, seed, SZ.sno.value > .4 ? 1 : 0);
-  character._avatarReady = loadAvatar(id)
+  character._avatarReady = (character._avatarFile = loadAvatar(id))
     .then(async (loaded) => {
       if (character._avatarDisposed) return null;
       // waiting for its clothes it is not drawn at all: the old stand-in figure would look like a cartoon
