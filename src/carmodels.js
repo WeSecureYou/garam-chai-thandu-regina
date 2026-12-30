@@ -218,7 +218,9 @@ async function build(name, mid) {
   if (t.wheels.length) t.patches = tyrePatches(t.wheels);
   const darkChrome = name === 'sedan'
     ? (x, y, z) => y > 1.00 && y < 1.36 && Math.abs(x) > 0.66 && ((z > -0.46 && z < -0.18) || (z > -1.28 && z < -1.04))
-    : null;
+    : name === 'gt634'
+      ? (x, y, z) => z > 2.22 && (y < 0.44 || (y < 0.74 && Math.abs(x) < 0.50 && !(Math.abs(x) < 0.14 && z > 2.41)))
+      : null;
   if (darkChrome) moveChromeToTrim(t, darkChrome);
   const box = new THREE.Box3(); for (const p of t.body) { p.g.computeBoundingBox(); box.union(p.g.boundingBox); } t.box = box; t.spots = spots(t); cowl(name, t.body); try { furnish(name, t, mid); } catch (e) { console.warn('car seats', e.message); } return t;
 }
