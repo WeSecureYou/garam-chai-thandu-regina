@@ -17,7 +17,7 @@ function shape(K, C, step) {
   if (C.m && step < 2) { const [x0, y0, z0, x1, y1, z1] = C.m; for (const s of [-1, 1]) { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate(s * (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), b = P.length / 3, q = g.attributes.position; for (let i = 0; i < q.count; i++) { P.push(q.getX(i), q.getY(i), q.getZ(i)); U.push(...blank); } for (const i of g.index.array) I.push(b + i); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
 }
-const pic = (f, srgb) => loader.loadAsync(DIR + f + '?1').then(t => { t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LEAN ? 2 : 4; return t; });
+const pic = (f, srgb) => loader.loadAsync(DIR + f + '?2').then(t => { t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LEAN ? 2 : 4; return t; });
 const look = name => { let p = pics.get(name); if (!p) pics.set(name, p = Promise.all([pic(name + '.webp', true), pic(name + '_n.webp')])); return p; };
 // the picture's alpha says how much of a spot is car paint; the second picture holds which way it faces and how shiny it is
 function coat(m, n, h) {

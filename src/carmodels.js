@@ -216,7 +216,49 @@ async function build(name, mid) {
     t.wheels.push(h);
   }
   if (t.wheels.length) t.patches = tyrePatches(t.wheels);
+  const darkChrome = name === 'sedan'
+    ? (x, y, z) => y > 1.00 && y < 1.36 && Math.abs(x) > 0.66 && ((z > -0.46 && z < -0.18) || (z > -1.28 && z < -1.04))
+    : null;
+  if (darkChrome) moveChromeToTrim(t, darkChrome);
   const box = new THREE.Box3(); for (const p of t.body) { p.g.computeBoundingBox(); box.union(p.g.boundingBox); } t.box = box; t.spots = spots(t); cowl(name, t.body); try { furnish(name, t, mid); } catch (e) { console.warn('car seats', e.message); } return t;
+}
+// Move selected chrome triangles (e.g. bright side-window pillars or toothy grille slats) into satin dark trim without extra draws or tris.
+function moveChromeToTrim(t, pred) {
+  const ch = t.body.find(p => p.k === 'chrome' && p.g.index), tr = t.body.find(p => p.k === 'trim' && p.g.index);
+  if (!ch || !tr) return;
+  const gC = ch.g, gT = tr.g, PC = gC.attributes.position, NC = gC.attributes.normal, IC = gC.index;
+  const PT = gT.attributes.position, NT = gT.attributes.normal, IT = gT.index;
+  if (!NC || !NT) return;
+  const keepI = [], moveI = [], remap = new Map(), mP = [], mN = [];
+  for (let i = 0; i < IC.count; i += 3) {
+    const a = IC.getX(i), b = IC.getX(i + 1), c = IC.getX(i + 2);
+    const x = (PC.getX(a) + PC.getX(b) + PC.getX(c)) / 3, y = (PC.getY(a) + PC.getY(b) + PC.getY(c)) / 3, z = (PC.getZ(a) + PC.getZ(b) + PC.getZ(c)) / 3;
+    if (pred(x, y, z)) {
+      for (const v of [a, b, c]) {
+        let k = remap.get(v);
+        if (k === undefined) { k = PT.count + mP.length / 3; remap.set(v, k); mP.push(PC.getX(v), PC.getY(v), PC.getZ(v)); mN.push(NC.getX(v), NC.getY(v), NC.getZ(v)); }
+        moveI.push(k);
+      }
+    } else keepI.push(a, b, c);
+  }
+  if (!moveI.length) return;
+  gC.setIndex(keepI);
+  const nPos = new Float32Array(PT.count * 3 + mP.length), nNrm = new Float32Array(NT.count * 3 + mN.length);
+  nPos.set(PT.array); nPos.set(mP, PT.count * 3);
+  nNrm.set(NT.array); nNrm.set(mN, NT.count * 3);
+  const nIdx = new (nPos.length / 3 > 65535 ? Uint32Array : Uint16Array)(IT.count + moveI.length);
+  nIdx.set(IT.array); nIdx.set(moveI, IT.count);
+  const ng = new THREE.BufferGeometry();
+  ng.setAttribute('position', new THREE.BufferAttribute(nPos, 3));
+  ng.setAttribute('normal', new THREE.BufferAttribute(nNrm, 3));
+  ng.setIndex(new THREE.BufferAttribute(nIdx, 1));
+  if (gT.userData.lid) {
+    const nl = new Uint8Array(nPos.length / 3); nl.set(gT.userData.lid);
+    if (gC.userData.lid) for (const [v, k] of remap) nl[k] = gC.userData.lid[v] || 0;
+    ng.userData.lid = nl;
+  }
+  ng.userData.k = gT.userData.k;
+  gT.dispose(); tr.g = ng;
 }
 // Where the bodywork is at the lamp corners, found by looking at the shape itself
 function spots(t) {
