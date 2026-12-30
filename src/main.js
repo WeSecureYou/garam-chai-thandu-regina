@@ -46,6 +46,7 @@ import { Track, onTrack, offLine } from './track.js';
 import { Neon } from './neon.js'; import { Kit } from './kit.js';
 import { Glow } from './glow.js';
 import { Mist } from './mist.js';
+import { Bounce } from './bounce.js';
 import { matrices } from './fast.js';
 import { installBlockClusters } from './blocklod.js';
 import { Feed } from './feed.js';
@@ -134,8 +135,9 @@ class Game {
     const [[raw, outer]] = await Promise.all([maps, fonts, loadScans(LEAN ? 'low' : this.set.q), loadNature()]);
     this.M = parseMap(raw, outer); plantSigns(this.M); for (const f of Object.values(FAKE)) GU[f.en] = f.gu; this.walls = new Walls(this.M); this.roads = new RoadGrid(this.M);
     const r = this.r = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !this.q.bloom && !LITE, powerPreference: 'high-performance', stencil: false }); r.debug.checkShaderErrors = /shaders/.test(location.search); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.0; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; if (SPARE.tex) r.capabilities.maxTextureSize = SPARE.tex; // larger pictures are shrunk as they are handed over
+    if (!LEAN && !LITE && this.set.q === 'high') this.bounce = new Bounce();
     this.q.shadow = Math.min(this.q.shadow, 4096);
-    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(62, 1, .12, 6000); this.U = { night: { value: 0 }, snow: { value: 0 }, wet: { value: .5 }, pool: { value: 0 }, rooms: this.q.view > 600, time: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, wake: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, carP: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, carC: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, ...lampUniforms() }; sliders(); try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch { /* older phones */ } this.audio = quiet(new GameAudio()); // ambient: your own music app keeps playing
+    this.scene = new THREE.Scene(); this.bounce?.watch(this.scene); this.cam = new THREE.PerspectiveCamera(62, 1, .12, 6000); this.U = { night: { value: 0 }, snow: { value: 0 }, wet: { value: .5 }, pool: { value: 0 }, rooms: this.q.view > 600, time: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, wake: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, carP: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, carC: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, ...lampUniforms() }; sliders(); try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch { /* older phones */ } this.audio = quiet(new GameAudio()); // ambient: your own music app keeps playing
     if (!LEAN && !LITE) this.audio.early();
     this.audio.loadVoices(); document.addEventListener('visibilitychange', () => this.audio.rest('hidden', document.hidden));
     try { const one = this.tabs = new BroadcastChannel('gctr-sound'); one.onmessage = () => { this.audio.rest('tab', true); this.tube?.stop(); }; } catch { /* old browser */ } // two tabs open: only the one being played is heard
@@ -484,6 +486,7 @@ class Game {
       for (const c of this.water.cars.keys()) { if (wi >= 4) break; wk[wi++].set(c.x, c.z, 1.0, 4.4); }
       while (wi < 4) wk[wi++].set(0, 0, 0, 0);
     }
+    this.bounce?.update(this, dt);
     if (this.tune.bay.on) return this.tune.bay.frame(dt);
     this.r.info.reset(); glass.depthWrite = !this.cockpit?._on; if (this.paused && !this.demo && this.idleF++ % 6) return; this.cam.updateMatrixWorld(); if (!this.inside) this.props.clutter?.showCars(); this.lights.update(dt); { const car = !this.demo && !this.inside ? this.player.car || this.player.ride : null, kmh = car ? Math.hypot(car.vx, car.vz) * 3.6 : 0, bSet = Math.min(1, Math.max(0, this.set.mblur ?? (LEAN ? .35 : .6))), d2 = Math.min(Math.max(dt || 0, 0), .05) || .016;
       // in the dark and in the rain the lights and the wet road stream past from town speed on
