@@ -183,9 +183,9 @@ function* build(R, o) {
   }
 
   /* toque: a knit dome fitted to the head, with a turned-up cuff */
-  let cut = () => 9;
+  let cut = () => 9, toqueC = null;
   if (o.toque && J.LEye) {
-    const eye = J.LEye, c0 = new THREE.Vector3(0, eye.y + .022, eye.z - .085);
+    const eye = J.LEye, c0 = toqueC = new THREE.Vector3(0, eye.y + .022, eye.z - .085);
     cut = z => eye.y + .052 + (z - eye.z - .015) * .42;
     yield;
     const head = []; for (const p of pts) if (p[3] === 'head') { const d = new THREE.Vector3(p[0] - c0.x, p[1] - c0.y, p[2] - c0.z); if (d.length() < .14) head.push(d); }
@@ -275,6 +275,19 @@ function* build(R, o) {
     const side = v.x > 0 ? 'L' : 'R', K = J[side + '_Calf'], F = J[side + '_Foot'], k = clamp((v.y - F.y) / (K.y - F.y), 0, 1), dx = v.x - (F.x + (K.x - F.x) * k), dz = v.z - (F.z + (K.z - F.z) * k), l = Math.hypot(dx, dz) || 1;
     const y = max(v.y, ankle + .085), r = min(max(l, .052), .075), ux = dx / l, uz = dz / l, [bx, bz, rx, rz] = shaft[side], out = (bx - F.x) * ux + (bz - F.z) * uz + 1 / Math.hypot(ux / (rx + .006), uz / (rz + .007)), push = (.018 + .004 * sin(y * 130 + dx * 60)) * smooth(ankle + .3, ankle + .15, y), to = v.y < ankle + .16 ? max(out + .011, y > v.y ? r + push : l + push) : l + push;
     drape.push([i, F.x + (K.x - F.x) * k + dx / l * to, y, F.z + (K.z - F.z) * k + dz / l * to]);
+  }
+  // Tuck any hair/temple triangle protruding above the toque cuff line smoothly inside the knit cuff
+  if (toqueC) {
+    for (let i = 0; i < n; i++) {
+      const v = V[i];
+      if (C[i] !== 'head' || v.y <= cut(v.z)) continue;
+      const dx = v.x - toqueC.x, dy = v.y - toqueC.y, dz = v.z - toqueC.z;
+      const d = Math.hypot(dx, dy, dz), maxR = .106;
+      if (d > maxR) {
+        const k = maxR / d;
+        drape.push([i, toqueC.x + dx * k, toqueC.y + dy * k, toqueC.z + dz * k]);
+      }
+    }
   }
   const keep = []; for (let j = 0; j < gone.length; j++) if (!gone[j]) keep.push(I[j * 3], I[j * 3 + 1], I[j * 3 + 2]);
   yield;
