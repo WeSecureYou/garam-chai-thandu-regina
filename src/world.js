@@ -1469,9 +1469,11 @@ vec2 pudRip(vec2 p,float t,float pool){
             float face=dot(vdir,cp.zw); vec2 cw=uCarW[i], sd2=vec2(cp.w,-cp.z)*cw.y;
             if(dot(d,d)<8100. && cc.x+cc.y>.01){ // two lamps mirrored under each end of the car
               bool hd=face>0.; vec2 e=cp.xy+cp.zw*hl0(cc.w,hd); float y=hd?cw.x:cw.x+.12;
-              float s2=wspec(vec3(e.x+sd2.x-vW.x,y,e.y+sd2.y-vW.y),Vw,Nw,gl)+(cw.y>.01?wspec(vec3(e.x-sd2.x-vW.x,y,e.y-sd2.y-vW.y),Vw,Nw,gl):0.);
               vec2 out2=normalize(vW-e); float dirK=smoothstep(-.1,.75,dot(out2,hd?cp.zw:-cp.zw));
-              totalEmissiveRadiance+=(hd?vec3(1.,.90,.72)*cc.x*13.:vec3(1.,.035,.02)*cc.y*8.)*s2*dirK*sheen*uNight;
+              if(dirK>0.){ // behind the lamps there is nothing to mirror
+                float s2=wspec(vec3(e.x+sd2.x-vW.x,y,e.y+sd2.y-vW.y),Vw,Nw,gl)+(cw.y>.01?wspec(vec3(e.x-sd2.x-vW.x,y,e.y-sd2.y-vW.y),Vw,Nw,gl):0.);
+                totalEmissiveRadiance+=(hd?vec3(1.,.90,.72)*cc.x*13.:vec3(1.,.035,.02)*cc.y*8.)*s2*dirK*sheen*uNight;
+              }
             }
             if(dot(d,d)>1156.) continue;
             float fwd=dot(d,cp.zw);
