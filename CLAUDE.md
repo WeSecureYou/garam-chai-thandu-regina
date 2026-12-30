@@ -70,4 +70,4 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - New geometry with a cabin's material needs colours in four parts, as the cabins have: three parts is a new shader. `studio/motion/people/cab-test.mjs` checks it for every car.
 - A person's meshes are hidden from `traverse`: a test that lists what is drawn must add `av.lod0` by hand.
 - A shared uniform must be a typed array: three.js hands plain numbers and vectors to each material as a copy, and changing them later does nothing.
-- The sky picture's light is added inside `lights_fragment_maps`: code put before that chunk dims only the fill lamp, a third of the shade (why bounce light was invisible).
+- The sky picture's light is added inside `lights_fragment_maps`: code put before that chunk dims only the fill lamp and leaves the rest of the flat shade as it was.
