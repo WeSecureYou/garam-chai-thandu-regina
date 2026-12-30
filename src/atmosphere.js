@@ -215,7 +215,9 @@ const prairie = (lean, useStill) => `
     // Overcast & storm sky background — anchored to uHorizon so far buildings melt seamlessly into the sky behind them.
     if (uOvercast > 0.01) {
       vec3 ovBase = mix(mix(vec3(0.32, 0.37, 0.44) * uPale, uHorizon * 0.86, 0.55), uHorizon, exp(-y * 5.2));
-      vec3 stBase = mix(uHorizon * 0.56, uHorizon, exp(-y * 4.4));
+      float stBreak = smoothstep(0.16, 0.36, y);
+      vec3 stBase = mix(uHorizon, mix(uHorizon * 1.38, uHorizon * 1.62 + vec3(0.03, 0.04, 0.055), stBreak), smoothstep(0.06, 0.28, y));
+      stBase = mix(stBase, mix(uHorizon * 0.88, uHorizon, exp(-y * 4.4)), uDark);
       vec3 overcastSky = mix(ovBase, stBase, uStorm * 0.92);
       // Warm glow peeks through distant horizon breaks during golden-hour cloudy skies.
       overcastSky = mix(overcastSky, sky, goldSky * (1.0 - uStorm) * exp(-y * 2.8) * 0.72);
@@ -432,9 +434,14 @@ const CLOUD_BAKE_FRAG = /* glsl */`
       float deckThr = mix(-0.18, 0.16, smoothstep(0.32, 0.76, frontWave * 0.65 + cellWave * 0.35));
       thr = mix(thr, deckThr, full * (1.0 - uBakeStorm * 0.35));
       thr = mix(thr, mix(0.48, 0.38, uBakeOvercast) - stormBias * 0.35, goldenBreak * 0.78);
-      // Ensure dramatic prairie supercell / towering storm banks have flat dark shelf bases with bright upper towers
+      // Ensure dramatic prairie supercell / towering storm banks have flat dark shelf bases with torn lighter gaps above ~12 deg (cy ~ 0.21)
+      float upperStorm = smoothstep(0.16, 0.30, cy) * uBakeStorm;
       if (uBakeStorm > 0.05) {
-        thr = mix(thr, mix(-0.22, 0.20, smoothstep(0.38, 0.85, frontWave)), uBakeStorm * 0.65);
+        float tearN = texture2D(uCloudNoise, baseXZ * 0.62 - drift * 0.18 + vec2(0.73, 0.29), lod + 0.1).g;
+        float gapMask = smoothstep(0.36, 0.74, frontWave * 0.48 + cellWave * 0.34 + tearN * 0.18);
+        float lowThr = mix(-0.08, 0.24, gapMask);
+        float hiThr = mix(0.14, 0.62, gapMask);
+        thr = mix(thr, mix(lowThr, hiThr, upperStorm), uBakeStorm * 0.88);
       }
 
       const int STEPS = 16;
@@ -556,19 +563,21 @@ const CLOUD_BAKE_FRAG = /* glsl */`
             stepCol = mix(stepCol, ovCol, uBakeOvercast * 0.86 * (1.0 - uBakeStorm * 0.65) * (1.0 - goldenBreak * 0.82));
           }
 
-          // Saskatchewan prairie thunderstorm: anchored to uBakeHorizon at the flat base so far buildings never glow white,
-          // rising into brooding darker slate rolls and bright silver-grey sunlit anvil tops!
+          // Saskatchewan prairie thunderstorm: anchored to uBakeHorizon at the horizon haze so far buildings melt cleanly,
+          // rising into brooding heavy dark flat bases and torn silver-lit gaps/anvil tops above ~12 deg!
           if (uBakeStorm > 0.01) {
-            float coreDark = smoothstep(0.25, 0.78, frontWave);
-            vec3 stBase = mix(uBakeHorizon * 0.92, uBakeHorizon * 0.48, coreDark);
-            vec3 stMid  = mix(uBakeHorizon * 1.10, uBakeHorizon * 0.72, coreDark);
-            vec3 stTop  = mix(uBakeHorizon * 1.48, mix(uBakeHorizon * 1.95, vec3(0.78, 0.82, 0.88), 0.45), smoothstep(0.32, 0.88, directTrans));
-            float towerLit = smoothstep(0.10, 0.86, directTrans * 0.58 + h * 0.58);
-            vec3 stCol = mix(stBase, mix(stMid, stTop, smoothstep(0.34, 0.88, towerLit)), smoothstep(0.08, 0.76, h * 0.74 + directTrans * 0.40));
-            stCol += mix(uBakeHorizon * 1.4, vec3(0.95, 0.92, 0.86), 0.4) * thinRim * (0.18 + 0.36 * towardSun) * smoothstep(0.34, 0.88, h);
+            float coreDark = smoothstep(0.22, 0.76, frontWave * 0.58 + cellWave * 0.42);
+            float heavyBase = (1.0 - smoothstep(0.06, 0.46, h)) * (0.45 + 0.55 * coreDark);
+            vec3 stBase = mix(uBakeHorizon * 0.56, uBakeHorizon * 0.22, coreDark);
+            vec3 stMid  = mix(uBakeHorizon * 0.96, uBakeHorizon * 0.44, coreDark);
+            vec3 stTop  = mix(uBakeHorizon * 1.48, mix(uBakeHorizon * 2.15, vec3(0.88, 0.92, 0.96), 0.46), smoothstep(0.24, 0.84, directTrans));
+            float towerLit = smoothstep(0.08, 0.82, directTrans * 0.62 + h * 0.52);
+            vec3 stCol = mix(stBase, mix(stMid, stTop, smoothstep(0.30, 0.86, towerLit)), smoothstep(0.06, 0.72, h * 0.68 + directTrans * 0.44));
+            stCol = mix(stCol, uBakeHorizon * mix(0.38, 0.20, coreDark), heavyBase * 0.55 * upperStorm);
+            stCol += mix(uBakeHorizon * 1.65, vec3(0.95, 0.95, 0.92), 0.45) * thinRim * (0.28 + 0.48 * towardSun) * smoothstep(0.14, 0.76, h) * (0.4 + 0.6 * upperStorm);
             // At night keep stCol smoothly tied to uBakeHorizon
             stCol = mix(stCol, mix(uBakeHorizon * 0.96, uBakeHorizon * 0.54, h), uBakeDark);
-            stepCol = mix(stepCol, stCol, uBakeStorm * 0.94);
+            stepCol = mix(stepCol, stCol, uBakeStorm * 0.96);
           }
 
           // Night clouds (including night rain): anchored to uBakeHorizon so far city silhouettes blend naturally.
@@ -577,7 +586,7 @@ const CLOUD_BAKE_FRAG = /* glsl */`
             stepCol = mix(stepCol, nCol, uBakeDark);
           }
 
-          float aStep = clamp(dStep * mix(0.36, 0.52, max(uBakeOvercast, uBakeStorm)) * (10.0 * INV_STEPS), 0.0, 0.88);
+          float aStep = clamp(dStep * mix(0.36, mix(0.52, 0.42, upperStorm), max(uBakeOvercast, uBakeStorm)) * (10.0 * INV_STEPS), 0.0, 0.88);
           optDepth += aStep * 1.4;
           stepCol *= roll;
           colAccum += trans * aStep * stepCol;

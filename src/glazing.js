@@ -27,7 +27,7 @@ export const GLAZE_GLSL = /* glsl */`
   vec2 gCs,gC,gF; vec3 gR,gTg; vec3 gFt=vec3(1.); float gFlip=1.,gG=0.,gF0=.04,gEnv=1.9,gF9=1.; vec3 gIn=vec3(0.);
   // metres instead of cells, worked out from how fast the counts change on screen
   void cellFrame(vec3 n,vec3 vd){
-    gTg=normalize(vec3(n.z,0.,-n.x)); mat3 V=mat3(viewMatrix); vec3 tv=V*gTg, uv=V[1], dx=-dFdx(vViewPosition), dy=-dFdy(vViewPosition);
+    vec3 tg0=vec3(n.z,0.,-n.x); gTg=normalize(dot(tg0,tg0)>1e-6?tg0:vec3(1.,0.,0.)); mat3 V=mat3(viewMatrix); vec3 tv=V*gTg, uv=V[1], dx=-dFdx(vViewPosition), dy=-dFdy(vViewPosition);
     vec2 a=vec2(dot(dx,tv),dot(dy,tv)), b=vec2(dot(dx,uv),dot(dy,uv)), ux=vec2(dFdx(vT.x),dFdy(vT.x)), uy=vec2(dFdx(vT.y),dFdy(vT.y));
     float su=dot(ux,a)/max(dot(a,a),1e-14), sv=dot(uy,b)/max(dot(b,b),1e-14); gFlip=su<0.?-1.:1.;
     gCs=clamp(1./max(abs(vec2(su,sv)),vec2(1e-4)),vec2(.15),vec2(14.));
@@ -154,8 +154,8 @@ export const GLAZE_GLSL = /* glsl */`
     // ----- the glass itself, no two panes hung quite alike
     vec2 pid=vec2(cel.x*4.+pi,cel.y+(w.rail>0.&&c.y>mix(w.y0,w.y1,w.rail)?.5:0.)+(w.kind==3?floor(V+.5)*.25:0.)); float big=w.kind>1&&w.kind<4?1.:0., keep=1.-smoothstep(.25,.7,max(f.x/W,f.y/1.6));
     vec2 tl=((vec2(h21(pid+3.1),h21(pid*1.3+8.7))-.5)*mix(.010,.017,big)+vec2(fract(px)-.5,(c.y-w.y0)/(w.y1-w.y0)-.5)*vec2(.016,.010))*keep;
-    vec3 pn=normalize(n+gTg*gFlip*tl.x+up*tl.y), R=reflect(vd,pn); vec4 ac=vec4(vec3(.030,.034,.040)*day,.55); if(near>.01||(big>.5&&ds<160.)) ac=mix(ac,across(P,R,n,home,day,max(f.y,f.x)/max(ds,1.)),big>.5?1.-smoothstep(110.,160.,ds):near);
-    gF0=l==11?.30:w.kind==3?.12:w.kind==2?.075:.045; float fs=min(gF0+(1.-gF0)*pow(1.-r.z,5.),l==11?.78:w.kind==3?.6:.42); // 11 is mirror glass: no blind shows through it by day
+    vec3 pn_=n+gTg*gFlip*tl.x+up*tl.y; vec3 pn=dot(pn_,pn_)>1e-6?normalize(pn_):n, R=reflect(vd,pn); vec4 ac=vec4(vec3(.030,.034,.040)*day,.55); if(near>.01||(big>.5&&ds<160.)) ac=mix(ac,across(P,R,n,home,day,max(f.y,f.x)/max(ds,1.)),big>.5?1.-smoothstep(110.,160.,ds):near);
+    gF0=l==11?.30:w.kind==3?.12:w.kind==2?.075:.045; float fs=min(gF0+(1.-gF0)*pow(1.-clamp(r.z,0.,1.),5.),l==11?.78:w.kind==3?.6:.42); // 11 is mirror glass: no blind shows through it by day
     vec3 tint=w.kind<2||w.kind==4?vec3(.93,.97,.95):fh<.3?vec3(.62,.80,.86):fh<.6?vec3(.72,.80,.76):vec3(.86,.72,.56); if(l==11){ float mx=max(vColor.r,max(vColor.g,vColor.b)); tint=mx>1.5?vColor.rgb/mx:vec3(.55,.78,.90); gFt=tint; }
     // ----- curtains and blinds just behind it, then the room
     float office=1.-home, yn=(c.y-w.y0)/(w.y1-w.y0); vec2 bid=big>.5?vec2(cel.x*4.+pi,cel.y):cel; float b1=h21(bid*1.3+st+2.3), b2=h21(bid*2.1+7.9), b3=h21(bid*3.7+1.1);
