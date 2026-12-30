@@ -2001,38 +2001,52 @@ function garage(g, b, r, r2, d, detail) {
       const mx = (ax + bx) * .5, mz = (az + bz) * .5;
       const dw = le >= 6.0 ? 4.4 : le >= 3.8 ? 2.6 : Math.max(1.9, le - .75);
       const dh = Math.min(2.18, b.h - .36);
-      // Recessed jambs, header, rubber bottom strip & main door slab
-      g.box(mx + nx * .045, mz + nz * .045, dw + .22, .12, 0, dh + .12, ry, trim);
-      g.box(mx + nx * .02, mz + nz * .02, dw, .09, .02, dh, ry, doorC, L.plain);
-      g.box(mx + nx * .055, mz + nz * .055, dw + .02, .05, 0, .06, ry, DARK, L.plain);
-      // Horizontal sectional panel ribs (4 panels)
-      const seamC = doorC.map(v => v * .62);
+      // Separate jambs + header frame (never a solid box occluding the door slab!)
+      for (const s of [-1, 1]) {
+        g.box(mx + tx * s * (dw * .5 + .07) + nx * .06, mz + tz * s * (dw * .5 + .07) + nz * .06, .14, .14, 0, dh + .14, ry, trim);
+      }
+      g.box(mx + nx * .06, mz + nz * .06, dw + .28, .14, dh, dh + .14, ry, trim);
+      // Door slab recessed just inside the jambs, dark rubber bottom seal
+      g.box(mx + nx * .035, mz + nz * .035, dw, .06, .02, dh, ry, doorC, L.plain);
+      g.box(mx + nx * .05, mz + nz * .05, dw + .02, .05, 0, .065, ry, DARK, L.plain);
+      // Horizontal sectional panel ribs + recessed vertical stile dividers (4 panels high)
+      const seamC = doorC.map(v => v * .52), panelC = doorC.map(v => v * .88);
       for (let k = 1; k < 4; k++) {
         const sy = .06 + (dh - .06) * (k / 4);
-        g.box(mx + nx * .068, mz + nz * .068, dw - .04, .03, sy - .018, sy + .018, ry, seamC, L.plain);
+        g.box(mx + nx * .072, mz + nz * .072, dw - .04, .026, sy - .022, sy + .022, ry, seamC, L.plain);
       }
-      // Subtle steel lift handle
-      g.box(mx + nx * .085, mz + nz * .085, .24, .03, .52, .56, ry, DARK, L.plain);
-      // Top row of small garage door lite windows (~65% of doors)
-      if (fine && r2 > .32 && dw >= 2.3) {
-        const nl = dw > 3.6 ? 4 : 3, lw = (dw - .45) / nl;
+      // Subtle vertical raised-panel rectangles on lower 3 rows
+      const cols = dw > 3.6 ? 4 : 2, pw = (dw - .28) / cols;
+      for (let row = 0; row < 3; row++) {
+        const ry0 = .14 + (dh - .52) * (row / 3), ry1 = ry0 + (dh - .52) / 3 - .14;
+        for (let ci = 0; ci < cols; ci++) {
+          const s = (ci - (cols - 1) * .5) * pw;
+          g.box(mx + tx * s + nx * .068, mz + tz * s + nz * .068, pw - .16, .016, ry0, ry1, ry, panelC, L.plain);
+        }
+      }
+      // Steel lift handle on lower panel
+      g.box(mx + nx * .088, mz + nz * .088, .28, .03, .52, .57, ry, DARK, L.plain);
+      // Top row of small garage door lite windows (~70% of doors)
+      if (fine && r2 > .28 && dw >= 2.3) {
+        const nl = dw > 3.6 ? 4 : 3, lw = (dw - .42) / nl;
         for (let k = 0; k < nl; k++) {
           const s = (k - (nl - 1) * .5) * lw;
-          pane3(g, mx + tx * s + nx * .072, mz + tz * s + nz * .072, tx, tz, nx, nz, dh - .40, lw * .72, .26, trim, Math.floor(r * 73) + k, { bars: 0, rail: 0, lite: 1 });
+          pane3(g, mx + tx * s + nx * .068, mz + tz * s + nz * .068, tx, tz, nx, nz, dh - .40, lw * .72, .26, trim, Math.floor(r * 73) + k, { bars: 0, rail: 0, lite: 1 });
         }
       }
       // Drip cap + light snow lip above door opening
-      g.box(mx + nx * .10, mz + nz * .10, dw + .34, .18, dh + .10, dh + .18, ry, trim, L.plain, SNOW, L.snow);
+      g.box(mx + nx * .10, mz + nz * .10, dw + .36, .18, dh + .12, dh + .20, ry, trim, L.plain, SNOW, L.snow);
     } else if (fine && le >= 4.2) {
       // Side service man door or small framed window on longer walls
       const sideS = .30 + hash(ax, az, 17) * .40;
       const sx = ax + tx * (le * sideS), sz = az + tz * (le * sideS);
       if (i === (doorIdx + 1) % n) {
-        g.box(sx + nx * .035, sz + nz * .035, 1.04, .12, .22, 2.18, ry, trim);
-        g.box(sx + nx * .055, sz + nz * .055, .86, .10, .24, 2.08, ry, DOOR[Math.floor(r * 83) % DOOR.length].map(v => v * .82));
-        g.box(sx + nx * .115 + tx * .30, sz + nz * .115 + tz * .30, .04, .06, 1.08, 1.16, ry, DARK);
+        for (const s of [-1, 1]) g.box(sx + tx * s * .48 + nx * .045, sz + tz * s * .48 + nz * .045, .10, .10, .22, 2.18, ry, trim);
+        g.box(sx + nx * .045, sz + nz * .045, 1.06, .10, 2.08, 2.18, ry, trim);
+        g.box(sx + nx * .03, sz + nz * .03, .86, .06, .24, 2.08, ry, DOOR[Math.floor(r * 83) % DOOR.length].map(v => v * .82));
+        g.box(sx + nx * .075 + tx * .30, sz + nz * .075 + tz * .30, .04, .05, 1.08, 1.16, ry, DARK);
       } else {
-        pane3(g, sx + nx * .015, sz + nz * .015, tx, tz, nx, nz, Math.min(1.12, b.h * .42), .92, .68, trim, Math.floor(hash(sx, sz, 29) * 97), { bars: 1, rail: 0, lite: 1 });
+        pane3(g, sx + nx * .012, sz + nz * .012, tx, tz, nx, nz, Math.min(1.12, b.h * .42), .92, .68, trim, Math.floor(hash(sx, sz, 29) * 97), { bars: 1, rail: 0, lite: 0 });
       }
     }
   }
