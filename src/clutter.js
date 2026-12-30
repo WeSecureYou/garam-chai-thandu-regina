@@ -3,7 +3,7 @@
 // festive string lights, steam/chimney/manhole plumes. Birds are in birds.js.
 import { Birds } from './birds.js';
 import { onTrack, inVenue } from './track.js';
-import { SZ, SEASONS, onSeason, bareCaps } from './season.js';
+import { SZ, SEASONS, onSeason, bareCaps, MOSSY } from './season.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash, sampleEdge, insideBend, TILE, pip, paved } from './world.js';
@@ -128,8 +128,8 @@ function buildAssets() {
       bx(.12, 1.0, .12, .9, .5, 4.6, dark),
     ]),
     rock: merge([
-      (() => { const g = new THREE.DodecahedronGeometry(.62, 0); g.scale(1.25, .62, 1.0); g.translate(0, .24, 0); return normGeo(g, '#747270'); })(),
-      (() => { const g = new THREE.DodecahedronGeometry(.48, 0); g.scale(1.22, .32, .92); g.translate(0, .50, 0); return normGeo(g, snow); })(),
+      (() => { const g = new THREE.DodecahedronGeometry(.62, 0); g.scale(1.25, .62, 1.0); g.translate(0, .24, 0); const q = normGeo(g, '#747270'), P = q.attributes.position, c = q.attributes.color; for (let i = 0; i < P.count; i++) { const k = .42 + .58 * Math.min(1, Math.max(0, P.getY(i) / .42)); c.setXYZ(i, c.getX(i) * k, c.getY(i) * (k + .03), c.getZ(i) * k); } return q; })(), // damp at the foot
+      (() => { const g = new THREE.DodecahedronGeometry(.48, 0); g.scale(1.22, .32, .92); g.translate(0, .50, 0); const q = normGeo(g, snow), c = q.attributes.color; for (let i = 0; i < c.count; i++) c.setXYZ(i, ...MOSSY); return q; })(),
     ]),
     // Distant prairie grain elevator (classic wooden Saskatchewan crib + annex)
     elevator: merge([

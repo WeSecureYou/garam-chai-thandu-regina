@@ -163,18 +163,21 @@ function treeMaterial(bark) {
   m.userData.uLeaf = uLeaf;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uLA: SZ.lA, uLB: SZ.lB, uSno: SZ.sno, uT: SZ.time, uBark: { value: bark }, uLeaf });
-    s.vertexShader = 'uniform float uT;attribute vec2 aBark;attribute vec4 aTree;varying vec2 vBark;varying vec3 vTree;varying float vMix;\n'
+    s.vertexShader = 'uniform float uT;attribute vec2 aBark;attribute vec4 aTree;varying vec2 vBark,vFoot;varying vec3 vTree;varying float vMix;\n'
       + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vBark = aBark; vTree = aTree.xyz;
         vec3 ip = vec3(0.);
         #ifdef USE_BATCHING
         ip = batchingMatrix[3].xyz;
+        vFoot = vec2(position.y * length(batchingMatrix[1].xyz), -(mat3(batchingMatrix) * normal).z / length(batchingMatrix[1].xyz)); // metres above the ground, and how far it faces north
+        #else
+        vFoot = vec2(9., 0.);
         #endif
         vMix = fract(sin(dot(floor(ip.xz * 2.), vec2(12.99, 78.23))) * 43758.55);
         float sw = aTree.w * aTree.w;
         transformed.xz += vec2(sin(uT * 1.3 + ip.x * .31 + position.y * .45), cos(uT * 1.1 + ip.z * .29 + position.x * .4)) * .05 * sw;
         transformed.y += aTree.x * sin(uT * 3.7 + position.x * 4.1 + position.z * 3.3 + vMix * 19.) * .012 * sw;`);
-    s.fragmentShader = 'uniform float uSno,uLeaf;uniform vec3 uLA,uLB;uniform sampler2D uBark;varying vec2 vBark;varying vec3 vTree;varying float vMix;\n' + TWIGS + FOLIAGE_SSS
+    s.fragmentShader = 'uniform float uSno,uLeaf;uniform vec3 uLA,uLB;uniform sampler2D uBark;varying vec2 vBark,vFoot;varying vec3 vTree;varying float vMix;\n' + TWIGS + FOLIAGE_SSS
       + s.fragmentShader
       .replace('#include <map_fragment>', `
         float barkH = 0.;
@@ -198,6 +201,12 @@ function treeMaterial(bark) {
           }
           else diffuseColor.rgb = mix(vec3(.10, .088, .075), diffuseColor.rgb, .72); // furrows, not stripes
           barkH = sqrt(dot(diffuseColor.rgb, vec3(.3, .59, .11)));
+          if (uSno < .5 && vFoot.x < 2.4) { // damp bark at the foot, and moss in its furrows, higher up on the north side. After DeerRT (src/moss.ts, MIT)
+            float patchy = textureGrad(uBark, vec2(q.x * .43 + vMix, (row + fract(q.y * .31 + vMix) * .98 + .01) / 4.), gx * .43, gy * .31).g, up = vFoot.x + (barkH - .35) * .9;
+            float damp = 1. - smoothstep(.10, .95, up), moss = (1. - smoothstep(.35, 1.25 + 1.5 * smoothstep(-.3, .9, vFoot.y), up)) * smoothstep(.06, .24, patchy + .20 * damp + .10 * vFoot.y);
+            diffuseColor.rgb *= 1. - .52 * damp;
+            diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.034, .058, .012), vec3(.120, .165, .034), smoothstep(.2, .6, barkH + patchy * .4)), moss * .9);
+          }
           float grain = fract(sin(dot(floor(q * vec2(90., 160.)), vec2(12.99, 78.23))) * 43758.55);
           float snow = smoothstep(.22, .55, vTree.y * (.8 + .4 * grain + barkH * .3)) * step(.5, uSno);
           diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW}, snow);
@@ -226,7 +235,7 @@ function treeMaterial(bark) {
         }`}
         vec3 nonPerturbedNormal = normal;`);
   };
-  m.customProgramCacheKey = () => 'grown_tree_sss_' + (LOW ? 'l' : 'h');
+  m.customProgramCacheKey = () => 'grown_tree_moss_' + (LOW ? 'l' : 'h');
   return m;
 }
 

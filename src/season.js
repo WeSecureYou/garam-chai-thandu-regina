@@ -47,12 +47,14 @@ export function melty(m) {
 }
 // Snow-coloured caps that double as the lid of the prop: they turn into bare tin instead.
 const CAP = C('#eef3fa');
+export const MOSSY = [.835, CAP.g, CAP.b]; // the snow on a field stone: moss once it melts
 export function bareCaps(m) {
   m.onBeforeCompile = s => {
     s.uniforms.uSno = SZ.sno;
-    s.vertexShader = 'uniform float uSno;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nif(uSno<.5&&distance(color.rgb,vec3(${CAP.r.toFixed(4)},${CAP.g.toFixed(4)},${CAP.b.toFixed(4)}))<.003)vColor.rgb=vec3(.150,.146,.140);`);
+    s.vertexShader = 'uniform float uSno;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nif(uSno<.5&&distance(color.rgb,vec3(${CAP.r.toFixed(4)},${CAP.g.toFixed(4)},${CAP.b.toFixed(4)}))<.003)vColor.rgb=vec3(.150,.146,.140);
+if(uSno<.5&&distance(color.rgb,vec3(${MOSSY.map(v => v.toFixed(4))}))<.003){float h=fract(sin(dot(position,vec3(12.9,78.2,37.7)))*43758.5);vColor.rgb=mix(vec3(.040,.060,.016),vec3(.11,.125,.045),h);}`);
   };
-  m.customProgramCacheKey = () => 'caps1';
+  m.customProgramCacheKey = () => 'caps2';
   return m;
 }
 // Patches of lying snow, the same on the ground and on the roofs. Needs a 0..1 noise value.

@@ -4,8 +4,21 @@ import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { MOOD } from './daylight.js';
 
+// At night the eye tells few colours, and what is blue looks brighter; what a lamp lights or a sign shows keeps its colour.
+// Method ported from DeerRT (src/main.ts, MIT). c: the light as exposed; n: how dark it is outside, 0 to 1.
+const EYE = `
+vec3 nightEye( const in vec3 c, const in float n ) {
+  float l = dot( c, vec3( .2126, .7152, .0722 ) ), m = max( c.r, max( c.g, c.b ) );
+  return mix( c, l * vec3( .80, .97, 1.24 ), n * ( 1. - smoothstep( .02, .20, m ) ) );
+}`;
+const dark = new Float32Array(2); // shared by every material: three copies vectors, not plain arrays
+for (const l of Object.values(THREE.ShaderLib)) if (l.uniforms.fogDensity) l.uniforms.uEye = { value: dark };
+export const setEye = n => { dark[0] = .62 * n; };
+
 // Phones draw everything in one pass, so the same film look sits in their tone mapping.
-THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `uniform vec2 uEye;${EYE}
+vec3 CustomToneMapping( vec3 color ) {
+  if ( uEye.x > .01 ) color = nightEye( color * toneMappingExposure, uEye.x ) / toneMappingExposure;
   vec3 c=sqrt(max(AgXToneMapping(color*1.22),0.)); c=pow(c,vec3(.93)); float l=dot(c,vec3(.299,.587,.114));
   c=mix(vec3(l),c,1.02-clamp(max(0.,c.g-max(c.r,c.b))*1.1+max(0.,c.b-c.r)*.20,0.,.30));
   c*=mix(vec3(.985,1.0,1.02),vec3(1.022,1.002,.966),smoothstep(.1,.62,l)); c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),.35); c=c*.988+.012; // the deepest tones stay readable on a small screen
@@ -14,7 +27,7 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
 export class Finish extends Pass {
   constructor(occ) {
     super(); this.occ = occ; this.needsSwap = false;
-    this.uniforms = { tDiffuse: { value: null }, tA: { value: null }, tD: { value: occ.capture.depthTexture }, uAO: { value: 0 }, uSunVis: { value: 0 }, toneMappingExposure: { value: 1 }, uT: { value: 0 }, uN: { value: 0 }, uDof: { value: 0 }, uFoc: { value: 4 }, uG: MOOD.gold, uB: MOOD.dusk, uNear: { value: .12 }, uFar: { value: 6000 }, uPx: { value: new THREE.Vector2(1 / 1280, 1 / 720) } };
+    this.uniforms = { tDiffuse: { value: null }, tA: { value: null }, tD: { value: occ.capture.depthTexture }, uAO: { value: 0 }, uSunVis: { value: 0 }, uEye: { value: dark }, toneMappingExposure: { value: 1 }, uT: { value: 0 }, uN: { value: 0 }, uDof: { value: 0 }, uFoc: { value: 4 }, uG: MOOD.gold, uB: MOOD.dusk, uNear: { value: .12 }, uFar: { value: 6000 }, uPx: { value: new THREE.Vector2(1 / 1280, 1 / 720) } };
     this.material = new THREE.RawShaderMaterial({
       uniforms: this.uniforms, depthTest: false, depthWrite: false, toneMapped: false,
       vertexShader: 'precision highp float;attribute vec3 position;attribute vec2 uv;varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
@@ -40,6 +53,7 @@ void main(){
   }
   { vec2 e=uPx*.9; vec3 b=(texture2D(tDiffuse,v+vec2(e.x,0.)).rgb+texture2D(tDiffuse,v-vec2(e.x,0.)).rgb+texture2D(tDiffuse,v+vec2(0.,e.y)).rgb+texture2D(tDiffuse,v-vec2(0.,e.y)).rgb)*.25; vec3 m=texture2D(tDiffuse,v).rgb; c*=clamp(1.+(dot(m-b,vec3(.3,.59,.11)))/(dot(m+b,vec3(.3,.59,.11))+.02)*.13,.94,1.06); } // a touch crisper edges, no halos
   c*=1.+.4*(1.-uN)*(1.-smoothstep(1.2,2.4,linZ(v))); // the eye opens up for what is within arm's reach (a car's cabin)
+  if(uEye.x>.01) c=nightEye(c*toneMappingExposure,uEye.x)/toneMappingExposure;
   c=sRGBTransferOETF(vec4(AgXToneMapping(c),1.)).rgb;
   c=pow(c,vec3(mix(.93,1.,uN))); // open shade by day without washing out contrast
   float l=dot(c,vec3(.299,.587,.114));
@@ -57,7 +71,8 @@ void main(){
   c=mix(c,c*c*(3.-2.*c),mix(.34,.22,uN));
   c=c*(1.-.012)+vec3(.012)*(1.-.5*uN);
   c*=1.-r2*mix(.46,.40,uN);
-  c+=(fract(sin(dot(v+uT,vec2(12.9898,78.233)))*43758.5453)-.5)*.013;
+  // a screen has 256 steps and a smooth sky shows each as a line: noise of one step hides them, more would only be grain (after DeerRT, src/main.ts, MIT)
+  c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy+floor(uT*24.)*5.588,vec2(.06711056,.00583715))))-.5)/255.;
   gl_FragColor=vec4(c,1.);
 }` });
     this.quad = new FullScreenQuad(this.material);

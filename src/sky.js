@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { daylight, smooth as ss, MOOD, DULL } from './daylight.js';
 import { createAtmosphere } from './atmosphere.js';
 import { Cascade } from './cascade.js';
+import { MIST_PARS, MIST_FRAGMENT, mistNow } from './mist.js';
 
 const mix = THREE.MathUtils.lerp;
 const sat = x => Math.max(0, Math.min(1, x));
@@ -32,6 +33,7 @@ THREE.ShaderChunk.fog_pars_fragment = /* glsl */`
   varying float vFogY;
   #ifdef FOG_EXP2
     uniform float fogDensity;
+${MIST_PARS}
   #else
     uniform float fogNear;
     uniform float fogFar;
@@ -51,6 +53,7 @@ THREE.ShaderChunk.fog_fragment = /* glsl */`
     float fogEff = fogDensity * mix( 0.72, 1.32, fogLayer * 0.72 + fogGround * 0.28 );
     // clear air thins evenly with distance; the square is only kept close by, and in snow, rain and mist, where it closes like a wall
     float fogFactor = 1.0 - exp( - fogEff * fogEff * ( fogDist * min( fogDist, mix( 230.0, 5000.0, smoothstep( 0.0011, 0.0022, fogDensity ) ) ) + 1.5 * pow( max( fogDist - 1600.0, 0.0 ), 2.0 ) ) );
+${MIST_FRAGMENT}
   #else
     float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
   #endif
@@ -559,6 +562,7 @@ export class Sky {
     this.scene.fog.color.copy(hor);
     // a little more air on a clear day, so the far end of a street stands back from the near one
     this.scene.fog.density = w.fog * this.fogMul * (1 + .75 * day * (1 - ss(.0006, .0012, w.fog)) + .28 * twilight + .14 * gold + isFall * .12 * (1 - overcast));
+    this.mistK = mistNow(this.time, y, night, w, this.left);
 
     // low prairie sun: the light that reaches a wall or a snow bank late in the day is gold, and the shade stays blue
     const low = MOOD.gold.value = gold * (1 - overcast) * ss(.03, .13, y) * (1 - ss(.24, .36, y)); // gone by the time the sun touches the horizon: blue hour is blue

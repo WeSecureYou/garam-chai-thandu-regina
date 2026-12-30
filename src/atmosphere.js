@@ -359,12 +359,15 @@ export function createAtmosphere(sun, moon, horizon, lean = false) {
         texColor = mix(texColor, aerialCloud, cloudAlpha);
       }
     }
-
-    // Tiny screen-space dither to prevent gradient banding.
-    texColor += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.004;
   `;
 
+  // drawn straight to the screen (phones): noise of one of its 256 steps hides the lines between them; the big picture gets the
+  // same in finish.js. Method from DeerRT (src/main.ts, MIT).
   m.fragmentShader = frag
+    .replace('#include <colorspace_fragment>', `#include <colorspace_fragment>
+      #ifdef TONE_MAPPING
+        gl_FragColor.rgb += ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) - .5 ) / 255.;
+      #endif`)
     .replace('void main() {', prairie(lean) + '\nvoid main() {')
     .replace('vec3 texColor = skyInscatter + L0 * 0.04 + sundiscColor;',
       'vec3 texColor = prairieSky(direction, vSunDirection, skyInscatter + L0 * .04, sundiscColor);');
