@@ -22,11 +22,11 @@ export class Tyres {
     this.p.addUpdateRange(o, 12); this.a.addUpdateRange(o, 12); this.dirty = 1; L.x = x; L.z = z; L.t = t; L.n = 1; L.ax = nx; L.az = nz; L.d = dark;
   }
   update(dt) {
-    const G = this.G, F = G.focus, me = G.player.car, snow = SZ.sno.value > .4, wet = Math.max(G.sky.w.rain, G.sky.damp > .6 ? .5 : 0), all = G.multi.driven(!me || G.traffic.cars.includes(me) ? G.traffic.cars : [...G.traffic.cars, me]); this.u.t.value = G.time; this.u.k.value = snow ? .25 : 1 - wet * .55; this.u.fd.value = G.scene.fog?.density || 0; this.p.clearUpdateRanges(); this.a.clearUpdateRanges(); this.dirty = 0;
+    const G = this.G, F = G.focus, me = G.player.car, snow = SZ.sno.value > .4, wet = Math.max(G.sky.w.rain, G.sky.damp > .6 ? .5 : 0), all = G.multi.driven(!me || G.traffic.cars.includes(me) ? G.traffic.cars : [...G.traffic.cars, me]); this.u.t.value = G.time; this.u.k.value = snow ? (G.snowTracks?.active ? 0 : .25) : 1 - wet * .55; this.u.fd.value = G.scene.fog?.density || 0; this.p.clearUpdateRanges(); this.a.clearUpdateRanges(); this.dirty = 0;
     if (!G.inside) for (const c of all) {
       const s = c.slip || 0, b = c.burn || 0, v = Math.hypot(c.vx || 0, c.vz || 0), lock = c === me && c.brake && v > 7 && !c.ds ? c.abs ? Math.sin(G.time * 82) > 0 ? .42 : .1 : .35 : 0, d = Math.hypot(c.x - F.x, c.z - F.z); if (d < 60 && !c.spec.twoWheeler) this.shed(c, dt, v, d, snow, wet); if (s < 2.2 && !b && !lock || c.spec.twoWheeler || d > 110) continue; const sf = G.surface(c.x, c.z); if (sf.k === 'grass' && !G.paved(c.x, c.z)) continue;
       const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), wb = c.spec.wheelbase / 2, tr = c.r * .8, k = Math.min(1, Math.max(b, (s - 2) / 4)), dk = Math.max(lock, .3 + .55 * k);
-      for (const [n, f, l] of [[0, -wb, tr], [1, -wb, -tr], ...lock ? [[2, wb, tr], [3, wb, -tr]] : []]) this.lay(c, n, c.x + sn * f + cs * l, c.z + cs * f - sn * l, .13, dk);
+      if (!(snow && G.snowTracks?.active)) for (const [n, f, l] of [[0, -wb, tr], [1, -wb, -tr], ...lock ? [[2, wb, tr], [3, wb, -tr]] : []]) this.lay(c, n, c.x + sn * f + cs * l, c.z + cs * f - sn * l, .13, dk);
       if (k <= 0) continue;
       // cold wet rubber hardly smokes: snow flies as dust and water as spray; dry tarmac smokes, thickest in a donut
       const kind = snow ? 0 : wet > .3 ? 4 : 5, n = dt * (12 + 46 * k) * (d < 40 ? 1 : .5) * (1 + .9 * b) * (LEAN ? .35 : 1);
