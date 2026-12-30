@@ -1954,14 +1954,38 @@ function buildElevator(R) {
     const y = 1.8 + i * 0.72;
     c.beam('metal', [2.68, y, 3.9], [3.12, y, 3.9], 0.02, 6, { color: 0x59616b });
   }
+  // Helper: proper pitched gable roof (^), overhang, ridge cap, gable end triangles & outside snow
+  const addGableRoof = (pc, w, d, wallTop, rise, overX, overZ, roofTh, roofCol, gableCol, snowTh = 0.11, trimCol = 0x3b2d22) => {
+    const halfW = d * 0.5;
+    const pitch = Math.atan2(rise, halfW);
+    const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+    const halfLen = (halfW + overZ) / cosP;
+    const midS = halfLen * 0.5, ridgeY = wallTop + rise;
+    for (const sz of [-1, 1]) {
+      const slabZ = sz * (midS * cosP + roofTh * 0.5 * sinP);
+      const slabY = ridgeY - midS * sinP + roofTh * 0.5 * cosP;
+      pc.rbox('painted', w + overX * 2, roofTh, halfLen, 0.03, { pos: [0, slabY, slabZ], rot: [sz * pitch, 0, 0], color: roofCol }, 1);
+      pc.box('painted', w + overX * 2 + 0.02, 0.10, 0.07, { pos: [0, ridgeY - halfLen * sinP + 0.02, sz * (halfLen * cosP)], color: trimCol });
+      if (snowTh > 0) {
+        const snOff = roofTh + snowTh * 0.48;
+        pc.rbox('snow', w + overX * 2 - 0.08, snowTh, halfLen - 0.10, 0.04, {
+          pos: [0, ridgeY - midS * sinP + snOff * cosP, sz * (midS * cosP + snOff * sinP)],
+          rot: [sz * pitch, 0, 0], color: 0xe8f1fa,
+        }, 1);
+      }
+    }
+    pc.box('painted', w + overX * 2 + 0.04, 0.09, 0.22, { pos: [0, ridgeY + roofTh + 0.02, 0], color: shadeHex(roofCol, 0.82) });
+    const gTri = new THREE.Shape();
+    gTri.moveTo(-halfW, 0); gTri.lineTo(halfW, 0); gTri.lineTo(0, rise); gTri.closePath();
+    for (const ex of [-w * 0.5, w * 0.5 - 0.09]) {
+      pc.extrude('painted', gTri, 0.09, 0.005, { pos: [ex, wallTop, 0], rot: [0, Math.PI / 2, 0], color: gableCol });
+    }
+  };
   // receiving shed attached at front (+Z)
   const shed = new PartCollector();
   shed.rbox('painted', 5.2, 3.6, 4.0, 0.06, { pos: [0, 1.8, 0], color: 0x823e2a, topColor: 0x954932 }, 2);
   shed.rbox('painted', 5.32, 0.28, 4.12, 0.03, { pos: [0, 0.14, 0], color: 0x696762 }, 1);
-  shed.rbox('painted', 5.6, 0.12, 2.5, 0.03, { pos: [0, 4.05, -1.05], rot: [0.55, 0, 0], color: 0x3f3730 }, 1);
-  shed.rbox('painted', 5.6, 0.12, 2.5, 0.03, { pos: [0, 4.05, 1.05], rot: [-0.55, 0, 0], color: 0x3f3730 }, 1);
-  shed.rbox('snow', 5.6, 0.1, 2.2, 0.04, { pos: [0, 4.18, -1.05], rot: [0.55, 0, 0], color: 0xe8f1fa }, 1);
-  shed.rbox('snow', 5.6, 0.1, 2.2, 0.04, { pos: [0, 4.18, 1.05], rot: [-0.55, 0, 0], color: 0xe8f1fa }, 1);
+  addGableRoof(shed, 5.2, 4.0, 3.6, 0.92, 0.22, 0.30, 0.12, 0x3f3730, 0x763724, 0.11);
   shed.box('painted', 2.4, 2.7, 0.12, { pos: [-0.7, 1.5, 2.02], color: 0x2c2e33 });
   shed.box('painted', 2.15, 2.52, 0.1, { pos: [-0.7, 1.5, 2.05], color: 0x4e5359 });
   for (let i = 0; i < 5; i++) shed.box('painted', 2.14, 0.045, 0.03, { pos: [-0.7, 0.6 + i * 0.48, 2.11], color: 0x2d3136 });
@@ -1981,10 +2005,7 @@ function buildElevator(R) {
   const annex = new PartCollector();
   annex.rbox('painted', 6.0, 3.4, 5.0, 0.06, { pos: [0, 1.7, 0], color: 0x7e4f34, topColor: 0x8e5c3e }, 2);
   annex.rbox('painted', 6.12, 0.28, 5.12, 0.03, { pos: [0, 0.14, 0], color: 0x696762 }, 1);
-  annex.rbox('painted', 6.5, 0.12, 3.1, 0.03, { pos: [0, 3.85, -1.3], rot: [0.5, 0, 0], color: 0x3f3730 }, 1);
-  annex.rbox('painted', 6.5, 0.12, 3.1, 0.03, { pos: [0, 3.85, 1.3], rot: [-0.5, 0, 0], color: 0x3f3730 }, 1);
-  annex.rbox('snow', 6.5, 0.1, 2.8, 0.04, { pos: [0, 3.98, -1.3], rot: [0.5, 0, 0], color: 0xe8f1fa }, 1);
-  annex.rbox('snow', 6.5, 0.1, 2.8, 0.04, { pos: [0, 3.98, 1.3], rot: [-0.5, 0, 0], color: 0xe8f1fa }, 1);
+  addGableRoof(annex, 6.0, 5.0, 3.4, 0.98, 0.24, 0.30, 0.12, 0x3f3730, 0x71452d, 0.11);
   annex.box('painted', 1.6, 2.4, 0.1, { pos: [-1.5, 1.4, 2.53], color: 0x3b3f44 });
   annex.box('painted', 1.06, 0.96, 0.08, { pos: [1.6, 2.2, 2.51], color: 0x3b2a1e });
   annex.box('glow', 0.88, 0.78, 0.06, { pos: [1.6, 2.2, 2.53], glowIndex: 12 });
@@ -2023,16 +2044,13 @@ function buildElevator(R) {
   const off = new PartCollector();
   off.rbox('painted', 3.2, 2.6, 2.6, 0.06, { pos: [0, 1.3, 0], color: cream }, 2);
   off.rbox('painted', 3.3, 0.26, 2.7, 0.03, { pos: [0, 0.13, 0], color: 0x696762 }, 1);
-  off.rbox('painted', 3.6, 0.12, 1.9, 0.03, { pos: [0, 2.95, -0.62], rot: [0.5, 0, 0], color: 0x3f3730 }, 1);
-  off.rbox('painted', 3.6, 0.12, 1.9, 0.03, { pos: [0, 2.95, 0.62], rot: [-0.5, 0, 0], color: 0x3f3730 }, 1);
-  off.rbox('snow', 3.6, 0.09, 1.7, 0.03, { pos: [0, 3.05, -0.62], rot: [0.5, 0, 0], color: 0xe8f1fa }, 1);
-  off.rbox('snow', 3.6, 0.09, 1.7, 0.03, { pos: [0, 3.05, 0.62], rot: [-0.5, 0, 0], color: 0xe8f1fa }, 1);
+  addGableRoof(off, 3.2, 2.6, 2.6, 0.65, 0.20, 0.24, 0.11, 0x3f3730, 0xbcae90, 0.10);
   off.box('painted', 0.85, 1.95, 0.07, { pos: [-0.7, 1.1, 1.32], color: 0x1a5c52 });
   off.box('painted', 1.12, 0.96, 0.08, { pos: [0.8, 1.7, 1.30], color: 0x3b2a1e });
   off.box('glow', 0.92, 0.78, 0.06, { pos: [0.8, 1.7, 1.32], glowIndex: 12 });
-  off.rbox('painted', 2.2, 0.55, 0.06, 0.02, { pos: [0, 2.45, 1.34], color: 0x2c2118 }, 1);
-  off.signPlane(2.1, 0.47, R.office, { pos: [0, 2.45, 1.375] });
-  off.cyl('metal', 0.07, 0.09, 0.7, 8, { pos: [1.0, 3.3, -0.5], color: 0x59616b });
+  off.rbox('painted', 2.2, 0.55, 0.06, 0.02, { pos: [0, 2.40, 1.34], color: 0x2c2118 }, 1);
+  off.signPlane(2.1, 0.47, R.office, { pos: [0, 2.40, 1.375] });
+  off.cyl('metal', 0.07, 0.09, 0.85, 8, { pos: [1.0, 3.35, -0.5], color: 0x59616b });
   pushSub(c, off, [-3.4, 0, 5.3], 0.25, 1);
   // floodlight pole washing the mural + yard lamp
   c.cyl('metal', 0.06, 0.09, 6.5, 9, { pos: [5.2, 3.25, 8.2], color: 0x59616b });
