@@ -6,7 +6,7 @@ import { pip, boxOf } from './world.js';
 import { SZ } from './season.js';
 import { Lake, LEVEL, SHORE_MATH } from './lake.js';
 import { Splash } from './splash.js';
-import { floatSpec, floatStart, floatStep, sphereBuoyancy, COLUMNS, BED } from './float.js';
+import { floatSpec, floatStart, floatStep, COLUMNS, BED } from './float.js';
 import { Swimmer, MODES, soak } from './swim.js';
 import { Ice } from './ice.js';
 
@@ -198,166 +198,6 @@ function shoreReeds(lake, thin) {
   return mesh;
 }
 
-// Loose things that bob in the lake (driftwood logs, park marker buoys, weathered plank bits) using
-// sphereBuoyancy ported from three-waterworks (src/buoyancy.ts, MIT). Reuses MeshStandardMaterial so no
-// new shader is built in play; zero per-frame allocations.
-class Bobbers {
-  constructor(G, lake, thin) {
-    this.G = G; this.lake = lake; this.thin = thin;
-    this.group = new THREE.Group(); this.group.name = 'lake-bobbers';
-    this.items = [];
-    this._s0 = {}; this._s1 = {}; this._f = [0, 0, 0, 0];
-    this._tmp = new THREE.Object3D();
-    this._count = thin ? 8 : 18;
-    const seed = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-    const rnd0 = seed(733);
-
-    const logGeo = new THREE.CylinderGeometry(.055, .085, 1.35, 7); logGeo.rotateX(Math.PI / 2);
-    // Give each driftwood log a subtle organic bend so it never reads as a straight cylinder
-    { const p = logGeo.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i); p.setX(i, p.getX(i) + Math.sin(z * 2.4) * .035); p.setY(i, p.getY(i) + Math.cos(z * 1.9) * .018); } logGeo.computeVertexNormals(); }
-    const buoyGeo = new THREE.SphereGeometry(.145, 10, 8); buoyGeo.scale(1, 1.18, 1);
-    const bandGeo = new THREE.CylinderGeometry(.149, .149, .055, 10); bandGeo.translate(0, .02, 0);
-    const plankGeo = new THREE.BoxGeometry(.22, .036, .88);
-    const logMat = new THREE.MeshStandardMaterial({ color: '#42352a', roughness: .78, metalness: 0 });
-    const buoyMat = new THREE.MeshStandardMaterial({ color: '#b5492b', roughness: .38, metalness: 0 });
-    const bandMat = new THREE.MeshStandardMaterial({ color: '#d0d5da', roughness: .34, metalness: 0 });
-    const plankMat = new THREE.MeshStandardMaterial({ color: '#5f5346', roughness: .76, metalness: 0 });
-
-    const nLog = Math.floor(this._count * .4), nBuoy = Math.max(2, Math.floor(this._count * .35)), nPlank = this._count - nLog - nBuoy;
-    this.mLog = new THREE.InstancedMesh(logGeo, logMat, nLog);
-    this.mBuoy = new THREE.InstancedMesh(buoyGeo, buoyMat, nBuoy);
-    this.mBand = new THREE.InstancedMesh(bandGeo, bandMat, nBuoy);
-    this.mPlank = new THREE.InstancedMesh(plankGeo, plankMat, Math.max(1, nPlank));
-    for (const m of [this.mLog, this.mBuoy, this.mBand, this.mPlank]) { m.castShadow = !thin; m.receiveShadow = true; m.frustumCulled = false; this.group.add(m); }
-    this.mPlank.count = nPlank;
-
-    // Place loose props gracefully off the shore (clear of the direct car drop lane) so they float & bob in view
-    const spots = [
-      [-172.5, 1176.2], [-156.8, 1175.8], [-175.0, 1181.5], [-153.2, 1180.4], [-170.2, 1184.0],
-      [-158.6, 1183.2], [-178.4, 1177.5], [-150.5, 1176.8], [-168.8, 1187.5], [-160.2, 1188.0],
-    ];
-    const edges = lake.shore.edges;
-    for (let i = 0; i < edges.length && spots.length < 36; i += Math.max(1, Math.floor(edges.length / 40))) {
-      const [x0, z0, x1, z1] = edges[i], dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz);
-      if (l < 3) continue;
-      let nx = -dz / l, nz = dx / l;
-      if (!lake.shore.inside((x0 + x1) * .5 + nx * .5, (z0 + z1) * .5 + nz * .5)) { nx = -nx; nz = -nz; }
-      const d = 5 + rnd0() * 11;
-      spots.push([(x0 + x1) * .5 + nx * d, (z0 + z1) * .5 + nz * d]);
-    }
-    let li = 0, bi = 0, pi = 0;
-    for (let idx = 0; idx < this._count; idx++) {
-      const kind = idx < nLog ? 0 : idx < nLog + nBuoy ? 1 : 2;
-      const slot = kind === 0 ? li++ : kind === 1 ? bi++ : pi++;
-      const sp = spots[idx % spots.length];
-      let x = sp[0], z = sp[1];
-      if (lake.depth(x, z) < .48) { x = -172.5 + (rnd0() - .5) * 10; z = 1179.0 + rnd0() * 8; }
-      const yaw = rnd0() * Math.PI * 2;
-      const sc = kind === 0 ? .85 + rnd0() * .38 : kind === 1 ? .90 + rnd0() * .22 : .85 + rnd0() * .32;
-      // Scale mass with volume (sc^3) and keep density well under water (~0.45-0.58) so nothing ever sinks!
-      const sc3 = sc * sc * sc;
-      const mass = (kind === 0 ? 7.5 + rnd0() * 3.0 : kind === 1 ? 3.8 : 2.6 + rnd0() * 1.4) * sc3;
-      const r = kind === 0 ? .135 : kind === 1 ? .16 : .12;
-      const halfL = kind === 0 ? .48 : kind === 1 ? 0 : .32;
-      this.items.push({ kind, slot, x, y: LEVEL, z, ax: x, az: z, vx: 0, vy: 0, vz: 0, yaw, yr: 0, pitch: 0, pv: 0, roll: 0, rv: 0, r, mass, halfL, sc, wreck: idx >= this._count - 2 });
-    }
-    this.count = this.items.length;
-    this._syncAll();
-    G.scene.add(this.group);
-  }
-  _syncAll() {
-    const o = this._tmp;
-    for (const it of this.items) {
-      o.position.set(it.x, it.y, it.z);
-      o.rotation.set(it.pitch, it.yaw, it.roll, 'YXZ');
-      o.scale.setScalar(it.sc);
-      o.updateMatrix();
-      if (it.kind === 0) this.mLog.setMatrixAt(it.slot, o.matrix);
-      else if (it.kind === 1) { this.mBuoy.setMatrixAt(it.slot, o.matrix); this.mBand.setMatrixAt(it.slot, o.matrix); }
-      else this.mPlank.setMatrixAt(it.slot, o.matrix);
-    }
-    for (const m of [this.mLog, this.mBuoy, this.mBand, this.mPlank]) m.instanceMatrix.needsUpdate = true;
-  }
-  // Nudge spare floating debris beside a car plunging into the lake
-  popNear(x, z, dx, dz) {
-    let n = 0;
-    for (const it of this.items) {
-      if (!it.wreck) continue;
-      const sd = n % 2 ? 1 : -1;
-      it.x = x + dz * sd * (2.1 + n * .4) - dx * (.5 + n * .35);
-      it.z = z - dx * sd * (2.1 + n * .4) - dz * (.5 + n * .35);
-      it.y = LEVEL + .12; it.vx = dz * sd * 1.4; it.vz = -dx * sd * 1.4; it.vy = 1.1;
-      it.pv = (Math.random() - .5) * 2.2; it.rv = (Math.random() - .5) * 2.4; it.yr = (Math.random() - .5) * 1.2;
-      if (++n >= 3) break;
-    }
-  }
-  update(dt, focusX, focusZ, cars, player, inWater) {
-    if (SZ.sno.value > .5) { this.group.visible = false; return; }
-    this.group.visible = true;
-    const lake = this.lake, f = this._f, s0 = this._s0, s1 = this._s1, o = this._tmp;
-    const h = Math.min(dt, .033);
-    let moved = false;
-    for (const it of this.items) {
-      if (Math.hypot(it.x - focusX, it.z - focusZ) > 95) continue;
-      moved = true;
-      const sn = Math.sin(it.yaw), cs = Math.cos(it.yaw);
-      let fy = -it.mass * 9.81, fx = 0, fz = 0, tp = 0, tr = 0;
-      if (it.halfL > 0) {
-        const halfM = it.mass * .5, L = it.halfL * it.sc;
-        const p0x = it.x + sn * L, p0z = it.z + cs * L, p1x = it.x - sn * L, p1z = it.z - cs * L;
-        lake.sample(p0x, p0z, s0);
-        lake.sample(p1x, p1z, s1);
-        const sp = Math.sin(it.pitch);
-        const y0 = it.y - L * sp, y1 = it.y + L * sp;
-        const v0 = it.vy - L * it.pv, v1 = it.vy + L * it.pv;
-        sphereBuoyancy(it.r * it.sc, y0, it.vx, v0, it.vz, s0.y, s0.fx * .45, s0.fz * .45, halfM, h, f);
-        fy += f[1]; fx += f[0]; fz += f[2]; tp -= f[1] * L;
-        sphereBuoyancy(it.r * it.sc, y1, it.vx, v1, it.vz, s1.y, s1.fx * .45, s1.fz * .45, halfM, h, f);
-        fy += f[1]; fx += f[0]; fz += f[2]; tp += f[1] * L;
-        // Subtle wave-slope roll torque
-        tr += (s0.nx * cs - s0.nz * sn) * it.mass * 2.4;
-      } else {
-        lake.sample(it.x, it.z, s0);
-        sphereBuoyancy(it.r * it.sc, it.y, it.vx, it.vy, it.vz, s0.y, s0.fx * .35, s0.fz * .35, it.mass, h, f);
-        fx = f[0]; fy += f[1]; fz = f[2];
-        // Buoy tilts with the surface slope and stays softly moored near its anchor
-        tp += (s0.nx * sn + s0.nz * cs) * it.mass * 1.8 - it.pitch * it.mass * 4.5;
-        tr += (s0.nx * cs - s0.nz * sn) * it.mass * 1.8 - it.roll * it.mass * 4.5;
-        if (!it.wreck) { fx += (it.ax - it.x) * 4.5; fz += (it.az - it.z) * 4.5; }
-      }
-      // Two-way push from player or cars moving in the lake
-      if (inWater && player) {
-        const dx = it.x - player.x, dz = it.z - player.z, d = Math.hypot(dx, dz), minD = .75 + it.r;
-        if (d > .02 && d < minD) { const k = (minD - d) * 14; fx += dx / d * k; fz += dz / d * k; it.vy -= .15 * h; it.pv += .4 * h; }
-      }
-      for (const c of cars.keys()) {
-        const dx = it.x - c.x, dz = it.z - c.z, d = Math.hypot(dx, dz), minD = (c.spec.width || 2) * .72 + it.r + .6;
-        if (d > .02 && d < minD) { const k = (minD - d) * 28 * it.mass * .08; fx += dx / d * k + (c.vx || 0) * 1.2; fz += dz / d * k + (c.vz || 0) * 1.2; it.vy += .35 * h; it.rv += (Math.random() - .5) * .6 * h; }
-      }
-      it.vx += (fx / it.mass) * h; it.vy += (fy / it.mass) * h; it.vz += (fz / it.mass) * h;
-      const damp = Math.exp(-h * 2.2), angD = Math.exp(-h * 2.6);
-      it.vx *= damp; it.vz *= damp; it.vy *= Math.exp(-h * 1.4);
-      it.pv = (it.pv + (tp / Math.max(.2, it.mass * .45)) * h) * angD;
-      it.rv = (it.rv + (tr / Math.max(.2, it.mass * .45)) * h) * angD;
-      it.x += it.vx * h; it.y += it.vy * h; it.z += it.vz * h;
-      it.pitch = Math.max(-.75, Math.min(.75, it.pitch + it.pv * h));
-      it.roll = Math.max(-.65, Math.min(.65, it.roll + it.rv * h));
-      it.yaw += it.yr * h; it.yr *= angD;
-      // Keep loose props in water (gentle soft push back from shore)
-      const dp = lake.depth(it.x, it.z);
-      if (dp < .25) { it.vx += (it.ax - it.x) * h * .8; it.vz += (it.az - it.z) * h * .8; }
-      if (Math.abs(it.vy) > .14 && Math.random() < h * 5) lake.push(it.x, it.z, it.r * 1.6, -Math.min(.012, Math.abs(it.vy) * .018));
-      o.position.set(it.x, it.y, it.z);
-      o.rotation.set(it.pitch, it.yaw, it.roll, 'YXZ');
-      o.scale.setScalar(it.sc);
-      o.updateMatrix();
-      if (it.kind === 0) this.mLog.setMatrixAt(it.slot, o.matrix);
-      else if (it.kind === 1) { this.mBuoy.setMatrixAt(it.slot, o.matrix); this.mBand.setMatrixAt(it.slot, o.matrix); }
-      else this.mPlank.setMatrixAt(it.slot, o.matrix);
-    }
-    if (moved) for (const m of [this.mLog, this.mBuoy, this.mBand, this.mPlank]) m.instanceMatrix.needsUpdate = true;
-  }
-}
 
 export class Water {
   constructor(G) {
@@ -379,7 +219,6 @@ export class Water {
     const lake = this.lake = new Lake(G); this.ice = lake.ice = new Ice(G, lake); this.hold = 0;
     this.fx = new Splash(G.scene, lake.U.tN.value, G.thin);
     this.fx.onLand = (x, z, r, amp) => { lake.push(x, z, r, -.018 * amp); lake.foam(x, z, r * 1.45, Math.min(.82, .30 + amp * .42)); };
-    this.bobbers = G.ices?.length ? new Bobbers(G, lake, G.thin) : null;
     if (G.ices?.length) { this.shore = shoreStrip(lake); G.scene.add(this.shore); this.reeds = shoreReeds(lake, G.thin); G.scene.add(this.reeds); }
 
     this._bub = Array.from({ length: BUBBLES }, () => ({ x: 0, y: -999, z: 0, vy: .8, age: 0, life: 0 })); this._bubI = 0; this._bubLive = 0;
@@ -485,7 +324,6 @@ export class Water {
     const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), dx = v > .5 ? c.vx / v : sn, dz = v > .5 ? c.vz / v : cs;
     const nx = c.x + dx * S.L * .42, nz = c.z + dz * S.L * .42;
     this.fx.impact(nx, nz, dx, dz, v, -s.vy, S.m, S.W, S.L * .5);
-    this.bobbers?.popNear(nx, nz, dx, dz);
     // Zero-net-volume Mexican-hat splash displacement across the bow + drifting foam ribbon behind
     for (let i = -1; i <= 1; i++) {
       const px = nx + cs * i * S.W * .42, pz = nz - sn * i * S.W * .42;
@@ -684,11 +522,11 @@ export class Water {
     if (!under) {
       const spd = Math.min(2.2, v);
       lake.push(P.x + sn * .28, P.z + cs * .28, .44, -.006 - .006 * spd - .004 * Math.sin(B.ph * 12.57));
-      if (v > .25 && Math.random() < dt * 16) lake.foam(P.x - sn * .52 + cs * rnd(-.2, .2), P.z - cs * .52 - sn * rnd(-.2, .2), .55, .18 + .14 * Math.min(1, v * .5));
+      if (v > .25 && Math.random() < dt * 7) lake.foam(P.x - sn * .52 + cs * rnd(-.2, .2), P.z - cs * .52 - sn * rnd(-.2, .2), .45, .07 + .06 * Math.min(1, v * .5));
       if (B.beat && mode !== 'tread') {
         const sd = Math.floor(B.ph * 2) & 1 ? 1 : -1, cr = B.w.crawl;
         if (cr > .5) { const hx = P.x + sn * 1.0 + cs * .22 * sd, hz = P.z + cs * 1.0 - sn * .22 * sd; this.spray(hx, hz, 8, 1.15, .72, P.vx * .5 + cs * sd * .65, P.vz * .5 - sn * sd * .65, .042); lake.push(hx, hz, .36, -.038); lake.foam(hx, hz, .52, .34); this.spray(P.x - sn * .85, P.z - cs * .85, 8, 1.5, .58, -sn * .4, -cs * .4, .05); }
-        else { this.spray(P.x + sn * .5, P.z + cs * .5, 5, .65, .78, P.vx, P.vz, .035); lake.foam(P.x - sn * .35, P.z - cs * .35, .48, .22); }
+        else { this.spray(P.x + sn * .5, P.z + cs * .5, 5, .65, .78, P.vx, P.vz, .035); lake.foam(P.x - sn * .35, P.z - cs * .35, .4, .1); }
         if (!G.demo && (cr > .5 || sd > 0)) G.sfx('swim_stroke', { x: P.x, z: P.z, vx: 0, vz: 0 });
       }
     }
@@ -852,7 +690,6 @@ export class Water {
 
     this._below(dt);
     this._bubbleStep(dt);
-    this.bobbers?.update(dt, G.focus?.x ?? P.x, G.focus?.z ?? P.z, this.cars, P, this.inWater);
     this.fx.update(dt, G.sky.sun.color, Math.min(1.6, G.sky.sun.intensity * .5), lake.U.uSkyC.value);
 
     // the lake is heard whenever it is near (nearest shore worked out at most 4 times a second)

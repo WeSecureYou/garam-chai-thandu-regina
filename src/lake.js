@@ -374,8 +374,8 @@ void surface(){
     float fn1=tNoise(tN,fDrift*.24+uT*vec2(.012,-.009));
     float fn2=tNoise(tN,fDrift*.68-uT*vec2(.018,.014)+vec2(.31,.17));
     float fMask=fn1*.56+fn2*.44;
-    float freshF=rp.z*smoothstep(.24,.74,fMask+rp.z*.28)*.88;
-    float driftF=rp.w*smoothstep(.34,.80,fMask+rp.w*.20)*.58;
+    float freshF=rp.z*smoothstep(.36,.80,fMask+rp.z*.26)*.62;
+    float driftF=rp.w*smoothstep(.50,.78,tNoise(tN,fDrift*1.7)*.55+fn2*.45+rp.w*.10)*.26;
     wFoam+=max(freshF,driftF);
   }
   if(crest>.055 && uAmp>.70) wFoam+=smoothstep(.055,.092,crest)*smoothstep(.70,1.05,uAmp)*smoothstep(.48,.76,tNoise(tN,p*.30+uT*.03))*.42;
@@ -575,7 +575,7 @@ class Ripples {
           vec2 curl=vec2(cos(1.7*w.y+uT*.61),sin(1.2*w.x-uT*.72))*.22+uFlow*.55;
           vec2 back=clamp(u-curl*(.02/uOrg.z),0.,1.);
           float lBack=texture2D(t,back).a;
-          float linger=mix(lBack,ls*.25,.045)*.9968;
+          float linger=mix(lBack,ls*.25,.045)*.9945;
           for(int i=0;i<16;i++){
             if(i>=uN) break;
             vec4 m=uImp[i]; float d=length(w-m.xy)/m.z;
@@ -586,24 +586,24 @@ class Ripples {
                 float s=exp(-q);
                 h+=m.w*.95*s*(1.-q);
                 float a=abs(m.w)*s;
-                foam+=a*3.8;
-                linger+=a*2.6;
+                foam+=a*2.6;
+                linger+=a*1.2;
               } else if(d<1.){
                 float k=cos(d*1.5708);
                 h+=m.w*k*k;
                 float a=abs(m.w)*k;
                 foam+=a*2.4;
-                linger+=a*1.35;
+                linger+=a*.5;
               }
             }
           }
           for(int i=0;i<8;i++){
             if(i>=uFN) break;
             vec4 f=uFoam[i]; float d=length(w-f.xy)/f.z;
-            if(d<1.){ float k=cos(d*1.5708); k*=k; foam+=f.w*k*.75; linger+=f.w*k; }
+            if(d<1.){ float k=cos(d*1.5708); k*=k; foam+=f.w*k*.75; linger+=f.w*k*.4; }
           }
           if(uRainK>0.){ vec2 cl=floor(v*${size}.0); float r=fract(sin(dot(cl,vec2(12.9898,78.233))+uSeed)*43758.5453); if(r<uRainK*.00035) h-=.022; }
-          linger=max(linger,foam*.68);
+          linger=max(linger,foam*.4);
           float edge=smoothstep(0.,.06,min(min(v.x,v.y),min(1.-v.x,1.-v.y)));
           gl_FragColor=vec4(clamp(h,-.14,.14)*edge, c.r*edge, clamp(foam,0.,1.)*edge, clamp(linger,0.,1.)*edge);
         }`,
