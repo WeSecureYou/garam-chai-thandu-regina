@@ -2,6 +2,7 @@
 import { SZ, SEASONS, onSeason } from './season.js';
 import { LEAN } from './lean.js';
 import { LITE } from './power.js';
+import { FIR_SPECS, buildFir } from './fir.js';
 import * as THREE from 'three';
 
 const LOW = LEAN || LITE > 0;
@@ -76,26 +77,222 @@ function twigAtlas(S, season, leafImg) {
   });
   cell(2, () => dress(spray({ shoots: [0, -.5, .52], len: 390, width: 9, joints: 5, zig: .12, spread: .8, short: .27, fill: .7, min: 3, bud: 5 }), 200, 40));
   cell(3, () => {
-    g.strokeStyle = '#3a2c20'; g.lineWidth = 16; g.beginPath(); g.moveTo(256, 512); g.lineTo(256, 30); g.stroke();
-    const sprig = (x, y, a, len, w) => {
-      const X = x + Math.sin(a) * len, Y = y - Math.cos(a) * len;
-      line(x, y, X, Y, 5, '#3a2c20', .06);
-      for (let t = .04; t < 1; t += 7 / len) for (const s of [-1, 1]) {
-        const px = x + (X - x) * t, py = y + (Y - y) * t, b = a + s * (.75 + r() * .45), q = w * (1 - t * .35) * (.7 + r() * .6);
-        const v = r();
-        line(px, py, px + Math.sin(b) * q, py - Math.cos(b) * q, 3.4, `rgb(${26 + v * 30},${50 + v * 36},${40 + v * 30})`, .08);
+    // Rich spruce needle spray painter (white spruce and Colorado blue spruce).
+    // In winter (snowy), soft pillowed snow clumps sit on top of the needle mass with needle tips poking through —
+    // never white zigzag stripes along the twigs. On !LOW, cell 3 holds a 2x2 sub-atlas matching src/fir.js.
+    const drawSpray = (ox, oy, w, isBlue, hasSnow, seed) => {
+      const sr = rng(seed);
+      g.save();
+      g.translate(ox, oy);
+      g.beginPath();
+      g.rect(w * 0.01, w * 0.01, w * 0.98, w * 0.98);
+      g.clip();
+      g.scale(w / 512, w / 512);
+      g.lineCap = 'round';
+      const segs = []; // store shoot segments for layered needles & organic snow clumps
+
+      const shoot = (x0, y0, a, len, lw, depth) => {
+        const steps = depth === 0 ? 6 : 3;
+        let px = x0, py = y0, ang = a;
+        for (let i = 0; i < steps; i++) {
+          const f = i / steps;
+          ang += (sr() - 0.5) * (depth === 0 ? 0.09 : 0.22);
+          const dl = len / steps;
+          const nx = px + Math.sin(ang) * dl, ny = py - Math.cos(ang) * dl;
+          segs.push({ x0: px, y0: py, x1: nx, y1: ny, a: ang, lw: Math.max(1.5, lw * (1 - f * 0.55)), depth, f });
+          px = nx; py = ny;
+        }
+      };
+
+      // Main slightly curved woody stem + irregular alternating lateral shoots (rounded feather silhouette)
+      const mainLean = (sr() - 0.5) * 0.08;
+      shoot(256, 502, mainLean, 464, 13, 0);
+      const sideNodes = [];
+      for (let y = 478; y > 82; y -= 30 + sr() * 14) {
+        const k = Math.sin(Math.min(1, Math.max(0, (y - 50) / 450)) * Math.PI * 0.72 + 0.12);
+        const cx = 256 + (502 - y) * Math.sin(mainLean) * 0.5;
+        for (const s of [-1, 1]) {
+          const a = mainLean + s * (0.58 + 0.42 * k + (sr() - 0.5) * 0.22);
+          const len = (52 + 166 * k) * (0.76 + sr() * 0.36);
+          const sy = y + (sr() - 0.5) * 18;
+          shoot(cx, sy, a, len, 6.2, 1);
+          sideNodes.push([cx + Math.sin(a) * len * 0.46, sy - Math.cos(a) * len * 0.46, a, len]);
+          // Secondary forks on lower/mid shoots so the spray branches like real spruce foliage
+          if (len > 110 && sr() < 0.72) {
+            const ft = 0.36 + sr() * 0.30;
+            const fx = cx + Math.sin(a) * len * ft, fy = sy - Math.cos(a) * len * ft;
+            const fs = sr() < 0.5 ? -1 : 1;
+            shoot(fx, fy, a + fs * (0.48 + sr() * 0.28), len * (0.36 + sr() * 0.16), 3.6, 2);
+          }
+        }
       }
+      shoot(256 + 410 * Math.sin(mainLean) * 0.5, 118, mainLean + (sr() - 0.5) * 0.12, 86, 4.2, 1);
+
+      // Paint woody stems first (dark warm grey-brown)
+      for (const s of segs) {
+        g.strokeStyle = s.depth === 0 ? '#36281e' : '#4a3829';
+        g.lineWidth = s.lw;
+        g.beginPath(); g.moveTo(s.x0, s.y0); g.lineTo(s.x1, s.y1); g.stroke();
+      }
+
+      // Helper for bottle-brush needle passes (dark core -> mid body -> sunlit tips).
+      // White spruce: softer boreal spruce green so it never fights bright winter snow.
+      // Colorado blue spruce: dusty grey-green with a subtle cool blue cast (saturation cut ~50% from teal/turquoise).
+      const col = (pass, v) => isBlue
+        ? pass === 0 ? `rgb(${Math.round(28 + v * 14)},${Math.round(42 + v * 16)},${Math.round(42 + v * 14)})`
+          : pass === 1 ? `rgb(${Math.round(56 + v * 22)},${Math.round(76 + v * 22)},${Math.round(74 + v * 20)})`
+          : `rgb(${Math.round(84 + v * 26)},${Math.round(108 + v * 24)},${Math.round(104 + v * 22)})`
+        : pass === 0 ? `rgb(${Math.round(26 + v * 14)},${Math.round(44 + v * 16)},${Math.round(30 + v * 12)})`
+          : pass === 1 ? `rgb(${Math.round(46 + v * 20)},${Math.round(72 + v * 22)},${Math.round(48 + v * 18)})`
+          : `rgb(${Math.round(72 + v * 22)},${Math.round(100 + v * 24)},${Math.round(68 + v * 18)})`;
+
+      // Paint a soft dense inner needle core under every shoot so sprays have lush volume (no gaps/chevrons)
+      for (const s of segs) {
+        g.strokeStyle = col(0, sr());
+        g.lineWidth = s.depth === 0 ? 22 : s.depth === 1 ? 15 : 10;
+        g.beginPath(); g.moveTo(s.x0, s.y0); g.lineTo(s.x1, s.y1); g.stroke();
+      }
+
+      // Independent left/right needle jitter breaks up any regular herringbone/chevron rhythm
+      const needles = (pass, keep) => {
+        for (const s of segs) {
+          const sl = Math.hypot(s.x1 - s.x0, s.y1 - s.y0);
+          const step = pass === 0 ? 5.6 : pass === 1 ? 4.6 : 7.0;
+          const nLen = pass === 0 ? 20 : pass === 1 ? 28 : 23;
+          const w = pass === 0 ? 5.2 : pass === 1 ? 3.6 : 2.5;
+          for (let t = 0; t <= 1; t += step / Math.max(12, sl)) {
+            for (const side of [-1, 1]) {
+              if (sr() > keep) continue;
+              const tj = Math.min(1, Math.max(0, t + (sr() - 0.5) * 0.22));
+              const px = s.x0 + (s.x1 - s.x0) * tj + (sr() - 0.5) * 4.5;
+              const py = s.y0 + (s.y1 - s.y0) * tj + (sr() - 0.5) * 4.5;
+              const ang = s.a + side * (0.32 + sr() * 0.88);
+              const q = nLen * (0.62 + sr() * 0.58) * (s.depth === 0 ? 1.0 : 0.88);
+              const bend = (sr() - 0.5) * 6;
+              const mx = px + Math.sin(ang) * q * 0.55 + Math.cos(ang) * bend;
+              const my = py - Math.cos(ang) * q * 0.55 + Math.sin(ang) * bend;
+              g.strokeStyle = col(pass, sr());
+              g.lineWidth = w;
+              g.beginPath();
+              g.moveTo(px, py);
+              g.quadraticCurveTo(mx, my, px + Math.sin(ang) * q, py - Math.cos(ang) * q);
+              g.stroke();
+            }
+          }
+        }
+      };
+
+      needles(0, 0.88);
+      needles(1, 0.90);
+      needles(2, 0.54);
+
+      if (hasSnow) {
+        // Soft, thick, pillowy winter snow cushions resting organically on the middle/upper needle mass.
+        // No chevron needle stripes painted across the white snow (they read as black zigzags up close).
+        const clumps = [];
+        for (let i = 0; i < sideNodes.length; i++) {
+          const [cx, cy, a, len] = sideNodes[i];
+          if (len < 68 || sr() < 0.16) continue;
+          const nPuff = 2 + Math.floor(sr() * 3);
+          for (let p = 0; p < nPuff; p++) {
+            const along = (sr() - 0.58) * len * 0.44;
+            const px = cx + Math.sin(a) * along + (sr() - 0.5) * 18;
+            const py = cy - Math.cos(a) * along + (sr() - 0.5) * 16;
+            const rx = 18 + sr() * 24;
+            const ry = 13 + sr() * 17;
+            clumps.push([px, py, rx, ry, (sr() - 0.5) * 0.7]);
+          }
+        }
+        // Central resting snow cushions near the main stem
+        for (let y = 435; y > 105; y -= 38 + sr() * 24) {
+          if (sr() < 0.12) continue;
+          clumps.push([256 + (sr() - 0.5) * 46, y + (sr() - 0.5) * 18, 26 + sr() * 24, 17 + sr() * 16, (sr() - 0.5) * 0.5]);
+        }
+        const softPuff = (x, y, rx, ry, rot, innerCol, outerCol) => {
+          g.save();
+          g.translate(x, y);
+          g.rotate(rot);
+          g.scale(rx, ry);
+          const gr = g.createRadialGradient(0, 0, 0.1, 0, 0, 1);
+          gr.addColorStop(0, innerCol);
+          gr.addColorStop(0.68, innerCol);
+          gr.addColorStop(1, outerCol);
+          g.fillStyle = gr;
+          g.beginPath(); g.arc(0, 0, 1, 0, 6.283); g.fill();
+          g.restore();
+        };
+        // Layer 1: cool contact shadow beneath clumps
+        for (const [x, y, rx, ry, rot] of clumps) {
+          softPuff(x, y + 6, rx * 1.12, ry * 1.08, rot, 'rgba(20,34,48,0.42)', 'rgba(20,34,48,0)');
+        }
+        // Layer 2: shaded cool-blue snow belly
+        for (const [x, y, rx, ry, rot] of clumps) {
+          softPuff(x, y + 2, rx * 1.02, ry * 1.00, rot, 'rgba(170,188,210,0.92)', 'rgba(170,188,210,0)');
+        }
+        // Layer 3: clean bright winter snow body
+        for (const [x, y, rx, ry, rot] of clumps) {
+          softPuff(x, y - 3, rx * 0.90, ry * 0.84, rot, 'rgba(224,232,244,0.96)', 'rgba(224,232,244,0)');
+        }
+        // Layer 4: sunlit powder crest
+        for (const [x, y, rx, ry, rot] of clumps) {
+          softPuff(x + (sr() - 0.5) * 6, y - 6, rx * 0.58, ry * 0.50, rot, 'rgba(244,248,255,0.88)', 'rgba(244,248,255,0)');
+        }
+        // Generous snow dusting along outer side-shoot tips so winter boughs don't read as stark dark rings around white balls
+        for (let i = 0; i < sideNodes.length; i++) {
+          const [cx, cy, a, len] = sideNodes[i];
+          const nTip = 2 + Math.floor(sr() * 3);
+          for (let p = 0; p < nTip; p++) {
+            const along = len * (0.12 + sr() * 0.42);
+            const fx = cx + Math.sin(a) * along + (sr() - 0.5) * 20;
+            const fy = cy - Math.cos(a) * along + (sr() - 0.5) * 16;
+            const rx = 8 + sr() * 14, ry = 6 + sr() * 10;
+            softPuff(fx, fy + 1, rx, ry, a - 1.57, 'rgba(186,202,222,0.72)', 'rgba(186,202,222,0)');
+            softPuff(fx, fy - 2, rx * 0.82, ry * 0.78, a - 1.57, 'rgba(232,240,250,0.86)', 'rgba(232,240,250,0)');
+          }
+        }
+        // Dusting right on the top tip of the spray
+        softPuff(256 + 410 * Math.sin(mainLean) * 0.5, 72, 22, 16, 0, 'rgba(228,236,248,0.84)', 'rgba(228,236,248,0)');
+        softPuff(256 + 410 * Math.sin(mainLean) * 0.5, 68, 13, 10, 0, 'rgba(246,249,255,0.88)', 'rgba(246,249,255,0)');
+        // Fine frosty powder specks across outer needles
+        for (let i = 0; i < 95; i++) {
+          const [cx, cy, a, len] = sideNodes[Math.floor(sr() * sideNodes.length)];
+          const along = (sr() - 0.15) * len * 0.72;
+          const fx = cx + Math.sin(a) * along + (sr() - 0.5) * 34;
+          const fy = cy - Math.cos(a) * along + (sr() - 0.5) * 28;
+          const r = 3.5 + sr() * 7.5;
+          softPuff(fx, fy, r * 1.2, r * 0.9, sr() * 3, 'rgba(230,238,250,0.70)', 'rgba(230,238,250,0)');
+        }
+      } else if (snowy) {
+        // Subtle light frost/snow dusting on outer tips of bare winter sprays so deep green sits naturally beside bright snow
+        for (let i = 0; i < sideNodes.length; i++) {
+          const [cx, cy, a, len] = sideNodes[i];
+          if (sr() < 0.35) continue;
+          const along = len * (0.20 + sr() * 0.35);
+          const fx = cx + Math.sin(a) * along + (sr() - 0.5) * 14;
+          const fy = cy - Math.cos(a) * along + (sr() - 0.5) * 12;
+          const r = 6 + sr() * 9;
+          g.save(); g.translate(fx, fy); g.scale(r * 1.2, r * 0.85);
+          const gr = g.createRadialGradient(0, 0, 0.1, 0, 0, 1);
+          gr.addColorStop(0, 'rgba(220,230,244,0.52)');
+          gr.addColorStop(1, 'rgba(220,230,244,0)');
+          g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 6.283); g.fill(); g.restore();
+        }
+      }
+
+      g.restore();
     };
-    const caps = [];
-    for (let y = 500; y > 90; y -= 34) {
-      const k = y / 512;
-      for (const s of [-1, 1]) { const a = s * (.78 + r() * .3), len = 70 + 190 * k * (.7 + r() * .45); sprig(256, y - r() * 16, a, len, 34); caps.push([256 + Math.sin(a) * len * .5, y - Math.cos(a) * len * .5, a, len]); }
-    }
-    sprig(256, 120, 0, 92, 30);
-    if (snowy) for (const [x, y, a, len] of caps) for (let i = 0; i < 16; i++) { // snow lies in clumps along the top of each spray
-      const t = (r() - .5) * len * .7;
-      g.fillStyle = `rgba(${222 + r() * 26},${230 + r() * 20},${242},${.6 + r() * .4})`;
-      g.beginPath(); g.ellipse(x + Math.sin(a) * t + (r() - .5) * 14, y - Math.cos(a) * t + (r() - .5) * 14, 5 + r() * 12, 4 + r() * 7, a - 1.57, 0, 6.283); g.fill();
+
+    if (LOW) {
+      drawSpray(0, 0, 512, false, snowy, 911);
+    } else {
+      // 2x2 sub-atlas inside cell 3:
+      // top-left:  white spruce, bare needles    | top-right:  Colorado blue spruce, bare needles
+      // bot-left:  white spruce, snow clumps     | bot-right:  Colorado blue spruce, snow clumps
+      // In bare/leaf seasons, all 4 sub-cells are pure bare green / blue-green needles (no snow anywhere).
+      drawSpray(0,   0,   256, false, false, 911);
+      drawSpray(256, 0,   256, true,  false, 929);
+      drawSpray(0,   256, 256, false, snowy, snowy ? 947 : 953);
+      drawSpray(256, 256, 256, true,  snowy, snowy ? 967 : 977);
     }
   });
   g.fillStyle = '#000'; g.fillRect(0, 0, C * PAD * .7, C * PAD * .7);
@@ -324,6 +521,7 @@ const hash = (x, z) => { const h = Math.sin(x * 12.9898 + z * 78.233) * 43758.54
 const REACH = LOW ? [0, 45, 110] : [28, 70, 160]; // metres: full tree, lighter, lightest; flat beyond
 const CAP = 2000;
 
+const SPRUCE_KEYS = LOW ? ['spruce'] : ['spruce', 'spruce1', 'spruce2', 'spruce3'];
 // Every tree near the camera in one draw, each culled on its own; the far ones in one more.
 export class TreeField {
   constructor(group) {
@@ -331,6 +529,7 @@ export class TreeField {
     const sum = f => all.reduce((n, g) => n + f(g), 0);
     const b = this.near = new THREE.BatchedMesh(CAP, sum(g => g.attributes.position.count), sum(g => g.index.count), material);
     this.ids = Object.fromEntries(Object.entries(geos).map(([k, list]) => [k, list.map(g => b.addGeometry(g))]));
+    this.spruceIds = SPRUCE_KEYS.map(k => this.ids[k]);
     for (let i = 0; i < CAP; i++) b.setVisibleAt(b.addInstance(this.ids.elm[2]), false);
     b.castShadow = b.receiveShadow = true; b.frustumCulled = false; b.matrixAutoUpdate = false;
     this.far = flatMesh(CAP);
@@ -343,10 +542,19 @@ export class TreeField {
   add(kind, x, z, m, d, reach = 1) {
     let name = kind;
     if (kind === 'elm') { const h = hash(x, z); name = h < .54 ? 'elm' : h < .93 ? 'ash' : 'aspen'; }
-    const lv = d < REACH[0] * reach ? 0 : d < REACH[1] * reach ? 1 : d < REACH[2] * reach ? 2 : 3;
+    let lv, geoId;
+    if (kind === 'spruce' && !LOW) {
+      const vi = Math.floor(hash(x * 1.37, z * 2.13) * this.spruceIds.length);
+      if (reach < 0.65) lv = d < 45 * reach ? 1 : d < 110 * reach ? 2 : 3;
+      else lv = d < 45 * reach ? 0 : d < 88 * reach ? 1 : d < 160 * reach ? 2 : 3;
+      if (lv < 3) geoId = this.spruceIds[vi][lv];
+    } else {
+      lv = d < REACH[0] * reach ? 0 : d < REACH[1] * reach ? 1 : d < REACH[2] * reach ? 2 : 3;
+      if (lv < 3) geoId = this.ids[name][lv];
+    }
     if (lv < 3) {
       if (this.n >= CAP) return;
-      this.near.setGeometryIdAt(this.n, this.ids[name][lv]);
+      this.near.setGeometryIdAt(this.n, geoId);
       this.near.setMatrixAt(this.n, m);
       this.near.setVisibleAt(this.n++, true);
     } else if (this.nf < CAP) {
@@ -407,6 +615,12 @@ const woodHash = (x, z, k = 0) => { const s = Math.sin(x * 12.9898 + z * 78.233 
 const woodReach = view => LITE > 1 ? 0 : view > 900 ? 2100 : view > 600 ? 1700 : view > 400 ? 1150 : 700;
 async function loadTrees() {
   const [geos, bark, ashLeaf] = await Promise.all([treeGeos(), img('models/trees/bark.webp'), img('scan/ash.webp' + __SCAN__).catch(() => null)]);
+  if (!LOW) {
+    // Replace spruce with 4 procedural white & Colorado blue spruce variants (DeerRT method, MIT) sharing the same BatchedMesh and shader.
+    FIR_SPECS.forEach((spec, i) => {
+      geos[SPRUCE_KEYS[i]] = [buildFir(spec, 0), buildFir(spec, 1), buildFir(spec, 2)];
+    });
+  }
   barkRows(geos);
   const barkTex = new THREE.Texture(bark);
   barkTex.colorSpace = THREE.SRGBColorSpace; barkTex.wrapS = barkTex.wrapT = THREE.RepeatWrapping; barkTex.anisotropy = 4; barkTex.needsUpdate = true;
