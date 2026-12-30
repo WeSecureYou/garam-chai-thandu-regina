@@ -1670,24 +1670,17 @@ function buildTruckstop(R) {
   const c = new PartCollector();
   const lights = [];
   const steamEmitters = [];
-  // asphalt lot pad with snow patches, oil stains, parking lines
-  c.rbox('painted', 30, 0.08, 22, 0.02, { pos: [0, 0.04, 0], color: 0x4a4d52, topColor: 0x55585e }, 1);
-  for (const [x, z, s] of [[-10, 6, 3.4], [9, 7, 3], [0, -3.4, 4], [-7, -4, 2.6], [12, -2, 3.2], [4, 9.5, 2.4]]) {
-    c.cyl('snow', s * 0.5, s * 0.52, 0.03, 14, { pos: [x, 0.09, z], scale: [1.3, 1, 0.8], color: 0xdbe7f4, topColor: 0xf2f8fd });
-  }
-  for (const [x, z, s] of [[-3.5, 2.3, 1.1], [3.5, 1.6, 0.9], [7.6, -4.2, 1.3]]) {
-    c.cyl('painted', s, s, 0.015, 14, { pos: [x, 0.095, z], scale: [1.25, 1, 0.85], color: 0x23252a });
-  }
-  for (let i = 0; i < 6; i++) {
-    c.box('painted', 0.14, 0.02, 3.4, { pos: [-11.5 + i * 2.2, 0.095, 8.6], color: 0xe8e2c8 });
-  }
-  // main pump canopy (roof at 5.2 m on four columns)
+  // Asphalt lot pad, curb, oil stains, parking lines, rain wetness & winter snow now live flush in world.js (uTruck).
+  // main pump canopy (roof at 5.2 m on four columns with steel base guards & soffit ribs)
   for (const [cx2, cz2] of [[-7.4, -1.8], [7.4, -1.8], [-7.4, 5.8], [7.4, 5.8]]) {
-    c.cyl('metal', 0.14, 0.17, 5.0, 12, { pos: [cx2, 2.5, cz2], color: 0xb03a2e });
-    c.rbox('painted', 0.55, 0.5, 0.55, 0.05, { pos: [cx2, 0.25, cz2], color: 0xd9c9a8 }, 1);
+    c.cyl('metal', 0.14, 0.16, 4.9, 12, { pos: [cx2, 2.45, cz2], color: 0x3b3f45 });
+    c.rbox('painted', 0.44, 0.72, 0.44, 0.06, { pos: [cx2, 0.36, cz2], color: 0x9e9788, topColor: 0xb6afa0 }, 1);
+    c.rbox('painted', 0.48, 0.08, 0.48, 0.02, { pos: [cx2, 0.74, cz2], color: 0x8a281d }, 1);
   }
-  c.rbox('painted', 17.4, 0.38, 10.4, 0.08, { pos: [0, 5.25, 2.0], color: 0xe8dcc0, topColor: 0xf2e8d2 }, 2);
-  c.rbox('painted', 17.5, 0.62, 10.5, 0.06, { pos: [0, 4.98, 2.0], color: 0xb03a2e }, 1);
+  c.rbox('painted', 17.4, 0.32, 10.4, 0.06, { pos: [0, 5.28, 2.0], color: 0xd4cbb8, topColor: 0xe3dac8 }, 2);
+  c.rbox('painted', 17.5, 0.56, 10.5, 0.05, { pos: [0, 4.96, 2.0], color: 0x8c281c }, 1);
+  c.rbox('painted', 17.56, 0.07, 10.56, 0.015, { pos: [0, 5.14, 2.0], color: 0xe6dcc6 }, 1);
+  c.rbox('painted', 17.56, 0.07, 10.56, 0.015, { pos: [0, 4.74, 2.0], color: 0x2c2f34 }, 1);
   addSnowPillow(c, 17.2, 10.2, 0.16, [0, 5.5, 2.0], [0, 0, 0], 905);
   addIcicles(c, [-8.4, 4.72, 7.28], [8.4, 4.72, 7.28], 20, 0.2, 910);
   // under-canopy light discs
@@ -1748,13 +1741,14 @@ function buildTruckstop(R) {
     addStool(c, [tx - 0.95, 0.05, -3.9], 1.2);
     addStool(c, [tx + 0.95, 0.05, -3.9], -0.4);
   }
-  // tyre-repair shed back-right
+  // tyre-repair shed back-right (weathered corrugated slate steel + dark plinth)
   const shed = new PartCollector();
-  shed.rbox('painted', 7, 3.3, 5, 0.07, { pos: [0, 1.65, 0], color: 0x2a7a8c, topColor: 0x3691a6 }, 2);
+  shed.rbox('painted', 7, 3.3, 5, 0.07, { pos: [0, 1.65, 0], color: 0x3b5862, topColor: 0x4b6a75 }, 2);
+  shed.rbox('painted', 7.12, 0.26, 5.12, 0.03, { pos: [0, 0.13, 0], color: 0x5c5b57 }, 1);
   for (let i = 0; i < 9; i++) {
-    shed.box('painted', 0.12, 3.3, 0.06, { pos: [-3.2 + i * 0.8, 1.65, 2.52], color: 0x1f6474 });
+    shed.box('painted', 0.12, 3.1, 0.06, { pos: [-3.2 + i * 0.8, 1.75, 2.52], color: 0x2c434b });
   }
-  shed.rbox('painted', 7.4, 0.16, 5.4, 0.04, { pos: [0, 3.42, 0], rot: [0, 0, 0], color: 0x5d4a38 }, 1);
+  shed.rbox('painted', 7.4, 0.16, 5.4, 0.04, { pos: [0, 3.42, 0], rot: [0, 0, 0], color: 0x473e34 }, 1);
   shed.rbox('snow', 7.3, 0.13, 5.3, 0.05, { pos: [0, 3.56, 0], color: 0xe8f1fa, topColor: 0xffffff }, 1);
   shed.rbox('painted', 3.4, 0.68, 0.08, 0.02, { pos: [-1.2, 2.85, 2.54], color: 0x2c2118 }, 1);
   shed.signPlane(3.3, 0.6, R.tyre, { pos: [-1.2, 2.85, 2.59] });
