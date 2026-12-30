@@ -46,6 +46,12 @@ put('lights_fragment_begin', sunShadow, `
 		if ( directLight.color.r + directLight.color.g + directLight.color.b > 0. )
 		#endif
 		${call}`); else console.error('cascade: three.js changed, dark lamps are worked out again'); }
+// and by day not even how far away it is, and in which direction
+for (const k of ['point', 'spot']) {
+  const from = `${k}Light = ${k}Lights[ i ];`, end = '#pragma unroll_loop_end', s = chunks.lights_fragment_begin, a = s.indexOf(from), z = s.lastIndexOf('}', s.indexOf(end, a));
+  if (a >= 0 && z > a) chunks.lights_fragment_begin = s.slice(0, a) + `${from}
+		if ( ${k}Light.color.r + ${k}Light.color.g + ${k}Light.color.b > 0. ) {` + s.slice(a + from.length, z) + '}\n\t' + s.slice(z); else console.error('cascade: three.js changed, lamps that are off are worked out again');
+}
 
 const f = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), c = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 
