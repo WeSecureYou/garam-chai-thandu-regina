@@ -4,7 +4,7 @@
 // drive / sit / ride: group origin IS the hip position (seat offset 0): put the group on the seat.
 // headY is the current head height above the group origin, so it drops in those three states.
 import * as THREE from 'three';
-import { attachRealisticAvatar } from './avatars.js';
+import { attachRealisticAvatar, avatarLoaded } from './avatars.js';
 import { freeLod } from './lod.js';
 
 const { PI, sin, cos, abs, min, max, sqrt, atan2, asin, acos, pow, exp } = Math;
@@ -1920,12 +1920,38 @@ class Rig {
 }
 
 class Character {
-  constructor(look) {
+  constructor(look, defer) {
+    this.group = new THREE.Group();
+    this.group.name = 'character:' + (look.id || look.preset || 'ped');
+    this.look = look;
+    this.height = look.height;
+    const r = rng((look.face?.seed || 7) * 131 + Math.round(look.height * 1000) + (look.faceId || 0) * 17);
+    this.rand = r;
+    this.t = r() * 20;
+    this.phase = r();
+    this.state = 'idle';
+    this.stateT = 0;
+    this.fade = 1;
+    this.fadeDur = 0.25;
+    this.speed = 0;
+    this.blinkT = 1 + r() * 3;
+    this.blink = 0;
+    this.jaw = 0;
+    this.gazeYaw = 0;
+    this.gazePitch = 0;
+    this.saccade = [0, 0, 0];
+    this.lookAt = null;
+    // An already loaded street avatar replaces the fallback before the next
+    // draw, or hides it while its coat is prepared. Only build it on failure.
+    this._lastArgs = {};
+    if (!defer) this.buildFallback();
+  }
+
+  buildFallback() {
+    const look = this.look;
     const { entry, d, head, mats } = buildModel(look);
     this.entry = entry;
     this.d = d;
-    this.look = look;
-    this.height = d.H;
     const rig = new Rig(d, bonePositions(d, head));
     this.rig = rig;
     const mesh = new THREE.SkinnedMesh(entry.geo, mats);
@@ -1937,38 +1963,22 @@ class Character {
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.6, 0), 1.9);
     mesh.boundingBox = new THREE.Box3(new THREE.Vector3(-1.2, -1.0, -1.9), new THREE.Vector3(1.2, 2.3, 1.2));
     this.mesh = mesh;
-    this.group = new THREE.Group();
-    this.group.name = 'character:' + (look.id || look.preset || 'ped');
     this.group.add(mesh);
-    const r = rng((look.face?.seed || 7) * 131 + Math.round(d.H * 1000) + (look.faceId || 0) * 17);
-    this.rand = r;
-    this.t = r() * 20;
-    this.phase = r();
-    this.state = 'idle';
-    this.stateT = 0;
-    this.fade = 1;
-    this.fadeDur = 0.25;
     this.snap = rig.bones.map(() => Q());
     this.snapPos = V();
-    this.speed = 0;
-    this.blinkT = 1 + r() * 3;
-    this.blink = 0;
-    this.jaw = 0;
-    this.gazeYaw = 0;
-    this.gazePitch = 0;
-    this.saccade = [0, 0, 0];
-    this.lookAt = null;
-    this.update(0, {});
+    this.update(0, this._lastArgs);
   }
 
   get headY() {
     if (this._avatar) return this._avatar.headY;
+    if (!this.rig) return this.height - .1;
     this.rig.world(B.head, tmp.a, tmp.q);
     return tmp.a.y + this.d.hh * 0.3;
   }
 
   update(dt, opts = {}) {
     this._lastArgs = opts;
+    if (!this._avatar && !this.rig) return;
     if (this._avatar) {
       this._avatar.update(dt, opts, this.group);
       this.state = opts.state ?? 'idle';
@@ -2352,7 +2362,7 @@ class Character {
     this._avatarDisposed = true;
     if (this._avatar) { this._avatar.dispose(); this._avatar = null; }
     this.group.removeFromParent();
-    this.mesh.skeleton.dispose();
+    this.mesh?.skeleton.dispose();
     const e = this.entry;
     if (!e) return;
     this.entry = null;
@@ -2360,9 +2370,9 @@ class Character {
   }
 }
 
-export function createCharacter(idOrLook = 'jigo', seed) {
+export function createCharacter(idOrLook = 'jigo', seed, street = false) {
   const look = resolve(idOrLook, seed);
-  const c = new Character(look);
+  const c = new Character(look, street && avatarLoaded(look, seed));
   if (seed !== undefined) { c.t += (seed % 97) * 0.37; c.phase = frac(c.phase + seed * 0.618); }
   attachRealisticAvatar(c, seed ?? 1);
   return c;

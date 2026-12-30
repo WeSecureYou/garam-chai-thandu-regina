@@ -86,6 +86,9 @@ function loadAnims() {
   return animsP;
 }
 
+const loadedAvatars = new Set();
+export const avatarLoaded = (look, seed) => loadedAvatars.has(pickAvatarId(look, seed));
+
 function loadAvatar(id) {
   let p = avatarCache.get(id);
   if (!p) {
@@ -119,6 +122,7 @@ function loadAvatar(id) {
             }
           }
         });
+        loadedAvatars.add(id);
         resolve({ scene: gltf.scene, meta, anims });
       }, undefined, (e) => { avatarCache.delete(id); reject(e); });
     })));
@@ -1064,6 +1068,8 @@ export function attachRealisticAvatar(character, seed = 1) {
       return av;
     })
     .catch((err) => {
+      if (character._avatarDisposed) return null;
+      if (!character.mesh) character.buildFallback?.();
       // Keep procedural figure visible if GLB loading fails
       if (character.mesh) character.mesh.visible = true;
       console.warn('avatars: fallback to procedural for', id, err?.message || err);
