@@ -94,9 +94,12 @@ export function installBlockClusters(game) {
   const frustum = new THREE.Frustum(), matrix = new THREE.Matrix4(), box = new THREE.Box3();
   const ranges = { starts: new Int32Array(0), counts: new Int32Array(0), length: 0 };
   // Called only for ordinary indexed block meshes after Three binds the VAO and clips drawRange.
-  // Shadow, reflection and mirror cameras retain their own unmodified draws.
+  // Reflection and mirror cameras retain their own unmodified draws. A shadow picture leaves out the runs outside the light's
+  // box and nothing else, so it stays the same.
   r.blockRanges = (mesh, camera, count) => {
-    if (game.dial?.clusters === false || game.set?.q === 'low' || camera !== game.cam || count < MIN_INDICES) return null;
+    if (game.dial?.clusters === false || game.set?.q === 'low' || count < MIN_INDICES) return null;
+    const sun = camera === game.sky?.sun.shadow.camera || camera === game.sky?.cascade.light.shadow.camera;
+    if (sun ? r.shortlist?.shadows === false : camera !== game.cam) return null;
     const b = mesh.cityClusters, cut = mesh.userData.lod.cut;
     if (ranges.starts.length < b.length / 6) {
       ranges.starts = new Int32Array(b.length / 6);
@@ -112,7 +115,7 @@ export function installBlockClusters(game) {
       if (!frustum.intersectsBox(box)) continue;
       // The parent drawRange caps detail. Thin a band further only when even its largest triangle
       // projects to roughly half a pixel at the nearest corner. Runs crossing a cut use the coarser band.
-      if (i >= cut[0]) {
+      if (!sun && i >= cut[0]) {
         const v = near.normal, a = box.min, h = box.max;
         const depth = near.constant + v.x * (v.x > 0 ? a.x : h.x) + v.y * (v.y > 0 ? a.y : h.y) + v.z * (v.z > 0 ? a.z : h.z);
         const area = AREA[i >= cut[2] ? 2 : i >= cut[1] ? 1 : 0];
