@@ -1153,9 +1153,21 @@ vec2 pudRip(vec2 p,float t,float pool){
           city=mix(city,deep,max(fresh,smoothstep(.50,.34,wear)*.75));
           city*=.83+.34*smoothstep(.3,.7,n2.r*.7+n3.b*.3);
           vec3 col=mix(deep,city,town);
+          float laneT=1.;
+          if(l==6.&&w>0.){
+            // Break the straight ruler boundary between the ploughed back lane and deep snow (0 extra texture reads)
+            float edgeD=max(0.,w*.5-abs(u));
+            laneT=edgeD/max(.20,.38+n2.r*1.05+(n3.g-.5)*.45+(n1.b-.5)*.30);
+            float bank=1.-smoothstep(0.,1.,laneT);
+            float ridge=smoothstep(.08,.36,laneT)*(1.-smoothstep(.36,.92,laneT));
+            col=mix(col,deep*(.95+.07*g2),bank);
+            col*=1.-ridge*.16*(1.-bank*.35)+bank*.04;
+            town*=1.-bank; bare*=1.-bank;
+          }
           vec2 nn=vec2(0.);
           if(near>0.) nn=vec2(g1-textureGrad(tN,vW*.41+vec2(.13+.012,.13),wpX*.41,wpY*.41).g, g1-textureGrad(tN,vW*.41+vec2(.13,.13+.012),wpX*.41,wpY*.41).g)*near;
           vec2 wn=snN*.8+nn*mix(3.5,5.5,town)+dN*mix(7.,1.5,town)+ripN*(1.-town);
+          if(l==6.&&w>0.) wn+=sign(u)*tU*(smoothstep(.05,.32,laneT)*(1.-smoothstep(.32,.62,laneT))-smoothstep(.38,.68,laneT)*(1.-smoothstep(.68,.98,laneT)))*1.55;
           // trails of old half-filled prints crossing the snow (soft dark hollow, no bright ring)
           if(hi>.25 && gDCam<34.){
             for(int k=0;k<2;k++){
