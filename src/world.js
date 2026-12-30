@@ -877,18 +877,33 @@ vec2 pudRip(vec2 p,float t,float pool){
                 float bowl=(n1.g-.5)*.32+(n2.r-.5)*.68+(n3.b-.5)*.19;
                 float basin=jt?.48:max(tr*.74,dirt);
                 float depth=bowl+basin*.14-.151+uSoak*.055-stT*.04;
-                float fw=.009+pixelFootprint*.36;
-                gPud=pudEnable*smoothstep(-fw,fw,depth);
-                float rim=pudEnable*smoothstep(-.075,0.,depth)*(1.-gPud);
-                // Exposed aggregate dries first. Leave a saturated, dark band outside the smooth surface.
-                gWet=clamp(max(gWl,uRain*1.42)*(.83+bowl*.84+basin*.17-grain*.26)+rim*.32,0.,1.);
-                asp*=1.-gWet*mix(.74,.40,paint);
-                asp*=1.-rim*.35-gPud*.25;
-                float poke=smoothstep(.64,.92,gA.a)*(1.-smoothstep(-.10,.02,depth))*(1.-tr*.5);
-                baseR=mix(baseR,mix(.09+.09*smoothstep(-.5,.6,stM+(n2.r-.5)),.40,poke),gWet);
-                baseR=mix(baseR,.04,gPud);
-                aN*=mix(1.,.26,gWet)*(1.-gPud*.96);
-                aN+=pudRip(vW,uTime,gPud)*(1.-smoothstep(10.,38.,gDCam));
+                if(hi<.25){
+                  // Low skips SSR: soft wet rim, slightly tighter cores, keep grain & cracks visible through standing water
+                  float pLo=pudEnable*smoothstep(-.07-pixelFootprint*.5,.09+pixelFootprint*.5,depth);
+                  float rimLo=pudEnable*smoothstep(-.16,-.01,depth)*(1.-pLo);
+                  gPud=pLo;
+                  gWet=clamp(max(gWl,uRain*1.42)*(.83+bowl*.84+basin*.17-grain*.26)+rimLo*.28,0.,1.);
+                  asp*=1.-gWet*mix(.74,.40,paint);
+                  asp*=1.-rimLo*.26-pLo*.32;
+                  float poke=smoothstep(.64,.92,gA.a)*(1.-smoothstep(-.10,.02,depth))*(1.-tr*.5);
+                  baseR=mix(baseR,mix(.12+.09*smoothstep(-.5,.6,stM+(n2.r-.5)),.40,poke),gWet);
+                  baseR=mix(baseR,.065,pLo);
+                  aN*=mix(1.,.32,gWet)*(1.-pLo*.68);
+                  aN+=pudRip(vW,uTime,pLo)*(1.-smoothstep(10.,38.,gDCam));
+                } else {
+                  float fw=.009+pixelFootprint*.36;
+                  gPud=pudEnable*smoothstep(-fw,fw,depth);
+                  float rim=pudEnable*smoothstep(-.075,0.,depth)*(1.-gPud);
+                  // Exposed aggregate dries first. Leave a saturated, dark band outside the smooth surface.
+                  gWet=clamp(max(gWl,uRain*1.42)*(.83+bowl*.84+basin*.17-grain*.26)+rim*.32,0.,1.);
+                  asp*=1.-gWet*mix(.74,.40,paint);
+                  asp*=1.-rim*.35-gPud*.25;
+                  float poke=smoothstep(.64,.92,gA.a)*(1.-smoothstep(-.10,.02,depth))*(1.-tr*.5);
+                  baseR=mix(baseR,mix(.09+.09*smoothstep(-.5,.6,stM+(n2.r-.5)),.40,poke),gWet);
+                  baseR=mix(baseR,.04,gPud);
+                  aN*=mix(1.,.26,gWet)*(1.-gPud*.96);
+                  aN+=pudRip(vW,uTime,gPud)*(1.-smoothstep(10.,38.,gDCam));
+                }
               }
             }
           }
@@ -1226,12 +1241,22 @@ vec2 pudRip(vec2 p,float t,float pool){
         }`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         {
-          // Low skips SSR. Reflect the current horizon in the rippled surface, independent of diffuse light.
+          // Low skips SSR. Model dark wet water with true Schlick Fresnel (om^5) so sky shine grows only at flat viewing angles.
           #ifdef USE_FOG
           if(carriage && hi<.25 && gPud+gWet>.01){
-            float grazing=1.-clamp(dot(geometryNormal,geometryViewDir),0.,1.);
-            float fres=.038+.43*grazing*grazing*grazing;
-            reflectedLight.indirectSpecular+=fogColor*fres*max(gPud,.21*gWet*(1.-gR));
+            float ndv=clamp(dot(geometryNormal,geometryViewDir),0.,1.);
+            float om=1.-ndv, om2=om*om, om5=om2*om2*om;
+            float fres=.02+.98*om5;
+            float horVis=smoothstep(.60,.94,om);
+            float film=max(gPud,.22*gWet*(1.-gR));
+            float texL=dot(diffuseColor.rgb,vec3(.30,.59,.11));
+            float grainVis=clamp(texL*8.5,.28,1.);
+            float dim=film*(.34+.42*fres);
+            reflectedLight.directDiffuse*=1.-dim;
+            reflectedLight.indirectDiffuse*=1.-dim;
+            vec3 skyRef=mix(fogColor*.16,fogColor*.78,horVis);
+            float reflAmt=fres*mix(.32,.95,horVis)*film*mix(.68,1.,grainVis);
+            reflectedLight.indirectSpecular=reflectedLight.indirectSpecular*mix(1.,.24+.56*horVis,gPud)+skyRef*reflAmt;
           }
           #endif
           if(gLake>.01){
