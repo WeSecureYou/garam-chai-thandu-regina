@@ -2043,10 +2043,16 @@ function garage(g, b, r, r2, d, detail) {
       for (const sd of [-1, 1]) {
         const txp = apX + tx * (sd * trackSep), tzp = apZ + tz * (sd * trackSep);
         g.box(txp, tzp, .34, ad - .08, .018, .024, ry, trackC, L.slab, trackC, L.slab);
-        // Low ploughed snow ridge pushed to each side of the cleared door apron (melts in summer via L.snow + .3)
+        // Low tapered snow bank pushed to each side of the cleared door apron (melts in summer via L.snow + .3)
         if (fine) {
-          const bx0 = mx + tx * sd * (dw * .5 + .26) + nx * (ad * .48), bz0 = mz + tz * sd * (dw * .5 + .26) + nz * (ad * .48);
-          g.box(bx0, bz0, .38, ad * .88, 0, .10 + r2 * .05, ry, SNOW, L.snow + .3, SNOW, L.snow + .3);
+          const hR = .09 + r2 * .045, sA = sd * (dw * .5 + .07), sM = sd * (dw * .5 + .26), sB = sd * (dw * .5 + .68);
+          const P = (s, d, y) => [mx + tx * s + nx * d, y, mz + tz * s + nz * d];
+          const Q = (a, b, c, d, cl) => g.quad(sd > 0 ? [a, b, c, d] : [b, a, d, c], cl, L.snow + .3);
+          const d0 = .06, d1 = ad * .72, d2 = ad + .06, bankC = SNOW.map(v => v * .90);
+          Q(P(sA, d0, .016), P(sM, d0, hR), P(sM, d1, hR * .82), P(sA, d1, .016), bankC);
+          Q(P(sM, d0, hR), P(sB, d0, .005), P(sB, d1, .005), P(sM, d1, hR * .82), SNOW);
+          Q(P(sA, d1, .016), P(sM, d1, hR * .82), P(sM, d2, .005), P(sA, d2, .005), bankC);
+          Q(P(sM, d1, hR * .82), P(sB, d1, .005), P(sB, d2, .005), P(sM, d2, .005), SNOW);
         }
       }
     } else if (fine && le >= 4.2) {
