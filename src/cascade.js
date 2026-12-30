@@ -23,7 +23,16 @@ chunks.shadowmap_pars_fragment += `
 `;
 
 const sunShadow = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;';
+// A face turned away from the sun gets nothing from it, whatever the shadow map says: five to ten reads saved on every such
+// wall, roof and car side. Leaves let the sun through and are left out; a coat of varnish has a normal of its own.
 put('lights_fragment_begin', sunShadow, `
+		#if defined( STANDARD ) && ! defined( SUN_LEAF )
+		if ( ! ( dot( geometryNormal, directLight.direction ) > 0.
+			#ifdef USE_CLEARCOAT
+			|| dot( geometryClearcoatNormal, directLight.direction ) > 0.
+			#endif
+			) || directLight.color.r + directLight.color.g + directLight.color.b <= 0. ) directLight.color = vec3( 0. ); else
+		#endif
 		#if defined( SUN_CASCADE ) && ( UNROLLED_LOOP_INDEX == 0 )
 		directLight.color *= ( directLight.visible && receiveShadow ) ? getCascadeShadow() : 1.0;
 		#else
