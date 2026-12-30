@@ -75,6 +75,5 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - A paused game draws one frame in six: a test that steps `frame` by hand must set `G.idleF = 0` each time, or its pictures are black.
 - Gather changes texture reads in the shader text when a shader is built: to compare it on and off in one page, dispose every material at the switch.
 - A picture test needs a control that must differ (hide the ground) and one look at the picture: "0 pixels changed" once compared two streets whose shaders had both failed.
-- A load is only honest with shaders the Mac has never seen (it keeps built ones across browser profiles): add one unique line to every fragment shader. That is a first visit, and the first one after an update: 18 s where the usual test says 9.
-- Shaders ordered together are built 4 times faster than one by one. A new thing in the warm-up belongs before `rehearse()` in `src/main.js`, or it is built alone and the page waits.
+- A load is only honest with shaders the Mac has never seen (it keeps built ones across browser profiles: add one unique line to each fragment shader): 19 s where the usual test says 9. Ordered together they are built 4 times faster, so a new thing in the warm-up belongs before `rehearse()` in `src/main.js`.
 - What the city needs to open must be asked for before what it does not: on a 35 Mbit line the people waited 6 s behind 20 MB of spare cars. New textured car material? `node studio/motion/carmix.mjs`.
