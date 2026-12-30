@@ -249,12 +249,21 @@ export async function parkedClose(name) {
   return [...by].map(([k, l]) => { const g = l.length > 1 ? mergeGeometries(l) : l[0]; g.computeBoundingSphere(); return { g, k: typeof k === 'string' ? k : 'tex', m: typeof k === 'string' ? M[k] : k }; });
 }
 let white = null;
+// Every mix of pictures, sides and see-through that the textured parts of the model files use (studio/motion/carmix.mjs checks the
+// list). The files themselves may still be on their way when the city opens, their shaders are not. m map, n bumps, r shine,
+// d both sides, b see-through, c cut out, l lacquer over painted corners
+export const MIXES = ['m', 'md', 'd', '', 'mnrd', 'mnd', 'mrd', 'mb', 'mbd', 'bd', 'mcd', 'mdl'];
+function mixes() {
+  const px = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); px.needsUpdate = true;
+  return MIXES.map(k => { const on = q => k.includes(q), m = new (on('l') ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({ map: on('m') ? px : null, normalMap: on('n') ? px : null, roughnessMap: on('r') ? px : null, metalnessMap: on('r') ? px : null, side: on('d') ? THREE.DoubleSide : THREE.FrontSide });
+    if (on('b')) { m.transparent = true; m.depthWrite = false; } if (on('c')) m.alphaTest = .5; if (on('l')) { m.clearcoat = 1; m.vertexColors = true; } return m; });
+}
 // one of each car material, single and instanced, for the loading screen to compile: none may first appear mid-drive
 export async function warmCars() {
   const g = new THREE.PlaneGeometry(.01, .01), n = g.attributes.position.count; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
   const one = m => new THREE.Mesh(g, m), many = (m, tint) => { const q = new THREE.InstancedMesh(g, m, 1); if (tint) q.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3).fill(1), 3); q.receiveShadow = true; return q; };
   white ||= paint(0xffffff).clone(); if (!white.userData.ok) { lined(white); paintLook(white); white.userData.ok = 1; }
-  const out = [one(paint(0xffffff)), spunWheel(.01, .01, 1), one(tyreContact), one(paint(0xf2f4f6, true)), one(glass), one(trim), one(chrome), many(white, 1), many(glass), many(trim), many(chrome)];
+  const out = [one(paint(0xffffff)), spunWheel(.01, .01, 1), one(tyreContact), one(paint(0xf2f4f6, true)), one(glass), one(trim), one(chrome), many(white, 1), many(glass), many(trim), many(chrome), ...mixes().map(one)];
   const skin = await skinCoat('sedan').catch(() => null); if (skin) out.push(one(skin), many(skin, 1));
   for (const m of out) m.receiveShadow = true; return out;
 }
