@@ -1,9 +1,9 @@
 // Bounce light, off and on, from the frozen scene at the player's camera.
-// usage: node studio/bounce-shots.mjs <outdir> [street,house] [win13,sum13] [off,on,only,flat]   (Q=high|med|low, TREE=path, SHADERS=1)
+// usage: node studio/bounce-shots.mjs <outdir> [street,house] [win13,sum13] [off,on,only,flat]   (Q=high|med|low, TREE=path, SHADERS=1, BUILT=1 for its dist)
 // only: nothing but the bounced light on each surface's own colour. flat: nothing but the flat ambient that is left.
 import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { createServer } from 'vite';
+import { createServer, preview } from 'vite';
 import * as game from './game.mjs';
 
 const [out = 'shots/studio/bounce', places, times, modes = 'off,on'] = process.argv.slice(2); mkdirSync(out, { recursive: true });
@@ -24,8 +24,9 @@ const pick = (all, s) => s ? s.split(',').map(k => [k, all[k]]) : Object.entries
 setTimeout(() => { console.error('stuck, giving up'); process.exit(1); }, 400000).unref();
 let server, browser;
 try {
-  server = await createServer({ root: process.env.TREE || process.cwd(), configFile: (process.env.TREE || process.cwd()) + '/vite.config.js', server: { host: '127.0.0.1', port: 5371, watch: null, hmr: false }, logLevel: 'error' });
-  await server.listen();
+  const root = process.env.TREE || process.cwd();
+  server = process.env.BUILT ? await preview({ root, preview: { host: '127.0.0.1', port: 5371 }, logLevel: 'error' }) : await createServer({ root, configFile: root + '/vite.config.js', server: { host: '127.0.0.1', port: 5371, watch: null, hmr: false }, logLevel: 'error' });
+  await server.listen?.();
   browser = await chromium.launch({ args: ['--mute-audio', '--disable-audio-output', '--ignore-gpu-blocklist', '--use-angle=metal'] });
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage(), errors = new Set();
   page.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.add(m.text().slice(0, 1500)); });
@@ -53,4 +54,4 @@ try {
     }
   }
   writeFileSync(`${out}/errors.json`, JSON.stringify([...errors])); console.log('errors', errors.size, [...errors].slice(0, 4).join('\n'));
-} finally { await browser?.close(); await server?.close(); }
+} finally { await browser?.close(); await server?.close?.(); }

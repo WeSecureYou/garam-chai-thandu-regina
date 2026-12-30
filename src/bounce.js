@@ -67,7 +67,8 @@ function colour(b) {
   const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3);
   if (b.k === 0) return houseSkin(b, r, r2, hash(b.x, b.z, 21 + b.i * .13), hash(b.z, b.x, 33 + b.i * .29)).col;
   const { col } = blockSkin(b, r, r2, b.name);
-  return col.map(c => c * (b.k === 4 ? .21 : .68));
+  // windows, trim and frames are part of the wall too: what comes back is paler than the brick alone
+  const grey = (col[0] + col[1] + col[2]) / 3; return col.map(c => (c * .62 + grey * .38) * (b.k === 4 ? .21 : .68));
 }
 
 // Read only the nearby buckets. The walls index includes the tall landmarks and
@@ -127,7 +128,7 @@ export class Bounce {
     this.fade = this.ready ? Math.min(1, (this.fade || 0) + Math.min(dt || 0, .05)) : 0; // it comes in softly the first time
     this.strength = outside ? this.fade * (.6 + .4 * sky.day) : 0; // after dark the lamps rule: less is taken from the fill
     // under a clear sky the shade is lit by blue alone, and less of it: the sunlit side gives the rest. Under cloud it is neutral
-    const blue = sky.day * (1 - Math.min(1, sky.w.cloud * 1.2)), hold = 1 - .28 * blue; this.tint[0] = hold * (1 - .2 * blue); this.tint[1] = hold; this.tint[2] = hold * (1 + .3 * blue);
+    const blue = sky.day * (1 - Math.min(1, sky.w.cloud * 1.2)), hold = 1 - (.42 - .16 * SZ.sno.value) * blue; this.tint[0] = hold * (1 - .2 * blue); this.tint[1] = hold; this.tint[2] = hold * (1 + .3 * blue);
     if (!outside || this.busy) return;
     if (!this.rows) {
       const last = this.job, sun = sky.sun, hemi = sky.hemi, far = 12 + Math.min(16, G.player?.car ? Math.abs(G.player.car.speed || 0) * .5 : 0);

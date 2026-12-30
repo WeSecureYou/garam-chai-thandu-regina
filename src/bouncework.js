@@ -88,7 +88,7 @@ export function bake({ x, z, size, step, buildings, roads, sun, sky, dir, snow, 
     ground[3 * k + c] = albedo * (1 - .38 * wet) * (sky[c] * open[k] + sun[c] * Math.max(0, sy) * clamp(1 - shade[k] * 1.4));
   }
 
-  const W = size * FACES, out = new Uint8Array(W * size * NY * 4), E = new Float32Array(FACES * 4), GAIN = 4 / (AZ * EL), LIFT = 2; // LIFT stands for the second and third bounce, which are not traced
+  const W = size * FACES, out = new Uint8Array(W * size * NY * 4), E = new Float32Array(FACES * 4), GAIN = 4 / (AZ * EL), LIFT = 1.5; // LIFT stands for the second and third bounce, which are not traced
   const air = new Uint8Array(size * size);
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
     const gi = i + PAD, gj = j + PAD, k = gj * n + gi; if (solid[k]) continue;
