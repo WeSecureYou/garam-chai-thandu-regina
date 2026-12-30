@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { LEAN, leanGeo, leanTex, leanLoad } from './lean.js';
 import { hash, sampleEdge, pip, TILE } from './world.js';
+import { keyOf } from './landmarks.js';
 
 const unpack = g => { for (const k of ['position', 'normal', 'uv']) { const a = g.attributes[k]; if (!a || a.array instanceof Float32Array) continue; const n = a.itemSize, f = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) for (let j = 0; j < n; j++) f[i * n + j] = a.getComponent(i, j); g.setAttribute(k, new THREE.BufferAttribute(f, n)); } };
 const CELL = 40, HI_R = 28, LO_R = LEAN ? 60 : 140, TRI_MAX = LEAN ? 25000 : 350000;
@@ -212,7 +213,7 @@ export class Kit {
 
     for (const b of M.blds) {
       const distCW = Math.hypot(b.x - cw.x, b.z - cw.z);
-      if (distCW > 750 || b.h < 4.5) continue;
+      if (distCW > 750 || b.h < 4.5 || keyOf(b)) continue;
       const inBazaar = (b.x > -115 && b.x < 325 && Math.abs(b.z + 260.5) < 55) || (Math.abs(b.x - 203.7) < 55 && b.z > -325 && b.z < -75);
 
       // Roof water tank on flat commercial/residential roofs (4.8..28 m)
