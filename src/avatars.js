@@ -275,16 +275,16 @@ function getBeanieGeo() {
   if (GEO_CACHE.beanie) return GEO_CACHE.beanie;
   // Ordered bottom -> top so LatheGeometry outward normals face out
   const pts = [
-    new THREE.Vector2(0.092, 0.0),
-    new THREE.Vector2(0.104, 0.008),
-    new THREE.Vector2(0.105, 0.044),
-    new THREE.Vector2(0.098, 0.084),
-    new THREE.Vector2(0.074, 0.114),
+    new THREE.Vector2(0.096, 0.0),
+    new THREE.Vector2(0.108, 0.008),
+    new THREE.Vector2(0.109, 0.044),
+    new THREE.Vector2(0.101, 0.084),
+    new THREE.Vector2(0.076, 0.114),
     new THREE.Vector2(0.036, 0.128),
     new THREE.Vector2(0.0, 0.130),
   ];
-  const dome = prepMerge(new THREE.LatheGeometry(pts, 20));
-  const cuff = new THREE.TorusGeometry(0.100, 0.017, 10, 22);
+  const dome = prepMerge(new THREE.LatheGeometry(pts, 24));
+  const cuff = new THREE.TorusGeometry(0.102, 0.021, 12, 28);
   cuff.rotateX(PI / 2);
   cuff.translate(0, 0.014, 0);
   const pom = new THREE.SphereGeometry(0.020, 10, 8);
@@ -413,7 +413,7 @@ function attachAccessories(bones, restWorldQ, look, meta, dressed) {
       m.castShadow = m.receiveShadow = true;
       g.add(m);
       g.position.set(0, 0.114, -0.002);
-      g.scale.set(1.11, 1.04, 1.18);
+      g.scale.set(1.14, 1.05, 1.21);
       g.rotateX(-0.15);
       if (hat.type !== 'topi') WOOL.add(g);
     }
