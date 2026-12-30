@@ -44,7 +44,7 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 ## Lessons
 - Run builds, captures and speed tests through `sh studio/mac.sh`: one at a time, all threads.
 - Time GPU work by reading back the target you drew into: timer queries and canvas readback gave wrong numbers here.
-- Driving frames are GPU-bound: in snow the ground shader under 2x MSAA is over half the scene. Start there, not on CPU.
+- Since the 67 % picture (30 Dec) a High frame on the Mac waits for the main thread, not the graphics chip: 12.5 of 13.5 ms is our JavaScript. Take a processor profile of an unminified build first; shader savings no longer move fps there.
 - Editing `src/` during a capture reloads the page and kills it. Take before shots from a second worktree.
 - The first seconds of Play swing with the Mac (one build: 1 to 11 stops): compare builds alternated, in one go.
 - A shader that fails to compile draws nothing (ground: white or black), with no error: capture with `Q='high&shaders'` or set `G.r.debug.checkShaderErrors`.
@@ -75,3 +75,5 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - High and Medium on fine screens draw at 67 % and gather the last frames (`src/gather.js`, `?gather=0` is off). A new thing that moves by itself needs a box in `movers()`, a see-through one a place in the air mask, or it leaves a trail.
 - A paused game draws one frame in six: a test that steps `frame` by hand must set `G.idleF = 0` each time, or its pictures are black.
 - Gather changes texture reads in the shader text when a shader is built: to compare it on and off in one page, dispose every material at the switch.
+- A picture test needs a control that must differ (hide the ground) and one look at the picture: "0 pixels changed" once compared two streets whose shaders had both failed.
+- Skipping the matrix work of things that stand still gains nothing: asking whether they moved costs as much as working it out.

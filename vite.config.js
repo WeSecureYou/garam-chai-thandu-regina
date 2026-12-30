@@ -16,6 +16,22 @@ const patient = { name: 'patient-shaders', enforce: 'pre', transform(code, id) {
   else renderer.render( drawStart, drawCount );`);
   put('const program = setProgram( camera, scene, geometry, material, object );', 'const program = setProgram( camera, scene, geometry, material, object );\nif ( program === null ) return;');
   put('let refreshProgram = false;', 'if ( program.drawn !== true ) { if ( _this.patient === true && object.parent !== null && ( object.drawn !== true || material.isMeshDepthMaterial === true ) && program.isReady() === false ) return null; program.drawn = true; } if ( material.isMeshDepthMaterial !== true ) object.drawn = true;\nlet refreshProgram = false;');
+  // One material on plain and on instanced things needs two shaders, and three.js works out a long text key at every change between
+  // them, only to find the shader it had a moment ago. Keep what it found, as long as nothing it was made from has changed.
+  put('getProgramVariant( material, scene, object, colorSpace, toneMapping ) : getProgram( material, scene, object );', `getProgramVariant( material, scene, object, colorSpace, toneMapping ) : swapProgram( material, scene, object, envMap, fog, colorSpace, toneMapping, ( object.isInstancedMesh ? 1 : 0 ) | ( object.instanceColor ? 2 : 0 ) | ( object.morphTexture ? 4 : 0 ) | ( object.isSkinnedMesh ? 8 : 0 ) | ( object.isBatchedMesh ? 16 : 0 ) | ( object._colorsTexture ? 32 : 0 ) | ( vertexAlphas ? 64 : 0 ) | ( vertexTangents ? 128 : 0 ) | ( morphTargets ? 256 : 0 ) | ( morphNormals ? 512 : 0 ) | ( morphColors ? 1024 : 0 ) | ( object.isPoints ? 2048 : 0 ) | ( morphTargetsCount << 12 ) );`);
+  put('function getProgramVariant( material, scene, object, colorSpace, toneMapping ) {', `function swapProgram( material, scene, object, envMap, fog, colorSpace, toneMapping, kind ) {
+	const m = properties.get( material ), L = currentRenderState.state.lights.state, grids = countLightProbeGrids( currentRenderState.state.lightProbeGridArray );
+	const kinds = m.kinds || ( m.kinds = new Map() ), k = kinds.get( kind );
+	if ( k !== undefined && k.version === material.version && k.L === L && m.lastL === L && k.lights === L.version && m.lightsStateVersion === L.version && k.uniforms === m.uniforms && k.envMap === envMap && m.envMap === envMap && k.fog === fog && m.fog === fog && k.space === colorSpace && k.tone === toneMapping && k.grids === grids && m.numLightProbeGrids === grids && _clippingEnabled === false && _this.swaps !== false ) {
+		updateCommonMaterialProperties( material, k );
+		if ( m.currentProgram !== k.program ) { m.currentProgram = k.program; m.uniformsList = k.list || ( k.list = WebGLUniforms.seqWithValue( k.program.getUniforms().seq, m.uniforms ) ); }
+		return k.program;
+	}
+	const program = getProgram( material, scene, object ); m.lastL = L;
+	kinds.set( kind, { program, version: material.version, L, lights: L.version, uniforms: m.uniforms, envMap, fog, space: colorSpace, tone: toneMapping, grids, list: null, outputColorSpace: m.outputColorSpace, batching: m.batching, batchingColor: m.batchingColor, instancing: m.instancing, instancingColor: m.instancingColor, instancingMorph: m.instancingMorph, skinning: m.skinning, morphTargets: m.morphTargets, morphNormals: m.morphNormals, morphColors: m.morphColors, morphTargetsCount: m.morphTargetsCount, numClippingPlanes: m.numClippingPlanes, numClipIntersection: m.numIntersection, vertexAlphas: m.vertexAlphas, vertexTangents: m.vertexTangents, toneMapping: m.toneMapping } );
+	return program;
+}
+function getProgramVariant( material, scene, object, colorSpace, toneMapping ) {`);
   // Shadow pictures draw only the instances inside their light's box (src/shortlist.js).
   put('object.modelViewMatrix.multiplyMatrices( shadowCamera.matrixWorldInverse, object.matrixWorld );', `if ( object.isInstancedMesh && scope.sift ) { objects.update( object ); object = scope.sift( object, _frustum, light ); }
 				object.modelViewMatrix.multiplyMatrices( shadowCamera.matrixWorldInverse, object.matrixWorld );`);
