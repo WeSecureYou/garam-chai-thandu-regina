@@ -31,7 +31,10 @@ put('lights_fragment_begin', sunShadow, `
 		#endif`);
 // the second light is black: skip its sums altogether
 { const s = chunks.lights_fragment_begin, at = s.indexOf('getDirectionalLightInfo( directionalLight, directLight );'), call = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );', i = s.indexOf(call, at);
-  if (at >= 0 && i >= 0) chunks.lights_fragment_begin = s.slice(0, i) + `#if !( defined( SUN_CASCADE ) && ( UNROLLED_LOOP_INDEX == 1 ) )
+  if (at >= 0 && i >= 0) chunks.lights_fragment_begin = s.slice(0, i) + `#if defined( SUN_LEAF ) && ( UNROLLED_LOOP_INDEX == 0 )
+		sunLeaf = directLight.color; // the sun with its shadow, for the light that shines through leaves
+		#endif
+		#if !( defined( SUN_CASCADE ) && ( UNROLLED_LOOP_INDEX == 1 ) )
 		${call}
 		#endif` + s.slice(i + call.length); }
 
