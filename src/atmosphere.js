@@ -212,10 +212,10 @@ const prairie = (lean, useStill) => `
     float horMatch = exp(-y * 28.0);
     sky = mix(sky, uHorizon, horMatch * (1.0 - uDark * 0.25));
 
-    // Overcast & storm sky background — slightly darker teal-slate storm canopy matching uHorizon at base.
+    // Overcast & storm sky background — anchored to uHorizon so far buildings melt seamlessly into the sky behind them.
     if (uOvercast > 0.01) {
-      vec3 ovBase = mix(vec3(0.28, 0.33, 0.40) * uPale, uHorizon, exp(-y * 5.8));
-      vec3 stBase = mix(vec3(0.075, 0.105, 0.145), uHorizon, exp(-y * 4.5));
+      vec3 ovBase = mix(mix(vec3(0.32, 0.37, 0.44) * uPale, uHorizon * 0.86, 0.55), uHorizon, exp(-y * 5.2));
+      vec3 stBase = mix(uHorizon * 0.56, uHorizon, exp(-y * 4.4));
       vec3 overcastSky = mix(ovBase, stBase, uStorm * 0.92);
       // Warm glow peeks through distant horizon breaks during golden-hour cloudy skies.
       overcastSky = mix(overcastSky, sky, goldSky * (1.0 - uStorm) * exp(-y * 2.8) * 0.72);
@@ -306,8 +306,8 @@ const prairie = (lean, useStill) => `
     // Lower storm undersides near the bolt scatter strongest; outer cloud bank keeps its dark brooding silhouette.
     float baseGlow = exp(-max(0.0, d.y - bDir.y * 0.62) * 5.2) * (0.35 + 0.65 * (1.0 - smoothstep(0.05, 0.48, cLum)));
     float spread = exp(-dAng * 4.2) * 2.15 + exp(-dAng * 12.5) * 2.8 + 0.035;
-    // Keep outer storm base dark instead of washing the whole sky white-grey.
-    vec3 darkKeep = skyCol * mix(1.0, 0.52, clamp(uFlash * 0.7, 0.0, 1.0) * smoothstep(0.18, 0.65, dAng));
+    // Keep outer upper storm clouds dark while leaving the horizon band matched to uHorizon/fogColor.
+    vec3 darkKeep = skyCol * mix(1.0, 0.56, clamp(uFlash * 0.7, 0.0, 1.0) * smoothstep(0.18, 0.65, dAng) * smoothstep(0.08, 0.26, d.y));
     vec3 glowCol = vec3(0.50, 0.72, 1.10) * uFlash * spread * thinEdge * baseGlow * smoothstep(0.0, 0.04, d.y);
     glowCol += vec3(0.24, 0.38, 0.70) * uFlash * exp(-dAng * 2.8) * 0.26 * (1.0 - cAlpha * 0.48);
 
@@ -450,11 +450,12 @@ const CLOUD_BAKE_FRAG = /* glsl */`
       float rimTight = pow(max(mu, 0.0), 9.0);
 
       // Ambient hemisphere lighting (Overclock dome_at idea: cool blue zenith, warm horizon on sun side, plum anti-sun)
-      vec3 skyAbove = mix(vec3(0.30, 0.44, 0.68), vec3(0.18, 0.22, 0.38), duskAmt * 0.7);
-      vec3 horWarm = mix(vec3(0.75, 0.82, 0.92), vec3(1.52, 0.68, 0.28), duskAmt);
-      vec3 horCool = mix(vec3(0.45, 0.56, 0.74), vec3(0.56, 0.32, 0.54), duskAmt);
+      vec3 skyAbove = mix(vec3(0.40, 0.54, 0.78), vec3(0.18, 0.22, 0.38), duskAmt * 0.7);
+      vec3 horWarm = mix(vec3(0.88, 0.93, 1.00), vec3(1.52, 0.68, 0.28), duskAmt);
+      vec3 horCool = mix(vec3(0.56, 0.66, 0.82), vec3(0.56, 0.32, 0.54), duskAmt);
       vec3 horAmb = mix(horCool, horWarm, towardSun);
-      vec3 groundBounce = mix(vec3(0.24, 0.28, 0.34), vec3(0.42, 0.36, 0.34), dayFactor * (1.0 - uBakeStorm * 0.7));
+      // Cool-neutral prairie bounce (avoids muddy brown-grey undersides on sunny summer cumulus)
+      vec3 groundBounce = mix(vec3(0.32, 0.38, 0.48), vec3(0.46, 0.52, 0.62), dayFactor * (1.0 - uBakeStorm * 0.7));
 
       // Fixed subtle blue-noise-like vertical offset per azimuth column (static in world space -> zero shimmer)
       float jitter = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) * 0.35 + 0.32;
@@ -501,34 +502,39 @@ const CLOUD_BAKE_FRAG = /* glsl */`
           float s3 = texture2D(uCloudNoise, (ps + sunDir2 * 0.38) * 0.42 + drift, lod + 0.4).r;
           // At golden hour/sunset high tops stay lit longer than ground bases!
           float topSunBonus = smoothstep(0.35, 0.92, h) * duskAmt * 0.42;
-          float occl = clamp((s1 - thr - profile) * 2.6, 0.0, 1.0) * 0.45
-                     + clamp((s2 - thr - profile) * 2.2, 0.0, 1.0) * 0.33
-                     + clamp((s3 - thr - profile) * 1.8, 0.0, 1.0) * 0.22;
-          float tau = (occl * 3.6 + (1.0 - h) * 1.55) * mix(1.0, 1.55, uBakeStorm) * (1.0 - topSunBonus);
+          float occl = clamp((s1 - thr - profile) * 2.2, 0.0, 1.0) * 0.45
+                     + clamp((s2 - thr - profile) * 1.9, 0.0, 1.0) * 0.33
+                     + clamp((s3 - thr - profile) * 1.6, 0.0, 1.0) * 0.22;
+          // Fair-weather prairie cumulus transmit bright white light on flanks/tops while keeping a soft cool blue-grey base.
+          float tauScale = mix(1.0, 1.75, uBakeStorm);
+          float tau = (occl * 1.85 + (1.0 - h) * 0.92) * tauScale * (1.0 - topSunBonus);
           float directTrans = exp(-tau);
 
           // Beer-powder multi-scattering (keeps thick clouds sculpted instead of flat white/grey)
-          float powder = mix(1.0 - 0.48 * exp(-optDepth * 2.2), 1.0, smoothstep(0.2, 0.9, mu));
-          float multi = 0.56 / (1.0 + 0.36 * tau);
-          float sunLit = directTrans * (0.45 + 0.55 * powder) + multi * 0.65;
+          float powder = mix(1.0 - 0.35 * exp(-optDepth * 2.0), 1.0, smoothstep(0.2, 0.9, mu));
+          float multi = 0.72 / (1.0 + 0.28 * tau);
+          float sunLit = directTrans * (0.55 + 0.45 * powder) + multi * 0.55;
 
           // Long rolling billows on overcast/rain decks
-          float roll = mix(1.0, 0.58 + 0.48 * smoothstep(0.22, 0.78, cellWave) + 0.28 * smoothstep(0.25, 0.75, turret), full * (1.0 - uBakeStorm * 0.25));
+          float roll = mix(1.0, 0.66 + 0.40 * smoothstep(0.22, 0.78, cellWave) + 0.24 * smoothstep(0.25, 0.75, turret), full * (1.0 - uBakeStorm * 0.25));
 
-          // Direct sun color (warm golden-orange at sunset, clean cream-white at noon)
-          vec3 directCol = mix(vec3(1.18, 1.13, 1.06), vec3(1.62, 0.72, 0.26), duskAmt);
+          // Direct sun color (warm golden-orange at sunset, bright crisp white at noon)
+          vec3 directCol = mix(vec3(1.18, 1.18, 1.16), vec3(1.62, 0.72, 0.26), duskAmt);
           directCol = mix(directCol, vec3(0.95, 0.52, 0.28), uBakeHaze * 0.65);
 
-          // Fair-weather prairie cumulus: crisp cool grey-blue flat base, luminous white cauliflower tops!
-          float topMix = clamp(smoothstep(0.08, 0.88, directTrans * 0.70 + h * 0.45), 0.0, 1.0);
-          vec3 baseTone = mix(vec3(0.24, 0.34, 0.52), vec3(0.18, 0.24, 0.34), uBakeStratus);
-          vec3 ambTerm = mix(mix(baseTone, groundBounce, 0.22), mix(skyAbove, horAmb, 0.48), clamp(h * 0.85 + 0.15, 0.0, 1.0));
-          vec3 stepCol = ambTerm * (0.36 + 0.64 * topMix) + directCol * sunLit * (0.64 + 0.38 * phase * (1.0 - uBakeOvercast * 0.65));
+          // Fair-weather prairie cumulus: light cool blue-grey flat base, BRIGHT crisp white sunlit tops!
+          float litCurve = smoothstep(0.06, 0.76, (1.0 - occl * 0.78) * (0.34 + 0.66 * h));
+          vec3 baseCol = mix(vec3(0.46, 0.56, 0.72), vec3(0.32, 0.40, 0.52), uBakeStratus);
+          vec3 topCol  = vec3(1.24, 1.24, 1.22);
+          vec3 stepCol = mix(baseCol, topCol, litCurve);
+          // Blend in subtle physical ambient/multi-scatter lift on thick sunny towers so sunlit faces always read bright white.
+          vec3 physLift = mix(groundBounce, mix(skyAbove, horAmb, 0.55), clamp(h * 0.8 + 0.2, 0.0, 1.0)) * 0.18 + directCol * sunLit * (0.18 + 0.22 * phase * (1.0 - uBakeOvercast * 0.65));
+          stepCol = mix(stepCol, stepCol + physLift * 0.45, 0.65 * dayFactor) * mix(0.22, 1.0, dayFactor);
 
           // Silver/gold forward-scattered rim around thin cloud edges facing the sun
           float thinRim = (1.0 - smoothstep(0.12, 0.82, dStep)) * (0.35 + 0.65 * h);
-          vec3 rimCol = mix(vec3(1.18, 1.12, 1.02), vec3(2.25, 0.88, 0.28), duskAmt);
-          stepCol += rimCol * (rimTight * 0.88 + pow(max(mu, 0.0), 3.6) * 0.34) * thinRim * (0.35 + 0.65 * dayFactor) * (1.0 - uBakeStorm * 0.65);
+          vec3 rimCol = mix(vec3(1.22, 1.20, 1.15), vec3(2.25, 0.88, 0.28), duskAmt);
+          stepCol += rimCol * (rimTight * 0.85 + pow(max(mu, 0.0), 3.6) * 0.30) * thinRim * (0.35 + 0.65 * dayFactor) * (1.0 - uBakeStorm * 0.65);
 
           // Sunset / golden hour: deep indigo-plum bases + blazing fiery amber/coral sunlit edges & anti-solar pink
           if (duskAmt > 0.01) {
@@ -541,30 +547,33 @@ const CLOUD_BAKE_FRAG = /* glsl */`
             stepCol = mix(stepCol, duskCol, duskAmt * 0.92);
           }
 
-          // Layered overcast / rain: sculpted rolls of lighter breaks & dark rain-heavy bases
+          // Layered overcast / rain / snow / blizzard / ice fog: anchored to uBakeHorizon so far buildings melt cleanly!
           if (uBakeOvercast > 0.01) {
-            float ovShade = clamp(directTrans * 0.55 + h * 0.45 + (cellWave - 0.5) * 0.38, 0.0, 1.0);
-            vec3 ovDark = mix(vec3(0.19, 0.23, 0.29), vec3(0.14, 0.18, 0.24), uBakeRain);
-            vec3 ovLit  = mix(vec3(0.68, 0.72, 0.78), vec3(0.54, 0.59, 0.66), uBakeRain);
-            vec3 ovCol = mix(ovDark, ovLit, smoothstep(0.10, 0.90, ovShade)) * uBakePale * mix(0.22, 1.0, dayFactor);
-            stepCol = mix(stepCol, ovCol, uBakeOvercast * 0.80 * (1.0 - uBakeStorm * 0.65) * (1.0 - goldenBreak * 0.82));
+            float ovShade = clamp(directTrans * 0.48 + h * 0.42 + (cellWave - 0.5) * 0.36, 0.0, 1.0);
+            vec3 ovDark = uBakeHorizon * mix(0.78, 0.64, uBakeRain);
+            vec3 ovLit  = mix(uBakeHorizon * 1.12, vec3(0.74, 0.78, 0.84) * uBakePale * mix(0.22, 1.0, dayFactor), 0.32);
+            vec3 ovCol = mix(ovDark, ovLit, smoothstep(0.08, 0.92, ovShade));
+            stepCol = mix(stepCol, ovCol, uBakeOvercast * 0.86 * (1.0 - uBakeStorm * 0.65) * (1.0 - goldenBreak * 0.82));
           }
 
-          // Saskatchewan prairie thunderstorm: brooding flat slate-teal base, lit silver-grey anvil tops!
+          // Saskatchewan prairie thunderstorm: anchored to uBakeHorizon at the flat base so far buildings never glow white,
+          // rising into brooding darker slate rolls and bright silver-grey sunlit anvil tops!
           if (uBakeStorm > 0.01) {
-            float coreDark = smoothstep(0.25, 0.75, frontWave);
-            vec3 stBase = mix(vec3(0.048, 0.072, 0.102), vec3(0.016, 0.028, 0.044), coreDark);
-            vec3 stMid  = mix(vec3(0.15, 0.20, 0.26), vec3(0.075, 0.11, 0.15), coreDark);
-            vec3 stTop  = mix(vec3(0.68, 0.73, 0.80), vec3(0.95, 0.96, 0.99), smoothstep(0.38, 0.90, directTrans));
-            float towerLit = smoothstep(0.12, 0.84, directTrans * 0.62 + h * 0.58);
-            vec3 stCol = mix(stBase, mix(stMid, stTop, smoothstep(0.34, 0.88, towerLit)), smoothstep(0.08, 0.74, h * 0.78 + directTrans * 0.42));
-            stCol += vec3(1.05, 0.98, 0.88) * thinRim * (0.24 + 0.42 * towardSun) * smoothstep(0.32, 0.88, h);
-            stepCol = mix(stepCol, stCol * mix(0.20, 1.0, dayFactor), uBakeStorm * 0.95);
+            float coreDark = smoothstep(0.25, 0.78, frontWave);
+            vec3 stBase = mix(uBakeHorizon * 0.92, uBakeHorizon * 0.48, coreDark);
+            vec3 stMid  = mix(uBakeHorizon * 1.10, uBakeHorizon * 0.72, coreDark);
+            vec3 stTop  = mix(uBakeHorizon * 1.48, mix(uBakeHorizon * 1.95, vec3(0.78, 0.82, 0.88), 0.45), smoothstep(0.32, 0.88, directTrans));
+            float towerLit = smoothstep(0.10, 0.86, directTrans * 0.58 + h * 0.58);
+            vec3 stCol = mix(stBase, mix(stMid, stTop, smoothstep(0.34, 0.88, towerLit)), smoothstep(0.08, 0.76, h * 0.74 + directTrans * 0.40));
+            stCol += mix(uBakeHorizon * 1.4, vec3(0.95, 0.92, 0.86), 0.4) * thinRim * (0.18 + 0.36 * towardSun) * smoothstep(0.34, 0.88, h);
+            // At night keep stCol smoothly tied to uBakeHorizon
+            stCol = mix(stCol, mix(uBakeHorizon * 0.96, uBakeHorizon * 0.54, h), uBakeDark);
+            stepCol = mix(stepCol, stCol, uBakeStorm * 0.94);
           }
 
-          // Night clouds: dark silhouettes softly rimmed by moonlight
+          // Night clouds (including night rain): anchored to uBakeHorizon so far city silhouettes blend naturally.
           if (uBakeDark > 0.001) {
-            vec3 nCol = mix(uBakeHorizon * 0.52, vec3(0.020, 0.030, 0.055), h);
+            vec3 nCol = mix(uBakeHorizon * 0.98, uBakeHorizon * 0.58 + vec3(0.006, 0.010, 0.020), h);
             stepCol = mix(stepCol, nCol, uBakeDark);
           }
 
@@ -582,11 +591,11 @@ const CLOUD_BAKE_FRAG = /* glsl */`
         // Subtle dark rain curtains / virga descending beneath heavy storm bases near the horizon
         if (uBakeRain > 0.25 && cy < 0.16) {
           float shaftN = texture2D(uCloudNoise, vec2(dir.x * 3.8 + dir.z * 2.4, 0.25) + drift * 0.3, lod + 0.6).r;
-          float virga = smoothstep(0.38, 0.78, shaftN) * (1.0 - smoothstep(0.03, 0.16, cy)) * uBakeRain * 0.42;
-          cloudFinal = mix(cloudFinal, uBakeHorizon * 0.45, virga);
+          float virga = smoothstep(0.38, 0.78, shaftN) * (1.0 - smoothstep(0.03, 0.16, cy)) * uBakeRain * 0.32;
+          cloudFinal = mix(cloudFinal, uBakeHorizon * 0.82, virga);
         }
-        // Seamless aerial perspective blend into uBakeHorizon near the prairie horizon (keeps storm bases & sunset towers vivid).
-        vec3 aerialCloud = mix(uBakeHorizon, cloudFinal, smoothstep(0.006, mix(0.18, 0.075, max(uBakeStorm, goldenBreak * 0.85)), cy));
+        // Seamless aerial perspective blend into uBakeHorizon so far buildings melt cleanly into the sky behind them.
+        vec3 aerialCloud = mix(uBakeHorizon, cloudFinal, smoothstep(0.015, mix(0.22, 0.12, goldenBreak * 0.6), cy));
         vec3 cPremul = aerialCloud * cloudAlpha;
         // Over composite onto Layer 1 cirrus (both premultiplied)
         outRgb = cPremul + outRgb * (1.0 - cloudAlpha);

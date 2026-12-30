@@ -578,11 +578,11 @@ export class Sky {
       .lerp(C('#2a3444').lerp(C('#d6e1ee'), day), w.snowy * .85)
       .lerp(C('#243040').lerp(C('#c4d3e3'), day), w.ice * .85)
       .lerp(C('#2e1c13').lerp(C('#b57d4a'), day), w.haze * .88)
-      .lerp(C('#26323c').lerp(C('#6a7b88'), day), w.rain * (1 - w.storm * .5) * .68)
-      .lerp(C('#0f191e').lerp(C('#6a7a82'), day), w.storm * .85)
-      .lerp(C('#cddcff'), this.flash * .20);
+      .lerp(C('#26323c').lerp(C('#60707c'), day), w.rain * (1 - w.storm * .5) * .68)
+      .lerp(C('#141e26').lerp(C('#4b5965'), day), w.storm * .88)
+      .lerp(C('#a9c2e2'), this.flash * .18);
 
-    const dull = day * (1 - gold * .6) * overcast * (1 - .85 * w.storm) * (1 - .45 * w.rain) * (1 - .5 * w.fall) * (1 - .7 * sno), wet = day * (1 - gold * .6) * Math.max(w.rain * .3, w.storm) * (1 - w.fall) * (1 - .7 * sno), fill = 1 + DULL.fill * dull + DULL.rain * wet, teal = w.storm * .85 * (1 - DULL.rainTone * wet); u.uPale.value = mix(1, DULL.sky, dull); hor.lerp(C('#c6cdd3'), dull * .7).lerp(C('#98a5ac'), DULL.rainTone * wet * w.storm * .6);
+    const dull = day * (1 - gold * .6) * overcast * (1 - .85 * w.storm) * (1 - .45 * w.rain) * (1 - .5 * w.fall) * (1 - .7 * sno), wet = day * (1 - gold * .6) * Math.max(w.rain * .3, w.storm) * (1 - w.fall) * (1 - .7 * sno), fill = 1 + DULL.fill * dull + DULL.rain * wet, teal = w.storm * .85 * (1 - DULL.rainTone * wet); u.uPale.value = mix(1, DULL.sky, dull); hor.lerp(C('#c6cdd3'), dull * .7).lerp(C('#61707c'), DULL.rainTone * wet * w.storm * .22);
     MOOD.dusk.value = twilight * (1 - night) * (1 - overcast);
     u.uGold.value = gold;
     u.uDusk.value = twilight;
