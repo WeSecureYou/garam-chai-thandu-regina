@@ -373,7 +373,7 @@ export class RoadPath {
   aim() { if (!this.plan || this.plan.length) return; const s = this.segs.at(-1); this.goal = s.d0 + clamp((this.sB - s.S) * s.dir, 1, Math.max(1.5, s.d1 - s.d0 - .5)); this.plan = null; }
   carry(old, S) { if (old.sB === undefined) return this; this.sB = old.sB; this.plan = [...old.segs.slice(old.segs.indexOf(S) + 1).map(q => [q.e, q.dir]), ...(old.plan || [])]; this.aim(); return this; }
   extend(goal) { const M = this.M, b = this.node, from = this.e, L = this.last; if (this.plan?.length) { const q = this.plan.shift(); if ((q[1] > 0 ? q[0].a : q[0].b) === b) { this.addEdge(...q); return this.aim(); } this.plan = null; } let best = null, bs = -1e9; for (const e of M.adj[b]) { if (!e.main) continue; if (this.slow && isExpressway(M, e)) continue; const dir = e.a === b ? 1 : -1; if (e.one && dir < 0) continue; if (e === from && M.adj[b].length > 1) continue; const q = sampleEdge(e, dir > 0 ? 3 : e.len - 3, EX), dot = q.dx * dir * L[2] + q.dz * dir * L[3]; let sc = Math.random() * 1.5 + dot * .9 + (3 - e.c) * .22; if (dot < -.75) sc -= 8; { const turn = L[2] * q.dz * dir - L[3] * q.dx * dir, n = Math.max(1, from.one ? from.lanes : Math.floor(from.lanes / 2)), k = Math.min(n - 1, Math.floor(this.offF * n)); if (n > 1 && (turn > .5 && k < n - 1 || turn < -.5 && k > 0)) sc -= 3; } if (M.smoke) { const o = dir > 0 ? e.b : e.a; if (M.smoke.some(z => Math.hypot(M.nodes[o * 2] - z.x, M.nodes[o * 2 + 1] - z.z) < z.r + 4)) sc -= 10; } if (noWay(M, this.slow).has(e)) sc -= 30; if (sc > bs) { bs = sc; best = [e, dir]; } } if (!best) { if (from.one) { this.dead = 1; return; } best = [from, from.a === b ? 1 : -1]; } else if (!from.one && noWay(M, this.slow).has(best[0])) best = [from, from.a === b ? 1 : -1]; this.addEdge(...best); }
-  seg(d) { return this.segs.find(s => d >= s.d0 && d <= s.d1); }
+  seg(d) { for (const s of this.segs) if (d >= s.d0 && d <= s.d1) return s; }
   at(d, o) { const p = this.p; while (this.i < p.length - 1 && p[this.i][2] < d) this.i++; let i = this.i; while (i > 1 && p[i - 1][2] > d) i--; const a = p[i - 1], b = p[i] || a, t = clamp((d - a[2]) / ((b[2] - a[2]) || 1), 0, 1); o.x = a[0] + (b[0] - a[0]) * t; o.z = a[1] + (b[1] - a[1]) * t; return o; }
   trim(d) { let k = 0; while (k < this.p.length - 2 && this.p[k + 1][2] < d - 14) k++; if (k > 30) { this.p.splice(0, k); this.i = Math.max(1, this.i - k); } while (this.stops.length && this.stops[0].d < d - 3) this.stops.shift(); while (this.segs.length > 1 && this.segs[0].d1 < d - 20) this.segs.shift(); }
 }
@@ -433,8 +433,9 @@ export class Traffic {
   }
   // where along its path this car is out of the junction again
   exit(c, s) { const L = c.path.segs, cl = signalMap(this.G.M).at.get(s.node); let j = L.findIndex(q => q.d1 >= s.d - .5) + 1; while (cl && j < L.length - 1 && cl.nodes.includes(L[j].e.a) && cl.nodes.includes(L[j].e.b)) j++; return j > 0 && L[j] ? L[j].d0 : s.d; }
-  aiStep(c, dt) {
-    const G = this.G, P = G.player, sp = c.spec; if (!c.path) return; if (c.halt) { c.sp = c.acc = c.vx = c.vz = 0; c.brake = true; c.ind = Math.floor(G.time * 2.6) % 2 ? 1 : -1; return; } const need = Math.max(70, c.sp * 4.5 + 32); while (!c.path.dead && c.path.len - c.d < need) c.path.extend(); if (c.path.dead && c.path.len - c.d < 6) { c.sp = c.vx = c.vz = 0; if (c.trip) { c.brake = true; if (c.dist > 120) c.quit = 1; return; } c.brake = false; c.ind = 2; c.mode = 'parked'; c.path = null; c.t = 0; return; } const seg = c.path.seg(c.d) || c.path.segs[0], own = c.tem ??= rnd(1.05, .9), cruise = Math.min(edgeSpeed(G.M, seg ? seg.e : c.path.e) * own * (1 - G.sky.w.cover * .24), sp.topSpeed * .88) * (1 - .5 * (c.hurt?.eng || 0)), heavy = clamp(1500 / (sp.mass || 1500), .45, 1.15), A0 = 2.0 * heavy, B0 = 2.6; let want = cruise;
+  observe(c, dt, sense) {
+    const G = this.G, P = G.player, sp = c.spec;
+    const need = Math.max(70, c.sp * 4.5 + 32); while (!c.path.dead && c.path.len - c.d < need) c.path.extend(); if (c.path.dead && c.path.len - c.d < 6) { c.sp = c.vx = c.vz = 0; if (c.trip) { c.brake = true; if (c.dist > 120) c.quit = 1; return; } c.brake = false; c.ind = 2; c.mode = 'parked'; c.path = null; c.t = 0; return; } const seg = c.path.seg(c.d) || c.path.segs[0], own = c.tem ??= rnd(1.05, .9), cruise = Math.min(edgeSpeed(G.M, seg ? seg.e : c.path.e) * own * (1 - G.sky.w.cover * .24), sp.topSpeed * .88) * (1 - .5 * (c.hurt?.eng || 0)), heavy = clamp(1500 / (sp.mass || 1500), .45, 1.15), A0 = 2.0 * heavy, B0 = 2.6; let want = cruise;
     // slow for the bend ahead, as early as a driver would
     const y0 = c.yaw; let pa = 0; const sc = c.sp > 17 ? 1.5 : 1; for (let li = 0; li < 5; li++) { const a = LOOK_DISTS[li] * sc; c.path.at(c.d + a, A); c.path.at(c.d + a + 4, B); const y1 = Math.atan2(B.x - A.x, B.z - A.z), k = Math.abs(angd(pa ? c._py : y0, y1)) / (pa ? a - pa : a + 2); c._py = y1; pa = a; if (k > .012) want = Math.min(want, Math.sqrt(Math.pow(Math.max(2.3, Math.sqrt(2.4 / k)), 2) + 2 * 1.8 * Math.max(0, a - 3))); }
     if ((c.nt = (c.nt ?? rnd(.25)) - dt) < 0) { c.nt = .22; const q = seg ? this.room(c, seg) : 0; if (Math.abs(q) >= Math.abs(c.nud || 0) || q * c.nud < 0) { c.nud = q; c.nuT = G.time + 1.3; } else if (G.time > c.nuT) c.nud = q; } if (!c.dodge) c.latT = c.path.dead && seg && c.path.len - c.d < 50 ? Math.max(0, seg.e.w / 2 - c.path.off(seg.e, seg.dir) - c.r - .15) : c.nud || 0;
@@ -470,7 +471,35 @@ export class Traffic {
     if (c.path.goal !== undefined) { const g = c.path.goal - c.d; see(Math.max(.05, g + 2), 0, null, 'arrived'); if (g < 45 && !c.dodge && seg) { red = 1; c.latT = this.kerb(c, seg); if (g > 4) { c.sig = 1; c.sigT = 1; } } }
     if (!red && c.sp > 3) c.yield = 0; c.by = by; c.wy = why;
     // intelligent-driver model: smooth gaps, no jerks, brakes harder only when it has to
-    const v = c.sp, gs = 2.1 + v * 1.4 + v * (v - lv) / (2 * Math.sqrt(A0 * B0)), free = 1 - Math.pow(v / Math.max(.5, want), 4); let a = v > want ? Math.max(-3.2, (want - v) * 1.3) : A0 * free; if (gap < 1e8) a = Math.min(a, A0 * (free - Math.pow(Math.max(0, gs) / Math.max(.35, gap), 2))); a = clamp(a, gap < 3 ? -9 : -5.5, A0); c.acc += (a - c.acc) * (1 - Math.exp(-dt * (a < -4 ? 16 : 5))); c.sp = Math.max(0, c.sp + c.acc * dt); if (c.sp < .06 && a <= 0 || gap < .25) c.sp = 0; c.brake = c.acc < -.7 || c.sp < .1 && red > 0; c.d += c.sp * dt;
+    const v = c.sp, gs = 2.1 + v * 1.4 + v * (v - lv) / (2 * Math.sqrt(A0 * B0)), free = 1 - Math.pow(v / Math.max(.5, want), 4); let a = v > want ? Math.max(-3.2, (want - v) * 1.3) : A0 * free; if (gap < 1e8) a = Math.min(a, A0 * (free - Math.pow(Math.max(0, gs) / Math.max(.35, gap), 2))); a = clamp(a, gap < 3 ? -9 : -5.5, A0);
+    sense.path = c.path; sense.a = a; sense.gap = gap; sense.red = red;
+    sense.go = go; sense.lv = lv; sense.cruise = cruise;
+    return true;
+  }
+  // Only the driver's observations are staggered. Integrate acceleration, lane
+  // changes, steering, wheel travel and all contacts at the actual frame rate.
+  aiStep(c, dt) {
+    const G = this.G, P = G.player, sp = c.spec;
+    if (!c.path) return;
+    if (c.halt) {
+      c.sense = null;
+      c.sp = c.acc = c.vx = c.vz = 0; c.brake = true; c.ind = Math.floor(G.time * 2.6) % 2 ? 1 : -1;
+      return;
+    }
+    const s = c.sense ||= { elapsed: 0 };
+    s.elapsed += dt;
+    // Four frames at most, two on a slower device or within a block. Recheck
+    // sooner on a long frame, after a hit, or when the route changes.
+    const mask = c.dist < 95 || dt > .02 ? 1 : 3;
+    if (s.path !== c.path || !(c.dist >= 45) || G.multi.on || c.trip || c.knock > 0 || G.time - c.crashT < 1 ||
+        c.back > 0 || c.hold > 0 || c.dodge || s.elapsed >= .06 || !(((this._df || 0) + c.uid) & mask)) {
+      const elapsed = s.elapsed;
+      s.elapsed = 0;
+      if (!this.observe(c, elapsed, s)) return;
+    }
+    const { a, gap, red, go, lv, cruise } = s, by = c.by, seg = c.path.seg(c.d) || c.path.segs[0];
+    const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw);
+    c.acc += (a - c.acc) * (1 - Math.exp(-dt * (a < -4 ? 16 : 5))); c.sp = Math.max(0, c.sp + c.acc * dt); if (c.sp < .06 && a <= 0 || gap < .25) c.sp = 0; c.brake = c.acc < -.7 || c.sp < .1 && red > 0; c.d += c.sp * dt;
     // two cars waiting on each other: one backs off a few metres, if there is room behind, and lets the other through
     if (c.lat < -1.4 && c.blocked > 1.5 && gap < 7 && by && by.mode && !(c.back > 0 || c.hold > 0) && Math.abs(angd(c.yaw, by.yaw)) > 2.4 && !(by.lat < -1.4 && by.uid < c.uid)) { c.back = 6 - c.lat; c.blocked = 0; c.dodge = 0; c.latT = c.nud || 0; }
     if (c.back > 0) { let room = 1; for (const o of this.cars) if (o !== c) { const dx = o.x - c.x, dz = o.z - c.z, f = dx * sn + dz * cs; if (f < 0 && f > -(sp.length / 2 + o.rad + 1.6) && Math.abs(dx * cs - dz * sn) < c.r + o.r + .3) room = 0; }
@@ -507,7 +536,7 @@ export class Traffic {
   // someone on the other road is closer to a junction without lights
   crossing(c, s) { const N = this.G.M.nodes, x = N[s.node * 2], z = N[s.node * 2 + 1], me = Math.hypot(c.x - x, c.z - z), minor = (c.path.seg(c.d) || c.path.segs[0]).e.c; for (const o of this.cars) { if (o === c || o.mode === 'parked') continue; const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz), v = Math.hypot(o.vx, o.vz); if (d > 26 || v < 1.5 || (o.vx * dx + o.vz * dz) / v < d * .5) continue; if (Math.abs(Math.sin(angd(c.yaw, o.yaw))) < .5) continue; const oc = o.path?.seg(o.d)?.e.c ?? 1; if (oc < minor || oc === minor && d / v < me / Math.max(1.5, c.sp) - .2) return true; } return false; }
   // after a knock the driver steers back to the lane under the car's own power
-  joinStep(c, dt) { c.join -= dt; c.ghost = Math.max(0, (c.ghost || 0) - dt); const p = c.path; while (!p.dead && p.len - c.d < 40) p.extend(); let b = 1e9, bd = c.d; for (let i = 0; i < 12; i++) { p.at(c.d + i, A); const q = Math.hypot(A.x - c.x, A.z - c.z); if (q < b) { b = q; bd = c.d + i; } } c.d = bd; p.at(bd, A); p.at(bd + 1.5, B); const y = Math.atan2(B.x - A.x, B.z - A.z), sn = Math.sin(y), cs = Math.cos(y), l = -((c.x - A.x) * cs - (c.z - A.z) * sn); if (Math.abs(l) < 1.1 && Math.abs(angd(c.yaw, y)) < .28 || c.join <= 0 && c.dist > 60) { c.join = c.tries = 0; c.lat = l; c.latT = 0; c.latV = 0; c.sp = Math.max(0, c.speed); return; } if (c.join <= -14 && c.trip) { c.join = 0; c.ghost = 3; c.sp = 0; return; } if (c.join <= -14) { if ((c.tries = (c.tries || 0) + 1) < 3) { c.join = 9; c.ghost = 0; } else { c.join = c.tries = 0; c.path = null; c.mode = 'parked'; c.ind = 2; return; } } p.at(bd + 7, A); let clear = 1; const fs = Math.sin(c.yaw), fc = Math.cos(c.yaw); for (const o of this.cars) if (o !== c) { const dx = o.x - c.x, dz = o.z - c.z, f = dx * fs + dz * fc; if (f > 0 && f < 6 + c.rad + o.rad && Math.abs(dx * fc - dz * fs) < c.r + o.r + .4) clear = 0; } // a knocked car finding its lane again waits at a closed barrier too
+  joinStep(c, dt) { c.sense = null; c.join -= dt; c.ghost = Math.max(0, (c.ghost || 0) - dt); const p = c.path; while (!p.dead && p.len - c.d < 40) p.extend(); let b = 1e9, bd = c.d; for (let i = 0; i < 12; i++) { p.at(c.d + i, A); const q = Math.hypot(A.x - c.x, A.z - c.z); if (q < b) { b = q; bd = c.d + i; } } c.d = bd; p.at(bd, A); p.at(bd + 1.5, B); const y = Math.atan2(B.x - A.x, B.z - A.z), sn = Math.sin(y), cs = Math.cos(y), l = -((c.x - A.x) * cs - (c.z - A.z) * sn); if (Math.abs(l) < 1.1 && Math.abs(angd(c.yaw, y)) < .28 || c.join <= 0 && c.dist > 60) { c.join = c.tries = 0; c.lat = l; c.latT = 0; c.latV = 0; c.sp = Math.max(0, c.speed); return; } if (c.join <= -14 && c.trip) { c.join = 0; c.ghost = 3; c.sp = 0; return; } if (c.join <= -14) { if ((c.tries = (c.tries || 0) + 1) < 3) { c.join = 9; c.ghost = 0; } else { c.join = c.tries = 0; c.path = null; c.mode = 'parked'; c.ind = 2; return; } } p.at(bd + 7, A); let clear = 1; const fs = Math.sin(c.yaw), fc = Math.cos(c.yaw); for (const o of this.cars) if (o !== c) { const dx = o.x - c.x, dz = o.z - c.z, f = dx * fs + dz * fc; if (f > 0 && f < 6 + c.rad + o.rad && Math.abs(dx * fc - dz * fs) < c.r + o.r + .4) clear = 0; } // a knocked car finding its lane again waits at a closed barrier too
     const RL = this.G.rail; if (RL?.shut.length && !RL.blocked(c.x, c.z, -3, RL.crossings) && RL.edge(d => ({ x: c.x + fs * d, z: c.z + fc * d }), c.rad + 6) !== null) { c.join += dt; c.drive(dt, c.speed > .5 ? -1 : 0, 0, c.speed <= .5); return; }
     if (!clear && c.join > -6) c.drive(dt, c.speed > .5 ? -1 : 0, 0, false); else steerTo(c, dt, A.x, A.z, 4.5); }
   update(dt) {
@@ -538,6 +567,8 @@ export class Traffic {
       if (d >= R || d < 1e-4) continue;
       const nx = dx / d, nz = dz / d, o = (R - d) * .52;
       a.x -= nx * o; a.z -= nz * o; b.x += nx * o; b.z += nz * o;
+      if (a.sense) a.sense.path = null;
+      if (b.sense) b.sense.path = null;
       // slow whichever car is behind so it opens a clean gap instead of pushing through
       const fwd = dx * as + dz * ac;
       if (fwd > 0) { if (a.sp > b.sp) a.sp = Math.max(0, b.sp - .5); a.d = Math.max(0, a.d - o * .8); }
@@ -547,6 +578,8 @@ export class Traffic {
   }
   rejoin(c) { if (c.hurt?.eng > .55 && !c.trip) { c.mode = 'parked'; c.path = null; c.ind = 2; c.t = 0; return; } if (c.trip && c.trip.replan(c)) { c.ghost = 5; return; } const q = this.G.roads.near(c.x, c.z, e => e.main); if (!q || q.d > 14) { c.t = 0; c.mode = 'parked'; return; } const dir = q.e.one || Math.sin(c.yaw) * sampleEdge(q.e, q.s, A).dx + Math.cos(c.yaw) * A.dz > 0 ? 1 : -1; c.path = new RoadPath(this.G.M, q.e, dir, clamp(q.s, 4, q.e.len - 4), Math.random()); c.d = 0; c.sp = 0; c.acc = 0; c.lat = c.latV = c.latT = 0; c.join = 12; c.mode = 'ai'; c.t = 0; }
   pair(a, b) { if (a.trip && a.ghost > 0 || b.trip && b.ghost > 0) return; const t = box(a, b); if (!t) return;
+    if (a.sense) a.sense.path = null;
+    if (b.sense) b.sense.path = null;
     const { nx, nz } = t, ma = a.spec.mass, mb = b.spec.mass, M = ma + mb; if ((a.vx - b.vx) * nx + (a.vz - b.vz) * nz > 1.2) for (const q of [a, b]) if (q.mode === 'ai') { q.mode = 'loose'; q.t = 0; q.join = 0; } // merely touching knocks nobody off the road
     a.x -= nx * t.o * mb / M; a.z -= nz * t.o * mb / M; b.x += nx * t.o * ma / M; b.z += nz * t.o * ma / M; const rv = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz, own = a.mode === 'player' ? a.vx * nx + a.vz * nz : -(b.vx * nx + b.vz * nz);
     const J = impulse(a, b, nx, nz, t.x, t.z); if (!J) return; const v = J / M * (ma + mb) * (1 / ma + 1 / mb) / 1.1, fault = own > 2.5 && own > v * .5;
