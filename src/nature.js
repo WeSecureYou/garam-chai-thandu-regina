@@ -25,6 +25,49 @@ const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; 
 const SPECIES = ['elm', 'ash', 'aspen', 'spruce'];
 const PAD = .02; // border of a twig picture that no card reaches: the opaque dot for bark sits in one
 
+// Fill fully-transparent (a === 0) pixels' RGB with each quadrant's matching foliage/twig color (keeping a === 0)
+// so WebGL linear filtering and mipmap generation never blend twigs or leaves toward pure black (0,0,0).
+function bleedAtlasTex(canvas, colors, wrap = false) {
+  const W = canvas.width, H = canvas.height, HW = W >> 1, HH = H >> 1;
+  const ctx = canvas.getContext('2d');
+  const imgData = ctx.getImageData(0, 0, W, H);
+  const d = imgData.data;
+  for (let y = 0; y < H; y++) {
+    const row = (y >= HH ? 2 : 0);
+    const base = y * W;
+    for (let x = 0; x < W; x++) {
+      const i = (base + x) * 4;
+      const a = d[i + 3];
+      if (a === 0) {
+        const c = colors[row + (x >= HW ? 1 : 0)];
+        d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+      } else if (a < 245) {
+        // Undo slight Canvas2D edge darkening on semi-transparent anti-aliased strokes
+        const c = colors[row + (x >= HW ? 1 : 0)];
+        const t = 1 - a / 255;
+        d[i] = Math.min(255, Math.round(d[i] * (1 - t * 0.5) + c[0] * t * 0.5));
+        d[i + 1] = Math.min(255, Math.round(d[i + 1] * (1 - t * 0.5) + c[1] * t * 0.5));
+        d[i + 2] = Math.min(255, Math.round(d[i + 2] * (1 - t * 0.5) + c[2] * t * 0.5));
+      }
+    }
+  }
+  const tex = new THREE.DataTexture(d, W, H, THREE.RGBAFormat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.flipY = true;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 4;
+  if (wrap) tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+function atlasBleedColors(leafy) {
+  // Quadrant order matching canvas top-left(0), top-right(1), bot-left(2), bot-right(3)
+  const dec = leafy ? [150, 166, 120] : [126, 118, 108];
+  return [dec, dec, dec, [64, 90, 68]];
+}
+
 // The twig pictures, one quarter each: elm, ash, aspen, spruce bough. The stem starts at the bottom middle.
 function twigAtlas(S, season, leafImg) {
   const c = cv(S, S), g = c.getContext('2d'), C = S / 2, r = rng(907);
@@ -52,30 +95,30 @@ function twigAtlas(S, season, leafImg) {
       let px = x, py = y;
       for (let i = 0; i < n; i++) {
         const aa = a + (i % 2 ? 1 : -1) * o.zig + (r() - .5) * .18, X = px + Math.sin(aa) * l / n, Y = py - Math.cos(aa) * l / n;
-        line(px, py, X, Y, Math.max(o.min, w * (1 - i / n * .4)), depth ? '#655f58' : '#777067');
+        line(px, py, X, Y, Math.max(o.min, w * (1 - i / n * .4)), depth ? '#787067' : '#8a8176');
         px = X; py = Y;
         if (depth > 0 && i < n - 1 || depth > 0 && o.pairs) {
           for (const s of o.pairs ? [-1, 1] : [i % 2 ? 1 : -1]) if (r() < o.fill) grow(px, py, aa + s * (o.spread + (r() - .5) * .35), l * (o.short + r() * .18) * (1 - i / n * .35), w * .58, depth - 1);
         }
-        if (!depth) { tips.push([px, py, aa]); if (r() < .5) bud(px + (r() - .5) * 6, py, aa, o.bud * .5, '#4c453e'); }
+        if (!depth) { tips.push([px, py, aa]); if (r() < .5) bud(px + (r() - .5) * 6, py, aa, o.bud * .5, '#5b534b'); }
       }
-      bud(px, py, a, o.bud * .75, '#514941'); tips.push([px, py, a]);
+      bud(px, py, a, o.bud * .75, '#61584f'); tips.push([px, py, a]);
     };
     for (const a of o.shoots) grow(256, 512, a + (r() - .5) * .15, o.len * (a ? .72 : 1), o.width, 2);
     return tips;
   };
   const dress = (tips, n, L) => { if (leafy) for (let i = 0; i < n; i++) { const [x, y] = tips[Math.floor(r() * tips.length)]; leaf(x + (r() - .5) * 46, y + (r() - .5) * 46, r() * 6.28, L * (.7 + r() * .6)); } };
-  cell(0, () => dress(spray({ shoots: [0, -.55, .6], len: 420, width: 7, joints: 5, zig: .22, spread: .95, short: .34, fill: .7, min: 2, bud: 3 }), 240, 34));
+  cell(0, () => dress(spray({ shoots: [0, -.55, .6], len: 420, width: 7.5, joints: 5, zig: .22, spread: .95, short: .34, fill: .7, min: 3.0, bud: 3 }), 240, 34));
   cell(1, () => {
-    const tips = spray({ shoots: [0, -.62, .62], len: 400, width: 9, joints: 3, zig: .05, spread: .85, short: .36, fill: .6, min: 3, bud: 4, pairs: true });
+    const tips = spray({ shoots: [0, -.62, .62], len: 400, width: 9.5, joints: 3, zig: .05, spread: .85, short: .36, fill: .6, min: 3.4, bud: 4, pairs: true });
     if (leafy && leafImg) for (let i = 0; i < 70; i++) { const [x, y, a] = tips[Math.floor(r() * tips.length)]; g.save(); g.translate(x, y); g.rotate(a + (r() - .5) * 1.8); g.drawImage(leafImg, -40, -86, 80, 90); g.restore(); }
     else dress(tips, 150, 36);
     if (!leafy) for (let k = 0; k < 1; k++) { // bunches of last year's keys, which stay on green ash all winter
       const [x, y] = tips[Math.floor(r() * tips.length)];
-      for (let i = 0; i < 6; i++) { const dx = (r() - .5) * 34, dy = 16 + r() * 34; line(x, y, x + dx, y + dy, 1.6, '#6b5c46'); bud(x + dx, y + dy + 8, -dx * .02, 3.2, r() < .5 ? '#8a7656' : '#75634a'); }
+      for (let i = 0; i < 6; i++) { const dx = (r() - .5) * 34, dy = 16 + r() * 34; line(x, y, x + dx, y + dy, 2.0, '#786850'); bud(x + dx, y + dy + 8, -dx * .02, 3.2, r() < .5 ? '#947f5d' : '#7f6c52'); }
     }
   });
-  cell(2, () => dress(spray({ shoots: [0, -.5, .52], len: 390, width: 9, joints: 5, zig: .12, spread: .8, short: .27, fill: .7, min: 3, bud: 5 }), 200, 40));
+  cell(2, () => dress(spray({ shoots: [0, -.5, .52], len: 390, width: 9.5, joints: 5, zig: .12, spread: .8, short: .27, fill: .7, min: 3.4, bud: 5 }), 200, 40));
   cell(3, () => {
     // Rich spruce needle spray painter (white spruce and Colorado blue spruce).
     // In winter (snowy), soft pillowed snow clumps sit on top of the needle mass with needle tips poking through —
@@ -345,13 +388,12 @@ vec3 foliageSSS(vec3 tint, vec3 n, vec3 v, vec3 l, vec3 lightCol, float dist, fl
 }
 `;
 const uFlatLeaf = { value: 0 };
-// Far-off twigs are thinner than a pixel. A plain cut-off turns their soft small copies into solid leaf-like clumps or
-// into nothing, so each pixel draws its own cut-off instead and a crown keeps its real share of sky (hashed alpha test).
+// Coverage-preserving mip alpha lift without hashed dot speckling: keeps thin bare branches continuous at distance
+// instead of exploding into isolated single-texel dark dots against a bright sky.
 const TWIGS = `float twigCover(float a, vec2 uv, float res, float far) {
   float lod = max(0., log2(max(length(dFdx(uv)), length(dFdy(uv))) * res));
-  vec3 p = fract(vec3(floor(uv * res / exp2(floor(lod))).xyx) * .1031); p += dot(p, p.yzx + 33.33);
-  float cut = mix(mix(.50, .30, far), .09 + .60 * fract((p.x + p.y) * p.z), clamp(lod - .9, 0., 1.) * far);
-  return step(cut, a * (1. + lod * .07));
+  float boost = 1. + min(lod, 3.2) * mix(.20, .36, far);
+  return clamp(a * boost, 0., 1.);
 }
 `;
 function treeMaterial(bark) {
@@ -381,8 +423,8 @@ function treeMaterial(bark) {
         if (vTree.x > .5) {
           diffuseColor = texture2D(map, vMapUv);
           bool spruce = vMapUv.x > .5 && vMapUv.y < .5;
-          if (spruce || uLeaf > .5) diffuseColor.a = min(1., diffuseColor.a * (1. + log2(max(1., length(fwidth(vMapUv)) * ${LOW ? '512.' : '1024.'})) * .08));
-          else diffuseColor.a = twigCover(diffuseColor.a, vMapUv, ${LOW ? '1024.' : '2048.'}, smoothstep(55., 95., length(vViewPosition)));
+          if (spruce || uLeaf > .5) diffuseColor.a = min(1., diffuseColor.a * (1. + min(3.0, log2(max(1., length(fwidth(vMapUv)) * ${LOW ? '512.' : '1024.'}))) * .13));
+          else diffuseColor.a = twigCover(diffuseColor.a, vMapUv, ${LOW ? '1024.' : '2048.'}, smoothstep(40., 95., length(vViewPosition)));
           if (uLeaf > .5 && !spruce && diffuseColor.g > .12) diffuseColor.rgb *= mix(uLA, uLB, vMix) * 1.5;
         } else {
           float row = floor((vBark.x + 50.) / 100.);
@@ -493,9 +535,9 @@ function flatMesh(cap, hide = null) {
       .replace('#include <worldpos_vertex>', 'vec4 worldPosition = root;');
     s.fragmentShader = 'uniform float uFlatLeaf, uSno; varying float vTone;\n' + TWIGS + FOLIAGE_SSS + s.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
-        if (vMapUv.x > .5 && vMapUv.y < .5) diffuseColor.a = min(1., diffuseColor.a * (1. + log2(max(1., length(fwidth(vMapUv)) * ${LOW ? '512.' : '1024.'})) * .06));
+        if (vMapUv.x > .5 && vMapUv.y < .5) diffuseColor.a = min(1., diffuseColor.a * (1. + min(3.0, log2(max(1., length(fwidth(vMapUv)) * ${LOW ? '512.' : '1024.'}))) * .12));
         else diffuseColor.a = twigCover(diffuseColor.a, vMapUv, ${LOW ? '512.' : '1024.'}, 1.);
-        diffuseColor.rgb *= mix(.58, 1., smoothstep(.12, .8, fract(vMapUv.y * 2.))) * vTone; // a crown shades its own lower half`)
+        diffuseColor.rgb *= mix(.74, 1., smoothstep(.12, .8, fract(vMapUv.y * 2.))) * vTone; // soft underside self-shading without black clumps`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90 = 0.; material.specularColorBlended *= .18;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         #if NUM_DIR_LIGHTS > 0
@@ -630,10 +672,10 @@ async function loadTrees() {
   const twig = k => twigs[k] ||= twigAtlas(LOW ? 1024 : 2048, k, ashLeaf);
   onSeason(({ id, snowy }) => {
     const k = stateOf(id, snowy);
-    material.map = maps[k] ||= mkTex(twig(k), false);
+    material.map = maps[k] ||= bleedAtlasTex(twig(k), atlasBleedColors(k === 'leaf'));
     material.userData.uLeaf.value = uFlatLeaf.value = k === 'leaf' ? 1 : 0;
   });
-  forest = { geos, material, flat: k => flats[k] ||= mkTex(flatAtlas(geos, twig(k), k === 'snow'), false) };
+  forest = { geos, material, flat: k => flats[k] ||= bleedAtlasTex(flatAtlas(geos, twig(k), k === 'snow'), atlasBleedColors(k === 'leaf')) };
 }
 const stateOf = (id, snowy) => SEASONS[id].leaf ? 'leaf' : snowy ? 'snow' : 'bare';
 export const treesReady = () => !!forest;
