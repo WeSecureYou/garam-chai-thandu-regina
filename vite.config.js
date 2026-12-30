@@ -14,8 +14,11 @@ const patient = { name: 'patient-shaders', enforce: 'pre', transform(code, id) {
   else renderer.render( drawStart, drawCount );`);
   put('const program = setProgram( camera, scene, geometry, material, object );', 'const program = setProgram( camera, scene, geometry, material, object );\nif ( program === null ) return;');
   put('let refreshProgram = false;', 'if ( program.drawn !== true ) { if ( _this.patient === true && object.parent !== null && ( object.drawn !== true || material.isMeshDepthMaterial === true ) && program.isReady() === false ) return null; program.drawn = true; } if ( material.isMeshDepthMaterial !== true ) object.drawn = true;\nlet refreshProgram = false;');
+  // Shadow pictures draw only the instances inside their light's box (src/shortlist.js).
+  put('object.modelViewMatrix.multiplyMatrices( shadowCamera.matrixWorldInverse, object.matrixWorld );', `if ( object.isInstancedMesh && scope.sift ) { objects.update( object ); object = scope.sift( object, _frustum, light ); }
+				object.modelViewMatrix.multiplyMatrices( shadowCamera.matrixWorldInverse, object.matrixWorld );`);
   // Filter only this camera's colour list, before sorting. Shadows walk the scene separately.
-  put('currentRenderList.finish();', 'currentRenderList.finish();\nif ( camera.cityView ) camera.cityView.filter( scene, camera, currentRenderList, _frustum );');
+  put('currentRenderList.finish();', 'currentRenderList.finish();\nif ( camera.cityView ) camera.cityView.filter( scene, camera, currentRenderList, _frustum );\nif ( _this.shortlist ) _this.shortlist.view( camera, currentRenderList, _frustum, objects );');
   return { code, map: null };
 } };
 export default defineConfig({ base: './', plugins: [patient], define: { __PEOPLE__: mark('public/people'), __SCAN__: mark('public/scan') }, build: { target: 'es2022', chunkSizeWarningLimit: 3000 },

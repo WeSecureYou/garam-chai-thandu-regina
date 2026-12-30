@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { daylight, smooth as ss, MOOD, DULL } from './daylight.js';
 import { createAtmosphere } from './atmosphere.js';
 import { Cascade } from './cascade.js';
+import { installShortlists } from './shortlist.js';
 import { MIST_PARS, MIST_FRAGMENT, mistNow } from './mist.js';
 
 const mix = THREE.MathUtils.lerp;
@@ -183,7 +184,7 @@ export class Sky {
     this.sun.shadow.normalBias = .038;
     this.sun.shadow.radius = 1.55;
     scene.add(this.sun, this.sun.target);
-    this.cascade = new Cascade(scene); this.cascade.size(q.sunNear, q.sunNearMap);
+    this.cascade = new Cascade(scene); this.cascade.size(q.sunNear, q.sunNearMap); installShortlists(renderer, this.cascade.light);
 
     this.hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, .5);
     scene.add(this.hemi);
