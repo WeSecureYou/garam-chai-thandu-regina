@@ -213,6 +213,7 @@ function groundMats(U, opt, gU, M) {
       uCarP: U.carP || { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
       uLP: U.lampP, uLC: U.lampC, uLN: U.lampN, uCarW: U.carW, uRain: U.rain,
       uCarC: U.carC || { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
+      uGarba: (U.garba ||= { value: new THREE.Vector3(1e6, 1e6, 0) }),
     });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${base ? '' : 'attribute vec4 a1,a2; varying vec4 v1,v2;'} varying vec2 vW;`)
@@ -231,6 +232,7 @@ uniform float uSnow,uWet,uTime,uNight,uQual,uSno,uLit;
 uniform vec3 uGA,uGB;
 ${SNOW_GLSL}
 uniform vec3 uSun;
+uniform vec3 uGarba;
 uniform vec4 uCarP[8],uCarC[8];
 ${LAMP_GLSL}
 ${SCAN_GLSL}
@@ -1174,6 +1176,129 @@ vec2 pudRip(vec2 p,float t,float pool){
           gSnow=mix(gSnow,1.-bare*town,sm2); gPud*=1.-sm2; gWet*=1.-sm2; gPaint*=1.-sm2*.8;
         }
         if(l<1.5&&uSno<.999){ c=mix(gc,c,sm); gR=mix(mix(.96,gTR,gTw),gR,sm); gN=mix(gcN*.9,gN,sm); gSnow=sm; gPud=gTP*(1.-sm); gWet=gTF*(1.-sm); }
+        // Victoria Park round dance floor around the mandap (concrete slabs, brick soldier-course bands, curb & worn grass apron)
+        if(l<1.5){
+          vec2 gRel=vW-uGarba.xy;
+          float gD2=dot(gRel,gRel);
+          if(gD2<158.76){
+            float gD=sqrt(gD2);
+            float gFw=max(pixelFootprint,.004);
+            float gAng=atan(gRel.y,gRel.x);
+            vec2 gRad=gD>.01?gRel/gD:vec2(1.,0.);
+            vec2 gTan=vec2(-gRad.y,gRad.x);
+            // Worn turf / soil apron softly blending the outer stone curb into park grass
+            float gEdgeW=gD+(n2.r-.5)*.42+(n3.g-.5)*.22;
+            float gSoil=(1.-smoothstep(10.85,12.05,gEdgeW))*smoothstep(10.75,11.08,gD);
+            vec3 soilCol=mix(vec3(.13,.105,.068),vec3(.20,.165,.105),n2.g*.6+n3.r*.4);
+            c=mix(c,soilCol,gSoil*.62*(1.-sm*.75));
+            // Outer curb contact shadow tucked right onto the grass
+            float gOutSh=1.-.34*(1.-smoothstep(10.98,11.28,gD))*smoothstep(10.94,11.01,gD);
+            c*=mix(gOutSh,1.,sm*.55);
+            // Hardscape plaza disk (r <= 11.0m) with AA edge
+            float pM=1.-smoothstep(10.96-gFw,11.03+gFw,gD);
+            if(pM>.002){
+              // Scanned Poly Haven concrete & red clay brick textures already bound in world.js
+              vec2 cU=vW/2.55+warp*.06;
+              vec3 cTex=scD(cU,4);
+              vec2 cNm=sN(cU,4)*.45;
+              float pGrit=0., pAggH=.5;
+              if(gDCam<55.){
+                vec4 pGr=textureGrad(tGrit,ROT1*vW/1.4,ROT1*wpX/1.4,ROT1*wpY/1.4);
+                pGrit=(pGr.r-.5)*2.*(1.-smoothstep(30.,55.,gDCam));
+                pAggH=pGr.a;
+              }
+              // Concentric ring layout: inner brick apron (5.2..5.95), inner slabs (5.95..7.78), mid brick band (7.78..8.22), outer slabs (8.22..10.12), outer brick border (10.12..10.56), precast curb (10.56..11.00)
+              float bInner=1.-smoothstep(5.91-gFw,5.96+gFw,gD);
+              float bMid=smoothstep(7.74-gFw,7.79+gFw,gD)*(1.-smoothstep(8.18-gFw,8.23+gFw,gD));
+              float bOuter=smoothstep(10.08-gFw,10.13+gFw,gD)*(1.-smoothstep(10.52-gFw,10.57+gFw,gD));
+              float isBrick=clamp(max(max(bInner,bMid),bOuter),0.,1.);
+              float isCurb=smoothstep(10.53-gFw,10.58+gFw,gD);
+              // Radial & concentric expansion joints on concrete fan slabs
+              float isOuterSlab=smoothstep(8.18,8.25,gD);
+              float segN=mix(16.,24.,isOuterSlab);
+              float segId=floor((gAng+3.14159265)/6.2831853*segN);
+              float ringId=isOuterSlab>0.5?1.:0.;
+              float angF=fract((gAng+3.14159265)/6.2831853*segN);
+              float jRad=min(angF,1.-angF)*(6.2831853*gD/segN);
+              float jCon=min(min(abs(gD-5.94),abs(gD-7.77)),min(abs(gD-8.20),min(abs(gD-10.11),abs(gD-10.55))));
+              float jLine=max(bnd(jRad,0.,.013),bnd(jCon,0.,.014))*(1.-gFar*.5);
+              // Precast curb joints (~52 stones around circumference)
+              float cAngF=fract((gAng+3.14159265)/6.2831853*52.);
+              float cJoint=bnd(min(cAngF,1.-cAngF)*(6.2831853*gD/52.),0.,.014)*(1.-gFar*.5);
+              float cId=floor((gAng+3.14159265)/6.2831853*52.);
+              // Weathered warm grey-buff concrete slabs (per-slab tone variation + foot-traffic dance wear)
+              float hSl=h21g(vec2(segId,ringId+3.7));
+              float hSl2=h21g(vec2(segId+11.3,ringId+9.1));
+              float gWornT=(gD-7.85)/1.75;
+              float wornPath=exp(-gWornT*gWornT)*(.55+.45*n2.g);
+              vec3 concCol=mix(vec3(.24,.225,.20),vec3(.36,.34,.30),clamp(hSl*.62+n2.g*.38,0.,1.));
+              concCol*=max(.55,1.+pGrit*.38)*mix(clamp(cTex,vec3(.58),vec3(1.38)),vec3(1.),gFar*.55);
+              concCol*=.92+.16*hSl2;
+              concCol=mix(concCol,concCol*1.12,wornPath*.32); // slightly burnished dance ring
+              concCol*=1.-.26*smoothstep(.58,.75,n3.g*.55+n2.r*.45); // grime & weathering patches
+              // Hairline cracks across a few concrete slabs
+              if(gDCam<36.){
+                vec4 pWr=textureGrad(tWear,vW/8.7+.17,wpX/8.7,wpY/8.7);
+                float pCrk=max(crackLine(pWr.r*.25,.005),crackLine(pWr.g*.25-.005,.004)*.55)*(1.-smoothstep(20.,36.,gDCam));
+                concCol*=1.-pCrk*.55;
+              }
+              // Red clay paver soldier-course rings (aligned radially along the dance circle!)
+              float brickArc=gAng*gD;
+              vec2 bUv=vec2(gD,brickArc)/1.18;
+              vec3 bTex=scD(bUv,5);
+              vec2 bNm=sN(bUv,5)*.78;
+              float bCourse=abs(fract(brickArc/.108)-.5);
+              float bMortar=bnd(.5-bCourse,0.,.06)*(1.-gFar*.55);
+              vec3 brickCol=mix(vec3(.225,.108,.076),vec3(.315,.158,.108),clamp(n2.g*.55+h21g(vec2(floor(brickArc/.108),floor(gD/.25)))*.45,0.,1.));
+              brickCol*=mix(clamp(bTex,vec3(.55),vec3(1.35)),vec3(1.),gFar*.5);
+              brickCol=mix(brickCol,vec3(.12,.105,.09),bMortar*.68);
+              // Precast concrete curb ring
+              float hc=h21g(vec2(cId,17.3));
+              vec3 curbCol=mix(vec3(.30,.285,.258),vec3(.41,.385,.345),hc*.65+n2.r*.35)*mix(clamp(cTex,vec3(.62),vec3(1.3)),vec3(1.),gFar*.55);
+              float cBevel=smoothstep(10.82,10.97,gD);
+              curbCol*=mix(1.06,.74,cBevel);
+              curbCol=mix(curbCol,vec3(.07,.06,.048),cJoint*.75);
+              // Combine materials & darken recessed joints
+              vec3 pCol=mix(concCol,brickCol,isBrick);
+              pCol=mix(pCol,vec3(.075,.065,.052),jLine*.72*(1.-isCurb));
+              pCol=mix(pCol,curbCol,isCurb);
+              float pR=mix(mix(.82,.70,pAggH),mix(.86,.68,clamp(dot(bTex,vec3(.333))-.5,0.,1.)),isBrick);
+              pR=mix(pR,.84,isCurb);
+              vec2 pN=mix(cNm,gRad*bNm.x+gTan*bNm.y,isBrick);
+              pN=mix(pN,cNm*.7+gRad*cBevel*.65,isCurb);
+              pN+=gTan*((step(.5,angF)*2.-1.)*bnd(jRad,0.,.022)*(1.-isCurb)*.42);
+              pN*=(1.-gFar*.8);
+              // Winter snow: sweeps bare on the central dance circle, banks around outer curb & wind drifts
+              float gCurbBank=smoothstep(9.55,10.92,gD+(n2.r-.5)*.55);
+              float gDrift=smoothstep(.46,.76,big*.78+n2.r*.22+(n3.g-.5)*.22);
+              float gTrkT=(gD-7.9)/1.85;
+              float gTrackFree=1.-exp(-gTrkT*gTrkT)*.76;
+              float gSn=clamp(max(gCurbBank*.92,gDrift*gTrackFree*.64),0.,1.)*sm;
+              // Rain wetness & crisp shallow puddles (identical to sidewalks)
+              float gPf=n1.r*.56+n2.g*.44+(n3.r-.5)*.05;
+              float gPTh=.64-uSoak*.10, gPEw=.012+gFw*.7;
+              float gP2=pudEnable*smoothstep(gPTh-gPEw,gPTh+gPEw,gPf)*(1.-smoothstep(.05,.30,gSn))*(1.-isCurb*.65);
+              float gPRim=pudEnable*smoothstep(gPTh-.055,gPTh-.004,gPf)*(1.-gP2)*(1.-smoothstep(.05,.30,gSn))*(1.-isCurb*.65);
+              float gW2=max(gWl*SOAK(smoothstep(.38,.68,n2.r*.7+n1.b*.3)),min(1.,uRain*1.5)*(.78+.3*n2.g))*(1.-smoothstep(.15,.72,gSn));
+              float gWetAgg=(1.-smoothstep(.18,.72,pAggH))*gW2;
+              pCol*=mix(1.,.40,max(gW2*.90,gP2))*(1.-gPRim*.30);
+              pR=mix(pR,mix(.20,.075,gWetAgg),gW2);
+              pR=mix(pR,.04,gP2);
+              pN=pN*mix(1.,.38,gW2)*mix(1.,.06,gP2)+pudRip(vW,uTime,gP2);
+              // Blend winter snow cleanly on top of the stone floor
+              pCol=mix(pCol,snowCol,gSn);
+              pR=mix(pR,snowR,gSn);
+              pN=mix(pN,snN,gSn);
+              c=mix(c,pCol,pM);
+              gR=mix(gR,pR,pM);
+              gN=mix(gN,pN,pM);
+              gSnow=mix(gSnow,gSn,pM);
+              gWet=mix(gWet,gW2,pM);
+              gPud=mix(gPud,gP2,pM);
+              gSpec=mix(gSpec,.50,pM);
+            }
+          }
+        }
         // Real-time top-down snow tracks (tyres + footprints): skipped on Low and in summer/rain (uTrackOn=0).
         if(hi>.25 && uTrackOn>.5 && gDCam<36. && gKerb<.85){
           vec2 trkOff=abs(vW-uTrack.xy);

@@ -669,19 +669,12 @@ function buildGarba(R) {
   const rng = mulberry32(77);
   const bright = [0xe63b2e, 0xff9d2e, 0xffd23e, 0x2eab66, 0x2e8de6, 0xc44dd8];
 
-  c.cyl('snow', 17, 17.3, 0.07, 48, { pos: [0, 0.035, 0], color: 0xdbe7f4, topColor: 0xf7fbff });
-  c.cyl('painted', 11, 11.2, 0.06, 40, { pos: [0, 0.09, 0], color: 0xaec0d2, topColor: 0xc2d2e2 });
-  c.cyl('painted', 5.4, 5.6, 0.09, 32, { pos: [0, 0.13, 0], color: 0x9a5638, topColor: 0xb06a44 });
+  // Round concrete/paver dance floor now lives flush in world.js (wet in rain, snowy only in winter);
+  // keep the mandap plinth grounded flush at y=0 and perimeter snow mounds for winter.
+  c.cyl('painted', 5.35, 5.65, 0.18, 32, { pos: [0, 0.09, 0], color: 0x8f4d31, topColor: 0xa65f3d });
   c.add('sign', new THREE.CircleGeometry(4.9, 32), {
     pos: [0, 0.182, 0], rot: [-Math.PI / 2, 0, 0], uvRect: R.rangoli,
   });
-  for (let i = 0; i < 26; i++) {
-    const a = rng() * Math.PI * 2, rr = 6 + rng() * 4.5;
-    c.cyl('painted', 0.16, 0.16, 0.015, 8, {
-      pos: [Math.cos(a) * rr, 0.125, Math.sin(a) * rr], rot: [0, rng() * 3, 0], scale: [1, 1, 0.55],
-      color: 0x8fa3b8,
-    });
-  }
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2 + rng() * 0.2;
     snowMound(c, Math.cos(a) * 15.9, Math.sin(a) * 15.9, 0.9 + rng() * 0.5);
@@ -761,7 +754,7 @@ function buildGarba(R) {
   }
 
   // Stage at back (-Z)
-  c.rbox('painted', 9, 0.7, 3.6, 0.04, { pos: [0, 0.45, -12.8], color: 0x175e54 }, 2);
+  c.rbox('painted', 9, 0.8, 3.6, 0.04, { pos: [0, 0.4, -12.8], color: 0x175e54 }, 2);
   c.rbox('painted', 9.1, 0.1, 3.7, 0.03, { pos: [0, 0.83, -12.8], color: 0x7a4a26 }, 2);
   c.rbox('painted', 8.6, 2.3, 0.14, 0.03, { pos: [0, 2.0, -14.45], color: 0x14457e }, 2);
   c.signPlane(8.2, 1.95, R.stage, { pos: [0, 2.0, -14.37] });
