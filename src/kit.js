@@ -361,6 +361,7 @@ export class Kit {
           tris += g.index ? g.index.count / 3 : g.attributes.position.count / 3;
           const im = new THREE.InstancedMesh(g, getMat(c.material), maxCount);
           im.frustumCulled = true;
+          im.userData.cullInstances = true;
           im.matrixAutoUpdate = false;
           im.castShadow = !isLo && !NO_SHADOW.has(id);
           im.receiveShadow = !isLo;

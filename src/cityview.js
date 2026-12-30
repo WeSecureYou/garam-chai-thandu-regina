@@ -4,6 +4,7 @@
 import { Matrix4, Sphere } from 'three';
 
 const N = 768, SCALE = N / 5, MID = N / 2, RANGE = 240;
+const PAD = .75; // extra metres around silhouettes, including small animation and wind offsets
 const { abs, min, max, ceil, floor } = Math;
 const identity = new Matrix4();
 
@@ -48,7 +49,7 @@ export class CityView {
       if (min(a, b) <= this.near || max(a, b) > RANGE) continue;
       const l = MID + SCALE * (fx * az - fz * ax) / a, r = MID + SCALE * (fx * bz - fz * bx) / b;
       // The two triangles wind left to right on a front face. Only fill whole columns.
-      const start = max(0, ceil(l + .02)), end = min(N, floor(r - .02));
+      const start = max(0, ceil(l + .25)), end = min(N, floor(r - .25));
       if (start >= end) continue;
       const low = w[i + 4] - y + .03, high = w[i + 5] - y - .03;
       // Reciprocal depth is linear across a wall. Intersect the spans at both ends of each column.
@@ -77,20 +78,23 @@ export class CityView {
     if (left < 0 || right >= N) return false;
     const low = (y - h) / (y < h ? near : far), high = (y + h) / (y > -h ? near : far);
     for (let i = left; i <= right; i++) {
-      if (this.depth[i] + .5 >= near || this.bottom[i] >= low || this.top[i] <= high) return false;
+      if (this.depth[i] + 1 >= near || this.bottom[i] >= low || this.top[i] <= high) return false;
     }
     return true;
   }
 
   hidden(o, g, frustum) {
     if (o.isInstancedMesh) {
+      // Street props rewrite the CPU array over several frames while the GPU still draws
+      // the last upload. Only test batches that publish all positions in one frame.
+      if (!o.userData.cullInstances) return false;
       // A batch can straddle several streets. Stop on the first surviving instance, never
       // shorten the shared buffer (shadow and mirror passes need all the instances).
       if (!g.boundingSphere || o.count > 96 || !o.matrixWorld.equals(identity)) return false;
       for (let i = 0; i < o.count; i++) {
         o.getMatrixAt(i, this.instance);
         const s = this.ball.copy(g.boundingSphere).applyMatrix4(this.instance), c = s.center;
-        s.radius += .35;
+        s.radius += PAD;
         if (frustum.intersectsSphere(s) && !this.covered(c.x, c.y, c.z, s.radius, s.radius, s.radius)) return false;
       }
       return true;
@@ -101,10 +105,10 @@ export class CityView {
       if (!frustum.intersectsBox(box)) return true;
       const a = box.min, b = box.max;
       return this.covered((a.x + b.x) * .5, (a.y + b.y) * .5, (a.z + b.z) * .5,
-        (b.x - a.x) * .5 + .2, (b.y - a.y) * .5 + .2, (b.z - a.z) * .5 + .2);
+        (b.x - a.x) * .5 + PAD, (b.y - a.y) * .5 + PAD, (b.z - a.z) * .5 + PAD);
     }
     if (!g.boundingSphere) return false;
-    const s = this.ball.copy(g.boundingSphere).applyMatrix4(o.matrixWorld), c = s.center, r = s.radius + .35;
+    const s = this.ball.copy(g.boundingSphere).applyMatrix4(o.matrixWorld), c = s.center, r = s.radius + PAD;
     return this.covered(c.x, c.y, c.z, r, r, r);
   }
 
@@ -112,7 +116,7 @@ export class CityView {
     let n = 0;
     for (let i = 0; i < items.length; i++) {
       const item = items[i], o = item.object, m = item.material;
-      if (o.isMesh && o.drawn && (o.frustumCulled || o.userData.parked) && !o.isSkinnedMesh && !o.isBatchedMesh &&
+      if (o.isMesh && o.drawn && (o.frustumCulled || o.userData.cullInstances) && !o.isSkinnedMesh && !o.isBatchedMesh &&
           m.depthTest && !m.isShaderMaterial && !m.stencilWrite && !o.morphTargetInfluences && this.hidden(o, item.geometry, frustum)) continue;
       items[n++] = item;
     }
