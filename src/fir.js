@@ -318,9 +318,10 @@ export function buildFir(fir, lv = 0) {
   // Mid LOD drops branch sticks so its triangle budget goes into more, smaller drooping sprays (never big countable fans).
   const flat = new THREE.Vector3(), way = new THREE.Vector3(), here = new THREE.Vector3();
   const out = new THREE.Vector3(), ahead = new THREE.Vector3(), beside = new THREE.Vector3(), prev = new THREE.Vector3();
-  const riseScale = lv === 0 ? 0.84 : lv === 1 ? 1.00 : 2.50;
+  const riseScale = lv === 0 ? 0.84 : lv === 1 ? 1.01 : 2.50;
   const gapScale = lv === 0 ? 0.88 : lv === 1 ? 1.38 : 3.05;
-  const twigScale = lv === 0 ? 1.12 : lv === 1 ? 1.04 : 1.42;
+  // Mid/far LODs (desktop Low draws lv=1/2): enlarge & droop sprays so the cone reads full at the same or fewer triangles.
+  const twigScale = lv === 0 ? 1.12 : lv === 1 ? 1.62 : 2.52;
   const useArch = false;
 
   let turn = next() * Math.PI * 2;
@@ -369,21 +370,24 @@ export function buildFir(fir, lv = 0) {
         if (beside.lengthSq() < 1e-6) beside.set(-out.z, 0, out.x);
         beside.normalize();
 
-        // Side hanging sprays — rolled and drooping to drape naturally across whorl gaps.
+        // Side hanging sprays — on lv=1/2 pitch steeper downward & turn broader faces toward the horizon to curtain whorl gaps.
         const sideSign = nSide % 2 ? 1 : -1;
-        flat.crossVectors(beside, ahead).normalize().applyAxisAngle(ahead, vary(0.42) + sideSign * (0.20 + 0.20 * next()));
+        flat.crossVectors(beside, ahead).normalize().applyAxisAngle(ahead, vary(0.42) + sideSign * (lv === 0 ? (0.20 + 0.20 * next()) : (0.34 + 0.24 * next())));
         if (flat.y < 0) flat.negate();
-        way.copy(ahead).multiplyScalar(0.56 + vary(0.16)).addScaledVector(beside, sideSign * (0.72 + vary(0.12)));
-        way.y -= 0.22 + 0.28 * next();
+        way.copy(ahead).multiplyScalar(lv === 0 ? (0.56 + vary(0.16)) : (0.48 + vary(0.14))).addScaledVector(beside, sideSign * (lv === 0 ? (0.72 + vary(0.12)) : (0.64 + vary(0.12))));
+        way.y -= lv === 0 ? (0.22 + 0.28 * next()) : lv === 1 ? (0.68 + 0.34 * next()) : (0.82 + 0.36 * next());
         way.normalize();
 
-        const sprayLen = twig * twigScale * heightSpray * (0.78 + 0.32 * next()) * (1.0 - 0.24 * s);
-        const ao = clamp(0.42 + 0.42 * s + 0.18 * heightFrac + vary(0.05), 0.40, 1.0);
+        const coneFill = lv === 0 ? 1.0 : (0.76 + 0.40 * down);
+        const sprayLen = twig * twigScale * coneFill * heightSpray * (0.78 + 0.32 * next()) * (1.0 - 0.22 * s);
+        const ao = lv === 0
+          ? clamp(0.42 + 0.42 * s + 0.18 * heightFrac + vary(0.05), 0.40, 1.0)
+          : clamp(0.24 + 0.56 * s + 0.16 * heightFrac + vary(0.05), 0.22, 1.0);
         // Upward, outer, sky-exposed sprays carry snow pillows + tip dusting in winter; inner/lower stay mostly bare with light frost.
         const snowEligible = lv === 2
           ? (s > 0.18 && next() < 0.68)
           : (flat.y > 0.42 && (s > 0.20 || heightFrac > 0.42) && next() < (0.52 + 0.34 * s * (0.45 + 0.55 * heightFrac)));
-        const wideScale = lv === 2 ? 0.64 : lv === 1 ? 0.56 : 0.60;
+        const wideScale = lv === 2 ? 1.08 : lv === 1 ? 0.90 : 0.60;
         spray(here, way, flat, out, sprayLen, wideScale, ao, snowEligible, 0.08 * s, useArch);
 
         // On near LOD, add a flatter upper-crown snow pillow spray resting ON TOP of outer/mid branches.
@@ -404,7 +408,7 @@ export function buildFir(fir, lv = 0) {
       if (flat.y < 0) flat.negate();
       const tipAo = clamp(0.82 + 0.18 * heightFrac + vary(0.05), 0.72, 1.0);
       const tipSnow = flat.y > 0.28 && next() < 0.78;
-      spray(here, ahead.clone().normalize(), flat, out, twig * twigScale * heightSpray * 0.82, lv === 2 ? 0.62 : 0.56, tipAo, tipSnow, 0.12, false);
+      spray(here, ahead.clone().normalize(), flat, out, twig * twigScale * (lv === 0 ? 1.0 : (0.76 + 0.38 * down)) * heightSpray * 0.82, lv === 2 ? 0.92 : lv === 1 ? 0.80 : 0.56, tipAo, tipSnow, 0.12, false);
     }
   }
 
