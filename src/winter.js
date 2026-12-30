@@ -197,10 +197,11 @@ function* build(R, o) {
     yield;
     const rad = reach(NE, NA2, put => { for (let k = 0; k < far.length; k++) put(k / NA2 | 0, k % NA2, far[k]); }, .1);
     const w = knownW('Head');
-    yield* S.grid(NE + 1, NA2, (r, c) => { const a = c / NA2 * PI * 2, t = r ? rows[r - 1] : 0, e = base[c] + (PI / 2 - base[c]) * t, R0 = rad[(r ? r - 1 : 0) * NA2 + c];
+    const nRib = Math.round(PI * 2 * .1 / .0115);
+    yield* S.grid(NE + 1, NA2 + 1, (r, c) => { const ci = c % NA2, a = c / NA2 * PI * 2, t = r ? rows[r - 1] : 0, e = base[ci] + (PI / 2 - base[ci]) * t, R0 = rad[(r ? r - 1 : 0) * NA2 + ci];
       const band = r && t < .3, rr = R0 + (r === 0 ? -.002 : band ? .0105 : .0075);
       const x = cos(e) * sin(a) * rr, y = c0.y + sin(e) * rr + .026 * smooth(.45, 1, t) - (r === 0 ? .004 : 0), z = c0.z + cos(e) * cos(a) * rr - .03 * smooth(.4, 1, t);
-      S.vert(x, y, z, TOQUE, band || r === 0 ? a * .1 : a * .075, w); });
+      S.vert(x, y, z, TOQUE, (c / NA2) * nRib * .0115, w); }, false);
   }
 
   /* scarf wound round the neck, one end down the front */
