@@ -755,9 +755,12 @@ export class SkyLife {
         attribute vec4 aOffset;
         ${flightFn}
         varying vec2 vUv;
+        varying vec3 vWPos;
+        varying vec3 vWNorm;
         varying float vKind;
         varying float vVis;
         varying float vSeed;
+        varying float vOutCam;
 
         mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c,0,-s, 0,1,0, s,0,c); }
 
@@ -765,6 +768,9 @@ export class SkyLife {
           if (abs(aKind - aIKind) > 0.25) {
             gl_Position = vec4(0.0, 0.0, 0.0, 0.0);
             vVis = 0.0;
+            vOutCam = 0.0;
+            vWPos = vec3(0.0);
+            vWNorm = vec3(0.0, 1.0, 0.0);
             return;
           }
           vec3 basePos;
@@ -772,6 +778,8 @@ export class SkyLife {
           getFlight(aMode, aParam, aOffset, basePos, yaw, pitch, roll, vis);
 
           vec3 p = position;
+          vec3 wn = vec3(0.0, 1.0, 0.0);
+          float outCam = 1.0;
           if (aKind < 0.5) {
             // Contrail spreads softly from tight behind wings (~11m) to wide wispy plume (~68m)
             float width = mix(11.0, 72.0, pow(uv.y, 0.72));
@@ -780,14 +788,27 @@ export class SkyLife {
             p.x += sin(uv.y * 9.0 + uTime * 0.22 + aOffset.w) * uv.y * 16.0;
             p.y += sin(uv.y * 6.0 + aOffset.w * 2.0) * uv.y * 8.0;
           } else {
-            p *= 1.0;
+            // Smooth radial outward normal for volumetric edge falloff on searchlight cone
+            float tH = clamp(-p.y / 155.0, 0.0, 1.0);
+            vec3 rel = vec3(p.x, 0.0, p.z - 58.0 * tH);
+            float rl = max(length(rel.xz), 0.001);
+            wn = rotY(yaw) * normalize(vec3(rel.x, 0.164 * rl, rel.z));
+            // Fade completely when camera is inside or right beside the cone
+            vec3 lc = rotY(-yaw) * (cameraPosition - basePos);
+            float tC = clamp(-lc.y / 155.0, 0.0, 1.0);
+            float rConeAtC = mix(0.55, 26.0, tC);
+            float dAxis = length(vec2(lc.x, lc.z - 58.0 * tC));
+            outCam = (lc.y < 12.0 && lc.y > -175.0) ? smoothstep(rConeAtC + 2.0, rConeAtC + 26.0, dAxis) : 1.0;
           }
 
           vec3 wp = basePos + rotY(yaw) * p;
           vUv = uv;
+          vWPos = wp;
+          vWNorm = wn;
           vKind = aKind;
           vVis = vis;
           vSeed = aOffset.w;
+          vOutCam = outCam;
           gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
         }
       `,
@@ -795,18 +816,26 @@ export class SkyLife {
         uniform float uTime, uDay, uNight, uDusk, uGold, uOvercast;
         uniform vec3 uSunCol;
         varying vec2 vUv;
-        varying float vKind, vVis, vSeed;
+        varying vec3 vWPos, vWNorm;
+        varying float vKind, vVis, vSeed, vOutCam;
 
         void main() {
           if (vVis < 0.05) discard;
 
           if (vKind > 0.5) {
-            // Helicopter night searchlight cone
+            // Helicopter night searchlight cone: soft radial falloff, faint glow, none when camera is inside
             float beamOn = smoothstep(0.22, 0.65, uNight);
-            if (beamOn < 0.01) discard;
-            float fadeY = pow(1.0 - vUv.y, 1.65) * smoothstep(0.0, 0.05, vUv.y);
-            float a = fadeY * beamOn * 0.20;
-            gl_FragColor = vec4(vec3(0.95, 0.92, 0.80), a);
+            if (beamOn < 0.01 || vOutCam < 0.005) discard;
+            vec3 toCam = cameraPosition - vWPos;
+            float camDist = length(toCam);
+            vec3 viewD = toCam / max(camDist, 1e-4);
+            float face = abs(dot(normalize(vWNorm), viewD));
+            float edgeSoft = pow(face, 2.8);
+            float nearFade = smoothstep(18.0, 58.0, camDist);
+            float fadeY = pow(1.0 - vUv.y, 2.1) * smoothstep(0.0, 0.08, vUv.y);
+            float a = fadeY * edgeSoft * beamOn * vOutCam * nearFade * 0.075;
+            if (a < 0.004) discard;
+            gl_FragColor = vec4(vec3(0.92, 0.90, 0.80), a);
             #include <colorspace_fragment>
             return;
           }
