@@ -892,10 +892,46 @@ function buildToranagate(R) {
     c.lathe('painted', [[0, 0], [0.95, 0], [1.0, 0.18], [0.72, 0.62], [0.38, 0.95], [0.16, 1.2], [0, 1.32]], 12, { pos: [x, 6.95, 0], rot: [0, Math.PI / 4, 0], color: 0x1f7a6d, topColor: 0x2a9d8f });
     c.sphere('metal', 0.11, 8, 6, { pos: [x, 8.42, 0], color: 0xe6ad35 });
     c.cone('metal', 0.05, 0.3, 7, { pos: [x, 8.62, 0], color: 0xe6ad35 });
-    // low stone wall extending outward
+    // Low carved sandstone side wall extending outward: damp base course, coursed ashlar blocks, recessed relief panel, weathered coping cap & drip stains
     const wx = sx * 10.6;
-    c.rbox('painted', 4.9, 1.05, 0.55, 0.06, { pos: [wx, 0.55, 0], color: 0xc9b795 }, 1);
-    c.rbox('painted', 0.7, 1.5, 0.7, 0.06, { pos: [sx * 12.9, 0.75, 0], color: 0xb85c2e }, 1);
+    const stone = [0xb6a382, 0xa89574, 0x9c8a6a, 0xae9c7d];
+    // Darker damp splash plinth sitting solidly at y=0
+    c.box('painted', 4.95, 0.24, 0.62, { pos: [wx, 0.12, 0], color: 0x6f6556 });
+    // Two staggered courses of ashlar sandstone blocks with subtle joint reveals & colour shift
+    for (let row = 0; row < 2; row++) {
+      const yR = 0.40 + row * 0.30;
+      const nB = 5;
+      const bw = 4.55 / nB;
+      for (let b = 0; b < nB; b++) {
+        const bx = wx - 2.275 + (b + 0.5) * bw + (row ? (b % 2 ? 0.06 : -0.06) : 0);
+        const bc = shadeHex(stone[(b + row * 2 + (sx > 0 ? 1 : 0)) % stone.length], 0.90 + rng2(b * 13 + row * 7 + sx * 3) * 0.18);
+        c.box('painted', bw - 0.035, 0.275, 0.54, { pos: [bx, yR, 0], color: bc });
+      }
+    }
+    // Dark mortar backing core so ashlar seams read crisp without see-through gaps
+    c.box('painted', 4.65, 0.72, 0.46, { pos: [wx, 0.58, 0], color: 0x5c5142 });
+    // Carved recessed relief panels with diamond sandstone boss on BOTH faces
+    for (const fz of [-1, 1]) {
+      for (const pxOff of [-1.2, 0.0, 1.2]) {
+        c.box('painted', 0.88, 0.44, 0.05, { pos: [wx + pxOff, 0.56, fz * 0.27], color: 0x827259 });
+        c.box('painted', 0.76, 0.32, 0.04, { pos: [wx + pxOff, 0.56, fz * 0.285], color: 0x9e8c6e });
+        c.box('painted', 0.19, 0.19, 0.05, { pos: [wx + pxOff, 0.56, fz * 0.305], rot: [0, 0, Math.PI / 4], color: 0xc2b090 });
+      }
+      // Subtle rainwater drip stains directly under the coping overhang
+      for (const dx of [-1.6, -0.45, 0.75, 1.75]) {
+        c.box('painted', 0.22, 0.22 + rng2(dx * 11 + fz) * 0.16, 0.02, { pos: [wx + dx, 0.82, fz * 0.275], color: 0x6e604c });
+      }
+    }
+    // Molded overhanging sandstone coping cap + shadow lip underneath
+    c.box('painted', 4.92, 0.06, 0.62, { pos: [wx, 0.94, 0], color: 0x5e5242 });
+    c.box('painted', 5.02, 0.13, 0.70, { pos: [wx, 1.03, 0], color: 0xc2b092 });
+    // Carved end pier with base plinth, recessed vertical band & stepped cap
+    const ex = sx * 12.9;
+    c.box('painted', 0.86, 0.26, 0.86, { pos: [ex, 0.13, 0], color: 0x6f6556 });
+    c.box('painted', 0.72, 1.24, 0.72, { pos: [ex, 0.82, 0], color: 0xa2542b });
+    c.box('painted', 0.82, 0.12, 0.82, { pos: [ex, 1.48, 0], color: 0xc2b092 });
+    c.box('painted', 0.58, 0.10, 0.58, { pos: [ex, 1.59, 0], color: 0x9c8a6a });
+    c.sphere('metal', 0.09, 7, 5, { pos: [ex, 1.71, 0], color: 0xc9962c });
     addSnowPillow(c, 4.9, 0.62, 0.14, [wx, 1.14, 0], [0, 0, 0], sx > 0 ? 31 : 32);
     snowMound(c, x + sx * 1.2, 1.9, 0.8);
   }
@@ -913,15 +949,57 @@ function buildToranagate(R) {
     c.rbox('painted', 0.55, 0.5, 1.5, 0.18, { pos: [x, 7.55, 0], color: 0xb85c2e }, 1);
   }
   addSnowPillow(c, 16.4, 1.75, 0.15, [0, 7.36, 0], [0, 0, 0], 41);
-  const crest = [[3.4, 0.55], [2.7, 0.5], [2.0, 0.5], [1.3, 0.45], [0.7, 0.4]];
+  // Central carved sandstone shikhara crest: stepped cornice mouldings, ratha vertical ribs, recessed chaitya arch relief, weather stains & corner urns
+  const crest = [[3.55, 0.54, 1.62, 0x9e8c6e], [2.85, 0.50, 1.52, 0xa89574], [2.16, 0.48, 1.42, 0x9c896a], [1.46, 0.44, 1.28, 0xb09e7e], [0.82, 0.38, 1.08, 0xa29070]];
   let cy = 7.3;
-  for (const [w, h] of crest) {
-    c.rbox('painted', w, h, 1.5, 0.06, { pos: [0, cy + h / 2, 0], color: 0xc9b795, topColor: 0xdcc9a8 }, 1);
+  crest.forEach(([w, h, d, col], idx) => {
+    // Dark recessed shadow reveal beneath each cornice tier
+    c.box('painted', w + 0.04, 0.06, d + 0.04, { pos: [0, cy + 0.03, 0], color: 0x5c5040 });
+    // Main tier body
+    c.box('painted', w, h - 0.10, d, { pos: [0, cy + 0.06 + (h - 0.10) / 2, 0], color: col });
+    // Overhanging beveled stone cornice lip
+    c.box('painted', w + 0.22, 0.085, d + 0.22, { pos: [0, cy + h - 0.04, 0], color: shadeHex(col, 1.12) });
+    // Vertical carved ratha pilaster projections + dark weather stain grooves on front & back
+    const nRib = idx < 2 ? 5 : idx < 4 ? 3 : 1;
+    for (const fz of [-1, 1]) {
+      for (let r = 0; r < nRib; r++) {
+        const rx = nRib === 1 ? 0 : (r / (nRib - 1) - 0.5) * (w - 0.55);
+        c.box('painted', 0.22, h - 0.14, 0.10, { pos: [rx, cy + h * 0.46, fz * (d / 2 + 0.035)], color: shadeHex(col, 1.08) });
+        if (r < nRib - 1) {
+          const sx2 = rx + (w - 0.55) / (nRib - 1) * 0.5;
+          // Recessed carved panel / dark rainwater streak between ribs
+          c.box('painted', 0.16, h - 0.20, 0.04, { pos: [sx2, cy + h * 0.45, fz * (d / 2 + 0.01)], color: 0x6b5d49 });
+        }
+      }
+      // Subtle sandstone dentil beads under cornice of lower 3 tiers
+      if (idx < 3) {
+        const nd = Math.round(w / 0.36);
+        for (let dt = 0; dt < nd; dt++) {
+          const dx = (dt / Math.max(1, nd - 1) - 0.5) * (w - 0.24);
+          c.box('painted', 0.10, 0.07, 0.07, { pos: [dx, cy + h - 0.10, fz * (d / 2 + 0.07)], color: 0x7d6c53 });
+        }
+      }
+    }
+    // Corner miniature carved urn finials on bottom two tiers
+    if (idx === 0 || idx === 1) {
+      for (const ex2 of [-1, 1]) {
+        const ux = ex2 * (w / 2 + 0.02);
+        c.cyl('painted', 0.11, 0.14, 0.18, 7, { pos: [ux, cy + h + 0.09, 0], color: 0x8a795e });
+        c.sphere('painted', 0.08, 7, 5, { pos: [ux, cy + h + 0.22, 0], color: 0x9e8c6e });
+      }
+    }
     cy += h;
+  });
+  // Central arched chaitya/kudu carved relief niche on front & back of lower crest
+  for (const fz of [-1, 1]) {
+    c.torus('painted', 0.42, 0.09, 6, 14, { pos: [0, 8.15, fz * 0.80], color: 0xbda98a });
+    c.cyl('painted', 0.34, 0.34, 0.08, 12, { pos: [0, 8.15, fz * 0.77], rot: [Math.PI / 2, 0, 0], color: 0x4b3f32 });
+    c.sphere('metal', 0.11, 7, 5, { pos: [0, 8.15, fz * 0.81], color: 0xc9962c });
   }
-  c.sphere('metal', 0.13, 8, 6, { pos: [0, cy + 0.16, 0], color: 0xe6ad35 });
-  c.cone('metal', 0.06, 0.38, 7, { pos: [0, cy + 0.42, 0], color: 0xe6ad35 });
-  addSnowPillow(c, 3.4, 1.55, 0.12, [0, 7.9, 0], [0, 0, 0], 42);
+  c.cyl('painted', 0.24, 0.34, 0.16, 10, { pos: [0, cy + 0.08, 0], color: 0x8c7b60 });
+  c.sphere('metal', 0.14, 8, 6, { pos: [0, cy + 0.24, 0], color: 0xdca530 });
+  c.cone('metal', 0.06, 0.40, 7, { pos: [0, cy + 0.50, 0], color: 0xdca530 });
+  addSnowPillow(c, 3.45, 1.55, 0.12, [0, 7.9, 0], [0, 0, 0], 42);
   // Hanging lamps under the beam + icicles along its front lip
   for (const lx of [-4.2, 0, 4.2]) {
     c.cyl('metal', 0.015, 0.015, 0.5, 6, { pos: [lx, 5.45, 0], color: 0x2c2f34 });
