@@ -308,11 +308,12 @@ function getShared() {
   shc.fillStyle = shg;
   shc.beginPath(); shc.ellipse(64, 64, 56, 40, 0, 0, Math.PI * 2); shc.fill();
   for (const [tx, ty] of [[13, 36], [115, 36], [13, 92], [115, 92]]) {
-    const tg = shc.createRadialGradient(tx, ty, 1, tx, ty, 16);
-    tg.addColorStop(0, 'rgba(8,10,14,0.72)');
+    const tg = shc.createRadialGradient(tx, ty, 2, tx, ty, 19);
+    tg.addColorStop(0, 'rgba(6,8,12,0.88)');
+    tg.addColorStop(0.55, 'rgba(8,10,14,0.45)');
     tg.addColorStop(1, 'rgba(8,10,14,0)');
     shc.fillStyle = tg;
-    shc.beginPath(); shc.ellipse(tx, ty, 8, 16, 0, 0, Math.PI * 2); shc.fill();
+    shc.beginPath(); shc.ellipse(tx, ty, 11, 18, 0, 0, Math.PI * 2); shc.fill();
   }
   const cartShadowTex = new THREE.CanvasTexture(shCanvas);
   cartShadowTex.colorSpace = THREE.SRGBColorSpace;
