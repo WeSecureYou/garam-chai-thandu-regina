@@ -274,7 +274,7 @@ float shoreBedY(float s){
 // Keep the bed & shallow water above park ground (-0.02) inside wandering bays where fl.x < 0 (even on coarse Low triangles).
 float guardedBedY(float sGeo, float flx){
   float y=shoreBedY(sGeo);
-  float bay=smoothstep(.95,.15,flx)*smoothstep(-1.5,-.40,sGeo);
+  float bay=smoothstep(1.9,.7,flx)*smoothstep(-1.5,-.40,sGeo);
   return mix(y,max(y,.004),bay);
 }
 `;
@@ -402,7 +402,7 @@ function surfMaterial(U, far) {
         vec3 V=normalize(cameraPosition-vW3); float cv=clamp(dot(V,wN),0.,1.);
         float F=.024+.86*pow(1.-max(cv,.05),4.5);
         float path=wDepth/max(.28,abs(V.y));
-        float body=1.-exp(-path*.50);
+        float body=1.-exp(-path*.32);
         #ifdef LAKE_FAR
         body=1.;
         #endif
@@ -436,9 +436,9 @@ function surfMaterial(U, far) {
           float tA=tNoise(tN,vP*sc+uT*vec2(.045,-.032));
           float tB=texture2D(tN,vP*(sc*2.17)-uT*vec2(.061,.048)+vec2(.31,.17)).r;
           float tC=tNoise(tN,vP*(sc*4.6)+uT*vec2(.09,.07)+vec2(.13,.61));
-          float glint=smoothstep(.54,.92,tB*.55+tC*.45)*smoothstep(.28,.78,tA);
+          float glint=smoothstep(.47,.80,tB*.55+tC*.45)*smoothstep(.20,.62,tA);
           float sparkPow=mix(2.6,1.15,farW);
-          float br=sunBand*mix(glint*2.9,pow(glint,1.25)*4.2,1.-farW)*shoreK;
+          float br=sunBand*mix(glint*4.6,pow(glint,1.25)*6.,1.-farW)*shoreK;
           float ggx=min(dot(reflectedLight.directSpecular,vec3(.333)),2.2)*mix(.28,1.0,farW)*shoreK;
           float glVal=(br+ggx*(.35+.85*glint));
           vec3 gCol=mix(vec3(1.,.86,.62),uSunCol,.38);
@@ -457,7 +457,7 @@ function surfMaterial(U, far) {
         #include <fog_fragment>
         gl_FragColor.rgb*=al0;`);
   };
-  m.customProgramCacheKey = () => 'lake-surf-5' + (far ? 'f' : 'n');
+  m.customProgramCacheKey = () => 'lake-surf-6' + (far ? 'f' : 'n');
   return m;
 }
 
@@ -526,7 +526,7 @@ function bedMaterial(U) {
           diffuseColor=vec4(sand,landA);
         }`);
   };
-  m.customProgramCacheKey = () => 'lake-bed-6';
+  m.customProgramCacheKey = () => 'lake-bed-7';
   return m;
 }
 
