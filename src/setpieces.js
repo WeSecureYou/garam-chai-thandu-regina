@@ -1319,167 +1319,200 @@ function buildIcefishing(R) {
   return { merged: c.merge(), lights, steamEmitters, flicker: 0.18, signNight: 0.4 };
 }
 // ---------------------------------------------------------------------------
-// Winter market: row of 6 stalls facing +Z
+// Winter market: staggered bazaar of 6 weathered wood-and-cloth stalls
 // ---------------------------------------------------------------------------
 const MARKET_THEMES = [
-  { body: 0x17684a, roofA: 0x1f8a54, roofB: 0xf4c41c },
-  { body: 0x9e2b1e, roofA: 0xc23a1e, roofB: 0xff9d2e },
-  { body: 0x20507e, roofA: 0x2e6db0, roofB: 0xe6492d },
-  { body: 0x6d28a8, roofA: 0x8a3fd1, roofB: 0xffbe0b },
-  { body: 0xa81e5c, roofA: 0xc22e72, roofB: 0xffd23e },
-  { body: 0xb4691e, roofA: 0xd9821e, roofB: 0x2eab66 },
+  { body: 0x3b5842, wood: 0x7a5738, roofA: 0x4b6e52, roofB: 0xcab584, h: -0.14, z: -0.58, yaw: -0.07 },
+  { body: 0x7d3b2f, wood: 0x6b4b30, roofA: 0x8e4234, roofB: 0xd0b88c, h: 0.16, z: 0.42, yaw: 0.05 },
+  { body: 0x334d64, wood: 0x735234, roofA: 0x41607c, roofB: 0xc5b293, h: 0.02, z: -0.22, yaw: 0.09 },
+  { body: 0x5c3f58, wood: 0x66472e, roofA: 0x6e4c68, roofB: 0xc7a762, h: 0.22, z: 0.56, yaw: -0.06 },
+  { body: 0x7d3a4b, wood: 0x7c593a, roofA: 0x8f4457, roofB: 0xd2c2a8, h: -0.08, z: -0.38, yaw: 0.07 },
+  { body: 0x8a5b32, wood: 0x6a492c, roofA: 0x9e6a3c, roofB: 0x436d60, h: 0.10, z: 0.28, yaw: -0.08 },
 ];
 function buildMarketStall(idx, th, R) {
   const g = new PartCollector();
-  // counter + top + side cheeks + back shelf
-  g.rbox('painted', 3.1, 0.92, 0.72, 0.04, { pos: [0, 0.5, 0.72], color: th.body }, 2);
-  g.rbox('painted', 3.25, 0.06, 0.85, 0.02, { pos: [0, 0.99, 0.72], color: 0x8a5f36, topColor: 0xa87c4a }, 1);
-  for (const sx of [-1, 1]) g.rbox('painted', 0.08, 0.92, 0.72, 0.02, { pos: [sx * 1.52, 0.5, 0.72], color: 0x6e4a2b }, 1);
-  g.rbox('painted', 3.0, 0.07, 0.55, 0.02, { pos: [0, 0.92, -0.85], color: 0x8a5f36 }, 1);
-  for (const sx of [-1, 1]) {
-    g.box('painted', 0.07, 0.92, 0.07, { pos: [sx * 1.42, 0.46, -0.8], color: 0x6e4a2b });
-    g.box('painted', 0.07, 0.92, 0.07, { pos: [sx * 1.42, 0.46, -1.05], color: 0x6e4a2b });
+  const hD = th.h || 0;
+  const wBase = th.wood || 0x745335;
+  // Planked timber counter (4 horizontal slats with seams + worn dark kickboard + overhanging butcher-block top)
+  g.box('painted', 3.16, 0.14, 0.76, { pos: [0, 0.07, 0.72], color: 0x3b2a1b });
+  for (let k = 0; k < 4; k++) {
+    const sc = k === 0 ? 0.80 : k === 3 ? 1.06 : 0.90 + rng2(idx * 17 + k) * 0.16;
+    g.box('painted', 3.1, 0.175, 0.72, { pos: [0, 0.23 + k * 0.19, 0.72], color: shadeHex(th.body, sc) });
   }
-  // poles + sloped striped canopy + snow + icicles
-  for (const sx of [-1, 1]) {
-    g.cyl('painted', 0.035, 0.04, 2.75, 8, { pos: [sx * 1.58, 1.37, -1.15], color: 0x7a5530 });
-    g.cyl('painted', 0.035, 0.04, 2.5, 8, { pos: [sx * 1.58, 1.25, 1.15], color: 0x7a5530 });
+  // Vertical wood trim battens on front counter
+  for (const vx of [-1.48, -0.5, 0.5, 1.48]) {
+    g.box('painted', 0.06, 0.88, 0.75, { pos: [vx, 0.48, 0.72], color: shadeHex(wBase, 0.82) });
   }
-  const slope = Math.atan2(0.42, 2.7);
+  // Thick plank countertop with subtle front edge wear
+  g.box('painted', 3.28, 0.065, 0.88, { pos: [0, 0.99, 0.72], color: shadeHex(wBase, 1.15) });
+  g.box('painted', 3.28, 0.025, 0.06, { pos: [0, 0.96, 1.15], color: shadeHex(wBase, 0.78) });
+  // Back prep shelf & posts
+  g.box('painted', 3.0, 0.07, 0.55, { pos: [0, 0.92, -0.85], color: wBase });
+  for (const sx of [-1, 1]) {
+    g.box('painted', 0.07, 0.92, 0.07, { pos: [sx * 1.42, 0.46, -0.8], color: 0x573b24 });
+    g.box('painted', 0.07, 0.92, 0.07, { pos: [sx * 1.42, 0.46, -1.05], color: 0x573b24 });
+  }
+  // Timber poles (varied height per stall) + angled support braces
+  const rearH = 2.75 + hD, frontH = 2.50 + hD;
+  for (const sx of [-1, 1]) {
+    g.cyl('painted', 0.036, 0.045, rearH, 7, { pos: [sx * 1.58, rearH / 2, -1.15], color: shadeHex(wBase, 0.9) });
+    g.cyl('painted', 0.036, 0.045, frontH, 7, { pos: [sx * 1.58, frontH / 2, 1.15], color: shadeHex(wBase, 0.9) });
+    // Draped cloth side tie-back curtain on back half of stall
+    g.box('painted', 0.04, 1.55, 1.05, { pos: [sx * 1.58, rearH - 0.98, -0.62], rot: [0.06, 0, sx * 0.06], color: shadeHex(th.roofA, 0.88) });
+  }
+  // Cloth canopy with undulating fabric folds/ripples + scalloped overhanging valance flaps
+  const slope = Math.atan2(rearH - frontH, 2.7);
+  const midY = (rearH + frontH) / 2 - 0.04;
   for (let i = 0; i < 7; i++) {
-    g.rbox('painted', 0.5, 0.04, 2.85, 0.015, {
-      pos: [-1.5 + i * 0.5, 2.58, 0], rot: [slope, 0, 0], color: i % 2 ? th.roofB : th.roofA,
-    }, 1);
+    const fold = Math.sin(i * 1.35 + idx * 0.9) * 0.045;
+    const tilt = Math.cos(i * 1.35 + idx * 0.9) * 0.06;
+    const baseC = i % 2 ? th.roofB : th.roofA;
+    const fadeC = shadeHex(baseC, 0.88 + rng2(idx * 31 + i) * 0.20);
+    g.box('painted', 0.52, 0.042, 2.92, {
+      pos: [-1.5 + i * 0.5, midY + fold, 0], rot: [slope, 0, tilt], color: fadeC,
+    });
+    // Hanging scalloped valance flap along front edge of each cloth strip
+    g.box('painted', 0.48, 0.16 + (i % 2) * 0.06, 0.035, {
+      pos: [-1.5 + i * 0.5, frontH - 0.12 + fold, 1.39], rot: [-0.14 + fold * 1.5, 0, 0], color: shadeHex(fadeC, 0.90),
+    });
   }
-  g.rbox('painted', 3.5, 0.06, 0.1, 0.02, { pos: [0, 2.42, 1.32], rot: [slope, 0, 0], color: th.body }, 1);
-  // fascia sign board across the front top
-  g.rbox('painted', 3.3, 0.58, 0.06, 0.02, { pos: [0, 2.24, 1.3], color: 0x2c2118 }, 1);
-  g.signPlane(3.2, 0.5, R[`stall${idx}`], { pos: [0, 2.24, 1.34] });
-  // goods
+  // Weathered timber fascia sign board across the front top
+  g.box('painted', 3.3, 0.56, 0.06, { pos: [0, frontH - 0.26, 1.3], color: 0x2c2118 });
+  g.signPlane(3.2, 0.48, R[`stall${idx}`], { pos: [0, frontH - 0.26, 1.34] });
+  // Goods that read clearly up close
   if (idx === 0) {
-    // vegetables in crates
+    // Slatted wooden produce crates packed with clustered smaller tomatoes, greens & oranges
     const crate = (x, z, cols) => {
-      g.rbox('painted', 0.85, 0.24, 0.55, 0.03, { pos: [x, 1.14, z], color: 0x8a6a44 }, 1);
-      for (let i = 0; i < cols.length; i++) {
-        g.sphere('painted', 0.09, 8, 6, { pos: [x - 0.26 + i * 0.26, 1.3, z], color: cols[i] });
+      g.box('painted', 0.84, 0.18, 0.54, { pos: [x, 1.11, z], color: 0x735434 });
+      g.box('painted', 0.86, 0.04, 0.56, { pos: [x, 1.21, z], color: 0x563d24 });
+      for (let i = 0; i < 6; i++) {
+        const cx = x - 0.28 + (i % 3) * 0.28 + (rng2(i * 11 + x * 9) - 0.5) * 0.06;
+        const cz = z - 0.12 + Math.floor(i / 3) * 0.24;
+        g.sphere('painted', 0.072 + rng2(i + x * 5) * 0.018, 7, 5, { pos: [cx, 1.24, cz], color: cols[i % cols.length] });
       }
     };
-    crate(-1.05, 0.72, [0xe6492d, 0xe6492d, 0xf4691e]);
-    crate(-0.05, 0.72, [0x7bc043, 0x7bc043, 0xa8d46a]);
-    crate(0.95, 0.72, [0xf4691e, 0xf4691e, 0xff9d2e]);
+    crate(-1.05, 0.72, [0xb83728, 0xc94a30, 0x9e2b1d]);
+    crate(-0.05, 0.72, [0x4c8232, 0x629940, 0x3f6e28]);
+    crate(0.95, 0.72, [0xd46e26, 0xe0832b, 0xbd5c1e]);
     for (let i = 0; i < 4; i++) {
-      g.cone('painted', 0.045, 0.2, 7, { pos: [-1.2 + i * 0.22, 1.06, 0.95], rot: [1.2, 0, 0.4], color: 0xf4691e });
+      g.cone('painted', 0.042, 0.22, 6, { pos: [-1.18 + i * 0.20, 1.07, 1.02], rot: [1.3, 0, 0.25], color: 0xd46020 });
     }
-    g.sphere('painted', 0.22, 10, 7, { pos: [1.15, 1.05, -0.85], scale: [1.2, 0.55, 1], color: 0x5ea83c });
+    g.sphere('painted', 0.21, 9, 6, { pos: [1.15, 1.06, -0.85], scale: [1.2, 0.55, 1], color: 0x4b7d30 });
   } else if (idx === 1) {
-    // spice bowls with coloured cones + open sacks
-    const spiceCols = [0xf4c41c, 0xd92c14, 0x7c5a24, 0x4d7c2e, 0xb85c2e];
+    // Spice bowls with rounded mounds + brass scoops + open burlap sacks
+    const spiceCols = [0xc99c22, 0xa82a1a, 0x6e4f23, 0x45662a, 0x9e4b26];
     spiceCols.forEach((col, i) => {
       const x = -1.2 + i * 0.6;
-      g.cyl('metal', 0.2, 0.13, 0.12, 12, { pos: [x, 1.08, 0.72], color: 0xc9b18a });
-      g.cone('painted', 0.17, 0.2, 12, { pos: [x, 1.22, 0.72], color: col, topColor: col });
+      g.cyl('metal', 0.2, 0.13, 0.11, 10, { pos: [x, 1.08, 0.72], color: 0xa88f68 });
+      g.sphere('painted', 0.175, 9, 5, { pos: [x, 1.15, 0.72], scale: [1, 0.78, 1], color: col });
+      g.box('metal', 0.035, 0.02, 0.18, { pos: [x + 0.07, 1.24, 0.78], rot: [-0.4, 0.5, 0], color: 0xc29e4a });
     });
     for (const sx of [-1, 1]) {
-      g.lathe('painted', [[0, 0], [0.2, 0], [0.26, 0.16], [0.24, 0.34], [0.27, 0.4]], 11, { pos: [sx * 1.25, 0.95, -0.85], color: 0xbfae8e });
-      g.cyl('painted', 0.2, 0.2, 0.03, 10, { pos: [sx * 1.25, 1.33, -0.85], color: sx < 0 ? 0xd92c14 : 0xf4c41c });
+      g.lathe('painted', [[0, 0], [0.22, 0], [0.27, 0.16], [0.25, 0.34], [0.29, 0.42]], 10, { pos: [sx * 1.25, 0.95, -0.85], color: 0x968262 });
+      g.cyl('painted', 0.21, 0.21, 0.03, 9, { pos: [sx * 1.25, 1.35, -0.85], color: sx < 0 ? 0xa82a1a : 0xc99c22 });
     }
   } else if (idx === 2) {
-    // folded sweater stacks + hanging sweaters
-    const cols = [0xe63b2e, 0x2e8de6, 0xffd23e, 0x2eab66, 0xc44dd8];
+    // Folded woven cloth stacks with alternating layer trim + draped scarves/shawls on bar
+    const cols = [0x8e332c, 0x355370, 0xc29b38, 0x3d6b4c, 0x7a486e];
     cols.forEach((col, i) => {
       const x = -1.15 + i * 0.58;
-      for (let s = 0; s < 3; s++) {
-        g.rbox('painted', 0.48, 0.11, 0.36, 0.04, { pos: [x, 1.08 + s * 0.115, 0.72], color: col, topColor: col }, 2);
+      for (let s = 0; s < 3 + (i % 2); s++) {
+        g.box('painted', 0.46, 0.095, 0.36, { pos: [x, 1.07 + s * 0.10, 0.72], rot: [0, (rng2(i * 9 + s) - 0.5) * 0.16, 0], color: shadeHex(col, s % 2 ? 0.88 : 1.05) });
       }
     });
-    g.beam('metal', [-1.5, 2.0, 1.05], [1.5, 2.0, 1.05], 0.018, 7, { color: 0x9aa4ae });
-    [-0.95, 0, 0.95].forEach((x, i) => {
-      const col = cols[(i * 2) % cols.length];
-      g.rbox('painted', 0.62, 0.72, 0.1, 0.05, { pos: [x, 1.62, 1.05], color: col }, 2);
-      for (const sx of [-1, 1]) {
-        g.rbox('painted', 0.16, 0.42, 0.09, 0.04, { pos: [x + sx * 0.36, 1.78, 1.05], rot: [0, 0, sx * -0.25], color: col }, 1);
-      }
-      g.torus('painted', 0.11, 0.025, 6, 12, { pos: [x, 2.0, 1.05], rot: [0, 0, 0], color: 0xd8d8d8 });
+    const barY = frontH - 0.50;
+    g.beam('metal', [-1.5, barY, 1.05], [1.5, barY, 1.05], 0.018, 6, { color: 0x7f8892 });
+    [-1.02, -0.34, 0.34, 1.02].forEach((x, i) => {
+      const col = cols[(i + 1) % cols.length];
+      const len = 0.62 + (i % 2) * 0.24;
+      g.box('painted', 0.36, len, 0.06, { pos: [x, barY - len / 2 - 0.02, 1.05], rot: [0.05, (i % 2 ? 0.1 : -0.1), 0], color: col });
+      g.box('painted', 0.38, 0.06, 0.07, { pos: [x, barY - len - 0.01, 1.06], color: 0xd0c2a0 });
     });
   } else if (idx === 3) {
-    // steel pots hanging from the front bar, tiffin boxes stacked on the counter
-    g.beam('metal', [-1.5, 2.0, 1.05], [1.5, 2.0, 1.05], 0.018, 7, { color: 0x9aa4ae });
-    [0.17, 0.13, 0.2, 0.15].forEach((r, i) => {
+    // Steel pots hanging from crossbar + stacked tiffins & hammered brass kettles
+    const barY = frontH - 0.50;
+    g.beam('metal', [-1.5, barY, 1.05], [1.5, barY, 1.05], 0.018, 6, { color: 0x7f8892 });
+    [0.17, 0.13, 0.20, 0.15].forEach((r, i) => {
       const x = -1.12 + i * 0.75;
-      g.beam('metal', [x, 1.78, 1.05], [x, 2.0, 1.05], 0.006, 5, { color: 0x8b949c });
-      g.lathe('metal', [[0, 0], [r * 0.8, 0.02], [r, r * 0.55], [r * 0.94, r * 1.3], [r * 1.08, r * 1.36]], 14, { pos: [x, 1.78 - r * 1.36, 1.05], color: 0xc3cad0 });
+      g.beam('metal', [x, barY - 0.22, 1.05], [x, barY, 1.05], 0.006, 5, { color: 0x7a828a });
+      g.lathe('metal', [[0, 0], [r * 0.8, 0.02], [r, r * 0.55], [r * 0.94, r * 1.3], [r * 1.08, r * 1.36]], 12, { pos: [x, barY - 0.22 - r * 1.36, 1.05], color: i % 2 ? 0xb8c0c8 : 0xb8964e });
     });
     [4, 3, 4, 2, 3].forEach((n, i) => {
       const x = -1.2 + i * 0.6;
-      for (let k = 0; k < n; k++) g.cyl('metal', 0.125, 0.125, 0.088, 14, { pos: [x, 1.07 + k * 0.095, 0.72], color: k % 2 ? 0xb4bcc3 : 0xcdd3d8 });
-      g.torus('metal', 0.07, 0.009, 5, 12, { pos: [x, 1.06 + n * 0.095, 0.72], color: 0x8b949c });
+      for (let k = 0; k < n; k++) g.cyl('metal', 0.125, 0.125, 0.088, 12, { pos: [x, 1.07 + k * 0.095, 0.72], color: k % 2 ? 0x9aa4ae : 0xc2c8ce });
+      g.torus('metal', 0.07, 0.009, 5, 10, { pos: [x, 1.06 + n * 0.095, 0.72], color: 0x7a828a });
     });
   } else if (idx === 4) {
-    // bangle stand: cone with torus stacks + glass jar of bangles
-    g.cyl('painted', 0.05, 0.24, 0.85, 12, { pos: [-0.6, 1.45, 0.72], color: 0x8c2b1d });
-    const bcols = [0xe63b2e, 0xffd23e, 0x2eab66, 0x2e8de6, 0xff47b8, 0xff9d2e];
+    // Tiered bangle display stand + glass jar + velvet jewelry chest
+    g.cyl('painted', 0.05, 0.24, 0.85, 10, { pos: [-0.6, 1.45, 0.72], color: 0x6b221a });
+    const bcols = [0xb83728, 0xd4a438, 0x3b7a52, 0x355880, 0x9e3f6e, 0xc97b28];
     for (let row = 0; row < 4; row++) {
       const r = 0.2 - row * 0.035, y = 1.2 + row * 0.17;
       for (let k = 0; k < 3; k++) {
-        g.torus('painted', r, 0.022, 5, 14, { pos: [-0.6, y + k * 0.045, 0.72], rot: [Math.PI / 2, 0, 0], color: bcols[(row * 3 + k) % bcols.length] });
+        g.torus('painted', r, 0.022, 5, 12, { pos: [-0.6, y + k * 0.045, 0.72], rot: [Math.PI / 2, 0, 0], color: bcols[(row * 3 + k) % bcols.length] });
       }
     }
-    g.cyl('glass', 0.17, 0.17, 0.42, 12, { pos: [0.55, 1.23, 0.72], color: 0xe3f3ff });
+    g.cyl('glass', 0.17, 0.17, 0.42, 10, { pos: [0.55, 1.23, 0.72], color: 0xd8ebf8 });
     for (let k = 0; k < 5; k++) {
-      g.torus('painted', 0.13, 0.02, 5, 13, { pos: [0.55, 1.12 + k * 0.055, 0.72], rot: [Math.PI / 2, 0, 0], color: bcols[k] });
+      g.torus('painted', 0.13, 0.02, 5, 11, { pos: [0.55, 1.12 + k * 0.055, 0.72], rot: [Math.PI / 2, 0, 0], color: bcols[k] });
     }
-    g.rbox('painted', 0.55, 0.3, 0.4, 0.03, { pos: [1.15, 1.17, 0.72], color: 0xa81e5c }, 1);
-    g.sphere('metal', 0.05, 8, 6, { pos: [1.15, 1.35, 0.72], color: 0xd99b26 });
+    g.box('painted', 0.55, 0.3, 0.4, { pos: [1.15, 1.17, 0.72], color: 0x6b2e44 });
+    g.sphere('metal', 0.045, 7, 5, { pos: [1.15, 1.34, 0.72], color: 0xc99c22 });
   } else {
-    // marigolds: baskets + buckets + hanging garlands
+    // Woven marigold baskets overflowing with blossoms + hanging layered garlands
     for (const [x, z] of [[-1.1, 0.72], [-0.2, 0.72], [0.7, 0.72]]) {
-      g.lathe('painted', [[0, 0], [0.16, 0], [0.24, 0.12], [0.27, 0.2]], 12, { pos: [x, 1.02, z], color: 0x9a7a4e });
-      for (let k = 0; k < 7; k++) {
+      g.lathe('painted', [[0, 0], [0.16, 0], [0.24, 0.12], [0.27, 0.2]], 10, { pos: [x, 1.02, z], color: 0x7c6038 });
+      for (let k = 0; k < 9; k++) {
         const a = rng2(k * 3 + idx) * 6.28;
-        g.add('painted', new THREE.IcosahedronGeometry(0.045, 0), {
-          pos: [x + Math.cos(a) * 0.14, 1.24 + rng2(k + 9) * 0.05, z + Math.sin(a) * 0.1],
-          color: k % 2 ? 0xffbe0b : 0xff7700,
+        g.add('painted', new THREE.IcosahedronGeometry(0.048, 0), {
+          pos: [x + Math.cos(a) * 0.13, 1.24 + rng2(k + 9) * 0.055, z + Math.sin(a) * 0.1],
+          color: k % 2 ? 0xe0a818 : 0xd96814,
         });
       }
     }
     for (const sx of [-1, 1]) {
-      g.cyl('metal', 0.16, 0.13, 0.38, 11, { pos: [sx * 1.35, 0.19, 1.5], color: 0x3d6fa8 });
+      g.cyl('metal', 0.16, 0.13, 0.38, 10, { pos: [sx * 1.35, 0.19, 1.5], color: 0x35587a });
       for (let k = 0; k < 5; k++) {
-        g.sphere('painted', 0.055, 7, 5, { pos: [sx * 1.35 + (k - 2) * 0.07, 0.44, 1.5 + (k % 2) * 0.07], color: k % 2 ? 0xffbe0b : 0xff7700 });
+        g.sphere('painted', 0.055, 7, 5, { pos: [sx * 1.35 + (k - 2) * 0.07, 0.44, 1.5 + (k % 2) * 0.07], color: k % 2 ? 0xe0a818 : 0xd96814 });
       }
     }
-    addMarigolds(g, [-1.55, 2.05, 1.2], [1.55, 2.05, 1.2], 0.18, 13, 500);
+    addMarigolds(g, [-1.55, frontH - 0.45, 1.2], [1.55, frontH - 0.45, 1.2], 0.18, 13, 500);
   }
-  // side gear: crate stack + sack
-  g.rbox('painted', 0.55, 0.4, 0.45, 0.03, { pos: [-1.85, 0.2, 0.3], rot: [0, 0.2, 0], color: 0x8a6a44 }, 1);
-  g.rbox('painted', 0.45, 0.32, 0.38, 0.03, { pos: [-1.82, 0.56, 0.3], rot: [0, -0.1, 0], color: 0x7a5c38 }, 1);
-  g.lathe('painted', [[0, 0], [0.24, 0], [0.3, 0.2], [0.26, 0.42], [0.2, 0.5]], 11, { pos: [1.85, 0, -0.4], color: 0xbfae8e });
-  g.cyl('painted', 0.17, 0.17, 0.03, 10, { pos: [1.85, 0.48, -0.4], color: 0xd8cba8 });
+  // side gear: weathered wooden crate stack + tied grain sack
+  g.box('painted', 0.55, 0.4, 0.45, { pos: [-1.85, 0.2, 0.3], rot: [0, 0.22, 0], color: 0x6e5232 });
+  g.box('painted', 0.45, 0.32, 0.38, { pos: [-1.82, 0.56, 0.3], rot: [0, -0.14, 0], color: 0x5c4327 });
+  g.lathe('painted', [[0, 0], [0.24, 0], [0.3, 0.2], [0.26, 0.42], [0.2, 0.5]], 10, { pos: [1.85, 0, -0.4], color: 0x99876a });
+  g.cyl('painted', 0.17, 0.17, 0.03, 9, { pos: [1.85, 0.48, -0.4], color: 0xb8a584 });
   return g;
 }
 function rng2(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
 function buildMarket(R) {
   const c = new PartCollector();
   const lights = [];
+  const tops = [];
   MARKET_CX.forEach((cx, i) => {
-    pushSub(c, buildMarketStall(i, MARKET_THEMES[i], R), [cx, 0, 0], 0, 1);
-    // snow mat + canopy snow + icicles in world space (front canopy edge)
-    c.rbox('snow', 3.6, 0.07, 3.1, 0.03, { pos: [cx, 0.05, 0.3], color: 0xd3e0ee, topColor: 0xf0f6fd }, 1);
-    addSnowPillow(c, 3.3, 2.5, 0.12, [cx, 2.72, -0.1], [0.155, 0, 0], 600 + i);
-    addIcicles(c, [cx - 1.6, 2.4, 1.38], [cx + 1.6, 2.4, 1.38], 9, 0.16, 650 + i);
-    addLantern(c, [cx - 1.62, 2.05, 1.28], 0.11, i % 6);
-    lights.push({ pos: [cx, 2.1, 1.2], color: [0xffc46b, 0xffd166, 0xffe9a8, 0xffc46b, 0xff9de2, 0xffb84d][i] });
+    const th = MARKET_THEMES[i];
+    const xPos = cx + (i % 2 === 0 ? -0.18 : 0.18);
+    const zPos = th.z;
+    pushSub(c, buildMarketStall(i, th, R), [xPos, 0, zPos], th.yaw, 1);
+    const topY = 2.62 + th.h;
+    // Canopy snow pillow + icicles (NO flat rectangular ground snow mats!)
+    addSnowPillow(c, 3.2, 2.4, 0.11, [xPos, topY + 0.08, zPos - 0.1], [0.155, th.yaw, 0], 600 + i);
+    addIcicles(c, [xPos - 1.55, 2.4 + th.h, zPos + 1.38], [xPos + 1.55, 2.4 + th.h, zPos + 1.38], 8, 0.15, 650 + i);
+    addLantern(c, [xPos - 1.58, 2.05 + th.h, zPos + 1.28], 0.11, i % 6);
+    lights.push({ pos: [xPos, 2.1 + th.h, zPos + 1.2], color: [0xffc46b, 0xffd166, 0xffe9a8, 0xffc46b, 0xff9de2, 0xffb84d][i] });
+    tops.push([xPos, topY, zPos + 1.55]);
   });
-  // festoon bulb strings across the whole row front
-  const tops = MARKET_CX.map((cx) => [cx, 2.62, 1.55]);
-  for (let i = 0; i < tops.length - 1; i++) addBulbString(c, tops[i], tops[i + 1], 0.22, 9);
-  addBulbString(c, [-11.6, 2.2, 1.55], tops[0], 0.2, 6);
-  addBulbString(c, [tops[tops.length - 1][0], 2.62, 1.55], [11.6, 2.2, 1.55], 0.2, 6);
-  for (const ex of [-11.6, 11.6]) {
-    c.cyl('painted', 0.04, 0.05, 2.3, 8, { pos: [ex, 1.15, 1.55], color: 0x6e4a2b });
+  // festoon bulb strings spanning the staggered stalls
+  for (let i = 0; i < tops.length - 1; i++) addBulbString(c, tops[i], tops[i + 1], 0.24, 9);
+  addBulbString(c, [-11.8, 2.2, 1.55], tops[0], 0.22, 6);
+  addBulbString(c, tops[tops.length - 1], [11.8, 2.2, 1.55], 0.22, 6);
+  for (const ex of [-11.8, 11.8]) {
+    c.cyl('painted', 0.04, 0.05, 2.3, 7, { pos: [ex, 1.15, 1.55], color: 0x573b24 });
     addLantern(c, [ex, 2.25, 1.55], 0.14, 4);
   }
-  snowMound(c, -12.2, 0.5, 1.2); snowMound(c, 12.3, -0.5, 1.3);
+  snowMound(c, -12.3, 0.5, 1.15); snowMound(c, 12.4, -0.5, 1.2);
+  snowMound(c, -5.8, -2.0, 1.0); snowMound(c, 5.2, -2.2, 1.05);
   return { merged: c.merge(), lights, steamEmitters: [], flicker: 0.25, signNight: 0.5 };
 }
 // ---------------------------------------------------------------------------
