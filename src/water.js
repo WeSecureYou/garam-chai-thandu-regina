@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { pip, boxOf } from './world.js';
 import { SZ } from './season.js';
-import { Lake, LEVEL, PEBBLES_GLSL, SHORE_MATH } from './lake.js';
+import { Lake, LEVEL, SHORE_MATH } from './lake.js';
 import { Splash } from './splash.js';
 import { floatSpec, floatStart, floatStep, COLUMNS, BED } from './float.js';
 import { Swimmer, MODES, soak } from './swim.js';
@@ -83,41 +83,27 @@ function shoreStrip(lake) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('shore', new THREE.Float32BufferAttribute(at, 2)); g.setIndex(idx);
   const N = new Float32Array(pos.length); for (let i = 1; i < N.length; i += 3) N[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
-  const m = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: .90, metalness: 0, side: THREE.DoubleSide }), open = { value: 1 };
+  const m = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), open = { value: 1 };
   m.onBeforeCompile = sh => {
-    const U = lake.U; sh.uniforms.uT = U.uT; sh.uniforms.uAmp = U.uAmp; sh.uniforms.uOpen = open; sh.uniforms.uCentre = U.uCentre; sh.uniforms.uR = U.uR;
+    const U = lake.U; sh.uniforms.uT = U.uT; sh.uniforms.uAmp = U.uAmp; sh.uniforms.uOpen = open; sh.uniforms.uCentre = U.uCentre; sh.uniforms.uR = U.uR; sh.uniforms.tN = U.tN; sh.uniforms.tBed = U.tBed;
     sh.vertexShader = 'attribute vec2 shore; varying vec2 vS; varying vec2 vP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vS=shore; vP=position.xz;');
-    sh.fragmentShader = `varying vec2 vS; varying vec2 vP; uniform float uT, uOpen, uAmp, uR; uniform vec3 uCentre;
+    sh.fragmentShader = `varying vec2 vS; varying vec2 vP; uniform float uT, uOpen, uAmp, uR; uniform vec3 uCentre; uniform sampler2D tN, tBed;
       ${SHORE_MATH}
-      ${PEBBLES_GLSL}
       ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         // Fade out inside lake-bed's coverage so near the player only the continuous lake-bed renders (zero double-blend seams).
         float farK=smoothstep(uR*.66,uR*.86,max(abs(vP.x-uCentre.x),abs(vP.y-uCentre.y)));
         if(farK<.01||uOpen<.01) discard;
-        float sGeo=-vS.x+shoreWarp(vP);
-        vec3 sw=swashAt(vP,uT,uAmp);
-        float sSw=sGeo+sw.x;
-        float nLo=vn2(vP*.14), nMid=vn2(vP*.63+vec2(3.7,9.1)), nHi=vn2(vP*3.4+vec2(14.2,5.3));
-        vec3 dry=mix(vec3(.20,.165,.105),vec3(.34,.285,.185),nLo*.55+nMid*.45)*(.88+.2*nHi);
-        vec4 cob=pebLayer(vP,3.8,.50);
-        float stBand=(1.-smoothstep(.35,1.4,vS.x))*smoothstep(-.25,.05,vS.x);
-        dry=mix(dry,pebColor(cob.y)*cob.z,cob.x*stBand*.75);
+        float sGeo=-vS.x+shoreWarp(tN,vP);
+        vec3 sw=swashAt(tN,vP,uT,uAmp);
+        vec3 col=texture2D(tBed,vP*.32).rgb;
         float wetBand=smoothstep(-sw.y-.22,-sw.y+.18,sGeo);
-        vec3 col=mix(dry,dry*.50,wetBand);
-        // Thin broken froth lip (no Voronoi lace, no solid dashes).
-        float fPatch=vn2(vP*1.2+uT*.08), fWisps=vn2(vP*5.6+vec2(5.1,13.7));
-        float foam=smoothstep(.008,.034,sSw)*(1.-smoothstep(.048,.13,sSw))*smoothstep(.38,.70,fPatch)*smoothstep(.35,.74,fWisps)*.52;
-        diffuseColor.rgb=mix(col,vec3(.50,.54,.54),foam);
+        col=mix(col,col*.42,wetBand);
+        diffuseColor.rgb=col;
         float bankA=smoothstep(-.20,.18,vS.x)*(1.-smoothstep(1.2,2.6,vS.x));
-        float shWet=wetBand;
-        diffuseColor.a=bankA*farK*uOpen;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.92,.60,shWet);')
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        reflectedLight.directSpecular=min(reflectedLight.directSpecular*.10,vec3(.16));
-        reflectedLight.indirectSpecular=min(reflectedLight.indirectSpecular*.38,vec3(.20));`);
+        diffuseColor.a=bankA*farK*uOpen;`);
   };
-  m.customProgramCacheKey = () => 'shore9';
-  const mesh = new THREE.Mesh(g, m); mesh.name = 'lake-shore'; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.renderOrder = 3.5; g.computeBoundingSphere(); mesh.userData.open = open; return mesh;
+  m.customProgramCacheKey = () => 'shore10';
+  const mesh = new THREE.Mesh(g, m); mesh.name = 'lake-shore'; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.renderOrder = 5.45; g.computeBoundingSphere(); mesh.userData.open = open; return mesh;
 }
 
 // Sparse natural tufts of reeds, sedge and shore grass placed patchily along the lake bank (summer/autumn only).
@@ -146,16 +132,16 @@ function shoreReeds(lake, thin) {
       C.push(...colAt(v[1]));
     }
   };
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 8; i++) {
     const a = r() * Math.PI * 2, rad = Math.sqrt(r()) * .28;
-    const tall = i < 4;
+    const tall = i < 3;
     blade(Math.cos(a) * rad, Math.sin(a) * rad, tall ? .46 + r() * .38 : .22 + r() * .26, tall ? .012 + r() * .006 : .009 + r() * .005, r() * Math.PI * 2, (.06 + r() * .13) * (tall ? 1.05 : .78), tall && i < 2 && r() < .65);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .88, metalness: 0, side: THREE.DoubleSide });
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uT: SZ.time, uGA: SZ.gA, uGB: SZ.gB });
     s.vertexShader = 'uniform float uT; uniform vec3 uGA, uGB; varying vec3 vTint;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -207,7 +193,7 @@ function shoreReeds(lake, thin) {
   mats.forEach((m, i) => mesh.setMatrixAt(i, m));
   mesh.instanceMatrix.needsUpdate = true;
   mesh.receiveShadow = true;
-  mesh.castShadow = !thin;
+  mesh.castShadow = false;
   mesh.frustumCulled = false;
   return mesh;
 }
