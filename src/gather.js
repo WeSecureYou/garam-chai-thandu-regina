@@ -8,7 +8,7 @@
 // The weights of step 3, the box that holds the old picture and the nearest-depth motion are after AMD's FSR 3.1 (FidelityFX SDK,
 // (c) Advanced Micro Devices, Inc., MIT) as ported in RaySynapse (MIT); the check for what was hidden is after three.js' TRAANode (MIT)
 // and Overclock.js (MIT), rewritten for WebGL2.
-// ?gather=0 is the picture without it, ?gather=0.8 draws at that share.
+// The one switch: G.share. ?gather=0 is the picture without it, ?gather=0.8 draws at that share. Only on fine screens, never on Low.
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
@@ -72,8 +72,8 @@ const LAY = `uniform sampler2D tC, tH; uniform highp sampler2D tM; uniform vec2 
     vec2 v = gl_FragCoord.xy / o, p = v * s; ivec2 e = ivec2(s) - 1, c = clamp(ivec2(floor(p + j)), ivec2(0), e); vec2 d0 = vec2(c) + .5 - j - p;
     vec4 m = texelFetch(tM, c, 0); float n = 1. / m.w - 1., young = 1. - clamp(n * .25, 0., 1.), go = length(m.xy * o), b = mix(uB, 1.15, max(young, clamp(go / 3., 0., 1.))), ws = 0., vs = 0.;
     vec3 col = vec3(0.), m1 = vec3(0.), m2 = vec3(0.), lo = vec3(9.), hi = vec3(-9.);
-    for(int i = 0; i < TAPS; i++){
-      ivec2 k = TAPS == 9 ? ivec2(i % 3, i / 3) - 1 : i == 0 ? ivec2(0) : i < 3 ? ivec2(i * 2 - 3, 0) : ivec2(0, i * 2 - 7);
+    for(int i = 0; i < 5; i++){ // the spot and its four neighbours; all nine looked the same and cost 0.9 ms more
+      ivec2 k = i == 0 ? ivec2(0) : i < 3 ? ivec2(i * 2 - 3, 0) : ivec2(0, i * 2 - 7);
       vec3 t = Y(texelFetch(tC, clamp(c + k, ivec2(0), e), 0).rgb); vec2 d = d0 + vec2(k); float q = dot(d, d), w = L2(q * b * b), g = exp(-2.3 * q);
       col += t * w; ws += w; m1 += t * g; m2 += t * t * g; vs += g; lo = min(lo, t); hi = max(hi, t);
     }
@@ -121,9 +121,9 @@ export class Gather extends Pass {
     const big = () => { const t = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }); t.texture.internalFormat = 'RGB10_A2'; t.texture.type = 'UNSIGNED_INT_2_10_10_10_REV'; return t; }; // ten bits: with eight, slow changes stop short and leave bands
     this.m = [mv(), mv()]; this.o = [big(), big()];
     const s = { value: new THREE.Vector2(4, 4) }, j = { value: new THREE.Vector2() }, way = { tD: { value: null }, tP: { value: null }, s, j, nf: { value: new THREE.Vector2(.1, 100) }, uK: { value: new THREE.Vector3(4, 4, 32) }, uOld: { value: 0 }, uRe: { value: new THREE.Matrix4() } }; this.way = way;
-    const mat = (fragmentShader, uniforms, defines = {}) => new THREE.ShaderMaterial({ ...RAW, vertexShader: VS, fragmentShader, uniforms, defines });
+    const mat = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ ...RAW, vertexShader: VS, fragmentShader, uniforms });
     this.move = mat(MOVE, { ...way, uGlass: { value: 0 } });
-    this.lay = mat(LAY, { tC: { value: null }, tH: { value: null }, tM: { value: null }, s, j, o: { value: new THREE.Vector2(4, 4) }, uN: { value: .28 }, uB: { value: 1.9 } }, { TAPS: G.taps || 5 });
+    this.lay = mat(LAY, { tC: { value: null }, tH: { value: null }, tM: { value: null }, s, j, o: { value: new THREE.Vector2(4, 4) }, uN: { value: .28 }, uB: { value: 1.9 } });
     this.show = mat(SHOW, { t: { value: null }, uS: { value: .15 }, uF: { value: 0 } });
     // one box for each moving car or person: only the part of the picture it covers is touched
     const box = new THREE.BoxGeometry(2, 2, 2), g = new THREE.InstancedBufferGeometry(); g.index = box.index; g.setAttribute('position', box.attributes.position);
@@ -177,7 +177,7 @@ export class Gather extends Pass {
     if (to.width !== W2 || to.height !== H2) { to.setSize(W2, H2); from.setSize(W2, H2); w.n = 0; }
     c.matrixWorld.decompose(CP, CQ, SC); const cut = !w.n || CP.distanceTo(w.p) > 9 || CQ.angleTo(w.q) > .6 || w.fp !== !!G.fp || w.inside !== G.inside || Math.abs(w.fov - c.fov) > 12; if (cut) w.vp.copy(this.vp);
     way.tD.value = G.occ.capture.depthTexture; way.tP.value = pm.texture; way.j.value.set(this.jx, this.jy); way.nf.value.set(c.near, c.far); way.uK.value.set(W2, H2, cut ? 0 : 32); way.uOld.value = this.fresh ? 0 : 1;
-    way.uRe.value.multiplyMatrices(w.vp, c.matrixWorld).multiply(this.ji); this.move.uniforms.uGlass.value = G.fp && G.player.car && Math.max(G.sky.w.rain || 0, G.sky.w.fall || 0) > .03 ? .3 : 0;
+    way.uRe.value.multiplyMatrices(w.vp, c.matrixWorld).multiply(this.ji); this.move.uniforms.uGlass.value = G.fp && G.player.car && Math.max(G.sky.w.rain || 0, G.sky.w.fall || 0) > .03 ? .2 : 0;
     this.movers(); const first = !this.warm; this.warm = 1; if (first) this.arr.fill(0);
     const auto = r.autoClear; r.autoClear = false;
     this.q.material = this.move; r.setRenderTarget(m); this.q.render(r);
