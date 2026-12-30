@@ -134,3 +134,7 @@ From Wikimedia Commons, cropped to phone shape.
 
 ## Tools used in development (nothing of them ships)
 - NVIDIA Warp (https://github.com/NVIDIA/warp), Apache-2.0: chooses the car suspension numbers in `src/motiondata.js` offline (`studio/motion/sweep.py`).
+
+## Lighting
+
+- The world-aligned irradiance field in `src/bounce.js` and `src/bouncework.js` is inspired by [RaySynapse](https://github.com/georgevibing/raysynapse), MIT, © 2026 georgevibing and contributors. The street-level map tracer and WebGL shading are original implementations.
