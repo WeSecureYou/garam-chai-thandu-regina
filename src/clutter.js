@@ -773,11 +773,15 @@ export class Clutter {
       }
     }
     const items = {};
-    const push = (type, x, z, ry = 0, s = 1, y = 0, col = null) => {
+    const push = (type, x, z, ry = 0, s = 1, y = 0, col = null, rx = 0, rz = 0, sy = 1) => {
       if (AIRFIELD(x, z)) return; // the airfield is kept clear
       const as = ASKIT[type];
       if (as) { const id = as(x, z); if (this.dress.kinds[id]) { dress.push({ id, x, z, ry, sx: type === 'fence' ? 1.34 : type === 'prairieFence' ? .96 : 1 }); place.claim(x, z, type === 'shed' ? 1.7 : type === 'fence' ? 1.4 : .5); } return; }
-      (items[type] ||= []).push({ x, y, z, ry, s, col });
+      const it = { x, y, z, ry, s, col };
+      if (rx) it.rx = rx;
+      if (rz) it.rz = rz;
+      if (sy !== 1) it.sy = sy;
+      (items[type] ||= []).push(it);
     };
     const wirePos = [];
     const wireIdx = [];
@@ -1059,16 +1063,24 @@ export class Clutter {
     for (const a of AR) { if (a.k !== 'p') continue; yield; const S5 = 38; for (let gx = Math.ceil(x0 / S5) * S5; gx < x0 + TILE; gx += S5) for (let gz = Math.ceil(z0 / S5) * S5; gz < z0 + TILE; gz += S5) { const h = hash(gx, gz, 71); if (h > .62) continue; const X = gx + (hash(gz, gx, 72) - .5) * 20, Z = gz + (hash(gx, gz, 73) - .5) * 20, R = 1.9 + h * 2.6; if (!pip(X, Z, a.p) || G.onIce(X, Z) || !okClear(X, Z, R + .8, null)) continue; const pal = PETAL[Math.floor(h * 971) % PETAL.length]; push('bed', X, Z, 0, R);
       for (let q5 = .22, i = 0; q5 < .9; q5 += .72 / R, i++) { const n = Math.max(3, Math.round(6.283 * q5 * R / .78)); for (let w = 0; w < n; w++) { const an = w / n * 6.283 + i, f = hash(X + w, Z + i, 74); push('flower', X + Math.cos(an) * q5 * R, Z + Math.sin(an) * q5 * R, f * 6, 1.12 - q5 * .3 + f * .2, .06, pal[i % pal.length]); } } } }
 
-    // 5. Empty prairie land & parks: clustered dead golden grass tufts, shrubs, field rocks, fence lines
+    // 5. Empty prairie land & parks: drifted, wind-leaned clusters of golden grass tufts, shrubs & field rocks
     const isOuter = Math.hypot(x0 + TILE * .5, z0 + TILE * .5) > 900;
     const grassStep = isOuter ? 10 : 14;
+    // Slight prevailing NW-to-SE prairie wind tilt shared softly across a field
+    const wxTilt = 0.08, wzTilt = 0.05;
     for (let gx = x0; gx < x0 + TILE; gx += grassStep) {
       for (let gz = z0; gz < z0 + TILE; gz += grassStep) {
         if (++step % 6 === 0) yield;
         const h = hash(gx, gz, 88);
-        if (h > (isOuter ? .78 : .52)) continue;
-        const X = gx + (hash(gz, gx, 31) - .5) * grassStep * .85;
-        const Z = gz + (hash(gx, gz, 37) - .5) * grassStep * .85;
+        const X = gx + (hash(gz, gx, 31) - .5) * grassStep * .92;
+        const Z = gz + (hash(gx, gz, 37) - .5) * grassStep * .92;
+        // Macro drift field leaves wide bare wind-swept gaps and pulls tufts into natural pockets
+        const patch = Math.sin(X * 0.043 + Z * 0.027) * 0.5
+          + Math.cos(X * 0.019 - Z * 0.053) * 0.5
+          + 0.35 * Math.sin(X * 0.088 - Z * 0.064);
+        if (patch < -0.05) continue;
+        const p01 = Math.min(1, (patch + 0.05) / 1.2);
+        if (h > (isOuter ? (.28 + p01 * .64) : (.18 + p01 * .38))) continue;
         if (onTrack(X, Z, 9) || G.onIce(X, Z) || G.walls.inside(G.M, X, Z) || inZone(G.zones, X, Z, 1.8)) continue;
         if (!G.roads.open(G.M, X, Z)) continue;
         // Skip parking lots
@@ -1079,14 +1091,35 @@ export class Clutter {
           if (b && X >= b[0] && X <= b[2] && Z >= b[1] && Z <= b[3] && pip(X, Z, a.p)) { inLot = true; break; }
         }
         if (inLot) continue;
-        const s = .82 + h * 1.15;
         if (paved(X, Z)) continue;
         const wild = isOuter && !G.walls.push({ x: X, z: Z }, 15); // tall wild grass belongs outside town
-        if (wild) push('grass', X, Z, h * 40, s);
-        if (wild && this.tier >= 1 && h < .42) push('grass', X + .85, Z - .55, h * 19, s * .78);
-        if (wild && this.tier >= 2 && h < .24) push('grass', X - .7, Z + .95, h * 31, s * .68);
-        if (h < .14) push('shrub', X + 1.5, Z - .9, h * 29, .78 + hash(Z, X) * .85);
-        else if (h > .14 && h < .19 && isOuter) push('rock', X - 1.2, Z + 1.1, h * 17, .75 + hash(X, Z) * 1.2);
+        const baseS = .44 + Math.pow(hash(X, Z, 91), 1.45) * 1.48;
+        if (wild) {
+          const nClust = this.tier === 0 ? 1 : (1 + Math.floor(p01 * (this.tier === 2 ? 5.2 : 3.2) * (0.5 + 0.5 * hash(Z, X, 43))));
+          for (let ci = 0; ci < nClust; ci++) {
+            const ang = hash(gx + ci * 17, gz - ci * 11, 53) * 6.283;
+            const rad = ci === 0 ? 0 : (0.55 + Math.pow(hash(gz + ci * 7, gx + ci * 13, 59), 1.2) * 3.1);
+            const tx = X + Math.cos(ang) * rad * 1.15;
+            const tz = Z + Math.sin(ang) * rad * 0.85;
+            if (ci > 0 && (G.onIce(tx, tz) || G.walls.inside(G.M, tx, tz) || !G.roads.open(G.M, tx, tz) || paved(tx, tz))) continue;
+            const hs = hash(tx, tz, 67), hl = hash(tz, tx, 71);
+            const s = baseS * (ci === 0 ? 1 : (0.38 + hs * 0.72));
+            const sy = 0.70 + hash(tx, tz, 73) * 0.62;
+            const rx = wxTilt + (hl - .5) * 0.34;
+            const rz = wzTilt + (hash(tx + 3, tz, 79) - .5) * 0.34;
+            push('grass', tx, tz, hs * 6.283, s, -0.02 - hs * 0.04, null, rx, rz, sy);
+          }
+        }
+        if (patch > 0.22 && h < 0.16) {
+          const hs = hash(Z, X, 83);
+          const s = 0.58 + Math.pow(hs, 1.3) * 1.05;
+          push('shrub', X + 1.4, Z - .9, h * 29, s, -0.02, null, (hs - .5) * 0.18 + wxTilt * .5, (hash(X, Z, 87) - .5) * 0.18 + wzTilt * .5, 0.82 + hs * 0.36);
+          if (this.tier >= 1 && patch > 0.52 && hs < 0.52) {
+            push('shrub', X + 2.9, Z - 2.1, h * 11, s * 0.68, -0.03, null, (hs - .5) * 0.22, (hash(Z, X, 89) - .5) * 0.22, 0.78 + hs * 0.32);
+          }
+        } else if (h > .16 && h < .22 && isOuter) {
+          push('rock', X - 1.2, Z + 1.1, h * 17, .65 + hash(X, Z) * 1.35);
+        }
       }
     }
     yield; // Outer prairie post-and-wire fence lines
@@ -1196,8 +1229,9 @@ export class Clutter {
         for (const it of list) {
           const idx = counters[type];
           if (idx >= max) break;
-          Q.setFromAxisAngle(UP, it.ry);
-          M4.compose(V.set(it.x, it.y, it.z), Q, S.set(it.s, it.s, it.s * (it.sz || 1)));
+          if (it.rx || it.rz) Q.setFromEuler(E.set(it.rx || 0, it.ry, it.rz || 0, 'YXZ'));
+          else Q.setFromAxisAngle(UP, it.ry);
+          M4.compose(V.set(it.x, it.y, it.z), Q, S.set(it.s, it.s * (it.sy || 1), it.s * (it.sz || 1)));
           mesh.setMatrixAt(idx, M4);
           if (it.col) {
             COL.set(it.col);
