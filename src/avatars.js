@@ -947,16 +947,22 @@ export class RealisticAvatar {
     this._fing ||= new Map(); if (!this._fing.has(bone)) this._fing.set(bone, bone.quaternion.clone());
     bone.quaternion.slerp(IQ[4].setFromAxisAngle(ZED, a), .8);
   }
-  // closes a hand: 0 leaves it, about .4 hangs relaxed, 1 is a fist with the thumb folded over the first two fingers
+  // closes a hand: 0 leaves it, about .24-.38 hangs relaxed with natural cascade & splay, 1 is a tight fist
   close(side, k) {
     this._fing ||= new Map(); const B = this.bones, keep = (b) => { if (!this._fing.has(b)) this._fing.set(b, b.quaternion.clone()); };
-    for (let f = 1; f < 5; f++) for (let j = 0; j < 3; j++) { const b = B.get(`Bip01_${side}_Finger${f}${j || ''}`); if (!b) continue; keep(b); b.quaternion.slerp(IQ[4].setFromAxisAngle(ZED, FIST[j] * k * (.94 + f * .03)), min(1, k * 2.4)); }
+    const wF = min(1, k < 0.7 ? k * 1.65 : k * 2.4); // keep natural finger splay when relaxed, lock tight for fists
+    for (let f = 1; f < 5; f++) {
+      // anatomical cascade: index stays straighter, middle/ring/pinky curl progressively more
+      const casc = lerp(0.70 + (f - 1) * 0.21, 0.94 + f * 0.03, clamp((k - 0.5) * 2, 0, 1));
+      for (let j = 0; j < 3; j++) { const b = B.get(`Bip01_${side}_Finger${f}${j || ''}`); if (!b) continue; keep(b); b.quaternion.slerp(IQ[4].setFromAxisAngle(ZED, FIST[j] * k * casc), wF); }
+    }
     const Q = this._tq ||= [new THREE.Quaternion(), new THREE.Quaternion()], X = this._tx ||= [new THREE.Vector3(), new THREE.Vector3()], sg = side === 'L' ? 1 : -1; Q[0].identity(); // the hand's own frame: x along the fingers, y out of the palm
+    const tK = k < 0.7 ? k * 0.85 : k;
     for (let j = 0; j < 3; j++) { const b = B.get(`Bip01_${side}_Finger0${j || ''}`); if (!b) break; keep(b); const d = X[0].fromArray(THUMB[j]); d.z *= sg; Q[1].copy(Q[0]).multiply(b.quaternion); // where this joint points now, then turned towards where it should
-      IQ[4].setFromUnitVectors(X[1].set(1, 0, 0).applyQuaternion(Q[1]), d.normalize()); IQ[4].slerp(IQ[5].identity(), 1 - k); Q[1].premultiply(IQ[4]); b.quaternion.copy(Q[0].invert()).multiply(Q[1]); Q[0].copy(Q[1]); }
+      IQ[4].setFromUnitVectors(X[1].set(1, 0, 0).applyQuaternion(Q[1]), d.normalize()); IQ[4].slerp(IQ[5].identity(), 1 - tK); Q[1].premultiply(IQ[4]); b.quaternion.copy(Q[0].invert()).multiply(Q[1]); Q[0].copy(Q[1]); }
   }
-  // relaxed fingers, closed a little further the faster the arms swing; a fist from the fight opens again slowly
-  easeHands(dt, speed) { const k = .36 + .2 * smooth(1.8, 4.5, speed); this.fist = (this.fist ?? k) + (k - (this.fist ?? k)) * (1 - exp(-dt * 6)); for (const side of ['L', 'R']) if (!this._fing?.has(this.bones.get(`Bip01_${side}_Finger1`))) this.close(side, this.fist); }
+  // relaxed fingers with natural slight splay & index-to-pinky cascade; a fist from the fight opens again slowly
+  easeHands(dt, speed) { const k = .26 + .16 * smooth(1.8, 4.5, speed); this.fist = (this.fist ?? k) + (k - (this.fist ?? k)) * (1 - exp(-dt * 6)); for (const side of ['L', 'R']) if (!this._fing?.has(this.bones.get(`Bip01_${side}_Finger1`))) this.close(side, this.fist); }
   // turns a wrist so the fingers point along fwd with the thumb side towards up
   aim(side, fwd, up) {
     const H = this.bones.get(`Bip01_${side}_Hand`); if (!H) return; const g = this._am ||= { x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(), m: new THREE.Matrix4() };
