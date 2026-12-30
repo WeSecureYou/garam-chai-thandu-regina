@@ -1991,8 +1991,8 @@ function buildElevator(R) {
   for (let i = 0; i < 5; i++) shed.box('painted', 2.14, 0.045, 0.03, { pos: [-0.7, 0.6 + i * 0.48, 2.11], color: 0x2d3136 });
   shed.box('painted', 0.96, 0.96, 0.08, { pos: [1.7, 2.3, 2.01], color: 0x3b2a1e });
   shed.box('glow', 0.78, 0.78, 0.06, { pos: [1.7, 2.3, 2.03], glowIndex: 12 });
-  shed.rbox('painted', 3.4, 0.66, 0.06, 0.02, { pos: [0, 3.35, 2.04], color: 0x2c2118 }, 1);
-  shed.signPlane(3.3, 0.58, R.receiving, { pos: [0, 3.35, 2.08] });
+  shed.rbox('painted', 3.4, 0.66, 0.06, 0.02, { pos: [0, 3.05, 2.12], color: 0x2c2118 }, 1);
+  shed.signPlane(3.3, 0.58, R.receiving, { pos: [0, 3.05, 2.16] });
   pushSub(c, shed, [0, 0, 5.9], 0, 1);
   // dock platform + ramp + barrels by the shed
   c.rbox('painted', 5.4, 0.35, 1.6, 0.04, { pos: [0, 0.45, 8.6], color: 0x71583c }, 1);
@@ -2048,8 +2048,8 @@ function buildElevator(R) {
   off.box('painted', 0.85, 1.95, 0.07, { pos: [-0.7, 1.1, 1.32], color: 0x1a5c52 });
   off.box('painted', 1.12, 0.96, 0.08, { pos: [0.8, 1.7, 1.30], color: 0x3b2a1e });
   off.box('glow', 0.92, 0.78, 0.06, { pos: [0.8, 1.7, 1.32], glowIndex: 12 });
-  off.rbox('painted', 2.2, 0.55, 0.06, 0.02, { pos: [0, 2.40, 1.34], color: 0x2c2118 }, 1);
-  off.signPlane(2.1, 0.47, R.office, { pos: [0, 2.40, 1.375] });
+  off.rbox('painted', 1.72, 0.42, 0.06, 0.02, { pos: [0, 2.23, 1.38], color: 0x2c2118 }, 1);
+  off.signPlane(1.6, 0.36, R.office, { pos: [0, 2.23, 1.415] });
   off.cyl('metal', 0.07, 0.09, 0.85, 8, { pos: [1.0, 3.35, -0.5], color: 0x59616b });
   pushSub(c, off, [-3.4, 0, 5.3], 0.25, 1);
   // floodlight pole washing the mural + yard lamp
