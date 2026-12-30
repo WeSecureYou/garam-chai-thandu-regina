@@ -112,7 +112,9 @@ export class Sky {
     this.next = 240;
     this.sunDir = new THREE.Vector3(0, 1, 0);
     this.day = 1;
-    this.season = 'winter'; this.dec = SEASONS.winter.dec; this.damp = 0; this.flash = 0; this.boltT = 8;
+    this.season = 'winter'; this.dec = SEASONS.winter.dec; this.damp = 0;
+    this.flash = 0; this.limb = 0; this.boltT = 8; this.boltAge = 99; this.boltStrokes = 0; this.boltPower = 0; this.boltSeed = 1;
+    this.boltGaps = [0, 0.09, 0.19, 0.31]; this.boltPeaks = [1, 0.78, 0.62, 0.48];
     this.roofs = []; this.spell = null; this.forced = false; this.lastTime = startHour;
     this.tier = (q?.view || 700) > 800 ? 2 : (q?.view || 700) > 550 ? 1 : 0;
     const lean = typeof matchMedia !== 'undefined' && (matchMedia('(pointer:coarse)').matches || new URLSearchParams(location.search).has('lean'));
@@ -120,7 +122,8 @@ export class Sky {
 
     this.moonDir = new THREE.Vector3();
     this.horizon = new THREE.Color();
-    this.dome = createAtmosphere(this.sunDir, this.moonDir, this.horizon, lean);
+    this.dome = createAtmosphere(this.sunDir, this.moonDir, this.horizon, lean, this.tier, renderer);
+    this.cloudBaker = this.dome.userData.cloudBaker || null;
     this.u = this.dome.material.uniforms;
     this.u.cloudSpeed.value = .000017;
     this.u.cloudScale.value = .00024;
@@ -427,7 +430,28 @@ export class Sky {
     this.kind = kind;
     // a wet spell lasts two to four game hours (a game hour is a real minute)
     this.next = WEATHER[kind].rain ? 110 + Math.random() * 150 : 200 + Math.random() * 260;
-    if (snap) { Object.assign(this.w, WEATHER[kind]); this.w.temp = this.tempOf(kind); this.damp = this.w.rain; this.envT = 0; }
+    if (snap) { Object.assign(this.w, WEATHER[kind]); this.w.temp = this.tempOf(kind); this.damp = this.w.rain; this.envT = 0; this.snapPending = true; }
+  }
+
+  // Trigger a deterministic or procedural multi-stroke lightning flash aimed along (bx, by, bz).
+  // Envelope adapted from Overclock.js clouds/lightning.js (MIT): first stroke strongest with side branches.
+  setFlash(power = 1, bx = null, by = null, bz = null) {
+    this.boltAge = 0;
+    this.boltPower = Math.max(0, Math.min(1, power));
+    this.boltStrokes = 2 + Math.floor(Math.random() * 3);
+    this.boltSeed = 1 + Math.floor(Math.random() * 999);
+    let t = 0;
+    this.boltGaps = [0]; this.boltPeaks = [1];
+    for (let j = 1; j < this.boltStrokes; j++) {
+      t += 0.065 + Math.random() * 0.11;
+      this.boltGaps.push(t);
+      this.boltPeaks.push(0.55 + Math.random() * 0.42);
+    }
+    this.flash = this.boltPower;
+    this.limb = this.boltPower;
+    if (bx !== null && by !== null && bz !== null) this.u?.uBolt?.value.set(bx, by, bz).normalize();
+    else this.u?.uBolt?.value.set((Math.random() - .5) * 1.4, .18 + Math.random() * .28, -1).normalize();
+    if (this.u?.uBoltSeed) this.u.uBoltSeed.value = this.boltSeed;
   }
 
   // for testing: hold this weather until force() with nothing
@@ -447,7 +471,7 @@ export class Sky {
     if (id === this.season && !snap) return false;
     const old = this.season; this.season = id;
     if (old !== id || snap) { this.forced = false; this.set(SEASONS[id].wx[0], snap); this.plan(this.time); }
-    if (snap) { this.dec = SEASONS[id].dec; SZ.sno.value = this.snoTo; this.damp = 0; this.tint(1); this.envT = 0; }
+    if (snap) { this.dec = SEASONS[id].dec; SZ.sno.value = this.snoTo; this.damp = 0; this.tint(1); this.envT = 0; this.snapPending = true; }
     return old !== id;
   }
   tempOf(k) { return SEASONS[this.season].t?.[k] ?? WEATHER[k].temp; }
@@ -486,11 +510,30 @@ export class Sky {
     this.dec = mix(this.dec ?? s.dec, s.dec, k); this.tint?.(1 - Math.exp(-dt * .3)); SZ.time.value += dt * (.5 + this.w.wind * 1.6);
     this.damp = Math.max(sat(this.w.rain * 1.4), this.damp - dt / 70, SZ.sno.value > .02 && SZ.sno.value < .98 ? .6 : 0);
     if (this.w.rain > .8 && (this.boltT -= dt) < 0) {
-      this.boltT = 5 + Math.random() * 14; this.flash = 1;
-      this.u?.uBolt?.value.set((Math.random() - .5) * 1.4, .18 + Math.random() * .32, -1).normalize();
+      this.boltT = 5 + Math.random() * 14;
+      this.setFlash(0.68 + Math.random() * 0.32);
       this.thunder?.(Math.random());
     }
-    this.flash = Math.max(0, this.flash - dt * (this.flash > .55 ? 7 : 1.7));
+    if (this.boltAge < 2.0) {
+      this.boltAge += dt;
+      let g = 0, l = 0;
+      for (let j = 0; j < this.boltStrokes; j++) {
+        const st = this.boltGaps[j] ?? 0;
+        if (this.boltAge >= st) {
+          const v = Math.exp((st - this.boltAge) / 0.095) * (this.boltPeaks[j] ?? 0.65);
+          if (j === 0) l = v;
+          if (v > g) g = v;
+        }
+      }
+      this.flash = g * this.boltPower;
+      this.limb = l * this.boltPower;
+      if (this.flash < 0.004 && this.boltAge > (this.boltGaps[this.boltStrokes - 1] ?? 0) + 0.35) {
+        this.flash = 0; this.limb = 0; this.boltAge = 99;
+      }
+    } else if (this.flash > 0) {
+      this.flash = Math.max(0, this.flash - dt * (this.flash > .55 ? 7 : 1.7));
+      this.limb = this.flash;
+    }
     this.apply(dt, focus);
     if (cam) {
       if (dt > 0) { // how fast the camera moves: rain streaks lean into it, and a jump (a new place, a new view) does not count
@@ -537,7 +580,7 @@ export class Sky {
       .lerp(C('#2e1c13').lerp(C('#b57d4a'), day), w.haze * .88)
       .lerp(C('#26323c').lerp(C('#6a7b88'), day), w.rain * (1 - w.storm * .5) * .68)
       .lerp(C('#0f191e').lerp(C('#6a7a82'), day), w.storm * .85)
-      .lerp(C('#cddcff'), this.flash * .45);
+      .lerp(C('#cddcff'), this.flash * .20);
 
     const dull = day * (1 - gold * .6) * overcast * (1 - .85 * w.storm) * (1 - .45 * w.rain) * (1 - .5 * w.fall) * (1 - .7 * sno), wet = day * (1 - gold * .6) * Math.max(w.rain * .3, w.storm) * (1 - w.fall) * (1 - .7 * sno), fill = 1 + DULL.fill * dull + DULL.rain * wet, teal = w.storm * .85 * (1 - DULL.rainTone * wet); u.uPale.value = mix(1, DULL.sky, dull); hor.lerp(C('#c6cdd3'), dull * .7).lerp(C('#98a5ac'), DULL.rainTone * wet * w.storm * .6);
     MOOD.dusk.value = twilight * (1 - night) * (1 - overcast);
@@ -553,6 +596,8 @@ export class Sky {
     u.uCrisp.value = w.crisp;
     u.uAurora.value = night * (1 - overcast) * ss(.5, .9, sno) * (1 - w.snowy);
     u.uFlash.value = this.flash; u.uFogK.value = ss(.0014, .0058, w.fog);
+    if (u.uLimb) u.uLimb.value = this.limb;
+    if (u.uBoltSeed) u.uBoltSeed.value = this.boltSeed;
 
     // Integrate cloud drift so wind changes do not shift the whole sky at once.
     u.time.value += dt * (.8 + w.wind * .8);
@@ -582,7 +627,8 @@ export class Sky {
     const clouds = mix(1 - overcast * .82 - w.cloud * .10 * (.5 + .5 * Math.sin(u.time.value * .09)), .32, w.stratus * (1 - w.storm) * .72);
     // a clear day without snow: strong sun, deep shade. Winter keeps lower fill so low sun throws long blue shadows.
     const clear = this.clear = day * (1 - overcast) * (1 - .42 * sno) * (1 - w.rain) * ss(.04, .25, y);
-    this.sun.intensity = mix(1, DULL.sun, dull) * (sun * (1.42 + 1.28 * clear) * (1 + .55 * low) + moon) * clouds + this.flash * 1.4;
+    this.sun.intensity = mix(1, DULL.sun, dull) * (sun * (1.42 + 1.28 * clear) * (1 + .55 * low) + moon) * clouds + this.flash * 2.1;
+    if (this.flash > 0.005) this.sun.color.lerp(C('#cfe3ff'), sat(this.flash * 0.85));
     this.sunVisibility = ss(-.01, .06, y) * clouds * (1 - w.cloud * .48);
     this.exposure = .91 + .23 * gold + .22 * twilight + .38 * night - .02 * overcast + .30 * w.storm * day - .04 * w.rain * day + .06 * clear; this.exposure *= 1 + DULL.open * dull + DULL.rainOpen * wet;
 
@@ -603,7 +649,11 @@ export class Sky {
       .lerp(C('#3a424e'), overcast * .75)
       .lerp(C('#222e33'), teal)
       .lerp(C('#d8a070'), Math.max(gold, clear * .65) * .52 * (1 - sno * .7) * (1 - overcast)).multiplyScalar(.76);
-    this.hemi.intensity = fill * (.54 + .42 * day + .18 * overcast * day * (1 - w.rain * .6) + .12 * twilight - .22 * clear + .38 * night + .16 * w.storm * day - .04 * low) + this.flash * 2.4;
+    if (this.flash > 0.005) {
+      this.hemi.color.lerp(C('#b3d0ff'), sat(this.flash * 0.85));
+      this.hemi.groundColor.lerp(C('#4a6282'), sat(this.flash * 0.58));
+    }
+    this.hemi.intensity = fill * (.54 + .42 * day + .18 * overcast * day * (1 - w.rain * .6) + .12 * twilight - .22 * clear + .38 * night + .16 * w.storm * day - .04 * low) + this.flash * 2.6;
 
     this.wOff.set(1.2 + w.wind * 9, w.wind * 4);
     this.su.uW.value.copy(this.wOff);
@@ -628,8 +678,12 @@ export class Sky {
     this.hu.uFog.value = this.scene.fog.density;
     this.hu.uNight.value = this.lean ? 0 : this.U.night.value;
 
+    const bakeSnap = !!force || !!this.snapPending;
+    this.snapPending = false;
+    if (this.cloudBaker) this.cloudBaker.update(this.r, dt, this.sunDir, bakeSnap);
+
     this.envT -= dt;
-    if ((!this.holdReflections && this.envT <= 0) || force || Math.abs(this.time - this.envHour) > .12) {
+    if (this.flash < 0.05 && ((!this.holdReflections && this.envT <= 0) || force || Math.abs(this.time - this.envHour) > .12)) {
       this.envT = mix(2.2, 1.0, Math.max(gold, twilight));
       this.envHour = this.time;
       const o = this.env;
