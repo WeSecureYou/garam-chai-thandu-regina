@@ -66,7 +66,7 @@ function shed(wall, roof, trim) {
   for (const x of [-1.2, 1.2]) for (const z of [-.975, .975]) L.push(plank(.1, 1.9, .1, x, .99, z, trim));
   // gable ends
   for (const s of [-1, 1]) for (let k = 0; k < 5; k++) L.push(bx(2.3 - k * .48, .12, .05, 0, 2.0 + k * .11, s * .95, wall, [.7, 0, 0]));
-  for (const s of [-1, 1]) L.push(bx(1.5, .07, 2.3, s * .66, 2.24, 0, roof, [.6, .3, 0], 0, 0, -s * .43), snow(1.3, .1, 2.2, s * .66, 2.3, 0, 0, s + 3).rotateZ(0));
+  for (const s of [-1, 1]) L.push(bx(1.5, .07, 2.3, s * .66, 2.24, 0, roof, [.6, .3, 0], 0, 0, -s * .43), snow(1.42, .1, 2.22, 0, 0, 0, 0, s + 3).rotateZ(-s * .43).translate(s * .68, 2.28, 0));
   L.push(bx(.2, .08, 2.34, 0, 2.55, 0, trim));
   // door with a cross brace, window, lamp
   L.push(plank(.9, 1.62, .045, -.35, .87, .99, '#7d5f3e', 0, 0, 0, 5), plank(1.0, .07, .03, -.35, 1.72, 1.0, trim), plank(.82, .07, .02, -.35, 1.5, 1.02, trim), plank(.82, .07, .02, -.35, .25, 1.02, trim), plank(.07, 1.45, .02, -.35, .87, 1.022, trim, 0, 0, .58), bx(.04, .14, .04, .02, .9, 1.04, '#23272a', IRON));

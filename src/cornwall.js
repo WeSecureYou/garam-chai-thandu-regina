@@ -778,11 +778,11 @@ Inside.prototype.mall = function (o) {
   COL.set('#0e1c38').lerp(new THREE.Color('#c6e5ff'), day);
   const skyHex = '#' + COL.getHexString();
   box(glow, 70, .06, 3.6, 0, TOP + 1.25, 0, skyHex);
-  for (const s of [-1, 1]) box(glow, 70, .06, 2.2, 0, TOP + .72, s * 2.55, skyHex, 0, 0, -s * .45);
+  for (const s of [-1, 1]) box(glow, 70, .06, 2.2, 0, TOP + .72, s * 2.55, skyHex, 0, 0, s * .45);
   // arched white-steel skylight trusses & purlins
   for (let x = -34; x <= 34; x += 4) {
     box(metal, .14, .28, 6.8, x, TOP + .14, 0, '#d8dce0');
-    for (const s of [-1, 1]) box(metal, .12, .22, 2.8, x, TOP + .62, s * 2.1, '#cfd4da', 0, 0, -s * .45);
+    for (const s of [-1, 1]) box(metal, .12, .22, 2.8, x, TOP + .62, s * 2.1, '#cfd4da', 0, 0, s * .45);
   }
   for (const z of [-3.35, -1.6, 0, 1.6, 3.35]) {
     box(metal, 70, .16, .1, 0, z === 0 ? TOP + 1.1 : Math.abs(z) < 2 ? TOP + .92 : TOP + .18, z, '#cbd0d6');
