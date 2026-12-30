@@ -32,6 +32,11 @@ const patient = { name: 'patient-shaders', enforce: 'pre', transform(code, id) {
 	return program;
 }
 function getProgramVariant( material, scene, object, colorSpace, toneMapping ) {`);
+  // Whole cars, people and blocks outside a view are left out of its walk (src/husk.js).
+  put('function projectObject( object, camera, groupOrder, sortObjects ) {', 'function projectObject( object, camera, groupOrder, sortObjects ) {\nif ( object.husk && object.visible === true && _this.unseen && camera.isArrayCamera !== true && _this.unseen( object, _frustum ) ) return;');
+  put('function renderObject( object, camera, shadowCamera, light, layers, type ) {', 'function renderObject( object, camera, shadowCamera, light, layers, type ) {\nif ( object.husk && object.visible === true && scope.unseen && scope.unseen( object, _frustum ) ) return;');
+  // The coarse levels of a thing can end up with no triangles left in a part: no shader, no numbers, no draw for those.
+  put('const frontFaceCW = ( object.isMesh && object.matrixWorld.determinantAffine() < 0 );', 'if ( geometry.index !== null && geometry.index.count === 0 && object.drawn === true && _this.husks !== false ) return;\nconst frontFaceCW = ( object.isMesh && object.matrixWorld.determinantAffine() < 0 );');
   // Shadow pictures draw only the instances inside their light's box (src/shortlist.js).
   put('object.modelViewMatrix.multiplyMatrices( shadowCamera.matrixWorldInverse, object.matrixWorld );', `if ( object.isInstancedMesh && scope.sift ) { objects.update( object ); object = scope.sift( object, _frustum, light ); }
 				object.modelViewMatrix.multiplyMatrices( shadowCamera.matrixWorldInverse, object.matrixWorld );`);

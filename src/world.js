@@ -18,6 +18,7 @@ import { frontPlan, porchKind, veranda, garageFrame } from './houses.js';
 import { addIcicleRow, addWindowRelief, addFireEscape, addDownpipe, addRoofClutter, addHouseDetails, addWallDetails, addSkylinePlant, roofDeck, dressWall, capColour, addOfficeFrame, inKit } from './facade.js';
 import { facadeKit, kitDrop, kitUpdate } from './facadekit.js';
 import { FarCity } from './farcity.js';
+import { huskRound } from './husk.js';
 import { lookAt, heightOf, read, siding, brick, roofHue } from './looks.js';
 export const TILE = 250;
 export const hash = (x, z, k = 0) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
@@ -1762,7 +1763,7 @@ export class City {
       for (const [k, t] of this.tiles) { const [i, j] = k.split(',').map(Number); if (Math.hypot(i - cx, j - cz) > R + 1.6) { this.group.remove(t); t.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.userData.lod) this.lod.drop(o); if (o.userData.kit) kitDrop(o); if (o.userData.bank) this.banks.delete(o); if (o.userData.sign) { o.material.map.dispose(); o.material.dispose(); this.signMat.splice(this.signMat.indexOf(o.material), 1); } }); this.tiles.delete(k); this.tileMeta.delete(k); } } }
     // nearest tiles first, leaning towards where you are heading; anything close by is never left waiting
     if (this.queue.length > 1 && (this.qn = (this.qn || 0) + 1) % 8 === 0) { const px = (x + vx * 2.5) / TILE - .5, pz = (z + vz * 2.5) / TILE - .5; for (const q of this.queue) { const [i, j] = q[1].split(',').map(Number); q[0] = Math.hypot(i - px, j - pz); } this.queue.sort((a, b) => a[0] - b[0]); if (this.queue[0][0] < 1.6) budget++; }
-    const put = (k, t) => { this.tiles.set(k, t); this.group.add(t); }, near = this.queue[0]?.[0] ?? 9;
+    const put = (k, t) => { this.tiles.set(k, t); this.group.add(t); t.husk = huskRound(t, 12); }, near = this.queue[0]?.[0] ?? 9;
     if (whole) { if (this.job) { const { k, it } = this.job; let r; this.rush = true; /* no frames are drawn in here, so nothing would ever empty the feed */ try { do r = it.next(); while (!r.done); } finally { this.rush = false; } this.job = null; put(k, r.value); } while (budget-- > 0 && this.queue.length) { const [, k] = this.queue.shift(); put(k, this.build(k)); } }
     else if (this.helper) {
       while (this.sent.size < 2 && this.queue.length) { const k = this.queue.shift()[1]; if (!this.tiles.has(k)) this.send(k); }
