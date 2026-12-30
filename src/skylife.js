@@ -254,8 +254,8 @@ function buildBirdGeometry() {
 
   // Streamlined 3D body (triangular cross-section tapered front & back)
   const f = [0, 0.02, 0.42]; // chest/breast
-  const bk = [0, 0.04, -0.34]; // rump
-  const top = [0, 0.14, 0.06], bot = [0, -0.09, 0.04], rS = [-0.11, 0.01, 0.06], lS = [0.11, 0.01, 0.06];
+  const bk = [0, 0.04, -0.36]; // rump
+  const top = [0, 0.17, 0.06], bot = [0, -0.11, 0.04], rS = [-0.12, 0.01, 0.06], lS = [0.12, 0.01, 0.06];
   pushTri(out, f[0], f[1], f[2], lS[0], lS[1], lS[2], top[0], top[1], top[2], 0, 0);
   pushTri(out, f[0], f[1], f[2], top[0], top[1], top[2], rS[0], rS[1], rS[2], 0, 0);
   pushTri(out, f[0], f[1], f[2], bot[0], bot[1], bot[2], lS[0], lS[1], lS[2], 0, 0);
@@ -266,19 +266,19 @@ function buildBirdGeometry() {
   pushTri(out, bk[0], bk[1], bk[2], bot[0], bot[1], bot[2], rS[0], rS[1], rS[2], 0, 0);
 
   // Extended neck + head (reads unmistakably as goose/hawk in silhouette)
-  pushTri(out, 0, 0.07, 0.34, 0.045, 0.01, 0.34, 0, 0.05, 0.72, 0, 1);
-  pushTri(out, 0, 0.07, 0.34, 0, 0.05, 0.72, -0.045, 0.01, 0.34, 0, 1);
+  pushTri(out, 0, 0.08, 0.34, 0.05, 0.01, 0.34, 0, 0.06, 0.76, 0, 1);
+  pushTri(out, 0, 0.08, 0.34, 0, 0.06, 0.76, -0.05, 0.01, 0.34, 0, 1);
 
-  // Inner & outer swept wings (with slight downward cambered trailing edge + 3D dihedral)
+  // Inner & outer swept wings with lifted wrist arch so distant birds read as curved wings, never flat dashes
   for (const s of [-1, 1]) {
-    // Inner wing
-    const a = [s * 0.08, 0.06, 0.22];
-    const b = [s * 0.08, 0.02, -0.18];
-    const c = [s * 0.56, 0.14, 0.06];
-    const d = [s * 0.56, 0.07, -0.22];
-    // Outer tapered wingtip
-    const e = [s * 1.18, 0.04, -0.16];
-    const g = [s * 1.06, 0.01, -0.34];
+    // Inner wing (rises up toward wrist)
+    const a = [s * 0.08, 0.06, 0.26];
+    const b = [s * 0.08, 0.01, -0.22];
+    const c = [s * 0.56, 0.25, 0.08];
+    const d = [s * 0.56, 0.14, -0.24];
+    // Outer tapered wingtip (swept back & gracefully dipping from wrist)
+    const e = [s * 1.24, 0.04, -0.18];
+    const g = [s * 1.08, -0.01, -0.38];
     if (s > 0) {
       pushTri(out, a[0], a[1], a[2], c[0], c[1], c[2], b[0], b[1], b[2], 0, 2);
       pushTri(out, b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2], 0, 2);
@@ -940,20 +940,22 @@ export class SkyLife {
     geo.setAttribute('aBData', new THREE.InstancedBufferAttribute(aBData, 4));
     geo.setAttribute('aBGroup', new THREE.InstancedBufferAttribute(aBGroup, 4));
 
+    this._birdCssH = { value: 720 };
     const mat = new THREE.ShaderMaterial({
-      uniforms: this.u,
+      uniforms: { ...this.u, uCssH: this._birdCssH },
       side: THREE.DoubleSide,
       vertexShader: /* glsl */`
         attribute float aPart;
         attribute float aBKind;
         attribute vec4 aBData;
         attribute vec4 aBGroup;
-        uniform float uTime, uDay, uDusk, uSummer, uFall, uWinter, uSpring, uRain;
+        uniform float uTime, uDay, uDusk, uSummer, uFall, uWinter, uSpring, uRain, uCssH;
         uniform vec3 uCamPos;
         varying vec3 vN;
         varying vec3 vWorld;
         varying float vKind;
         varying float vVis;
+        varying float vPx;
 
         mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c,0,-s, 0,1,0, s,0,c); }
         mat3 rotZ(float a) { float c = cos(a), s = sin(a); return mat3(c,s,0, -s,c,0, 0,0,1); }
@@ -984,13 +986,14 @@ export class SkyLife {
               uCamPos.z + fwd.y * (u + aBData.z) + rgt.y * (at.y + aBData.x)
             );
             sc = 1.0;
-            // Rhythmic goose wingbeat with outer wing lag, joined continuously at |x| = 0.56
+            // Rhythmic goose wingbeat with pronounced wrist lag & natural M-arch so silhouettes hold up at distance
             float beat = uTime * 5.2 + aBData.w;
-            float innerFlap = sin(beat) * 0.52;
-            float outerFlap = sin(beat - 0.55) * 0.72;
+            float innerFlap = sin(beat) * 0.68;
+            float outerFlap = sin(beat - 0.65) * 0.94;
             float ax = abs(p.x);
-            p.y += min(ax, 0.56) * innerFlap + max(ax - 0.56, 0.0) * outerFlap;
-            sc *= smoothstep(750.0, 620.0, length(at));
+            float arch = min(ax, 0.56) * 0.12 - max(ax - 0.56, 0.0) * 0.14;
+            p.y += min(ax, 0.56) * innerFlap + max(ax - 0.56, 0.0) * outerFlap + arch;
+            sc *= smoothstep(620.0, 480.0, length(at));
           } else if (aBKind < 1.5) {
             // Loose flock of starlings / crows at dusk (and faint in morning/day)
             float duskBoost = clamp(uDusk * 1.4, 0.0, 1.0);
@@ -1031,15 +1034,23 @@ export class SkyLife {
             yaw = atan(-sin(ang) * dir, cos(ang) * dir);
             roll = -dir * 0.26;
             sc = aBGroup.w * .72 * smoothstep(640.0, 540.0, max(abs(rel.x), abs(rel.y)));
-            // Mostly soaring glides with occasional slow flaps
+            // Mostly soaring glides with slight curved dihedral & occasional slow flaps
             float soar = smoothstep(0.75, 0.98, sin(uTime * 0.35 + aBData.w * 2.0));
-            flap = 0.08 + soar * sin(uTime * 4.5 + aBData.w) * 0.38;
-            p.y += abs(p.x) * flap;
+            float ax = abs(p.x);
+            flap = 0.10 + soar * sin(uTime * 4.5 + aBData.w) * 0.48;
+            p.y += min(ax, 0.56) * (flap + 0.10) + max(ax - 0.56, 0.0) * (flap * 1.15 - 0.06);
           }
+
+          // Fade out birds whose projected wingspan shrinks below ~3 CSS pixels so they never collapse into black dashes
+          float camZ = max(-(viewMatrix * vec4(basePos, 1.0)).z, 1.0);
+          float pxWide = (2.48 * sc) * projectionMatrix[1][1] * (uCssH * 0.5) / camZ;
+          float pxFade = smoothstep(3.0, 5.8, pxWide);
+          vis *= pxFade;
 
           if (vis < 0.02) {
             gl_Position = vec4(0.0, 0.0, 0.0, 0.0);
             vVis = 0.0;
+            vPx = 0.0;
             return;
           }
 
@@ -1050,6 +1061,7 @@ export class SkyLife {
           vWorld = wp;
           vKind = aBKind;
           vVis = vis;
+          vPx = pxWide;
           gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
         }
       `,
@@ -1057,7 +1069,7 @@ export class SkyLife {
         uniform vec3 uSunDir, uSunCol, uHorCol;
         uniform float uDay, uNight, uOvercast;
         varying vec3 vN, vWorld;
-        varying float vKind, vVis;
+        varying float vKind, vVis, vPx;
 
         void main() {
           if (vVis < 0.02) discard;
@@ -1070,7 +1082,8 @@ export class SkyLife {
           vec3 col = albedo * (mix(uHorCol * 0.45, vec3(0.45, 0.55, 0.72), N.y * 0.5 + 0.5) * mix(0.25, 0.8, uDay) + uSunCol * ndl * 0.65 * uDay * (1.0 - uOvercast * 0.5));
           float dist = length(vWorld - cameraPosition);
           float haze = 1.0 - exp(-dist * 0.0005);
-          col = mix(col, uHorCol * mix(0.2, 0.9, uDay), haze * 0.5);
+          float farFade = 1.0 - smoothstep(3.2, 7.5, vPx);
+          col = mix(col, uHorCol * mix(0.2, 0.92, uDay), clamp(haze * 0.5 + farFade * 0.65, 0.0, 0.95));
           gl_FragColor = vec4(col, 1.0);
           #include <colorspace_fragment>
         }
@@ -1395,9 +1408,13 @@ export class SkyLife {
     const lowDn = Math.max(0, Math.min(1, (0.30 - sy) / 0.16));
     u.uLowSun.value = lowUp * lowDn;
 
-    // Screen height for point sizing
+    // Screen height for point sizing & bird CSS-pixel wingspan fadeout
     if (G.r && G.r.domElement) {
       u.uPx.value = G.r.inner || G.r.domElement.height || 720;
+      if (this._birdCssH) {
+        const dpr = G.r.getPixelRatio ? G.r.getPixelRatio() : 1;
+        this._birdCssH.value = G.r.domElement.clientHeight || (G.r.domElement.height / Math.max(1, dpr)) || 720;
+      }
     }
 
     // Hide entire group while indoors
