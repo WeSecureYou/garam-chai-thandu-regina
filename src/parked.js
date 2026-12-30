@@ -46,24 +46,40 @@ export function snowFrom(src, cell = .075) {
   }
   const at = (i, j) => i < 0 || j < 0 || i >= W || j >= D ? -1e9 : H[j * W + i];
   let T = new Float32Array(W * D);
+  const sideDrop = new Uint8Array(W * D);
+  const sideLimit = cell * 0.65, zLimit = cell * 1.6;
   for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) {
-    const h = at(i, j); if (h < floor) continue;
-    // slope from the neighbours; a missing or far lower neighbour is the edge of the car
-    let gx = 0, gz = 0, edge = 0;
-    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const o = at(i + di, j + dj), d = o - h; if (o < floor || d < -.16) edge = 1; else if (di) gx = Math.max(gx, Math.abs(d)); else gz = Math.max(gz, Math.abs(d)); }
-    const ny = 1 / Math.hypot(1, gx / cell, gz / cell), flat = THREE.MathUtils.smoothstep(ny, .68, .92);
-    T[j * W + i] = edge ? 0 : flat;
+    const k = j * W + i, h = at(i, j); if (h < floor) continue;
+    // slope from the neighbours; reject steep lateral drops strictly so snow never drapes over open side glass or pillars
+    let gx = 0, gz = 0, edge = 0, sdrop = 0;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const o = at(i + di, j + dj), d = o - h;
+      if (o < floor || (di ? d < -sideLimit : d < -zLimit)) { edge = 1; if (di) sdrop = 1; }
+      else if (di) { gx = Math.max(gx, Math.abs(d)); if (Math.abs(d) > cell * 0.90) sdrop = 1; }
+      else gz = Math.max(gz, Math.abs(d));
+    }
+    sideDrop[k] = sdrop;
+    const ny = 1 / Math.hypot(1, gx / cell, gz / cell), flat = THREE.MathUtils.smoothstep(ny, .72, .94);
+    T[k] = edge || sdrop ? 0 : flat;
   }
-  for (let pass = 0; pass < 3; pass++) { // round the blanket off
+  const allowed = new Uint8Array(W * D);
+  for (let k = 0; k < W * D; k++) allowed[k] = T[k] > 0.01 ? 1 : 0;
+  for (let pass = 0; pass < 3; pass++) { // round the blanket off without bleeding past roof rails or window openings
     const o = T.slice();
-    for (let j = 1; j < D - 1; j++) for (let i = 1; i < W - 1; i++) { const k = j * W + i; if (H[k] >= floor) o[k] = (T[k] * 4 + (T[k - 1] + T[k + 1] + T[k - W] + T[k + W]) * 2 + T[k - W - 1] + T[k - W + 1] + T[k + W - 1] + T[k + W + 1]) / 16; }
+    for (let j = 1; j < D - 1; j++) for (let i = 1; i < W - 1; i++) {
+      const k = j * W + i;
+      if (allowed[k]) o[k] = (T[k] * 4 + (T[k - 1] + T[k + 1] + T[k - W] + T[k + W]) * 2 + T[k - W - 1] + T[k - W + 1] + T[k + W - 1] + T[k + W + 1]) / 16;
+    }
     T = o;
   }
   const pos = [], lie = [], idx = [], id = new Int32Array(W * D).fill(-1);
-  const vert = k => { if (id[k] < 0) { const i = k % W, j = (k / W) | 0, x = bb.min.x + i * cell, z = bb.min.z + j * cell, t = T[k], lump = Math.sin(x * 9.1 + z * 4.3) * Math.sin(z * 7.7 - x * 3.1), crumb = Math.sin(x * 23.3 - z * 17.9) * Math.sin(z * 29.1 + x * 11.7); id[k] = pos.length / 3; pos.push(x, H[k] - .015 + t * (.105 + .026 * lump + .008 * crumb), z); lie.push(1 + t); } return id[k]; };
+  // Stay slightly above the surface (+0.004) so no skirt vertex ever dips below the roof metal into the cabin
+  const vert = k => { if (id[k] < 0) { const i = k % W, j = (k / W) | 0, x = bb.min.x + i * cell, z = bb.min.z + j * cell, t = T[k], lump = Math.sin(x * 9.1 + z * 4.3) * Math.sin(z * 7.7 - x * 3.1), crumb = Math.sin(x * 23.3 - z * 17.9) * Math.sin(z * 29.1 + x * 11.7); id[k] = pos.length / 3; pos.push(x, H[k] + .004 + t * (.115 + .028 * lump + .008 * crumb), z); lie.push(1 + t); } return id[k]; };
+  const maxStep = Math.max(.10, cell * 1.35);
   for (let j = 0; j + 1 < D; j++) for (let i = 0; i + 1 < W; i++) {
-    const k = j * W + i, c = [k, k + W, k + 1, k + W + 1]; if (c.some(v => H[v] < floor)) continue;
-    const hs = c.map(v => H[v]); if (Math.max(...hs) - Math.min(...hs) > .2 || Math.max(...c.map(v => T[v])) < .06) continue;
+    const k = j * W + i, c = [k, k + W, k + 1, k + W + 1];
+    if (c.some(v => H[v] < floor || sideDrop[v])) continue;
+    const hs = c.map(v => H[v]); if (Math.max(...hs) - Math.min(...hs) > maxStep || Math.max(...c.map(v => T[v])) < .08) continue;
     const [a, b, d, e] = c.map(vert); idx.push(a, b, d, d, b, e);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aLie', new THREE.Float32BufferAttribute(lie, 1)); g.setIndex(idx); g.computeVertexNormals(); return g;
