@@ -22,6 +22,12 @@ function finish(m) {
   return m;
 }
 
+// Nobody changes body in plain sight: only behind the camera or far down the street.
+function unseen(p, cam) {
+  const e = cam.matrixWorld.elements;
+  return p.dist > 45 || p.dist > 8 && (p.x - e[12]) * e[8] + (p.z - e[14]) * e[10] > 3;
+}
+
 class Walker {
   constructor(root, id) {
     this.root = root;
@@ -165,7 +171,7 @@ export class Walkers {
     const c = p.c, av = c._avatar;
     if (G.set.q === 'low') { c.passer?.release(c); return; }
     if (!av || av.root.userData.skipBones) return;
-    if (!c.passer && this.ready.length && p.dist > 25 && !p.ch && !p.phone && !['bag', 'call'].includes(c.walk?.arms) && (p.st === 'walk' || p.st === 'wait')) {
+    if (!c.passer && this.ready.length && unseen(p, G.cam) && !p.ch && !p.phone && !['bag', 'call'].includes(c.walk?.arms) && (p.st === 'walk' || p.st === 'wait')) {
       const model = this.ready.find(m => !m.root.parent && m.gender === c.look.gender && m.elder === (m.gender === 'm' && c.look.age >= 54));
       model?.wear(c);
     }
