@@ -1,3 +1,4 @@
+import { inZone } from './streetgrid.js';
 import { carReflections, warmStreet } from './carreflection.js';
 import { warmCars } from './carmodels.js';
 // ગરમ ચા, ઠંડું રેજાઈના — an original open-world comedy on the real streets of Regina.
@@ -198,7 +199,7 @@ class Game {
   // ----- world queries
   onIce(x, z) { for (const a of this.ices) { const b = boxOf(a); if (x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3] && pip(x, z, a.p)) return true; } return false; }
   surface(x, z) { if (this.inside) return FLOORING; if (onTrack(x, z)) return { grip: 1, speed: 1, drag: 0, k: 'road' }; const q = this.roads.near(x, z, null); if (q && q.d < q.e.w / 2 + .6) return { grip: 1, speed: 1, drag: 0, k: 'road' }; if (this.iceC && Math.hypot(this.iceC.x - x, this.iceC.z - z) < 3) return this.iceC.v; const sno = SZ.sno.value, ice = this.onIce(x, z), v = ice ? sno > .5 ? { grip: .3, speed: .9, drag: 0, k: 'ice' } : { grip: .6, speed: .3, drag: 1.3, k: 'water' } : sno > .3 ? { grip: .72, speed: .62, drag: .3, k: 'snow' } : { grip: .88, speed: .8, drag: .2, k: 'grass' }; this.iceC = { x, z, v }; return v; }
-  occupied(x, z, r) { if (this.props?.clutter?.carAt(x, z, r + 1.2)) return true; for (const q of this.zones) if (Math.hypot(q[0] - x, q[1] - z) < q[2] + r) return true; return false; }
+  occupied(x, z, r) { if (this.props?.clutter?.carAt(x, z, r + 1.2)) return true; return inZone(this.zones, x, z, r); }
   clear(x, z, r, road = .4) { if (this.occupied(x, z, r) || this.onIce(x, z)) return false; const p = { x, z }; if (this.walls.push(p, r)) return false; if (this.walls.inside(this.M, x, z)) return false; const n = Math.ceil(r / 5) + 1; for (let i = 0; i < 8; i++) { const a = i * .785, q = this.roads.near(x + Math.sin(a) * r * .9, z + Math.cos(a) * r * .9, e => e.c !== 4 || r > 5, 1); if (q && q.d < q.e.w / 2 + road) return false; } return true; }
   hitPost(p, r) { return this.props.hit(p, r); }
   resolvePlaces() { this.places = {}; for (const [k, p] of Object.entries(this.M.places)) { let best = null; for (let s = 0; s < 60 && !best; s++) for (const sd of [1, -1]) { const o = (s % 2 ? -1 : 1) * Math.ceil(s / 2) * 5, rx = p.x + p.dx * o, rz = p.z + p.dz * o, nx = -p.dz * sd, nz = p.dx * sd, d = p.w / 2 + 3.2, x = rx + nx * d, z = rz + nz * d; if (this.clear(x, z, 2.6, .3)) { best = { x, z, rx, rz, yaw: Math.atan2(-nx, -nz), dx: p.dx, dz: p.dz, road: p.road }; break; } } this.places[k] = best || { x: p.x - p.dz * (p.w / 2 + 2), z: p.z + p.dx * (p.w / 2 + 2), rx: p.x, rz: p.z, yaw: Math.atan2(p.dz, -p.dx), dx: p.dx, dz: p.dz }; } }

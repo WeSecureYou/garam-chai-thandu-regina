@@ -1,6 +1,7 @@
 // Streamed Regina winter clutter: lived-in streets, utility poles + sagging wires, yards, parking lots,
 // dead prairie grass, shrubs, rocks, fences, distant horizon treeline/grain elevators/silos/pylons,
 // festive string lights, steam/chimney/manhole plumes. Birds are in birds.js.
+import { cellKey, streetKey, inZone } from './streetgrid.js';
 import { Birds } from './birds.js';
 import { onTrack, inVenue } from './track.js';
 import { SZ, SEASONS, onSeason, bareCaps, MOSSY } from './season.js';
@@ -404,9 +405,26 @@ const ASKIT = { prairieFence: one('barbed'), fence: one('boards'), shed: two('sh
 
 const _kc = new THREE.Color(), S1 = new THREE.Vector3();
 export class Clutter {
-  carAt(x, z, r) { const i = Math.floor(x / 8), j = Math.floor(z / 8); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const c of this.cars.get((i + a) + ',' + (j + b)) || []) if (Math.hypot(c.x - x, c.z - z) < r) return c; return null; }
+  carAt(x, z, r) {
+    const i = Math.floor(x / 8), j = Math.floor(z / 8);
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) {
+      const cars = this.cars.get(cellKey(a, b));
+      if (cars) for (const c of cars) if (Math.hypot(c.x - x, c.z - z) < r) return c;
+    }
+    return null;
+  }
   // is this point inside a parked car's outline (with a margin for the camera's near plane)
-  inCar(x, z, pad) { const i = Math.floor(x / 8), j = Math.floor(z / 8); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const c of this.cars.get((i + a) + ',' + (j + b)) || []) { const dx = x - c.x, dz = z - c.z, s = Math.sin(c.ry), k = Math.cos(c.ry); if (Math.abs(dx * s + dz * k) < (c.id === 'pickup' ? 2.6 : 2.25) + pad && Math.abs(dx * k - dz * s) < .95 + pad) return c; } return null; }
+  inCar(x, z, pad) {
+    const i = Math.floor(x / 8), j = Math.floor(z / 8);
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) {
+      const cars = this.cars.get(cellKey(a, b));
+      if (cars) for (const c of cars) {
+        const dx = x - c.x, dz = z - c.z, s = Math.sin(c.ry), k = Math.cos(c.ry);
+        if (Math.abs(dx * s + dz * k) < (c.id === 'pickup' ? 2.6 : 2.25) + pad && Math.abs(dx * k - dz * s) < .95 + pad) return c;
+      }
+    }
+    return null;
+  }
   // the pavement at the middle of the map is kept open: no parked car within 14 m of it, so nothing walls in whoever stands there
   openSpot() { if (!this.open) { const q = this.G.roads.near(0, 0, e => e.c <= 3, 4), dx = q.e.p[2] - q.e.p[0], dz = q.e.p[3] - q.e.p[1], l = Math.hypot(dx, dz) || 1, o = q.e.w / 2 + 1.4; this.open = { x: q.x + dz / l * o, z: q.z - dx / l * o }; } return this.open; }
   putCar(items, x, z, ry) {
@@ -414,9 +432,9 @@ export class Clutter {
     const h = hash(x, z, 61), id = h < .45 ? 'sedan' : h < .78 ? 'suv' : 'pickup', col = PAINT[Math.floor(hash(z, x, 29) * PAINT.length)], P = this.G.props, sn = Math.sin(ry), cs = Math.cos(ry);
     const c = { x, y: 0, z, ry, s: 1, col, id, posts: [] }; for (const o of [-1.35, 0, 1.35]) { const q = P?.post?.(x + sn * o, z + cs * o, .92); if (q) c.posts.push(q); }
     (items['car_' + id] ||= []).push(c); if (hash(x, z, 67) < .8) (items['snow_' + id] ||= []).push(c.top = { x, y: 0, z, ry, s: 1 });
-    const k = Math.floor(x / 8) + ',' + Math.floor(z / 8); let l = this.cars.get(k); if (!l) this.cars.set(k, l = []); l.push(c); c.items = items;
+    const k = streetKey(x, z); let l = this.cars.get(k); if (!l) this.cars.set(k, l = []); l.push(c); c.items = items;
   }
-  drop(c) { const cut = (a, v) => { const i = a?.indexOf(v) ?? -1; if (i >= 0) a.splice(i, 1); }; cut(this.cars.get(Math.floor(c.x / 8) + ',' + Math.floor(c.z / 8)), c); for (const q of c.posts) cut(q.home, q); }
+  drop(c) { const cut = (a, v) => { const i = a?.indexOf(v) ?? -1; if (i >= 0) a.splice(i, 1); }; cut(this.cars.get(streetKey(c.x, c.z)), c); for (const q of c.posts) cut(q.home, q); }
   // the player gets in: take the shape out of the street and hand back where it stood
   take(c) { this.drop(c); for (const [k, v] of [['car_', c], ['snow_', c.top]]) { const a = c.items[k + c.id], i = a ? a.indexOf(v) : -1; if (i >= 0) a.splice(i, 1); } this.wireDirty = 'now'; return c; }
   constructor(G) {
@@ -1007,7 +1025,7 @@ export class Clutter {
         if (h > (isOuter ? .78 : .52)) continue;
         const X = gx + (hash(gz, gx, 31) - .5) * grassStep * .85;
         const Z = gz + (hash(gx, gz, 37) - .5) * grassStep * .85;
-        if (onTrack(X, Z, 9) || G.onIce(X, Z) || G.walls.inside(G.M, X, Z) || G.zones.some(q => Math.hypot(q[0] - X, q[1] - Z) < q[2] + 1.8)) continue;
+        if (onTrack(X, Z, 9) || G.onIce(X, Z) || G.walls.inside(G.M, X, Z) || inZone(G.zones, X, Z, 1.8)) continue;
         if (!G.roads.open(G.M, X, Z)) continue;
         // Skip parking lots
         let inLot = false;

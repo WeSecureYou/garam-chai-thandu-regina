@@ -1,5 +1,6 @@
 // Where roadside props stand. Nothing on a road, in a doorway zone, in a wall or on top of another thing;
 // groups at slight angles with irregular gaps, never a repeated row.
+import { cellKey, inZone } from './streetgrid.js';
 import { hash, sampleEdge, pip, paved, TILE } from './world.js';
 import { onTrack, inVenue } from './track.js';
 import { AIRFIELD } from './plane.js';
@@ -14,14 +15,17 @@ export function placer(G, list, posts, inCar) {
     for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) { const a = taken.get(key(i, j)); if (a) for (let n = 0; n < a.length; n += 3) if (Math.hypot(a[n] - x, a[n + 1] - z) < a[n + 2] + r) return true; }
     // trees, lamps and poles that are already there
     const P = G.props?.posts, pi = Math.floor(x / 8), pj = Math.floor(z / 8);
-    if (P) for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of P.get((pi + i) + ',' + (pj + j)) || []) if (Math.hypot(q[0] - x, q[1] - z) < q[2] + r) return true;
+    if (P) for (let i = pi - 1; i <= pi + 1; i++) for (let j = pj - 1; j <= pj + 1; j++) {
+      const nearby = P.get(cellKey(i, j));
+      if (nearby) for (const q of nearby) if (Math.hypot(q[0] - x, q[1] - z) < q[2] + r) return true;
+    }
     return false;
   };
   // road: how far the thing's edge stays off any road
   const clear = (x, z, r, road = .25) => {
     if (AIRFIELD(x, z) || inVenue(x, z) || onTrack(x, z, r + 1) || used(x, z, r) || G.onIce(x, z)) return false;
     // doorways and stalls keep their room; a parked car only keeps its own outline
-    if (inCar?.(x, z, r * .5) || G.zones.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2] + r)) return false;
+    if (inCar?.(x, z, r * .5) || inZone(G.zones, x, z, r)) return false;
     if (G.walls.inside(G.M, x, z) || G.walls.push({ x, z }, r * .9)) return false;
     const n = G.roads.near(x, z, null);
     return !n || n.d > n.e.w / 2 + r + road;
