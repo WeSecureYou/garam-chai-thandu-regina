@@ -101,6 +101,7 @@ All added audio is CC0 (public domain); files are trimmed, mono and re-encoded a
 - Noise under one colour step (`src/finish.js`, `src/atmosphere.js`): interleaved gradient noise as in **DeerRT** (`src/main.ts`, https://github.com/threert/DeerRT), MIT.
 - Moss and damp at the foot of trunks and field stones (`src/nature.js`, `src/season.js`): placement idea from **DeerRT** (`src/moss.ts`, https://github.com/threert/DeerRT), MIT. Drawn in our own bark shader, no assets.
 - Wascana water swells, shore edge and caustics (`src/lake.js`, `src/water.js`): eight deep-water wavelengths with dispersion speeds ported from **CoveRT** (`src/swell.ts`), MIT License; iterative harmonic caustics, wet rim darkening and river-pebble palette ported from **DeerRT** (`src/water.ts`, `src/plants.ts`), MIT License.
+- Gathering frames into a full-size picture (`src/gather.js`): weights, history box and nearest-depth motion after **AMD FSR 3.1** (FidelityFX SDK, Copyright (C) 2026 Advanced Micro Devices, Inc., https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK), MIT, as ported in **RaySynapse** (https://github.com/georgevibing/raysynapse), MIT; the check for hidden spots after **three.js** `TRAANode` and **Overclock.js** (`engine/src/render/history.js`, https://github.com/Cookiebubba/Overclock.js), both MIT. Rewritten in GLSL for WebGL2.
 
 ## DoorDash food photos (public/food)
 

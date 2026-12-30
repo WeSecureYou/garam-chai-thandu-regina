@@ -16,7 +16,7 @@ import { portrait } from './menu.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js'; import { Crisp, CRISP, outRatio } from './crisp.js';
+import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js'; import { Crisp, CRISP, outRatio } from './crisp.js'; import { Gather, SHARE } from './gather.js';
 import { Finish, setEye } from './finish.js';
 import { LEAN } from './lean.js';
 import { QUAL, weak, noChip, died, mark, gaveUp, LITE, SPARE, opening, sharp, spent } from './power.js';
@@ -383,7 +383,7 @@ class Game {
     if (this.comp) {
       for (const pass of this.comp.passes) pass.dispose();
       this.comp.dispose();
-      this.comp = this.occ = this.cinematic = this.bloom = this.grade = this.blur = null;
+      this.comp = this.gather = this.occ = this.cinematic = this.bloom = this.grade = this.blur = null;
     }
     r.toneMapping = q.bloom ? THREE.AgXToneMapping : THREE.CustomToneMapping;
     r.toneMappingExposure = q.bloom ? 1 : .8;
@@ -391,7 +391,7 @@ class Game {
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
     const c = this.comp = new EffectComposer(r, rt);
     const aa = new URLSearchParams(location.search).get('aa'), post = aa ? aa === 'post' : (devicePixelRatio || 1) >= 1.5; // on fine screens edges are smoothed afterwards instead of by multisampling: the sharpness then stays near full while driving. ?aa=msaa or ?aa=post to compare
-    this.occ = new Occlusion(this.scene, this.cam, post ? 0 : q.samples, q.samples > 2 ? 10 : 8); this.occ.onScene = on => this.city.ground.front(on);
+    this.occ = new Occlusion(this.scene, this.cam, post ? 0 : q.samples, q.samples > 2 ? 10 : 8); this.occ.onScene = on => { this.city.ground.front(on); this.gather?.shake(on); };
     c.addPass(this.occ);
     const depth = this.occ.capture.depthTexture;
     this.cinematic = new CinematicPass(this.cam, depth, { ssrSteps: q.ssrSteps, raySteps: q.raySteps });
@@ -401,8 +401,8 @@ class Game {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .02, .39, 1.20);
     c.addPass(this.bloom);
     c.addPass(this.grade = new Finish(this.occ));
-    this.crisp = post && CRISP; if (post) { this.grade.needsSwap = true; c.addPass(CRISP ? new Crisp() : new FXAAPass()); } }
-  resize() { const w = innerWidth, h = innerHeight, P = sharp(w, h, this.q.px), p = P * (this.scale || 1), c = this.comp ? this.crisp ? outRatio(w, h, P) : P : p, k = w + ' ' + h + ' ' + c; if (k !== this.canvasK) { this.canvasK = k; this.r.setDrawingBufferSize(w, h, c); } /* the page's own picture keeps its size (changing it stops the game for 70 ms): only the drawing inside gets smaller, and the last step stretches it */ this.r.inner = Math.round(h * p); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); if (this.comp) { this.comp._pixelRatio = p; this.comp.setSize(w, h); if (this.bloom) this.bloom.setSize(Math.max(2, (w * p) >> 1), Math.max(2, (h * p) >> 1)); } }
+    this.crisp = post && CRISP; if (post) { this.grade.needsSwap = true; c.addPass(CRISP > 1 && (this.share ??= SHARE) ? this.gather = new Gather(this) : CRISP ? new Crisp() : new FXAAPass()); } }
+  resize() { const w = innerWidth, h = innerHeight, P = sharp(w, h, this.q.px), p = P * (this.scale || 1) * (this.gather ? this.share : 1), c = this.comp ? this.crisp ? outRatio(w, h, P) : P : p, k = w + ' ' + h + ' ' + c; if (k !== this.canvasK) { this.canvasK = k; this.r.setDrawingBufferSize(w, h, c); } /* the page's own picture keeps its size (changing it stops the game for 70 ms): only the drawing inside gets smaller, and the last step stretches it */ this.r.inner = Math.round(h * p); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); if (this.comp) { this.comp._pixelRatio = p; this.comp.setSize(w, h); if (this.bloom) this.bloom.setSize(Math.max(2, (w * p) >> 1), Math.max(2, (h * p) >> 1)); } }
   // the season follows the calendar unless the player (or the friend hosting the city) picked one
   seasons(snap) {
     const id = this.multi?.season || (SEASONS[this.set.season] ? this.set.season : seasonOf(this.life.s.d)), was = this.sky.season;
@@ -452,7 +452,7 @@ class Game {
     const pr = this.r.info.programs; if (pr.length !== this.prN && pr.length < 420) { this.prN = pr.length; for (const p of pr) if (!p.kept) { p.kept = 1; p.usedTimes++; } } // a shader once built is kept, or it would be built again for the next shop sign
     const F = this.pf ||= { n: [], t: 0, skip: 400 }; if (F.skip > 0) { F.skip -= ms; return; } F.n.push(ms); F.t += ms; if (F.t < 1000) return;
     const L = F.n.sort((a, b) => a - b), k = Math.max(1, Math.floor(L.length * .9)), ft = this.ft = L.slice(0, k).reduce((a, b) => a + b, 0) / k; F.n = []; F.t = 0; const fast = !this.cap60 && this.set.hz !== '60' && (this.hz = Math.min(this.hz || 99, L[Math.floor(L.length * .1)])) < 9.5, goal = fast ? 9.4 : 17.6;
-    const at = sharp(innerWidth, innerHeight, this.q.px), lo = Math.min(1, (this.set.q === 'low' ? LEAN ? .95 : .7 : this.eased > 2 ? .8 : 1) / at), D = this.drop; let s = this.scale || 1;
+    const at = sharp(innerWidth, innerHeight, this.q.px) * (this.gather ? this.share : 1), lo = Math.min(1, (this.set.q === 'low' ? LEAN ? .95 : .7 : this.eased > 2 ? .8 : 1) / at), D = this.drop; let s = this.scale || 1;
     const down = () => { this.drop = null; this.held = 0; if (!this.set.auto || !LEAN && this.set.q !== 'low') return this.ease(); /* on a computer never down to Low during play: that builds every shader again */ if (this.set.q !== 'low') { this.set.q = this.set.q === 'high' ? 'med' : 'low'; this.setQuality(this.set.q); } else if (!this.lite) { this.lite = 1; Object.assign(this.q, { view: 340, traffic: 9, peds: 6, parked: 3, range: 34, flakes: 900 }); this.city.view = 340; this.city.lx = null; this.sky.setShadowSize(34); } };
     if (ft > (this.held || 18.4)) {
       if (D && s <= D.s * .85 && ft > D.ft * .93 && ++D.n > 1) { if (this.cpu > 13) return down(); this.held = ft * 1.25; this.drop = null; s = 1; }
