@@ -1174,19 +1174,27 @@ export class Clutter {
         for (const sd of [-1, 1]) {
           for (let ys = 12; ys < e.len - 10; ys += yStep) {
             const hy = hash(e.id * 3 + sd, ys, 101);
-            if (hy > 0.80) continue; // natural drive/open gaps
+            if (hy > 0.85) continue; // natural drive/open gaps
             const hw = e.w / 2;
             const nBays = 2 + Math.floor(hash(ys, e.id + sd, 103) * 4);
-            const hasShed = hash(e.id, ys * 2 + sd, 107) < 0.46;
-            const fenceOff = hw + 3.4 + (hy - 0.4) * 0.5;
-            let placedFence = false;
+            const hasShed = hash(e.id, ys * 2 + sd, 107) < 0.34;
+            const fenceOff = hw + 2.55 + (hy - 0.4) * 0.45;
+            let placedFence = false, gateSpot = null;
             for (let bi = 0; bi < nBays; bi++) {
               const bs = ys + (bi - (nBays - 1) * 0.5) * 2.42;
               if (bs < 6 || bs > e.len - 6) continue;
+              // Leave a visible walk-gate gap in longer runs instead of a solid wall
               if (hasShed && bi === nBays - 1) continue;
               sampleEdge(e, bs, q);
               const bnx = -q.dz * sd, bnz = q.dx * sd;
               const fx = q.x + bnx * fenceOff, fz = q.z + bnz * fenceOff;
+              if (bi === 0 && nBays >= 3 && hash(e.id, ys, 117) < 0.55 && this.dress.kinds.walkGate && okYard(fx, fz, 0.75, e)) {
+                dress.push({ id: 'walkGate', x: fx, z: fz, ry: Math.atan2(-bnx, -bnz) });
+                place.claim(fx, fz, 0.8);
+                gateSpot = { s: bs, q: { ...q }, bnx, bnz };
+                placedFence = true;
+                continue;
+              }
               if (this.dress.kinds.boards && okYard(fx, fz, 0.9, e)) {
                 dress.push({ id: 'boards', x: fx, z: fz, ry: Math.atan2(bnx, bnz), sx: 1.02 });
                 place.claim(fx, fz, 1.15);
@@ -1202,19 +1210,19 @@ export class Clutter {
                 const sScale = 1.24 + hash(ss, e.id, 109) * 0.16;
                 const gx = q.x + snx * (hw + 6.0), gz = q.z + snz * (hw + 6.0);
                 const sid = hash(e.id, ss, 113) < 0.5 ? 'shedA' : 'shedB';
-                if (this.dress.kinds[sid] && okYard(gx, gz, 2.2, e)) {
+                if (this.dress.kinds[sid] && okYard(gx, gz, 2.8, e)) {
                   dress.push({ id: sid, x: gx, z: gz, ry: Math.atan2(-snx, -snz), s: sScale });
-                  place.claim(gx, gz, 2.1);
+                  place.claim(gx, gz, 2.2);
                   post(gx, gz, 1.55);
                 }
               }
             }
-            if (hash(e.id + 7, ys, 127) < 0.62) {
-              const bs = ys + (nBays * 0.8 + 0.8) * (hy < 0.4 ? -1 : 1);
+            if (gateSpot || hash(e.id + 7, ys, 127) < 0.68) {
+              const bs = gateSpot ? gateSpot.s - 1.55 : ys + (nBays * 0.8 + 0.8) * (hy < 0.4 ? -1 : 1);
               if (bs > 6 && bs < e.len - 6) {
                 sampleEdge(e, bs, q);
                 const bnx = -q.dz * sd, bnz = q.dx * sd;
-                const bx0 = q.x + bnx * (hw + 2.05), bz0 = q.z + bnz * (hw + 2.05);
+                const bx0 = q.x + bnx * (hw + 1.95), bz0 = q.z + bnz * (hw + 1.95);
                 if (this.dress.kinds.trash && okYard(bx0, bz0, 0.55, e)) {
                   const jy = (hash(bx0, bz0, 131) - 0.5) * 0.35;
                   dress.push({ id: 'trash', x: bx0, z: bz0, ry: Math.atan2(-bnx, -bnz) + jy });

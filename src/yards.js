@@ -162,7 +162,7 @@ function stakes() {
 
 export const YARD_KINDS = {
   picket: [() => picket('#e4e0d6'), 110, 140, { near: 24, shade: .35, low: true }], picketB: [() => picket('#8a5a3a'), 110, 80, { near: 24, shade: .35 }],
-  boards: [() => boards('#8a6c4e'), 120, 170, { near: 24, low: true }], chain: [chainLink, 90, 140, { near: 24, shade: .2 }], walkGate: [walkGate, 70, 16, { near: 22, shade: .2 }], hockeyNet: [hockeyNet, 90, 10, {}], porchChair: [porchChair, 55, 20, { when: 'snow' }],
+  boards: [() => boards('#8a6c4e'), 120, 230, { near: 24, low: true }], chain: [chainLink, 90, 140, { near: 24, shade: .2 }], walkGate: [walkGate, 70, 24, { near: 22, shade: .2 }], hockeyNet: [hockeyNet, 90, 10, {}], porchChair: [porchChair, 55, 20, { when: 'snow' }],
   hedgeW: [() => hedge(false), 70, 60, { near: 18, when: 'snow' }], hedgeG: [() => hedge(true), 90, 60, { near: 22, when: 'bare', low: true }],
   shedA: [() => shed('#8e9aa3', '#3d4248', '#e4e0d6'), 160, 24, { low: true, near: 34 }], shedB: [() => shed('#9c4a38', '#2f3338', '#d9d2c0'), 160, 24, { near: 34 }],
   hoop2: [hoop, 110, 14], mailbank: [communityBox, 90, 10, { low: true }],

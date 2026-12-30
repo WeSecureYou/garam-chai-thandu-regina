@@ -45,7 +45,7 @@ export const matte = function (sh) {
   reflectedLight.directDiffuse += vec3(.44, .15, .08) * skin * (.06 + rim * .16) * luma;
   reflectedLight.indirectDiffuse += vec3(.22, .08, .04) * skin * luma * .55;
   float cloth = (1.0 - skin) * smoothstep(.62, .92, material.roughness) * smoothstep(.04, .22, luma);
-  reflectedLight.indirectDiffuse += diffuseColor.rgb * cloth * pow(1.0 - nv, 3.2) * .26;
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * cloth * pow(1.0 - nv, 3.2) * .12;
 }`);
 };
 // Which part of the body each vertex belongs to, read from its strongest bone: 1 top, 2 trousers, 0 head, hands and shoes.
@@ -412,9 +412,9 @@ function attachAccessories(bones, restWorldQ, look, meta, dressed) {
       const m = new THREE.Mesh(getBeanieGeo(), knitMat(hat.color || '#2f4a5e', 0.95));
       m.castShadow = m.receiveShadow = true;
       g.add(m);
-      g.position.set(0, 0.120, -0.002);
-      g.scale.set(1.07, 1.02, 1.15);
-      g.rotateX(-0.18);
+      g.position.set(0, 0.114, -0.002);
+      g.scale.set(1.11, 1.04, 1.18);
+      g.rotateX(-0.15);
       if (hat.type !== 'topi') WOOL.add(g);
     }
   }

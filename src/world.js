@@ -1950,9 +1950,127 @@ function snowbank(g, e, s, side, A, B, zones) {
 
 // the heavy part of one square, every wall, roof and snow bank as plain numbers: in small steps here while the game opens,
 // in a background thread (blockwork.js) while you drive
+// Detached back-lane garage: concrete plinth, weathered siding, trim, overlapped gable roof (no light seam),
+// overhead sectional garage door facing away from the nearest house, and side door/window detail.
+function garage(g, b, r, r2, d, detail) {
+  const p = b.p, n = p.length / 2, fine = detail >= 1 && !LEAN && !LITE;
+  // Muted, weathered Regina garage palette (never flat bright pastel)
+  const raw = HC[Math.floor(r * HC.length)], wear = .72 + r2 * .20;
+  const col = raw.map(v => v * wear);
+  const botC = col.map(v => v * .84), eaveC = col.map(v => v * .74);
+  const l = r2 < .65 ? L.lap : L.batten;
+  const trim = r2 < .58 ? TRIM.map(v => v * .86) : r2 < .82 ? lin('#35393f') : lin('#5c493a');
+  const doorC = r < .62 ? TRIM.map(v => v * (.84 - r2 * .10)) : r < .82 ? col.map(v => v * .78) : lin('#55483d');
+  const concBot = CONC.map(v => v * .58), concTop = CONC.map(v => v * .84);
+
+  // Direction away from the closest house points straight toward the back lane
+  let hx = 0, hz = 0, hd = 32;
+  for (const q of d.b) {
+    if (q.k !== 0) continue;
+    const dd = Math.hypot(b.x - q.x, b.z - q.z);
+    if (dd < hd) { hd = dd; hx = (b.x - q.x) / (dd || 1); hz = (b.z - q.z) / (dd || 1); }
+  }
+  let doorIdx = -1, bestScore = -1e9;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, ax = p[i * 2], az = p[i * 2 + 1], bx = p[j * 2], bz = p[j * 2 + 1];
+    const le = Math.hypot(bx - ax, bz - az); if (le < 2.6) continue;
+    const nx = (bz - az) / le, nz = -(bx - ax) / le;
+    const sc = (hd < 32 ? (nx * hx + nz * hz) * 3.0 : 0) + le * .15;
+    if (sc > bestScore) { bestScore = sc; doorIdx = i; }
+  }
+
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, ax = p[i * 2], az = p[i * 2 + 1], bx = p[j * 2], bz = p[j * 2 + 1];
+    const le = Math.hypot(bx - ax, bz - az); if (le < .05) continue;
+    const tx = (bx - ax) / le, tz = (bz - az) / le, nx = tz, nz = -tx, ry = Math.atan2(nx, nz);
+    // Concrete plinth + weathered siding up past roof eave line (prevents seam gap)
+    g.wall(ax, az, bx, bz, 0, .28, concBot, L.slab, 3, 3, 0, 0, undefined, concTop);
+    if (fine && b.h > 1.1) {
+      g.wall(ax, az, bx, bz, .28, b.h - .32, botC, l, 3.0, 2.4, 0, 0, Math.max(.2, (b.h - .6) / 2.4), col);
+      g.wall(ax, az, bx, bz, b.h - .32, b.h + .04, col, l, 3.0, 2.4, 0, .8, .25, eaveC);
+    } else {
+      g.wall(ax, az, bx, bz, .28, b.h + .04, col, l, 3.0, 2.4);
+    }
+    // Corner trim board + base trim + eave frieze
+    g.box(ax, az, .15, .15, .28, b.h + .02, ry, trim);
+    if (le > 1.8) g.box((ax + bx) * .5 + nx * .02, (az + bz) * .5 + nz * .02, le, .06, .26, .34, ry, trim);
+    if (le > 2.2) g.box((ax + bx) * .5 + nx * .025, (az + bz) * .5 + nz * .025, le, .07, b.h - .16, b.h + .02, ry, trim);
+
+    // Main overhead sectional garage door on the lane-facing wall
+    if (i === doorIdx && le >= 2.8) {
+      const mx = (ax + bx) * .5, mz = (az + bz) * .5;
+      const dw = le >= 6.0 ? 4.4 : le >= 3.8 ? 2.6 : Math.max(1.9, le - .75);
+      const dh = Math.min(2.18, b.h - .36);
+      // Separate jambs + header frame (never a solid box occluding the door slab!)
+      for (const s of [-1, 1]) {
+        g.box(mx + tx * s * (dw * .5 + .07) + nx * .06, mz + tz * s * (dw * .5 + .07) + nz * .06, .14, .14, 0, dh + .14, ry, trim);
+      }
+      g.box(mx + nx * .06, mz + nz * .06, dw + .28, .14, dh, dh + .14, ry, trim);
+      // Door slab recessed just inside the jambs, dark rubber bottom seal
+      g.box(mx + nx * .035, mz + nz * .035, dw, .06, .02, dh, ry, doorC, L.plain);
+      g.box(mx + nx * .05, mz + nz * .05, dw + .02, .05, 0, .065, ry, DARK, L.plain);
+      // Horizontal sectional panel ribs + recessed vertical stile dividers (4 panels high)
+      const seamC = doorC.map(v => v * .52), panelC = doorC.map(v => v * .88);
+      for (let k = 1; k < 4; k++) {
+        const sy = .06 + (dh - .06) * (k / 4);
+        g.box(mx + nx * .072, mz + nz * .072, dw - .04, .026, sy - .022, sy + .022, ry, seamC, L.plain);
+      }
+      // Subtle vertical raised-panel rectangles on lower 3 rows
+      const cols = dw > 3.6 ? 4 : 2, pw = (dw - .28) / cols;
+      for (let row = 0; row < 3; row++) {
+        const ry0 = .14 + (dh - .52) * (row / 3), ry1 = ry0 + (dh - .52) / 3 - .14;
+        for (let ci = 0; ci < cols; ci++) {
+          const s = (ci - (cols - 1) * .5) * pw;
+          g.box(mx + tx * s + nx * .068, mz + tz * s + nz * .068, pw - .16, .016, ry0, ry1, ry, panelC, L.plain);
+        }
+      }
+      // Steel lift handle on lower panel
+      g.box(mx + nx * .088, mz + nz * .088, .28, .03, .52, .57, ry, DARK, L.plain);
+      // Top row of small garage door lite windows (~70% of doors)
+      if (fine && r2 > .28 && dw >= 2.3) {
+        const nl = dw > 3.6 ? 4 : 3, lw = (dw - .42) / nl;
+        for (let k = 0; k < nl; k++) {
+          const s = (k - (nl - 1) * .5) * lw;
+          pane3(g, mx + tx * s + nx * .068, mz + tz * s + nz * .068, tx, tz, nx, nz, dh - .40, lw * .72, .26, trim, Math.floor(r * 73) + k, { bars: 0, rail: 0, lite: 1 });
+        }
+      }
+      // Drip cap + light snow lip above door opening
+      g.box(mx + nx * .10, mz + nz * .10, dw + .36, .18, dh + .12, dh + .20, ry, trim, L.plain, SNOW, L.snow);
+    } else if (fine && le >= 4.2) {
+      // Side service man door or small framed window on longer walls
+      const sideS = .30 + hash(ax, az, 17) * .40;
+      const sx = ax + tx * (le * sideS), sz = az + tz * (le * sideS);
+      if (i === (doorIdx + 1) % n) {
+        for (const s of [-1, 1]) g.box(sx + tx * s * .48 + nx * .045, sz + tz * s * .48 + nz * .045, .10, .10, .22, 2.18, ry, trim);
+        g.box(sx + nx * .045, sz + nz * .045, 1.06, .10, 2.08, 2.18, ry, trim);
+        g.box(sx + nx * .03, sz + nz * .03, .86, .06, .24, 2.08, ry, DOOR[Math.floor(r * 83) % DOOR.length].map(v => v * .82));
+        g.box(sx + nx * .075 + tx * .30, sz + nz * .075 + tz * .30, .04, .05, 1.08, 1.16, ry, DARK);
+      } else {
+        pane3(g, sx + nx * .012, sz + nz * .012, tx, tz, nx, nz, Math.min(1.12, b.h * .42), .92, .68, trim, Math.floor(hash(sx, sz, 29) * 97), { bars: 1, rail: 0, lite: 0 });
+      }
+    }
+  }
+
+  // Overlapped gable roof + shaded soffits + full fascia (zero dashed light seam on High & Low)
+  const o = obb(p);
+  if (o) {
+    const P = (a, h, q) => [a * o.ux - q * o.uz, h, a * o.uz + q * o.ux];
+    const m = (o.b0 + o.b1) / 2, e = .28, H = b.h + .92, y0 = b.h - .14;
+    const A = P(o.a0 - e, y0, o.b0 - e), B = P(o.a1 + e, y0, o.b0 - e), C = P(o.a1 + e, y0, o.b1 + e), D = P(o.a0 - e, y0, o.b1 + e);
+    const R0 = P(o.a0 - e, H, m), R1 = P(o.a1 + e, H, m), up = v => [v[0], v[1] + .14, v[2]];
+    const sf = TRIM.map(v => v * .54), fc = trim, rc = r > .35 ? SNOW : [.62, .66, .70];
+    g.quad([up(D), up(C), up(R1), up(R0)], rc, r > .35 ? L.snow : L.shingle);
+    g.quad([up(B), up(A), up(R0), up(R1)], rc, r > .52 ? L.snow : L.shingle);
+    g.quad([A, B, C, D], sf, L.plain); g.quad([R0, R1, C, D], sf, L.plain); g.quad([R1, R0, A, B], sf, L.plain);
+    for (const [q, w] of [[A, B], [C, D], [D, R0], [R0, A], [B, R1], [R1, C]]) g.quad([w, q, up(q), up(w)], fc, L.plain);
+    g.quad([P(o.a0, y0, o.b0), P(o.a0, y0, o.b1), P(o.a0, H + .02, m)], eaveC, l);
+    g.quad([P(o.a1, y0, o.b1), P(o.a1, y0, o.b0), P(o.a1, H + .02, m)], eaveC, l);
+  }
+}
+
 export function* shape(k, d, nr, allZones, detail) {
   const g = new GB(), meta = detail >= 2 ? { plumes: [], bulbs: [] } : null; g.plain = detail < 2;
-  for (const b of d.b) { yield; const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3); if (b.k === 0) house(g, b, r, r2, detail >= 1 ? (meta || { plumes: [], bulbs: [] }) : null); else if (b.k === 1) { const p = b.p, n = p.length / 2, c = HC[Math.floor(r * HC.length)]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.wall(p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1], 0, b.h, c, L.plain, 3, 3); } const o = obb(p); if (o) { const P = (a, h, q) => [a * o.ux - q * o.uz, h, a * o.uz + q * o.ux], m = (o.b0 + o.b1) / 2, e = .25, H = b.h + .9; g.quad([P(o.a0 - e, b.h, o.b1 + e), P(o.a1 + e, b.h, o.b1 + e), P(o.a1 + e, H, m), P(o.a0 - e, H, m)], SNOW, L.snow); g.quad([P(o.a1 + e, b.h, o.b0 - e), P(o.a0 - e, b.h, o.b0 - e), P(o.a0 - e, H, m), P(o.a1 + e, H, m)], SNOW, L.snow); g.quad([P(o.a0, b.h, o.b0), P(o.a0, b.h, o.b1), P(o.a0, H, m)], c, L.plain); g.quad([P(o.a1, b.h, o.b1), P(o.a1, b.h, o.b0), P(o.a1, H, m)], c, L.plain); } } else if (!named(g, b)) { block(g, b, r, r2, b.name, detail >= 2 ? meta : null, detail >= 1); landmark(g, b, b.name); } }
+  for (const b of d.b) { yield; const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3); if (b.k === 0) house(g, b, r, r2, detail >= 1 ? (meta || { plumes: [], bulbs: [] }) : null); else if (b.k === 1) garage(g, b, r, r2, d, detail); else if (!named(g, b)) { block(g, b, r, r2, b.name, detail >= 2 ? meta : null, detail >= 1); landmark(g, b, b.name); } }
   const [tx, tz] = k.split(',').map(Number);
   const cx = (tx + .5) * TILE, cz = (tz + .5) * TILE;
   // Include adjacent curbs whose centreline belongs to this tile.
