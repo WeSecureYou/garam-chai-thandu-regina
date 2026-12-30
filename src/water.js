@@ -212,14 +212,16 @@ class Bobbers {
     const seed = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
     const rnd0 = seed(733);
 
-    const logGeo = new THREE.CylinderGeometry(.11, .145, 1.55, 8); logGeo.rotateX(Math.PI / 2);
-    const buoyGeo = new THREE.CylinderGeometry(.22, .25, .44, 10);
-    const bandGeo = new THREE.CylinderGeometry(.232, .24, .09, 10); bandGeo.translate(0, .09, 0);
-    const plankGeo = new THREE.BoxGeometry(.38, .065, 1.15);
-    const logMat = new THREE.MeshStandardMaterial({ color: '#4d3a2a', roughness: .82, metalness: 0 });
-    const buoyMat = new THREE.MeshStandardMaterial({ color: '#d85722', roughness: .36, metalness: 0 });
-    const bandMat = new THREE.MeshStandardMaterial({ color: '#e6e8ea', roughness: .32, metalness: 0 });
-    const plankMat = new THREE.MeshStandardMaterial({ color: '#786046', roughness: .8, metalness: 0 });
+    const logGeo = new THREE.CylinderGeometry(.055, .085, 1.35, 7); logGeo.rotateX(Math.PI / 2);
+    // Give each driftwood log a subtle organic bend so it never reads as a straight cylinder
+    { const p = logGeo.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i); p.setX(i, p.getX(i) + Math.sin(z * 2.4) * .035); p.setY(i, p.getY(i) + Math.cos(z * 1.9) * .018); } logGeo.computeVertexNormals(); }
+    const buoyGeo = new THREE.SphereGeometry(.145, 10, 8); buoyGeo.scale(1, 1.18, 1);
+    const bandGeo = new THREE.CylinderGeometry(.149, .149, .055, 10); bandGeo.translate(0, .02, 0);
+    const plankGeo = new THREE.BoxGeometry(.22, .036, .88);
+    const logMat = new THREE.MeshStandardMaterial({ color: '#42352a', roughness: .78, metalness: 0 });
+    const buoyMat = new THREE.MeshStandardMaterial({ color: '#b5492b', roughness: .38, metalness: 0 });
+    const bandMat = new THREE.MeshStandardMaterial({ color: '#d0d5da', roughness: .34, metalness: 0 });
+    const plankMat = new THREE.MeshStandardMaterial({ color: '#5f5346', roughness: .76, metalness: 0 });
 
     const nLog = Math.floor(this._count * .4), nBuoy = Math.max(2, Math.floor(this._count * .35)), nPlank = this._count - nLog - nBuoy;
     this.mLog = new THREE.InstancedMesh(logGeo, logMat, nLog);
@@ -229,11 +231,10 @@ class Bobbers {
     for (const m of [this.mLog, this.mBuoy, this.mBand, this.mPlank]) { m.castShadow = !thin; m.receiveShadow = true; m.frustumCulled = false; this.group.add(m); }
     this.mPlank.count = nPlank;
 
-    // Seed a natural cluster right off the main Wascana Lake shore so players see them bobbing immediately,
-    // plus scatter the rest along nearby lake banks.
+    // Place loose props gracefully off the shore (clear of the direct car drop lane) so they float & bob in view
     const spots = [
-      [-165.8, 1173.4], [-163.2, 1174.1], [-161.4, 1175.6], [-167.5, 1175.2], [-164.6, 1177.2],
-      [-169.8, 1174.0], [-159.2, 1173.8], [-166.3, 1179.5], [-162.1, 1179.0], [-172.4, 1176.5],
+      [-172.5, 1176.2], [-156.8, 1175.8], [-175.0, 1181.5], [-153.2, 1180.4], [-170.2, 1184.0],
+      [-158.6, 1183.2], [-178.4, 1177.5], [-150.5, 1176.8], [-168.8, 1187.5], [-160.2, 1188.0],
     ];
     const edges = lake.shore.edges;
     for (let i = 0; i < edges.length && spots.length < 36; i += Math.max(1, Math.floor(edges.length / 40))) {
@@ -241,7 +242,7 @@ class Bobbers {
       if (l < 3) continue;
       let nx = -dz / l, nz = dx / l;
       if (!lake.shore.inside((x0 + x1) * .5 + nx * .5, (z0 + z1) * .5 + nz * .5)) { nx = -nx; nz = -nz; }
-      const d = 4 + rnd0() * 9;
+      const d = 5 + rnd0() * 11;
       spots.push([(x0 + x1) * .5 + nx * d, (z0 + z1) * .5 + nz * d]);
     }
     let li = 0, bi = 0, pi = 0;
@@ -250,13 +251,15 @@ class Bobbers {
       const slot = kind === 0 ? li++ : kind === 1 ? bi++ : pi++;
       const sp = spots[idx % spots.length];
       let x = sp[0], z = sp[1];
-      if (lake.depth(x, z) < .42) { x = -164.45 + (rnd0() - .5) * 12; z = 1175.5 + rnd0() * 7; }
+      if (lake.depth(x, z) < .48) { x = -172.5 + (rnd0() - .5) * 10; z = 1179.0 + rnd0() * 8; }
       const yaw = rnd0() * Math.PI * 2;
-      const mass = kind === 0 ? 18 + rnd0() * 14 : kind === 1 ? 8 : 5 + rnd0() * 4;
-      const r = kind === 0 ? .17 : kind === 1 ? .26 : .18;
-      const halfL = kind === 0 ? .58 : kind === 1 ? 0 : .42;
-      const sc = kind === 0 ? .85 + rnd0() * .42 : kind === 1 ? .92 + rnd0() * .2 : .85 + rnd0() * .35;
-      this.items.push({ kind, slot, x, y: LEVEL, z, ax: x, az: z, vx: 0, vy: 0, vz: 0, yaw, yr: 0, pitch: 0, pv: 0, roll: 0, rv: 0, r, mass, halfL, sc, wreck: idx >= this._count - 3 });
+      const sc = kind === 0 ? .85 + rnd0() * .38 : kind === 1 ? .90 + rnd0() * .22 : .85 + rnd0() * .32;
+      // Scale mass with volume (sc^3) and keep density well under water (~0.45-0.58) so nothing ever sinks!
+      const sc3 = sc * sc * sc;
+      const mass = (kind === 0 ? 7.5 + rnd0() * 3.0 : kind === 1 ? 3.8 : 2.6 + rnd0() * 1.4) * sc3;
+      const r = kind === 0 ? .135 : kind === 1 ? .16 : .12;
+      const halfL = kind === 0 ? .48 : kind === 1 ? 0 : .32;
+      this.items.push({ kind, slot, x, y: LEVEL, z, ax: x, az: z, vx: 0, vy: 0, vz: 0, yaw, yr: 0, pitch: 0, pv: 0, roll: 0, rv: 0, r, mass, halfL, sc, wreck: idx >= this._count - 2 });
     }
     this.count = this.items.length;
     this._syncAll();

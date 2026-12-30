@@ -286,7 +286,7 @@ float gustAt(vec2 p){ vec2 q=p-uGust; return .5+.5*sin(q.x*.071+sin(q.y*.053)*2.
 // shore distance, shelter, current
 vec4 field(vec2 p){ vec2 u=(p-uWin.xy)*uWin.z; if(u.x<.004||u.y<.004||u.x>.996||u.y>.996) return vec4(16.,1.,-.3,-.06); vec4 t=texture2D(tSdf,u); return vec4(t.r*24.-8., t.g, t.b*2.-1.0039, t.a*2.-1.0039); }
 float ampAt(vec2 p, vec4 f){ return uAmp*(.55+.9*gustAt(p))*smoothstep(.15,2.8,f.x)*f.y; }
-vec3 ripple(vec2 p){ if(uRip.w<.5) return vec3(0.); vec2 u=(p-uRip.xy)*uRip.z; if(u.x<.01||u.y<.01||u.x>.99||u.y>.99) return vec3(0.); float k=smoothstep(0.,.06,min(min(u.x,u.y),min(1.-u.x,1.-u.y))); return texture2D(tRip,u).rgb*k; }
+vec4 ripple(vec2 p){ if(uRip.w<.5) return vec4(0.); vec2 u=(p-uRip.xy)*uRip.z; if(u.x<.01||u.y<.01||u.x>.99||u.y>.99) return vec4(0.); float k=smoothstep(0.,.06,min(min(u.x,u.y),min(1.-u.x,1.-u.y))); return texture2D(tRip,u)*k; }
 `;
 const NEAR_V = `
 uniform float uR, uT; varying vec3 vW3; varying vec2 vP;
@@ -350,7 +350,7 @@ void surface(){
   float chop=(.65+1.0*smoothstep(.35,.85,gust))*(.55+min(uAmp,1.3)*.55)*mix(.35,1.,smoothstep(0.,2.6,s))*(.6+.4*fl.y);
   vec2 d3=texture2D(tN,turn*(turn*q)*2.6+uT*vec2(.07,-.05)).gr-.5;
   n.xz-=(d0*.22+d1*.24*near+d2*.13+d3*.16*near*near)*chop;
-  vec3 rp=ripple(p);
+  vec4 rp=ripple(p);
   if(uRip.w>.5){ float e=1./uRip.z/256.; vec2 g=vec2(ripple(p+vec2(e,0.)).x-ripple(p-vec2(e,0.)).x, ripple(p+vec2(0.,e)).x-ripple(p-vec2(0.,e)).x)/(2.*e); n.xz-=g*1.25; }
   if(uRain>.02 && dist<40.) n.xz+=(ringN(p*1.9,uT*1.8)+ringN(p*2.7+19.,uT*2.1))*.35*min(1.,uRain*1.5)*(1.-smoothstep(14.,40.,dist));
   vec3 Ve=normalize(cameraPosition-vW3); wFace=dot(n.xz,Ve.xz/max(length(Ve.xz),1e-4))*(1.-smoothstep(60.,260.,dist)); n.xz+=Ve.xz/max(length(Ve.xz),1e-4)*.14*(1.-smoothstep(.04,.34,Ve.y))*step(0.,Ve.y);

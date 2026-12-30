@@ -57,10 +57,12 @@ export class Splash {
           float a; vec3 col=uLight;
           if(vK<.5){ a=(1.-r*r)*.85; col*=1.05; }
           else {
-            // a ragged clump: many small drops, not a ball
-            float n=texture2D(tN,vU*(vK<1.5?1.3:.55)+vS*7.).b*.55+texture2D(tN,vU*(vK<1.5?3.1:1.4)-vS*3.).a*.55;
-            a=(1.-smoothstep(.25,1.,r))*smoothstep(.34,.78,n)*(vK<1.5?.7:.13);
-            col*=.9+.2*n;
+            // ragged water spray mist/clump from multi-scale soft blotches (no Voronoi Swiss-cheese holes)
+            float n1=texture2D(tN,vU*(vK<1.5?1.15:.52)+vS*7.).a;
+            float n2=texture2D(tN,vU*(vK<1.5?2.7:1.25)-vS*3.+vec2(.37,.19)).a;
+            float n=n1*.62+n2*.38;
+            a=(1.-smoothstep(.15,1.,r))*smoothstep(.26,.76,n)*(vK<1.5?.62:.16);
+            col*=.92+.18*n;
           }
           a*=vA; if(a<.01) discard;
           ${FOG}
@@ -98,12 +100,14 @@ export class Splash {
         }`,
       fragmentShader: `uniform sampler2D tN; uniform vec3 uLight; uniform vec3 fogColor; uniform float fogDensity; varying vec3 vU; varying float vA, vD, vS;
         void main(){
-          float n=texture2D(tN,vec2(vU.x*.5+vS,vU.y*.55-vU.z*.6)).b, n2=texture2D(tN,vec2(vU.x*1.6-vS,vU.y*1.8-vU.z*1.3)).b, big=texture2D(tN,vec2(vU.x*.23+vS*.3,vU.y*.3)).a;
-          // whole near the water, torn and stringy at the top, more torn as it ages
-          float hold=1.02-vU.y*.62-vU.z*.75, body=n*.45+n2*.3+big*.35;
-          float a=smoothstep(body-.22,body+.12,hold)*(.22+.45*n2)*vA;
+          float n1=texture2D(tN,vec2(vU.x*.48+vS,vU.y*.52-vU.z*.55)).a;
+          float n2=texture2D(tN,vec2(vU.x*1.55-vS,vU.y*1.75-vU.z*1.25)+vec2(.23,.41)).a;
+          float big=texture2D(tN,vec2(vU.x*.21+vS*.3,vU.y*.28)).a;
+          // whole near the water, torn into feathery liquid fingers at the top (no circular Voronoi holes)
+          float hold=1.08-vU.y*.66-vU.z*.74, body=n1*.42+n2*.30+big*.28;
+          float a=smoothstep(body-.26,body+.16,hold)*(.24+.48*n2)*vA;
           if(a<.012) discard;
-          vec3 col=uLight*(.52+.48*smoothstep(.35,.95,n2)+.22*vU.y)*vec3(.93,.99,1.02);
+          vec3 col=uLight*(.58+.44*smoothstep(.28,.92,n2)+.24*vU.y)*vec3(.94,.99,1.02);
           ${FOG}
           gl_FragColor=vec4(col,a);
           #include <tonemapping_fragment>
