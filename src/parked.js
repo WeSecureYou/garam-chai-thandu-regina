@@ -74,12 +74,23 @@ export function snowFrom(src, cell = .075) {
   }
   // Build safe quads first so we know the exact topological boundary ring of the emitted pillow.
   // Pinning every boundary vertex to T=0 guarantees the snow meets the metal on all sides with zero gap.
-  const active = [], maxStep = Math.max(.085, cell * 1.15);
+  const rawActive = [], maxStep = Math.max(.085, cell * 1.15);
   for (let j = 0; j + 1 < D; j++) for (let i = 0; i + 1 < W; i++) {
     const k = j * W + i, c = [k, k + W, k + 1, k + W + 1];
     if (c.some(v => H[v] < floor || sideDrop[v])) continue;
     const hs = c.map(v => H[v]); if (Math.max(...hs) - Math.min(...hs) > maxStep || Math.max(...c.map(v => T[v])) < .08) continue;
-    active.push(c);
+    rawActive.push(c);
+  }
+  // Drop small detached islands on near meshes (e.g. pickup cab-to-toolbox bridge ear & tiny tailgate slivers).
+  let active = rawActive;
+  if (cell < 0.12 && rawActive.length > 100) {
+    const par = new Int32Array(W * D); for (let i = 0; i < par.length; i++) par[i] = i;
+    const find = x => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
+    const union = (a, b) => { a = find(a); b = find(b); if (a !== b) par[a] = b; };
+    for (const [a, b, d, e] of rawActive) { union(a, b); union(a, d); union(a, e); }
+    const sz = new Map();
+    for (const c of rawActive) { const r = find(c[0]); sz.set(r, (sz.get(r) || 0) + 1); }
+    active = rawActive.filter(c => sz.get(find(c[0])) >= 100);
   }
   const edgeCnt = new Map(), ek = (u, v) => u < v ? u * W * D + v : v * W * D + u;
   const nbrs = new Map(), addNbr = (u, v) => { let s = nbrs.get(u); if (!s) nbrs.set(u, s = new Set()); s.add(v); };
