@@ -94,7 +94,7 @@ export class Race {
   finish(r) { const R = this.on; if (r.fin) return; r.fin = R.t; r.pos = R.all.filter(q => q.fin).length; }
   // ----- running
   gate(n) {
-    let g = this.marks[n]; if (!g) { const G = this.G, m = new THREE.MeshBasicMaterial({ color: '#ffab1a', transparent: true, opacity: .8, fog: false }), a = new THREE.Mesh(new THREE.TorusGeometry(7.2, .13, 8, 40, Math.PI), m), t = document.createElement('canvas'); t.width = 256; t.height = 32; const x = t.getContext('2d'); for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#fff' : '#111'; x.fillRect(i * 16, j * 16, 16, 16); } g = this.marks[n] = new THREE.Group(); const f = new THREE.Mesh(new THREE.PlaneGeometry(14.2, 1.3), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(t), side: THREE.DoubleSide })); f.position.y = 5.6; g.add(a, f); g.a = a; g.f = f; G.scene.add(g); } return g;
+    let g = this.marks[n]; if (!g) { const G = this.G, m = new THREE.MeshBasicMaterial({ color: '#ffab1a', transparent: true, opacity: .8 }), a = new THREE.Mesh(new THREE.TorusGeometry(7.2, .13, 8, 40, Math.PI), m), t = document.createElement('canvas'); t.width = 256; t.height = 32; const x = t.getContext('2d'); for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#fff' : '#111'; x.fillRect(i * 16, j * 16, 16, 16); } g = this.marks[n] = new THREE.Group(); const f = new THREE.Mesh(new THREE.PlaneGeometry(14.2, 1.3), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(t), side: THREE.DoubleSide })); f.position.y = 5.6; g.add(a, f); g.a = a; g.f = f; G.scene.add(g); } return g;
   }
   gotAi(id, d) {
     const R = this.on, M = this.G.multi; if (!R?.mates?.includes(id) || !Array.isArray(d.a)) return;

@@ -405,7 +405,7 @@ export function facadeMaterial(aniso, U, ready) {
           diffuseColor.rgb*=ad.rgb;
           tC=vec4(1.,1.,1.,1.); gAux=vec4(0.,.91,.502,.502);
         } else if(lay>15.5){ gAux=vec4(0.,.86,.502,.502); tC=vec4(1.);
-          float cd=distance(vWp,cameraPosition); vec3 wn0=normalize(vWn); float along=dot(vWp.xz,vec2(wn0.z,-wn0.x));
+          float cd=distance(vWp,cameraPosition); vec3 wn0=dot(vWn,vWn)>1e-6?normalize(vWn):vec3(0.,1.,0.); float along=dot(vWp.xz,vec2(wn0.z,-wn0.x));
           if(lay<16.5){} else if(lay<17.5){ float P=.155,f=fract(vWp.y/P),row=floor(vWp.y/P),fw=fwidth(vWp.y/P),vis=1.-smoothstep(.55,1.85,fw); // crisp lapped siding without mid-distance moire
             float sh=1.-(.76*smoothstep(.19+fw,.0,f)+.19*(1.-f))*vis; gLap.y=(-.36+1.35*smoothstep(.11,.0,f))*vis; float bt=fract((along+h21(vec2(row,3.))*3.7)/3.7)*3.7; sh*=1.-.54*vis*smoothstep(.018,.0,abs(bt-1.8));
             float gr=cn2(vec2(along*2.2,vWp.y*42.+row*7.)), ageW=cn2(vec2(along*.35,vWp.y*.85)); float rowVar=.84+.30*h21(vec2(row,floor((along+h21(vec2(row,3.))*3.7)/3.7)));
@@ -425,7 +425,7 @@ export function facadeMaterial(aniso, U, ready) {
             diffuseColor.rgb=pitched>.5?sh4:vec3(.19,.185,.178)*(.86+.26*cn2(vWp.xz*.85)); tC=vec4(1.); gAux=vec4(0.,.9,.502,.502);
           }
         }
-        vec3 wnG=normalize(vWn); float alongG=dot(vWp.xz,vec2(wnG.z,-wnG.x));
+        vec3 wnG=dot(vWn,vWn)>1e-6?normalize(vWn):vec3(0.,1.,0.); float alongG=dot(vWp.xz,vec2(wnG.z,-wnG.x));
         vec2 wCel=abs(vNy)<.5?floor(vec2(alongG*.44,vWp.y*.31)):floor(vT.xy);
         if(gAux.r>.5&&abs(vNy)<.5){ // each pane tilted a hair so reflections break up across the facade
           vec3 n0=wnG, I0=normalize(vWp-cameraPosition); vec2 pc=floor(vT.xy*(lay==12.?vec2(2.,1.):lay==13.?vec2(3.,1.):vec2(1.)))+wCel*.37;
@@ -449,7 +449,7 @@ export function facadeMaterial(aniso, U, ready) {
           else if(li==2||li==3||li==13||li==6||li==14){sc=6;ts=2.7;nm=1.08;}
           float cdw=distance(vWp,cameraPosition);
           if(sc>=0&&(li!=9||cdw<85.)){
-            vec3 wn=normalize(vWn); float hz=max(1e-3,length(wn.xz)); vec2 tg=vec2(wn.z,-wn.x)/hz;
+            vec3 wn=dot(vWn,vWn)>1e-6?normalize(vWn):vec3(0.,1.,0.); float hz=max(1e-3,length(wn.xz)); vec2 tg=vec2(wn.z,-wn.x)/hz;
             vec2 p=abs(wn.y)>.97||(li==7&&wn.y>.3)?vWp.xz:vec2(dot(vWp.xz,tg),vWp.y/max(.25,hz)); p/=ts; if(li==19)p=p.yx; // battens stand upright, so does their grain
             float fa=1.-smoothstep(55.,220.,cdw);
             float k=tC.a*am; if(li==8&&!bare)k*=1.-smoothstep(.45,.8,tC.g);
@@ -631,7 +631,7 @@ export function facadeMaterial(aniso, U, ready) {
           }
           #ifdef ROOMS
           if(lay==2.&&gAux.r>.5){ // rich 3D parallax interior-mapped room behind each glass pane (10 distinct shop types!)
-            vec3 wn=normalize(vWn); // the mesh's own normal: one rebuilt from derivatives jitters and speckles the glass
+            vec3 wn=dot(vWn,vWn)>1e-6?normalize(vWn):vec3(0.,1.,0.); // the mesh's own normal: one rebuilt from derivatives jitters and speckles the glass
             vec3 vd=normalize(vWp-cameraPosition);
             if(dot(wn,vd)>0.)wn=-wn;
             float ds=distance(vWp,cameraPosition);
@@ -868,11 +868,12 @@ export function facadeMaterial(aniso, U, ready) {
           #endif
           if(win) glaze(wl,vWp,wnG,normalize(vWp-cameraPosition),distance(vWp,cameraPosition),diffuseColor.rgb);
         }`)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n if(abs(vNy)<.5) reflectedLight.directDiffuse*=mix(smoothstep(.02,.24,dot(normalize(vWn),uSunDir)),1.,uNight); /* light skimming along a wall only shows the grain of the shadow picture */\n reflectedLight.indirectSpecular*=mix(.10,1.,gSky)*mix(1.,min(1./max(envMapIntensity,.25),1.9)*gEnv/1.9,gG);')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n if(abs(vNy)<.5) reflectedLight.directDiffuse*=mix(smoothstep(.02,.24,dot(dot(vWn,vWn)>1e-6?normalize(vWn):vec3(0.,1.,0.),uSunDir)),1.,uNight); /* light skimming along a wall only shows the grain of the shadow picture */\n reflectedLight.indirectSpecular*=mix(.10,1.,gSky)*mix(1.,min(1./max(envMapIntensity,.25),1.9)*gEnv/1.9,gG);')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor=mix(material.specularColor,vec3(gF0)*gFt,gG); material.specularF90=mix(material.specularF90,gF9,gG);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=(gAux.r>.5)?clamp(gAux.g*.75,.04,.22):clamp((gAux.g-grain*.19+gRough*.8)*mix(1.,.38,gWet),.11,1.); roughnessFactor=mix(roughnessFactor,.03,gG);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gAux.r>.5?.42*(1.-gAux.g):0.;')
-      .replace('#include <normal_fragment_maps>', 'if(abs(vNy)<.98){vec3 upv=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);vec3 T=normalize(cross(upv,normal));vec3 Bn=cross(normal,T);vec2 nn=(gAux.ba-.502)*2.+vec2(gSN.x,gSN.y)+gLap;normal=normalize(normal+T*nn.x*1.05+Bn*nn.y*1.05);}else if(dot(gSN,gSN)>1e-5){vec3 T=normalize((viewMatrix*vec4(1.,0.,0.,0.)).xyz);vec3 Bn=normalize((viewMatrix*vec4(0.,0.,1.,0.)).xyz);normal=normalize(normal+T*gSN.x*.85+Bn*gSN.y*.85);}')
+      .replace('#include <normal_fragment_maps>', 'if(abs(vNy)<.98){vec3 upv=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);vec3 tc_=cross(upv,normal);if(dot(tc_,tc_)>1e-6){vec3 T=normalize(tc_);vec3 Bn=cross(normal,T);vec2 nn=(gAux.ba-.502)*2.+vec2(gSN.x,gSN.y)+gLap;vec3 np_=normal+T*nn.x*1.05+Bn*nn.y*1.05;if(dot(np_,np_)>1e-6)normal=normalize(np_);}}else if(dot(gSN,gSN)>1e-5){vec3 T=normalize((viewMatrix*vec4(1.,0.,0.,0.)).xyz);vec3 Bn=normalize((viewMatrix*vec4(0.,0.,1.,0.)).xyz);vec3 np_=normal+T*gSN.x*.85+Bn*gSN.y*.85;if(dot(np_,np_)>1e-6)normal=normalize(np_);}')
+      .replace('#include <opaque_fragment>', 'if(!(outgoingLight.r>=0.&&outgoingLight.r<64.))outgoingLight.r=0.;if(!(outgoingLight.g>=0.&&outgoingLight.g<64.))outgoingLight.g=0.;if(!(outgoingLight.b>=0.&&outgoingLight.b<64.))outgoingLight.b=0.;\n#include <opaque_fragment>')
       .replace('#include <emissivemap_fragment>', `
         totalEmissiveRadiance+=gRef+gIn;
         if(lay>22.5){ totalEmissiveRadiance += uNight * vec3(.96, .80, .50) * .52; }
@@ -893,6 +894,6 @@ export function facadeMaterial(aniso, U, ready) {
         #endif
       `);
   };
-  m.customProgramCacheKey = () => 'fac26' + (U.rooms ? 'r' : 'f') + (LITE ? 'l' : 'h');
+  m.customProgramCacheKey = () => 'fac27' + (U.rooms ? 'r' : 'f') + (LITE ? 'l' : 'h');
   return m;
 }

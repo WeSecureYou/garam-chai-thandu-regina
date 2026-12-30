@@ -587,15 +587,15 @@ export class Clutter {
     const g = this.sGeo = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.sPos, 3));
     g.setAttribute('aS', new THREE.BufferAttribute(this.sAttr, 3));
-    this.sUni = { uPx: { value: 450 }, uCol: { value: new THREE.Color('#dfe6f0') } };
+    this.sUni = { uPx: { value: 450 }, uCol: { value: new THREE.Color('#dfe6f0') }, uFogC: { value: new THREE.Color('#b0c0d0') }, uFogD: { value: 0 } };
     const m = new THREE.ShaderMaterial({
       uniforms: this.sUni, transparent: true, depthWrite: false,
-      vertexShader: `attribute vec3 aS; uniform float uPx; varying float vA; varying float vP;
-        void main(){ vP=aS.z; vec4 v=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*v;
+      vertexShader: `attribute vec3 aS; uniform float uPx; varying float vA; varying float vP; varying float vZ;
+        void main(){ vP=aS.z; vec4 v=modelViewMatrix*vec4(position,1.); vZ=-v.z; gl_Position=projectionMatrix*v;
           gl_PointSize=clamp(uPx*aS.x/max(1.,-v.z), 0., 160.); vA=aS.y; }`,
-      fragmentShader: `uniform vec3 uCol; varying float vA; varying float vP;
+      fragmentShader: `uniform vec3 uCol, uFogC; uniform float uFogD; varying float vA; varying float vP; varying float vZ;
         void main(){ vec2 p=gl_PointCoord-.5; float a=vP*6.28; p=mat2(cos(a),-sin(a),sin(a),cos(a))*p; float d=length(p)*2.; float n=sin(p.x*11.+vP*40.)*sin(p.y*9.+vP*23.)*.5+sin(p.x*23.-p.y*17.+vP*61.)*.25; float s=smoothstep(1.,0.,d+n*.38); s*=s*smoothstep(1.,.8,d);
-          if(vA*s<.006)discard; gl_FragColor=vec4(uCol, vA*s);\n#include <colorspace_fragment>\n}`,
+          if(vA*s<.006)discard; vec3 col=mix(uCol,uFogC,1.-exp(-vZ*vZ*uFogD*uFogD)); gl_FragColor=vec4(col, vA*s);\n#include <colorspace_fragment>\n}`,
     });
     this.steam = new THREE.Points(g, m);
     this.steam.frustumCulled = false; this.steam.renderOrder = 18;
@@ -1272,6 +1272,7 @@ export class Clutter {
     if (this.steam.visible) {
       this.sUni.uPx.value = this.G.r.inner * .75;
       this.sUni.uCol.value.set('#dce5f0').multiplyScalar(.32 + day * .68);
+      if (this.G.scene.fog) { this.sUni.uFogC.value.copy(this.G.scene.fog.color); this.sUni.uFogD.value = this.G.scene.fog.density; }
       for (let i = 0; i < this.sCount; i++) {
         const m = this.sMeta[i];
         m.t = (m.t + dt * m.spd) % 1;
