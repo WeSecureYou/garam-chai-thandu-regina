@@ -82,7 +82,7 @@ export function fitCabin(t, name, grey, { scr, mir, paint }) {
   };
   t.traverse(o => {
     if (!o.isMesh) return; let q = o; while (q.parent && !/^(cabin|wheel|scr_\w+|mir_[clr])$/.test(q.name)) q = q.parent; const u = q.userData;
-    if (q.name.startsWith('scr_') || q.name.startsWith('mir_')) { const m = add(o, g); m.userData.pane = 1; m.material = q.name.startsWith('scr_') ? scr(q.name.slice(4), u.w, u.h) : mir; if (q.name === 'mir_c') out.mirror = 1; return; }
+    if (q.name.startsWith('scr_') || q.name.startsWith('mir_')) { const m = add(o, g); m.userData.pane = 1; m.material = q.name.startsWith('scr_') ? scr(q.name.slice(4), u.w, u.h) : mir; if (q.name === 'mir_c') out.mirror = m.userData.mirror = 1; return; }
     if (q.name === 'wheel') { if (!out.wheel) { const w = out.wheel = new THREE.Group(); w.position.fromArray(u.c); w.userData = { ax: new THREE.Vector3(0, Math.sin(u.tilt), -Math.cos(u.tilt)), up: new THREE.Vector3(0, Math.cos(u.tilt), Math.sin(u.tilt)), r: u.r }; g.add(w); } add(o, out.wheel, u.c); return; }
     add(o, g);
   });

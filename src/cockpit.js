@@ -11,7 +11,7 @@ import { LEAN } from './lean.js';
 import { SZ } from './season.js';
 import { CABS } from './carmodels.js';
 import { cabinOf, cabin, cabinNight, fitCabin, instruments, navScreen, paintF1Wheel, AMB, leather } from './cabins.js';
-import { dressFor, liner, measure } from './cabinliner.js';
+import { dressFor, gauge, liner, measure, parts, sizes } from './cabinliner.js';
 import { CabinFX, carCfg, resolveAmbient, driveModeNames } from './cabinfx.js';
 import { drawCarPlay } from './carplay.js';
 
@@ -375,7 +375,7 @@ export class Cockpit {
   }
   // The rear bench is only made for someone who sits there.
   _back(car) {
-    const P = this.G.player; if (P.car || P.ride !== car || this._int?.kind !== 'cab' || this._int.rear) return; if (this._int.real) return this._forRider(this._int, true, car, this._drv(car));
+    const P = this.G.player; if (P.car || P.ride !== car || this._int?.kind !== 'cab' || this._int.rear) return; if (this._int.real) return; // a real cabin: _forRider, in _wait
     const L = this.G.multi.seats(car.spec), k = car.spec.driver, q = L[Math.min(P.seat || 0, L.length - 1)]; if (!q || q[2] >= k.z - .3) return;
     const d0 = this._drv(car); try { this._int.group.add(this._int.rear = this._rearCabin(car, d0, d0.z - (this.rz || 0))); } catch (err) { console.warn('rear cabin', err?.message); }
   }
@@ -390,7 +390,7 @@ export class Cockpit {
   }
   // The view moves inside only when nothing is left to load or to build. Until then the outside view goes on, without a stop.
   _wait(car, dt) {
-    if (this._car === car && !car.v.fresh && this._int && (!this._parked || !this._w || this._w.n > 5)) { this._rushT = 0; return false; }
+    if (this._car === car && !car.v.fresh && this._int && (!this._parked || !this._w || this._w.n > 5)) { this._rushT = 0; const P = this.G.player; return !P.car && P.ride === car && this._forRider(this._int, true, car); }
     if (car.id === 'f1' || (this._rushT = (this._rushT || 0) + dt) > 9) return false;
     this._rush = 1; this._warm(car, dt); this._rush = 0; const w = this._w; if (w && w.n > 5) { this._rushT = 0; return false; } return true;
   }
@@ -538,10 +538,19 @@ export class Cockpit {
     return this._rTex;
   }
   // A real cabin for a passenger: without what is torn from their seat and with a whole lining; for the driver the file as it was made.
-  _forRider(it, on, car, d0) {
-    if (!it?.real || it.rider === on) return; it.rider = on; const K = this._cab(car); if (!K) return; const F = it.cabin, back = K.eye[1] > 1.3 ? .62 : .54;
-    const L = leather(), S = it.size ||= measure(F, F.position.x, L.soft); dressFor(F, on, car.v.real.name, F.position.x, K.top[1] - F.position.z, back, S.twin); if (it.liner) it.liner.visible = on; if (!on || it.liner) return;
-    const E = F.position.toArray(); it.liner = liner({ K, E, S, roof: it.roofUp, rows: this.G.multi.seats(car.spec).length > 1, length: car.spec.length, ...L, lean: LEAN }); it.group.add(it.liner);
+  // The first time it takes a few frames, about 3 ms of each (the outside view goes on, see _wait). True while there is more to do.
+  _forRider(it, on, car, all) {
+    if (!it?.real || it.rider === on) return false; const K = this._cab(car); if (!K) return false;
+    const F = it.cabin, ex = F.position.x, hz = K.top[1] - F.position.z, back = K.eye[1] > 1.3 ? .62 : .54, name = car.v.real.name;
+    if (!on) { it.rider = false; it.make = null; dressFor(F, false); if (it.liner) it.liner.visible = false; return false; }
+    const L = leather(), q = it.make ||= { list: parts(F), i: 0, j: it.size ? 0 : -1, g: gauge() }, t0 = performance.now(), late = () => !all && performance.now() - t0 > 3;
+    while (q.j < 0) { measure(q.g, q.list[q.i++], ex, L.soft, hz); if (q.i >= q.list.length) { it.size = sizes(q.g, F, hz); q.j = 0; } if (late()) return true; }
+    while (q.j < q.list.length) { dressFor(F, true, name, ex, hz, back, it.size, [q.list[q.j++]]); if (late()) return true; }
+    if (!it.liner) {
+      const job = q.job ||= liner({ K, E: F.position.toArray(), S: it.size, roof: it.roofUp, rows: this.G.multi.seats(car.spec).length > 1, length: car.spec.length, ...L, lean: LEAN }); let r; while (!(r = job.next()).done) if (late()) return true;
+      it.group.add(it.liner = r.value);
+    }
+    it.liner.visible = true; it.make = null; it.rider = true; return false;
   }
   // The back of the cabin, built only when somebody rides there: bench, sculpted doors with handles/speakers/switches, pillars, lighter roof lining, shelf.
   _rearCabin(car, d0, zs) {
@@ -1285,7 +1294,7 @@ export class Cockpit {
     if (R) { const L = G.multi.seats(spec), q = L[Math.min(P.seat || 0, L.length - 1)] || [spec.driver.x, spec.driver.y, spec.driver.z - .7], k = spec.driver, back = q[2] < k.z - .3; d = { x: Math.abs(q[0] + k.x) < .01 ? -d0.x : Math.abs(q[0] - k.x) < .01 ? d0.x : q[0], y: d0.y + (back ? .04 : 0), z: d0.z + q[2] - k.z }; bk = back && !spec.twoWheeler; if (bk && this._cab(car)) { const K = this._cab(car), rn = car.v.real?.name; d.x *= .5; d.z += .1; d.y = Math.min(d0.y + (rn === 'hatch' ? .07 : .04), K.top[0] - .145 - .74); } this.rx = d0.x - d.x; this.rz = d0.z - d.z; }
     if (car.v.fresh) { car.v.fresh = 0; this._clearCar(); this._car = null; }
     if (this._parked && this._car === car) this._unpark(); else if (this._car !== car) { this._clearCar(); try { this._build(car); } catch (err) { console.warn('cockpit build failed', err?.message); this._car = car; this._int = null; } }
-    if (this._int?.kind === 'cab') { const it = this._int; this._forRider(it, R, car, d0); if (bk && !it.rear && !it.real) { try { it.group.add(it.rear = this._rearCabin(car, d0, d0.z - (this.rz || 0))); } catch (err) { console.warn('rear cabin', err?.message); it.rear = new THREE.Group(); } } if (it.rear) it.rear.visible = !!bk; }
+    if (this._int?.kind === 'cab') { const it = this._int; this._forRider(it, R, car, 1); if (bk && !it.rear && !it.real) { try { it.group.add(it.rear = this._rearCabin(car, d0, d0.z - (this.rz || 0))); } catch (err) { console.warn('rear cabin', err?.message); it.rear = new THREE.Group(); } } if (it.rear) it.rear.visible = !!bk; }
     const isF1 = this._int?.f1;
     this._setHead(true);
     if (G.me?.group) G.me.group.visible = !isF1 && !(R && Math.abs(angd(car.yaw, G.cy || 0)) > 1.7); // a passenger who turns round must not look down their own collar; F1 uses sculpted gloved hands on the wheel grips so the torso never clips the low eye
