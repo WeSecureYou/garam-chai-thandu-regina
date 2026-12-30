@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+// The public checkout has none. Only request files actually present in this game build.
+const walkers = existsSync('public/characters') ? readdirSync('public/characters').filter(f => /^\d{2}\.glb$/.test(f)) : [];
 // browsers keep people/ and scan/ for a day; the address carries a fingerprint of the files so new code never meets old files
 const mark = d => { const h = createHash('md5'); for (const f of readdirSync(d, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => `${f.parentPath}/${f.name}`).sort()) h.update(f.slice(d.length)).update(readFileSync(f)); return JSON.stringify('?v=' + h.digest('hex').slice(0, 10)); };
 // A shader that is needed for the first time takes 20 to 80 ms to build, and three.js holds the whole picture up for it. With
@@ -18,7 +20,7 @@ const patient = { name: 'patient-shaders', enforce: 'pre', transform(code, id) {
   put('currentRenderList.finish();', 'currentRenderList.finish();\nif ( camera.cityView ) camera.cityView.filter( scene, camera, currentRenderList, _frustum );');
   return { code, map: null };
 } };
-export default defineConfig({ base: './', plugins: [patient], define: { __PEOPLE__: mark('public/people'), __SCAN__: mark('public/scan') }, build: { target: 'es2022', chunkSizeWarningLimit: 3000 },
+export default defineConfig({ base: './', plugins: [patient], define: { __WALKERS__: JSON.stringify(walkers), __PEOPLE__: mark('public/people'), __SCAN__: mark('public/scan') }, build: { target: 'es2022', chunkSizeWarningLimit: 3000 },
   // The dev server prebundles Three before normal transforms run.
   optimizeDeps: { rolldownOptions: { plugins: [{ name: patient.name, transform: patient.transform }] } },
   // the background builder takes only the few functions it uses out of the shared files

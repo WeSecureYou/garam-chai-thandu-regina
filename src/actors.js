@@ -8,6 +8,7 @@ import { sampleEdge, insideBend, hash, pip, TILE } from './world.js';
 import { knock, tumble } from './ragdoll.js';
 import { limpOf } from './limp.js';
 import { Ride } from './ride.js';
+import { Walkers } from './walkers.js';
 export const rnd = (a = 1, b = 0) => b + Math.random() * (a - b), pick = a => a[Math.floor(Math.random() * a.length)], clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 export const angd = (a, b) => { let d = (b - a) % 6.283185; if (d > Math.PI) d -= 6.283185; if (d < -Math.PI) d += 6.283185; return d; };
 export const COLORS = ['#e8e6e0', '#b8bcc0', '#7c1f28', '#22456b', '#2b2e33', '#c8a24a', '#50705c', '#d9682c', '#f3f1ea', '#8b8f95'];
@@ -595,6 +596,7 @@ export class FootPath {
 }
 FootPath.prototype.push = RoadPath.prototype.push; FootPath.prototype.at = RoadPath.prototype.at;
 export class Peds {
+  walkers = new Walkers();
   constructor(G) { this.G = G; this.list = []; this.t = 0; this._walk = e => e.c <= 3 && !isExpressway(G.M, e); this._cap = 0; }
   // more people on shopping streets and near bus stops, few on urban highways, none on expressways/Ring Road
   localCap(x, z) {
@@ -703,7 +705,7 @@ export class Peds {
       // phone users keep their eyes on the screen
       if (p.phone && p.st !== 'fall' && p.st !== 'fight' && p.st !== 'talk' && !p.cross && d < 45) look = p.eye.set(p.x + Math.sin(p.yaw) * .45, .85, p.z + Math.cos(p.yaw) * .45);
       if (d < 30 && p.st !== 'fall') this.breathe(p, p.c, p.x, p.y, p.z, p.yaw, p.vx, p.vz, dt);
-      const g = p.c.group; g.visible = d < 120; g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw; p.skip = (p.skip || 0) + dt; if (d < 45 || (p.f = !p.f)) { p.c.update(p.skip, { speed: sp, state: st, talking: p.st === 'talk' && G.talk?.who === 'npc', look, rag, fight: p.fi, hurt: st === 'fight' ? 0 : limpOf(p) }); p.skip = 0; } else if (p.c._avatar) { p.c._avatar.root.userData.skipBones = 1; }
+      const g = p.c.group; g.visible = d < 120; g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw; p.skip = (p.skip || 0) + dt; if (d < 45 || (p.f = !p.f)) { p.c.update(p.skip, { speed: sp, state: st, talking: p.st === 'talk' && G.talk?.who === 'npc', look, rag, fight: p.fi, hurt: st === 'fight' ? 0 : limpOf(p) }); this.walkers.update(p, G); p.skip = 0; } else if (p.c._avatar) { p.c._avatar.root.userData.skipBones = 1; }
       if (d < 7 && st === 'walk' && !P.car && !p.said && Math.random() < dt * .045) { p.said = 1; setTimeout(() => p.said = 0, 40000 + Math.random() * 60000); G.bark(p, G.lines.pick('street', { f: p.c?.look?.gender === 'f' })); }
     }
   }
