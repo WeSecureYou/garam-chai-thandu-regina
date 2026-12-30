@@ -216,22 +216,22 @@ function getShared() {
   glowTex.magFilter = THREE.NearestFilter;
   glowTex.minFilter = THREE.NearestFilter;
 
-  // 3. Soft steam puff alpha texture (for crossed-quad InstancedMesh)
+  // 3. Soft wispy steam puff alpha texture (for crossed-quad InstancedMesh)
   const steamCanvas = makeCanvas(128, 128);
   const sctx = steamCanvas.getContext('2d');
   sctx.clearRect(0, 0, 128, 128);
   const puffs = [
-    [64, 64, 50, 0.56],
-    [46, 58, 36, 0.38],
-    [82, 62, 34, 0.38],
-    [62, 44, 34, 0.34],
-    [66, 80, 32, 0.30],
+    [60, 62, 46, 0.22],
+    [42, 54, 34, 0.16],
+    [84, 60, 32, 0.15],
+    [58, 38, 30, 0.14],
+    [70, 82, 28, 0.12],
   ];
   for (const [cx, cy, r, a] of puffs) {
     const grd = sctx.createRadialGradient(cx, cy, 2, cx, cy, r);
-    grd.addColorStop(0, `rgba(255,252,245,${a})`);
-    grd.addColorStop(0.55, `rgba(242,247,255,${a * 0.62})`);
-    grd.addColorStop(1, 'rgba(242,247,255,0)');
+    grd.addColorStop(0, `rgba(240,246,255,${a})`);
+    grd.addColorStop(0.5, `rgba(228,238,252,${a * 0.48})`);
+    grd.addColorStop(1, 'rgba(228,238,252,0)');
     sctx.fillStyle = grd;
     sctx.beginPath();
     sctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -290,7 +290,7 @@ function getShared() {
   const steamMat = new THREE.MeshStandardMaterial({
     map: steamTex,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.22,
     roughness: 1.0,
     metalness: 0.0,
     depthWrite: false,
@@ -1321,7 +1321,7 @@ function buildStallGeometry(id, seed) {
     addHangingSnacks(c, [-0.98, 1.9, 0.46], 4, SNACK_RECTS);
 
     lights.push({ pos: new THREE.Vector3(0, 2.02, 0.35), color: 0xffb347 });
-    steamEmitters.push({ pos: [-0.5, 1.13, 0.05], count: 16, radius: 0.19, rise: 0.52, speed: 0.45 });
+    steamEmitters.push({ pos: [-0.5, 1.13, 0.05], count: 10, radius: 0.19, rise: 0.48, speed: 0.42 });
   } else if (id === 'khaman') {
     buildLariBase(c, {
       w: 2.1, d: 1.14, bodyColor: 0x1c7243, trimColor: 0xffdc38,
@@ -1651,7 +1651,7 @@ function buildStallGeometry(id, seed) {
 
     lights.push({ pos: new THREE.Vector3(0, 2.02, 0.35), color: 0x8be4ff });
     // Cold vapor drifting lazily from the ice-salt matla!
-    steamEmitters.push({ pos: [-0.55, 1.46, -0.02], count: 10, radius: 0.16, rise: 0.25, speed: 0.22 });
+    steamEmitters.push({ pos: [-0.55, 1.46, -0.02], count: 5, radius: 0.16, rise: 0.22, speed: 0.20 });
   } else if (id === 'undhiyu') {
     buildLariBase(c, {
       w: 2.22, d: 1.18, bodyColor: 0x265c2e, trimColor: 0xf4b41a,
@@ -1766,14 +1766,14 @@ export function createStall(id, seed = 1) {
       const p = puffData[i];
       const life = (t * p.speed + p.phase) % 1;
       const env = Math.sin(life * Math.PI);
-      const s = Math.max(0.001, env * p.scale * (0.65 + life * 0.95));
-      const x = p.ox + Math.sin(t * 1.5 + p.swirl) * 0.055 * life + p.windX * life * life;
+      const s = Math.max(0.001, env * p.scale * (0.55 + life * 1.25));
+      const x = p.ox + Math.sin(t * 1.5 + p.swirl) * 0.095 * life + p.windX * 1.4 * life * life;
       const y = p.oy + life * p.rise;
-      const z = p.oz + Math.cos(t * 1.25 + p.swirl) * 0.045 * life;
+      const z = p.oz + Math.cos(t * 1.25 + p.swirl) * 0.075 * life;
       _tmpPos.set(x, y, z);
       _tmpEuler.set(0, t * 0.4 + p.swirl, 0);
       _tmpQuat.setFromEuler(_tmpEuler);
-      _tmpScale.set(s, s * 1.15, s);
+      _tmpScale.set(s, s * 0.92, s);
       _tmpMat.compose(_tmpPos, _tmpQuat, _tmpScale);
       steamMesh.setMatrixAt(i, _tmpMat);
     }
