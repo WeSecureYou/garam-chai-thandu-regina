@@ -85,10 +85,10 @@ const isGateSeg = (a, b) => Math.abs(a[1] - RINK.hd) < 1e-6 && Math.abs(b[1] - R
   && Math.abs(Math.abs(a[0]) - 1.2) < 1e-6 && Math.abs(Math.abs(b[0]) - 1.2) < 1e-6;
 
 const ICE_SHACKS = [
-  { x: -6.2, z: -4.2, rotY: 0.35, color: 0xb03a2e },
-  { x: 4.6, z: -6.4, rotY: -0.25, color: 0x1f7a6d },
-  { x: 7.2, z: 3.6, rotY: 2.85, color: 0xd9a41c },
-  { x: -4.4, z: 5.2, rotY: 3.35, color: 0x2e5aa8 },
+  { x: -6.2, z: -4.2, rotY: 0.35, color: 0x8c3a30, trim: 0xd6cfc0 },
+  { x: 4.6, z: -6.4, rotY: -0.25, color: 0x2b625c, trim: 0xd2cbb8 },
+  { x: 7.2, z: 3.6, rotY: 2.85, color: 0xb08a3c, trim: 0x3b2d1f },
+  { x: -4.4, z: 5.2, rotY: 3.35, color: 0x34527a, trim: 0xd5cfc2 },
 ];
 const MARKET_CX = [-9.5, -5.7, -1.9, 1.9, 5.7, 9.5];
 
@@ -1115,65 +1115,138 @@ function buildSkating(R) {
   return { merged: c.merge(), lights, steamEmitters, flicker: 0.06, signNight: 0.55 };
 }
 // ---------------------------------------------------------------------------
-// Ice fishing camp: 4 painted shacks, holes, stools, kettle on a stove
+// Ice fishing camp: 4 weathered planked shacks, scalloped ice edge, holes & gear
 // ---------------------------------------------------------------------------
+function shadeHex(hex, k) {
+  const r = Math.min(255, Math.max(0, Math.round(((hex >> 16) & 255) * k)));
+  const g = Math.min(255, Math.max(0, Math.round(((hex >> 8) & 255) * k)));
+  const b = Math.min(255, Math.max(0, Math.round((hex & 255) * k)));
+  return (r << 16) | (g << 8) | b;
+}
+function icePatchShape(baseR, seed) {
+  const rng = mulberry32(seed);
+  const ph1 = rng() * 6.283, ph2 = rng() * 6.283, ph3 = rng() * 6.283;
+  const pts = [];
+  const n = 36;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const wob = 1.0 + 0.085 * Math.sin(a * 3 + ph1) + 0.055 * Math.cos(a * 5 + ph2) + 0.035 * Math.sin(a * 7 + ph3);
+    pts.push(new THREE.Vector2(Math.cos(a) * baseR * wob, Math.sin(a) * baseR * wob * 0.94));
+  }
+  const s = new THREE.Shape(pts);
+  s.closePath();
+  return s;
+}
 function buildIceShack(def, idx, R) {
   const g = new PartCollector();
+  const rng = mulberry32(310 + idx * 97);
   const col = def.color;
-  // skids + floor
-  for (const sz of [-1, 1]) g.rbox('painted', 2.7, 0.14, 0.18, 0.03, { pos: [0, 0.1, sz * 1.05], color: 0x6e4a2b }, 1);
-  g.rbox('painted', 2.5, 0.12, 2.5, 0.03, { pos: [0, 0.22, 0], color: 0x8a6a44 }, 1);
-  // walls: front (+Z) has a door gap; dark interior behind it
+  const trim = def.trim || 0xd2cbb8;
+  const darkCol = shadeHex(col, 0.72);
+  // weathered timber skids + deck planks
+  for (const sz of [-1, 1]) g.box('painted', 2.75, 0.14, 0.18, { pos: [0, 0.09, sz * 1.05], color: 0x523923 });
+  g.box('painted', 2.54, 0.12, 2.54, { pos: [0, 0.22, 0], color: 0x6b5134 });
+
+  // walls: base weathered plywood shell + horizontal plank courses with subtle shade shift, wear & lower frost/splash grime
   const wallH = 2.05, wallY = 0.28 + wallH / 2;
-  g.rbox('painted', 2.5, wallH, 0.1, 0.03, { pos: [0, wallY, -1.2], color: col }, 1);
-  for (const sx of [-1, 1]) g.rbox('painted', 0.1, wallH, 2.5, 0.03, { pos: [sx * 1.2, wallY, 0], color: col }, 1);
-  g.rbox('painted', 0.85, wallH, 0.1, 0.03, { pos: [-0.83, wallY, 1.2], color: col }, 1);
-  g.rbox('painted', 0.85, wallH, 0.1, 0.03, { pos: [0.83, wallY, 1.2], color: col }, 1);
-  g.rbox('painted', 0.85, 0.25, 0.1, 0.03, { pos: [0, 0.28 + wallH - 0.12, 1.2], color: col }, 1);
-  g.rbox('painted', 0.9, 1.9, 0.06, 0.02, { pos: [0, 1.25, 0.95], color: 0x14181d }, 1);
-  // door ajar
-  g.rbox('painted', 0.78, 1.85, 0.05, 0.02, { pos: [0.48, 1.22, 1.38], rot: [0, -0.7, 0], color: 0x7a4a26 }, 1);
-  g.sphere('metal', 0.035, 7, 5, { pos: [0.78, 1.2, 1.62], color: 0xd99b26 });
-  // window glow front-right + side window
-  g.rbox('glow', 0.55, 0.55, 0.05, 0.02, { pos: [0.83, 1.65, 1.26], glowIndex: 12 }, 1);
-  g.box('painted', 0.05, 0.55, 0.03, { pos: [0.83, 1.65, 1.29], color: 0x4a3220 });
-  g.box('painted', 0.55, 0.05, 0.03, { pos: [0.83, 1.65, 1.29], color: 0x4a3220 });
-  g.rbox('glow', 0.05, 0.5, 0.6, 0.02, { pos: [1.26, 1.6, -0.3], glowIndex: 12 }, 1);
-  // pitched roof: slabs + gable triangles + snow
+  const plankN = 6, ph = wallH / plankN;
+  const plankCols = Array.from({ length: plankN }, (_, k) => {
+    const wear = k === 0 ? 0.74 : k === 1 ? 0.86 : 0.92 + rng() * 0.16;
+    return shadeHex(col, wear);
+  });
+  // Back wall (-Z)
+  for (let k = 0; k < plankN; k++) {
+    g.box('painted', 2.5, ph - 0.012, 0.1, { pos: [0, 0.28 + (k + 0.5) * ph, -1.2], color: plankCols[k] });
+  }
+  // Vertical plywood sheet joint seam on back wall
+  g.box('painted', 0.04, wallH, 0.11, { pos: [0, wallY, -1.2], color: darkCol });
+  // Side walls (+X, -X) with real framed windows
+  for (const sx of [-1, 1]) {
+    for (let k = 0; k < plankN; k++) {
+      const py = 0.28 + (k + 0.5) * ph;
+      g.box('painted', 0.1, ph - 0.012, 2.5, { pos: [sx * 1.2, py, 0], color: plankCols[k] });
+    }
+    // vertical sheet seams
+    g.box('painted', 0.11, wallH, 0.04, { pos: [sx * 1.2, wallY, -0.42], color: darkCol });
+    g.box('painted', 0.11, wallH, 0.04, { pos: [sx * 1.2, wallY, 0.52], color: darkCol });
+    // base kickboard
+    g.box('painted', 0.13, 0.16, 2.52, { pos: [sx * 1.2, 0.36, 0], color: 0x3b2d1f });
+    // side window casing + sill + mullions + warm glow
+    const wz = sx > 0 ? -0.22 : 0.15;
+    g.box('painted', 0.09, 0.66, 0.78, { pos: [sx * 1.24, 1.56, wz], color: trim });
+    g.box('glow', 0.06, 0.52, 0.62, { pos: [sx * 1.26, 1.56, wz], glowIndex: 12 });
+    g.box('painted', 0.05, 0.52, 0.035, { pos: [sx * 1.29, 1.56, wz], color: 0x3b2a1c });
+    g.box('painted', 0.05, 0.035, 0.62, { pos: [sx * 1.29, 1.56, wz], color: 0x3b2a1c });
+    g.box('painted', 0.16, 0.05, 0.86, { pos: [sx * 1.28, 1.21, wz], color: 0x4a3524 });
+    g.box('snow', 0.14, 0.05, 0.82, { pos: [sx * 1.29, 1.255, wz], color: 0xe6ebf0 });
+  }
+  // Front wall (+Z) around door gap
+  for (let k = 0; k < plankN; k++) {
+    const py = 0.28 + (k + 0.5) * ph;
+    g.box('painted', 0.85, ph - 0.012, 0.1, { pos: [-0.83, py, 1.2], color: plankCols[k] });
+    g.box('painted', 0.85, ph - 0.012, 0.1, { pos: [0.83, py, 1.2], color: plankCols[k] });
+  }
+  g.box('painted', 0.88, 0.26, 0.1, { pos: [0, 0.28 + wallH - 0.13, 1.2], color: plankCols[plankN - 1] });
+  g.box('painted', 0.9, 1.9, 0.06, { pos: [0, 1.25, 0.95], color: 0x121519 });
+  // Door jamb trim + threshold
+  for (const sx of [-1, 1]) g.box('painted', 0.08, 1.94, 0.14, { pos: [sx * 0.44, 1.25, 1.22], color: trim });
+  g.box('painted', 0.96, 0.08, 0.14, { pos: [0, 2.21, 1.22], color: trim });
+  g.box('painted', 0.94, 0.06, 0.18, { pos: [0, 0.30, 1.24], color: 0x523923 });
+  // Planked timber door ajar with cross-brace
+  g.box('painted', 0.78, 1.85, 0.055, { pos: [0.48, 1.22, 1.38], rot: [0, -0.72, 0], color: 0x6b4324 });
+  g.box('painted', 0.68, 0.08, 0.07, { pos: [0.48, 1.82, 1.38], rot: [0, -0.72, 0], color: 0x4c2f18 });
+  g.box('painted', 0.68, 0.08, 0.07, { pos: [0.48, 0.62, 1.38], rot: [0, -0.72, 0], color: 0x4c2f18 });
+  g.sphere('metal', 0.036, 7, 5, { pos: [0.76, 1.2, 1.61], color: 0xc99628 });
+  // Front-right framed window with mullions & sill snow
+  g.box('painted', 0.68, 0.68, 0.07, { pos: [0.84, 1.62, 1.24], color: trim });
+  g.box('glow', 0.54, 0.54, 0.05, { pos: [0.84, 1.62, 1.26], glowIndex: 12 });
+  g.box('painted', 0.04, 0.54, 0.035, { pos: [0.84, 1.62, 1.29], color: 0x3b2a1c });
+  g.box('painted', 0.54, 0.04, 0.035, { pos: [0.84, 1.62, 1.29], color: 0x3b2a1c });
+  g.box('snow', 0.66, 0.05, 0.12, { pos: [0.84, 1.27, 1.29], color: 0xe6ebf0 });
+
+  // pitched plank/shingle roof + fascia + gable triangles + sculpted snow pillows
   for (const sz of [-1, 1]) {
-    g.rbox('painted', 2.9, 0.09, 1.75, 0.02, { pos: [0, 2.78, sz * 0.72], rot: [sz * -0.55, 0, 0], color: 0x5d4632 }, 1);
+    g.box('painted', 2.95, 0.09, 1.78, { pos: [0, 2.78, sz * 0.72], rot: [sz * -0.55, 0, 0], color: 0x41352a });
+    g.box('painted', 2.98, 0.11, 0.07, { pos: [0, 2.34, sz * 1.44], color: trim });
   }
   const tri = new THREE.Shape();
   tri.moveTo(-1.25, 0); tri.lineTo(1.25, 0); tri.lineTo(0, 0.75); tri.closePath();
   for (const ex of [-1.22, 1.14]) {
-    g.extrude('painted', tri, 0.09, 0.01, { pos: [ex, 2.33, 0], rot: [0, Math.PI / 2, 0], color: col });
+    g.extrude('painted', tri, 0.09, 0.01, { pos: [ex, 2.33, 0], rot: [0, Math.PI / 2, 0], color: darkCol });
   }
-  g.rbox('snow', 2.95, 0.1, 1.7, 0.04, { pos: [0, 2.88, -0.72], rot: [0.55, 0, 0], color: 0xe8f1fa, topColor: 0xffffff }, 1);
-  g.rbox('snow', 2.95, 0.1, 1.7, 0.04, { pos: [0, 2.88, 0.72], rot: [-0.55, 0, 0], color: 0xe8f1fa, topColor: 0xffffff }, 1);
-  // chimney on two shacks
-  if (idx === 0 || idx === 2) {
-    g.cyl('metal', 0.07, 0.09, 0.8, 8, { pos: [0.7, 3.15, -0.4], color: 0x59616b });
-    g.cyl('metal', 0.13, 0.11, 0.1, 8, { pos: [0.7, 3.58, -0.4], color: 0x33373d });
+  // Roof snow with slightly uneven pillowed thickness
+  for (const sz of [-1, 1]) {
+    addSnowPillow(g, 2.92, 1.62, 0.12, [0, 2.90, sz * 0.72], [sz * -0.55, 0, 0], 410 + idx * 7 + sz);
   }
-  // corner battens + sign above door
+  // Stove pipe chimney on ALL 4 shacks (varied side/height, storm collar + rain cap)
+  const chX = idx % 2 === 0 ? 0.72 : -0.68, chZ = idx < 2 ? -0.42 : -0.35;
+  const chH = 0.85 + (idx % 3) * 0.14;
+  g.cyl('metal', 0.11, 0.14, 0.14, 8, { pos: [chX, 2.86, chZ], color: 0x3b3f45 });
+  g.cyl('metal', 0.068, 0.078, chH, 9, { pos: [chX, 2.86 + chH / 2, chZ], color: 0x525860 });
+  g.cone('metal', 0.14, 0.08, 9, { pos: [chX, 2.86 + chH + 0.08, chZ], color: 0x2c3035 });
+
+  // Single clean weathered corner trim battens + base splash board
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    g.box('painted', 0.12, wallH, 0.12, { pos: [sx * 1.22, wallY, sz * 1.22], color: 0xffffff });
-    g.box('painted', 0.14, wallH, 0.14, { pos: [sx * 1.22, wallY, sz * 1.22], color: 0xf0e8d8 });
+    g.box('painted', 0.13, wallH + 0.02, 0.13, { pos: [sx * 1.22, wallY, sz * 1.22], color: trim });
   }
-  g.rbox('painted', 1.5, 0.42, 0.05, 0.02, { pos: [0, 2.18, 1.29], color: 0x2c2118 }, 1);
-  g.signPlane(1.42, 0.36, R[`shack${idx}`], { pos: [0, 2.18, 1.325] });
+  g.box('painted', 2.52, 0.16, 0.13, { pos: [0, 0.36, -1.2], color: 0x3b2d1f });
+  g.box('painted', 1.5, 0.42, 0.05, { pos: [0, 2.22, 1.29], color: 0x2c2118 });
+  g.signPlane(1.42, 0.36, R[`shack${idx}`], { pos: [0, 2.22, 1.325] });
   return g;
 }
 function buildIcefishing(R) {
   const c = new PartCollector();
   const lights = [];
   const steamEmitters = [];
-  // lake ice disc + snow rim piles
-  c.cyl('ice', 13.5, 13.7, 0.09, 44, { pos: [0, 0.045, 0], color: 0xc4e2f2, topColor: 0xd9eefb });
-  c.torus('painted', 3.4, 0.03, 4, 40, { pos: [0, 0.1, 0], rot: [Math.PI / 2, 0, 0], color: 0x8fb8d8 });
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    snowMound(c, Math.cos(a) * 13.2, Math.sin(a) * 13.2, 0.9);
+  // Scalloped organic ice patch sitting flush on lake ice (no razor-smooth circle disc or fake blue torus ring)
+  c.extrude('ice', icePatchShape(13.4, 709), 0.085, 0, {
+    pos: [0, 0.005, 0], rot: [-Math.PI / 2, 0, 0], color: 0xbbd6e6, topColor: 0xd7e7f2,
+  });
+  const rimRng = mulberry32(417);
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + (rimRng() - 0.5) * 0.18;
+    const rad = 12.1 + rimRng() * 1.6;
+    snowMound(c, Math.cos(a) * rad, Math.sin(a) * rad * 0.94, 1.1 + rimRng() * 0.45);
   }
   // four shacks
   ICE_SHACKS.forEach((def, idx) => {
