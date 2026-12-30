@@ -90,10 +90,11 @@ function bankMaterial() {
         float grit=smoothstep(.66,.82,bv(q*27.)*.6+bv(q*11.+4.)*.4);
         diffuseColor.rgb*=1.-grit*(.16+.50*dirt)*bnear;
         diffuseColor.rgb*=mix(1.,.78+.44*bv(q*2.3),dirt);
-        // road spray soaks the foot of the road side brown; gravel thrown by the plough sits in it
-        float foot=smoothstep(.05,.42,dirt)*(1.-smoothstep(.05,.20,vBw.y+(bv(q*3.1)-.5)*.20+(bv(q*13.)-.5)*.08));
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.135,.108,.078)*(.55+.9*bv(q*19.+2.)),foot*.92);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.042,.040),smoothstep(.70,.88,bv(q*31.+5.))*max(foot,dirt*.35)*bnear*.6);
+        // road spray soaks the lower flank brown, fading out before the ground-level skirt so tapered ends never leave hard dark wedges
+        float skirt=smoothstep(-.01,.065,vBw.y+(bv(q*4.3)-.5)*.05);
+        float foot=smoothstep(.05,.42,dirt)*(1.-smoothstep(.05,.20,vBw.y+(bv(q*3.1)-.5)*.20+(bv(q*13.)-.5)*.08))*skirt;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.175,.148)*(.62+.76*bv(q*19.+2.)),foot*.72);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.065,.060,.056),smoothstep(.70,.88,bv(q*31.+5.))*max(foot,dirt*.30)*bnear*.52);
         // white clods and crust caught higher up
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.71,.73),smoothstep(.56,.74,bv(q*6.5+9.)*.6+bv(q*17.)*.4)*.45*(1.-foot));`)
       .replace('#include <normal_fragment_maps>', `{
@@ -101,7 +102,7 @@ function bankMaterial() {
         normal=normalize(normal+(viewMatrix*vec4(cr.x,0.,-cr.y,0.)).xyz*bnear);
       }`);
   };
-  m.customProgramCacheKey = () => 'bank_v4';
+  m.customProgramCacheKey = () => 'bank_v5';
   return m;
 }
 // Snow banks keep every clod near the player and only their outline further off. All the points stay on the graphics chip;
@@ -1171,27 +1172,29 @@ vec2 pudRip(vec2 p,float t,float pool){
           float trkBox=1.-smoothstep(uTrack.w-6.,uTrack.w-.5,max(trkOff.x,trkOff.y));
           float trkCam=1.-smoothstep(24.,36.,gDCam);
           float trkCov=max(gSnow,carriage?gTrkSlush:0.)*(1.-gKerb);
-          float trkM=trkBox*trkCam*smoothstep(.04,.32,trkCov);
+          float trkM=trkBox*trkCam*(carriage?smoothstep(.02,.24,trkCov):smoothstep(.04,.32,trkCov));
           if(trkM>.005){
             vec2 tUv=fract(vW*uTrack.z);
             vec3 trk=texture2D(tTrack,tUv,0.0).rgb; // 3-arg call: untouched by gather.js fine()
             float tDep=trk.r*trkM;
             vec2 tSl=(trk.gb-vec2(128./255.))*2.*trkM;
             float tSlLen=length(tSl);
-            float tRim=smoothstep(.08,.48,tSlLen)*(1.-smoothstep(.05,.48,trk.r))*trkM;
+            // Keep rim brightening thin on the outer edge only so prints never turn into bright rings in low sun
+            float tRim=smoothstep(.10,.48,tSlLen)*(1.-smoothstep(.02,.24,trk.r))*trkM;
             if(tDep>.008 || tSlLen>.03){
-              float deepK=smoothstep(.15,.85,trkCov);
-              vec3 packedCol=c*vec3(.36,.43,.55);
-              vec3 thinUnder=carriage?vec3(.105,.096,.088):vec3(.14,.132,.125);
-              vec3 floorCol=mix(thinUnder,packedCol,mix(.25,.88,deepK));
+              float deepK=smoothstep(.18,.88,trkCov);
+              vec3 packedCol=c*vec3(.34,.41,.53);
+              vec3 thinUnder=carriage?vec3(.078,.076,.074):vec3(.14,.132,.125);
+              vec3 floorCol=mix(thinUnder,packedCol,mix(carriage?.18:.25,.88,deepK));
               float gT=texture2D(tN,vW*4.2).b;
               floorCol*=.84+.30*gT;
-              float dStr=smoothstep(.02,.85,tDep);
+              float dStr=smoothstep(.02,.82,tDep);
               c=mix(c,floorCol,clamp(dStr*.95,0.,1.));
-              c=mix(c,mix(c,snowCol*1.20,.65),clamp(tRim*.68*deepK,0.,1.));
-              gN+=tSl*mix(1.7,3.1,deepK);
-              gR=mix(gR,mix(.42,.54,deepK),clamp(dStr*.88,0.,1.));
-              gSnow=mix(gSnow,gSnow*mix(.20,.72,deepK),dStr);
+              c=mix(c,mix(c,snowCol*1.08,.50),clamp(tRim*mix(.38,.44,deepK),0.,1.));
+              gN+=tSl*mix(1.3,2.4,deepK);
+              // Damp tyre-polished groove on thin-snow roads catches sky/lamp sheen instead of looking like flat paint
+              gR=mix(gR,mix(carriage?.36:.42,.54,deepK),clamp(dStr*.90,0.,1.));
+              gSnow=mix(gSnow,gSnow*mix(.18,.72,deepK),dStr);
             }
           }
         }
@@ -1368,8 +1371,8 @@ vec2 pudRip(vec2 p,float t,float pool){
           }
         }`);
   };
-  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v20';
-  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v16';
+  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v21';
+  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v17';
   const base = new THREE.Mesh(new THREE.PlaneGeometry(36000, 36000).rotateX(-Math.PI / 2), bm); base.position.y = -.03; base.receiveShadow = true; base.renderOrder = 4.9;
   // The land is painted after everything that stands on it, so no work goes into ground hidden behind buildings, cars and
   // trees. Its layers are stacked in order without writing depth; this last invisible sheet gives them all one depth.
@@ -1650,7 +1653,7 @@ export const CTX = { L, lin, SNOW, WHITE, DARK, STONE, dome, pip, hash, deck }, 
 // A ploughed curb is dirtier on the road side. Each slice is keyed to its
 // distance along the street, so banks meet even across streamed tile edges.
 const BANK_OFFSETS = [-.74, -.58, -.40, -.22, -.04, .14, .32, .50, .72], BANK_HEIGHTS = [0, .30, .72, .80, 1, .84, .60, .34, 0];
-const BANK_COLORS = [lin('#6f675d'), lin('#8a847b'), lin('#aba69e'), lin('#c9c6c0'), lin('#e2e1de'), lin('#eceef0'), lin('#f0f2f4'), lin('#e8eaec'), lin('#dcdfe2')];
+const BANK_COLORS = [lin('#948e85'), lin('#a39d94'), lin('#b8b3ab'), lin('#cfccc6'), lin('#e2e1de'), lin('#eceef0'), lin('#f0f2f4'), lin('#e8eaec'), lin('#dcdfe2')];
 // At a tight bend the inside edge can double back. Taper both ends of the gap.
 function curbFolds(a, b, width) {
   const x = b.x - a.x, z = b.z - a.z;

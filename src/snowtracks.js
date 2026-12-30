@@ -77,21 +77,20 @@ float tyreH(float u, float s, float dk, out float depth) {
   float fl = 1.0 - smoothstep(0.40, 0.58, au);
   float rib = (cos(u * 15.5) * 0.085 + sin(s * 26.0 + au * 4.5) * 0.042) * (1.0 - smoothstep(0.36, 0.54, au));
   depth = clamp(fl * (0.94 + rib), 0.0, 1.0) * dk;
-  // Tighter, more defined pushed-up snow berms along both outer edges
-  float rim = exp(-pow((au - 0.70) / 0.14, 2.0)) * 0.95 * dk;
-  return rim * 0.68 - depth;
+  // Softly defined pushed-up snow berms along both outer edges (no blown-out chalk edge in low sun)
+  float rim = exp(-pow((au - 0.70) / 0.145, 2.0)) * 0.76 * dk;
+  return rim * 0.48 - depth;
 }
 
 float bootH(vec2 p, float side, float dk, out float depth) {
-  // Forefoot + narrower heel oval + subtle waist
-  float toe = length((p - vec2(side * 0.03, 0.28)) / vec2(0.38, 0.45)) - 1.0;
-  float heel = length((p - vec2(-side * 0.02, -0.37)) / vec2(0.30, 0.30)) - 1.0;
+  // Solid deep boot hollow (wide enough for ~3 texels so LinearFilter keeps the center dark, weak rim so no bright rings)
+  float toe = length((p - vec2(side * 0.04, 0.30)) / vec2(0.58, 0.56)) - 1.0;
+  float heel = length((p - vec2(-side * 0.02, -0.40)) / vec2(0.46, 0.42)) - 1.0;
   float sd = min(toe, heel);
-  // Faint sole tread bars
-  float lug = sin(p.y * 19.0) * 0.07 * (1.0 - smoothstep(-0.22, 0.0, sd));
-  depth = clamp((1.0 - smoothstep(-0.22, 0.12, sd)) * (0.95 + lug), 0.0, 1.0) * dk;
-  float rim = exp(-pow((sd - 0.23) / 0.18, 2.0)) * 0.92 * dk;
-  return rim * 0.62 - depth;
+  float lug = sin(p.y * 16.0) * 0.04 * (1.0 - smoothstep(-0.25, 0.0, sd));
+  depth = clamp((1.0 - smoothstep(-0.18, 0.14, sd)) * (1.0 + lug), 0.0, 1.0) * dk;
+  float rim = exp(-pow((sd - 0.16) / 0.14, 2.0)) * 0.18 * dk;
+  return rim * 0.12 - depth;
 }
 
 void main() {
@@ -100,18 +99,18 @@ void main() {
   vec2 slope = vec2(0.0);
 
   if (kind > 1.5) {
-    // Boot print
-    vec2 p = vec2(vUV.x * 1.15, (vUV.y * 2.0 - 1.0) * 1.38);
+    // Boot print (sole centered cleanly inside quad so full heel + toe read clearly at 2-8m)
+    vec2 p = vec2(vUV.x, (vUV.y * 2.0 - 1.0) * 1.05);
     float d0 = 0.0, dx = 0.0, dy = 0.0;
     float h0 = bootH(p, phase, dk, d0);
-    float hX = bootH(p + vec2(0.06, 0.0), phase, dk, dx);
-    float hY = bootH(p + vec2(0.0, 0.06), phase, dk, dy);
-    float slX = clamp(-(hX - h0) / 0.06 * 0.42, -1.0, 1.0);
-    float slY = clamp(-(hY - h0) / 0.06 * 0.42, -1.0, 1.0);
+    float hX = bootH(p + vec2(0.08, 0.0), phase, dk, dx);
+    float hY = bootH(p + vec2(0.0, 0.08), phase, dk, dy);
+    float slX = clamp(-(hX - h0) / 0.08 * 0.65, -1.0, 1.0);
+    float slY = clamp(-(hY - h0) / 0.08 * 0.65, -1.0, 1.0);
     d = d0;
-    float toe = length((p - vec2(phase * 0.03, 0.28)) / vec2(0.36, 0.44)) - 1.0;
-    float heel = length((p - vec2(-phase * 0.02, -0.37)) / vec2(0.28, 0.29)) - 1.0;
-    rim = exp(-pow((min(toe, heel) - 0.25) / 0.21, 2.0)) * dk;
+    float toe = length((p - vec2(phase * 0.04, 0.30)) / vec2(0.58, 0.56)) - 1.0;
+    float heel = length((p - vec2(-phase * 0.02, -0.40)) / vec2(0.46, 0.42)) - 1.0;
+    rim = exp(-pow((min(toe, heel) - 0.16) / 0.14, 2.0)) * 0.18 * dk;
     slope = vPerp * slX + vDir * slY;
   } else if (kind > 0.5) {
     // Soft rounded tyre end cap
@@ -402,7 +401,7 @@ export class SnowTracks {
       if (Math.abs(x - cx) < halfBox && Math.abs(z - cz) < halfBox) {
         const a = yaw - side * 0.10; // natural slight toe-out (yaw rotates +Z toward +X)
         const sn = Math.sin(a), cs = Math.cos(a);
-        this.pushStamp(x, z, x + sn * 0.1, z + cs * 0.1, 0.125, str, 2, -side, 0);
+        this.pushStamp(x, z, x + sn * 0.1, z + cs * 0.1, 0.155, str, 2, -side, 0);
       }
     }
     this.pending.length = 0;

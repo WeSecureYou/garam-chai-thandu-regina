@@ -17,8 +17,8 @@ export class Footsteps {
     const wet = name === 'splash'; if (wet || v > 4 && !G.inside && SZ.sno.value > .4) { const r = () => random() * 1.2 - .6; G.fx.emit(p.x, .05, p.z, r(), .6, r(), .22, .5, .3, wet ? 4 : 0, 2); }
     if (!G.inside && !wet && SZ.sno.value > .08 && G.snowTracks?.active && !E) {
       const av = G.me?._avatar, pf = av?.feet?.f?.[foot];
-      if (pf?.on) G.snowTracks.footprint(pf.x - Math.sin(pf.yaw) * .08, pf.z - Math.cos(pf.yaw) * .08, pf.yaw, foot, land ? 1.0 : min(1, .68 + gain * .22));
-      else { const sd = (foot === 0 ? -1 : 1) * .12, sn = Math.sin(P.yaw), cs = Math.cos(P.yaw); G.snowTracks.footprint(p.x + cs * sd, p.z - sn * sd, P.yaw, foot, land ? 1.0 : min(1, .68 + gain * .22)); }
+      if (pf?.on) G.snowTracks.footprint(pf.x - Math.sin(pf.yaw) * .08, pf.z - Math.cos(pf.yaw) * .08, pf.yaw, foot, land ? 1.0 : min(1, .84 + gain * .16));
+      else { const sd = (foot === 0 ? -1 : 1) * .12, sn = Math.sin(P.yaw), cs = Math.cos(P.yaw); G.snowTracks.footprint(p.x + cs * sd, p.z - sn * sd, P.yaw, foot, land ? 1.0 : min(1, .84 + gain * .16)); }
     }
   }
   update() {
