@@ -1357,7 +1357,7 @@ export class SkyLife {
           if (vis < 0.01) discard;
           float x = abs(vUv.x * 2.0 - 1.0);
           float core = exp(-x * x * 14.0);
-          float vFade = smoothstep(0.0, 0.22, vUv.y) * pow(1.0 - vUv.y, 1.75);
+          float vFade = smoothstep(0.0, 0.22, vUv.y) * pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.75);
           float shimmer = 0.88 + 0.12 * sin(vUv.y * 42.0 + uTime * 0.7) * sin(vUv.x * 19.0 - uTime * 0.4);
           vec3 col = mix(vec3(1.0, 0.68, 0.36), mix(uSunCol, vec3(1.0, 0.90, 0.76), 0.5), vUv.y);
           float a = core * vFade * shimmer * vis * 0.26;
