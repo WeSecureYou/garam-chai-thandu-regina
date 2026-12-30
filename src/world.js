@@ -19,6 +19,7 @@ import { addIcicleRow, addWindowRelief, addFireEscape, addDownpipe, addRoofClutt
 import { facadeKit, kitDrop, kitUpdate } from './facadekit.js';
 import { FarCity } from './farcity.js';
 import { huskRound } from './husk.js';
+import { GroundPool } from './groundpool.js';
 import { lookAt, heightOf, read, siding, brick, roofHue } from './looks.js';
 export const TILE = 250;
 export const hash = (x, z, k = 0) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
@@ -164,16 +165,18 @@ class Ground {
   constructor(M, U, opt, gU) { this.M = M; outOfTown(M); const { base, sheet, mat } = groundMats(U, opt, gU, M); this.mat = mat; this.group = new THREE.Group(); this.group.add(base, sheet); const C = this.C = new Map(), at = (x, z, b) => { const k = Math.floor(x / GC) + ',' + Math.floor(z / GC); let c = C.get(k); if (!c) C.set(k, c = { areas: [], rails: [], edges: [], nodes: [], bb: [1e9, 1e9, -1e9, -1e9], g: null }); if (b) { c.bb[0] = Math.min(c.bb[0], b[0]); c.bb[1] = Math.min(c.bb[1], b[1]); c.bb[2] = Math.max(c.bb[2], b[2]); c.bb[3] = Math.max(c.bb[3], b[3]); } return c; }, mid = b => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
     for (const a of M.areas) { const b = boxOf(a); at(...mid(b), b).areas.push(a); } for (const l of M.rails) for (const r of pieces(l)) { const b = boxOf({ p: r }); at(...mid(b), b).rails.push(r); } for (const e of M.edges) { const b = boxOf(e); at(...mid(b), b).edges.push(e); } M.nr.forEach((r, i) => { if (r) { const x = M.nodes[i * 2], z = M.nodes[i * 2 + 1]; at(x, z, [x - 9, z - 9, x + 9, z + 9]).nodes.push(i); } }); this.list = [...C.values()]; }
   update(x, z, R) { // one new square per call, nearest first; everything within 500 m is there at once
-    let best = null, bd = R; for (const c of this.list) { const b = c.bb, d = Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3])); if (c.g) { if (d > R + 500) { this.group.remove(c.g); for (const m of c.g.children) m.geometry.dispose(); c.g = null; } } else if (d < 500) this.put(c); else if (d < bd) { bd = d; best = c; } } if (best) this.put(best); return !!best; }
+    let best = null, bd = R; for (const c of this.list) { const b = c.bb, d = Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3])); if (c.g) { if (d > R + 500) { if (c.g.isGroup) { this.group.remove(c.g); for (const m of c.g.children) m.geometry.dispose(); } else this.pool.drop(c.g); c.g = null; } } else if (d < 500) this.put(c); else if (d < bd) { bd = d; best = c; } } if (best) this.put(best); return !!best; }
   // The layers lie on top of each other, two or three deep under a road, and the graphics chip shades every one of them.
   // Where the picture has a stencil (the main view) they are drawn top first and each pixel is shaded once: a pixel that is
   // taken is skipped before its shader runs. Elsewhere (the mirror, phones) they are painted bottom up as before. Each
   // layer's triangles are listed both ways, so the same one wins either way.
   front(on) {
-    const [base] = this.group.children; this.mat.stencilWrite = base.material.stencilWrite = on; base.renderOrder = on ? 5.4 : 4.9;
+    const [base] = this.group.children; this.mat.stencilWrite = base.material.stencilWrite = on; base.renderOrder = on ? 5.4 : 4.9; if (this.pool) return this.pool.front(on);
     for (const g of this.group.children) if (!g.isMesh) for (const m of g.children) { const { layer, tris } = m.userData; m.renderOrder = on ? 5.3 - layer * .1 : 5 + layer * .1; m.geometry.drawRange.start = on ? 0 : tris; }
   }
-  put(c) { c.g = groundPart(this.M, c, this.mat); this.group.add(c.g); }
+  put(c) { c.g = groundPart(this.M, c, this.mat); if (this.pool) c.g = this.pool.put(c.g); else this.group.add(c.g); }
+  // all squares in shared buffers, one draw a layer (groundpool.js)
+  share(renderer) { if (LEAN || this.pool || !renderer.extensions.has('WEBGL_multi_draw')) return; this.pool = new GroundPool(this.group, this.mat); for (const c of this.list) if (c.g) { this.group.remove(c.g); const g = c.g; c.g = this.pool.put(g); for (const m of g.children) m.geometry.dispose(); } }
 }
 // Where the ground is paved right up to the walls: a small picture of the city, light near shops and towers.
 let TOWN = null;

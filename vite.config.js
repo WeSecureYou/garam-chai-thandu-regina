@@ -10,7 +10,7 @@ const mark = d => { const h = createHash('md5'); for (const f of readdirSync(d, 
 const patient = { name: 'patient-shaders', enforce: 'pre', transform(code, id) {
   if (!/three\/build\/three\.module\.js/.test(id)) return; const put = (a, b) => { if (code.split(a).length !== 2) throw new Error('three.js changed, look at patient-shaders in vite.config.js: ' + a); code = code.replace(a, () => b); };
   // Reuse Three's indexed multi-draw and counters without BatchedMesh transforms or a shader variant.
-  put('renderer.render( drawStart, drawCount );', `const ranges = object.cityClusters && _this.blockRanges && drawStart === 0 && !material.wireframe
+  put('renderer.render( drawStart, drawCount );', `const ranges = object.pieces ? object.pieces( camera ) : object.cityClusters && _this.blockRanges && drawStart === 0 && !material.wireframe
     && _this.blockRanges( object, camera, drawCount );
   if ( ranges ) renderer.renderMultiDraw( ranges.starts, ranges.counts, ranges.length );
   else renderer.render( drawStart, drawCount );`);
