@@ -139,11 +139,6 @@ export function addWallDetails(g, a, le, nx, nz, { k, H, r, r2, i, front }) {
         const ly = vy + (b + .5) * (vh / nb);
         g.box(vp[0] + nx * .07, vp[1] + nz * .07, vw - .04, .05, ly - .02, ly + .03, ry, METAL, L.plain);
       }
-      // Vertical rust/soot drip stain right beneath louver
-      if (vy > 2.0) {
-        const sp0 = at(vs - vw * .42, .048), sp1 = at(vs + vw * .42, .048);
-        g.wall(sp0[0], sp0[1], sp1[0], sp1[1], Math.max(.4, vy - 1.35), vy - .06, METAL_D.map(v => v * .82), L.plain, 2, 2, 0, 0, .5, DARK.map(v => v * .75));
-      }
       // Extra downpipes & bulkhead lamps between loading doors on long plain walls
       if (nBay > 1 && bi > 0) {
         const ds = Math.min(le - 1.6, Math.max(1.6, le * (bi / nBay)));
