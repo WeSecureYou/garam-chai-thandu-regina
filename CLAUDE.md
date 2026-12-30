@@ -47,7 +47,6 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - Driving frames are GPU-bound: in snow the ground shader under 2x MSAA is over half the scene. Start there, not on CPU.
 - Editing `src/` during a capture reloads the page and kills it. Take before shots from a second worktree.
 - The first seconds of Play swing with the Mac (one build: 1 to 11 stops): compare builds alternated, in one go.
-- A damper on a light wheel blows up when c/mu*H > 2 (F1 gave NaN): solve it implicitly, as `src/suspension.js` does.
 - A shader that fails to compile draws nothing (ground: white or black), with no error: capture with `Q='high&shaders'` or set `G.r.debug.checkShaderErrors`.
 - Water is drawn before the ground and writes depth: what should show at its edge (wet sand, swash) must lie above 0.14.
 - Queued Mac jobs wait 10-60 min: run them from a frozen copy of the tree and keep editing meanwhile.
@@ -66,9 +65,11 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - A friend's side can be tested without a browser: `studio/motion/people/seen-test.mjs` runs exit, seat and fall over a 20-a-second line in seconds.
 - Code that first runs when a shop opens is about ten times slower in the browser than in node: let the warm-up room run it once while loading.
 - Stripes at the same place on the screen in two different rooms come from a screen pass, not from the walls or their light: compare two pictures before touching either.
-- `I.mat()` and the surface names of `K.put()` are both plain strings: a colour handed to `K.put` throws "reading '0'".
 - New geometry with a cabin's material needs colours in four parts, as the cabins have: three parts is a new shader. `studio/motion/people/cab-test.mjs` checks it for every car.
 - A person's meshes are hidden from `traverse`: a test that lists what is drawn must add `av.lod0` by hand.
 - Street props rewrite instance positions over several frames. Until the upload, the screen shows the old list. Only set `userData.cullInstances` on batches that finish and publish their matrices together.
 - A shared uniform must be a typed array: three.js hands plain numbers and vectors to each material as a copy, and changing them later does nothing.
 - The sky picture's light is added inside `lights_fragment_maps`: code put before that chunk dims only the fill lamp and leaves the rest of the flat shade as it was.
+- High and Medium on fine screens draw at 67 % and gather the last frames (`src/gather.js`, `?gather=0` is off). A new thing that moves by itself needs a box in `movers()`, a see-through one a place in the air mask, or it leaves a trail.
+- A paused game draws one frame in six: a test that steps `frame` by hand must set `G.idleF = 0` each time, or its pictures are black.
+- Gather changes texture reads in the shader text when a shader is built: to compare it on and off in one page, dispose every material at the switch.
