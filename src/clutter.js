@@ -107,10 +107,7 @@ function buildAssets() {
       cy(.014, .014, 1.65, 0, .825, 0, '#c4beb2', 5),
       bx(.28, .16, .016, .14, 1.56, 0, '#d4511e'),
     ]),
-    manhole: merge([
-      cy(.44, .46, .025, 0, .014, 0, '#2a2826', 12),
-      cy(.37, .37, .028, 0, .015, 0, '#3a3633', 10),
-    ]),
+    manhole: normGeo(new THREE.CircleGeometry(.48, 24).rotateX(-Math.PI / 2).translate(0, .008, 0), '#2a2826'),
     lotPole: merge([
       cy(.28, .32, .85, 0, .425, 0, '#96928b', 8),
       cy(.09, .12, 7.6, 0, 4.65, 0, '#444a50', 7),
@@ -452,10 +449,57 @@ export class Clutter {
     const A = buildAssets();
     const vm = vMat(.82, .08);
     const vmMetal = vMat(.55, .45);
-    // the iron lids in the road get wet with it: they write the same water mask as the ground, so they mirror lamps too
-    const wetIron = vMat(.45, .3), wi = wetIron.onBeforeCompile, wk = wetIron.customProgramCacheKey?.() || '';
-    wetIron.onBeforeCompile = (sh, r) => { wi.call(wetIron, sh, r); sh.uniforms.uWet = G.U.wet; sh.fragmentShader = 'uniform float uWet;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = 1. - .62 * uWet;'); };
-    wetIron.customProgramCacheKey = () => wk + 'wetiron';
+    // the iron lids in the road sit flush: cast-iron relief, recessed rim, melted wet ring & snow in grooves in winter
+    const wetIron = vMat(.42, .48), wi = wetIron.onBeforeCompile, wk = wetIron.customProgramCacheKey?.() || '';
+    wetIron.onBeforeCompile = (sh, r) => {
+      wi.call(wetIron, sh, r);
+      sh.uniforms.uWet = G.U.wet;
+      sh.uniforms.uSnow = G.U.snow;
+      sh.vertexShader = 'varying vec2 vMh; varying vec3 vMhX, vMhZ;\n' + sh.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vMh = position.xz;
+        #ifdef USE_INSTANCING
+          vMhX = normalize(mat3(modelViewMatrix) * (mat3(instanceMatrix) * vec3(1., 0., 0.)));
+          vMhZ = normalize(mat3(modelViewMatrix) * (mat3(instanceMatrix) * vec3(0., 0., 1.)));
+        #else
+          vMhX = normalize(normalMatrix * vec3(1., 0., 0.));
+          vMhZ = normalize(normalMatrix * vec3(0., 0., 1.));
+        #endif`
+      );
+      sh.fragmentShader = 'uniform float uWet, uSnow; varying vec2 vMh; varying vec3 vMhX, vMhZ;\n' + sh.fragmentShader
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        float mhR = length(vMh);
+        float mhAng = atan(vMh.y, vMh.x);
+        float mhLip = 1. - smoothstep(.355, .372, mhR);
+        float mhGap = 1. - smoothstep(.008, .022, abs(mhR - .358));
+        float mhOuter = smoothstep(.415, .45, mhR);
+        float mhMelt = smoothstep(.385, .43, mhR) * (1. - smoothstep(.445, .48, mhR));
+        float mhRing = smoothstep(.18, .78, cos(mhR * 58.)) * step(.06, mhR) * step(mhR, .325);
+        float mhRad = smoothstep(.30, .82, cos(mhAng * 12.)) * step(.09, mhR) * step(mhR, .305);
+        float mhPat = max(mhRing, mhRad) * mhLip;
+        float mhKey = max(1. - smoothstep(.018, .028, length(vMh - vec2(.21, 0.))), 1. - smoothstep(.018, .028, length(vMh + vec2(.21, 0.))));
+        float mhRust = fract(sin(dot(floor(vMh * 24.), vec2(12.9, 78.2))) * 43758.5);
+        vec3 mhIron = mix(vec3(.048, .045, .043), vec3(.105, .082, .060), mhRust * .55) * (.76 + .72 * mhPat);
+        mhIron = mix(mhIron, vec3(.026, .025, .024), mhOuter * (1. - .25 * uSnow));
+        mhIron *= 1. - mhGap * .76 - mhKey * .86;
+        // Winter: snow packed into the recessed grooves, dark melted wet rim around the frame
+        float mhSn = uSnow * (1. - mhPat * .86) * mhLip * .58 * (1. - mhKey * .7);
+        mhIron = mix(mhIron, vec3(.74, .79, .86), mhSn);
+        mhIron *= 1. - mhMelt * uSnow * .38;
+        diffuseColor.rgb = mhIron;`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(mix(.44, .28, mhPat), .84, mhSn);
+        roughnessFactor = mix(roughnessFactor, .16, mhMelt * max(uWet, uSnow * .75));`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        vec2 mhDir = mhR > .001 ? vMh / mhR : vec2(0.);
+        float mhSlope = (1. - smoothstep(0., .045, abs(mhR - .385))) * sign(mhR - .358) * .55;
+        float mhRibN = -sin(mhR * 58.) * step(.06, mhR) * step(mhR, .325) * mhLip * .24;
+        normal = normalize(normal + (vMhX * mhDir.x + vMhZ * mhDir.y) * (mhSlope + mhRibN));`)
+        .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+        gl_FragColor.a = 1. - max(.62 * uWet, mhMelt * uSnow * .42);`);
+    };
+    wetIron.customProgramCacheKey = () => wk + 'wetiron2';
     const vmCar = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .35, metalness: .38 });
     const vmSnow = new THREE.MeshStandardMaterial({ color: '#eef3fa', roughness: .82, metalness: 0 });
     const vmLot = vMat(.62, .35);

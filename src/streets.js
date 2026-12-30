@@ -331,12 +331,20 @@ void main(){vA=a;vLit=vec2(0.);
 // a sheet is red near the tail lamps it left, and white inside the beam of a headlight (yours, or the car behind)
 if(a.z>5.5){float g=1.-fract(a.z);vLit.x=g*uNight;for(int i=0;i<2;i++){vec2 r=position.xz-uH[i].xy;float al=dot(r,uH[i].zw),ac=abs(r.x*uH[i].w-r.y*uH[i].z);vLit.y+=step(.5,al)*smoothstep(28.,6.,al)*smoothstep(1.6+al*.22,.4,ac);}vLit.y=min(1.,vLit.y)*uNight;}
 vec4 v=modelViewMatrix*vec4(position,1.);vZ=-v.z;gl_Position=projectionMatrix*v;float spd=length(d);vSpd=clamp(spd/22.,0.,1.);vec2 dd=vec2(1.,0.);
-if(a.z>5.5&&spd>.2){vec4 p2=projectionMatrix*(modelViewMatrix*vec4(position+vec3(d.x,0.,d.y)*.12,1.));vec2 sc=(p2.xy/max(p2.w,1e-4))-(gl_Position.xy/max(gl_Position.w,1e-4));float sl=length(sc);if(sl>1e-4&&p2.w>.2)dd=vec2(sc.x,-sc.y)/sl;}
-vDir=dd;gl_PointSize=min(a.z>5.5?260.:340.,uPx*a.x/max(-v.z,.25));vG=vec2(position.y,gl_PointSize*max(-v.z,.25)*1.8/(uPx*projectionMatrix[1][1]));}`, fragmentShader: `varying vec4 vA;varying vec2 vG,vLit,vDir;varying float vSpd,vZ;uniform float uL,uFogD;uniform vec3 uFogC;
+if((a.z>5.5||(a.z>3.5&&a.z<4.5))&&spd>.2){vec4 p2=projectionMatrix*(modelViewMatrix*vec4(position+vec3(d.x,a.z<4.5?1.1:0.,d.y)*.12,1.));vec2 sc=(p2.xy/max(p2.w,1e-4))-(gl_Position.xy/max(gl_Position.w,1e-4));float sl=length(sc);if(sl>1e-4&&p2.w>.2)dd=vec2(sc.x,-sc.y)/sl;}
+vDir=dd;gl_PointSize=min(a.z>5.5?260.:a.z>3.5&&a.z<4.5?190.:340.,uPx*a.x/max(-v.z,.25));vG=vec2(position.y,gl_PointSize*max(-v.z,.25)*1.8/(uPx*projectionMatrix[1][1]));}`, fragmentShader: `varying vec4 vA;varying vec2 vG,vLit,vDir;varying float vSpd,vZ;uniform float uL,uFogD;uniform vec3 uFogC;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 void main(){vec2 q=gl_PointCoord-.5;float d=length(q)*2.,s;vec3 c;
 if(vA.z>.5&&vA.z<1.5){s=smoothstep(1.,.1,d);c=vec3(3.,1.5,.4);}
+else if(vA.z>3.5&&vA.z<4.5){ // thin torn water droplets like road spray (not round puffs)
+vec2 qp=vec2(dot(q,vDir),dot(q,vec2(-vDir.y,vDir.x)));
+vec2 wuv=vec2(qp.x*4.8,qp.y*12.5);float w=n(wuv+vA.w*19.)*.60+n(wuv*vec2(2.4,2.1)+vec2(vA.w*37.,4.1))*.40;
+float streak=smoothstep(1.,.08,length(vec2(qp.x*2.1,qp.y*5.6))+(w-.5)*.95)*smoothstep(.26,.80,w);
+float speck=smoothstep(.68,.88,n(vec2(qp.x*9.5,qp.y*15.5)+vA.w*43.))*smoothstep(.96,.20,d);
+s=max(streak*.72,speck*.95)*smoothstep(0.,vG.y*.16+.02,vG.x-q.y*vG.y);
+vec3 base=mix(uFogC*.96,vec3(.74,.80,.87)*uL,.34);
+c=base*(.86+.58*speck+.22*w);}
 else if(vA.z>5.5){ // thin, low, speed-stretched torn mist lit like the scene
 vec2 qp=vec2(dot(q,vDir),dot(q,vec2(-vDir.y,vDir.x)));float thin=mix(4.8,7.6,vSpd);
 vec2 wuv=vec2(qp.x*2.6,qp.y*(thin*1.55));float w=n(wuv+vA.w*17.)*.62+n(wuv*vec2(2.3,2.)+vec2(vA.w*31.,5.3))*.38;
@@ -350,7 +358,7 @@ s*=smoothstep(0.,vG.y*.4+.04,vG.x-q.y*vG.y);c=(vA.z<.5?vec3(.74,.78,.84):vA.z<2.
 if(vA.y*s<.006)discard;c=mix(c,uFogC,1.-exp(-vZ*vZ*uFogD*uFogD));gl_FragColor=vec4(c,vA.y*s);
 #include <colorspace_fragment>
 }` })); m.frustumCulled = false; m.renderOrder = 19; G.scene.add(m); }
-  emit(x, y, z, vx, vy, vz, s, l, al, k = 0, g = 0) { const d = this.d[this.i = (this.i + 1) % this.N], o = this.i * 3; this.p[o] = x; this.p[o + 1] = y; this.p[o + 2] = z; d.v[0] = vx; d.v[1] = vy; d.v[2] = vz; d.t = 0; d.l = l; d.s = s; d.al = al; d.k = k; d.g = g; this.a[this.i * 4 + 3] = Math.random(); this.vd[this.i * 2] = k >= 6 ? vx : 0; this.vd[this.i * 2 + 1] = k >= 6 ? vz : 0; this.dirty = true; }
+  emit(x, y, z, vx, vy, vz, s, l, al, k = 0, g = 0) { const d = this.d[this.i = (this.i + 1) % this.N], o = this.i * 3; this.p[o] = x; this.p[o + 1] = y; this.p[o + 2] = z; d.v[0] = vx; d.v[1] = vy; d.v[2] = vz; d.t = 0; d.l = l; d.s = s; d.al = al; d.k = k; d.g = g; this.a[this.i * 4 + 3] = Math.random(); const sd = k >= 6 || k === 4; this.vd[this.i * 2] = sd ? vx : 0; this.vd[this.i * 2 + 1] = sd ? vz : 0; this.dirty = true; }
   // the two headlights that can light a sheet: your own, and those of the nearest car coming up behind you
   lamps() {
     const G = this.G, me = G.player.car, [mine, back] = this.u.uH.value; mine.set(0, 0, 0, 0); back.set(0, 0, 0, 0); this.u.uNight.value = G.inside ? 0 : G.U.night.value;
