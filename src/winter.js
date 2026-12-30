@@ -353,7 +353,7 @@ export function wardrobe(look, meta, seed) {
 // how one body's clothes for one outfit are filed
 const keyOf = (meta, style, low, lite) => { const detail = low ? 0 : style.hero && !lite ? 2 : 1; return { detail, ck: [meta.id, detail, +style.toque, +style.scarf, +style.hood, style.bag].join('|') }; };
 // cuts them out of its skin: 30 to 100 ms of sums, in steps
-function* make(group, meta, style, detail) {
+export function* make(group, style, detail) {
   const R = yield* read(group); if (!R) return null; yield;
   const B = yield* build(R, { detail, toque: style.toque, scarf: style.scarf, hood: style.hood, bag: style.bag });
   const trims = []; for (const [n, mesh] of group.entries()) { yield;
@@ -368,8 +368,8 @@ function* make(group, meta, style, detail) {
   return { trims, shell: B.shell };
 }
 
-// Once the game is up, a newcomer's clothes are cut ahead of dressing them: one job at a time, a few milliseconds a
-// frame, so a new face in the street never stops the picture. While the game opens (and nobody watches) there is no wait.
+// During play a worker prepares each new outfit. Phones and browsers without
+// workers keep the time-sliced path. Startup can still dress a body immediately.
 export const clothes = { ahead: false };
 const JOBS = [];
 function sew() {
@@ -377,11 +377,70 @@ function sew() {
   do { const j = JOBS[0]; if (!CACHE.has(j.ck)) { const r = j.it.next(); if (!r.done) continue; CACHE.set(j.ck, r.value); } JOBS.shift(); j.done(); } while (JOBS.length && performance.now() < end);
   if (JOBS.length) requestAnimationFrame(sew);
 }
-export function prepare(meshes, lodOf, meta, style, lite) {
+// Only copy skin data. The original arrays stay with the loaded avatar, and
+// the worker returns just the new shell and the changed parts of the body.
+function skin({ geometry, skeleton, bindMatrix }) {
+  const attributes = ['position', 'skinIndex', 'skinWeight'].map(key => {
+    const a = geometry.attributes[key];
+    if (a.isInterleavedBufferAttribute) throw new Error('Interleaved skin');
+    return [key, a.array, a.itemSize, a.normalized];
+  });
+  const bones = skeleton.bones;
+  return { attributes, index: geometry.index?.array, bind: bindMatrix.elements,
+    names: bones.map(b => b.name), parents: bones.map(b => bones.indexOf(b.parent)),
+    inverses: skeleton.boneInverses.map(m => m.elements) };
+}
+function unpack(group, result) {
+  if (!result) return null;
+  const shell = new THREE.BufferGeometry();
+  for (const [key, array, size] of result.attributes) shell.setAttribute(key, new THREE.BufferAttribute(array, size));
+  shell.setIndex(new THREE.BufferAttribute(result.index, 1));
+  shell.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 1.9);
+  const trims = result.body.map(({ index, position }, i) => {
+    const g = new THREE.BufferGeometry();
+    Object.assign(g.attributes, group[i].geometry.attributes);
+    if (position) g.setAttribute('position', new THREE.BufferAttribute(position, 3));
+    g.setIndex(new THREE.BufferAttribute(index, 1));
+    return g;
+  });
+  return { shell, trims };
+}
+let worker, failed = false;
+function fallback(event) {
+  event?.preventDefault?.();
+  if (failed) return;
+  worker?.terminate(); worker = null; failed = true;
+  if (JOBS.length) requestAnimationFrame(sew);
+}
+function nextJob() {
+  // The same outfit can have been requested twice while the first was being cut.
+  while (JOBS.length && CACHE.has(JOBS[0].ck)) JOBS.shift().done();
+  const j = JOBS[0];
+  if (!j) return;
+  if (!j.start || failed) return requestAnimationFrame(sew);
+  try {
+    if (!worker) {
+      worker = j.start();
+      worker.onerror = worker.onmessageerror = fallback;
+      worker.onmessage = ({ data }) => {
+        const job = JOBS[0];
+        try { CACHE.set(job.ck, unpack(job.group, data)); }
+        catch { return fallback(); }
+        JOBS.shift(); job.done(); nextJob();
+      };
+    }
+    worker.postMessage({ meshes: j.group.map(skin), style: j.style, detail: j.detail });
+  } catch { fallback(); }
+}
+export function prepare(meshes, lodOf, meta, style, lite, start) {
   const all = [];
   if (clothes.ahead) for (const low of [false, true]) {
     const group = meshes.filter(m => !!lodOf(m) === low); if (!group.length) continue; const { detail, ck } = keyOf(meta, style, low, lite); if (CACHE.has(ck)) continue;
-    all.push(new Promise((ok, no) => { const steps = make(group, meta, style, detail), it = { next: () => { try { return steps.next(); } catch (e) { no(e); return { done: true, value: null }; } } }; if (JOBS.push({ ck, it, done: ok }) === 1) requestAnimationFrame(sew); }));
+    all.push(new Promise((ok, no) => {
+      const steps = make(group, style, detail);
+      const it = { next: () => { try { return steps.next(); } catch (e) { no(e); return { done: true, value: null }; } } };
+      if (JOBS.push({ ck, it, done: ok, group, style, detail, start }) === 1) nextJob();
+    }));
   }
   return all.length ? Promise.all(all) : null;
 }
@@ -394,7 +453,7 @@ export function dress(meshes, lodOf, meta, style, lite) {
     const group = meshes.filter(m => !!lodOf(m) === low); if (!group.length) continue;
     const k = keyOf(meta, style, low, lite);
     let c = CACHE.get(k.ck);
-    if (c === undefined) { const it = make(group, meta, style, k.detail); let r; do r = it.next(); while (!r.done); CACHE.set(k.ck, c = r.value); }
+    if (c === undefined) { const it = make(group, style, k.detail); let r; do r = it.next(); while (!r.done); CACHE.set(k.ck, c = r.value); }
     if (!c) continue;
     const first = group[0], coat = new THREE.SkinnedMesh(c.shell, mat); coat.name = 'winter' + (low ? '_lod1' : '');
     coat.boundingSphere = first.boundingSphere.clone(); coat.receiveShadow = coat.castShadow = true;

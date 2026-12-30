@@ -1025,11 +1025,12 @@ export class RealisticAvatar {
 }
 
 // the newcomer's winter clothes, cut before the body is put together
+const startTailor = LEAN || typeof Worker === 'undefined' ? null : () => new Worker(new URL('./winterwork.js', import.meta.url), { type: 'module' });
 function ahead({ scene, meta }, look, seed) {
   const style = wardrobe(look, meta, seed), meshes = [], low = new Set();
   if (LITE && !style.hero) return null;
   scene.traverse(o => { if (o.isSkinnedMesh) { meshes.push(o); if ((o.name || o.parent?.name || '').includes('lod1')) low.add(o); } });
-  return prepare([...meshes.filter(m => !low.has(m)), ...meshes.filter(m => low.has(m))], m => low.has(m), meta, style, LITE);
+  return prepare([...meshes.filter(m => !low.has(m)), ...meshes.filter(m => low.has(m))], m => low.has(m), meta, style, LITE, startTailor);
 }
 
 export function attachRealisticAvatar(character, seed = 1) {
