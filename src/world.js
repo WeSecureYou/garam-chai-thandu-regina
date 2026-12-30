@@ -202,6 +202,9 @@ function groundMats(U, opt, gU, M) {
       uWake: U.wake || { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
       uSnow: U.snow, uSno: SZ.sno, uGA: SZ.gA, uGB: SZ.gB, uLit: SZ.lit,
       uWet: U.wet, uPool: U.pool, tTown: { value: town.t }, uTown: { value: town.box },
+      tTrack: (U.tTrack ||= { value: null }),
+      uTrack: (U.uTrack ||= { value: new THREE.Vector4(0, 0, 1 / 64, 32) }),
+      uTrackOn: (U.uTrackOn ||= { value: 0 }),
       uTime: U.time || { value: 0 },
       uSun: U.sunDir || { value: new THREE.Vector3(0, 1, 0) },
       uNight: U.night,
@@ -221,6 +224,7 @@ uniform sampler2D tN,tGrit,tWear;
 float gSpec,gGrain;
 #define SOAK(x) mix(x,1.,uSoak)
 float uSoak,gWl,gTw,gTP,gTF,gTR; uniform float uPool; uniform sampler2D tTown; uniform vec4 uTown;
+uniform sampler2D tTrack; uniform vec4 uTrack; uniform float uTrackOn;
 uniform vec4 uWake[4];
 uniform float uSnow,uWet,uTime,uNight,uQual,uSno,uLit;
 uniform vec3 uGA,uGB;
@@ -339,6 +343,7 @@ vec2 pudRip(vec2 p,float t,float pool){
         float tw=(l<-.5||l==5.)?smoothstep(.44,.56,texture2D(tTown,(vW-uTown.xy)*uTown.zw).r+(n2.g-.5)*.08)*(1.-smoothstep(0.,.35,uSno)):0.;
         vec2 warp=(n1.rg-.5)*.62;
         gSpec=1.; gGrain=0.; gSnow=1.; gWet=0.; gPud=0.; gIce=0.; gLake=0.; gLakeD=0.; gPaint=0.; gMetal=0.;
+        float gKerb=0.; float gTrkSlush=0.;
         // Macro prairie snow drift gradient (alias-free 0.35m finite difference, only 2 extra taps on snowy areas)
         vec2 driftN=vec2(0.);
         carriage=l==7.||l==8.||l==9.;
@@ -1031,6 +1036,7 @@ vec2 pudRip(vec2 p,float t,float pool){
             gR=mix(gR,mix(baseR,.90,max(salt,slush)),sm*keep);
             gN=mix(gN,aN*(1.-slush*.4)+(gB.gb-.5)*slush*1.8*near,sm*keep);
             gSnow=mix(gSnow,slush*fresh,sm*keep);
+            gTrkSlush=clamp(slush*.92+fresh*.65,0.,1.)*keep*sm;
             gWet*=1.-sm*(1.-track*.35); gPaint*=1.-slush*sm;
           }
           if(verge>0.&&uSno<.999){
@@ -1048,6 +1054,7 @@ vec2 pudRip(vec2 p,float t,float pool){
             float onTop=(1.-smoothstep(topW-kf,topW+kf,k))*(1.-kSn)*smoothstep(.0,.35,min(s-abs(v2.y),v2.w-s-abs(v2.z)));
             float onFace=smoothstep(topW-kf,topW+kf,k)*(1.-smoothstep(faceEnd-kf,faceEnd+kf,k))*(1.-kSn)*kerbH;
             float kb=max(onTop,onFace);
+            gKerb=kb;
             float kJoint=bnd(abs(fract(s/1.83+.5)-.5)*1.83,0.,.011)*(1.-gFar*.6);
             float kTone=.80+.40*h21g(vec2(floor(s/1.83+.5),sign(u)+3.));
             float bevel=1.-smoothstep(0.,.026+kf,abs(k-topW));
@@ -1158,6 +1165,36 @@ vec2 pudRip(vec2 p,float t,float pool){
           gSnow=mix(gSnow,1.-bare*town,sm2); gPud*=1.-sm2; gWet*=1.-sm2; gPaint*=1.-sm2*.8;
         }
         if(l<1.5&&uSno<.999){ c=mix(gc,c,sm); gR=mix(mix(.96,gTR,gTw),gR,sm); gN=mix(gcN*.9,gN,sm); gSnow=sm; gPud=gTP*(1.-sm); gWet=gTF*(1.-sm); }
+        // Real-time top-down snow tracks (tyres + footprints): skipped on Low and in summer/rain (uTrackOn=0).
+        if(hi>.25 && uTrackOn>.5 && gDCam<36. && gKerb<.85){
+          vec2 trkOff=abs(vW-uTrack.xy);
+          float trkBox=1.-smoothstep(uTrack.w-6.,uTrack.w-.5,max(trkOff.x,trkOff.y));
+          float trkCam=1.-smoothstep(24.,36.,gDCam);
+          float trkCov=max(gSnow,carriage?gTrkSlush:0.)*(1.-gKerb);
+          float trkM=trkBox*trkCam*smoothstep(.04,.32,trkCov);
+          if(trkM>.005){
+            vec2 tUv=fract(vW*uTrack.z);
+            vec3 trk=texture2D(tTrack,tUv,0.0).rgb; // 3-arg call: untouched by gather.js fine()
+            float tDep=trk.r*trkM;
+            vec2 tSl=(trk.gb-vec2(128./255.))*2.*trkM;
+            float tSlLen=length(tSl);
+            float tRim=smoothstep(.08,.48,tSlLen)*(1.-smoothstep(.05,.48,trk.r))*trkM;
+            if(tDep>.008 || tSlLen>.03){
+              float deepK=smoothstep(.15,.85,trkCov);
+              vec3 packedCol=c*vec3(.36,.43,.55);
+              vec3 thinUnder=carriage?vec3(.105,.096,.088):vec3(.14,.132,.125);
+              vec3 floorCol=mix(thinUnder,packedCol,mix(.25,.88,deepK));
+              float gT=texture2D(tN,vW*4.2).b;
+              floorCol*=.84+.30*gT;
+              float dStr=smoothstep(.02,.85,tDep);
+              c=mix(c,floorCol,clamp(dStr*.95,0.,1.));
+              c=mix(c,mix(c,snowCol*1.20,.65),clamp(tRim*.68*deepK,0.,1.));
+              gN+=tSl*mix(1.7,3.1,deepK);
+              gR=mix(gR,mix(.42,.54,deepK),clamp(dStr*.88,0.,1.));
+              gSnow=mix(gSnow,gSnow*mix(.20,.72,deepK),dStr);
+            }
+          }
+        }
         diffuseColor.rgb=c;`)
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
         float wetAlpha=gWet*mix(mix(.12,.28,uNight),mix(.32,.68,uNight),smoothstep(.1,.5,uWet));
@@ -1331,8 +1368,8 @@ vec2 pudRip(vec2 p,float t,float pool){
           }
         }`);
   };
-  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v19';
-  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v15';
+  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v20';
+  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v16';
   const base = new THREE.Mesh(new THREE.PlaneGeometry(36000, 36000).rotateX(-Math.PI / 2), bm); base.position.y = -.03; base.receiveShadow = true; base.renderOrder = 4.9;
   // The land is painted after everything that stands on it, so no work goes into ground hidden behind buildings, cars and
   // trees. Its layers are stacked in order without writing depth; this last invisible sheet gives them all one depth.
