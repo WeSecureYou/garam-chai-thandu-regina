@@ -277,11 +277,16 @@ float segDigit(vec2 p,int n){
   if(s5) b=min(b,max(abs(p.x-.24)-.055,abs(p.y+.21)-.21));
   return 1.-smoothstep(0.,.035+pixelFootprint*1.2,b);
 }
-// Winter boots: one walker's prints along a line. a = metres along, b = metres across. Returns print-space offset and distance (<1 inside).
+// Winter boots: one walker's old half-filled prints along a line. a = metres along, b = metres across. Returns print-space offset and distance (<1 inside).
 vec3 bootTrail(float a,float b){
-  float id=floor(a/.68), h=h21g(vec2(id,7.3)), h2=h21g(vec2(id,19.1));
-  vec2 q=vec2((fract(a/.68)-.5)*.68-(h-.5)*.14, b-(mod(id,2.)*2.-1.)*.115-(h2-.5)*.07);
-  return vec3(q, min(length((q-vec2(.05,0.))/vec2(.105,.066)), length((q+vec2(.10,0.))/vec2(.062,.054))));
+  float id=floor(a/.72), h=h21g(vec2(id,7.3)), h2=h21g(vec2(id,19.1)), h3=h21g(vec2(id,31.7));
+  if(h3<.16) return vec3(0.,0.,9.); // occasional drifted-over or skipped print
+  float sc=.88+h3*.26, sd=mod(id,2.)*2.-1.;
+  vec2 q=vec2((fract(a/.72)-.5)*.72-(h-.5)*.22, b-sd*.115-(h2-.5)*.11);
+  // slight alternating toe-out rotation
+  float cs=.99, sn=sd*.13;
+  q=vec2(q.x*cs-q.y*sn, q.x*sn+q.y*cs)/sc;
+  return vec3(q, min(length((q-vec2(.05,0.))/vec2(.118,.078)), length((q+vec2(.105,0.))/vec2(.074,.064))));
 }
 // Scattered small autumn leaves
 vec4 fallLeaves(vec2 p,float dens,float fade){
@@ -929,12 +934,12 @@ vec2 pudRip(vec2 p,float t,float pool){
                 float sideSign=mod(stepId,2.)*2.-1.;
                 float uOff=sideSign*.11+(n2.r-.5)*.16;
                 vec2 fp=vec2(sLoc*stride,wallDist-1.25-uOff);
-                float bootD=length(fp/vec2(.13,.052));
-                float foot=(1.-smoothstep(.75,1.05,bootD))*trackZone*(1.-smoothstep(14.,24.,gDCam));
-                cv*=1.-foot*.38;
-                snowCol*=1.-foot*.22;
+                float bootD=length(fp/vec2(.13,.064));
+                float foot=(1.-smoothstep(.42,1.12,bootD))*trackZone*(1.-smoothstep(14.,24.,gDCam));
+                cv*=1.-foot*.32;
+                snowCol*=1.-foot*.28;
                 vec2 fDir=normalize(fp.x*tS+fp.y*tU+vec2(1e-5));
-                snN+=fDir*smoothstep(.5,1.,bootD)*(1.-smoothstep(1.,1.25,bootD))*.85*cv;
+                snN+=fDir*smoothstep(.55,.92,bootD)*(1.-smoothstep(.92,1.16,bootD))*.24*cv;
               }
             }
             vec3 slushBase=mix(vec3(.23,.22,.21)*mix(crust,vec3(1.),.42),snowCol,.88+.12*smoothstep(.85,1.,cover));
@@ -990,18 +995,17 @@ vec2 pudRip(vec2 p,float t,float pool){
             vec2 nn=vec2(g1-texture2D(tN,vW*1.9+vec2(.13+.02,.13)).g, g1-texture2D(tN,vW*1.9+vec2(.13,.13+.02)).g)*(1.-gFar)*near;
             vec2 eN=across*(((1.-smoothstep(.0,.16,abs(eA-.40)))-(1.-smoothstep(.0,.16,abs(eB-1.96))))*.9);
             vec2 wn=mix(snN*.7+nn*5.,aN+nn*.6,bare)+eN+mix(driftN*1.6+nn*7.,vec2(0.),path);
-            // boot prints of two walkers, one each way
+            // boot prints of walkers: old half-filled hollows (soft dark cool centre, no bright ring)
             if(hi>.25 && gDCam<30. && w>0.){
               for(int k=0;k<3;k++){
                 float fk=float(k), off=k==0?.78:(k==1?1.22:1.55);
                 float wob=(texture2D(tN,vec2(s*.011+fk*.31,fk*.17)).r-.5)*.7;
                 vec3 bt=bootTrail(s*(k==1?-1.:1.)+fk*4.7,wd-off-wob);
                 float fade=(1.-smoothstep(18.,30.,gDCam))*(1.-bare*.82)*path;
-                float inF=(1.-smoothstep(.82,1.06,bt.z))*fade;
-                float wallF=smoothstep(.45,.85,bt.z)*(1.-smoothstep(.95,1.2,bt.z))*fade;
-                col*=1.-inF*(.24+.10*g2);
-                col*=1.+smoothstep(1.,1.15,bt.z)*(1.-smoothstep(1.2,1.6,bt.z))*fade*.07;
-                wn-=normalize(bt.x*tS+bt.y*across+vec2(1e-5))*wallF*.85;
+                float inF=(1.-smoothstep(.42,1.18,bt.z))*fade;
+                float wallF=smoothstep(.45,.92,bt.z)*(1.-smoothstep(.92,1.18,bt.z))*fade;
+                col=mix(col,col*vec3(.56,.63,.73),inF*(.42+.18*g2));
+                wn-=normalize(bt.x*tS+bt.y*across+vec2(1e-5))*wallF*.26;
               }
             }
             col*=.86+.28*smoothstep(.3,.7,n2.r*.7+n3.r*.3);
@@ -1143,7 +1147,7 @@ vec2 pudRip(vec2 p,float t,float pool){
           vec2 nn=vec2(0.);
           if(near>0.) nn=vec2(g1-textureGrad(tN,vW*1.9+vec2(.13+.02,.13),wpX*1.9,wpY*1.9).g, g1-textureGrad(tN,vW*1.9+vec2(.13,.13+.02),wpX*1.9,wpY*1.9).g)*near;
           vec2 wn=snN*.8+nn*mix(3.5,5.5,town)+dN*mix(7.,1.5,town)+ripN*(1.-town);
-          // trails of prints crossing the snow
+          // trails of old half-filled prints crossing the snow (soft dark hollow, no bright ring)
           if(hi>.25 && gDCam<34.){
             for(int k=0;k<2;k++){
               vec2 tdir=k==0?vec2(.80,.60):vec2(-.53,.848), tper=vec2(-tdir.y,tdir.x);
@@ -1152,11 +1156,10 @@ vec2 pudRip(vec2 p,float t,float pool){
               float cell=floor(ac/sp);
               vec3 bt=bootTrail(al+cell*5.3,(fract(ac/sp)-.5)*sp);
               float fade=(1.-smoothstep(22.,34.,gDCam))*step(.35,h21g(vec2(cell,float(k)*13.+2.)))*(1.-fresh*.7);
-              float inF=(1.-smoothstep(.85,1.15,bt.z/1.12))*fade;
-              float wallF=smoothstep(.45,.9,bt.z/1.12)*(1.-smoothstep(1.,1.3,bt.z/1.12))*fade;
-              col*=1.-inF*mix(.20,.28,town);
-              col*=1.+smoothstep(1.1,1.3,bt.z)*(1.-smoothstep(1.3,1.8,bt.z))*fade*.08;
-              wn-=normalize(bt.x*tdir+bt.y*tper+vec2(1e-5))*wallF*.95;
+              float inF=(1.-smoothstep(.38,1.18,bt.z/1.10))*fade;
+              float wallF=smoothstep(.45,.90,bt.z/1.10)*(1.-smoothstep(.90,1.16,bt.z/1.10))*fade;
+              col=mix(col,col*vec3(.56,.63,.74),inF*mix(.36,.52,town));
+              wn-=normalize(bt.x*tdir+bt.y*tper+vec2(1e-5))*wallF*.26;
             }
           }
           float sm2=sm*lay2;
@@ -1371,8 +1374,8 @@ vec2 pudRip(vec2 p,float t,float pool){
           }
         }`);
   };
-  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v21';
-  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v17';
+  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v22';
+  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v18';
   const base = new THREE.Mesh(new THREE.PlaneGeometry(36000, 36000).rotateX(-Math.PI / 2), bm); base.position.y = -.03; base.receiveShadow = true; base.renderOrder = 4.9;
   // The land is painted after everything that stands on it, so no work goes into ground hidden behind buildings, cars and
   // trees. Its layers are stacked in order without writing depth; this last invisible sheet gives them all one depth.
@@ -1681,17 +1684,20 @@ function snowbank(g, e, s, side, A, B, zones) {
   const vn = (t, k) => { const i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f); return hash(seed, i, k) * (1 - u) + hash(seed, i + 1, k) * u; };
   const N = BANK_OFFSETS.length, rows = LITE ? 5 : 8, first = g.p.length / 3, P = [];
   for (let r = 0; r <= rows; r++) {
-    const f = r / rows, t = s + 4 * f, h = h0 + (h1 - h0) * f;
+    const f = r / rows, t = s + 4 * f;
+    const endFade = !h0 ? f * f * (3 - 2 * f) : !h1 ? 1 - f * f * (3 - 2 * f) : 1;
+    const h = !h0 ? h1 * endFade : !h1 ? h0 * endFade : h0 + (h1 - h0) * f;
     let dx = A.dx + (B.dx - A.dx) * f, dz = A.dz + (B.dz - A.dz) * f; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
     const x = A.x + (B.x - A.x) * f, z = A.z + (B.z - A.z) * f, nx = -dz * side, nz = dx * side;
-    const width = (.8 + vn(t / 2.6, 2) * .55) * (h ? 1 : .45); // banks taper off to a point
-    const curb = e.w / 2 + .38 + (vn(t / 5, 3) - .5) * .28, swell = .3 + 1.5 * vn(t / 1.7, 4), row = [];
+    const width = (.8 + vn(t / 2.6, 2) * .55) * (.22 + .78 * Math.sqrt(endFade)); // taper and narrow softly to nothing
+    const curb = e.w / 2 + .38 + (vn(t / 5, 3) - .5) * .28 + (1 - endFade) * (vn(t * 1.9, 12) - .3) * .24, swell = .3 + 1.5 * vn(t / 1.7, 4), row = [];
     for (let i = 0; i < N; i++) {
       const inner = i && i < N - 1;
-      const off = curb + (BANK_OFFSETS[i] + (inner ? (vn(t * .9 + i * 7.3, 5) - .5) * .06 : (vn(t * 1.1 + i * 3.1, 6) - .5) * .1)) * width;
-      // ploughed snow lands in clods: coarse lumps with broken crust on top
-      const clod = inner && h ? Math.max(0, vn(t * 1.6 + i * 3.7, 9) - .45) * .34 + (vn(t * 2.7 + i * 11.3, 10) - .5) * .17 : 0;
-      const y = h ? h * BANK_HEIGHTS[i] * swell * 1.15 - .05 + clod + (inner ? (vn(t * 1.3 + i * 2.1, 7) - .5) * .09 : 0) : -.07;
+      const off = curb + (BANK_OFFSETS[i] + (inner ? (vn(t * .9 + i * 7.3, 5) - .5) * .08 : (vn(t * 1.5 + i * 3.7, 6) - .5) * .22)) * width;
+      // ploughed snow lands in clods and crumbles out softly at the bank end
+      const clod = inner && h > .01 ? (Math.max(0, vn(t * 1.6 + i * 3.7, 9) - .45) * .34 + (vn(t * 2.7 + i * 11.3, 10) - .5) * .17) * endFade : 0;
+      const crumble = inner && endFade < 1 ? (vn(t * 2.9 + i * 5.3, 11) - .55) * .10 * (1 - endFade) * Math.min(1, endFade * 3) : 0;
+      const y = h > .005 ? h * BANK_HEIGHTS[i] * swell * 1.15 - (inner ? .05 : .068) + clod + crumble + (inner ? (vn(t * 1.3 + i * 2.1, 7) - .5) * .09 * endFade : 0) : -.085;
       row.push([x + nx * off, y, z + nz * off]);
     }
     P.push(row);
