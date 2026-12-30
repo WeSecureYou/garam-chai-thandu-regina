@@ -1727,7 +1727,7 @@ export class City {
     } catch (e) { console.warn('block builder', e); }
   }
   // While the game opens several builders work side by side, and the page gets on with cars and people. One of them stays on
-  // for the drive. If any of them fails, what is left goes back in the queue and is built here, as before.
+  // for the drive. If any of them fails or stays silent (see streets in main.js), what is left goes back in the queue and is built here, as before.
   crew(n) {
     this.hands = []; if (typeof Worker === 'undefined') return;
     try { for (let i = 0; i < n; i++) { const w = this.helperNew(), h = { w, up: false, n: 0 }; this.hands.push(h); w.onerror = e => this.strike(e.message); w.onmessage = ({ data: m }) => { if (m.ready) { this.brief(w); h.up = true; } else { h.n--; if (m.bad) return this.strike(m.bad); this.raised(m); } this.deal(); }; } } catch (e) { this.strike(e.message); }
