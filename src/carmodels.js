@@ -248,11 +248,19 @@ function moveChromeToTrim(t, pred) {
   const nPos = new Float32Array(PT.count * 3 + mP.length), nNrm = new Float32Array(NT.count * 3 + mN.length);
   nPos.set(PT.array); nPos.set(mP, PT.count * 3);
   nNrm.set(NT.array); nNrm.set(mN, NT.count * 3);
+  const nCol = new Float32Array(nPos.length), CT = gT.attributes.color;
+  if (CT) {
+    for (let i = 0; i < PT.count; i++) { nCol[i * 3] = CT.getX(i); nCol[i * 3 + 1] = CT.getY(i); nCol[i * 3 + 2] = CT.getZ(i); }
+  } else {
+    for (let i = 0; i < PT.count; i++) { nCol[i * 3] = 0.032; nCol[i * 3 + 1] = 0.034; nCol[i * 3 + 2] = 0.038; }
+  }
+  for (let i = PT.count; i < nPos.length / 3; i++) { nCol[i * 3] = 0.032; nCol[i * 3 + 1] = 0.034; nCol[i * 3 + 2] = 0.038; }
   const nIdx = new (nPos.length / 3 > 65535 ? Uint32Array : Uint16Array)(IT.count + moveI.length);
   nIdx.set(IT.array); nIdx.set(moveI, IT.count);
   const ng = new THREE.BufferGeometry();
   ng.setAttribute('position', new THREE.BufferAttribute(nPos, 3));
   ng.setAttribute('normal', new THREE.BufferAttribute(nNrm, 3));
+  ng.setAttribute('color', new THREE.BufferAttribute(nCol, 3));
   ng.setIndex(new THREE.BufferAttribute(nIdx, 1));
   if (gT.userData.lid) {
     const nl = new Uint8Array(nPos.length / 3); nl.set(gT.userData.lid);
