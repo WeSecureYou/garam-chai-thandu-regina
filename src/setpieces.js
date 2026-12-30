@@ -1026,18 +1026,71 @@ function buildToranagate(R) {
 // ---------------------------------------------------------------------------
 // Skating rink: 40 x 20 m rounded-rectangle ice, boards, glass, hut, floods
 // ---------------------------------------------------------------------------
-function roundedRectShape(hw, hd, r) {
-  const s = new THREE.Shape();
-  s.moveTo(-hw + r, -hd);
-  s.lineTo(hw - r, -hd);
-  s.absarc(hw - r, -hd + r, r, -Math.PI / 2, 0, false);
-  s.lineTo(hw, hd - r);
-  s.absarc(hw - r, hd - r, r, 0, Math.PI / 2, false);
-  s.lineTo(-hw + r, hd);
-  s.absarc(-hw + r, hd - r, r, Math.PI / 2, Math.PI, false);
-  s.lineTo(-hw, -hd + r);
-  s.absarc(-hw + r, -hd + r, r, Math.PI, Math.PI * 1.5, false);
-  return s;
+function buildRinkIceGeo(hw, hd, r) {
+  // Natural winter prairie ice surface with vertex-colored frost variation & worn skating-lane brightness
+  // (0 new shaders, textures, or draw calls — reuses the existing 'ice' bucket).
+  const nx = 32, nz = 16;
+  const cx = hw - r, cz = hd - r;
+  const clampR = (x, z) => {
+    const ax = Math.max(0, Math.abs(x) - cx), az = Math.max(0, Math.abs(z) - cz);
+    const d = Math.hypot(ax, az);
+    if (d > r && d > 1e-5) {
+      const k = r / d;
+      return [Math.sign(x) * (cx + ax * k), Math.sign(z) * (cz + az * k)];
+    }
+    return [x, z];
+  };
+  const h2 = (x, z) => {
+    const s = Math.sin(x * 0.29 + z * 0.17) * 0.35 + Math.cos(x * 0.63 - z * 0.41) * 0.25
+      + Math.sin(x * 1.18 + z * 0.92) * 0.20 + Math.cos((x - z) * 1.85) * 0.12;
+    return s; // ~[-0.92, +0.92]
+  };
+  const cClear = new THREE.Color(0x9cb1be), cBase = new THREE.Color(0xc4d2da), cFrost = new THREE.Color(0xe1e7eb);
+  const tmp = new THREE.Color();
+  const iceCol = (x, z) => {
+    // oval skating track wears bright frosted white; inner corners & goal creases also scuffed; board edges hold drifted snow/frost
+    const ov = Math.hypot(x / (hw * 0.68), z / (hd * 0.62));
+    const track = Math.exp(-Math.pow((ov - 0.98) / 0.28, 2));
+    const crease = Math.exp(-Math.pow((Math.abs(x) - 16.5) / 2.2, 2) - Math.pow(z / 2.4, 2));
+    const centerWear = Math.exp(-Math.pow(x / 3.4, 2) - Math.pow(z / 3.2, 2));
+    const edgeFrost = THREE.MathUtils.clamp((Math.hypot(Math.max(0, Math.abs(x) - cx), Math.max(0, Math.abs(z) - cz)) / r - 0.72) * 3.5, 0, 1);
+    const edgeStraight = THREE.MathUtils.clamp((Math.max(Math.abs(x) / hw, Math.abs(z) / hd) - 0.88) * 7.0, 0, 1);
+    const n = h2(x, z);
+    const frost = THREE.MathUtils.clamp(0.28 + n * 0.30 + track * 0.34 + crease * 0.38 + centerWear * 0.24 + Math.max(edgeFrost, edgeStraight) * 0.28, 0, 1);
+    if (frost < 0.45) tmp.copy(cClear).lerp(cBase, frost / 0.45);
+    else tmp.copy(cBase).lerp(cFrost, (frost - 0.45) / 0.55);
+    return [tmp.r, tmp.g, tmp.b];
+  };
+  const pos = [], norm = [], uv = [], col = [];
+  const pushV = (x, y, z, ny, nx2 = 0, nz2 = 0) => {
+    pos.push(x, y, z); norm.push(nx2, ny, nz2); uv.push(x * 0.08, z * 0.08);
+    const cc = iceCol(x, z); col.push(cc[0], cc[1], cc[2]);
+  };
+  for (let ix = 0; ix < nx; ix++) {
+    const x0 = -hw + (ix / nx) * hw * 2, x1 = -hw + ((ix + 1) / nx) * hw * 2;
+    for (let iz = 0; iz < nz; iz++) {
+      const z0 = -hd + (iz / nz) * hd * 2, z1 = -hd + ((iz + 1) / nz) * hd * 2;
+      const p00 = clampR(x0, z0), p10 = clampR(x1, z0), p11 = clampR(x1, z1), p01 = clampR(x0, z1);
+      // slight micro-ripple normal on flat ice height for subtle grazing breakup
+      const y = 0.09;
+      pushV(p00[0], y, p00[1], 1); pushV(p01[0], y, p01[1], 1); pushV(p10[0], y, p10[1], 1);
+      pushV(p10[0], y, p10[1], 1); pushV(p01[0], y, p01[1], 1); pushV(p11[0], y, p11[1], 1);
+      const skirt = (a, b, sx, sz) => {
+        pushV(a[0], 0, a[1], 0, sx, sz); pushV(b[0], 0, b[1], 0, sx, sz); pushV(a[0], y, a[1], 0, sx, sz);
+        pushV(a[0], y, a[1], 0, sx, sz); pushV(b[0], 0, b[1], 0, sx, sz); pushV(b[0], y, b[1], 0, sx, sz);
+      };
+      if (iz === nz - 1) skirt(p01, p11, 0, 1);
+      if (iz === 0) skirt(p10, p00, 0, -1);
+      if (ix === nx - 1) skirt(p11, p10, 1, 0);
+      if (ix === 0) skirt(p00, p01, -1, 0);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
 }
 function buildSkating(R) {
   const c = new PartCollector();
@@ -1045,22 +1098,42 @@ function buildSkating(R) {
   const steamEmitters = [];
   const { hw, hd } = RINK;
 
-  // Ice sheet (extruded rounded rect) + painted lines underneath the gloss
-  c.extrude('ice', roundedRectShape(hw - 0.06, hd - 0.06, RINK.r), 0.09, 0, {
-    pos: [0, 0.09, 0], rot: [-Math.PI / 2, 0, 0], color: 0xbfe0f4, topColor: 0xd9eefb,
-  });
-  c.box('painted', 0.18, 0.012, hd * 2 - 1, { pos: [0, 0.1, 0], color: 0xd94f3d });
-  c.torus('painted', 3.0, 0.035, 4, 36, { pos: [0, 0.1, 0], rot: [Math.PI / 2, 0, 0], color: 0x3d6fd9 });
+  // Natural frosted winter ice sheet + soft buried painted rink lines
+  c.buckets.ice.push(buildRinkIceGeo(hw - 0.06, hd - 0.06, RINK.r));
+  c.box('painted', 0.18, 0.008, hd * 2 - 1, { pos: [0, 0.091, 0], color: 0xb64a3e });
+  c.torus('painted', 3.0, 0.032, 4, 36, { pos: [0, 0.091, 0], rot: [Math.PI / 2, 0, 0], color: 0x3b63a3 });
   for (const gx of [-17, 17]) {
-    c.torus('painted', 1.8, 0.03, 4, 28, { pos: [gx, 0.1, 0], rot: [Math.PI / 2, 0, 0], color: 0xd94f3d });
+    c.torus('painted', 1.8, 0.028, 4, 28, { pos: [gx, 0.091, 0], rot: [Math.PI / 2, 0, 0], color: 0xb64a3e });
   }
-  // Skate scratch arcs
+  // Linear & gently curved skate-blade scrape streaks (NO closed donut/ring toruses)
   const rng = mulberry32(9);
-  for (let i = 0; i < 18; i++) {
-    const x = (rng() - 0.5) * 34, z = (rng() - 0.5) * 15;
-    c.torus('painted', 0.4 + rng() * 1.1, 0.012, 3, 14, {
-      pos: [x, 0.1, z], rot: [Math.PI / 2, 0, rng() * 3], color: 0xeaf5fc,
+  for (let i = 0; i < 84; i++) {
+    let x = (rng() - 0.5) * 34, z = (rng() - 0.5) * 16;
+    // keep outside corners trimmed inside rounded rink
+    const ax = Math.max(0, Math.abs(x) - (hw - RINK.r - 1.0)), az = Math.max(0, Math.abs(z) - (hd - RINK.r - 1.0));
+    if (Math.hypot(ax, az) > RINK.r - 0.6) continue;
+    const len = 1.0 + rng() * 2.8;
+    const wid = 0.011 + rng() * 0.014;
+    // follow rough oval skating direction with occasional sharp hockey-stop / crossover angles
+    const tang = Math.atan2(-x * 0.35, z * 0.72) + (rng() < 0.25 ? (rng() - 0.5) * 1.1 : (rng() - 0.5) * 0.22);
+    const col = rng() < 0.55 ? 0xe4eaef : 0xd3dde4;
+    c.box('painted', len, 0.004, wid, {
+      pos: [x, 0.093 + (i % 3) * 0.0006, z], rot: [0, tang, 0], color: col,
     });
+  }
+  // Short sweeping open-ended curved carve arcs along the main skating oval & goal creases
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 20) * Math.PI * 2 + (rng() - 0.5) * 0.2;
+    const rx = (hw - 4.0) * (0.55 + rng() * 0.32), rz = (hd - 2.6) * (0.55 + rng() * 0.35);
+    const cx0 = Math.cos(a) * rx, cz0 = Math.sin(a) * rz;
+    const yaw0 = Math.atan2(-Math.sin(a) * rz, Math.cos(a) * rx);
+    const segs = 3, step = 0.75 + rng() * 0.45, curve = (rng() < 0.5 ? 1 : -1) * (0.09 + rng() * 0.09);
+    let px = cx0, pz = cz0, pyaw = yaw0;
+    for (let s = 0; s < segs; s++) {
+      const mx = px + Math.cos(pyaw) * step * 0.5, mz = pz + Math.sin(pyaw) * step * 0.5;
+      c.box('painted', step, 0.004, 0.014, { pos: [mx, 0.0935, mz], rot: [0, -pyaw, 0], color: s === 1 ? 0xe7edf2 : 0xd9e2e9 });
+      px += Math.cos(pyaw) * step; pz += Math.sin(pyaw) * step; pyaw += curve;
+    }
   }
 
   // Boards + yellow kick plate + glass, following the rounded path
@@ -1126,32 +1199,46 @@ function buildSkating(R) {
     addSnowPillow(c, 1.7, 0.4, 0.07, [bx, 0.5, hd + 1.62], [0, 0, 0], 80 + bx);
   }
 
-  // Warming hut on the north side
+  // Warming hut on the north side (pitched ^ gable roof with overhang, ridge cap & outside snow)
   const hut = new PartCollector();
   hut.rbox('painted', 4.8, 2.5, 3.2, 0.06, { pos: [0, 1.45, 0], color: 0xeadbc0, topColor: 0xf4e8d2 }, 2);
   hut.rbox('painted', 4.9, 0.35, 3.3, 0.05, { pos: [0, 0.35, 0], color: 0x175e54 }, 1);
-  hut.rbox('painted', 5.3, 0.12, 2.1, 0.03, { pos: [0, 2.95, -0.85], rot: [0.62, 0, 0], color: 0x8c2b1d }, 1);
-  hut.rbox('painted', 5.3, 0.12, 2.1, 0.03, { pos: [0, 2.95, 0.85], rot: [-0.62, 0, 0], color: 0x8c2b1d }, 1);
+  const hWallTop = 2.70, hRise = 1.0, hHalfW = 1.6, hPitch = Math.atan2(hRise, hHalfW);
+  const hCos = Math.cos(hPitch), hSin = Math.sin(hPitch), hHalfLen = 2.25, hSlabTh = 0.12;
+  const hRidgeY = hWallTop + hRise, hMid = hHalfLen * 0.5;
+  for (const sz of [-1, 1]) {
+    const slabZ = sz * (hMid * hCos + hSlabTh * 0.5 * hSin);
+    const slabY = hRidgeY - hMid * hSin + hSlabTh * 0.5 * hCos;
+    hut.rbox('painted', 5.3, hSlabTh, hHalfLen, 0.03, { pos: [0, slabY, slabZ], rot: [sz * hPitch, 0, 0], color: 0x8c2b1d }, 1);
+    const eaveZ = sz * (hHalfLen * hCos), eaveY = hRidgeY - hHalfLen * hSin;
+    hut.box('painted', 5.32, 0.11, 0.07, { pos: [0, eaveY + 0.02, eaveZ], color: 0x4a3220 });
+  }
+  hut.box('painted', 5.34, 0.09, 0.22, { pos: [0, hRidgeY + hSlabTh + 0.02, 0], color: 0x5d1d14 });
   const tri = new THREE.Shape();
-  tri.moveTo(-1.6, 0); tri.lineTo(1.6, 0); tri.lineTo(0, 1.0); tri.closePath();
-  for (const ex of [-2.38, 2.38]) {
-    hut.extrude('painted', tri, 0.08, 0.01, { pos: [ex, 2.7, 0], rot: [0, Math.PI / 2, 0], color: 0xeadbc0 });
+  tri.moveTo(-hHalfW, 0); tri.lineTo(hHalfW, 0); tri.lineTo(0, hRise); tri.closePath();
+  for (const ex of [-2.40, 2.32]) {
+    hut.extrude('painted', tri, 0.08, 0.01, { pos: [ex, hWallTop, 0], rot: [0, Math.PI / 2, 0], color: 0xeadbc0 });
   }
   hut.rbox('painted', 0.95, 2.0, 0.08, 0.03, { pos: [-0.5, 1.2, 1.62], color: 0x6e3f1d }, 1);
   hut.sphere('metal', 0.045, 7, 5, { pos: [-0.14, 1.2, 1.7], color: 0xd99b26 });
   hut.rbox('glow', 1.1, 0.85, 0.06, 0.02, { pos: [1.3, 1.75, 1.62], glowIndex: 12 }, 1);
   hut.box('painted', 0.06, 0.85, 0.03, { pos: [1.3, 1.75, 1.66], color: 0x4a3220 });
   hut.box('painted', 1.1, 0.06, 0.03, { pos: [1.3, 1.75, 1.66], color: 0x4a3220 });
-  hut.cyl('metal', 0.09, 0.11, 1.0, 9, { pos: [1.6, 3.5, -0.7], color: 0x59616b });
-  hut.cyl('metal', 0.16, 0.13, 0.12, 9, { pos: [1.6, 4.02, -0.7], color: 0x3c424a });
+  hut.cyl('metal', 0.14, 0.17, 0.16, 9, { pos: [1.6, 3.45, -0.7], color: 0x3c424a });
+  hut.cyl('metal', 0.09, 0.11, 1.25, 9, { pos: [1.6, 3.85, -0.7], color: 0x59616b });
+  hut.cyl('metal', 0.16, 0.13, 0.12, 9, { pos: [1.6, 4.5, -0.7], color: 0x3c424a });
   pushSub(c, hut, [0, 0, -13.8], 0, 1);
-  addSnowPillow(c, 5.2, 1.9, 0.13, [0, 3.12, -14.6], [0.62, 0, 0], 91);
-  addSnowPillow(c, 5.2, 1.9, 0.13, [0, 3.12, -13.0], [-0.62, 0, 0], 92);
+  const hSnTh = 0.13, hSnOff = hSlabTh + hSnTh * 0.45;
+  for (const [sz, sd] of [[-1, 91], [1, 92]]) {
+    const snZ = -13.8 + sz * (hMid * hCos + hSnOff * hSin);
+    const snY = hRidgeY - hMid * hSin + hSnOff * hCos;
+    addSnowPillow(c, 5.2, hHalfLen - 0.12, hSnTh, [0, snY, snZ], [sz * hPitch, 0, 0], sd);
+  }
   c.signPlane(3.4, 0.62, R.hut, { pos: [0, 2.42, -12.16] });
   c.rbox('painted', 3.55, 0.72, 0.05, 0.02, { pos: [0, 2.42, -12.19], color: 0x4a3220 }, 1);
   addLantern(c, [-1.15, 2.1, -12.0], 0.13, 0);
   lights.push({ pos: [-1.15, 2.1, -12.0], color: 0xffb84d });
-  steamEmitters.push({ pos: [1.6, 4.1, -14.5], count: 12, radius: 0.06, rise: 1.1, speed: 0.35 });
+  steamEmitters.push({ pos: [1.6, 4.58, -14.5], count: 12, radius: 0.06, rise: 1.1, speed: 0.35 });
   // Wood pile + skate bench by the hut door
   for (let i = 0; i < 7; i++) {
     c.cyl('painted', 0.09, 0.09, 0.9, 8, {
