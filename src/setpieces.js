@@ -1026,18 +1026,71 @@ function buildToranagate(R) {
 // ---------------------------------------------------------------------------
 // Skating rink: 40 x 20 m rounded-rectangle ice, boards, glass, hut, floods
 // ---------------------------------------------------------------------------
-function roundedRectShape(hw, hd, r) {
-  const s = new THREE.Shape();
-  s.moveTo(-hw + r, -hd);
-  s.lineTo(hw - r, -hd);
-  s.absarc(hw - r, -hd + r, r, -Math.PI / 2, 0, false);
-  s.lineTo(hw, hd - r);
-  s.absarc(hw - r, hd - r, r, 0, Math.PI / 2, false);
-  s.lineTo(-hw + r, hd);
-  s.absarc(-hw + r, hd - r, r, Math.PI / 2, Math.PI, false);
-  s.lineTo(-hw, -hd + r);
-  s.absarc(-hw + r, -hd + r, r, Math.PI, Math.PI * 1.5, false);
-  return s;
+function buildRinkIceGeo(hw, hd, r) {
+  // Natural winter prairie ice surface with vertex-colored frost variation & worn skating-lane brightness
+  // (0 new shaders, textures, or draw calls — reuses the existing 'ice' bucket).
+  const nx = 32, nz = 16;
+  const cx = hw - r, cz = hd - r;
+  const clampR = (x, z) => {
+    const ax = Math.max(0, Math.abs(x) - cx), az = Math.max(0, Math.abs(z) - cz);
+    const d = Math.hypot(ax, az);
+    if (d > r && d > 1e-5) {
+      const k = r / d;
+      return [Math.sign(x) * (cx + ax * k), Math.sign(z) * (cz + az * k)];
+    }
+    return [x, z];
+  };
+  const h2 = (x, z) => {
+    const s = Math.sin(x * 0.29 + z * 0.17) * 0.35 + Math.cos(x * 0.63 - z * 0.41) * 0.25
+      + Math.sin(x * 1.18 + z * 0.92) * 0.20 + Math.cos((x - z) * 1.85) * 0.12;
+    return s; // ~[-0.92, +0.92]
+  };
+  const cClear = new THREE.Color(0x9cb1be), cBase = new THREE.Color(0xc4d2da), cFrost = new THREE.Color(0xe1e7eb);
+  const tmp = new THREE.Color();
+  const iceCol = (x, z) => {
+    // oval skating track wears bright frosted white; inner corners & goal creases also scuffed; board edges hold drifted snow/frost
+    const ov = Math.hypot(x / (hw * 0.68), z / (hd * 0.62));
+    const track = Math.exp(-Math.pow((ov - 0.98) / 0.28, 2));
+    const crease = Math.exp(-Math.pow((Math.abs(x) - 16.5) / 2.2, 2) - Math.pow(z / 2.4, 2));
+    const centerWear = Math.exp(-Math.pow(x / 3.4, 2) - Math.pow(z / 3.2, 2));
+    const edgeFrost = THREE.MathUtils.clamp((Math.hypot(Math.max(0, Math.abs(x) - cx), Math.max(0, Math.abs(z) - cz)) / r - 0.72) * 3.5, 0, 1);
+    const edgeStraight = THREE.MathUtils.clamp((Math.max(Math.abs(x) / hw, Math.abs(z) / hd) - 0.88) * 7.0, 0, 1);
+    const n = h2(x, z);
+    const frost = THREE.MathUtils.clamp(0.28 + n * 0.30 + track * 0.34 + crease * 0.38 + centerWear * 0.24 + Math.max(edgeFrost, edgeStraight) * 0.28, 0, 1);
+    if (frost < 0.45) tmp.copy(cClear).lerp(cBase, frost / 0.45);
+    else tmp.copy(cBase).lerp(cFrost, (frost - 0.45) / 0.55);
+    return [tmp.r, tmp.g, tmp.b];
+  };
+  const pos = [], norm = [], uv = [], col = [];
+  const pushV = (x, y, z, ny, nx2 = 0, nz2 = 0) => {
+    pos.push(x, y, z); norm.push(nx2, ny, nz2); uv.push(x * 0.08, z * 0.08);
+    const cc = iceCol(x, z); col.push(cc[0], cc[1], cc[2]);
+  };
+  for (let ix = 0; ix < nx; ix++) {
+    const x0 = -hw + (ix / nx) * hw * 2, x1 = -hw + ((ix + 1) / nx) * hw * 2;
+    for (let iz = 0; iz < nz; iz++) {
+      const z0 = -hd + (iz / nz) * hd * 2, z1 = -hd + ((iz + 1) / nz) * hd * 2;
+      const p00 = clampR(x0, z0), p10 = clampR(x1, z0), p11 = clampR(x1, z1), p01 = clampR(x0, z1);
+      // slight micro-ripple normal on flat ice height for subtle grazing breakup
+      const y = 0.10;
+      pushV(p00[0], y, p00[1], 1); pushV(p01[0], y, p01[1], 1); pushV(p10[0], y, p10[1], 1);
+      pushV(p10[0], y, p10[1], 1); pushV(p01[0], y, p01[1], 1); pushV(p11[0], y, p11[1], 1);
+      const skirt = (a, b, sx, sz) => {
+        pushV(a[0], 0, a[1], 0, sx, sz); pushV(b[0], 0, b[1], 0, sx, sz); pushV(a[0], y, a[1], 0, sx, sz);
+        pushV(a[0], y, a[1], 0, sx, sz); pushV(b[0], 0, b[1], 0, sx, sz); pushV(b[0], y, b[1], 0, sx, sz);
+      };
+      if (iz === nz - 1) skirt(p01, p11, 0, 1);
+      if (iz === 0) skirt(p10, p00, 0, -1);
+      if (ix === nx - 1) skirt(p11, p10, 1, 0);
+      if (ix === 0) skirt(p00, p01, -1, 0);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
 }
 function buildSkating(R) {
   const c = new PartCollector();
@@ -1045,22 +1098,42 @@ function buildSkating(R) {
   const steamEmitters = [];
   const { hw, hd } = RINK;
 
-  // Ice sheet (extruded rounded rect) + painted lines underneath the gloss
-  c.extrude('ice', roundedRectShape(hw - 0.06, hd - 0.06, RINK.r), 0.09, 0, {
-    pos: [0, 0.09, 0], rot: [-Math.PI / 2, 0, 0], color: 0xbfe0f4, topColor: 0xd9eefb,
-  });
-  c.box('painted', 0.18, 0.012, hd * 2 - 1, { pos: [0, 0.1, 0], color: 0xd94f3d });
-  c.torus('painted', 3.0, 0.035, 4, 36, { pos: [0, 0.1, 0], rot: [Math.PI / 2, 0, 0], color: 0x3d6fd9 });
+  // Natural frosted winter ice sheet + soft buried painted rink lines (flush at y=0.10 with goals)
+  c.buckets.ice.push(buildRinkIceGeo(hw - 0.06, hd - 0.06, RINK.r));
+  c.box('painted', 0.15, 0.004, hd * 2 - 1, { pos: [0, 0.101, 0], color: 0xb65448 });
+  c.torus('painted', 3.0, 0.022, 4, 36, { pos: [0, 0.101, 0], rot: [Math.PI / 2, 0, 0], color: 0x466ba1 });
   for (const gx of [-17, 17]) {
-    c.torus('painted', 1.8, 0.03, 4, 28, { pos: [gx, 0.1, 0], rot: [Math.PI / 2, 0, 0], color: 0xd94f3d });
+    c.torus('painted', 1.8, 0.020, 4, 28, { pos: [gx, 0.101, 0], rot: [Math.PI / 2, 0, 0], color: 0xb65448 });
   }
-  // Skate scratch arcs
+  // Linear & gently curved matte skate-blade scrape streaks (NO closed donut/ring toruses)
+  // Pair pale shaved-frost ridges with faint slate groove shadows so marks read clearly across bright sun glare.
   const rng = mulberry32(9);
-  for (let i = 0; i < 18; i++) {
-    const x = (rng() - 0.5) * 34, z = (rng() - 0.5) * 15;
-    c.torus('painted', 0.4 + rng() * 1.1, 0.012, 3, 14, {
-      pos: [x, 0.1, z], rot: [Math.PI / 2, 0, rng() * 3], color: 0xeaf5fc,
+  for (let i = 0; i < 110; i++) {
+    const x = (rng() - 0.5) * 34, z = (rng() - 0.5) * 16;
+    const ax = Math.max(0, Math.abs(x) - (hw - RINK.r - 1.0)), az = Math.max(0, Math.abs(z) - (hd - RINK.r - 1.0));
+    if (Math.hypot(ax, az) > RINK.r - 0.6) continue;
+    const len = 1.2 + rng() * 2.8;
+    const wid = 0.018 + rng() * 0.020;
+    const tang = Math.atan2(-x * 0.35, z * 0.72) + (rng() < 0.28 ? (rng() - 0.5) * 1.2 : (rng() - 0.5) * 0.24);
+    const isCut = rng() < 0.30;
+    const col = isCut ? 0x9ab0be : (rng() < 0.6 ? 0xeaf0f4 : 0xd3dfe7);
+    c.box('painted', len, 0.003, isCut ? wid * 0.75 : wid, {
+      pos: [x, 0.1025 + (i % 3) * 0.0005, z], rot: [0, tang, 0], color: col,
     });
+  }
+  // Short sweeping open-ended curved carve arcs along the main skating oval & goal creases
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2 + (rng() - 0.5) * 0.22;
+    const rx = (hw - 4.0) * (0.48 + rng() * 0.38), rz = (hd - 2.6) * (0.48 + rng() * 0.38);
+    const cx0 = Math.cos(a) * rx, cz0 = Math.sin(a) * rz;
+    const yaw0 = Math.atan2(-Math.sin(a) * rz, Math.cos(a) * rx);
+    const segs = 3, step = 0.85 + rng() * 0.55, curve = (rng() < 0.5 ? 1 : -1) * (0.08 + rng() * 0.10);
+    let px = cx0, pz = cz0, pyaw = yaw0;
+    for (let s = 0; s < segs; s++) {
+      const mx = px + Math.cos(pyaw) * step * 0.5, mz = pz + Math.sin(pyaw) * step * 0.5;
+      c.box('painted', step, 0.003, 0.022, { pos: [mx, 0.1032, mz], rot: [0, -pyaw, 0], color: s === 1 ? 0xedf2f6 : 0xd6e2ea });
+      px += Math.cos(pyaw) * step; pz += Math.sin(pyaw) * step; pyaw += curve;
+    }
   }
 
   // Boards + yellow kick plate + glass, following the rounded path
@@ -1126,32 +1199,46 @@ function buildSkating(R) {
     addSnowPillow(c, 1.7, 0.4, 0.07, [bx, 0.5, hd + 1.62], [0, 0, 0], 80 + bx);
   }
 
-  // Warming hut on the north side
+  // Warming hut on the north side (pitched ^ gable roof with overhang, ridge cap & outside snow)
   const hut = new PartCollector();
   hut.rbox('painted', 4.8, 2.5, 3.2, 0.06, { pos: [0, 1.45, 0], color: 0xeadbc0, topColor: 0xf4e8d2 }, 2);
   hut.rbox('painted', 4.9, 0.35, 3.3, 0.05, { pos: [0, 0.35, 0], color: 0x175e54 }, 1);
-  hut.rbox('painted', 5.3, 0.12, 2.1, 0.03, { pos: [0, 2.95, -0.85], rot: [0.62, 0, 0], color: 0x8c2b1d }, 1);
-  hut.rbox('painted', 5.3, 0.12, 2.1, 0.03, { pos: [0, 2.95, 0.85], rot: [-0.62, 0, 0], color: 0x8c2b1d }, 1);
+  const hWallTop = 2.70, hRise = 1.0, hHalfW = 1.6, hPitch = Math.atan2(hRise, hHalfW);
+  const hCos = Math.cos(hPitch), hSin = Math.sin(hPitch), hHalfLen = 2.25, hSlabTh = 0.12;
+  const hRidgeY = hWallTop + hRise, hMid = hHalfLen * 0.5;
+  for (const sz of [-1, 1]) {
+    const slabZ = sz * (hMid * hCos + hSlabTh * 0.5 * hSin);
+    const slabY = hRidgeY - hMid * hSin + hSlabTh * 0.5 * hCos;
+    hut.rbox('painted', 5.3, hSlabTh, hHalfLen, 0.03, { pos: [0, slabY, slabZ], rot: [sz * hPitch, 0, 0], color: 0x8c2b1d }, 1);
+    const eaveZ = sz * (hHalfLen * hCos), eaveY = hRidgeY - hHalfLen * hSin;
+    hut.box('painted', 5.32, 0.11, 0.07, { pos: [0, eaveY + 0.02, eaveZ], color: 0x4a3220 });
+  }
+  hut.box('painted', 5.34, 0.09, 0.22, { pos: [0, hRidgeY + hSlabTh + 0.02, 0], color: 0x5d1d14 });
   const tri = new THREE.Shape();
-  tri.moveTo(-1.6, 0); tri.lineTo(1.6, 0); tri.lineTo(0, 1.0); tri.closePath();
-  for (const ex of [-2.38, 2.38]) {
-    hut.extrude('painted', tri, 0.08, 0.01, { pos: [ex, 2.7, 0], rot: [0, Math.PI / 2, 0], color: 0xeadbc0 });
+  tri.moveTo(-hHalfW, 0); tri.lineTo(hHalfW, 0); tri.lineTo(0, hRise); tri.closePath();
+  for (const ex of [-2.40, 2.32]) {
+    hut.extrude('painted', tri, 0.08, 0.01, { pos: [ex, hWallTop, 0], rot: [0, Math.PI / 2, 0], color: 0xeadbc0 });
   }
   hut.rbox('painted', 0.95, 2.0, 0.08, 0.03, { pos: [-0.5, 1.2, 1.62], color: 0x6e3f1d }, 1);
   hut.sphere('metal', 0.045, 7, 5, { pos: [-0.14, 1.2, 1.7], color: 0xd99b26 });
   hut.rbox('glow', 1.1, 0.85, 0.06, 0.02, { pos: [1.3, 1.75, 1.62], glowIndex: 12 }, 1);
   hut.box('painted', 0.06, 0.85, 0.03, { pos: [1.3, 1.75, 1.66], color: 0x4a3220 });
   hut.box('painted', 1.1, 0.06, 0.03, { pos: [1.3, 1.75, 1.66], color: 0x4a3220 });
-  hut.cyl('metal', 0.09, 0.11, 1.0, 9, { pos: [1.6, 3.5, -0.7], color: 0x59616b });
-  hut.cyl('metal', 0.16, 0.13, 0.12, 9, { pos: [1.6, 4.02, -0.7], color: 0x3c424a });
+  hut.cyl('metal', 0.14, 0.17, 0.16, 9, { pos: [1.6, 3.45, -0.7], color: 0x3c424a });
+  hut.cyl('metal', 0.09, 0.11, 1.25, 9, { pos: [1.6, 3.85, -0.7], color: 0x59616b });
+  hut.cyl('metal', 0.16, 0.13, 0.12, 9, { pos: [1.6, 4.5, -0.7], color: 0x3c424a });
   pushSub(c, hut, [0, 0, -13.8], 0, 1);
-  addSnowPillow(c, 5.2, 1.9, 0.13, [0, 3.12, -14.6], [0.62, 0, 0], 91);
-  addSnowPillow(c, 5.2, 1.9, 0.13, [0, 3.12, -13.0], [-0.62, 0, 0], 92);
+  const hSnTh = 0.13, hSnOff = hSlabTh + hSnTh * 0.45;
+  for (const [sz, sd] of [[-1, 91], [1, 92]]) {
+    const snZ = -13.8 + sz * (hMid * hCos + hSnOff * hSin);
+    const snY = hRidgeY - hMid * hSin + hSnOff * hCos;
+    addSnowPillow(c, 5.2, hHalfLen - 0.12, hSnTh, [0, snY, snZ], [sz * hPitch, 0, 0], sd);
+  }
   c.signPlane(3.4, 0.62, R.hut, { pos: [0, 2.42, -12.16] });
   c.rbox('painted', 3.55, 0.72, 0.05, 0.02, { pos: [0, 2.42, -12.19], color: 0x4a3220 }, 1);
   addLantern(c, [-1.15, 2.1, -12.0], 0.13, 0);
   lights.push({ pos: [-1.15, 2.1, -12.0], color: 0xffb84d });
-  steamEmitters.push({ pos: [1.6, 4.1, -14.5], count: 12, radius: 0.06, rise: 1.1, speed: 0.35 });
+  steamEmitters.push({ pos: [1.6, 4.58, -14.5], count: 12, radius: 0.06, rise: 1.1, speed: 0.35 });
   // Wood pile + skate bench by the hut door
   for (let i = 0; i < 7; i++) {
     c.cyl('painted', 0.09, 0.09, 0.9, 8, {
@@ -1226,7 +1313,7 @@ function buildIceShack(def, idx, R) {
   g.box('painted', 2.54, 0.12, 2.54, { pos: [0, 0.22, 0], color: 0x6b5134 });
 
   // walls: base weathered plywood shell + horizontal plank courses with subtle shade shift, wear & lower frost/splash grime
-  const wallH = 2.05, wallY = 0.28 + wallH / 2;
+  const wallH = 2.28, wallY = 0.28 + wallH / 2;
   const plankN = 6, ph = wallH / plankN;
   const plankCols = Array.from({ length: plankN }, (_, k) => {
     const wear = k === 0 ? 0.74 : k === 1 ? 0.86 : 0.92 + rng() * 0.16;
@@ -1282,34 +1369,55 @@ function buildIceShack(def, idx, R) {
   g.box('painted', 0.54, 0.04, 0.035, { pos: [0.84, 1.62, 1.29], color: 0x3b2a1c });
   g.box('snow', 0.66, 0.05, 0.12, { pos: [0.84, 1.27, 1.29], color: 0xe6ebf0 });
 
-  // pitched plank/shingle roof + fascia + gable triangles + sculpted snow pillows
+  // pitched gable roof (^): ridge high at z=0, eaves overhanging low outward on both sides
+  const wallTop = 0.28 + wallH;
+  const rise = 0.65, halfW = 1.25, slope = rise / halfW;
+  const pitch = Math.atan2(rise, halfW);
+  const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+  const halfLen = 1.72; // covers z=0..1.52 (0.27 m eave overhang beyond wall face)
+  const slabTh = 0.09;
+  const midS = halfLen * 0.5;
+  const ridgeY = wallTop + rise;
   for (const sz of [-1, 1]) {
-    g.box('painted', 2.95, 0.09, 1.78, { pos: [0, 2.78, sz * 0.72], rot: [sz * -0.55, 0, 0], color: 0x41352a });
-    g.box('painted', 2.98, 0.11, 0.07, { pos: [0, 2.34, sz * 1.44], color: trim });
+    const slabZ = sz * (midS * cosP + slabTh * 0.5 * sinP);
+    const slabY = ridgeY - midS * sinP + slabTh * 0.5 * cosP;
+    g.box('painted', 2.98, slabTh, halfLen, { pos: [0, slabY, slabZ], rot: [sz * pitch, 0, 0], color: 0x41352a });
+    // eave fascia board tucked along the outer overhanging edge
+    const eaveZ = sz * (halfLen * cosP);
+    const eaveY = ridgeY - halfLen * sinP;
+    g.box('painted', 3.00, 0.10, 0.06, { pos: [0, eaveY + 0.02, eaveZ], color: trim });
   }
+  // watertight ridge cap along peak
+  g.box('painted', 3.02, 0.08, 0.18, { pos: [0, ridgeY + slabTh + 0.01, 0], color: 0x332920 });
+  // flush gable end triangles inside the pitched roof
   const tri = new THREE.Shape();
-  tri.moveTo(-1.25, 0); tri.lineTo(1.25, 0); tri.lineTo(0, 0.75); tri.closePath();
-  for (const ex of [-1.22, 1.14]) {
-    g.extrude('painted', tri, 0.09, 0.01, { pos: [ex, 2.33, 0], rot: [0, Math.PI / 2, 0], color: darkCol });
+  tri.moveTo(-halfW, 0); tri.lineTo(halfW, 0); tri.lineTo(0, rise); tri.closePath();
+  for (const ex of [-1.25, 1.16]) {
+    g.extrude('painted', tri, 0.09, 0.005, { pos: [ex, wallTop, 0], rot: [0, Math.PI / 2, 0], color: darkCol });
   }
-  // Roof snow with slightly uneven pillowed thickness
+  // Roof snow pillows resting on the OUTSIDE slopes (matching ^ pitch)
+  const snowTh = 0.11;
   for (const sz of [-1, 1]) {
-    addSnowPillow(g, 2.92, 1.62, 0.12, [0, 2.90, sz * 0.72], [sz * -0.55, 0, 0], 410 + idx * 7 + sz);
+    const snOff = slabTh + snowTh * 0.45;
+    const snZ = sz * (midS * cosP + snOff * sinP);
+    const snY = ridgeY - midS * sinP + snOff * cosP;
+    addSnowPillow(g, 2.94, halfLen - 0.06, snowTh, [0, snY, snZ], [sz * pitch, 0, 0], 410 + idx * 7 + sz);
   }
-  // Stove pipe chimney on ALL 4 shacks (varied side/height, storm collar + rain cap)
-  const chX = idx % 2 === 0 ? 0.72 : -0.68, chZ = idx < 2 ? -0.42 : -0.35;
+  // Stove pipe chimney punching cleanly through the back roof slope & snow (collar + rain cap)
+  const chX = idx % 2 === 0 ? 0.72 : -0.68, chZ = idx < 2 ? -0.45 : -0.38;
+  const roofAtCh = ridgeY - Math.abs(chZ) * slope + slabTh / cosP;
   const chH = 0.85 + (idx % 3) * 0.14;
-  g.cyl('metal', 0.11, 0.14, 0.14, 8, { pos: [chX, 2.86, chZ], color: 0x3b3f45 });
-  g.cyl('metal', 0.068, 0.078, chH, 9, { pos: [chX, 2.86 + chH / 2, chZ], color: 0x525860 });
-  g.cone('metal', 0.14, 0.08, 9, { pos: [chX, 2.86 + chH + 0.08, chZ], color: 0x2c3035 });
+  g.cyl('metal', 0.11, 0.14, 0.16, 8, { pos: [chX, roofAtCh + 0.04, chZ], color: 0x3b3f45 });
+  g.cyl('metal', 0.068, 0.078, chH + 0.3, 9, { pos: [chX, roofAtCh - 0.12 + (chH + 0.3) / 2, chZ], color: 0x525860 });
+  g.cone('metal', 0.14, 0.08, 9, { pos: [chX, roofAtCh + chH + 0.24, chZ], color: 0x2c3035 });
 
   // Single clean weathered corner trim battens + base splash board
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     g.box('painted', 0.13, wallH + 0.02, 0.13, { pos: [sx * 1.22, wallY, sz * 1.22], color: trim });
   }
   g.box('painted', 2.52, 0.16, 0.13, { pos: [0, 0.36, -1.2], color: 0x3b2d1f });
-  g.box('painted', 1.5, 0.42, 0.05, { pos: [0, 2.22, 1.29], color: 0x2c2118 });
-  g.signPlane(1.42, 0.36, R[`shack${idx}`], { pos: [0, 2.22, 1.325] });
+  g.box('painted', 1.5, 0.40, 0.05, { pos: [0, 2.24, 1.29], color: 0x2c2118 });
+  g.signPlane(1.42, 0.34, R[`shack${idx}`], { pos: [0, 2.24, 1.325] });
   return g;
 }
 function buildIcefishing(R) {
@@ -1631,19 +1739,62 @@ function buildHaveli(R) {
   c.rbox('painted', 12.5, 0.75, 10.5, 0.06, { pos: [0, 0.37, 0], color: 0xa89880, topColor: 0xbfb096 }, 2);
   c.rbox('painted', 12, 3.35, 10, 0.06, { pos: [0, 0.75 + 1.67, 0], color: cream, topColor: 0xf0e2c6 }, 2);
   c.rbox('painted', 12, 2.9, 10, 0.06, { pos: [0, 4.35 + 1.45, 0], color: 0xe2cfa8, topColor: 0xe9dab9 }, 2);
-  // corner quoins (alternating stone blocks) on front corners
+  // corner quoins (alternating weathered stone blocks) on ALL 4 corners wrapping front/back & sides
   for (const sx of [-1, 1]) {
-    for (let i = 0; i < 10; i++) {
-      c.rbox('painted', 0.55, 0.68, 0.22, 0.04, {
-        pos: [sx * 5.85, 1.05 + i * 0.68, 5.0], color: i % 2 ? 0xbfae8e : 0xa89880,
-      }, 1);
+    for (const sz of [-1, 1]) {
+      for (let i = 0; i < 10; i++) {
+        const qCol = i < 2 ? 0x8e7d66 : (i % 2 ? 0xbfae8e : 0xa49277);
+        c.rbox('painted', 0.56, 0.68, 0.22, 0.035, {
+          pos: [sx * 5.84, 1.05 + i * 0.68, sz * 5.0], color: qCol,
+        }, 1);
+        c.rbox('painted', 0.22, 0.68, 0.56, 0.035, {
+          pos: [sx * 6.0, 1.05 + i * 0.68, sz * 4.84], color: i < 2 ? 0x86755e : (i % 2 ? 0xb7a584 : 0x9c8b70),
+        }, 1);
+      }
     }
   }
-  // painted frieze band between floors with dentils + centre name plate
-  c.rbox('painted', 12.1, 0.42, 10.1, 0.04, { pos: [0, 4.22, 0], color: 0x8c2b1d }, 1);
+  // painted frieze band between floors with dentils wrapping front, sides & back + centre name plate
+  c.rbox('painted', 12.14, 0.42, 10.14, 0.04, { pos: [0, 4.22, 0], color: 0x8c2b1d }, 1);
   for (let i = 0; i < 28; i++) {
     const x = -5.7 + i * 0.42;
     c.box('painted', 0.18, 0.2, 0.08, { pos: [x, 4.22, 5.07], color: 0xffd166 });
+    c.box('painted', 0.18, 0.2, 0.06, { pos: [x, 4.22, -5.07], color: 0xd4a94d });
+  }
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < 20; i++) {
+      const z = -4.2 + i * 0.44;
+      c.box('painted', 0.07, 0.2, 0.18, { pos: [sx * 6.07, 4.22, z], color: 0xd8ae52 });
+    }
+    // Weathered plaster base splash zone, subtle lime-wash relief & narrow rainwater drips from parapet
+    c.box('painted', 0.04, 0.62, 9.8, { pos: [sx * 6.01, 1.06, 0], color: 0xb7a588 });
+    c.box('painted', 0.035, 0.16, 9.9, { pos: [sx * 6.015, 7.17, 0], color: 0xa89578 });
+    for (const [pz, py, ph, pw, col] of [
+      [-3.2, 2.8, 2.4, 2.2, 0xdfd0b2], [0.2, 2.5, 2.1, 2.0, 0xd8c6a4], [3.1, 2.9, 2.2, 1.8, 0xdccaa8],
+      [-2.8, 5.8, 2.1, 2.6, 0xdac7a4], [2.7, 5.7, 2.0, 2.5, 0xd4c09c], [-0.2, 5.9, 1.8, 2.2, 0xdfd0b0],
+    ]) {
+      c.box('painted', 0.022, ph, pw, { pos: [sx * 6.004, py, pz], color: col });
+    }
+    // shallow vertical pilaster strips framing bays on side walls
+    for (const pz of [-4.4, -0.5, 4.4]) {
+      c.box('painted', 0.09, 3.25, 0.28, { pos: [sx * 6.02, 2.38, pz], color: 0xcab897 });
+      c.box('painted', 0.09, 2.85, 0.28, { pos: [sx * 6.02, 5.78, pz], color: 0xc3b190 });
+    }
+    // subtle narrow rainwater drip stains descending beneath parapet coping
+    for (const [dz, dh, dw] of [[-3.7, 1.0, 0.14], [-1.4, 0.72, 0.11], [0.8, 1.15, 0.16], [2.9, 0.85, 0.12], [-2.1, 0.60, 0.13], [1.9, 0.68, 0.14]]) {
+      c.box('painted', 0.02, dh, dw, { pos: [sx * 6.01, 7.12 - dh * 0.5, dz], color: 0xa79578 });
+    }
+  }
+  // Back wall base damp zone + subtle weathered plaster relief + narrow drips
+  c.box('painted', 11.8, 0.62, 0.04, { pos: [0, 1.06, -5.01], color: 0xb7a588 });
+  c.box('painted', 11.9, 0.16, 0.035, { pos: [0, 7.17, -5.015], color: 0xa89578 });
+  for (const [px, py, pw, ph, col] of [
+    [-3.5, 2.6, 2.8, 2.2, 0xdfd0b2], [0.4, 2.5, 3.1, 2.4, 0xd8c6a4], [3.8, 2.7, 2.4, 2.0, 0xdccaa8],
+    [-2.4, 5.8, 2.9, 2.1, 0xd8c5a1], [2.5, 5.7, 3.0, 2.0, 0xded0b1],
+  ]) {
+    c.box('painted', pw, ph, 0.022, { pos: [px, py, -5.004], color: col });
+  }
+  for (const [dx, dh, dw] of [[-4.2, 0.95, 0.14], [-1.1, 1.12, 0.15], [1.7, 0.78, 0.12], [4.1, 0.85, 0.13]]) {
+    c.box('painted', dw, dh, 0.02, { pos: [dx, 7.12 - dh * 0.5, -5.01], color: 0xa79578 });
   }
   c.rbox('painted', 3.1, 0.62, 0.1, 0.03, { pos: [0, 4.22, 5.1], color: 0x5b2d16 }, 1);
   c.signPlane(2.9, 0.5, R.name, { pos: [0, 4.22, 5.16] });
@@ -1694,20 +1845,40 @@ function buildHaveli(R) {
   c.lathe('painted', [[0, 0], [1.15, 0], [1.2, 0.2], [0.85, 0.7], [0.42, 1.05], [0.16, 1.3], [0, 1.42]], 12, { pos: [0, 8.4, 5.0], color: 0x8c2b1d, topColor: 0xb85c2e });
   c.sphere('metal', 0.1, 8, 6, { pos: [0, 9.92, 5.0], color: 0xe6ad35 });
   addSnowPillow(c, 2.2, 1.2, 0.12, [0, 9.1, 5.0], [0, 0, 0], 720);
-  // upper side windows (behind small balconies area) + side wall windows
+  // upper side windows (behind small balconies area) + framed side & back wall windows with mullions, hoods & sills
   for (const wx of [-4.2, 4.2]) {
-    c.rbox('glow', 0.9, 1.3, 0.06, 0.02, { pos: [wx, 5.9, 5.03], glowIndex: 12 }, 1);
+    c.rbox('painted', 1.12, 1.52, 0.10, 0.03, { pos: [wx, 5.9, 5.01], color: 0x1f7a6d }, 1);
+    c.rbox('glow', 0.9, 1.3, 0.06, 0.02, { pos: [wx, 5.9, 5.04], glowIndex: 13 }, 1);
+    c.box('painted', 0.05, 1.3, 0.04, { pos: [wx, 5.9, 5.08], color: 0x4a3220 });
+    c.box('painted', 0.9, 0.05, 0.04, { pos: [wx, 5.9, 5.08], color: 0x4a3220 });
   }
   for (const sx of [-1, 1]) {
     for (const wz of [-2.5, 1.5]) {
-      c.rbox('painted', 0.12, 1.25, 1.0, 0.04, { pos: [sx * 6.02, 2.6, wz], color: 0x1f7a6d }, 1);
-      c.rbox('glow', 0.06, 1.0, 0.78, 0.02, { pos: [sx * 6.05, 2.6, wz], glowIndex: 13 }, 1);
-      c.rbox('snow', 0.2, 0.08, 1.1, 0.03, { pos: [sx * 6.08, 1.92, wz], color: 0xe8f1fa }, 1);
+      c.rbox('painted', 0.14, 1.3, 1.04, 0.04, { pos: [sx * 6.02, 2.6, wz], color: 0x1f7a6d }, 1);
+      c.rbox('glow', 0.06, 1.02, 0.80, 0.02, { pos: [sx * 6.06, 2.6, wz], glowIndex: 13 }, 1);
+      c.box('painted', 0.04, 1.02, 0.05, { pos: [sx * 6.10, 2.6, wz], color: 0x4a3220 });
+      c.box('painted', 0.04, 0.05, 0.80, { pos: [sx * 6.10, 2.6, wz], color: 0x4a3220 });
+      c.rbox('painted', 0.28, 0.12, 1.24, 0.04, { pos: [sx * 6.08, 3.30, wz], rot: [0, 0, sx * -0.22], color: teak }, 1);
+      c.box('painted', 0.03, 0.45, 0.72, { pos: [sx * 6.01, 1.66, wz], color: 0x86755d });
+      c.rbox('snow', 0.2, 0.08, 1.12, 0.03, { pos: [sx * 6.09, 1.92, wz], color: 0xe8f1fa }, 1);
     }
-    c.rbox('glow', 0.06, 1.0, 0.8, 0.02, { pos: [sx * 6.05, 5.8, 0], glowIndex: 12 }, 1);
+    // upper side window framed with mullions, drip hood & sill
+    c.rbox('painted', 0.14, 1.28, 1.04, 0.04, { pos: [sx * 6.02, 5.8, 0], color: 0x1f7a6d }, 1);
+    c.rbox('glow', 0.06, 1.0, 0.8, 0.02, { pos: [sx * 6.06, 5.8, 0], glowIndex: 13 }, 1);
+    c.box('painted', 0.04, 1.0, 0.05, { pos: [sx * 6.10, 5.8, 0], color: 0x4a3220 });
+    c.box('painted', 0.04, 0.05, 0.8, { pos: [sx * 6.10, 5.8, 0], color: 0x4a3220 });
+    c.rbox('painted', 0.28, 0.12, 1.22, 0.04, { pos: [sx * 6.08, 6.50, 0], rot: [0, 0, sx * -0.22], color: teak }, 1);
+    c.box('painted', 0.03, 0.42, 0.72, { pos: [sx * 6.01, 4.94, 0], color: 0x86755d });
+    c.rbox('snow', 0.2, 0.08, 1.12, 0.03, { pos: [sx * 6.09, 5.14, 0], color: 0xe8f1fa }, 1);
   }
-  c.rbox('glow', 0.85, 1.1, 0.06, 0.02, { pos: [-3, 5.9, -5.03], glowIndex: 13 }, 1);
-  c.rbox('glow', 0.85, 1.1, 0.06, 0.02, { pos: [3, 5.9, -5.03], glowIndex: 13 }, 1);
+  for (const bx of [-3, 3]) {
+    c.rbox('painted', 1.1, 1.36, 0.14, 0.04, { pos: [bx, 5.9, -5.02], color: 0x1f7a6d }, 1);
+    c.rbox('glow', 0.85, 1.1, 0.06, 0.02, { pos: [bx, 5.9, -5.06], glowIndex: 13 }, 1);
+    c.box('painted', 0.05, 1.1, 0.04, { pos: [bx, 5.9, -5.10], color: 0x4a3220 });
+    c.box('painted', 0.85, 0.05, 0.04, { pos: [bx, 5.9, -5.10], color: 0x4a3220 });
+    c.rbox('painted', 1.28, 0.12, 0.28, 0.04, { pos: [bx, 6.64, -5.08], rot: [-0.22, 0, 0], color: teak }, 1);
+    c.rbox('snow', 1.16, 0.08, 0.20, 0.03, { pos: [bx, 5.20, -5.09], color: 0xe8f1fa }, 1);
+  }
   // parapet + roof snow + icicles along front coping
   for (const [w, d, x, z] of [[12.3, 0.35, 0, 5.05], [12.3, 0.35, 0, -5.05], [0.35, 10.3, -6.05, 0], [0.35, 10.3, 6.05, 0]]) {
     c.rbox('painted', w, 0.55, d, 0.05, { pos: [x, 7.5, z], color: 0xb85c2e }, 1);
@@ -1723,7 +1894,7 @@ function buildHaveli(R) {
   snowMound(c, -6.8, 4.6, 1.5); snowMound(c, 6.9, 4.2, 1.4);
   snowMound(c, -6.6, -4.8, 1.3); snowMound(c, 6.7, -4.6, 1.2);
   lights.push({ pos: [0, 3.2, 6.2], color: 0xffc98a });
-  return { merged: c.merge(), lights, steamEmitters: [], flicker: 0.08, signNight: 0.35 };
+  return { merged: c.merge(), lights, steamEmitters: [], flicker: 0.08, signNight: 0.35, dayGlass: true };
 }
 // ---------------------------------------------------------------------------
 // Grain elevator: 26 m to the spire tip, mural, silos, annexes, conveyor
@@ -2018,7 +2189,18 @@ export function createSetpiece(id, seed = 1) {
   if (puffs.length) { steam = new THREE.InstancedMesh(sh.steamGeo, sh.steamMat, puffs.length); steam.frustumCulled = false; group.add(steam); }
   return { group, spec: SETPIECES[id], lights: b.lights,
     update(t, night = 0) {
-      glow.emissiveIntensity = (0.35 + night * 2.6) * (1 - b.flicker * 0.18 * (0.5 + 0.5 * Math.sin(t * 7.3 + seed))); sign.emissiveIntensity = 0.04 + night * b.signNight;
+      const flk = 1 - b.flicker * 0.18 * (0.5 + 0.5 * Math.sin(t * 7.3 + seed));
+      if (b.dayGlass) {
+        const dn = THREE.MathUtils.clamp((night - 0.10) / 0.45, 0, 1);
+        glow.color.setRGB(lerp(0.06, 1.0, dn), lerp(0.11, 0.96, dn), lerp(0.28, 0.90, dn));
+        glow.roughness = lerp(0.08, 0.28, dn);
+        glow.metalness = lerp(0.62, 0.05, dn);
+        glow.envMapIntensity = lerp(1.7, 1.0, dn);
+        glow.emissiveIntensity = dn * 2.4 * flk;
+      } else {
+        glow.emissiveIntensity = (0.35 + night * 2.6) * flk;
+      }
+      sign.emissiveIntensity = 0.04 + night * b.signNight;
       if (steam) { puffs.forEach((p, i) => { const f = (t * p.e.speed + p.o) % 1, r = p.e.radius + f * 0.35; v.set(p.e.pos[0] + Math.sin(p.a + t * 0.6) * r, p.e.pos[1] + f * p.e.rise, p.e.pos[2] + Math.cos(p.a + t * 0.5) * r); q.setFromAxisAngle(up, p.a + t * 0.3); s3.setScalar(Math.sin(f * Math.PI) * (0.5 + f)); steam.setMatrixAt(i, m4.compose(v, q, s3)); }); steam.instanceMatrix.needsUpdate = true; }
     },
     dispose() { glow.dispose(); sign.dispose(); if (steam) steam.dispose(); } };
