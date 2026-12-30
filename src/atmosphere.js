@@ -430,8 +430,11 @@ const CLOUD_BAKE_FRAG = /* glsl */`
       float frontWave = texture2D(uCloudNoise, baseXZ * 0.14 + drift * 0.35 + vec2(0.23, 0.61), lod + 0.6).r;
       float cellWave = texture2D(uCloudNoise, baseXZ * 0.30 - drift * 0.22 + vec2(0.51, 0.17), lod + 0.3).r;
       float stormBias = uBakeStorm * (smoothstep(0.26, 0.78, frontWave) * 0.26 + 0.10);
-      // In plain rain/overcast keep varied light lanes so clouds read as sculpted rolls, not uniform grey
-      float deckThr = mix(-0.18, 0.16, smoothstep(0.32, 0.76, frontWave * 0.65 + cellWave * 0.35));
+      // In plain rain/overcast keep varied light lanes so clouds read as sculpted rolls, not uniform grey.
+      // Above the horizon band (cy > 0.10), widen rain-deck contrast without disturbing the horizon haze match.
+      float upperRain = smoothstep(0.10, 0.28, cy) * uBakeRain * (1.0 - uBakeStorm);
+      float deckMix = smoothstep(0.28, 0.76, frontWave * 0.60 + cellWave * 0.40);
+      float deckThr = mix(mix(-0.18, 0.16, deckMix), mix(0.06, 0.44, deckMix), upperRain);
       thr = mix(thr, deckThr, full * (1.0 - uBakeStorm * 0.35));
       thr = mix(thr, mix(0.48, 0.38, uBakeOvercast) - stormBias * 0.35, goldenBreak * 0.78);
       // Ensure dramatic prairie supercell / towering storm banks have flat dark shelf bases with torn lighter gaps above ~12 deg (cy ~ 0.21)
@@ -556,10 +559,11 @@ const CLOUD_BAKE_FRAG = /* glsl */`
 
           // Layered overcast / rain / snow / blizzard / ice fog: anchored to uBakeHorizon so far buildings melt cleanly!
           if (uBakeOvercast > 0.01) {
-            float ovShade = clamp(directTrans * 0.48 + h * 0.42 + (cellWave - 0.5) * 0.36, 0.0, 1.0);
-            vec3 ovDark = uBakeHorizon * mix(0.78, 0.64, uBakeRain);
-            vec3 ovLit  = mix(uBakeHorizon * 1.12, vec3(0.74, 0.78, 0.84) * uBakePale * mix(0.22, 1.0, dayFactor), 0.32);
-            vec3 ovCol = mix(ovDark, ovLit, smoothstep(0.08, 0.92, ovShade));
+            float rainDay = upperRain * dayFactor;
+            float ovShade = clamp(directTrans * mix(0.48, 0.56, rainDay) + h * mix(0.42, 0.48, rainDay) + (frontWave * 0.45 + cellWave * 0.55 - 0.5) * mix(0.36, 0.68, rainDay) + (turret - 0.5) * (0.28 * rainDay), 0.0, 1.0);
+            vec3 ovDark = uBakeHorizon * mix(mix(0.78, 0.64, uBakeRain), 0.40, rainDay);
+            vec3 ovLit  = mix(uBakeHorizon * mix(1.12, 1.38, rainDay), vec3(0.74, 0.78, 0.84) * mix(1.0, 1.24, rainDay) * uBakePale * mix(0.22, 1.0, dayFactor), mix(0.32, 0.46, rainDay));
+            vec3 ovCol = mix(ovDark, ovLit, smoothstep(mix(0.08, 0.18, rainDay), mix(0.92, 0.82, rainDay), ovShade));
             stepCol = mix(stepCol, ovCol, uBakeOvercast * 0.86 * (1.0 - uBakeStorm * 0.65) * (1.0 - goldenBreak * 0.82));
           }
 
