@@ -1226,7 +1226,7 @@ function buildIceShack(def, idx, R) {
   g.box('painted', 2.54, 0.12, 2.54, { pos: [0, 0.22, 0], color: 0x6b5134 });
 
   // walls: base weathered plywood shell + horizontal plank courses with subtle shade shift, wear & lower frost/splash grime
-  const wallH = 2.05, wallY = 0.28 + wallH / 2;
+  const wallH = 2.28, wallY = 0.28 + wallH / 2;
   const plankN = 6, ph = wallH / plankN;
   const plankCols = Array.from({ length: plankN }, (_, k) => {
     const wear = k === 0 ? 0.74 : k === 1 ? 0.86 : 0.92 + rng() * 0.16;
@@ -1282,34 +1282,55 @@ function buildIceShack(def, idx, R) {
   g.box('painted', 0.54, 0.04, 0.035, { pos: [0.84, 1.62, 1.29], color: 0x3b2a1c });
   g.box('snow', 0.66, 0.05, 0.12, { pos: [0.84, 1.27, 1.29], color: 0xe6ebf0 });
 
-  // pitched plank/shingle roof + fascia + gable triangles + sculpted snow pillows
+  // pitched gable roof (^): ridge high at z=0, eaves overhanging low outward on both sides
+  const wallTop = 0.28 + wallH;
+  const rise = 0.65, halfW = 1.25, slope = rise / halfW;
+  const pitch = Math.atan2(rise, halfW);
+  const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+  const halfLen = 1.72; // covers z=0..1.52 (0.27 m eave overhang beyond wall face)
+  const slabTh = 0.09;
+  const midS = halfLen * 0.5;
+  const ridgeY = wallTop + rise;
   for (const sz of [-1, 1]) {
-    g.box('painted', 2.95, 0.09, 1.78, { pos: [0, 2.78, sz * 0.72], rot: [sz * -0.55, 0, 0], color: 0x41352a });
-    g.box('painted', 2.98, 0.11, 0.07, { pos: [0, 2.34, sz * 1.44], color: trim });
+    const slabZ = sz * (midS * cosP + slabTh * 0.5 * sinP);
+    const slabY = ridgeY - midS * sinP + slabTh * 0.5 * cosP;
+    g.box('painted', 2.98, slabTh, halfLen, { pos: [0, slabY, slabZ], rot: [sz * pitch, 0, 0], color: 0x41352a });
+    // eave fascia board tucked along the outer overhanging edge
+    const eaveZ = sz * (halfLen * cosP);
+    const eaveY = ridgeY - halfLen * sinP;
+    g.box('painted', 3.00, 0.10, 0.06, { pos: [0, eaveY + 0.02, eaveZ], color: trim });
   }
+  // watertight ridge cap along peak
+  g.box('painted', 3.02, 0.08, 0.18, { pos: [0, ridgeY + slabTh + 0.01, 0], color: 0x332920 });
+  // flush gable end triangles inside the pitched roof
   const tri = new THREE.Shape();
-  tri.moveTo(-1.25, 0); tri.lineTo(1.25, 0); tri.lineTo(0, 0.75); tri.closePath();
-  for (const ex of [-1.22, 1.14]) {
-    g.extrude('painted', tri, 0.09, 0.01, { pos: [ex, 2.33, 0], rot: [0, Math.PI / 2, 0], color: darkCol });
+  tri.moveTo(-halfW, 0); tri.lineTo(halfW, 0); tri.lineTo(0, rise); tri.closePath();
+  for (const ex of [-1.25, 1.16]) {
+    g.extrude('painted', tri, 0.09, 0.005, { pos: [ex, wallTop, 0], rot: [0, Math.PI / 2, 0], color: darkCol });
   }
-  // Roof snow with slightly uneven pillowed thickness
+  // Roof snow pillows resting on the OUTSIDE slopes (matching ^ pitch)
+  const snowTh = 0.11;
   for (const sz of [-1, 1]) {
-    addSnowPillow(g, 2.92, 1.62, 0.12, [0, 2.90, sz * 0.72], [sz * -0.55, 0, 0], 410 + idx * 7 + sz);
+    const snOff = slabTh + snowTh * 0.45;
+    const snZ = sz * (midS * cosP + snOff * sinP);
+    const snY = ridgeY - midS * sinP + snOff * cosP;
+    addSnowPillow(g, 2.94, halfLen - 0.06, snowTh, [0, snY, snZ], [sz * pitch, 0, 0], 410 + idx * 7 + sz);
   }
-  // Stove pipe chimney on ALL 4 shacks (varied side/height, storm collar + rain cap)
-  const chX = idx % 2 === 0 ? 0.72 : -0.68, chZ = idx < 2 ? -0.42 : -0.35;
+  // Stove pipe chimney punching cleanly through the back roof slope & snow (collar + rain cap)
+  const chX = idx % 2 === 0 ? 0.72 : -0.68, chZ = idx < 2 ? -0.45 : -0.38;
+  const roofAtCh = ridgeY - Math.abs(chZ) * slope + slabTh / cosP;
   const chH = 0.85 + (idx % 3) * 0.14;
-  g.cyl('metal', 0.11, 0.14, 0.14, 8, { pos: [chX, 2.86, chZ], color: 0x3b3f45 });
-  g.cyl('metal', 0.068, 0.078, chH, 9, { pos: [chX, 2.86 + chH / 2, chZ], color: 0x525860 });
-  g.cone('metal', 0.14, 0.08, 9, { pos: [chX, 2.86 + chH + 0.08, chZ], color: 0x2c3035 });
+  g.cyl('metal', 0.11, 0.14, 0.16, 8, { pos: [chX, roofAtCh + 0.04, chZ], color: 0x3b3f45 });
+  g.cyl('metal', 0.068, 0.078, chH + 0.3, 9, { pos: [chX, roofAtCh - 0.12 + (chH + 0.3) / 2, chZ], color: 0x525860 });
+  g.cone('metal', 0.14, 0.08, 9, { pos: [chX, roofAtCh + chH + 0.24, chZ], color: 0x2c3035 });
 
   // Single clean weathered corner trim battens + base splash board
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     g.box('painted', 0.13, wallH + 0.02, 0.13, { pos: [sx * 1.22, wallY, sz * 1.22], color: trim });
   }
   g.box('painted', 2.52, 0.16, 0.13, { pos: [0, 0.36, -1.2], color: 0x3b2d1f });
-  g.box('painted', 1.5, 0.42, 0.05, { pos: [0, 2.22, 1.29], color: 0x2c2118 });
-  g.signPlane(1.42, 0.36, R[`shack${idx}`], { pos: [0, 2.22, 1.325] });
+  g.box('painted', 1.5, 0.40, 0.05, { pos: [0, 2.24, 1.29], color: 0x2c2118 });
+  g.signPlane(1.42, 0.34, R[`shack${idx}`], { pos: [0, 2.24, 1.325] });
   return g;
 }
 function buildIcefishing(R) {
