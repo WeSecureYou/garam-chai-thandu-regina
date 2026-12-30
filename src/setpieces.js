@@ -1547,10 +1547,10 @@ function buildHaveli(R) {
 function buildElevator(R) {
   const c = new PartCollector();
   const lights = [];
-  const red = 0x9e4a34, redDark = 0x7e3826, cream = 0xd9c9a8;
-  // foundation + lower shaft with vertical battens
-  c.rbox('painted', 8.3, 1.1, 8.3, 0.06, { pos: [0, 0.55, 0], color: 0xa8a8a2 }, 2);
-  c.rbox('painted', 7.6, 11, 7.6, 0.08, { pos: [0, 1.1 + 5.5, 0], color: red, topColor: 0xb2573c }, 2);
+  const red = 0x7c3122, redDark = 0x592217, cream = 0xcbb898;
+  // foundation + lower shaft with weathered wood-cribbed barn-red siding & corner pilasters
+  c.rbox('painted', 8.35, 1.15, 8.35, 0.06, { pos: [0, 0.57, 0], color: 0x76746e, topColor: 0x8f8c84 }, 2);
+  c.rbox('painted', 7.6, 11, 7.6, 0.08, { pos: [0, 1.1 + 5.5, 0], color: red, topColor: 0x923d2b }, 2);
   for (let i = 0; i < 8; i++) {
     const x = -3.33 + i * 0.95;
     c.box('painted', 0.14, 11, 0.08, { pos: [x, 6.6, 3.82], color: redDark });
@@ -1558,29 +1558,38 @@ function buildElevator(R) {
     c.box('painted', 0.08, 11, 0.14, { pos: [3.82, 6.6, x], color: redDark });
     c.box('painted', 0.08, 11, 0.14, { pos: [-3.82, 6.6, x], color: redDark });
   }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    c.box('painted', 0.24, 11.1, 0.24, { pos: [sx * 3.74, 6.65, sz * 3.74], color: 0x4b1d14 });
+  }
   for (const y of [3.5, 7.5, 11.4]) {
-    c.rbox('painted', 7.85, 0.3, 7.85, 0.05, { pos: [0, y, 0], color: 0x6e4630 }, 1);
+    c.rbox('painted', 7.9, 0.28, 7.9, 0.04, { pos: [0, y, 0], color: 0x4a3122 }, 1);
   }
   addSnowPillow(c, 7.9, 0.3, 0.12, [0, 11.62, 3.8], [0, 0, 0], 801);
   addSnowPillow(c, 0.3, 7.9, 0.12, [3.8, 11.62, 0], [0, 0, 0], 802);
-  // upper shaft (headhouse base) + big mural front and east side
-  c.rbox('painted', 7.0, 7.6, 7.0, 0.08, { pos: [0, 12.1 + 3.8, 0], color: 0xb06a48, topColor: 0xbc7a52 }, 2);
-  c.rbox('painted', 6.86, 6.3, 0.1, 0.03, { pos: [0, 16.0, 3.53], color: 0x5b3a24 }, 1);
+  // upper shaft (headhouse base) in deeper weathered cedar-brown so the golden mural pops clearly
+  c.rbox('painted', 7.0, 7.6, 7.0, 0.08, { pos: [0, 12.1 + 3.8, 0], color: 0x7c4f33, topColor: 0x8f5e3e }, 2);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    c.box('painted', 0.22, 7.65, 0.22, { pos: [sx * 3.44, 15.9, sz * 3.44], color: 0x4f301e });
+  }
+  c.rbox('painted', 6.86, 6.3, 0.1, 0.03, { pos: [0, 16.0, 3.53], color: 0x452a19 }, 1);
   c.signPlane(6.6, 6.0, R.mural, { pos: [0, 16.0, 3.6] });
   c.signPlane(5.6, 5.8, R.mural, { pos: [3.54, 16.0, 0], rot: [0, Math.PI / 2, 0] });
-  // small windows on lower shaft
+  // small framed windows on lower shaft
   for (const [wx, wy, wz, ry] of [[-2, 9.5, 3.82, 0], [2.2, 5.5, 3.82, 0], [-3.82, 8.5, -1.5, -Math.PI / 2], [3.82, 4.5, 2, Math.PI / 2]]) {
-    c.rbox('glow', 0.7, 0.9, 0.06, 0.02, { pos: [wx, wy, wz], rot: [0, ry, 0], glowIndex: 13 }, 1);
-    c.rbox('snow', 0.8, 0.08, 0.14, 0.03, { pos: [wx, wy - 0.52, wz], rot: [0, ry, 0], color: 0xe8f1fa }, 1);
+    c.box('painted', 0.86, 1.06, 0.08, { pos: [wx, wy, wz], rot: [0, ry, 0], color: 0x3b2a1e });
+    c.box('glow', 0.68, 0.88, 0.06, { pos: [wx, wy, wz], rot: [0, ry, 0], glowIndex: 13 });
+    c.box('snow', 0.84, 0.08, 0.16, { pos: [wx, wy - 0.54, wz], rot: [0, ry, 0], color: 0xe8f1fa });
   }
   // cupola/headhouse + hipped roof to 25 m, spire ball to 26 m
   c.rbox('painted', 5.8, 2.4, 5.8, 0.07, { pos: [0, 20.9, 0], color: redDark }, 2);
-  c.rbox('glow', 1.3, 0.8, 0.06, 0.02, { pos: [0, 21.1, 2.93], glowIndex: 12 }, 1);
-  c.rbox('glow', 0.06, 0.8, 1.1, 0.02, { pos: [2.93, 21.1, 0], glowIndex: 12 }, 1);
-  c.rbox('painted', 6.3, 0.28, 6.3, 0.05, { pos: [0, 22.2, 0], color: 0xd99b26 }, 1);
-  c.cone('painted', 4.55, 2.7, 4, { pos: [0, 23.65, 0], rot: [0, Math.PI / 4, 0], color: 0x4c4f55, topColor: 0x5d6167 });
+  c.box('painted', 1.46, 0.96, 0.08, { pos: [0, 21.1, 2.91], color: 0x3b2a1e });
+  c.box('glow', 1.28, 0.78, 0.06, { pos: [0, 21.1, 2.93], glowIndex: 12 });
+  c.box('painted', 0.08, 0.96, 1.26, { pos: [2.91, 21.1, 0], color: 0x3b2a1e });
+  c.box('glow', 0.06, 0.78, 1.08, { pos: [2.93, 21.1, 0], glowIndex: 12 });
+  c.rbox('painted', 6.3, 0.28, 6.3, 0.05, { pos: [0, 22.2, 0], color: 0xb08022 }, 1);
+  c.cone('painted', 4.55, 2.7, 4, { pos: [0, 23.65, 0], rot: [0, Math.PI / 4, 0], color: 0x36393f, topColor: 0x484c52 });
   c.cone('snow', 2.5, 1.5, 4, { pos: [0, 24.35, 0], rot: [0, Math.PI / 4, 0], color: 0xe8f1fa, topColor: 0xffffff });
-  c.cyl('metal', 0.09, 0.13, 0.9, 8, { pos: [0, 25.35, 0], color: 0x8c2b1d });
+  c.cyl('metal', 0.09, 0.13, 0.9, 8, { pos: [0, 25.35, 0], color: 0x6e2418 });
   c.sphere('glow', 0.17, 9, 7, { pos: [0, 25.92, 0], glowIndex: 1 });
   // (spire tip ~26.1 m including beacon ball)
   addIcicles(c, [-2.9, 22.05, 3.1], [2.9, 22.05, 3.1], 12, 0.22, 810);
@@ -1592,60 +1601,80 @@ function buildElevator(R) {
   }
   // receiving shed attached at front (+Z)
   const shed = new PartCollector();
-  shed.rbox('painted', 5.2, 3.6, 4.0, 0.06, { pos: [0, 1.8, 0], color: 0xa85a3e }, 2);
-  shed.rbox('painted', 5.6, 0.12, 2.5, 0.03, { pos: [0, 4.05, -1.05], rot: [0.55, 0, 0], color: 0x5d4a38 }, 1);
-  shed.rbox('painted', 5.6, 0.12, 2.5, 0.03, { pos: [0, 4.05, 1.05], rot: [-0.55, 0, 0], color: 0x5d4a38 }, 1);
+  shed.rbox('painted', 5.2, 3.6, 4.0, 0.06, { pos: [0, 1.8, 0], color: 0x823e2a, topColor: 0x954932 }, 2);
+  shed.rbox('painted', 5.32, 0.28, 4.12, 0.03, { pos: [0, 0.14, 0], color: 0x696762 }, 1);
+  shed.rbox('painted', 5.6, 0.12, 2.5, 0.03, { pos: [0, 4.05, -1.05], rot: [0.55, 0, 0], color: 0x3f3730 }, 1);
+  shed.rbox('painted', 5.6, 0.12, 2.5, 0.03, { pos: [0, 4.05, 1.05], rot: [-0.55, 0, 0], color: 0x3f3730 }, 1);
   shed.rbox('snow', 5.6, 0.1, 2.2, 0.04, { pos: [0, 4.18, -1.05], rot: [0.55, 0, 0], color: 0xe8f1fa }, 1);
   shed.rbox('snow', 5.6, 0.1, 2.2, 0.04, { pos: [0, 4.18, 1.05], rot: [-0.55, 0, 0], color: 0xe8f1fa }, 1);
-  shed.rbox('painted', 2.2, 2.6, 0.1, 0.04, { pos: [-0.7, 1.5, 2.03], color: 0x4c4f55 }, 1);
-  for (let i = 0; i < 5; i++) shed.box('painted', 2.2, 0.05, 0.03, { pos: [-0.7, 0.6 + i * 0.5, 2.09], color: 0x33373d });
-  shed.rbox('glow', 0.8, 0.8, 0.06, 0.02, { pos: [1.7, 2.3, 2.03], glowIndex: 12 }, 1);
+  shed.box('painted', 2.4, 2.7, 0.12, { pos: [-0.7, 1.5, 2.02], color: 0x2c2e33 });
+  shed.box('painted', 2.15, 2.52, 0.1, { pos: [-0.7, 1.5, 2.05], color: 0x4e5359 });
+  for (let i = 0; i < 5; i++) shed.box('painted', 2.14, 0.045, 0.03, { pos: [-0.7, 0.6 + i * 0.48, 2.11], color: 0x2d3136 });
+  shed.box('painted', 0.96, 0.96, 0.08, { pos: [1.7, 2.3, 2.01], color: 0x3b2a1e });
+  shed.box('glow', 0.78, 0.78, 0.06, { pos: [1.7, 2.3, 2.03], glowIndex: 12 });
   shed.rbox('painted', 3.4, 0.66, 0.06, 0.02, { pos: [0, 3.35, 2.04], color: 0x2c2118 }, 1);
   shed.signPlane(3.3, 0.58, R.receiving, { pos: [0, 3.35, 2.08] });
   pushSub(c, shed, [0, 0, 5.9], 0, 1);
   // dock platform + ramp + barrels by the shed
-  c.rbox('painted', 5.4, 0.35, 1.6, 0.04, { pos: [0, 0.45, 8.6], color: 0x8a6a44 }, 1);
-  c.rbox('painted', 1.8, 0.12, 2.4, 0.03, { pos: [-2.2, 0.25, 9.8], rot: [0.22, 0, 0], color: 0x7a5c38 }, 1);
-  for (const [bx, bz, col] of [[2.0, 8.4, 0x2e5aa8], [2.5, 8.7, 0xb03a2e], [-1.8, 8.5, 0x59616b]]) {
+  c.rbox('painted', 5.4, 0.35, 1.6, 0.04, { pos: [0, 0.45, 8.6], color: 0x71583c }, 1);
+  c.rbox('painted', 1.8, 0.12, 2.4, 0.03, { pos: [-2.2, 0.25, 9.8], rot: [0.22, 0, 0], color: 0x624a30 }, 1);
+  for (const [bx, bz, col] of [[2.0, 8.4, 0x274d8e], [2.5, 8.7, 0x8c2e24], [-1.8, 8.5, 0x4b525a]]) {
     c.cyl('painted', 0.32, 0.32, 0.92, 12, { pos: [bx, 1.09, bz], color: col });
     c.cyl('snow', 0.33, 0.33, 0.07, 12, { pos: [bx, 1.58, bz], color: 0xe8f1fa });
   }
-  // west annex (long low shed)
+  // west annex (long low shed with concrete plinth & framed window)
   const annex = new PartCollector();
-  annex.rbox('painted', 6.0, 3.4, 5.0, 0.06, { pos: [0, 1.7, 0], color: 0x9e6a48 }, 2);
-  annex.rbox('painted', 6.5, 0.12, 3.1, 0.03, { pos: [0, 3.85, -1.3], rot: [0.5, 0, 0], color: 0x5d4a38 }, 1);
-  annex.rbox('painted', 6.5, 0.12, 3.1, 0.03, { pos: [0, 3.85, 1.3], rot: [-0.5, 0, 0], color: 0x5d4a38 }, 1);
+  annex.rbox('painted', 6.0, 3.4, 5.0, 0.06, { pos: [0, 1.7, 0], color: 0x7e4f34, topColor: 0x8e5c3e }, 2);
+  annex.rbox('painted', 6.12, 0.28, 5.12, 0.03, { pos: [0, 0.14, 0], color: 0x696762 }, 1);
+  annex.rbox('painted', 6.5, 0.12, 3.1, 0.03, { pos: [0, 3.85, -1.3], rot: [0.5, 0, 0], color: 0x3f3730 }, 1);
+  annex.rbox('painted', 6.5, 0.12, 3.1, 0.03, { pos: [0, 3.85, 1.3], rot: [-0.5, 0, 0], color: 0x3f3730 }, 1);
   annex.rbox('snow', 6.5, 0.1, 2.8, 0.04, { pos: [0, 3.98, -1.3], rot: [0.5, 0, 0], color: 0xe8f1fa }, 1);
   annex.rbox('snow', 6.5, 0.1, 2.8, 0.04, { pos: [0, 3.98, 1.3], rot: [-0.5, 0, 0], color: 0xe8f1fa }, 1);
-  annex.rbox('painted', 1.6, 2.4, 0.1, 0.04, { pos: [-1.5, 1.4, 2.53], color: 0x4c4f55 }, 1);
-  annex.rbox('glow', 0.9, 0.8, 0.06, 0.02, { pos: [1.6, 2.2, 2.53], glowIndex: 12 }, 1);
+  annex.box('painted', 1.6, 2.4, 0.1, { pos: [-1.5, 1.4, 2.53], color: 0x3b3f44 });
+  annex.box('painted', 1.06, 0.96, 0.08, { pos: [1.6, 2.2, 2.51], color: 0x3b2a1e });
+  annex.box('glow', 0.88, 0.78, 0.06, { pos: [1.6, 2.2, 2.53], glowIndex: 12 });
   pushSub(c, annex, [-6.9, 0, -0.6], 0, 1);
-  // twin silos east side with corrugated rings + snow cone roofs
+  // twin galvanized steel silos east side with concrete footings, seam rings, vertical flange & red-oxide roofs
   for (const sz of [-1.9, 2.9]) {
-    c.cyl('metal', 2.2, 2.2, 10.5, 20, { pos: [6.6, 5.25, sz], color: 0xb9c0c6, topColor: 0xcdd4db });
-    for (let i = 0; i < 5; i++) {
-      c.torus('metal', 2.22, 0.045, 6, 24, { pos: [6.6, 1.8 + i * 2.0, sz], rot: [Math.PI / 2, 0, 0], color: 0x8f979f });
+    c.cyl('painted', 2.34, 2.38, 0.42, 18, { pos: [6.6, 0.21, sz], color: 0x706e68 });
+    c.cyl('metal', 2.2, 2.2, 10.2, 20, { pos: [6.6, 5.42, sz], color: 0x7e8790, topColor: 0xb6bec6 });
+    for (let i = 0; i < 6; i++) {
+      c.torus('metal', 2.22, 0.042, 6, 24, { pos: [6.6, 1.6 + i * 1.65, sz], rot: [Math.PI / 2, 0, 0], color: 0x5c646c });
     }
-    c.cone('painted', 2.45, 1.6, 16, { pos: [6.6, 11.3, sz], color: 0x7e3826 });
+    c.box('metal', 0.12, 10.2, 0.14, { pos: [6.6, 5.42, sz + 2.2], color: 0x555d66 });
+    c.cone('painted', 2.48, 1.6, 16, { pos: [6.6, 11.3, sz], color: 0x62291c, topColor: 0x783526 });
+    c.torus('painted', 2.42, 0.06, 6, 18, { pos: [6.6, 10.52, sz], rot: [Math.PI / 2, 0, 0], color: 0x3b3f44 });
     c.cone('snow', 1.5, 1.0, 12, { pos: [6.6, 11.75, sz], color: 0xe8f1fa, topColor: 0xffffff });
-    c.cyl('metal', 0.08, 0.08, 1.4, 7, { pos: [6.6, 12.6, sz], color: 0x59616b });
+    c.cyl('metal', 0.08, 0.08, 1.4, 7, { pos: [6.6, 12.6, sz], color: 0x4b525a });
   }
-  // angled conveyor from ground east up to the headhouse
-  c.beam('painted', [7.6, 0.7, 5.6], [3.4, 19.2, 3.4], 0.34, 10, { color: 0x8c4a30 });
-  c.beam('painted', [7.6, 0.7, 5.6], [3.4, 19.2, 3.4], 0.4, 10, { color: 0x6e3826 });
-  for (const t of [0.3, 0.55, 0.8]) {
-    const x = lerp(7.6, 3.4, t), y = lerp(0.7, 19.2, t), z = lerp(5.6, 3.4, t);
-    c.rbox('painted', 0.9, 0.18, 0.9, 0.03, { pos: [x, y, z], color: 0xd99b26 }, 1);
+  // enclosed galvanized-steel grain conveyor gallery chute on grounded steel trestle legs
+  {
+    const a = new THREE.Vector3(7.6, 0.7, 5.6), b = new THREE.Vector3(3.4, 19.2, 3.4);
+    const dir = b.clone().sub(a), len = dir.length();
+    const mid = a.clone().add(b).multiplyScalar(0.5);
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+    const eul = new THREE.Euler().setFromQuaternion(q);
+    c.box('metal', 0.68, len, 0.52, { pos: [mid.x, mid.y, mid.z], rot: [eul.x, eul.y, eul.z], color: 0x646b73, topColor: 0x899199 });
+    c.box('painted', 0.76, len, 0.12, { pos: [mid.x, mid.y, mid.z], rot: [eul.x, eul.y, eul.z], color: 0x3b3f44 });
+    for (const t of [0.32, 0.60]) {
+      const px = lerp(a.x, b.x, t), py = lerp(a.y, b.y, t), pz = lerp(a.z, b.z, t);
+      c.cyl('painted', 0.30, 0.34, 0.38, 8, { pos: [px, 0.19, pz], color: 0x706e68 });
+      c.beam('metal', [px - 0.24, 0.34, pz], [px - 0.24, py, pz], 0.065, 6, { color: 0x484f56 });
+      c.beam('metal', [px + 0.24, 0.34, pz], [px + 0.24, py, pz], 0.065, 6, { color: 0x484f56 });
+      c.beam('metal', [px - 0.24, py * 0.5, pz], [px + 0.24, py * 0.5, pz], 0.045, 5, { color: 0x484f56 });
+    }
   }
   // office hut attached front-west of shaft
   const off = new PartCollector();
   off.rbox('painted', 3.2, 2.6, 2.6, 0.06, { pos: [0, 1.3, 0], color: cream }, 2);
-  off.rbox('painted', 3.6, 0.12, 1.9, 0.03, { pos: [0, 2.95, -0.62], rot: [0.5, 0, 0], color: 0x5d4a38 }, 1);
-  off.rbox('painted', 3.6, 0.12, 1.9, 0.03, { pos: [0, 2.95, 0.62], rot: [-0.5, 0, 0], color: 0x5d4a38 }, 1);
+  off.rbox('painted', 3.3, 0.26, 2.7, 0.03, { pos: [0, 0.13, 0], color: 0x696762 }, 1);
+  off.rbox('painted', 3.6, 0.12, 1.9, 0.03, { pos: [0, 2.95, -0.62], rot: [0.5, 0, 0], color: 0x3f3730 }, 1);
+  off.rbox('painted', 3.6, 0.12, 1.9, 0.03, { pos: [0, 2.95, 0.62], rot: [-0.5, 0, 0], color: 0x3f3730 }, 1);
   off.rbox('snow', 3.6, 0.09, 1.7, 0.03, { pos: [0, 3.05, -0.62], rot: [0.5, 0, 0], color: 0xe8f1fa }, 1);
   off.rbox('snow', 3.6, 0.09, 1.7, 0.03, { pos: [0, 3.05, 0.62], rot: [-0.5, 0, 0], color: 0xe8f1fa }, 1);
-  off.rbox('painted', 0.85, 1.95, 0.07, 0.03, { pos: [-0.7, 1.1, 1.32], color: 0x1f7a6d }, 1);
-  off.rbox('glow', 0.95, 0.8, 0.06, 0.02, { pos: [0.8, 1.7, 1.32], glowIndex: 12 }, 1);
+  off.box('painted', 0.85, 1.95, 0.07, { pos: [-0.7, 1.1, 1.32], color: 0x1a5c52 });
+  off.box('painted', 1.12, 0.96, 0.08, { pos: [0.8, 1.7, 1.30], color: 0x3b2a1e });
+  off.box('glow', 0.92, 0.78, 0.06, { pos: [0.8, 1.7, 1.32], glowIndex: 12 });
   off.rbox('painted', 2.2, 0.55, 0.06, 0.02, { pos: [0, 2.45, 1.34], color: 0x2c2118 }, 1);
   off.signPlane(2.1, 0.47, R.office, { pos: [0, 2.45, 1.375] });
   off.cyl('metal', 0.07, 0.09, 0.7, 8, { pos: [1.0, 3.3, -0.5], color: 0x59616b });
@@ -1670,24 +1699,17 @@ function buildTruckstop(R) {
   const c = new PartCollector();
   const lights = [];
   const steamEmitters = [];
-  // asphalt lot pad with snow patches, oil stains, parking lines
-  c.rbox('painted', 30, 0.08, 22, 0.02, { pos: [0, 0.04, 0], color: 0x4a4d52, topColor: 0x55585e }, 1);
-  for (const [x, z, s] of [[-10, 6, 3.4], [9, 7, 3], [0, -3.4, 4], [-7, -4, 2.6], [12, -2, 3.2], [4, 9.5, 2.4]]) {
-    c.cyl('snow', s * 0.5, s * 0.52, 0.03, 14, { pos: [x, 0.09, z], scale: [1.3, 1, 0.8], color: 0xdbe7f4, topColor: 0xf2f8fd });
-  }
-  for (const [x, z, s] of [[-3.5, 2.3, 1.1], [3.5, 1.6, 0.9], [7.6, -4.2, 1.3]]) {
-    c.cyl('painted', s, s, 0.015, 14, { pos: [x, 0.095, z], scale: [1.25, 1, 0.85], color: 0x23252a });
-  }
-  for (let i = 0; i < 6; i++) {
-    c.box('painted', 0.14, 0.02, 3.4, { pos: [-11.5 + i * 2.2, 0.095, 8.6], color: 0xe8e2c8 });
-  }
-  // main pump canopy (roof at 5.2 m on four columns)
+  // Asphalt lot pad, curb, oil stains, parking lines, rain wetness & winter snow now live flush in world.js (uTruck).
+  // main pump canopy (roof at 5.2 m on four columns with steel base guards & soffit ribs)
   for (const [cx2, cz2] of [[-7.4, -1.8], [7.4, -1.8], [-7.4, 5.8], [7.4, 5.8]]) {
-    c.cyl('metal', 0.14, 0.17, 5.0, 12, { pos: [cx2, 2.5, cz2], color: 0xb03a2e });
-    c.rbox('painted', 0.55, 0.5, 0.55, 0.05, { pos: [cx2, 0.25, cz2], color: 0xd9c9a8 }, 1);
+    c.cyl('metal', 0.14, 0.16, 4.9, 12, { pos: [cx2, 2.45, cz2], color: 0x3b3f45 });
+    c.rbox('painted', 0.44, 0.72, 0.44, 0.06, { pos: [cx2, 0.36, cz2], color: 0x9e9788, topColor: 0xb6afa0 }, 1);
+    c.rbox('painted', 0.48, 0.08, 0.48, 0.02, { pos: [cx2, 0.74, cz2], color: 0x8a281d }, 1);
   }
-  c.rbox('painted', 17.4, 0.38, 10.4, 0.08, { pos: [0, 5.25, 2.0], color: 0xe8dcc0, topColor: 0xf2e8d2 }, 2);
-  c.rbox('painted', 17.5, 0.62, 10.5, 0.06, { pos: [0, 4.98, 2.0], color: 0xb03a2e }, 1);
+  c.rbox('painted', 17.4, 0.32, 10.4, 0.06, { pos: [0, 5.28, 2.0], color: 0xd4cbb8, topColor: 0xe3dac8 }, 2);
+  c.rbox('painted', 17.5, 0.56, 10.5, 0.05, { pos: [0, 4.96, 2.0], color: 0x8c281c }, 1);
+  c.rbox('painted', 17.56, 0.07, 10.56, 0.015, { pos: [0, 5.14, 2.0], color: 0xe6dcc6 }, 1);
+  c.rbox('painted', 17.56, 0.07, 10.56, 0.015, { pos: [0, 4.74, 2.0], color: 0x2c2f34 }, 1);
   addSnowPillow(c, 17.2, 10.2, 0.16, [0, 5.5, 2.0], [0, 0, 0], 905);
   addIcicles(c, [-8.4, 4.72, 7.28], [8.4, 4.72, 7.28], 20, 0.2, 910);
   // under-canopy light discs
@@ -1748,13 +1770,14 @@ function buildTruckstop(R) {
     addStool(c, [tx - 0.95, 0.05, -3.9], 1.2);
     addStool(c, [tx + 0.95, 0.05, -3.9], -0.4);
   }
-  // tyre-repair shed back-right
+  // tyre-repair shed back-right (weathered corrugated slate steel + dark plinth)
   const shed = new PartCollector();
-  shed.rbox('painted', 7, 3.3, 5, 0.07, { pos: [0, 1.65, 0], color: 0x2a7a8c, topColor: 0x3691a6 }, 2);
+  shed.rbox('painted', 7, 3.3, 5, 0.07, { pos: [0, 1.65, 0], color: 0x3b5862, topColor: 0x4b6a75 }, 2);
+  shed.rbox('painted', 7.12, 0.26, 5.12, 0.03, { pos: [0, 0.13, 0], color: 0x5c5b57 }, 1);
   for (let i = 0; i < 9; i++) {
-    shed.box('painted', 0.12, 3.3, 0.06, { pos: [-3.2 + i * 0.8, 1.65, 2.52], color: 0x1f6474 });
+    shed.box('painted', 0.12, 3.1, 0.06, { pos: [-3.2 + i * 0.8, 1.75, 2.52], color: 0x2c434b });
   }
-  shed.rbox('painted', 7.4, 0.16, 5.4, 0.04, { pos: [0, 3.42, 0], rot: [0, 0, 0], color: 0x5d4a38 }, 1);
+  shed.rbox('painted', 7.4, 0.16, 5.4, 0.04, { pos: [0, 3.42, 0], rot: [0, 0, 0], color: 0x473e34 }, 1);
   shed.rbox('snow', 7.3, 0.13, 5.3, 0.05, { pos: [0, 3.56, 0], color: 0xe8f1fa, topColor: 0xffffff }, 1);
   shed.rbox('painted', 3.4, 0.68, 0.08, 0.02, { pos: [-1.2, 2.85, 2.54], color: 0x2c2118 }, 1);
   shed.signPlane(3.3, 0.6, R.tyre, { pos: [-1.2, 2.85, 2.59] });

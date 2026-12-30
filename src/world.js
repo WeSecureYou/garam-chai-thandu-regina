@@ -214,6 +214,7 @@ function groundMats(U, opt, gU, M) {
       uLP: U.lampP, uLC: U.lampC, uLN: U.lampN, uCarW: U.carW, uRain: U.rain,
       uCarC: U.carC || { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
       uGarba: (U.garba ||= { value: new THREE.Vector3(1e6, 1e6, 0) }),
+      uTruck: (U.truck ||= { value: new THREE.Vector3(1e6, 1e6, 0) }),
     });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${base ? '' : 'attribute vec4 a1,a2; varying vec4 v1,v2;'} varying vec2 vW;`)
@@ -233,6 +234,7 @@ uniform vec3 uGA,uGB;
 ${SNOW_GLSL}
 uniform vec3 uSun;
 uniform vec3 uGarba;
+uniform vec3 uTruck;
 uniform vec4 uCarP[8],uCarC[8];
 ${LAMP_GLSL}
 ${SCAN_GLSL}
@@ -1296,6 +1298,93 @@ vec2 pudRip(vec2 p,float t,float pool){
               gWet=mix(gWet,gW2,pM);
               gPud=mix(gPud,gP2,pM);
               gSpec=mix(gSpec,.50,pM);
+            }
+          }
+          // Truck stop asphalt lot (30 x 22 m rotated by uTruck.z): real aggregate asphalt, concrete perimeter curb, parking lines, oil grime, rain puddles & winter snow
+          vec2 tRel=vW-uTruck.xy;
+          if(dot(tRel,tRel)<460.){
+            float tCy=cos(uTruck.z), tSy=sin(uTruck.z);
+            vec2 tL=vec2(tRel.x*tCy-tRel.y*tSy, tRel.x*tSy+tRel.y*tCy);
+            vec2 tA=abs(tL);
+            float tFw=max(pixelFootprint,.004);
+            // Worn gravel/soil apron blending the outer curb softly into grass
+            float tEdg=max(tA.x-15.0,tA.y-11.0)+(n2.r-.5)*.45+(n3.g-.5)*.22;
+            float tApron=(1.-smoothstep(-.05,1.25,tEdg))*smoothstep(-.15,.15,max(tA.x-14.95,tA.y-10.95));
+            c=mix(c,mix(vec3(.16,.14,.10),vec3(.24,.215,.165),n2.g),tApron*.58*(1.-sm*.75));
+            // Outer contact shadow just off the curb
+            float tSh=1.-.30*(1.-smoothstep(0.,.30,max(tA.x-15.0,tA.y-11.0)))*smoothstep(-.04,.02,max(tA.x-15.0,tA.y-11.0));
+            c*=mix(tSh,1.,sm*.55);
+            // Rounded-corner lot rectangle mask
+            vec2 qR=max(tA-vec2(13.8,9.8),0.);
+            float tSd=length(qR)+min(max(tA.x-13.8,tA.y-9.8),0.)-1.2;
+            float tM=1.-smoothstep(-tFw,tFw,tSd);
+            if(tM>.002){
+              vec2 aU=vW/2.4+warp*.06;
+              vec3 cTex=scD(aU,4);
+              vec2 cNm=sN(aU,4)*.42;
+              float tGrVal=0., tAgg=.5;
+              if(gDCam<60.){
+                vec4 gr=textureGrad(tGrit,ROT1*vW/1.25,ROT1*wpX/1.25,ROT1*wpY/1.25);
+                tGrVal=(gr.r-.5)*2.*(1.-smoothstep(32.,60.,gDCam));
+                tAgg=gr.a;
+              }
+              // Base weathered dark diesel asphalt + hairline cracks
+              vec3 aspCol=vec3(.115,.112,.108)*(.86+.26*n1.b+(n2.g-.5)*.28)*max(.42,1.+tGrVal*.58);
+              aspCol*=mix(clamp(cTex,vec3(.70),vec3(1.25)),vec3(1.),gFar*.55);
+              if(gDCam<45.){
+                vec4 wr=textureGrad(tWear,vW/9.1+.21,wpX/9.1,wpY/9.1);
+                float crk=max(crackLine(wr.r*.25,.006),crackLine(wr.g*.25-.005,.004)*.55)*(1.-smoothstep(24.,45.,gDCam));
+                aspCol*=1.-crk*.58;
+              }
+              // Diesel / oil dark staining around the pump islands (-3.5,2) & (3.5,2) and tyre shed (7.6,-4.2)
+              float oil1=exp(-dot(tL-vec2(-3.5,2.3),tL-vec2(-3.5,2.3))/4.2);
+              float oil2=exp(-dot(tL-vec2(3.5,1.6),tL-vec2(3.5,1.6))/3.6);
+              float oil3=exp(-dot(tL-vec2(7.6,-4.2),tL-vec2(7.6,-4.2))/3.2);
+              float oilM=clamp((oil1*.65+oil2*.58+oil3*.62)*(.65+.55*n2.r),0.,.85);
+              aspCol*=mix(1.,.42,oilM);
+              // Concrete perimeter curb (32 cm wide around the rounded rectangle)
+              float isCurb=smoothstep(-.38-tFw,-.32+tFw,tSd);
+              float cSeg=abs(fract((tL.x+tL.y)/1.5)-.5);
+              float cJ=bnd(.5-cSeg,0.,.012)*(1.-gFar*.5);
+              vec3 curbCol=mix(vec3(.28,.268,.246),vec3(.38,.365,.332),n2.r*.6+n3.g*.4)*mix(clamp(cTex,vec3(.65),vec3(1.25)),vec3(1.),gFar*.55);
+              curbCol=mix(curbCol,vec3(.07,.06,.05),cJ*.72);
+              // Faded painted yellow parking lines (6 stalls along front-west edge)
+              float lineZ=smoothstep(6.7,6.75,tL.y)*(1.-smoothstep(10.0,10.05,tL.y));
+              float lineIdx=floor((tL.x+11.55)/2.2);
+              float lineX=bnd(fract((tL.x+11.55)/2.2)*2.2,0.,.065)*step(0.,lineIdx)*step(lineIdx,5.5);
+              float pWear=.58+.42*smoothstep(.35,.75,n2.g);
+              float paintM=lineZ*lineX*(1.-isCurb)*(1.-sm*.7);
+              aspCol=mix(aspCol,vec3(.62,.50,.18)*(.86+.24*n3.r),paintM*.72*pWear);
+              // Combine asphalt & concrete curb
+              vec3 tCol=mix(aspCol,curbCol,isCurb);
+              float tR=mix(mix(.88,.72,tAgg),mix(.84,.72,tAgg),isCurb);
+              tR=mix(tR,.34,oilM*(1.-isCurb));
+              vec2 tNm=cNm*(1.-gFar*.8);
+              // Winter snow: ploughed traffic lanes under canopy stay bare/damp, banked drifts along edges & corners
+              float underCanopy=(1.-smoothstep(6.2,9.2,abs(tL.x)))*(1.-smoothstep(3.8,5.8,abs(tL.y-2.0)));
+              float edgeBank=smoothstep(-2.4,-.15,tSd+(n2.r-.5)*.9);
+              float drift=smoothstep(.44,.76,big*.74+n2.r*.26+(n3.g-.5)*.22);
+              float tSn=clamp(max(edgeBank*.92,drift*(1.-underCanopy*.90)*.62),0.,1.)*sm;
+              // Rain wetness & puddles
+              float tPf=n1.r*.56+n2.g*.44+(n3.r-.5)*.05;
+              float tPTh=.63-uSoak*.10, tPEw=.012+tFw*.7;
+              float tP2=pudEnable*smoothstep(tPTh-tPEw,tPTh+tPEw,tPf)*(1.-smoothstep(.05,.30,tSn))*(1.-isCurb*.7);
+              float tPRim=pudEnable*smoothstep(tPTh-.055,tPTh-.004,tPf)*(1.-tP2)*(1.-smoothstep(.05,.30,tSn))*(1.-isCurb*.7);
+              float tW2=max(gWl*SOAK(smoothstep(.38,.68,n2.r*.7+n1.b*.3)),min(1.,uRain*1.5)*(.78+.3*n2.g))*(1.-smoothstep(.15,.72,tSn));
+              tCol*=mix(1.,.42,max(tW2*.88,tP2))*(1.-tPRim*.28);
+              tR=mix(tR,mix(.20,.08,(1.-smoothstep(.18,.72,tAgg))),tW2);
+              tR=mix(tR,.04,tP2);
+              tNm=tNm*mix(1.,.36,tW2)*mix(1.,.06,tP2)+pudRip(vW,uTime,tP2);
+              tCol=mix(tCol,snowCol,tSn);
+              tR=mix(tR,snowR,tSn);
+              tNm=mix(tNm,snN,tSn);
+              c=mix(c,tCol,tM);
+              gR=mix(gR,tR,tM);
+              gN=mix(gN,tNm,tM);
+              gSnow=mix(gSnow,tSn,tM);
+              gWet=mix(gWet,tW2,tM);
+              gPud=mix(gPud,tP2,tM);
+              gSpec=mix(gSpec,.52,tM);
             }
           }
         }
