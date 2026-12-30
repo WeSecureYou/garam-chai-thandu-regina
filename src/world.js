@@ -842,16 +842,18 @@ vec2 pudRip(vec2 p,float t,float pool){
                     float lid=1.-smoothstep(.35-f,.35+f,rM);
                     float gap=1.-smoothstep(.008,.018+f,abs(rM-.35));
                     float pat=0.;
-                    if(hi>.25 && gDCam<26. && lid>.01){
+                    if(hi>.25 && gDCam<40. && lid>.01){
                       float ang=atan(dM.y,dM.x);
                       float ringP=smoothstep(.2,.8,cos(rM*56.))*step(.08,rM)*step(rM,.31);
                       float radP=smoothstep(.3,.85,cos(ang*12.))*step(.12,rM)*step(rM,.29);
                       float keyH=max(1.-smoothstep(.02,.03+f,length(dM-vec2(.24,0.))),1.-smoothstep(.02,.03+f,length(dM+vec2(.24,0.))));
-                      pat=max(ringP,radP)*(1.-smoothstep(14.,26.,gDCam))*(1.-keyH);
+                      pat=max(ringP,radP)*(1.-smoothstep(22.,40.,gDCam))*(1.-keyH);
                       lid*=1.-keyH*.85;
                     }
-                    vec3 ironCol=mix(vec3(.042,.040,.038),vec3(.082,.062,.046),n3.r*.6)*(.85+.45*pat);
-                    asp*=1.-collar*.48;
+                    vec3 ironCol=mix(vec3(.038,.036,.034),vec3(.090,.068,.050),n3.r*.6)*(.76+.68*pat);
+                    float grSn=sm*(.26+.28*uSnow)*(1.-pat*.86)*lid;
+                    ironCol=mix(ironCol,snowCol*.86,grSn);
+                    asp*=1.-collar*(.48+.18*sm);
                     asp=mix(asp,ironCol,frame);
                     asp*=1.-gap*.68;
                     if(rM>.01){
@@ -859,8 +861,11 @@ vec2 pudRip(vec2 p,float t,float pool){
                       float rimSlp=(1.-smoothstep(0.,.035,abs(rM-.39)))*sign(rM-.35);
                       aN=mix(aN,-rDir*.85,frame*abs(rimSlp));
                     }
-                    baseR=mix(baseR,mix(.42,.26,pat),frame);
-                    gMetal=max(gMetal,frame*.78);
+                    baseR=mix(baseR,mix(.42,.22,pat),frame);
+                    baseR=mix(baseR,.78,grSn*frame);
+                    baseR=mix(baseR,.20,collar*sm*.6);
+                    gWet=max(gWet,collar*sm*.48);
+                    gMetal=max(gMetal,frame*.78*(1.-grSn*.8));
                     gPaint*=1.-frame;
                   }
                 }
@@ -1374,8 +1379,8 @@ vec2 pudRip(vec2 p,float t,float pool){
           }
         }`);
   };
-  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v22';
-  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v18';
+  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v23';
+  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v19';
   const base = new THREE.Mesh(new THREE.PlaneGeometry(36000, 36000).rotateX(-Math.PI / 2), bm); base.position.y = -.03; base.receiveShadow = true; base.renderOrder = 4.9;
   // The land is painted after everything that stands on it, so no work goes into ground hidden behind buildings, cars and
   // trees. Its layers are stacked in order without writing depth; this last invisible sheet gives them all one depth.
