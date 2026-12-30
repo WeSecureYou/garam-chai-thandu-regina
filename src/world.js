@@ -1715,27 +1715,48 @@ export class City {
   }
   bank(geo, G) { const m = new THREE.Mesh(geo, this.bankMat ||= bankMaterial()); m.receiveShadow = true; m.scale.y = this.bankY(); m.visible = m.scale.y > .02; m.userData.bank = 1; this.banks.add(m); G.add(m); this.bankNew = true; }
   // ----- the background builder. Squares come back ready made; until it is up, or if it fails, they are built here in steps
-  hire() {
+  helperNew() { return new Worker(helperUrl + (helperUrl.includes('?') ? '&' : '?') + (LEAN ? 'lean=1&' : '') + 'lite=' + LITE, { type: 'module' }); }
+  brief(w) { w.postMessage({ nr: this.M.nr, detail: this.detail, clusters: this.lod.clusters }); }
+  hire(w) {
     if (this.hired) return; this.hired = 1; this.sent = new Map(); this.back = [];
     try {
-      const w = new Worker(helperUrl + (helperUrl.includes('?') ? '&' : '?') + (LEAN ? 'lean=1&' : '') + 'lite=' + LITE, { type: 'module' });
+      const up = w; w ||= this.helperNew();
       const quit = e => { console.warn('block builder', e?.message || ''); w.terminate(); this.helper = null; this.sent.clear(); this.lx = null; };
-      w.onerror = quit; w.onmessage = ({ data: m }) => { if (m.ready) { w.postMessage({ nr: this.M.nr, detail: this.detail, clusters: this.lod.clusters }); this.helper = w; return; } if (this.sent.delete(m.k)) m.bad ? quit({ message: m.bad }) : this.back.push(m); };
+      w.onerror = quit; w.onmessage = ({ data: m }) => { if (m.ready) { this.brief(w); this.helper = w; return; } if (this.sent.delete(m.k)) m.bad ? quit({ message: m.bad }) : this.back.push(m); };
+      if (up) this.helper = w;
     } catch (e) { console.warn('block builder', e); }
   }
-  send(k) {
-    const d = this.T.get(k); if (!d) return this.tiles.set(k, new THREE.Group()); const slim = new Map(), [i, j] = k.split(',').map(Number), cx = (i + .5) * TILE, cz = (j + .5) * TILE;
+  // While the game opens several builders work side by side, and the page gets on with cars and people. One of them stays on
+  // for the drive. If any of them fails, what is left goes back in the queue and is built here, as before.
+  crew(n) {
+    this.hands = []; if (typeof Worker === 'undefined') return;
+    try { for (let i = 0; i < n; i++) { const w = this.helperNew(), h = { w, up: false, n: 0 }; this.hands.push(h); w.onerror = e => this.strike(e.message); w.onmessage = ({ data: m }) => { if (m.ready) { this.brief(w); h.up = true; } else { h.n--; if (m.bad) return this.strike(m.bad); this.raised(m); } this.deal(); }; } } catch (e) { this.strike(e.message); }
+  }
+  deal() { const R = this.raise_; if (!R) return; for (let r = 0; r < 2; r++) for (const h of this.hands) if (h.up && h.n <= r && R.list.length) { h.n++; h.w.postMessage(this.parcel(R.list.shift())); } if (!R.left.size) this.dismiss(); }
+  raised(m) { if (!this.raise_?.left.delete(m.k) || this.tiles.has(m.k)) return; const it = this.settle(m, true); let r; do r = it.next(); while (!r.done); this.put(m.k, r.value); }
+  strike(why) { console.warn('block builders', why || ''); for (const h of this.hands) h.w.terminate(); this.hands = []; const R = this.raise_; if (R) { this.queue.unshift(...[...R.left].map(k => [0, k])); this.raise_ = null; R.done(); } }
+  dismiss() { const R = this.raise_; this.raise_ = null; const [first, ...rest] = this.hands; for (const h of rest) h.w.terminate(); this.hands = []; if (first?.up) this.hire(first.w); else first?.w.terminate(); R.done(); }
+  // orders all squares round here but the outermost `keep`, and builds the far city meanwhile. Await it before the first picture
+  raise(x, z, keep) {
+    this.update(x, z, 2); if (!this.hands?.length) return Promise.resolve(); const list = this.queue.splice(0, Math.max(0, this.queue.length - keep)).map(q => q[1]).filter(k => this.T.get(k));
+    const all = new Promise(done => { this.raise_ = { list, left: new Set(list), done }; this.deal(); });
+    for (let i = 0; i < 30 && this.beyond.busy; i++) this.beyond.update(x, z, true); return all;
+  }
+  put(k, t) { this.tiles.set(k, t); this.group.add(t); t.husk = huskRound(t, 12); }
+  send(k) { if (!this.T.get(k)) return this.tiles.set(k, new THREE.Group()); this.sent.set(k, 1); this.helper.postMessage(this.parcel(k)); }
+  parcel(k) {
+    const d = this.T.get(k), slim = new Map(), [i, j] = k.split(',').map(Number), cx = (i + .5) * TILE, cz = (j + .5) * TILE;
     const e = d.e.map(([e, s]) => { let q = slim.get(e); if (!q) slim.set(e, q = { id: e.id, a: e.a, b: e.b, w: e.w, len: e.len, p: e.p, cum: e.cum }); return [q, s]; });
     const b = d.b.map(({ i, k, h, f, n, name, p, x, z, r, look }) => ({ i, k, h, f, n, name, p, x, z, r, look }));
-    this.sent.set(k, 1); this.helper.postMessage({ k, b, e, zones: this.zones.filter(([x, z, r]) => Math.max(Math.abs(x - cx), Math.abs(z - cz)) < TILE / 2 + r + 32) });
+    return { k, b, e, zones: this.zones.filter(([x, z, r]) => Math.max(Math.abs(x - cx), Math.abs(z - cz)) < TILE / 2 + r + 32) };
   }
   // a finished square: its numbers go to the graphics chip a little per frame, and only then is it shown
-  *settle(m) {
+  *settle(m, opening) {
     const G = new THREE.Group(), geo = q => { const g = new THREE.BufferGeometry(); for (const [n, a] of q.attr) g.setAttribute(n, new THREE.BufferAttribute(a, 3)); return g; };
     if (m.bk) { const g = geo(m.bk); g.setIndex(new THREE.BufferAttribute(m.bk.ix, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...m.bk.ball), m.bk.ball[3]); this.bank(g, G); yield; }
     if (m.g) { this.lod.add(geo(m.g), this.mat, G, 0, m.g.bins); yield; }
-    const seen = new Set(), feed = []; G.traverse(o => { if (o.geometry) for (const a of [...Object.values(o.geometry.attributes), o.geometry.index]) if (a && !seen.has(a)) { seen.add(a); feed.push(a); } });
-    let n = 0; for (const a of feed) { if (n && n + a.array.byteLength > 1.6e6) { yield 'chip'; n = 0; } n += a.array.byteLength; Feed.add(a); } do yield 'chip'; while (Feed.busy && !this.rush);
+    const seen = new Set(), feed = []; if (!opening) G.traverse(o => { if (o.geometry) for (const a of [...Object.values(o.geometry.attributes), o.geometry.index]) if (a && !seen.has(a)) { seen.add(a); feed.push(a); } });
+    let n = 0; for (const a of feed) { if (n && n + a.array.byteLength > 1.6e6) { yield 'chip'; n = 0; } n += a.array.byteLength; Feed.add(a); } if (!opening) do yield 'chip'; while (Feed.busy && !this.rush);
     const s = this.T.get(m.k)?.s; if (s?.length) { G.add(this.signs(s)); yield; }
     const kit = facadeKit(this.T.get(m.k)?.b, this.mat); if (kit) { G.add(kit); yield; }
     this.tileMeta.set(m.k, m.meta); return G;
@@ -1766,15 +1787,18 @@ export class City {
       for (const [k, t] of this.tiles) { const [i, j] = k.split(',').map(Number); if (Math.hypot(i - cx, j - cz) > R + 1.6) { this.group.remove(t); t.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.userData.lod) this.lod.drop(o); if (o.userData.kit) kitDrop(o); if (o.userData.bank) this.banks.delete(o); if (o.userData.sign) { o.material.map.dispose(); o.material.dispose(); this.signMat.splice(this.signMat.indexOf(o.material), 1); } }); this.tiles.delete(k); this.tileMeta.delete(k); } } }
     // nearest tiles first, leaning towards where you are heading; anything close by is never left waiting
     if (this.queue.length > 1 && (this.qn = (this.qn || 0) + 1) % 8 === 0) { const px = (x + vx * 2.5) / TILE - .5, pz = (z + vz * 2.5) / TILE - .5; for (const q of this.queue) { const [i, j] = q[1].split(',').map(Number); q[0] = Math.hypot(i - px, j - pz); } this.queue.sort((a, b) => a[0] - b[0]); if (this.queue[0][0] < 1.6) budget++; }
-    const put = (k, t) => { this.tiles.set(k, t); this.group.add(t); t.husk = huskRound(t, 12); }, near = this.queue[0]?.[0] ?? 9;
+    const put = (k, t) => this.put(k, t), near = this.queue[0]?.[0] ?? 9;
     if (whole) { if (this.job) { const { k, it } = this.job; let r; this.rush = true; /* no frames are drawn in here, so nothing would ever empty the feed */ try { do r = it.next(); while (!r.done); } finally { this.rush = false; } this.job = null; put(k, r.value); } while (budget-- > 0 && this.queue.length) { const [, k] = this.queue.shift(); put(k, this.build(k)); } }
     else if (this.helper) {
       while (this.sent.size < 2 && this.queue.length) { const k = this.queue.shift()[1]; if (!this.tiles.has(k)) this.send(k); }
       if (!this.job && this.back.length) { const m = this.back.shift(), [i, j] = m.k.split(',').map(Number); if (!this.tiles.has(m.k) && Math.hypot(i - cx, j - cz) <= R + 1.6) this.job = { k: m.k, it: this.settle(m) }; }
       const end = performance.now() + 1.5; while (this.job) { const r = this.job.it.next(); if (r.done) { put(this.job.k, r.value); this.job = null; } if (r.done || r.value || performance.now() > end) break; }
     } else if (this.job || this.queue.length) { if (!this.hired) this.hire(); const end = performance.now() + (near < 1.3 ? 6 : 3); do { if (!this.job) { const k = this.queue.shift()[1]; this.job = { k, it: this.steps(k) }; } const r = this.job.it.next(); if (r.done) { put(this.job.k, r.value); this.job = null; if (!this.queue.length) break; } } while (performance.now() < end); }
+    this.around(x, z, whole);
+    return this.queue.length + (this.job ? 1 : 0) + (this.sent?.size || 0) + (this.back?.length || 0); }
+  around(x, z, whole) {
     this.beyond.update(x, z, whole);
     this.kitBusy = kitUpdate(x, z, this.view > 900 ? 70 : this.view > 600 ? 55 : 40, whole);
-    return this.queue.length + (this.job ? 1 : 0) + (this.sent?.size || 0) + (this.back?.length || 0); }
+  }
   night(v) { for (const m of this.signMat) m.emissiveIntensity = .08 + v * .95; }
 }
