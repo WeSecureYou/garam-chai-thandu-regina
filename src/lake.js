@@ -12,9 +12,19 @@ import { LEAN } from './lean.js';
 
 export const LEVEL = .14;                 // the still surface, above the flat ground it hides
 const G0 = 9.81, TAU = Math.PI * 2;
-const WAVES = [ // wavelength m, height m, turned off the wind, start
-  [9.1, .038, .05, 0], [5.9, .025, .62, 1.7], [3.8, .015, -.71, 4.1], [2.5, .011, .31, 2.3], [1.65, .0074, -1.17, 5.2], [1.1, .0046, 1.29, .9]];
-const QS = .75;                            // how sharp the crests are
+// Eight real deep-water wavelengths, directions, initial phases and crest sharpnesses.
+// Dispersion speed = sqrt(g * k); heights scaled for a prairie lake. Method ported from CoveRT (src/swell.ts, MIT).
+const WAVES = [ // [wavelength m, height m, angle off wind rad, phase rad, crest sharpness]
+  [12.90, .036,  0.18,  0.81, .48],
+  [ 9.44, .025, -0.77,  0.18, .55],
+  [ 6.12, .017,  1.57, -1.02, .46],
+  [ 4.05, .012,  0.36,  0.57, .64],
+  [ 2.27, .007, -0.28,  3.24, .66],
+  [ 1.56, .0046, -1.87, 1.40, .48],
+  [ 0.97, .0034,  0.18, 0.14, .43],
+  [ 0.72, .0022,  1.12, 0.32, .61],
+];
+const NW = WAVES.length;
 const WIND = [.92, .39];                   // the way the snow and the clouds go too
 export const depthOf = s => s <= 0 ? 0 : Math.min(5, s < 2 ? s * .2 : .4 + (s - 2) * .354);
 const sat = v => v < 0 ? 0 : v > 1 ? 1 : v;
@@ -145,35 +155,131 @@ function gridGeo(n, fine, R) {
 }
 
 // ---------- shaders ----------
+// Multi-scale rotated non-repeating rounded river stones & pebbles (DeerRT src/plants.ts palette, MIT).
+export const PEBBLES_GLSL = `
+vec2 pebHash(vec2 p){ p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))); return fract(sin(p)*43758.5453); }
+// returns vec4(coverage, toneHash, domeShade, baseAO)
+vec4 pebLayer(vec2 p, float scale, float density){
+  vec2 q=p*scale, i=floor(q), f=fract(q);
+  float cov=0., hOut=0., shade=1., ao=0.;
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+    vec2 g=vec2(float(x),float(y)), h=pebHash(i+g), h2=pebHash(i+g+vec2(17.3,41.7));
+    if(h2.x<density) continue;
+    vec2 ctr=g+.18+h*.64;
+    vec2 d=f-ctr;
+    float ang=h2.y*6.28318, ca=cos(ang), sa=sin(ang);
+    vec2 rd=vec2(ca*d.x-sa*d.y, sa*d.x+ca*d.y);
+    float rx=.14+h.x*.15, ry=rx*(.58+h2.y*.36);
+    float r0=length(rd/vec2(rx,ry));
+    if(r0>1.62) continue;
+    float pa=atan(rd.y,rd.x);
+    float r=r0*(1.+.11*sin(pa*3.+h.y*6.28)+.06*cos(pa*2.-h2.x*6.28));
+    float c=1.-smoothstep(.76,1.02,r);
+    ao=max(ao,(1.-smoothstep(.88,1.32,r))*(1.-c));
+    if(c>cov){
+      cov=c;
+      hOut=fract(h.x*5.17+h2.y*3.13+h.y*1.91);
+      float z=sqrt(max(0.,1.-min(r*r,1.)));
+      shade=clamp(.50+.56*z-.26*(rd.x/rx)-.18*(rd.y/ry),.34,1.22);
+    }
+  }
+  return vec4(cov,hOut,shade,ao);
+}
+vec3 pebColor(float h){
+  if(h<.14) return vec3(.22,.20,.165);
+  if(h<.28) return vec3(.135,.13,.118);
+  if(h<.42) return vec3(.30,.26,.20);
+  if(h<.56) return vec3(.085,.080,.072);
+  if(h<.70) return vec3(.23,.175,.132);
+  if(h<.84) return vec3(.155,.168,.145);
+  return vec3(.37,.335,.275);
+}
+`;
+
+// Shared non-repeating shoreline warp, slow swash cycle, and continuous bed elevation.
+export const SHORE_MATH = `
+float sh2(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
+float vn2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(sh2(i),sh2(i+vec2(1.,0.)),f.x),mix(sh2(i+vec2(0.,1.)),sh2(i+vec2(1.,1.)),f.x),f.y); }
+// Smooth multi-scale bays and points so the shoreline never reads as a straight polygon edge.
+float shoreWarp(vec2 p){
+  return (vn2(p*.068)-.5)*1.15+(vn2(p*.21+vec2(11.7,4.3))-.5)*.55+(vn2(p*.58+vec2(29.3,17.1))-.5)*.22;
+}
+// Slow, small, alongshore-asynchronous swash (returns runIn m, wetTop m, phase 0..1).
+vec3 swashAt(vec2 p, float t, float amp){
+  float cyc=t*.145+vn2(p*.045)*2.4+vn2(p*.17+vec2(4.1,9.7))*.65;
+  float ph=fract(cyc), nth=floor(cyc);
+  float up=ph<.34?sin(ph*4.620):pow(max(0.,1.-(ph-.34)/.66),1.65);
+  float reach=(.28+.26*vn2(p*.19+nth*3.17))*(.65+.35*min(amp,1.8));
+  float soakFade=ph<.34?1.:mix(.55,1.,pow(max(0.,1.-(ph-.34)/.66),1.1));
+  float wetTop=reach*soakFade+.46+.30*vn2(p*.27+vec2(7.3,2.9));
+  return vec3(up*reach, wetTop, ph);
+}
+// Continuous beach-to-bed elevation: tucks gently under grass (-0.025..-0.03) on land, matches float.js BED(d)=0.02-d*0.82 in water.
+float shoreBedY(float s){
+  if(s<=0.) return mix(-.046,.020,smoothstep(-2.4,0.,s));
+  float dp=s<2.?s*.2:min(5.,.4+(s-2.)*.354);
+  return .02-dp*.82;
+}
+// Keep the bed & shallow water above park ground (-0.02) inside wandering bays where fl.x < 0 (even on coarse Low triangles).
+float guardedBedY(float sGeo, float flx){
+  float y=shoreBedY(sGeo);
+  float bay=smoothstep(.95,.15,flx)*smoothstep(-1.5,-.40,sGeo);
+  return mix(y,max(y,.004),bay);
+}
+`;
+
 const COMMON = `
-uniform vec4 uWA[6]; uniform float uPh[6]; uniform float uAmp; uniform vec2 uGust; uniform sampler2D tSdf, tRip; uniform vec4 uWin, uRip; uniform vec3 uCentre;
+uniform vec4 uWA[${NW}]; uniform float uPh[${NW}]; uniform float uQs[${NW}]; uniform float uAmp; uniform vec2 uGust; uniform sampler2D tSdf, tRip; uniform vec4 uWin, uRip; uniform vec3 uCentre;
+${SHORE_MATH}
 float gustAt(vec2 p){ vec2 q=p-uGust; return .5+.5*sin(q.x*.071+sin(q.y*.053)*2.1)*sin(q.y*.083+sin(q.x*.047)*1.7); }
 // shore distance, shelter, current
 vec4 field(vec2 p){ vec2 u=(p-uWin.xy)*uWin.z; if(u.x<.004||u.y<.004||u.x>.996||u.y>.996) return vec4(16.,1.,-.3,-.06); vec4 t=texture2D(tSdf,u); return vec4(t.r*24.-8., t.g, t.b*2.-1.0039, t.a*2.-1.0039); }
-float ampAt(vec2 p, vec4 f){ return uAmp*(.55+.9*gustAt(p))*smoothstep(-.3,2.6,f.x)*f.y; }
+float ampAt(vec2 p, vec4 f){ return uAmp*(.55+.9*gustAt(p))*smoothstep(.15,2.8,f.x)*f.y; }
 vec3 ripple(vec2 p){ if(uRip.w<.5) return vec3(0.); vec2 u=(p-uRip.xy)*uRip.z; if(u.x<.01||u.y<.01||u.x>.99||u.y>.99) return vec3(0.); float k=smoothstep(0.,.06,min(min(u.x,u.y),min(1.-u.x,1.-u.y))); return texture2D(tRip,u).rgb*k; }
 `;
 const NEAR_V = `
-uniform float uR; varying vec3 vW3; varying vec2 vP;
+uniform float uR, uT; varying vec3 vW3; varying vec2 vP;
 ${COMMON}
 void waves(vec2 p, float gap, float amp, out vec3 d){
   d=vec3(0.);
-  for(int i=0;i<6;i++){ vec4 w=uWA[i]; float len=6.2832/w.z, see=smoothstep(gap*2.,gap*4.,len), ph=w.z*dot(w.xy,p)+uPh[i], a=w.w*amp*see; d.xz+=w.xy*(${QS}*a*cos(ph)); d.y+=a*sin(ph); }
+  for(int i=0;i<${NW};i++){ vec4 w=uWA[i]; float len=6.2832/w.z, see=smoothstep(gap*2.,gap*4.,len), ph=w.z*dot(w.xy,p)+uPh[i], a=w.w*amp*see; d.xz+=w.xy*(uQs[i]*a*cos(ph)); d.y+=a*sin(ph); }
 }`;
 const NEAR_BEGIN = `
 vec2 wp=position.xz+uCentre.xy; float gap=position.y;
 vec4 fl=field(wp); float rim=1.-smoothstep(.72,.97,max(abs(position.x),abs(position.z))/uR);
-vec3 wd; waves(wp,gap,ampAt(wp,fl)*rim,wd);
-vec3 transformed=vec3(wp.x+wd.x, ${LEVEL.toFixed(3)}+wd.y+ripple(wp).x*rim, wp.y+wd.z);
-transformed.y=max(transformed.y,.035);
+float sGeo=fl.x+shoreWarp(wp);
+vec3 sw=swashAt(wp,uT,uAmp);
+float sSw=sGeo+sw.x;
+float bedY=guardedBedY(sGeo,fl.x);
+float taper=smoothstep(0.,2.2,sSw);
+vec3 wd; waves(wp,gap,ampAt(wp,fl)*rim*taper,wd);
+float yOpen=${LEVEL.toFixed(3)}+wd.y+ripple(wp).x*rim*taper;
+float ySurf=mix(bedY+.005,yOpen,taper);
+ySurf=max(ySurf,bedY+.005+.004*(1.-taper));
+vec3 transformed=vec3(wp.x+wd.x, ySurf, wp.y+wd.z);
 vW3=transformed; vP=wp;`;
 
 const SURF_F = `
-uniform float uT, uR, uRain, uRefl, uFar, uUnder, uClear; uniform sampler2D tN; uniform vec4 uRoad[8]; uniform float uRoadW[8]; uniform vec3 uSkyC; uniform vec2 uFlowOff; uniform vec4 uSee[3];
+uniform float uT, uR, uRain, uRefl, uFar, uUnder, uClear, uSun, uQual; uniform sampler2D tN; uniform vec4 uRoad[8]; uniform float uRoadW[8]; uniform vec3 uSkyC, uSunDir, uSunCol; uniform vec2 uFlowOff; uniform vec4 uSee[3];
 varying vec3 vW3; varying vec2 vP;
 ${COMMON}
 vec2 ringN(vec2 p,float t){ vec2 c=floor(p), f=fract(p)-.5; float h=fract(sin(dot(c,vec2(127.1,311.7)))*43758.5453), k=t+h*7., n=floor(k), a=k-n; vec2 o=(vec2(fract(h*13.7+n*.37),fract(h*29.3+n*.71))-.5)*.56, d=f-o; float l=length(d)+1e-4, w=(l-a*.4)*34.; return d/l*sin(w)*exp(-w*w*.09)*(1.-a)*(1.-a); }
-float wFoam, wBody, wDepth, wRough, wFace; vec3 wN;
+// Crisp separate sun sparks on wavelets (never a flat white band).
+float sparkLayer(vec2 p, float scale, float t, vec3 V, vec3 sunD, float cone){
+  vec2 q=p*scale, ci=floor(q), cf=fract(q)-.5;
+  float h1=sh2(ci), h2=sh2(ci+vec2(19.7,47.3)), h3=sh2(ci+vec2(73.1,11.9));
+  vec2 ctr=(vec2(h1,h2)-.5)*.62;
+  float d2=dot(cf-ctr,cf-ctr);
+  float dotM=1.-smoothstep(.008,.075,d2);
+  if(dotM<.01) return 0.;
+  float tw=.5+.5*sin(t*(2.4+h3*3.4)+h1*29.1+h2*17.3);
+  vec2 tilt=vec2(cos(h2*6.283+t*.5),sin(h1*6.283-t*.4))*(.12+.22*h3);
+  vec3 sn=normalize(vec3(tilt.x,1.,tilt.y));
+  vec3 rs=reflect(-V,sn);
+  float hit=pow(max(dot(rs,sunD),0.),95.)*smoothstep(.42,.92,tw*h3+.18*cone);
+  return dotM*hit;
+}
+float wFoam, wBody, wDepth, wRough, wFace, wSw; vec3 wN;
 void surface(){
   vec2 p=vP;
   for(int i=0;i<8;i++){ if(uRoadW[i]<=0.) break; vec2 a=uRoad[i].xy, b=uRoad[i].zw-a, q=vW3.xz-a; if(length(q-b*clamp(dot(q,b)/max(dot(b,b),1e-4),0.,1.))<uRoadW[i]) discard; }
@@ -182,17 +288,21 @@ void surface(){
   if(max(abs(vW3.x-uCentre.x),abs(vW3.z-uCentre.y))<uR*uCentre.z) discard;
   #endif
   float dist=length(cameraPosition-vW3);
-  vec4 big=texture2D(tN,p*.021+uT*vec2(.006,.003)), mid=texture2D(tN,p*.13-uT*vec2(.011,.007));
-  // the waterline wanders, and laps up and back
-  float s=fl.x+(mid.a-.5)*.45+(big.a-.5)*.4+sin(uT*1.1+big.a*9.)*.1-.05;
-  #ifndef LAKE_FAR
-  // Low draws no bed: there the last film runs on to the sand, or the flat paint of the ground shows between them
-  if(s<0.){ if(uClear>.5||fl.x<-.25) discard; s=-s; }
+  float sGeo=fl.x+(fl.x<4.?shoreWarp(p):0.);
+  vec3 sw=vec3(0.,0.,0.);
+  float s=sGeo;
+  #ifdef LAKE_FAR
+  if(sGeo<-.02) discard;
+  s=max(sGeo,0.);
+  #else
+  if(sGeo<1.2){ sw=swashAt(p,uT,uAmp); s=sGeo+sw.x; }
+  if(s<.012) discard;
   #endif
+  wSw=s;
   float gust=gustAt(p), amp=ampAt(p,fl);
   vec2 px=fwidth(vW3.xz); float foot=max(px.x,px.y);
   vec3 n=vec3(0.,1.,0.); float lost=0., crest=0.;
-  for(int i=0;i<6;i++){ vec4 w=uWA[i]; float len=6.2832/w.z, see=1.-smoothstep(len*.12,len*.45,foot), ph=w.z*dot(w.xy,p)+uPh[i], ka=w.w*amp*w.z, c=cos(ph), sn=sin(ph); n.xz-=w.xy*(ka*c*see); n.y-=${QS}*ka*sn*see; lost+=(1.-see)*ka; crest+=w.w*amp*sn; }
+  for(int i=0;i<${NW};i++){ vec4 w=uWA[i]; float len=6.2832/w.z, see=1.-smoothstep(len*.12,len*.45,foot), ph=w.z*dot(w.xy,p)+uPh[i], ka=w.w*amp*w.z, c=cos(ph), sn=sin(ph); n.xz-=w.xy*(ka*c*see); n.y-=uQs[i]*ka*sn*see; lost+=(1.-see)*ka; crest+=w.w*amp*sn; }
   // small ripples carried by the current: two copies, each drifts a while and starts again as the other takes over
   float near=1.-smoothstep(25.,140.,dist);
   vec2 flow=fl.zw*1.5;
@@ -202,34 +312,45 @@ void surface(){
   mat2 turn=mat2(.799,.602,-.602,.799);
   vec2 d1=(texture2D(tN,turn*(q-flow*t0*3.)*.93+vec2(.31,.77)).gr-.5)*k0+(texture2D(tN,turn*(q-flow*t1*3.)*.93+vec2(.11,.23)).gr-.5)*k1;
   vec2 d2=texture2D(tN,vec2(q.y,-q.x)*.071+uT*vec2(.019,.012)).rg-.5;
-  float chop=(.7+1.0*smoothstep(.35,.85,gust))*(.6+min(uAmp,1.3)*.6)*mix(.5,1.,smoothstep(0.,3.,fl.x))*(.6+.4*fl.y);
+  float chop=(.65+1.0*smoothstep(.35,.85,gust))*(.55+min(uAmp,1.3)*.55)*mix(.35,1.,smoothstep(0.,2.6,s))*(.6+.4*fl.y);
   vec2 d3=texture2D(tN,turn*(turn*q)*2.6+uT*vec2(.07,-.05)).gr-.5;
-  n.xz-=(d0*.22+d1*.24*near+d2*.13+d3*.15*near*near)*chop;
+  n.xz-=(d0*.22+d1*.24*near+d2*.13+d3*.16*near*near)*chop;
   // wakes and splashes
   vec3 rp=ripple(p);
   if(uRip.w>.5){ float e=1./uRip.z/256.; vec2 g=vec2(ripple(p+vec2(e,0.)).x-ripple(p-vec2(e,0.)).x, ripple(p+vec2(0.,e)).x-ripple(p-vec2(0.,e)).x)/(2.*e); n.xz-=g*1.25; }
   if(uRain>.02 && dist<40.) n.xz+=(ringN(p*1.9,uT*1.8)+ringN(p*2.7+19.,uT*2.1))*.35*min(1.,uRain*1.5)*(1.-smoothstep(14.,40.,dist));
   // rough water never mirrors the horizon itself: the faces we see lean our way and show the bluer sky above it
-  vec3 Ve=normalize(cameraPosition-vW3); wFace=dot(n.xz,Ve.xz/max(length(Ve.xz),1e-4))*(1.-smoothstep(60.,260.,dist)); n.xz+=Ve.xz/max(length(Ve.xz),1e-4)*.17*(1.-smoothstep(.04,.34,Ve.y))*step(0.,Ve.y);
+  vec3 Ve=normalize(cameraPosition-vW3); wFace=dot(n.xz,Ve.xz/max(length(Ve.xz),1e-4))*(1.-smoothstep(60.,260.,dist)); n.xz+=Ve.xz/max(length(Ve.xz),1e-4)*.14*(1.-smoothstep(.04,.34,Ve.y))*step(0.,Ve.y);
   wN=normalize(n);
-  wRough=.035+lost*.9+(1.-near)*.10+smoothstep(.55,.9,gust)*.06*uAmp+foot*.02;
-  // foam: lines that roll in to the bank, the edge itself, breaking crests in a wind, and what wakes leave
-  vec2 warp=mid.rg-.5;
-  float lace=texture2D(tN,q*.83+warp*.35+fl.zw*uT*.1).b*.55+texture2D(tN,q*2.3+warp*.9-uT*vec2(.02,.015)).b*.45;
-  float roll=fract(s*.42+uT*.19+big.a*1.3), torn=smoothstep(.42,.72,texture2D(tN,p*.19+uT*vec2(.013,-.009)).a);
-  float shore=smoothstep(.74,.94,roll)*(1.-smoothstep(.95,1.,roll))*(1.-smoothstep(.5,3.2,s))*torn*.8+(1.-smoothstep(.02,.34,s+(lace-.5)*.3))*(.45+.55*torn);
-  float cap=smoothstep(.052,.085,crest)*smoothstep(.6,.95,uAmp)*smoothstep(.4,.7,mid.a);
-  wFoam=clamp(shore*smoothstep(.40,.92,lace+mid.a*.25)*.85+cap*smoothstep(.45,.75,lace)+rp.z*smoothstep(.3,.75,lace+rp.z*.35),0.,1.);
-  #ifdef LAKE_FAR
-  wFoam*=0.;
+  wRough=.045+lost*.85+(1.-near)*.08+smoothstep(.55,.9,gust)*.05*uAmp+foot*.015;
+  // Thin broken micro-bubble froth ONLY at the swash lip (no Voronoi lace, no solid chalk dashes).
+  wFoam=0.;
+  #ifndef LAKE_FAR
+  if(s<.28 || rp.z>.01){
+    float fPatch=vn2(p*1.15+fl.zw*uT*.10);
+    float fWisps=vn2(p*5.6+vec2(5.1,13.7)-uT*vec2(.06,.035));
+    if(s<.28){
+      float fGrain=uQual>.5?vn2(p*14.5+vec2(19.3,3.7)+uT*vec2(.09,-.05)):.65;
+      float lipJitter=(vn2(p*2.6+vec2(uT*.08,0.))-.5)*.09+(fWisps-.5)*.045;
+      float lipPos=s+lipJitter;
+      float lipBand=smoothstep(.008,.032,lipPos)*(1.-smoothstep(.048,.135,lipPos));
+      float lipBreak=smoothstep(.36,.68,fPatch)*smoothstep(.34,.74,fWisps)*(.42+.58*smoothstep(.28,.76,fGrain));
+      float swashVis=sw.z<.40?.78+.22*sin(sw.z*3.927):mix(.78,.28,smoothstep(.40,.92,sw.z));
+      wFoam=lipBand*lipBreak*swashVis*.58;
+    }
+    if(rp.z>.01) wFoam+=rp.z*smoothstep(.35,.80,fPatch*.6+fWisps*.4+rp.z*.25)*.65;
+  }
+  if(crest>.055 && uAmp>.70) wFoam+=smoothstep(.055,.092,crest)*smoothstep(.70,1.05,uAmp)*smoothstep(.48,.76,vn2(p*1.9+uT*.2))*.42;
+  wFoam=clamp(wFoam,0.,1.);
   #endif
   wDepth=s<2.?max(s,0.)*.2:min(5.,.4+(s-2.)*.354);
 }
 `;
 
-// Fills in the standard material: its own lighting does the sky's mirror image, the sun's glitter and the lamps.
+// Fills in the standard material: its own lighting does the sky's mirror image, waves and lamps.
+// Broad flat GGX sun sheet is suppressed and replaced with discrete wavelet sparks.
 function surfMaterial(U, far) {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .06, metalness: 0, side: THREE.DoubleSide });
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .08, metalness: 0, side: THREE.DoubleSide });
   // the water lays over what is under it (bed, a sinking car); the alpha left behind tells the mirror pass "this is wet"
   m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.ConstantAlphaFactor; m.blendAlpha = .30;
   if (far) m.defines = { ...m.defines, LAKE_FAR: '' };
@@ -240,93 +361,201 @@ function surfMaterial(U, far) {
     sh.fragmentShader = SURF_F + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         surface();
-        float shallow=1.-smoothstep(.2,2.6,wDepth);
-        vec3 deep=mix(vec3(.008,.045,.058),vec3(.030,.095,.072),shallow);
+        float shallow=1.-smoothstep(.15,2.4,wDepth);
+        vec3 deep=mix(vec3(.009,.044,.058),vec3(.028,.088,.066),shallow);
         #ifdef LAKE_FAR
-        deep=vec3(.008,.046,.060);
+        deep=vec3(.009,.046,.060);
         #endif
-        diffuseColor.rgb=mix(mix(deep,vec3(.13,.115,.07),shallow*shallow*(1.-uClear)),vec3(.46,.50,.50),wFoam);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(clamp(wRough,.03,.45),.75,wFoam);')
+        diffuseColor.rgb=mix(deep,vec3(.50,.54,.54)*mix(.62,1.,uQual),wFoam);`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(clamp(wRough,.05,.45),.82,wFoam);')
       .replace('#include <normal_fragment_begin>', 'float faceDirection=(gl_FrontFacing||uUnder<.5)?1.:-1.; vec3 normal=normalize((viewMatrix*vec4(wN*faceDirection,0.)).xyz); vec3 nonPerturbedNormal=normal;')
       .replace('#include <normal_fragment_maps>', '')
       .replace('#include <opaque_fragment>', `
         vec3 V=normalize(cameraPosition-vW3); float cv=clamp(dot(V,wN),0.,1.);
-        float F=.022+.978*pow(1.-max(cv,.04),5.);
+        float F=.024+.78*pow(1.-max(cv,.05),4.2);
         float path=wDepth/max(.28,abs(V.y));
-        float body=mix(1.,1.-exp(-path*.55),uClear);
+        float body=1.-exp(-path*.40);
         #ifdef LAKE_FAR
         body=1.;
         #endif
-        body=max(body, smoothstep(26.,46.,length(cameraPosition-vW3)));
-        body=max(body,wFoam*.9);
-        // a body or a car in the water: the bed behind it is deep, the body is not. How deep it is at this pixel comes from the
-        // eye's ray and the upright plane through its middle (q.w metres nearer, for a long car): clear at the surface, dark green below
-        // the swimmer (0) comes last and has the last word: beside a car the legs are as deep as they are
+        float distC=length(cameraPosition-vW3);
+        body=max(body,smoothstep(28.,54.,distC));
+        body=max(body,wFoam*.75);
+        // a body or a car in the water: clear at the surface, dark green below
         float bed0=body; for(int i=2;i>=0;i--){ vec4 q=uSee[i]; if(q.z>0.){
           vec2 D=-V.xz, to=q.xy-vW3.xz; float t=dot(to,D)/max(dot(D,D),.02), side=length(to-D*t);
-          float under=max(.05,(t-q.w)*abs(V.y)), way=under/sqrt(1.-(1.-V.y*V.y)*.565);   // the ray bends down as it enters
-          float m=(1.-smoothstep(q.z*.55,q.z,side))*smoothstep(-q.z,-q.z*.6,t)*(1.-wFoam)*mix(.6,1.,uClear);
+          float under=max(.05,(t-q.w)*abs(V.y)), way=under/sqrt(1.-(1.-V.y*V.y)*.565);
+          float m=(1.-smoothstep(q.z*.55,q.z,side))*smoothstep(-q.z,-q.z*.6,t)*(1.-wFoam);
           body=mix(body,min(bed0,1.-exp(-way*2.7)),m); } }
-        float edge=clamp(smoothstep(0.,.42,wDepth)+wFoam+(1.-uClear),0.,1.);   // no bed drawn (phones): nothing lies behind the water, so it is solid to the line
+        // Water thins out smoothly to nothing right over the sand (keep shallows clear, no milky cyan band).
+        float edge=clamp(smoothstep(.0,.22,wDepth)+wFoam*.18,0.,1.);
         #ifdef LAKE_FAR
-        edge=1.;
+        edge=smoothstep(.0,.6,wDepth);
         #endif
-        // the sky at a grazing angle is what makes water read as water: the material's own mirror term, lifted
-        // wave faces turned to the eye show the deep, faces turned away the bright low sky: what draws the waves
-        vec3 spec=reflectedLight.indirectSpecular*uRefl*vec3(.56,.70,.82)*clamp(1.-wFace*2.2,.5,1.5)+min(reflectedLight.directSpecular*1.3,vec3(4.));
+        // Sky reflection tapered in the shallowest hand of water and capped safely against sun blowout (tamed on Low without AgX).
+        float reflShallow=mix(.42,1.,smoothstep(.02,.52,wDepth));
+        vec3 skyRefl=min(reflectedLight.indirectSpecular*uRefl*vec3(.54,.68,.80)*clamp(1.-wFace*2.1,.5,1.4)*reflShallow*mix(.46,1.,uQual),vec3(mix(.36,.88,uQual)));
+        // Discrete sun sparks: kill broad GGX lobe, draw crisp separate dancing glints with dark water between.
+        vec3 Rw=reflect(-V,wN);
+        float sunCone=pow(max(dot(normalize(vec3(Rw.x,max(Rw.y,.002),Rw.z)),uSunDir),0.),22.);
+        float sp=0.;
+        if(sunCone>.003 && uSun>.02){
+          float sc=clamp(16./max(distC,3.5),.22,2.8);
+          vec2 dp=vP*sc;
+          mat2 rm=mat2(.838,-.545,.545,.838);
+          sp=sparkLayer(dp,1.8,uT,V,uSunDir,sunCone)*2.2;
+          if(uQual>.5) sp+=sparkLayer(rm*dp+vec2(7.3,13.1),3.1,uT*1.17+5.,V,uSunDir,sunCone)*3.0;
+          sp*=sunCone*(1.-wFoam*.92);
+        }
+        vec3 gCol=mix(vec3(1.,.80,.56),uSunCol,.42);
+        vec3 sparks=gCol*(sp/(1.+sp*.30))*min(2.9,uSun*3.1)*mix(.52,1.,uQual);
+        vec3 spec=skyRefl+min(reflectedLight.directSpecular*.04,vec3(.08))+sparks*(.35+F*.9);
         vec3 diff=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)*(1.-F*(1.-wFoam));
         float al=(F+(1.-F)*body)*edge;
         gl_FragColor=vec4(diff*body+spec*edge, al);
         if(!gl_FrontFacing&&uUnder>.5){ // from below: the sky shows in a round window overhead, outside it the water mirrors the deep
           float c=clamp(dot(V,-wN),0.,1.), win=smoothstep(.60,.72,c);
-          gl_FragColor=vec4(mix(vec3(.008,.045,.05), uSkyC*(.75+.5*pow(c,6.)), win)+spec*.2, 1.);
+          gl_FragColor=vec4(mix(vec3(.008,.045,.05), uSkyC*(.75+.5*pow(c,6.)), win)+spec*.15, 1.);
         }`)
       .replace('#include <fog_fragment>', `
-        // the game's own haze (sky.js), on the colour before it is weighed by the alpha, so far water matches the land
         float al0=max(gl_FragColor.a,.02); gl_FragColor.rgb/=al0;
         #include <fog_fragment>
         gl_FragColor.rgb*=al0;`);
   };
-  m.customProgramCacheKey = () => 'lake-surf-1' + (far ? 'f' : 'n');
+  m.customProgramCacheKey = () => 'lake-surf-4' + (far ? 'f' : 'n');
   return m;
 }
 
 function bedMaterial(U) {
-  const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .92, metalness: 0 });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = `uniform float uR; varying vec3 vW3; varying vec2 vP; uniform sampler2D tN;\n${COMMON}` + sh.vertexShader.replace('#include <begin_vertex>', `
-      vec2 wp=position.xz+uCentre.xy; vec4 fl=field(wp); float s=fl.x;
-      float dp=s<2.?max(s,0.)*.2:min(5.,.4+(s-2.)*.354);
-      float bump=(texture2D(tN,wp*.045).a-.5)*.5+(texture2D(tN,wp*.19).a-.5)*.18;
-      vec3 transformed=vec3(wp.x, .02-dp*.82+bump*smoothstep(.2,1.5,dp), wp.y);
+      vec2 wp=position.xz+uCentre.xy; vec4 fl=field(wp);
+      float sGeo=fl.x+shoreWarp(wp);
+      float dp=sGeo<=0.?0.:(sGeo<2.?sGeo*.2:min(5.,.4+(sGeo-2.)*.354));
+      float bump=(texture2D(tN,wp*.045).a-.5)*.45+(texture2D(tN,wp*.19).a-.5)*.16;
+      float y=guardedBedY(sGeo,fl.x)+bump*smoothstep(.25,1.5,dp);
+      vec3 transformed=vec3(wp.x, y, wp.y);
       vW3=transformed; vP=wp;`);
-    sh.fragmentShader = `varying vec3 vW3; varying vec2 vP; uniform sampler2D tN; uniform float uT, uSun, uUnder;\n${COMMON}` + sh.fragmentShader
+    sh.fragmentShader = `varying vec3 vW3; varying vec2 vP; uniform sampler2D tN; uniform float uT, uSun, uUnder, uQual; uniform vec3 uSunDir;\n${COMMON}\n${PEBBLES_GLSL}
+      // Iterative harmonic caustics ported from DeerRT (src/water.ts, MIT).
+      float waterCaustics(vec2 place, float t){
+        vec2 p=mod(place*1.55,6.2831853)-250.;
+        float now=t*.58+23.;
+        vec2 q=p; float sum=1.;
+        for(int n=0;n<4;n++){
+          float k=now*(1.-3.5/float(n+1));
+          q=p+vec2(cos(k-q.x)+sin(k+q.y),sin(k-q.y)+cos(k+q.x));
+          float sx=sin(q.x+k), sy=cos(q.y+k);
+          sx=abs(sx)<1e-4?(sx<0.?-1e-4:1e-4):sx;
+          sy=abs(sy)<1e-4?(sy<0.?-1e-4:1e-4):sy;
+          sum+=1./max(length(vec2(p.x/(sx/.005),p.y/(sy/.005))),1e-4);
+        }
+        return clamp(pow(abs(1.17-pow(sum*.25,1.4)),8.),0.,1.8)*2.0-.2;
+      }
+      ` + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-        vec4 fl=field(vP); if(fl.x<-.55) discard;
-        float dp=max(0.,.02-vW3.y)/.82;
-        // the surface's waves bend what is seen through them
+        vec4 fl=field(vP);
+        if(fl.x<-3.6) discard;
+        float sGeo=fl.x+(fl.x<4.?shoreWarp(vP):0.);
+        vec3 sw=vec3(0.,1.,0.);
+        if(sGeo<.8) sw=swashAt(vP,uT,uAmp);
+        float sSw=sGeo+sw.x;
+        float dp=sGeo<=0.?0.:(sGeo<2.?sGeo*.2:min(5.,.4+(sGeo-2.)*.354));
+        float dist=length(cameraPosition-vW3);
+        // Wave refraction distortion only under water (skip heavy loop on Low)
         vec2 bend=vec2(0.);
-        for(int i=0;i<4;i++){ vec4 w=uWA[i]; bend+=w.xy*cos(w.z*dot(w.xy,vP)+uPh[i])*w.w*w.z; }
-        bend+=(texture2D(tN,vP*.29+uT*vec2(.05,.03)).rg-.5)*.45;
-        vec2 bp=vP+bend*min(dp,2.5)*.35*(1.-uUnder);
-        vec4 a=texture2D(tN,bp*.9), b=texture2D(tN,bp*.23+.37), c=texture2D(tN,bp*.047+.11), st=texture2D(tN,bp*.41+.61);
-        vec3 sand=mix(vec3(.20,.165,.095),vec3(.36,.30,.185),b.a)*(.82+.36*a.a);
-        float ripl=sin((bp.x*.92+bp.y*.39)*17.+b.a*9.)*.5+.5; sand*=.9+.18*ripl*(1.-smoothstep(.5,2.,dp));
-        // stones: round, lit on one side, dark under
-        float stone=smoothstep(.62,.35,st.b)*smoothstep(.50,.66,c.a);
-        sand=mix(sand,mix(vec3(.075,.07,.062),vec3(.27,.25,.21),a.a)*(1.+(st.r-.5)*.9),stone);
-        float weed=smoothstep(.56,.72,texture2D(tN,bp*.071+.7).a+(a.b-.5)*.25)*smoothstep(.35,1.2,dp);
-        sand=mix(sand,mix(vec3(.022,.052,.016),vec3(.075,.12,.030),a.a)*(.7+.6*texture2D(tN,bp*vec2(2.2,.7)+sin(uT*.7+b.a*5.)*.03).b),weed);
-        sand=mix(sand,vec3(.055,.052,.035),smoothstep(1.8,4.2,dp)*.8);
-        sand*=mix(.48,1.,smoothstep(0.,.5,dp));
-        // the water keeps the red first
-        sand*=exp(-vec3(.52,.19,.23)*dp*1.15);
-        float ca=texture2D(tN,bp*.31+uT*vec2(.031,.017)+bend*.04).b, cb=texture2D(tN,bp*.37-uT*vec2(.023,.029)).b;
-        float caus=pow(clamp(1.-abs(ca-cb)*1.6,0.,1.),7.)*exp(-dp*.55)*smoothstep(.03,.4,dp)*uSun;
-        diffuseColor.rgb=sand*(1.+caus*1.6);`);
+        if(dp>.005 && uUnder<.5){
+          if(uQual>.5){
+            for(int i=0;i<4;i++){ vec4 w=uWA[i]; bend+=w.xy*cos(w.z*dot(w.xy,vP)+uPh[i])*w.w*w.z; }
+          }
+          bend+=(texture2D(tN,vP*.29+uT*vec2(.05,.03)).rg-.5)*.40;
+        }
+        vec2 bp=vP+bend*min(dp,2.2)*.24*(1.-uUnder);
+        // Non-repeating multi-scale prairie sand (clear contrast between dry sunlit sand, dark wet band & submerged bed)
+        float nLo=vn2(bp*.14), nMid=vn2(bp*.63+vec2(3.7,9.1));
+        float nHi=dist<48.?vn2(bp*3.4+vec2(14.2,5.3)):.5;
+        float nGr=dist<mix(12.,20.,uQual)?vn2(bp*14.0+vec2(2.1,7.7)):.5;
+        vec3 sand=mix(vec3(.24,.20,.13),vec3(.41,.35,.23),nLo*.55+nMid*.45)*(.86+.20*nHi)*(.93+.14*nGr);
+        if(dp>.01 && dp<1.6){
+          float ripl=sin((bp.x*.92+bp.y*.39)*15.+nMid*7.)*.5+.5;
+          sand*=.92+.14*ripl*(1.-smoothstep(.45,1.5,dp))*smoothstep(.02,.2,dp);
+        }
+        // Multi-scale rotated river stones & pebbles at and under the edge (no repeating tile grid)
+        float stoneBand=smoothstep(-1.9,-.48,sGeo)*(1.-smoothstep(.85,2.2,dp));
+        float bedStoneMask=0.;
+        if(stoneBand>.01 && dist<mix(28.,55.,uQual)){
+          float stPatch=smoothstep(.22,.68,vn2(bp*.28+vec2(8.3,1.7))*.65+vn2(bp*.71+vec2(2.9,11.3))*.35);
+          mat2 r1=mat2(.913,-.408,.408,.913);
+          mat2 r2=mat2(.704,.710,-.710,.704);
+          mat2 r3=mat2(.381,-.925,.925,.381);
+          vec4 cob=pebLayer(r1*bp,mix(4.2,3.6,uQual),mix(.38,.43,uQual));
+          float cobM=cob.x*stoneBand*(.30+.70*stPatch);
+          vec3 cobCol=pebColor(cob.y)*cob.z*(.80+.32*nHi)*(.92+.16*nGr);
+          sand*=1.-cob.w*.38*stoneBand*(.35+.65*stPatch);
+          float pebM=0.; vec3 pebCol=vec3(0.);
+          if(uQual>.5){
+            vec4 peb=pebLayer(r2*bp+vec2(4.7,9.1),8.7,.32);
+            pebM=peb.x*stoneBand*(.40+.60*stPatch)*(1.-smoothstep(24.,48.,dist));
+            pebCol=pebColor(peb.y)*peb.z*(.82+.30*nHi);
+            sand*=1.-peb.w*.28*stoneBand*(1.-smoothstep(24.,48.,dist));
+            // Fine shingle near the camera only
+            if(dist<22.){
+              vec4 shg=pebLayer(r3*bp+vec2(13.1,2.3),19.3,.36);
+              float shgM=shg.x*stoneBand*(1.-smoothstep(8.,22.,dist))*.60;
+              sand=mix(sand,pebColor(shg.y)*shg.z,shgM);
+            }
+          }
+          sand=mix(sand,pebCol,pebM*.92);
+          sand=mix(sand,cobCol,cobM*.96);
+          bedStoneMask=max(cobM,pebM);
+        }
+        // Subtle submerged aquatic weed patches in deeper water
+        if(dp>.45){
+          float weed=smoothstep(.60,.76,vn2(bp*.11+vec2(19.1,7.3))+(nMid-.5)*.28)*smoothstep(.45,1.4,dp);
+          sand=mix(sand,mix(vec3(.024,.052,.018),vec3(.075,.115,.032),nHi)*(.78+.4*vn2(bp*vec2(2.6,.9)+sin(uT*.65+nLo*5.)*.04)),weed);
+        }
+        sand=mix(sand,vec3(.052,.048,.034),smoothstep(1.8,4.2,dp)*.82);
+        // Wet dark band between current swash lip and high-water mark (DeerRT src/plants.ts darkening)
+        float wetBand=sGeo<.8?smoothstep(-sw.y-.16,-sw.y+.24,sGeo+(nMid-.5)*.28):1.;
+        float wetFresh=sGeo<.8?smoothstep(-.14,.06,sSw):1.;
+        float bedWet=max(wetBand,wetFresh);
+        sand=mix(sand,sand*vec3(.34,.35,.38)*(.86+.26*nGr),bedWet*(1.-smoothstep(.0,.35,dp)*.30));
+        // Soft wandering grass transition at the back edge of the dry sand
+        float grassFade=1.-smoothstep(-2.35,-.92,sGeo+(nMid-.5)*.98+(nHi-.5)*.40);
+        sand=mix(sand,mix(vec3(.14,.17,.07),vec3(.21,.23,.095),nLo),grassFade*.85);
+        // Water depth absorption (red absorbed first) and gentle shimmering caustics
+        if(dp>.005){
+          sand*=exp(-vec3(.50,.18,.22)*dp*1.05);
+          if(uQual>.5 && dp<1.6 && uSun>.02){
+            float caus=max(0.,waterCaustics(bp+bend*.08,uT))*exp(-dp*.9)*smoothstep(.02,.24,dp)*uSun;
+            sand*=(1.+caus*.55);
+          }
+        }
+        // Thin roughness variation exported to roughnessmap_fragment
+        float bedRough=mix(mix(.92,.62,bedWet),.46,wetFresh*(1.-step(.01,dp)));
+        bedRough=mix(bedRough,mix(.88,.48,bedWet),bedStoneMask*.6);
+        diffuseColor.rgb=sand;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(bedRough,.42,.96);')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        // Never let wet sand burn out into a flat white band against the sun: clamp broad specular & add tiny quartz specks.
+        reflectedLight.directSpecular=min(reflectedLight.directSpecular*.10,vec3(.16));
+        reflectedLight.indirectSpecular=min(reflectedLight.indirectSpecular*.38,vec3(.20));
+        if(bedWet>.2 && dp<.01 && uSun>.04 && dist<26.){
+          vec2 sq=floor(vP*38.), sf=fract(vP*38.)-.5;
+          float sr=sh2(sq), sr2=sh2(sq+vec2(29.1,53.7));
+          float sDot=1.-smoothstep(.0,.18,length(sf-(vec2(sr,sr2)-.5)*.4));
+          if(sr>.82 && sDot>.01){
+            vec3 cN=normalize(vec3((sr-.9)*3.8,1.,(sr2-.5)*3.4));
+            vec3 vd=normalize(cameraPosition-vW3);
+            vec3 hv=normalize(vd+uSunDir);
+            float gl=pow(max(dot(cN,hv),0.),180.)*sDot*bedWet*(1.-smoothstep(8.,26.,dist))*uSun;
+            reflectedLight.directSpecular+=vec3(1.1,.95,.76)*min(gl*1.1,.9);
+          }
+        }`);
   };
-  m.customProgramCacheKey = () => 'lake-bed-1';
+  m.customProgramCacheKey = () => 'lake-bed-5';
   return m;
 }
 
@@ -394,15 +623,16 @@ export class Lake {
     const R = this.R = thin ? 48 : 64, n = thin ? 84 : 150, fine = this.fine = thin ? .8 : .34;
     const U = this.U = {
       uWA: { value: WAVES.map(w => new THREE.Vector4(Math.cos(Math.atan2(WIND[1], WIND[0]) + w[2]), Math.sin(Math.atan2(WIND[1], WIND[0]) + w[2]), TAU / w[0], w[1])) },
-      uPh: { value: WAVES.map(w => w[3]) }, uAmp: { value: .7 }, uGust: { value: new THREE.Vector2() }, uFlowOff: { value: new THREE.Vector2() },
+      uPh: { value: WAVES.map(w => w[3]) }, uQs: { value: WAVES.map(w => w[4]) }, uAmp: { value: .7 }, uGust: { value: new THREE.Vector2() }, uFlowOff: { value: new THREE.Vector2() },
       tSdf: { value: this.field.tex }, uWin: { value: this.field.win }, tRip: { value: null }, uRip: { value: new THREE.Vector4(0, 0, 1, 0) }, uCentre: { value: new THREE.Vector3(0, 0, 1) },
-      tN: { value: detailTex() }, uR: { value: R }, uT: { value: 0 }, uRain: { value: 0 }, uRefl: { value: 1.5 }, uUnder: { value: 0 }, uClear: { value: thin ? 0 : 1 }, uSun: { value: 1 }, uFar: { value: 0 },
+      tN: { value: detailTex() }, uR: { value: R }, uT: { value: 0 }, uRain: { value: 0 }, uRefl: { value: 1.5 }, uUnder: { value: 0 }, uClear: { value: 1 }, uSun: { value: 1 }, uFar: { value: 0 }, uQual: { value: thin ? 0 : 1 },
+      uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color('#ffc082') },
       uSkyC: { value: new THREE.Color('#6f95c4') }, uSee: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) }, uRoad: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uRoadW: { value: new Array(8).fill(0) },
     };
     const geo = gridGeo(n, fine, R);
     this.group = new THREE.Group(); this.group.name = 'lake';
     const near = this.near = new THREE.Mesh(geo, surfMaterial(U, false)); near.name = 'lake-near'; near.renderOrder = 4; near.frustumCulled = false; near.receiveShadow = true;
-    const bed = this.bed = new THREE.Mesh(thin ? gridGeo(56, 1.3, R) : gridGeo(96, .5, R * .8), bedMaterial(U)); bed.name = 'lake-bed'; bed.renderOrder = 3; bed.frustumCulled = false; bed.receiveShadow = true;
+    const bed = this.bed = new THREE.Mesh(thin ? gridGeo(64, .65, R * .88) : gridGeo(112, .42, R * .88), bedMaterial(U)); bed.name = 'lake-bed'; bed.renderOrder = 3; bed.frustumCulled = false; bed.receiveShadow = true;
     this.group.add(bed, near);
     // the far water: each outline, flat
     const farMat = surfMaterial(U, true); this.far = [];
@@ -442,12 +672,12 @@ export class Lake {
   // the surface at a place, as drawn: height, slope, current, distance to the shore
   sample(x, z, out = this._s) {
     if (SZ.sno.value > .5) { out.y = HOLE_Y; out.nx = out.nz = out.fx = out.fz = 0; out.s = 16; out.depth = this.ice?.depth(x, z) || 0; return out; }
-    const f = this._raw(x, z, this._f), s = f[0], U = this.U, W = U.uWA.value, ph = U.uPh.value, g = U.uGust.value;
+    const f = this._raw(x, z, this._f), s = f[0], U = this.U, W = U.uWA.value, ph = U.uPh.value, qs = U.uQs.value, g = U.uGust.value;
     const qx = x - g.x, qz = z - g.y, gust = .5 + .5 * Math.sin(qx * .071 + Math.sin(qz * .053) * 2.1) * Math.sin(qz * .083 + Math.sin(qx * .047) * 1.7);
-    const amp = U.uAmp.value * (.55 + .9 * gust) * smooth(-.3, 2.6, s) * f[1];
+    const amp = U.uAmp.value * (.55 + .9 * gust) * smooth(.15, 2.8, s) * f[1];
     let px = x, pz = z, h = 0, nx = 0, nz = 0, ny = 1;
-    for (let it = 0; it < 3; it++) { let dx = 0, dz = 0; for (let i = 0; i < 6; i++) { const w = W[i], c = Math.cos(w.z * (w.x * px + w.y * pz) + ph[i]) * QS * w.w * amp; dx += w.x * c; dz += w.y * c; } px = x - dx; pz = z - dz; }
-    for (let i = 0; i < 6; i++) { const w = W[i], a = w.z * (w.x * px + w.y * pz) + ph[i], sn = Math.sin(a), c = Math.cos(a), ka = w.w * amp * w.z; h += w.w * amp * sn; nx -= w.x * ka * c; nz -= w.y * ka * c; ny -= QS * ka * sn; }
+    for (let it = 0; it < 3; it++) { let dx = 0, dz = 0; for (let i = 0; i < NW; i++) { const w = W[i], c = Math.cos(w.z * (w.x * px + w.y * pz) + ph[i]) * qs[i] * w.w * amp; dx += w.x * c; dz += w.y * c; } px = x - dx; pz = z - dz; }
+    for (let i = 0; i < NW; i++) { const w = W[i], a = w.z * (w.x * px + w.y * pz) + ph[i], sn = Math.sin(a), c = Math.cos(a), ka = w.w * amp * w.z; h += w.w * amp * sn; nx -= w.x * ka * c; nz -= w.y * ka * c; ny -= qs[i] * ka * sn; }
     out.y = LEVEL + h; out.nx = nx / ny; out.nz = nz / ny; out.fx = f[2]; out.fz = f[3]; out.s = s; out.depth = depthOf(s);
     return out;
   }
@@ -458,7 +688,7 @@ export class Lake {
     this.t += dt;
     const wind = w?.wind ?? .25, k = Math.min(2.5, .55 + 2.2 * wind ** 1.5);   // flat on a still day, 20 cm and more in a wind
     this.amp += (k - this.amp) * Math.min(1, dt * .5); U.uAmp.value = this.amp;
-    for (let i = 0; i < 6; i++) { const W = WAVES[i], om = Math.sqrt(G0 * TAU / W[0]); U.uPh.value[i] = ((W[3] - om * this.t * .92) % TAU + TAU) % TAU; }
+    for (let i = 0; i < NW; i++) { const W = WAVES[i], om = Math.sqrt(G0 * TAU / W[0]); U.uPh.value[i] = ((W[3] - om * this.t * .92) % TAU + TAU) % TAU; }
     U.uGust.value.set((this.t * WIND[0] * (1.5 + wind * 4)) % 4000, (this.t * WIND[1] * (1.5 + wind * 4)) % 4000);
     U.uFlowOff.value.set((this.t * -.22) % 200, (this.t * -.045) % 200);
     U.uT.value = this.t % 3600; U.uRain.value = w?.rain ?? 0;
@@ -479,16 +709,16 @@ export class Lake {
     U.uUnder.value = this.under ? 1 : 0;
     // under the water the flat ground is a lid over the eye: it is not drawn then
     const lid = G.city?.ground?.mat; if (lid) lid.visible = !this.under;
-    // Low draws the water solid from above, so the bed is only needed once the eye is under it
-    this.bed.visible = wet && (!this.thin || this.under);
-    U.uClear.value = this.thin ? (this.under ? 1 : 0) : 1;
+    // Show the continuous sand-to-bed mesh on both High and Low so there is never a step or straight seam.
+    this.bed.visible = wet;
+    U.uClear.value = 1;
     // bridges near by, cut out of the water
     if ((this._roadT -= dt) < 0) {
       this._roadT = .5;
       const L = this.shore.roads.map(r => [segD2(cam.x, cam.z, r), r]).sort((a, b) => a[0] - b[0]);
       for (let i = 0; i < 8; i++) { const r = L[i]?.[1]; if (r && L[i][0] < 700 * 700) { U.uRoad.value[i].set(r[0], r[1], r[2], r[3]); U.uRoadW.value[i] = r[4] - .5; } else U.uRoadW.value[i] = 0; }
     }
-    if (sky) { U.uSkyC.value.copy(sky.horizon?.isColor ? sky.horizon : G.scene.fog.color).multiplyScalar(1.1); U.uSun.value = sat((sky.sunDir.y - .02) * 3) * sat(1.2 - (w?.cloud ?? .3)); U.uRefl.value = 1.15 / Math.max(.35, G.scene.environmentIntensity || 1); }
+    if (sky) { U.uSkyC.value.copy(sky.horizon?.isColor ? sky.horizon : G.scene.fog.color).multiplyScalar(1.1); U.uSun.value = sat((sky.sunDir.y - .02) * 3) * sat(1.2 - (w?.cloud ?? .3)); U.uSunDir.value.copy(sky.sunDir).normalize(); if (sky.sun?.color) U.uSunCol.value.copy(sky.sun.color); U.uRefl.value = 1.15 / Math.max(.35, G.scene.environmentIntensity || 1); }
     if (this.rip && wet && this.near.visible && Math.abs(F.at(fx, fz, this._f)?.[0] ?? 16) < 40) this.rip.step(dt, fx, fz, U.uRain.value);
   }
 }

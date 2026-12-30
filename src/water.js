@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { pip, boxOf } from './world.js';
 import { SZ } from './season.js';
-import { Lake, LEVEL } from './lake.js';
+import { Lake, LEVEL, PEBBLES_GLSL, SHORE_MATH } from './lake.js';
 import { Splash } from './splash.js';
 import { floatSpec, floatStart, floatStep, COLUMNS, BED } from './float.js';
 import { Swimmer, MODES, soak } from './swim.js';
@@ -70,57 +70,146 @@ function deepThings(noise, thin) {
   group.add(back, shafts, specks); group.visible = false; group.userData.uni = uni; group.userData.back = back; return group;
 }
 
-// The bank: sand and mud on the land side of every shore, and the swash: each wave that arrives runs a thin sheet up
-// the sand with a torn lip of foam, slides back, and leaves the sand dark until the next. lake.js draws the water.
+// The far bank: low sand/wet-rim strip continuing past lake-bed's radius (never floating above the water, no overlapping segment seams).
+// Near the player, lake-bed + lake-near in src/lake.js handle the entire continuous sand-to-bed transition seamlessly.
 function shoreStrip(lake) {
   const pos = [], at = [], idx = [];
   for (const [x0, z0, x1, z1] of lake.shore.edges) {
     const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz); if (l < .05) continue;
     let nx = -dz / l, nz = dx / l; if (lake.shore.inside((x0 + x1) / 2 + nx * .3, (z0 + z1) / 2 + nz * .3)) { nx = -nx; nz = -nz; } // now points at the land
-    const o = pos.length / 3, ux = dx / l, uz = dz / l;
-    // a little long at both ends, so the bends close up
-    for (const [x, z, e] of [[x0, z0, -.7], [x1, z1, .7]]) for (const [d, y] of [[-.5, .17], [.55, .15], [2.4, .012]]) { pos.push(x + ux * e + nx * d, y, z + uz * e + nz * d); at.push(d, e < 0 ? e : l + e); }
-    idx.push(o, o + 1, o + 3, o + 3, o + 1, o + 4, o + 1, o + 2, o + 4, o + 4, o + 2, o + 5);
+    const o = pos.length / 3;
+    for (const [x, z, s] of [[x0, z0, 0], [x1, z1, l]]) for (const [d, y] of [[-.25, -.005], [.15, .022], [1.2, .004], [2.8, -.030]]) { pos.push(x + nx * d, y, z + nz * d); at.push(d, s); }
+    idx.push(o, o + 1, o + 4, o + 4, o + 1, o + 5, o + 1, o + 2, o + 5, o + 5, o + 2, o + 6, o + 2, o + 3, o + 6, o + 6, o + 3, o + 7);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('shore', new THREE.Float32BufferAttribute(at, 2)); g.setIndex(idx);
   const N = new Float32Array(pos.length); for (let i = 1; i < N.length; i += 3) N[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
-  const m = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), open = { value: 1 };
+  const m = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: .90, metalness: 0, side: THREE.DoubleSide }), open = { value: 1 };
   m.onBeforeCompile = sh => {
-    const U = lake.U; sh.uniforms.uT = U.uT; sh.uniforms.tN = U.tN; sh.uniforms.uAmp = U.uAmp; sh.uniforms.uSkyC = U.uSkyC; sh.uniforms.uOpen = open;
+    const U = lake.U; sh.uniforms.uT = U.uT; sh.uniforms.uAmp = U.uAmp; sh.uniforms.uOpen = open; sh.uniforms.uCentre = U.uCentre; sh.uniforms.uR = U.uR;
     sh.vertexShader = 'attribute vec2 shore; varying vec2 vS; varying vec2 vP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vS=shore; vP=position.xz;');
-    sh.fragmentShader = `varying vec2 vS; varying vec2 vP; uniform float uT, uOpen, uAmp; uniform sampler2D tN; uniform vec3 uSkyC;
-      float sh1(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
-      float sn1(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(sh1(i),sh1(i+vec2(1,0)),f.x),mix(sh1(i+vec2(0,1)),sh1(i+vec2(1,1)),f.x),f.y); }
+    sh.fragmentShader = `varying vec2 vS; varying vec2 vP; uniform float uT, uOpen, uAmp, uR; uniform vec3 uCentre;
+      ${SHORE_MATH}
+      ${PEBBLES_GLSL}
       ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        float big=texture2D(tN,vP*.021+uT*vec2(.006,.003)).a, mid=sn1(vP*1.3), fin=sn1(vP*7.), peb=sn1(vP*19.);
-        // the same clock as the foam lines on the water: one arrives, runs up fast, slides back slowly
-        float cyc=uT*.19+big*1.3-.8, ph=fract(cyc), nth=floor(cyc);
-        float top=(.5+.8*sn1(vP*.21+nth*3.7))*(.7+.3*min(uAmp,2.4));
-        float up=ph<.3?sin(ph*5.236):pow(max(0.,1.-(ph-.3)/.7),1.5);
-        float d=vS.x+(sn1(vP*.45)-.5)*.5;                    // metres up the bank
-        float rag=(mid-.5)*.3+(fin-.5)*.09;
-        float front=.12+up*top+rag;
-        float film=1.-smoothstep(front-.05,front+.01,d);
-        float soaked=ph<.3?front:.12+top+rag;
-        float wet=max((1.-smoothstep(soaked-.03,soaked+.12,d))*(ph<.3?1.:1.-(ph-.3)*.8), 1.-smoothstep(.1,.6,d));
-        vec3 dry=mix(vec3(.17,.14,.095),vec3(.29,.245,.165),fin)*(.85+.3*peb);
-        vec3 col=mix(dry,vec3(.062,.052,.036)*(.8+.5*peb),wet);
-        col=mix(col,vec3(.085,.068,.042)+uSkyC*.055,film*.6);    // a film of water keeps the sand brown and takes a little sky
-        vec2 q=vP+(vec2(sn1(vP*1.9),sn1(vP*2.3+7.))-.5)*.5;
-        float c=texture2D(tN,q*.85).b*.55+texture2D(tN,q*2.5+.3).b*.45;
-        // thick here, gone there: the lip is never one even line
-        float patchy=smoothstep(.28,.72,sn1(vP*.8+nth*1.7));
-        float lip=(1.-smoothstep(.02,.08+.16*patchy,abs(d-front+.08)))*smoothstep(.30,.70,c+(fin-.5)*.55)*(.35+.65*smoothstep(.02,.3,up))*(.35+.65*patchy);
-        float left=film*smoothstep(.70,.95,c+(sn1(vP*2.7)-.5)*.6)*patchy*(ph>.3?max(0.,1.-(ph-.3)*1.3):.55);
-        float foam=clamp(lip*1.15+left*.8,0.,1.);
-        diffuseColor.rgb=mix(col,vec3(.66,.70,.70),foam);
-        // sand only on the land side; out over the lake there is nothing of this but the thinning sheet and its foam
-        float sandA=(1.-smoothstep(.75,2.1,d+(fin-.5)*.55))*smoothstep(.02,.4,vS.x+(mid-.5)*.2);
-        float a=max(sandA, max(film*mix(.08,.5,smoothstep(0.,.5,vS.x)), foam*.92));
-        diffuseColor.a=a*smoothstep(-.5,-.05,vS.x)*(1.-smoothstep(2.0,2.35,vS.x))*uOpen;`).replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);');
+        // Fade out inside lake-bed's coverage so near the player only the continuous lake-bed renders (zero double-blend seams).
+        float farK=smoothstep(uR*.66,uR*.86,max(abs(vP.x-uCentre.x),abs(vP.y-uCentre.y)));
+        if(farK<.01||uOpen<.01) discard;
+        float sGeo=-vS.x+shoreWarp(vP);
+        vec3 sw=swashAt(vP,uT,uAmp);
+        float sSw=sGeo+sw.x;
+        float nLo=vn2(vP*.14), nMid=vn2(vP*.63+vec2(3.7,9.1)), nHi=vn2(vP*3.4+vec2(14.2,5.3));
+        vec3 dry=mix(vec3(.20,.165,.105),vec3(.34,.285,.185),nLo*.55+nMid*.45)*(.88+.2*nHi);
+        vec4 cob=pebLayer(vP,3.8,.50);
+        float stBand=(1.-smoothstep(.35,1.4,vS.x))*smoothstep(-.25,.05,vS.x);
+        dry=mix(dry,pebColor(cob.y)*cob.z,cob.x*stBand*.75);
+        float wetBand=smoothstep(-sw.y-.22,-sw.y+.18,sGeo);
+        vec3 col=mix(dry,dry*.50,wetBand);
+        // Thin broken froth lip (no Voronoi lace, no solid dashes).
+        float fPatch=vn2(vP*1.2+uT*.08), fWisps=vn2(vP*5.6+vec2(5.1,13.7));
+        float foam=smoothstep(.008,.034,sSw)*(1.-smoothstep(.048,.13,sSw))*smoothstep(.38,.70,fPatch)*smoothstep(.35,.74,fWisps)*.52;
+        diffuseColor.rgb=mix(col,vec3(.50,.54,.54),foam);
+        float bankA=smoothstep(-.20,.18,vS.x)*(1.-smoothstep(1.2,2.6,vS.x));
+        float shWet=wetBand;
+        diffuseColor.a=bankA*farK*uOpen;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.92,.60,shWet);')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.directSpecular=min(reflectedLight.directSpecular*.10,vec3(.16));
+        reflectedLight.indirectSpecular=min(reflectedLight.indirectSpecular*.38,vec3(.20));`);
   };
-  m.customProgramCacheKey = () => 'shore6';
-  const mesh = new THREE.Mesh(g, m); mesh.name = 'lake-shore'; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.renderOrder = 2; g.computeBoundingSphere(); mesh.userData.open = open; return mesh;
+  m.customProgramCacheKey = () => 'shore9';
+  const mesh = new THREE.Mesh(g, m); mesh.name = 'lake-shore'; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.renderOrder = 3.5; g.computeBoundingSphere(); mesh.userData.open = open; return mesh;
+}
+
+// Sparse natural tufts of reeds, sedge and shore grass placed patchily along the lake bank (summer/autumn only).
+function shoreReeds(lake, thin) {
+  const sRng = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const h2 = (x, z, k = 0) => { const v = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
+  const r = sRng(419);
+  const P = [], N = [], C = [];
+  const blade = (ox, oz, h, w, yaw, lean, isPlume) => {
+    const bx = Math.sin(yaw), bz = Math.cos(yaw), sx = bz, sz = -bx;
+    const tone = .68 + r() * .48;
+    const pt = (t, side) => {
+      const tw = w * (1 - t * .86);
+      const l = lean * t * t;
+      return [ox + bx * l + sx * tw * side, h * t * (1 - .08 * t), oz + bz * l + sz * tw * side];
+    };
+    const A = pt(0, -1), B = pt(0, 1), D = pt(.52, -1), E = pt(.52, 1), T = pt(1, 0);
+    const colAt = y => {
+      const k = Math.max(0, Math.min(1, y / Math.max(h, .1)));
+      if (isPlume && k > .72) return [.24 * tone, .14 * tone, .06 * tone];
+      return [(.28 + .42 * k) * tone, (.38 + .32 * k) * tone, (.16 + .10 * k) * tone];
+    };
+    for (const v of [A, B, E, A, E, D, D, E, T]) {
+      P.push(...v);
+      N.push(sx * .22, .96, sz * .22);
+      C.push(...colAt(v[1]));
+    }
+  };
+  for (let i = 0; i < 12; i++) {
+    const a = r() * Math.PI * 2, rad = Math.sqrt(r()) * .28;
+    const tall = i < 4;
+    blade(Math.cos(a) * rad, Math.sin(a) * rad, tall ? .46 + r() * .38 : .22 + r() * .26, tall ? .012 + r() * .006 : .009 + r() * .005, r() * Math.PI * 2, (.06 + r() * .13) * (tall ? 1.05 : .78), tall && i < 2 && r() < .65);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .88, metalness: 0, side: THREE.DoubleSide });
+  mat.onBeforeCompile = s => {
+    Object.assign(s.uniforms, { uT: SZ.time, uGA: SZ.gA, uGB: SZ.gB });
+    s.vertexShader = 'uniform float uT; uniform vec3 uGA, uGB; varying vec3 vTint;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec2 ip=vec2(0.);
+      #ifdef USE_INSTANCING
+      ip=instanceMatrix[3].xz;
+      #endif
+      float h=fract(sin(dot(floor(ip*3.),vec2(12.99,78.23)))*43758.55);
+      float sway=max(0.,position.y);
+      transformed.xz+=vec2(sin(uT*1.35+ip.x*.45+ip.y*.27),cos(uT*1.12+ip.y*.41))*sway*sway*.12;
+      vTint=mix(uGA,uGB,h)*1.55+.22;`);
+    s.fragmentShader = 'varying vec3 vTint;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb*=vTint;');
+  };
+  mat.customProgramCacheKey = () => 'lake-reeds-1';
+
+  const mats = [], step = thin ? 3.2 : 1.7, maxN = thin ? 360 : 1400;
+  const o = new THREE.Object3D();
+  // Prioritize Wascana Lake shores so the park shoreline always has sparse natural reed/sedge clumps.
+  const edges = lake.shore.edges.slice().sort((a, b) => {
+    const da = Math.hypot((a[0] + a[2]) * .5, (a[1] + a[3]) * .5 - 1400);
+    const db = Math.hypot((b[0] + b[2]) * .5, (b[1] + b[3]) * .5 - 1400);
+    return da - db;
+  });
+  for (const [x0, z0, x1, z1] of edges) {
+    if (mats.length >= maxN) break;
+    const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz); if (l < 1.2) continue;
+    let nx = -dz / l, nz = dx / l; if (lake.shore.inside((x0 + x1) / 2 + nx * .3, (z0 + z1) / 2 + nz * .3)) { nx = -nx; nz = -nz; }
+    for (let s = .6; s < l - .4 && mats.length < maxN; s += step) {
+      const px = x0 + dx * s / l, pz = z0 + dz * s / l;
+      // Keep reeds patchy (open sandy/pebble beaches between clumps).
+      const cluster = h2(Math.floor(px / 8), Math.floor(pz / 8), 11);
+      if (cluster < .54) continue;
+      if (h2(px, pz, 23) < .35) continue;
+      const off = -.25 + h2(px, pz, 31) * 1.55;
+      const X = px + nx * off + (h2(pz, px, 41) - .5) * .6, Z = pz + nz * off + (h2(px, pz, 43) - .5) * .6;
+      // Avoid planting directly on top of roads/bridges
+      if (lake.shore.roads.some(e => { const ex = e[2] - e[0], ez = e[3] - e[1], t = sat(((X - e[0]) * ex + (Z - e[1]) * ez) / (ex * ex + ez * ez || 1)); return Math.hypot(X - e[0] - ex * t, Z - e[1] - ez * t) < e[4] + 1.5; })) continue;
+      const sc = .68 + h2(px, pz, 57) * .68;
+      o.position.set(X, off < 0 ? -.02 : -.012, Z);
+      o.rotation.set(0, h2(px, pz, 61) * 6.283, 0);
+      o.scale.set(sc, sc * (.82 + h2(pz, px, 71) * .45), sc);
+      o.updateMatrix();
+      mats.push(o.matrix.clone());
+    }
+  }
+  const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, mats.length));
+  mesh.name = 'lake-reeds';
+  mesh.count = mats.length;
+  mats.forEach((m, i) => mesh.setMatrixAt(i, m));
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.receiveShadow = true;
+  mesh.castShadow = !thin;
+  mesh.frustumCulled = false;
+  return mesh;
 }
 
 export class Water {
@@ -142,7 +231,7 @@ export class Water {
 
     const lake = this.lake = new Lake(G); this.ice = lake.ice = new Ice(G, lake); this.hold = 0;
     this.fx = new Splash(G.scene, lake.U.tN.value, G.thin);
-    if (G.ices?.length) { this.shore = shoreStrip(lake); G.scene.add(this.shore); }
+    if (G.ices?.length) { this.shore = shoreStrip(lake); G.scene.add(this.shore); this.reeds = shoreReeds(lake, G.thin); G.scene.add(this.reeds); }
 
     this._bub = Array.from({ length: BUBBLES }, () => ({ x: 0, y: -999, z: 0, vy: .8, age: 0, life: 0 })); this._bubI = 0; this._bubLive = 0;
     const bg = new THREE.BufferGeometry(); this._bubPos = new Float32Array(BUBBLES * 3).fill(-999); bg.setAttribute('position', new THREE.BufferAttribute(this._bubPos, 3));
@@ -509,7 +598,7 @@ export class Water {
 
   update(dt) {
     this.lake.update(Math.max(0, dt || 0));
-    if (this.shore) { const o = Math.max(0, Math.min(1, (.5 - SZ.sno.value) * 12)); /* the sand is there as soon as the water is, or a bare strip shows between them all through the thaw */ this.shore.userData.open.value = o; this.shore.visible = o > 0; }
+    if (this.shore) { const o = Math.max(0, Math.min(1, (.5 - SZ.sno.value) * 12)); /* the sand is there as soon as the water is, or a bare strip shows between them all through the thaw */ this.shore.userData.open.value = o; this.shore.visible = o > 0; if (this.reeds) this.reeds.visible = o > 0; }
     if (!(dt > 0)) return;
     const G = this.G, P = G.player, lake = this.lake;
     this.t += dt; this.dt = dt;

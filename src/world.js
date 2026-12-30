@@ -454,38 +454,13 @@ vec2 pudRip(vec2 p,float t,float pool){
               gIce=1.;
             }
             if(open>.001){
-              float t=uTime;
-              // A wind sea: many short waves of mixed length and heading. Each one fades out before it gets smaller than a pixel;
-              // what is lost there comes back as roughness, so far water turns soft instead of flickering.
-              vec2 wv=vec2(0.), px=fwidth(vW); float foot=max(px.x,px.y), lost=0., len=7.5, dirA=.62;
-              vec2 bend=(vec2(n1.g,n2.r)-.5)*5.;
-              int trains=hi>.25?14:7; float stepL=hi>.25?.80:.64;
-              for(int i=0;i<14;i++){
-                if(i>=trains) break;
-                float a=dirA+sin(float(i)*2.4+.7)*1.05; vec2 dr=vec2(cos(a),sin(a)); float k=6.2832/len;
-                float ph=dot(vW,dr)*k-t*sqrt(9.8*k)*.8+dot(bend,dr)+float(i)*1.9, see=smoothstep(foot*1.2,foot*4.,len);
-                float amp=(hi>.25?.052:.072)*(.65+.7*n2.g);
-                wv+=dr*cos(ph)*exp(sin(ph)-.6)*amp*see; lost+=1.-see; len*=stepL;
-              }
-              lost/=float(trains);
-              float nearW=1.-smoothstep(6.,45.,gDCam);
-              wv+=(texture2D(tN,vW*vec2(.55,.8)+t*vec2(.05,.035)).rg-.5)*.20*nearW;
-              if(hi>.25) wv+=(texture2D(tN,ROT1*vW*1.7-t*vec2(.09,.05)).gb-.5)*.16*nearW;
-              // Wake ripples around cars / player in the water
-              for(int wi=0;wi<4;wi++){
-                vec4 wk=uWake[wi];
-                if(wk.z>.01){
-                  vec2 dw=vW-wk.xy; float r=length(dw);
-                  if(r>.05 && r<11.){
-                    float wAtt=wk.z*exp(-r*.34)*smoothstep(.05,.4,r);
-                    wv+=(dw/r)*cos(r*3.8-t*wk.w)*.26*wAtt;
-                  }
-                }
-              }
-              // Deep prairie-lake water; the sandy edge and the foam are laid on top by the shore strip in water.js
-              vec3 water=mix(vec3(.012,.040,.046),vec3(.030,.072,.066),clamp(n1.g*.7+n2.r*.35,0.,1.));
-              asp=mix(asp,water,open); cover*=1.-open; gIce*=1.-open; gPud=open; gLake=open; gLakeD=lost;
-              aN=mix(aN,wv,open); baseR=mix(baseR,.05+.22*lost,open);
+              // In summer/autumn the real lake meshes (src/lake.js) draw the water, waves, bed and wandering shore edge.
+              // Keep this flat polygon matte and silt-tinted so its straight edge never punches through as a shiny grey curb.
+              vec3 silt=mix(vec3(.052,.046,.033),vec3(.078,.069,.048),clamp(n1.g*.6+n2.r*.4,0.,1.));
+              float farLid=smoothstep(1150.,1550.,gDCam);
+              vec3 water=mix(silt,vec3(.012,.040,.046),farLid);
+              asp=mix(asp,water,open); cover*=1.-open; gIce*=1.-open; gPud=0.; gLake=0.; gLakeD=0.;
+              aN=mix(aN,vec2(0.),open); baseR=mix(baseR,.90,open);
             }
           }
           else if(l==4.){
@@ -1327,8 +1302,8 @@ vec2 pudRip(vec2 p,float t,float pool){
           }
         }`);
   };
-  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v18';
-  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v14';
+  m.onBeforeCompile = inject(false); m.customProgramCacheKey = () => 'gr1s_v19';
+  const bm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .92, depthWrite: false }); bm.onBeforeCompile = inject(true); bm.customProgramCacheKey = () => 'gr0s_v15';
   const base = new THREE.Mesh(new THREE.PlaneGeometry(36000, 36000).rotateX(-Math.PI / 2), bm); base.position.y = -.03; base.receiveShadow = true; base.renderOrder = 4.9;
   // The land is painted after everything that stands on it, so no work goes into ground hidden behind buildings, cars and
   // trees. Its layers are stacked in order without writing depth; this last invisible sheet gives them all one depth.
