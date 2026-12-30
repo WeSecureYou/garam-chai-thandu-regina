@@ -53,9 +53,9 @@ function hedge(green) {
   for (let i = 0; i < 4; i++) {
     const x = -.6 + i * .4, h = .72 + hash(i, 12) * .2;
     if (green) { L.push(ball(.3, x, h - .3, (hash(i, 13) - .5) * .08, '#2c5427', LEAF, 1, 1.15, .9), ball(.27, x + .1, .28, 0, '#24471f', LEAF, 1, 1.1, .95)); L.push(sprigs(60, x, h - .28, .0, .42, i % 2 ? '#376a2e' : '#47793a', i + 40, .9), sprigs(30, x, .35, 0, .4, '#2f5a28', i + 60, .5)); }
-    else { L.push(sprigs(34, x, .12, 0, h, '#5b4434', i + 40, 1.0), sprigs(24, x + .12, .3, .02, h * .65, '#73583f', i + 70, .9)); for (let k = 0; k < 3; k++) L.push(tube([[x, 0, 0], [x + (k - 1) * .1, h * .45, (hash(i, k) - .5) * .12], [x + (k - 1) * .22, h * .9, (hash(k, i) - .5) * .2]], .012, '#4a382b', WOOD, 3, 4)); L.push(snow(.46, .14, .4, x, h - .2, 0, hash(i, 5), i)); }
+    else { L.push(sprigs(26, x, .08, 0, h * .68, '#4c3c30', i + 40, .48, .028, .05), sprigs(18, x + .08, .28, (hash(i, 9) - .5) * .06, h * .48, '#5f4d3f', i + 70, .42, .024, .08)); for (let k = 0; k < 3; k++) L.push(tube([[x, 0, 0], [x + (k - 1) * .09, h * .42, (hash(i, k) - .5) * .12], [x + (k - 1) * .17, h * .78, (hash(k, i) - .5) * .18]], .010, '#443428', WOOD, 3, 4)); }
   }
-  if (!green) L.push(snow(1.75, .12, .65, 0, 0, 0, 0, 3));
+  if (!green) L.push(snow(1.62, .11, .46, 0, .54, 0, 0, 5), snow(1.75, .10, .60, 0, 0, 0, 0, 3));
   return L;
 }
 
