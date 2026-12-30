@@ -186,6 +186,7 @@ async function build(name, mid) {
     if (nm && !(hub = hubs.get(nm))) hubs.set(nm, hub = { nm, parts: [] });
     const g = bake(o), tex = k.startsWith('tex'); g.userData.k = k; if (tex) for (const q of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) o.material[q] && t.tex.add(o.material[q]);
     if (tex && LEAN) { o.material.normalMap = null; } if (known && !nm) { const on = known[t.body.length], m = lidOf(known, t.body.length, g.attributes.position.array, k); g.userData.lid = m || 0; if (on) t.sheet |= (on[0] ? 1 : 0) | (on[1] ? 2 : 0); }
+    if (k === 'tex_badge' && name === 'f90') g.scale(0, 0, 0); // a flat, mirrored M5 CS lay over the real raised letters. It stays in the list, empty: src/lids.json counts the parts
     (nm ? hub.parts : t.body).push({ g, k: tex ? 'tex' : k, m: tex ? o.material : null });
   });
   for (const h of hubs.values()) {
