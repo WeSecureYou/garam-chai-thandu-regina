@@ -24,7 +24,7 @@ for (let i = 0; i < 32; i++) {
 }
 const warning = {
   slip: ['લપસે છે','Slip'], park: ['હેન્ડબ્રેક','Handbrake'], rev: ['મર્યાદા','Limiter'],
-  dry: ['ટાંકી ખાલી','Empty tank'], broke: ['એન્જિન બંધ','Engine off'], flat: ['પંચર','Flat tyre'], abs: ['ABS','ABS'],
+  dry: ['ટાંકી ખાલી','Empty tank'], broke: ['ગાડી બગડી','Broken down'], flat: ['પંચર','Flat tyre'], abs: ['ABS','ABS'],
 };
 
 export class Gauges {

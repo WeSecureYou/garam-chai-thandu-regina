@@ -48,10 +48,10 @@ export function encounterHint(G) {
   }
   if (c?.dead && !G.race.on) {
     const en = G.set.lang === 'en';
-    if (P.out > 0) return en ? 'Wrecked · Waiting for the car to stop' : 'ગાડી ઠપ · ગાડી અટકે ત્યાં સુધી રાહ જુઓ';
+    if (P.out > 0) return en ? 'Broken down · Waiting for the car to stop' : 'ગાડી બગડી · ગાડી અટકે ત્યાં સુધી રાહ જુઓ';
     if (Math.abs(c.speed) < 6) {
       const exit = G.pad ? (en ? 'Get out' : 'ઉતરો') : keyName('KeyF');
-      return en ? `Wrecked · ${exit} to leave` : `ગાડી ઠપ · બહાર નીકળવા ${exit} દબાવો`;
+      return en ? `Broken down · ${exit} to leave · Repair: Phone > Workshop` : `ગાડી બગડી · બહાર નીકળવા ${exit} · રિપેર: ફોન > ગેરેજ`;
     }
     return '';
   }
