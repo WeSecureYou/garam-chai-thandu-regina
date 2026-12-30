@@ -70,17 +70,18 @@ const LAY = `uniform sampler2D tC, tH; uniform highp sampler2D tM; uniform vec2 
   }
   void main(){
     vec2 v = gl_FragCoord.xy / o, p = v * s; ivec2 e = ivec2(s) - 1, c = clamp(ivec2(floor(p + j)), ivec2(0), e); vec2 d0 = vec2(c) + .5 - j - p;
-    vec4 m = texelFetch(tM, c, 0); float n = 1. / m.w - 1., young = 1. - clamp(n * .25, 0., 1.), b = mix(uB, 1.05, young), ws = 0., vs = 0.;
+    vec4 m = texelFetch(tM, c, 0); float n = 1. / m.w - 1., young = 1. - clamp(n * .25, 0., 1.), go = length(m.xy * o), b = mix(uB, 1.15, max(young, clamp(go / 3., 0., 1.))), ws = 0., vs = 0.;
     vec3 col = vec3(0.), m1 = vec3(0.), m2 = vec3(0.), lo = vec3(9.), hi = vec3(-9.);
-    for(int y = -1; y <= 1; y++) for(int x = -1; x <= 1; x++){
-      vec3 t = Y(texelFetch(tC, clamp(c + ivec2(x, y), ivec2(0), e), 0).rgb); vec2 d = d0 + vec2(x, y); float q = dot(d, d), w = L2(q * b * b), g = exp(-2.3 * q);
+    for(int i = 0; i < TAPS; i++){
+      ivec2 k = TAPS == 9 ? ivec2(i % 3, i / 3) - 1 : i == 0 ? ivec2(0) : i < 3 ? ivec2(i * 2 - 3, 0) : ivec2(0, i * 2 - 7);
+      vec3 t = Y(texelFetch(tC, clamp(c + k, ivec2(0), e), 0).rgb); vec2 d = d0 + vec2(k); float q = dot(d, d), w = L2(q * b * b), g = exp(-2.3 * q);
       col += t * w; ws += w; m1 += t * g; m2 += t * t * g; vs += g; lo = min(lo, t); hi = max(hi, t);
     }
     m1 /= vs; vec3 sd = sqrt(max(m2 / vs - m1 * m1, 0.)); float conf = max(ws, 0.);
     col = mix(conf > .02 ? clamp(col / ws, lo, hi) : m1, m1, young * .8); // nothing older: the soft mean, or leaves and twigs get a rim of lone dots
     if(n > .001){
-      float go = length(m.xy * o), tight = max(young, clamp(go / 12., 0., 1.)); vec3 h = Y(old(v + m.xy)), k = max(sd, .004) * vec3(1.5, 1., 1.) * mix(2.4, 1.1, tight), t = (h - m1) / k; float l = length(t);
-      if(l > 1.) h = m1 + t / l * k;
+      float tight = max(young, clamp(go / 14., 0., 1.)); vec3 h = Y(old(v + m.xy)), k = max(sd, .0015) * vec3(1.5, 1., 1.) * mix(3., 1.35, tight), t = (h - m1) / k; float l = length(t);
+      if(l > 1.) h = mix(h, m1 + t / l * k, max(tight, 1. - .75 * smoothstep(6., 14., n))); // a line thinner than a pixel is missed by every other frame: standing still it is let go slowly, what really changed is gone in a tenth of a second
       col = mix(h, col, conf / (conf + n * uN));
     }
     float ph = fract(52.9829189 * fract(dot(gl_FragCoord.xy + j * 91., vec2(.06711056, .00583715)))) - .5;
@@ -120,10 +121,10 @@ export class Gather extends Pass {
     const big = () => { const t = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }); t.texture.internalFormat = 'RGB10_A2'; t.texture.type = 'UNSIGNED_INT_2_10_10_10_REV'; return t; }; // ten bits: with eight, slow changes stop short and leave bands
     this.m = [mv(), mv()]; this.o = [big(), big()];
     const s = { value: new THREE.Vector2(4, 4) }, j = { value: new THREE.Vector2() }, way = { tD: { value: null }, tP: { value: null }, s, j, nf: { value: new THREE.Vector2(.1, 100) }, uK: { value: new THREE.Vector3(4, 4, 32) }, uOld: { value: 0 }, uRe: { value: new THREE.Matrix4() } }; this.way = way;
-    const mat = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ ...RAW, vertexShader: VS, fragmentShader, uniforms });
+    const mat = (fragmentShader, uniforms, defines = {}) => new THREE.ShaderMaterial({ ...RAW, vertexShader: VS, fragmentShader, uniforms, defines });
     this.move = mat(MOVE, { ...way, uGlass: { value: 0 } });
-    this.lay = mat(LAY, { tC: { value: null }, tH: { value: null }, tM: { value: null }, s, j, o: { value: new THREE.Vector2(4, 4) }, uN: { value: .28 }, uB: { value: 1.9 } });
-    this.show = mat(SHOW, { t: { value: null }, uS: { value: .18 }, uF: { value: 0 } });
+    this.lay = mat(LAY, { tC: { value: null }, tH: { value: null }, tM: { value: null }, s, j, o: { value: new THREE.Vector2(4, 4) }, uN: { value: .28 }, uB: { value: 1.9 } }, { TAPS: G.taps || 5 });
+    this.show = mat(SHOW, { t: { value: null }, uS: { value: .15 }, uF: { value: 0 } });
     // one box for each moving car or person: only the part of the picture it covers is touched
     const box = new THREE.BoxGeometry(2, 2, 2), g = new THREE.InstancedBufferGeometry(); g.index = box.index; g.setAttribute('position', box.attributes.position);
     this.buf = new THREE.InstancedInterleavedBuffer(this.arr = new Float32Array(MOST * W), W, 1).setUsage(THREE.DynamicDrawUsage); let at = 0; for (const n of 'a0,a1,a2,a3,b0,b1,b2,b3,c0,c1,c2,c3,h'.split(',')) { g.setAttribute(n, new THREE.InterleavedBufferAttribute(this.buf, 4, at)); at += 4; } g.instanceCount = 1;
