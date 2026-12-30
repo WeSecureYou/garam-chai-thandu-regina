@@ -51,7 +51,6 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - Water is drawn before the ground and writes depth: what should show at its edge (wet sand, swash) must lie above 0.14.
 - Queued Mac jobs wait 10-60 min: run them from a frozen copy of the tree and keep editing meanwhile.
 - People can be tested without a browser: `studio/motion/people/{gait,fight-test,enter-test,steps-test,fp-test}.mjs` run the real bodies in plain node in seconds.
-- To hide part of the player's body from one camera only, shorten `drawRange` in `onBeforeRender`: no new shader, and the shadow stays whole.
 - One prop model that throws stops the game loading: build every `*_KINDS` model in node (vite ssrLoadModule) first.
 - Traffic numbers swing with the seed (one build: 0 to 6 collisions). Compare at least four seeds of `studio/motion/traffic-test.mjs`, the live build on the same ones.
 - Rebuilding a car's metal is 15 ms a blow: hand it to `S.damage`, which bends it in slices of 2.5 ms a frame, never `deform` in one go during play.
@@ -76,4 +75,6 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - A paused game draws one frame in six: a test that steps `frame` by hand must set `G.idleF = 0` each time, or its pictures are black.
 - Gather changes texture reads in the shader text when a shader is built: to compare it on and off in one page, dispose every material at the switch.
 - A picture test needs a control that must differ (hide the ground) and one look at the picture: "0 pixels changed" once compared two streets whose shaders had both failed.
-- Skipping the matrix work of things that stand still gains nothing: asking whether they moved costs as much as working it out.
+- A load is only honest with shaders the Mac has never seen (it keeps built ones across browser profiles): add one unique line to every fragment shader. That is a first visit, and the first one after an update: 18 s where the usual test says 9.
+- Shaders ordered together are built 4 times faster than one by one. A new thing in the warm-up belongs before `rehearse()` in `src/main.js`, or it is built alone and the page waits.
+- What the city needs to open must be asked for before what it does not: on a 35 Mbit line the people waited 6 s behind 20 MB of spare cars. New textured car material? `node studio/motion/carmix.mjs`.
