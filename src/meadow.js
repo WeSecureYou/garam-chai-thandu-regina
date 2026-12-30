@@ -47,6 +47,8 @@ export class Meadow {
   }
   ok(x, z) {
     const G = this.G; if (paved(x, z)) return false; if (!G.roads.open(G.M, x, z)) return false;
+    // Keep 3D grass tufts off the Victoria Park round concrete/brick dance floor right up to the curb (r = 11.00 m).
+    const gv = G.U?.garba?.value; if (gv && Math.hypot(x - gv.x, z - gv.y) < 11.30) return false;
     // house driveways and patios are laid by the clutter; until that block is planted, ask again later
     const C = G.props.clutter; if (C?.tiles) { const i = Math.floor(x / TILE), j = Math.floor(z / TILE); if (!C.tiles.has(i + ',' + j)) return; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const d of C.tiles.get((i + a) + ',' + (j + b))?.items.driveway || []) { const dx = x - d.x, dz = z - d.z, s = Math.sin(d.ry), c = Math.cos(d.ry); if (Math.abs(dx * c - dz * s) < 1.75 && Math.abs(dx * s + dz * c) < 3.35 * (d.sz || 1)) return false; } }
     for (const a of G.M.areasIn(Math.floor(x / TILE) + ',' + Math.floor(z / TILE))) if (a.k !== 'p' && pip(x, z, a.p)) return false;
