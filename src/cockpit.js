@@ -10,7 +10,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LEAN } from './lean.js';
 import { SZ } from './season.js';
 import { CABS } from './carmodels.js';
-import { cabinOf, cabin, cabinNight, fitCabin, instruments, navScreen, paintF1Wheel, AMB } from './cabins.js';
+import { cabinOf, cabin, cabinNight, fitCabin, instruments, navScreen, paintF1Wheel, AMB, leather } from './cabins.js';
+import { dressFor, liner, measure } from './cabinliner.js';
 import { CabinFX, carCfg, resolveAmbient, driveModeNames } from './cabinfx.js';
 import { drawCarPlay } from './carplay.js';
 
@@ -374,7 +375,7 @@ export class Cockpit {
   }
   // The rear bench is only made for someone who sits there.
   _back(car) {
-    const P = this.G.player; if (P.car || P.ride !== car || this._int?.kind !== 'cab' || this._int.rear) return;
+    const P = this.G.player; if (P.car || P.ride !== car || this._int?.kind !== 'cab' || this._int.rear) return; if (this._int.real) return this._forRider(this._int, true, car, this._drv(car));
     const L = this.G.multi.seats(car.spec), k = car.spec.driver, q = L[Math.min(P.seat || 0, L.length - 1)]; if (!q || q[2] >= k.z - .3) return;
     const d0 = this._drv(car); try { this._int.group.add(this._int.rear = this._rearCabin(car, d0, d0.z - (this.rz || 0))); } catch (err) { console.warn('rear cabin', err?.message); }
   }
@@ -457,7 +458,7 @@ export class Cockpit {
     mesh(new THREE.PlaneGeometry(.11, .04), domeMat, eye[0] - side * .34, eye[1] + t.userData.roof - .008, eye[2] + .2, Math.PI / 2);
     this._aimMirrors(group, mir, new THREE.Vector3(eye[0], eye[1] + (seat?.up || 0), eye[2] + .07));
     car.v.group.add(group); this._hide(car); this._intKind = 'cab';
-    this._int = { group, wipers, glassRain, glassFrost, screenMats, clusterTex: tx.cluster, centreTex: tx.map, laptopTex, style: { kind: 'real' }, kind: 'cab', id: car.id, real: kind, up, seat, wheel: F.wheel, lit: F.lit, amb: F.amb, amb2: F.amb2, ambLights, own, domeMat, domeP, starMesh, starMat, aGlow: .7, n: 0 };
+    this._int = { group, wipers, glassRain, glassFrost, screenMats, clusterTex: tx.cluster, centreTex: tx.map, laptopTex, style: { kind: 'real' }, kind: 'cab', cabin: F.group, roofUp: t.userData.roof, id: car.id, real: kind, up, seat, wheel: F.wheel, lit: F.lit, amb: F.amb, amb2: F.amb2, ambLights, own, domeMat, domeP, starMesh, starMat, aGlow: .7, n: 0 };
     this._car = car; this._dist = 0; this._scrT = 0; this._fxv = null; this.applyCarCfg(car); if (laptopTex) paintLaptop(laptopTex.image.getContext('2d'), 320, 200, this._state(car)); this._drawScreens(car); this._drawScreens(car);
   }
   // Procedural textures for the rear cabin: pebble leather grain + bump, stitched panel, speaker grille, woven headliner, ribbed carpet.
@@ -536,107 +537,11 @@ export class Cockpit {
     this._rTex = { bump, stitch, hideTex, roofTex, spkTex, floorTex };
     return this._rTex;
   }
-  // Hide leftover cabin GLB triangles behind the front seats (only while a rear passenger is on board; never changes driver/front view).
-  // Uses exact plane-triangle slicing where triangles cross the cut line so edges stay razor-straight (no saw-tooth comb spikes).
-  _applyRearClip(it, bk, car, d0) {
-    if (!it?.real || it.rearClip === bk) return;
-    it.rearClip = bk;
-    const rn = car.v.real?.name || '', K = this._cab(car), hw = K ? K.hw : car.spec.width / 2 - .12, ex = d0.x;
-    const isF150 = rn === 'suv' || rn === 'pickup' || rn === 'police';
-    const isM = rn === 'f90' || rn === 'm4c' || rn === 'm2c' || rn === 'x5m';
-    const isG = rn === 'g63' || rn === 'gt634';
-    const isP = rn === 'p911', isClean = isF150 || rn === 'hatch';
-    // Conservative per-zone Z cuts (in cabin-GLB space where driver eye is z=0):
-    // - backZ: strictly behind ALL front seat backs & headrests so zero seats get bitten.
-    // - sideZ: outer side door/window wedges behind the B-pillar (|carX| > outerX).
-    // - roofZ: overhead roof panel (y > roofY) behind the windshield header/visors.
-    const backZ = isClean ? -.62 : -.52;
-    const sideZ = isM || isG || isP ? -.10 : -.52;
-    const outerX = isM || isG ? .66 : Math.min(.64, hw - .12);
-    const roofY = isF150 || rn === 'rs6' || rn === 'hatch' ? .19 : .14;
-    const roofZ = isClean ? -.48 : -.16;
-    const cacheKey = `${rn}|v6`;
-    it.group.traverse(o => {
-      if (!o.isMesh || !o.userData.keep) return;
-      if (it.rear && (o === it.rear || o.parent === it.rear)) return;
-      if (!bk) {
-        if (o.userData._origGeo) o.geometry = o.userData._origGeo;
-        return;
-      }
-      const g = o.userData._origGeo ||= o.geometry;
-      if (!g?.index || !g.attributes?.position) return;
-      if (it.wheel && o.parent === it.wheel) return;
-      let rg = g.userData._rearGeoKey === cacheKey ? g.userData._rearGeo : undefined;
-      if (rg === undefined) {
-        const P = g.attributes.position, I = g.index, mw = o.matrix, e = mw.elements;
-        const attrs = Object.keys(g.attributes).filter(k => g.attributes[k].itemSize <= 4);
-        const out = {}; for (const k of attrs) out[k] = [];
-        let changed = 0;
-        const tx = i => e[0] * P.getX(i) + e[4] * P.getY(i) + e[8] * P.getZ(i) + e[12];
-        const ty = i => e[1] * P.getX(i) + e[5] * P.getY(i) + e[9] * P.getZ(i) + e[13];
-        const tz = i => e[2] * P.getX(i) + e[6] * P.getY(i) + e[10] * P.getZ(i) + e[14];
-        const getA = (k, i) => { const a = g.attributes[k], s = a.itemSize, r = new Float32Array(s); for (let j = 0; j < s; j++) r[j] = j === 0 ? a.getX(i) : j === 1 ? a.getY(i) : j === 2 ? a.getZ(i) : a.getW(i); return r; };
-        const lerpA = (A, B, t) => { const r = {}; for (const k of attrs) { const a = A[k], b = B[k], s = a.length, c = new Float32Array(s); for (let j = 0; j < s; j++) c[j] = a[j] + (b[j] - a[j]) * t; r[k] = c; } return r; };
-        const pushV = v => { for (const k of attrs) for (let j = 0; j < v[k].length; j++) out[k].push(v[k][j]); };
-        const sliceZ = (poly, zc) => {
-          const res = [];
-          for (let i = 0; i < poly.length; i++) {
-            const A = poly[i], B = poly[(i + 1) % poly.length], da = A.z - zc, db = B.z - zc;
-            if (da >= 0) res.push(A);
-            if ((da >= 0) !== (db >= 0)) {
-              const t = da / (da - db);
-              res.push({ x: A.x + (B.x - A.x) * t, y: A.y + (B.y - A.y) * t, z: zc, a: lerpA(A.a, B.a, t) });
-            }
-          }
-          return res;
-        };
-        for (let i = 0; i < I.count; i += 3) {
-          const ia = I.getX(i), ib = I.getX(i + 1), ic = I.getX(i + 2);
-          const v0 = { x: tx(ia) + ex, y: ty(ia), z: tz(ia) };
-          const v1 = { x: tx(ib) + ex, y: ty(ib), z: tz(ib) };
-          const v2 = { x: tx(ic) + ex, y: ty(ic), z: tz(ic) };
-          const minZ = Math.min(v0.z, v1.z, v2.z), maxZ = Math.max(v0.z, v1.z, v2.z);
-          if (minZ >= roofZ) { // fast path: completely ahead of every cut plane
-            for (const idx of [ia, ib, ic]) { const a = {}; for (const k of attrs) a[k] = getA(k, idx); pushV(a); }
-            continue;
-          }
-          const avgX = Math.abs((v0.x + v1.x + v2.x) / 3);
-          const avgY = (v0.y + v1.y + v2.y) / 3;
-          const maxY = Math.max(v0.y, v1.y, v2.y);
-          // Pick the tightest applicable cut plane for this triangle's zone
-          let zc = backZ;
-          if (avgX > outerX) zc = Math.max(zc, sideZ);
-          if ((isM || isG) && avgX > .56 && avgY > -.24) zc = Math.max(zc, -.31);
-          if ((isM || isG) && avgX > .50 && avgY > .04) zc = Math.max(zc, -.12);
-          if ((isM || isG) && avgX > .62 && avgY > -.24) zc = Math.max(zc, -.10);
-          if (!isClean && maxY > roofY && avgY > roofY - .05) zc = Math.max(zc, roofZ);
-          // Hide small loose red/dark leftover splinters right behind front seats on M5/M4/X5M outer seat zone
-          const maxE = Math.max(Math.hypot(v1.x - v0.x, v1.y - v0.y, v1.z - v0.z), Math.hypot(v2.x - v1.x, v2.y - v1.y, v2.z - v1.z), Math.hypot(v0.x - v2.x, v0.y - v2.y, v0.z - v2.z));
-          if (isM && maxE < .08 && avgX > .56 && maxZ < -.34) { changed++; continue; }
-          if (minZ >= zc) {
-            for (const idx of [ia, ib, ic]) { const a = {}; for (const k of attrs) a[k] = getA(k, idx); pushV(a); }
-            continue;
-          }
-          changed++;
-          if (maxZ <= zc) continue;
-          const mk = (v, idx) => { const a = {}; for (const k of attrs) a[k] = getA(k, idx); return { ...v, a }; };
-          const clipped = sliceZ([mk(v0, ia), mk(v1, ib), mk(v2, ic)], zc);
-          for (let j = 1; j < clipped.length - 1; j++) { pushV(clipped[0].a); pushV(clipped[j].a); pushV(clipped[j + 1].a); }
-        }
-        if (changed > 0 && out.position.length > 0) {
-          rg = new THREE.BufferGeometry();
-          for (const k of attrs) rg.setAttribute(k, new THREE.Float32BufferAttribute(out[k], g.attributes[k].itemSize));
-          rg.computeBoundingSphere();
-          g.userData._rearGeo = rg;
-          g.userData._rearGeoKey = cacheKey;
-        } else {
-          g.userData._rearGeo = false;
-          g.userData._rearGeoKey = cacheKey;
-          rg = null;
-        }
-      }
-      if (rg) o.geometry = rg;
-    });
+  // A real cabin for a passenger: without what is torn from their seat and with a whole lining; for the driver the file as it was made.
+  _forRider(it, on, car, d0) {
+    if (!it?.real || it.rider === on) return; it.rider = on; const K = this._cab(car); if (!K) return; const F = it.cabin, back = K.eye[1] > 1.3 ? .62 : .54;
+    const L = leather(), S = it.size ||= measure(F, F.position.x, L.soft); dressFor(F, on, car.v.real.name, F.position.x, K.top[1] - F.position.z, back, S.twin); if (it.liner) it.liner.visible = on; if (!on || it.liner) return;
+    const E = F.position.toArray(); it.liner = liner({ K, E, S, roof: it.roofUp, rows: this.G.multi.seats(car.spec).length > 1, length: car.spec.length, ...L, lean: LEAN }); it.group.add(it.liner);
   }
   // The back of the cabin, built only when somebody rides there: bench, sculpted doors with handles/speakers/switches, pillars, lighter roof lining, shelf.
   _rearCabin(car, d0, zs) {
@@ -781,16 +686,27 @@ export class Cockpit {
   // a three-wheeler is its own cabin: only its windscreen glass goes, the body, bars and canopy stay around the driver
   _hide(car) { this._shell = STYLES[car.id]?.kind === 'rick' ? this._shellMeshes(car).filter(m => m.material?.transparent && m.renderOrder === 2) : this._shellMeshes(car); for (const m of this._shell) { m.userData._cv = m.visible; m.visible = false; } }
   // the driver's hands on the rim, following it round until they have to slide (3 cm inside it, so that the palm lies on it and not only the fingertips)
-  _hold(it, turn) {
-    const me = this.G.me, av = me?._avatar, w = it.wheel; if (!av?.grip || !w) return; const u = w.userData, h = clamp(turn, -.75, .75), V = this._hv ||= [0, 1, 2, 3, 4].map(() => new THREE.Vector3()), q = it.group.getWorldQuaternion(this._hq ||= new THREE.Quaternion()), d = this._drv(this._car);
-    me.group.position.set(d.x, d.y, d.z + clamp(w.position.z - .29, 0, .4)); me.group.updateMatrixWorld(true); // lean in far enough to reach
-    const two = Math.abs(turn) > .5 || Math.abs(this._car.speed) > 24 ? 1 : 0, r = it.rh = (it.rh ?? 0) + (two - (it.rh ?? 0)) * .09;
+  _hold(it, turn, me = this.G.me, both = 0) {
+    const av = me?._avatar, w = it.wheel; if (!av?.grip || !w) return; const u = w.userData, h = clamp(turn, -.75, .75), V = this._hv ||= [0, 1, 2, 3, 4].map(() => new THREE.Vector3()), q = it.group.getWorldQuaternion(this._hq ||= new THREE.Quaternion()), d = this._drv(this._car);
+    me.group.position.set(d.x, d.y + (both ? Math.min(.09, it.seat?.up || 0) : 0), d.z + clamp(w.position.z - .29, 0, .4)); me.group.updateMatrixWorld(true); // lean in far enough to reach
+    const two = Math.abs(turn) > .5 || Math.abs(this._car.speed) > 24 ? 1 : 0, r = both ? 1 : it.rh = (it.rh ?? 0) + (two - (it.rh ?? 0)) * .09;
     for (const [s, k] of [['L', -1], ['R', 1]]) {
       const a = k * 1.36 - h, sn = Math.sin(a), cs = Math.cos(a); V[0].copy(w.position).addScaledVector(u.up, cs * (u.r - .03)); V[0].x -= sn * (u.r - .03); if (k > 0 && r < .995) { const e = r * r * (3 - 2 * r); V[4].set(w.position.x - .33, w.position.y - .27, w.position.z - .17); V[4].y += Math.sin(e * Math.PI) * .06; V[0].lerp(V[4], 1 - e); } w.parent.localToWorld(V[0]);
       V[1].copy(u.ax).multiplyScalar(-1); V[1].x += k * .45; V[1].applyQuaternion(q); V[2].copy(u.up).multiplyScalar(sn * k); V[2].x += cs * k; V[2].applyQuaternion(q); V[3].set(-k * .55, -1, -.25).applyQuaternion(q); av.grip(s, V[0], V[1], V[2], V[3]);
     }
   }
+  // whoever drives the car you ride in: in the cabin's own seat, both hands on the wheel. Somebody is always there while it is driven
+  _driver(car) {
+    const P = this.G.player, o = P.rideId && this.G.multi.others?.get(P.rideId); if (o) return o.f === car && o.c?.group.parent === car.v.group && !this.G.entry?.has(o.c) ? o.c : null; if (!car.addDriver || !car.trip) return null;
+    if (car.driver && car.driver.group.parent !== car.v.group) car.driver = null; // the body was given to somebody else
+    const c = car.driver || car.addDriver(null, car.uid || 7); if (c) c.group.visible = true; return c;
+  }
+  _drives(it, turn, car) {
+    const c = this._driver(car), was = this._dv; if (was && was.c !== c) this._undrive(); if (!c?._avatar) return; if (!this._dv) this._dv = { c, car, p: c.group.position.clone() }; this._hold(it, turn, c, 1);
+  }
+  _undrive() { const q = this._dv; this._dv = null; if (q && q.c.group.parent === q.car.v.group) { q.c._avatar?.release?.(); q.c.group.position.copy(q.p); } }
   _letGo() {
+    this._undrive();
     if (this._int?.wheel) { const G = this.G, g = G.me?.group; G.me?._avatar?.release?.(); if (this._car && G.player?.car === this._car && g) { const d = this._car.spec.driver; g.position.set(d.x, d.y, d.z); } }
   }
   _clearCar() {
@@ -1369,10 +1285,10 @@ export class Cockpit {
     if (R) { const L = G.multi.seats(spec), q = L[Math.min(P.seat || 0, L.length - 1)] || [spec.driver.x, spec.driver.y, spec.driver.z - .7], k = spec.driver, back = q[2] < k.z - .3; d = { x: Math.abs(q[0] + k.x) < .01 ? -d0.x : Math.abs(q[0] - k.x) < .01 ? d0.x : q[0], y: d0.y + (back ? .04 : 0), z: d0.z + q[2] - k.z }; bk = back && !spec.twoWheeler; if (bk && this._cab(car)) { const K = this._cab(car), rn = car.v.real?.name; d.x *= .5; d.z += .1; d.y = Math.min(d0.y + (rn === 'hatch' ? .07 : .04), K.top[0] - .145 - .74); } this.rx = d0.x - d.x; this.rz = d0.z - d.z; }
     if (car.v.fresh) { car.v.fresh = 0; this._clearCar(); this._car = null; }
     if (this._parked && this._car === car) this._unpark(); else if (this._car !== car) { this._clearCar(); try { this._build(car); } catch (err) { console.warn('cockpit build failed', err?.message); this._car = car; this._int = null; } }
-    if (this._int?.kind === 'cab') { const it = this._int; if (bk && !it.rear) { try { it.group.add(it.rear = this._rearCabin(car, d0, d0.z - (this.rz || 0))); } catch (err) { console.warn('rear cabin', err?.message); it.rear = new THREE.Group(); } } if (it.rear) it.rear.visible = !!bk; this._applyRearClip(it, !!bk, car, d0); }
+    if (this._int?.kind === 'cab') { const it = this._int; this._forRider(it, R, car, d0); if (bk && !it.rear && !it.real) { try { it.group.add(it.rear = this._rearCabin(car, d0, d0.z - (this.rz || 0))); } catch (err) { console.warn('rear cabin', err?.message); it.rear = new THREE.Group(); } } if (it.rear) it.rear.visible = !!bk; }
     const isF1 = this._int?.f1;
     this._setHead(true);
-    if (G.me?.group) G.me.group.visible = !isF1; // F1 uses sculpted gloved hands on the wheel grips so the torso never clips the low eye
+    if (G.me?.group) G.me.group.visible = !isF1 && !(R && Math.abs(angd(car.yaw, G.cy || 0)) > 1.7); // a passenger who turns round must not look down their own collar; F1 uses sculpted gloved hands on the wheel grips so the torso never clips the low eye
     const speed = car.speed || 0;
     this._dist += Math.abs(speed) * dt;
     if (car.id === 'rickshaw' || car.id === 'chakdo') this._fare += Math.abs(speed) * dt * .018;
@@ -1438,7 +1354,7 @@ export class Cockpit {
       const rest = it.barSpin?.userData.rest, own = car.v.group.userData.bars?.[4];
       if (rest && own) { it.barSpin.position.copy(rest[0]).sub(own.position).applyQuaternion(own.quaternion).add(own.position); it.barSpin.quaternion.copy(own.quaternion).multiply(rest[1]); } // the meter goes round with the three-wheeler's own bars
       else if (it.barSpin) it.barSpin.rotation.y = (car.steer || 0) * 1.15;
-      if (it.wheel) { const a = wheelAngle(car.steer || 0, .62); it.wheel.quaternion.setFromAxisAngle(it.wheel.userData.ax, a); if (!R) this._hold(it, a); }
+      if (it.wheel) { const a = wheelAngle(car.steer || 0, .62); it.wheel.quaternion.setFromAxisAngle(it.wheel.userData.ax, a); if (!R) this._hold(it, a); else this._drives(it, a, car); }
       const rain = G.sky?.w?.rain || 0;
       if (it.visorMat) { it.visorMat.uniforms.uT.value = (G.time || 0) % 3600; it.visorMat.uniforms.uA.value = clamp(rain * 1.1); it.visorMat.uniforms.uV.value = clamp(Math.abs(speed) / 60); this._visor.visible = rain > .05; }
       if (it.glassRain) { const u = it.glassRain.uniforms; u.uT.value = (G.time || 0) % 3600; u.uV.value = Math.min(1, Math.hypot(car.vx || 0, car.vz || 0) / 26); u.uHit.value += dt; if (G.wetHit && u.uHit.value > 1.6) { u.uHit.value = 0; u.uHk.value = G.wetHit; u.uHs.value = Math.random(); if (rain <= .08) this._wp = Math.max(this._wp, .001); } G.wetHit = 0; it.glassRain.visible = u.uA.value > .03 || u.uF.value > .03 || u.uHit.value < 5; GLASS.want = it.glassRain.visible ? 1 : 0; }

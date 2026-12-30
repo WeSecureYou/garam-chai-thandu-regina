@@ -57,6 +57,7 @@ for (int i = 0; i < 3; i++) { vec3 L = uAP[i] + vViewPosition; float d = length(
   }; m.customProgramCacheKey = () => key + '-amb3'; return m;
 };
 let M = null; const mats = () => M ||= { soft: lit(grain(plain(.7, 0, 1.1, { color: new THREE.Color(1.75, 1.75, 1.75) }))), gloss: lit(plain(.2, .1, 1.1, { color: new THREE.Color(1.4, 1.4, 1.4) })), metal: lit(plain(.28, .9, 1.3)) };
+export const leather = () => { const { soft, metal } = mats(); return { soft, metal }; }; // for what is added to a cabin: same surface, same shader
 const made = new Map(); // picture materials, one set per cabin and leather colour
 function dress(name, m, grey) {
   const k = name + m.name + (grey ?? ''); let q = made.get(k); if (q) return q;
@@ -81,7 +82,7 @@ export function fitCabin(t, name, grey, { scr, mir, paint }) {
   };
   t.traverse(o => {
     if (!o.isMesh) return; let q = o; while (q.parent && !/^(cabin|wheel|scr_\w+|mir_[clr])$/.test(q.name)) q = q.parent; const u = q.userData;
-    if (q.name.startsWith('scr_') || q.name.startsWith('mir_')) { const m = add(o, g); m.material = q.name.startsWith('scr_') ? scr(q.name.slice(4), u.w, u.h) : mir; if (q.name === 'mir_c') out.mirror = 1; return; }
+    if (q.name.startsWith('scr_') || q.name.startsWith('mir_')) { const m = add(o, g); m.userData.pane = 1; m.material = q.name.startsWith('scr_') ? scr(q.name.slice(4), u.w, u.h) : mir; if (q.name === 'mir_c') out.mirror = 1; return; }
     if (q.name === 'wheel') { if (!out.wheel) { const w = out.wheel = new THREE.Group(); w.position.fromArray(u.c); w.userData = { ax: new THREE.Vector3(0, Math.sin(u.tilt), -Math.cos(u.tilt)), up: new THREE.Vector3(0, Math.cos(u.tilt), Math.sin(u.tilt)), r: u.r }; g.add(w); } add(o, out.wheel, u.c); return; }
     add(o, g);
   });
