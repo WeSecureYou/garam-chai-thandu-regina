@@ -1684,17 +1684,20 @@ function snowbank(g, e, s, side, A, B, zones) {
   const vn = (t, k) => { const i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f); return hash(seed, i, k) * (1 - u) + hash(seed, i + 1, k) * u; };
   const N = BANK_OFFSETS.length, rows = LITE ? 5 : 8, first = g.p.length / 3, P = [];
   for (let r = 0; r <= rows; r++) {
-    const f = r / rows, t = s + 4 * f, h = h0 + (h1 - h0) * f;
+    const f = r / rows, t = s + 4 * f;
+    const endFade = !h0 ? f * f * (3 - 2 * f) : !h1 ? 1 - f * f * (3 - 2 * f) : 1;
+    const h = !h0 ? h1 * endFade : !h1 ? h0 * endFade : h0 + (h1 - h0) * f;
     let dx = A.dx + (B.dx - A.dx) * f, dz = A.dz + (B.dz - A.dz) * f; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
     const x = A.x + (B.x - A.x) * f, z = A.z + (B.z - A.z) * f, nx = -dz * side, nz = dx * side;
-    const width = (.8 + vn(t / 2.6, 2) * .55) * (h ? 1 : .45); // banks taper off to a point
-    const curb = e.w / 2 + .38 + (vn(t / 5, 3) - .5) * .28, swell = .3 + 1.5 * vn(t / 1.7, 4), row = [];
+    const width = (.8 + vn(t / 2.6, 2) * .55) * (.22 + .78 * Math.sqrt(endFade)); // taper and narrow softly to nothing
+    const curb = e.w / 2 + .38 + (vn(t / 5, 3) - .5) * .28 + (1 - endFade) * (vn(t * 1.9, 12) - .3) * .24, swell = .3 + 1.5 * vn(t / 1.7, 4), row = [];
     for (let i = 0; i < N; i++) {
       const inner = i && i < N - 1;
-      const off = curb + (BANK_OFFSETS[i] + (inner ? (vn(t * .9 + i * 7.3, 5) - .5) * .06 : (vn(t * 1.1 + i * 3.1, 6) - .5) * .1)) * width;
-      // ploughed snow lands in clods: coarse lumps with broken crust on top
-      const clod = inner && h ? Math.max(0, vn(t * 1.6 + i * 3.7, 9) - .45) * .34 + (vn(t * 2.7 + i * 11.3, 10) - .5) * .17 : 0;
-      const y = h ? h * BANK_HEIGHTS[i] * swell * 1.15 - .05 + clod + (inner ? (vn(t * 1.3 + i * 2.1, 7) - .5) * .09 : 0) : -.07;
+      const off = curb + (BANK_OFFSETS[i] + (inner ? (vn(t * .9 + i * 7.3, 5) - .5) * .08 : (vn(t * 1.5 + i * 3.7, 6) - .5) * .22)) * width;
+      // ploughed snow lands in clods and crumbles out softly at the bank end
+      const clod = inner && h > .01 ? (Math.max(0, vn(t * 1.6 + i * 3.7, 9) - .45) * .34 + (vn(t * 2.7 + i * 11.3, 10) - .5) * .17) * endFade : 0;
+      const crumble = inner && endFade < 1 ? (vn(t * 2.9 + i * 5.3, 11) - .55) * .10 * (1 - endFade) * Math.min(1, endFade * 3) : 0;
+      const y = h > .005 ? h * BANK_HEIGHTS[i] * swell * 1.15 - (inner ? .05 : .068) + clod + crumble + (inner ? (vn(t * 1.3 + i * 2.1, 7) - .5) * .09 * endFade : 0) : -.085;
       row.push([x + nx * off, y, z + nz * off]);
     }
     P.push(row);
