@@ -173,7 +173,8 @@ class Game {
   async built() { const end = performance.now() + 20000; while (performance.now() < end && !this.r.info.programs.every(p => p.isReady())) await new Promise(ok => setTimeout(ok, 10)); }
   async shaders() { await Promise.race([this.aimed(() => this.r.compileAsync(this.scene, this.cam)), new Promise(ok => setTimeout(ok, 4000))]); }
   async prewarm() { // build every model, LOD level, texture and shader once so nothing hitches while playing
-    const people = () => Promise.race([Promise.all([this.me, ...this.chars || [], ...this.peds.list.map(p => p.c)].map(c => c._avatarReady)), new Promise(r => setTimeout(r, 6000))]);
+    // the player and the people on the street, not the spare ones: a spare one's file may stand behind all the cars
+    const people = () => Promise.race([Promise.all([this.me, ...this.peds.list.map(p => p.c)].map(c => c._avatarReady)), new Promise(r => setTimeout(r, 6000))]);
     if (!LITE && !LEAN) { const h = cargo.hold = Promise.race([Promise.allSettled([this.me, ...this.peds.list.map(p => p.c)].map(c => c._avatarFile)), new Promise(r => setTimeout(r, 6000))]).finally(() => { if (cargo.hold === h) cargo.hold = null; }); } // the cars on the street are already on their way, the spare ones come after the people's files
     // Start rail downloads while building the road vehicles. The hidden pass still waits for them.
     if (this.rail?.main) { this.rail.make('freight', 1); this.rail.make('pass', 1); }
