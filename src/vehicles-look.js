@@ -109,13 +109,13 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.25, .235, .21), salt * .85); roug
 }
 // snow lying on a car (geometry from snowFrom, which writes aLie = 1 + how deep): crumbled edge, lumps, blue hollows
 export function snowLook(m) {
-  return hook(m, 'lie2', s => {
+  return hook(m, 'lie3', s => {
     local(s, 'attribute float aLie;\nvarying float vLie;\nvarying vec3 vAt;\n', 'vLie = aLie; vAt = position;');
     s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef USE_INSTANCING\nvAt += instanceMatrix[3].xyz;\n#endif');
     s.fragmentShader = 'varying float vLie;\nvarying vec3 vAt;\nvarying vec3 vCar;\n' + NOISE + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
 float big = vn(vAt * 2.6), fine = vn(vAt * 9.5);
-if (vLie > 0. && vLie - 1. < .04 + .12 * big * big) discard;
+if (vLie > 0. && vLie - 1. < .05 + .14 * big * big) discard;
 diffuseColor.rgb *= .85 + .10 * big + .05 * fine;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec3 p = vAt * 11.; float e = .35, c = vn(p);
