@@ -832,7 +832,7 @@ export class SkyLife {
             float face = abs(dot(normalize(vWNorm), viewD));
             float edgeSoft = pow(face, 2.8);
             float nearFade = smoothstep(18.0, 58.0, camDist);
-            float fadeY = pow(1.0 - vUv.y, 2.1) * smoothstep(0.0, 0.08, vUv.y);
+            float fadeY = pow(clamp(1.0 - vUv.y, 0.0, 1.0), 2.1) * smoothstep(0.0, 0.08, vUv.y);
             float a = fadeY * edgeSoft * beamOn * vOutCam * nearFade * 0.075;
             if (a < 0.004) discard;
             gl_FragColor = vec4(vec3(0.92, 0.90, 0.80), a);
@@ -842,11 +842,11 @@ export class SkyLife {
 
           // Dual-engine contrail cores merging into one soft fading plume!
           float x = vUv.x * 2.0 - 1.0;
-          float t = vUv.y;
+          float t = clamp(vUv.y, 0.0, 1.0); // a pixel on the very edge reads just past 1: pow() of a negative drew black dashes in the sky
           float sep = mix(0.26, 0.04, smoothstep(0.0, 0.35, t));
           float sig = mix(0.11, 0.42, pow(t, 0.7));
-          float cL = exp(-pow((x + sep) / sig, 2.0));
-          float cR = exp(-pow((x - sep) / sig, 2.0));
+          float cL = exp(-(x + sep) * (x + sep) / (sig * sig));
+          float cR = exp(-(x - sep) * (x - sep) / (sig * sig));
           float core = clamp(cL + cR, 0.0, 1.0);
           float wisp = 0.78 + 0.22 * sin(t * 78.0 + vSeed * 4.0 + sin(t * 23.0 + x * 4.0) * 1.8);
           float fadeIn = smoothstep(0.0, 0.012, t);
