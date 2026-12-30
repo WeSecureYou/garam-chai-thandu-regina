@@ -1072,7 +1072,7 @@ function buildRinkIceGeo(hw, hd, r) {
       const z0 = -hd + (iz / nz) * hd * 2, z1 = -hd + ((iz + 1) / nz) * hd * 2;
       const p00 = clampR(x0, z0), p10 = clampR(x1, z0), p11 = clampR(x1, z1), p01 = clampR(x0, z1);
       // slight micro-ripple normal on flat ice height for subtle grazing breakup
-      const y = 0.09;
+      const y = 0.10;
       pushV(p00[0], y, p00[1], 1); pushV(p01[0], y, p01[1], 1); pushV(p10[0], y, p10[1], 1);
       pushV(p10[0], y, p10[1], 1); pushV(p01[0], y, p01[1], 1); pushV(p11[0], y, p11[1], 1);
       const skirt = (a, b, sx, sz) => {
@@ -1098,40 +1098,40 @@ function buildSkating(R) {
   const steamEmitters = [];
   const { hw, hd } = RINK;
 
-  // Natural frosted winter ice sheet + soft buried painted rink lines
+  // Natural frosted winter ice sheet + soft buried painted rink lines (flush at y=0.10 with goals)
   c.buckets.ice.push(buildRinkIceGeo(hw - 0.06, hd - 0.06, RINK.r));
-  c.box('painted', 0.18, 0.008, hd * 2 - 1, { pos: [0, 0.091, 0], color: 0xb64a3e });
-  c.torus('painted', 3.0, 0.032, 4, 36, { pos: [0, 0.091, 0], rot: [Math.PI / 2, 0, 0], color: 0x3b63a3 });
+  c.box('painted', 0.15, 0.004, hd * 2 - 1, { pos: [0, 0.101, 0], color: 0xb65448 });
+  c.torus('painted', 3.0, 0.022, 4, 36, { pos: [0, 0.101, 0], rot: [Math.PI / 2, 0, 0], color: 0x466ba1 });
   for (const gx of [-17, 17]) {
-    c.torus('painted', 1.8, 0.028, 4, 28, { pos: [gx, 0.091, 0], rot: [Math.PI / 2, 0, 0], color: 0xb64a3e });
+    c.torus('painted', 1.8, 0.020, 4, 28, { pos: [gx, 0.101, 0], rot: [Math.PI / 2, 0, 0], color: 0xb65448 });
   }
-  // Linear & gently curved skate-blade scrape streaks (NO closed donut/ring toruses)
+  // Linear & gently curved matte skate-blade scrape streaks (NO closed donut/ring toruses)
+  // Pair pale shaved-frost ridges with faint slate groove shadows so marks read clearly across bright sun glare.
   const rng = mulberry32(9);
-  for (let i = 0; i < 84; i++) {
-    let x = (rng() - 0.5) * 34, z = (rng() - 0.5) * 16;
-    // keep outside corners trimmed inside rounded rink
+  for (let i = 0; i < 110; i++) {
+    const x = (rng() - 0.5) * 34, z = (rng() - 0.5) * 16;
     const ax = Math.max(0, Math.abs(x) - (hw - RINK.r - 1.0)), az = Math.max(0, Math.abs(z) - (hd - RINK.r - 1.0));
     if (Math.hypot(ax, az) > RINK.r - 0.6) continue;
-    const len = 1.0 + rng() * 2.8;
-    const wid = 0.011 + rng() * 0.014;
-    // follow rough oval skating direction with occasional sharp hockey-stop / crossover angles
-    const tang = Math.atan2(-x * 0.35, z * 0.72) + (rng() < 0.25 ? (rng() - 0.5) * 1.1 : (rng() - 0.5) * 0.22);
-    const col = rng() < 0.55 ? 0xe4eaef : 0xd3dde4;
-    c.box('painted', len, 0.004, wid, {
-      pos: [x, 0.093 + (i % 3) * 0.0006, z], rot: [0, tang, 0], color: col,
+    const len = 1.2 + rng() * 2.8;
+    const wid = 0.018 + rng() * 0.020;
+    const tang = Math.atan2(-x * 0.35, z * 0.72) + (rng() < 0.28 ? (rng() - 0.5) * 1.2 : (rng() - 0.5) * 0.24);
+    const isCut = rng() < 0.30;
+    const col = isCut ? 0x9ab0be : (rng() < 0.6 ? 0xeaf0f4 : 0xd3dfe7);
+    c.box('painted', len, 0.003, isCut ? wid * 0.75 : wid, {
+      pos: [x, 0.1025 + (i % 3) * 0.0005, z], rot: [0, tang, 0], color: col,
     });
   }
   // Short sweeping open-ended curved carve arcs along the main skating oval & goal creases
-  for (let i = 0; i < 20; i++) {
-    const a = (i / 20) * Math.PI * 2 + (rng() - 0.5) * 0.2;
-    const rx = (hw - 4.0) * (0.55 + rng() * 0.32), rz = (hd - 2.6) * (0.55 + rng() * 0.35);
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2 + (rng() - 0.5) * 0.22;
+    const rx = (hw - 4.0) * (0.48 + rng() * 0.38), rz = (hd - 2.6) * (0.48 + rng() * 0.38);
     const cx0 = Math.cos(a) * rx, cz0 = Math.sin(a) * rz;
     const yaw0 = Math.atan2(-Math.sin(a) * rz, Math.cos(a) * rx);
-    const segs = 3, step = 0.75 + rng() * 0.45, curve = (rng() < 0.5 ? 1 : -1) * (0.09 + rng() * 0.09);
+    const segs = 3, step = 0.85 + rng() * 0.55, curve = (rng() < 0.5 ? 1 : -1) * (0.08 + rng() * 0.10);
     let px = cx0, pz = cz0, pyaw = yaw0;
     for (let s = 0; s < segs; s++) {
       const mx = px + Math.cos(pyaw) * step * 0.5, mz = pz + Math.sin(pyaw) * step * 0.5;
-      c.box('painted', step, 0.004, 0.014, { pos: [mx, 0.0935, mz], rot: [0, -pyaw, 0], color: s === 1 ? 0xe7edf2 : 0xd9e2e9 });
+      c.box('painted', step, 0.003, 0.022, { pos: [mx, 0.1032, mz], rot: [0, -pyaw, 0], color: s === 1 ? 0xedf2f6 : 0xd6e2ea });
       px += Math.cos(pyaw) * step; pz += Math.sin(pyaw) * step; pyaw += curve;
     }
   }
@@ -1765,36 +1765,36 @@ function buildHaveli(R) {
       const z = -4.2 + i * 0.44;
       c.box('painted', 0.07, 0.2, 0.18, { pos: [sx * 6.07, 4.22, z], color: 0xd8ae52 });
     }
-    // Weathered plaster base splash zone, vertical relief panels & rainwater drip stains from parapet
-    c.box('painted', 0.05, 0.68, 9.8, { pos: [sx * 6.01, 1.09, 0], color: 0xa69478 });
-    c.box('painted', 0.04, 0.18, 9.9, { pos: [sx * 6.02, 7.16, 0], color: 0x9c896d });
+    // Weathered plaster base splash zone, subtle lime-wash relief & narrow rainwater drips from parapet
+    c.box('painted', 0.04, 0.62, 9.8, { pos: [sx * 6.01, 1.06, 0], color: 0xb7a588 });
+    c.box('painted', 0.035, 0.16, 9.9, { pos: [sx * 6.015, 7.17, 0], color: 0xa89578 });
     for (const [pz, py, ph, pw, col] of [
-      [-3.2, 2.8, 2.4, 2.2, 0xd8c4a0], [0.2, 2.5, 2.1, 2.0, 0xceb892], [3.1, 2.9, 2.2, 1.8, 0xd4bf99],
-      [-2.8, 5.8, 2.1, 2.6, 0xd1bb95], [2.7, 5.7, 2.0, 2.5, 0xcab28b], [-0.2, 5.9, 1.8, 2.2, 0xd9c6a2],
+      [-3.2, 2.8, 2.4, 2.2, 0xdfd0b2], [0.2, 2.5, 2.1, 2.0, 0xd8c6a4], [3.1, 2.9, 2.2, 1.8, 0xdccaa8],
+      [-2.8, 5.8, 2.1, 2.6, 0xdac7a4], [2.7, 5.7, 2.0, 2.5, 0xd4c09c], [-0.2, 5.9, 1.8, 2.2, 0xdfd0b0],
     ]) {
-      c.box('painted', 0.03, ph, pw, { pos: [sx * 6.005, py, pz], color: col });
+      c.box('painted', 0.022, ph, pw, { pos: [sx * 6.004, py, pz], color: col });
     }
     // shallow vertical pilaster strips framing bays on side walls
     for (const pz of [-4.4, -0.5, 4.4]) {
-      c.box('painted', 0.10, 3.25, 0.28, { pos: [sx * 6.02, 2.38, pz], color: 0xc2b090 });
-      c.box('painted', 0.10, 2.85, 0.28, { pos: [sx * 6.02, 5.78, pz], color: 0xbba887 });
+      c.box('painted', 0.09, 3.25, 0.28, { pos: [sx * 6.02, 2.38, pz], color: 0xcab897 });
+      c.box('painted', 0.09, 2.85, 0.28, { pos: [sx * 6.02, 5.78, pz], color: 0xc3b190 });
     }
-    // rainwater drip stains descending beneath parapet coping
-    for (const [dz, dh, dw] of [[-3.7, 1.15, 0.24], [-1.4, 0.85, 0.18], [0.8, 1.35, 0.28], [2.9, 0.95, 0.20], [-2.1, 0.70, 0.22], [1.9, 0.80, 0.24]]) {
-      c.box('painted', 0.028, dh, dw, { pos: [sx * 6.01, 7.12 - dh * 0.5, dz], color: 0x8f7e64 });
+    // subtle narrow rainwater drip stains descending beneath parapet coping
+    for (const [dz, dh, dw] of [[-3.7, 1.0, 0.14], [-1.4, 0.72, 0.11], [0.8, 1.15, 0.16], [2.9, 0.85, 0.12], [-2.1, 0.60, 0.13], [1.9, 0.68, 0.14]]) {
+      c.box('painted', 0.02, dh, dw, { pos: [sx * 6.01, 7.12 - dh * 0.5, dz], color: 0xa79578 });
     }
   }
-  // Back wall base damp zone + weathered plaster relief + drip stains
-  c.box('painted', 11.8, 0.68, 0.05, { pos: [0, 1.09, -5.01], color: 0xa69478 });
-  c.box('painted', 11.9, 0.18, 0.04, { pos: [0, 7.16, -5.02], color: 0x9c896d });
+  // Back wall base damp zone + subtle weathered plaster relief + narrow drips
+  c.box('painted', 11.8, 0.62, 0.04, { pos: [0, 1.06, -5.01], color: 0xb7a588 });
+  c.box('painted', 11.9, 0.16, 0.035, { pos: [0, 7.17, -5.015], color: 0xa89578 });
   for (const [px, py, pw, ph, col] of [
-    [-3.5, 2.6, 2.8, 2.2, 0xd8c4a0], [0.4, 2.5, 3.1, 2.4, 0xcfb993], [3.8, 2.7, 2.4, 2.0, 0xd5c09b],
-    [-2.4, 5.8, 2.9, 2.1, 0xceb891], [2.5, 5.7, 3.0, 2.0, 0xd6c29d],
+    [-3.5, 2.6, 2.8, 2.2, 0xdfd0b2], [0.4, 2.5, 3.1, 2.4, 0xd8c6a4], [3.8, 2.7, 2.4, 2.0, 0xdccaa8],
+    [-2.4, 5.8, 2.9, 2.1, 0xd8c5a1], [2.5, 5.7, 3.0, 2.0, 0xded0b1],
   ]) {
-    c.box('painted', pw, ph, 0.03, { pos: [px, py, -5.005], color: col });
+    c.box('painted', pw, ph, 0.022, { pos: [px, py, -5.004], color: col });
   }
-  for (const [dx, dh, dw] of [[-4.2, 1.1, 0.24], [-1.1, 1.3, 0.26], [1.7, 0.9, 0.20], [4.1, 1.0, 0.22]]) {
-    c.box('painted', dw, dh, 0.028, { pos: [dx, 7.12 - dh * 0.5, -5.01], color: 0x8f7e64 });
+  for (const [dx, dh, dw] of [[-4.2, 0.95, 0.14], [-1.1, 1.12, 0.15], [1.7, 0.78, 0.12], [4.1, 0.85, 0.13]]) {
+    c.box('painted', dw, dh, 0.02, { pos: [dx, 7.12 - dh * 0.5, -5.01], color: 0xa79578 });
   }
   c.rbox('painted', 3.1, 0.62, 0.1, 0.03, { pos: [0, 4.22, 5.1], color: 0x5b2d16 }, 1);
   c.signPlane(2.9, 0.5, R.name, { pos: [0, 4.22, 5.16] });
