@@ -69,3 +69,4 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - `I.mat()` and the surface names of `K.put()` are both plain strings: a colour handed to `K.put` throws "reading '0'".
 - New geometry with a cabin's material needs colours in four parts, as the cabins have: three parts is a new shader. `studio/motion/people/cab-test.mjs` checks it for every car.
 - A person's meshes are hidden from `traverse`: a test that lists what is drawn must add `av.lod0` by hand.
+- Street props rewrite instance positions over several frames. Until the upload, the screen shows the old list. Only set `userData.cullInstances` on batches that finish and publish their matrices together.

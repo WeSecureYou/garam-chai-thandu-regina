@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { LEAN, leanGeo } from './lean.js';
 
 // what add() needs to know about a mesh: P positions, I triangles. Plain numbers, so the background builder can do it too.
-export function sortBlocks(P, I, cell = 0) {
+export function sortBlocks(P, I, cell = 0, tags) {
   const N = I.length / 3, key = new Int32Array(N), bins = new Map();
   for (let t = 0; t < N; t++) {
     const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, s = Math.sqrt(x * x + y * y + z * z);
@@ -13,6 +13,30 @@ export function sortBlocks(P, I, cell = 0) {
   }
   const at = new Map(); for (const [k, n] of bins) { const ix = new Uint32Array((n[0] + n[1] + n[2] + n[3]) * 3), o = [0, n[0], n[0] + n[1], n[0] + n[1] + n[2]]; at.set(k, { ix, o, n, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }); }
   for (let t = 0; t < N; t++) { const l = key[t] & 3, e = at.get(key[t] >> 2), w = e.o[l]++ * 3; for (let j = 0; j < 3; j++) { const v = e.ix[w + j] = I[t * 3 + j]; for (let d = 0; d < 3; d++) { const p = P[v * 3 + d]; if (p < e.lo[d]) e.lo[d] = p; if (p > e.hi[d]) e.hi[d] = p; } } }
+  // Keep only complete vertical GB.wall quads in the coarsest cut. A door, a wall split between
+  // cells, or a missing detail level must never count as solid. Do this before leanGeo drops P.
+  if (tags) for (const e of at.values()) {
+    const ix = e.ix, walls = [];
+    for (let i = 0; i + 5 < e.n[0] * 3; i += 3) {
+      if (ix[i] !== ix[i + 3] || ix[i + 2] !== ix[i + 4]) continue;
+      const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3, d = ix[i + 5] * 3;
+      if (P[c + 1] <= P[a + 1] || P[a + 1] !== P[b + 1] || P[c + 1] !== P[d + 1] ||
+          P[a] !== P[d] || P[a + 2] !== P[d + 2] || P[b] !== P[c] || P[b + 2] !== P[c + 2]) continue;
+      const t = tags[a + 2]; // exclude cutout ads and seasonal faces hidden by the vertex shader
+      if (t >= 21.5 || t % 1 > .19 || t !== tags[b + 2] || t !== tags[c + 2] || t !== tags[d + 2]) continue;
+      if ((P[b] - P[a]) ** 2 + (P[b + 2] - P[a + 2]) ** 2 < 9) continue;
+      // Join stacked courses (foundation, siding, eaves) only on an exact shared edge.
+      const j = walls.length - 6;
+      if (j >= 0 && walls[j] === P[a] && walls[j + 1] === P[a + 2] && walls[j + 2] === P[b] &&
+          walls[j + 3] === P[b + 2] && walls[j + 5] === P[a + 1]) walls[j + 5] = P[c + 1];
+      else walls.push(P[a], P[a + 2], P[b], P[b + 2], P[a + 1], P[c + 1]);
+    }
+    let n = 0;
+    for (let j = 0; j < walls.length; j += 6) if (walls[j + 5] - walls[j + 4] >= 2) {
+      for (let d = 0; d < 6; d++) walls[n++] = walls[j + d];
+    }
+    if (n) { walls.length = n; e.walls = new Float32Array(walls); }
+  }
   return [...at.values()];
 }
 // split only very dense squares: each piece costs a draw call per pass. Phones keep the finer cut, so they draw no more than before
@@ -26,7 +50,7 @@ export class Lod {
   // cell: size of the squares in metres (0 = keep in one piece). The pieces share one vertex buffer.
   add(geo, mat, parent, cell = 0, bins = null) {
     const out = [];
-    for (const e of bins || sortBlocks(geo.attributes.position.array, geo.index.array, cell)) {
+    for (const e of bins || sortBlocks(geo.attributes.position.array, geo.index.array, cell, geo.attributes.aT?.array)) {
       const g = new THREE.BufferGeometry(); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); g.setIndex(new THREE.BufferAttribute(e.ix, 1));
       g.boundingBox = new THREE.Box3(new THREE.Vector3(...e.lo), new THREE.Vector3(...e.hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); leanGeo(g);
       const m = new THREE.Mesh(g, mat), n = e.n; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.lod = { e, cut: [n[0] * 3, (n[0] + n[1]) * 3, (n[0] + n[1] + n[2]) * 3, Infinity] }; delete e.ix; g.setDrawRange(0, m.userData.lod.cut[1]); m.onBeforeShadow = thin; m.onAfterShadow = whole; parent.add(m); this.list.push(m); out.push(m);
