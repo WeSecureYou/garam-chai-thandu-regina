@@ -297,9 +297,34 @@ function getShared() {
     side: THREE.DoubleSide,
   });
 
+  // 4. Shared soft ground contact shadow for wheeled carts (body + 4 tire contact patches, 0 new shaders)
+  const shCanvas = makeCanvas(128, 128);
+  const shc = shCanvas.getContext('2d');
+  shc.clearRect(0, 0, 128, 128);
+  const shg = shc.createRadialGradient(64, 64, 10, 64, 64, 58);
+  shg.addColorStop(0, 'rgba(12,16,24,0.44)');
+  shg.addColorStop(0.65, 'rgba(12,16,24,0.22)');
+  shg.addColorStop(1, 'rgba(12,16,24,0)');
+  shc.fillStyle = shg;
+  shc.beginPath(); shc.ellipse(64, 64, 56, 40, 0, 0, Math.PI * 2); shc.fill();
+  for (const [tx, ty] of [[13, 36], [115, 36], [13, 92], [115, 92]]) {
+    const tg = shc.createRadialGradient(tx, ty, 1, tx, ty, 16);
+    tg.addColorStop(0, 'rgba(8,10,14,0.72)');
+    tg.addColorStop(1, 'rgba(8,10,14,0)');
+    shc.fillStyle = tg;
+    shc.beginPath(); shc.ellipse(tx, ty, 8, 16, 0, 0, Math.PI * 2); shc.fill();
+  }
+  const cartShadowTex = new THREE.CanvasTexture(shCanvas);
+  cartShadowTex.colorSpace = THREE.SRGBColorSpace;
+  const cartShadowMat = new THREE.MeshBasicMaterial({
+    map: cartShadowTex, transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+  const cartShadowGeo = new THREE.PlaneGeometry(2.85, 1.85).rotateX(-Math.PI / 2);
+
   for (const m of [painted, metal, glass, snow]) melty(m);
   onSeason(({ snowy }) => { snow.visible = snowy; });
-  _shared = { bumpTex, glowTex, steamTex, steamGeo, painted, metal, snow, glass, glow, steamMat };
+  _shared = { bumpTex, glowTex, steamTex, steamGeo, painted, metal, snow, glass, glow, steamMat, cartShadowMat, cartShadowGeo };
   return _shared;
 }
 
@@ -1057,11 +1082,12 @@ function buildLariBase(c, {
   const deckY = 0.34;
   const bodyH = counterY - deckY;
 
-  // 4 Spoked cart wheels (2 big rear/front wheels on sides)
+  // 4 Spoked cart wheels mounted cleanly outside the body & trim rail
+  const wheelX = w * 0.5 + 0.085;
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      const wx = sx * (w * 0.45);
-      const wz = sz * (d * 0.38);
+      const wx = sx * wheelX;
+      const wz = sz * (d * 0.36);
       // Rubber tire ring
       c.add('painted', new THREE.TorusGeometry(wheelR - 0.035, 0.038, 12, 36), {
         pos: [wx, wheelR, wz],
@@ -1087,12 +1113,17 @@ function buildLariBase(c, {
           color: 0xaab4be,
         });
       }
+      // Small mounting bracket connecting axle to deck underside
+      c.addRoundedBox('metal', 0.06, deckY - wheelR + 0.03, 0.08, 0.008, {
+        pos: [sx * (w * 0.44), (wheelR + deckY) * 0.5, wz],
+        color: 0x2b2e33,
+      }, 1);
     }
   }
-  // Axles & chassis frame
+  // Axles & chassis frame spanning cleanly to the outer wheels
   for (const sz of [-1, 1]) {
-    c.addCyl('metal', 0.02, 0.02, w * 0.94, 8, {
-      pos: [0, wheelR, sz * (d * 0.38)],
+    c.addCyl('metal', 0.02, 0.02, wheelX * 2 + 0.06, 8, {
+      pos: [0, wheelR, sz * (d * 0.36)],
       rot: [0, 0, Math.PI / 2],
       color: 0x2b2e33,
     });
@@ -1731,6 +1762,13 @@ export function createStall(id, seed = 1) {
     mesh.castShadow = isOpaque;
     mesh.receiveShadow = true;
     group.add(mesh);
+  }
+  if (id !== 'dhaba') {
+    const shMesh = new THREE.Mesh(sh.cartShadowGeo, sh.cartShadowMat);
+    shMesh.name = `${id}_shadow`;
+    shMesh.position.y = 0.012;
+    shMesh.renderOrder = 7;
+    group.add(shMesh);
   }
 
   // Animated steam InstancedMesh (1 draw call)

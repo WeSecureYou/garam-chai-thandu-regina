@@ -62,7 +62,7 @@ export function portrait(G) {
       if (score > best) { best = score; a = y; }
     }
     rig = G.hud.rig = { x: P.x, z: P.z, a, sn: Math.sin(a), cs: Math.cos(a), actor: me,
-      key: tone('--t0'), rim: tone('--cold') };
+      key: tone('--t0'), rim: new Color('#cfd9e6') };
   }
   const { x, z, a, sn, cs } = rig, R = tall ? 3.5 : 2.72;
   const side = tall ? .035 : Math.min(.56, C.aspect * .235);
@@ -88,9 +88,9 @@ export function portrait(G) {
   }
   const [key, rim] = G.pl;
   key.position.set(x + sn * 1.4 - cs, 2.2, z + cs * 1.4 + sn);
-  key.color.copy(rig.key); key.intensity = 3.3;
-  rim.position.set(x - sn * .7 + cs, 2.1, z - cs * .7 - sn);
-  rim.color.copy(rig.rim); rim.intensity = 6;
+  key.color.copy(rig.key); key.intensity = 2.65;
+  rim.position.set(x - sn * 1.0 + cs * 1.2, 2.25, z - cs * 1.0 - sn * 1.2);
+  rim.color.copy(rig.rim); rim.intensity = 1.45;
   return 36;
 }
 
