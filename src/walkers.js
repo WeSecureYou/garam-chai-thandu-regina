@@ -154,7 +154,8 @@ export class Walkers {
       if (!heights[id]) continue;
       await rest();
       try {
-        const response = await fetch(import.meta.env.BASE_URL + 'characters/' + file, { priority: 'low' });
+        let response = await fetch(import.meta.env.BASE_URL + 'characters/' + file, { priority: 'low' });
+        if (!response.ok) response = await fetch('/v2/characters/' + file, { priority: 'low' }); // the live game borrows them from its preview: these files are never in git
         if (!response.ok) continue;
         const data = await response.arrayBuffer();
         await rest();
