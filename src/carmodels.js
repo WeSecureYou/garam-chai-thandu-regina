@@ -309,7 +309,7 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
       const g = new THREE.PlaneGeometry(.24, .32); g.rotateY(Math.PI); g.translate(0, .24, tz - .03);
       const n = g.attributes.position.count; g.setAttribute('aKind', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1)); g.setAttribute('aDir', new THREE.BufferAttribute(new Float32Array(n).fill(-1), 1));
       const c = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.set([1, .08, .04], i * 3); g.setAttribute('aCol', new THREE.BufferAttribute(c, 3));
-      lampGeos = [g]; const gm = new THREE.Mesh(g, L.glare = glareMat()); gm.userData.real = 1; gm.renderOrder = 4; gm.frustumCulled = false; root.add(gm); return L;
+      lampGeos = [g]; const gm = new THREE.Mesh(g, L.glare = glareMat()); gm.userData.real = 1; gm.userData.k = 'glare'; gm.castShadow = false; gm.renderOrder = 4; gm.frustumCulled = false; root.add(gm); return L;
     }
     const place = (sl, ov, front, dw, dh) => sl ? { cx: (sl.x0 + sl.x1) / 2, cy: (sl.y0 + sl.y1) / 2, w: Math.max(sl.x1 - sl.x0, .08), h: Math.max(sl.y1 - sl.y0, .05), z: sl.z } : { cx: ov?.[0] ?? s.half * .68, cy: ov?.[1] ?? s.H * .48, w: dw, h: dh, z: s.skin(ov?.[0] ?? s.half * .68, ov?.[1] ?? s.H * .48, front) };
     const H0 = place(R.head ? null : s.hf, R.head, true, .32, .18), T0 = place(R.tail ? null : s.tf, R.tail, false, .3, .2);
@@ -347,8 +347,8 @@ export function realCar(id, { col, seed, host, onReady, deform }) {
     }
     if (name === 'rs6' || id === 'p911') { const y = T0.cy + T0.h * .3, hw2 = Math.max(.2, T0.cx - T0.w * .12); seg(hw2 * 2, .034, 5, DAYB, 0, y, s.skin(0, y, false) - .008, 0, Math.PI); }
     const dg = DP.length ? mergeGeometries(DP) : null, gg = mergeGeometries(GP); lampGeos = dg ? [dg, gg] : [gg];
-    if (dg) { const dm = new THREE.Mesh(dg, L.det = detailMat()); dm.userData.real = 1; dm.renderOrder = 3; dm.frustumCulled = false; root.add(dm); lampM.push({ m: dm, base: dg }); }
-    const gm = new THREE.Mesh(gg, L.glare = glareMat()); gm.userData.real = 1; gm.renderOrder = 4; gm.frustumCulled = false; root.add(gm); lampM.push({ m: gm, base: gg });
+    if (dg) { const dm = new THREE.Mesh(dg, L.det = detailMat()); dm.userData.real = 1; dm.userData.k = 'glare'; dm.castShadow = false; dm.renderOrder = 3; dm.frustumCulled = false; root.add(dm); lampM.push({ m: dm, base: dg }); }
+    const gm = new THREE.Mesh(gg, L.glare = glareMat()); gm.userData.real = 1; gm.userData.k = 'glare'; gm.castShadow = false; gm.renderOrder = 4; gm.frustumCulled = false; root.add(gm); lampM.push({ m: gm, base: gg });
     if (police) { const y = t.box.max.y + .07; for (const [x, c, k] of [[-.32, '#ff1a22', 'a'], [.32, '#1f55ff', 'b']]) { const m = L[k] = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0, roughness: .2 }), q = new THREE.Mesh(bar, m); q.userData.real = 1; q.scale.set(.56, .13, .26); q.position.set(x, y, -.15); root.add(q); } }
     return L;
   };
