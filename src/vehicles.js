@@ -2,6 +2,7 @@
 // Public API preserved: VEHICLES, createVehicle(id, { color, seed }) -> { id, spec, group, wheels, setSteer, spin, setLights, setDamage, dispose }
 import { LEAN } from './lean.js';
 import { freeLod } from './lod.js';
+import { Husk } from './husk.js';
 import * as THREE from 'three';
 import { spunWheel, rollWheel } from './spunwheel.js';
 import { realCar, CABS, REAL } from './carmodels.js';
@@ -117,7 +118,7 @@ export function createVehicle(id, { color, seed = 0, quick } = {}) {
   tpl.n++; tpl.color ??= color;
 
   const group = new THREE.Group();
-  group.name = 'vehicle:' + id;
+  group.name = 'vehicle:' + id; group.husk = new Husk(Math.hypot(spec.length / 2, spec.width / 2, spec.height) + 2);
   const uLamp = { value: [0.12, 0.12, 0, 0, 0, 0, 0.25] };
   const lampMat = lampMaterial({ uLamp });
   const state = { head: false, brake: false, indicator: 0, beacon: false };

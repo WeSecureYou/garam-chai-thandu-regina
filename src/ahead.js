@@ -37,7 +37,7 @@ export class Ahead {
   // (one that has come into view meanwhile is left alone, or a wall would blink)
   show(o) {
     if (!o.parent || !o.frustumCulled || o.geometry.hasEventListener('dispose', this.sent)) return; const C = this.G.cam; C.updateMatrixWorld(); if (VIEW.setFromProjectionMatrix(PV.multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse)).intersectsObject(o)) return;
-    const R = o.geometry.drawRange; this.shown.push([o, R.start, R.count]); o.frustumCulled = false; o.geometry.setDrawRange(R.start, 3);
+    const R = o.geometry.drawRange; this.shown.push([o, R.start, R.count]); this.G.r.husks = false; o.frustumCulled = false; o.geometry.setDrawRange(R.start, 3);
   }
   // what the view from behind the car will hold: straight along it first, then from the side the door is on
   *seek(c) {
@@ -58,6 +58,7 @@ export class Ahead {
     }
   }
   update(dt) {
+    if (this.shown.length) this.G.r.husks = true;
     for (const [o, a, n] of this.shown) { o.frustumCulled = true; o.geometry.setDrawRange(a, n); } this.shown.length = 0;
     const G = this.G, P = G.player; if (OFF) return;
     if (P.car || P.ride || G.inside || G.demo || G.paused || G.talk || G.entry.mine || G.plane.on) { if (this.car) this.drop(); return; }

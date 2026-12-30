@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { attachRealisticAvatar } from './avatars.js';
 import { freeLod } from './lod.js';
+import { Husk } from './husk.js';
 
 const { PI, sin, cos, abs, min, max, sqrt, atan2, asin, acos, pow, exp } = Math;
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
@@ -1937,7 +1938,7 @@ class Character {
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.6, 0), 1.9);
     mesh.boundingBox = new THREE.Box3(new THREE.Vector3(-1.2, -1.0, -1.9), new THREE.Vector3(1.2, 2.3, 1.2));
     this.mesh = mesh;
-    this.group = new THREE.Group();
+    this.group = new THREE.Group(); this.group.husk = new Husk(2.9, .9);
     this.group.name = 'character:' + (look.id || look.preset || 'ped');
     this.group.add(mesh);
     const r = rng((look.face?.seed || 7) * 131 + Math.round(d.H * 1000) + (look.faceId || 0) * 17);
