@@ -346,6 +346,7 @@ if(vA.y*s<.006)discard;gl_FragColor=vec4(c,vA.y*s);
     const all = G.multi.driven(G.traffic.cars.includes(me) || !me ? G.traffic.cars : [...G.traffic.cars, me]);
     const tNow = G.time || 0;
     for (const c of all) {
+      if (c.wet || c.dead) continue;
       const f = Math.hypot(c.vx || 0, c.vz || 0); if (f < 3.5) continue;
       const d = Math.hypot(c.x - G.focus.x, c.z - G.focus.z); if (d > 62) continue;
       const sx = Math.sin(c.yaw), cz = Math.cos(c.yaw), L = (c.spec.length || 4.5) * .36, w = c.r * .78;
