@@ -1788,10 +1788,10 @@ function block(g, b, r, r2, name, meta, mid = !!meta) {
     else if (wayIn) door = wallWithDoor(g, a, le, H, col, styled(ley, style), cw, fh, ou, ov);
     else g.wall(...a, 0, H, col, styled(ley, style), cw, fh, ou, ov);
     if (door) entrance(g, a, le, nx, nz, door, { k, r, r2, H, no: houseNo(b) });
-    if (!LEAN && !LITE && (k === 5 || (k === 2 && H < 6)) && le > 1) {
+    if (!LEAN && !LITE && (k === 5 || (k === 2 && H < 14 && (H < 6 || (i !== b.f && !sh)))) && le > 1) {
       // where this wall's own doors already are, so the snow bank leaves them clear
       const nd = k === 5 ? Math.min(5, Math.floor(le / 12)) : 0, doors = Array.from({ length: nd }, (_, q) => [le * (q + .5) / nd, 2.3]);
-      if (k === 2 && meta && le > 8 && H > 3.2 && !(front && le > 5)) doors.push([le * (.25 + r2 * .45), 1.1]);
+      if (k === 2 && H < 6 && meta && le > 8 && H > 3.2 && !(front && le > 5)) doors.push([le * (.25 + r2 * .45), 1.1]);
       dressWall(g, b, a, le, nx, nz, { H, col, r, r2, i, front: i === b.f, hashFn: hash, doors });
     }
     if (le > 1) { g.box((a[0] + a[2]) / 2, (a[1] + a[3]) / 2, le + .26, .42, H - .04, H + .22, Math.atan2(nx, nz), k === 6 ? STONE : LEAN || LITE ? DARK : capColour(r2), L.plain, LEAN || LITE ? SNOW : capColour(r2), LEAN || LITE ? L.snow : L.plain);
@@ -1805,7 +1805,7 @@ function block(g, b, r, r2, name, meta, mid = !!meta) {
         if (meta && i === b.f && H < 14 && r > .45) {
           addIcicleRow(g, a[0] + nx * .18, a[1] + nz * .18, a[2] + nx * .18, a[3] + nz * .18, H - .12, nx, nz, b.x + i * 7.3, .45, 2.2);
         }
-        if (meta && (k === 2 || k === 3 || k === 5 || k === 6) && i % 2 === 0 && H < 28) addDownpipe(g, a[0], a[1], nx, nz, 0, H - .2);
+        if (meta && (k === 2 || k === 3 || k === 5 || k === 6) && (i % 2 === 0 || (k === 5 && le > 20)) && H < 28) addDownpipe(g, a[0], a[1], nx, nz, 0, H - .2);
         if (meta && i !== b.f && H < 26) addWallDetails(g, a, le, nx, nz, { k, H, r, r2, i, front: i === b.f });
         if (meta && !fireDone && k === 2 && i !== b.f && H >= 7 && H < 24 && le > 6 && r < .48) {
           fireDone = true;
