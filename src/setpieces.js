@@ -1652,19 +1652,62 @@ function buildHaveli(R) {
   c.rbox('painted', 12.5, 0.75, 10.5, 0.06, { pos: [0, 0.37, 0], color: 0xa89880, topColor: 0xbfb096 }, 2);
   c.rbox('painted', 12, 3.35, 10, 0.06, { pos: [0, 0.75 + 1.67, 0], color: cream, topColor: 0xf0e2c6 }, 2);
   c.rbox('painted', 12, 2.9, 10, 0.06, { pos: [0, 4.35 + 1.45, 0], color: 0xe2cfa8, topColor: 0xe9dab9 }, 2);
-  // corner quoins (alternating stone blocks) on front corners
+  // corner quoins (alternating weathered stone blocks) on ALL 4 corners wrapping front/back & sides
   for (const sx of [-1, 1]) {
-    for (let i = 0; i < 10; i++) {
-      c.rbox('painted', 0.55, 0.68, 0.22, 0.04, {
-        pos: [sx * 5.85, 1.05 + i * 0.68, 5.0], color: i % 2 ? 0xbfae8e : 0xa89880,
-      }, 1);
+    for (const sz of [-1, 1]) {
+      for (let i = 0; i < 10; i++) {
+        const qCol = i < 2 ? 0x8e7d66 : (i % 2 ? 0xbfae8e : 0xa49277);
+        c.rbox('painted', 0.56, 0.68, 0.22, 0.035, {
+          pos: [sx * 5.84, 1.05 + i * 0.68, sz * 5.0], color: qCol,
+        }, 1);
+        c.rbox('painted', 0.22, 0.68, 0.56, 0.035, {
+          pos: [sx * 6.0, 1.05 + i * 0.68, sz * 4.84], color: i < 2 ? 0x86755e : (i % 2 ? 0xb7a584 : 0x9c8b70),
+        }, 1);
+      }
     }
   }
-  // painted frieze band between floors with dentils + centre name plate
-  c.rbox('painted', 12.1, 0.42, 10.1, 0.04, { pos: [0, 4.22, 0], color: 0x8c2b1d }, 1);
+  // painted frieze band between floors with dentils wrapping front, sides & back + centre name plate
+  c.rbox('painted', 12.14, 0.42, 10.14, 0.04, { pos: [0, 4.22, 0], color: 0x8c2b1d }, 1);
   for (let i = 0; i < 28; i++) {
     const x = -5.7 + i * 0.42;
     c.box('painted', 0.18, 0.2, 0.08, { pos: [x, 4.22, 5.07], color: 0xffd166 });
+    c.box('painted', 0.18, 0.2, 0.06, { pos: [x, 4.22, -5.07], color: 0xd4a94d });
+  }
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < 20; i++) {
+      const z = -4.2 + i * 0.44;
+      c.box('painted', 0.07, 0.2, 0.18, { pos: [sx * 6.07, 4.22, z], color: 0xd8ae52 });
+    }
+    // Weathered plaster base splash zone, vertical relief panels & rainwater drip stains from parapet
+    c.box('painted', 0.05, 0.68, 9.8, { pos: [sx * 6.01, 1.09, 0], color: 0xa69478 });
+    c.box('painted', 0.04, 0.18, 9.9, { pos: [sx * 6.02, 7.16, 0], color: 0x9c896d });
+    for (const [pz, py, ph, pw, col] of [
+      [-3.2, 2.8, 2.4, 2.2, 0xd8c4a0], [0.2, 2.5, 2.1, 2.0, 0xceb892], [3.1, 2.9, 2.2, 1.8, 0xd4bf99],
+      [-2.8, 5.8, 2.1, 2.6, 0xd1bb95], [2.7, 5.7, 2.0, 2.5, 0xcab28b], [-0.2, 5.9, 1.8, 2.2, 0xd9c6a2],
+    ]) {
+      c.box('painted', 0.03, ph, pw, { pos: [sx * 6.005, py, pz], color: col });
+    }
+    // shallow vertical pilaster strips framing bays on side walls
+    for (const pz of [-4.4, -0.5, 4.4]) {
+      c.box('painted', 0.10, 3.25, 0.28, { pos: [sx * 6.02, 2.38, pz], color: 0xc2b090 });
+      c.box('painted', 0.10, 2.85, 0.28, { pos: [sx * 6.02, 5.78, pz], color: 0xbba887 });
+    }
+    // rainwater drip stains descending beneath parapet coping
+    for (const [dz, dh, dw] of [[-3.7, 1.15, 0.24], [-1.4, 0.85, 0.18], [0.8, 1.35, 0.28], [2.9, 0.95, 0.20], [-2.1, 0.70, 0.22], [1.9, 0.80, 0.24]]) {
+      c.box('painted', 0.028, dh, dw, { pos: [sx * 6.01, 7.12 - dh * 0.5, dz], color: 0x8f7e64 });
+    }
+  }
+  // Back wall base damp zone + weathered plaster relief + drip stains
+  c.box('painted', 11.8, 0.68, 0.05, { pos: [0, 1.09, -5.01], color: 0xa69478 });
+  c.box('painted', 11.9, 0.18, 0.04, { pos: [0, 7.16, -5.02], color: 0x9c896d });
+  for (const [px, py, pw, ph, col] of [
+    [-3.5, 2.6, 2.8, 2.2, 0xd8c4a0], [0.4, 2.5, 3.1, 2.4, 0xcfb993], [3.8, 2.7, 2.4, 2.0, 0xd5c09b],
+    [-2.4, 5.8, 2.9, 2.1, 0xceb891], [2.5, 5.7, 3.0, 2.0, 0xd6c29d],
+  ]) {
+    c.box('painted', pw, ph, 0.03, { pos: [px, py, -5.005], color: col });
+  }
+  for (const [dx, dh, dw] of [[-4.2, 1.1, 0.24], [-1.1, 1.3, 0.26], [1.7, 0.9, 0.20], [4.1, 1.0, 0.22]]) {
+    c.box('painted', dw, dh, 0.028, { pos: [dx, 7.12 - dh * 0.5, -5.01], color: 0x8f7e64 });
   }
   c.rbox('painted', 3.1, 0.62, 0.1, 0.03, { pos: [0, 4.22, 5.1], color: 0x5b2d16 }, 1);
   c.signPlane(2.9, 0.5, R.name, { pos: [0, 4.22, 5.16] });
@@ -1715,20 +1758,40 @@ function buildHaveli(R) {
   c.lathe('painted', [[0, 0], [1.15, 0], [1.2, 0.2], [0.85, 0.7], [0.42, 1.05], [0.16, 1.3], [0, 1.42]], 12, { pos: [0, 8.4, 5.0], color: 0x8c2b1d, topColor: 0xb85c2e });
   c.sphere('metal', 0.1, 8, 6, { pos: [0, 9.92, 5.0], color: 0xe6ad35 });
   addSnowPillow(c, 2.2, 1.2, 0.12, [0, 9.1, 5.0], [0, 0, 0], 720);
-  // upper side windows (behind small balconies area) + side wall windows
+  // upper side windows (behind small balconies area) + framed side & back wall windows with mullions, hoods & sills
   for (const wx of [-4.2, 4.2]) {
-    c.rbox('glow', 0.9, 1.3, 0.06, 0.02, { pos: [wx, 5.9, 5.03], glowIndex: 12 }, 1);
+    c.rbox('painted', 1.12, 1.52, 0.10, 0.03, { pos: [wx, 5.9, 5.01], color: 0x1f7a6d }, 1);
+    c.rbox('glow', 0.9, 1.3, 0.06, 0.02, { pos: [wx, 5.9, 5.04], glowIndex: 13 }, 1);
+    c.box('painted', 0.05, 1.3, 0.04, { pos: [wx, 5.9, 5.08], color: 0x4a3220 });
+    c.box('painted', 0.9, 0.05, 0.04, { pos: [wx, 5.9, 5.08], color: 0x4a3220 });
   }
   for (const sx of [-1, 1]) {
     for (const wz of [-2.5, 1.5]) {
-      c.rbox('painted', 0.12, 1.25, 1.0, 0.04, { pos: [sx * 6.02, 2.6, wz], color: 0x1f7a6d }, 1);
-      c.rbox('glow', 0.06, 1.0, 0.78, 0.02, { pos: [sx * 6.05, 2.6, wz], glowIndex: 13 }, 1);
-      c.rbox('snow', 0.2, 0.08, 1.1, 0.03, { pos: [sx * 6.08, 1.92, wz], color: 0xe8f1fa }, 1);
+      c.rbox('painted', 0.14, 1.3, 1.04, 0.04, { pos: [sx * 6.02, 2.6, wz], color: 0x1f7a6d }, 1);
+      c.rbox('glow', 0.06, 1.02, 0.80, 0.02, { pos: [sx * 6.06, 2.6, wz], glowIndex: 13 }, 1);
+      c.box('painted', 0.04, 1.02, 0.05, { pos: [sx * 6.10, 2.6, wz], color: 0x4a3220 });
+      c.box('painted', 0.04, 0.05, 0.80, { pos: [sx * 6.10, 2.6, wz], color: 0x4a3220 });
+      c.rbox('painted', 0.28, 0.12, 1.24, 0.04, { pos: [sx * 6.08, 3.30, wz], rot: [0, 0, sx * -0.22], color: teak }, 1);
+      c.box('painted', 0.03, 0.45, 0.72, { pos: [sx * 6.01, 1.66, wz], color: 0x86755d });
+      c.rbox('snow', 0.2, 0.08, 1.12, 0.03, { pos: [sx * 6.09, 1.92, wz], color: 0xe8f1fa }, 1);
     }
-    c.rbox('glow', 0.06, 1.0, 0.8, 0.02, { pos: [sx * 6.05, 5.8, 0], glowIndex: 12 }, 1);
+    // upper side window framed with mullions, drip hood & sill
+    c.rbox('painted', 0.14, 1.28, 1.04, 0.04, { pos: [sx * 6.02, 5.8, 0], color: 0x1f7a6d }, 1);
+    c.rbox('glow', 0.06, 1.0, 0.8, 0.02, { pos: [sx * 6.06, 5.8, 0], glowIndex: 13 }, 1);
+    c.box('painted', 0.04, 1.0, 0.05, { pos: [sx * 6.10, 5.8, 0], color: 0x4a3220 });
+    c.box('painted', 0.04, 0.05, 0.8, { pos: [sx * 6.10, 5.8, 0], color: 0x4a3220 });
+    c.rbox('painted', 0.28, 0.12, 1.22, 0.04, { pos: [sx * 6.08, 6.50, 0], rot: [0, 0, sx * -0.22], color: teak }, 1);
+    c.box('painted', 0.03, 0.42, 0.72, { pos: [sx * 6.01, 4.94, 0], color: 0x86755d });
+    c.rbox('snow', 0.2, 0.08, 1.12, 0.03, { pos: [sx * 6.09, 5.14, 0], color: 0xe8f1fa }, 1);
   }
-  c.rbox('glow', 0.85, 1.1, 0.06, 0.02, { pos: [-3, 5.9, -5.03], glowIndex: 13 }, 1);
-  c.rbox('glow', 0.85, 1.1, 0.06, 0.02, { pos: [3, 5.9, -5.03], glowIndex: 13 }, 1);
+  for (const bx of [-3, 3]) {
+    c.rbox('painted', 1.1, 1.36, 0.14, 0.04, { pos: [bx, 5.9, -5.02], color: 0x1f7a6d }, 1);
+    c.rbox('glow', 0.85, 1.1, 0.06, 0.02, { pos: [bx, 5.9, -5.06], glowIndex: 13 }, 1);
+    c.box('painted', 0.05, 1.1, 0.04, { pos: [bx, 5.9, -5.10], color: 0x4a3220 });
+    c.box('painted', 0.85, 0.05, 0.04, { pos: [bx, 5.9, -5.10], color: 0x4a3220 });
+    c.rbox('painted', 1.28, 0.12, 0.28, 0.04, { pos: [bx, 6.64, -5.08], rot: [-0.22, 0, 0], color: teak }, 1);
+    c.rbox('snow', 1.16, 0.08, 0.20, 0.03, { pos: [bx, 5.20, -5.09], color: 0xe8f1fa }, 1);
+  }
   // parapet + roof snow + icicles along front coping
   for (const [w, d, x, z] of [[12.3, 0.35, 0, 5.05], [12.3, 0.35, 0, -5.05], [0.35, 10.3, -6.05, 0], [0.35, 10.3, 6.05, 0]]) {
     c.rbox('painted', w, 0.55, d, 0.05, { pos: [x, 7.5, z], color: 0xb85c2e }, 1);
@@ -1744,7 +1807,7 @@ function buildHaveli(R) {
   snowMound(c, -6.8, 4.6, 1.5); snowMound(c, 6.9, 4.2, 1.4);
   snowMound(c, -6.6, -4.8, 1.3); snowMound(c, 6.7, -4.6, 1.2);
   lights.push({ pos: [0, 3.2, 6.2], color: 0xffc98a });
-  return { merged: c.merge(), lights, steamEmitters: [], flicker: 0.08, signNight: 0.35 };
+  return { merged: c.merge(), lights, steamEmitters: [], flicker: 0.08, signNight: 0.35, dayGlass: true };
 }
 // ---------------------------------------------------------------------------
 // Grain elevator: 26 m to the spire tip, mural, silos, annexes, conveyor
@@ -2039,7 +2102,18 @@ export function createSetpiece(id, seed = 1) {
   if (puffs.length) { steam = new THREE.InstancedMesh(sh.steamGeo, sh.steamMat, puffs.length); steam.frustumCulled = false; group.add(steam); }
   return { group, spec: SETPIECES[id], lights: b.lights,
     update(t, night = 0) {
-      glow.emissiveIntensity = (0.35 + night * 2.6) * (1 - b.flicker * 0.18 * (0.5 + 0.5 * Math.sin(t * 7.3 + seed))); sign.emissiveIntensity = 0.04 + night * b.signNight;
+      const flk = 1 - b.flicker * 0.18 * (0.5 + 0.5 * Math.sin(t * 7.3 + seed));
+      if (b.dayGlass) {
+        const dn = THREE.MathUtils.clamp((night - 0.10) / 0.45, 0, 1);
+        glow.color.setRGB(lerp(0.06, 1.0, dn), lerp(0.11, 0.96, dn), lerp(0.28, 0.90, dn));
+        glow.roughness = lerp(0.08, 0.28, dn);
+        glow.metalness = lerp(0.62, 0.05, dn);
+        glow.envMapIntensity = lerp(1.7, 1.0, dn);
+        glow.emissiveIntensity = dn * 2.4 * flk;
+      } else {
+        glow.emissiveIntensity = (0.35 + night * 2.6) * flk;
+      }
+      sign.emissiveIntensity = 0.04 + night * b.signNight;
       if (steam) { puffs.forEach((p, i) => { const f = (t * p.e.speed + p.o) % 1, r = p.e.radius + f * 0.35; v.set(p.e.pos[0] + Math.sin(p.a + t * 0.6) * r, p.e.pos[1] + f * p.e.rise, p.e.pos[2] + Math.cos(p.a + t * 0.5) * r); q.setFromAxisAngle(up, p.a + t * 0.3); s3.setScalar(Math.sin(f * Math.PI) * (0.5 + f)); steam.setMatrixAt(i, m4.compose(v, q, s3)); }); steam.instanceMatrix.needsUpdate = true; }
     },
     dispose() { glow.dispose(); sign.dispose(); if (steam) steam.dispose(); } };
