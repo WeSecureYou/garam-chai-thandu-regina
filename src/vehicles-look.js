@@ -115,8 +115,8 @@ export function snowLook(m) {
     s.fragmentShader = 'varying float vLie;\nvarying vec3 vAt;\nvarying vec3 vCar;\n' + NOISE + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
 float big = vn(vAt * 2.6), fine = vn(vAt * 9.5);
-if (vLie > 0. && vLie - 1. < .05 + .14 * big * big) discard;
-diffuseColor.rgb *= .85 + .10 * big + .05 * fine;`)
+float rim = smoothstep(0., .22, max(0., vLie - 1.));
+diffuseColor.rgb *= mix(.76, .85 + .10 * big + .05 * fine, rim);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec3 p = vAt * 11.; float e = .35, c = vn(p);
   vec3 g = vec3(vn(p + vec3(e,0,0)) - c, vn(p + vec3(0,e,0)) - c, vn(p + vec3(0,0,e)) - c);
