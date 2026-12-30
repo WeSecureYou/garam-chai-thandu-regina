@@ -72,3 +72,5 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - Street props rewrite instance positions over several frames. Until the upload, the screen shows the old list. Only set `userData.cullInstances` on batches that finish and publish their matrices together.
 - A shared uniform must be a typed array: three.js hands plain numbers and vectors to each material as a copy, and changing them later does nothing.
 - The sky picture's light is added inside `lights_fragment_maps`: code put before that chunk dims only the fill lamp and leaves the rest of the flat shade as it was.
+- Ready-made people (`src/walkers.js`) follow today's hidden body bone by bone: a new move needs no work there. Their files are never in git: `CHARACTERS_READY=<folder> sh studio/v2/deploy.sh` packs them.
+- meshoptimizer's `simplify` stops early or returns nothing if the point list holds unused copies of welded points: run `compactMesh` first.
