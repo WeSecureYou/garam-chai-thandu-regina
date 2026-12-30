@@ -75,9 +75,34 @@ export function cabinNight(n) { const k = 1 + n * 3.2; for (const m of [...Objec
 export function fitCabin(t, name, grey, { scr, mir, paint }) {
   const g = new THREE.Group(), out = { group: g, wheel: null, lit: [], amb: [], amb2: [] }, ambM = new Map(), add = (o, to, off) => {
     const n = o.material.name, isAmb = n === 'amb' || n === 'amb2';
-    let mat = isAmb ? ambM.get(n) : n === 'paint' ? paint : mats()[n] || dress(name, o.material, grey);
+    // F-150 door trim blocks (tex_38) are bright orange wood grain; reuse soft charcoal cabin material (0 new shaders/draws).
+    const darkDoor = name === 'f150' && n === 'tex_38';
+    let mat = isAmb ? ambM.get(n) : n === 'paint' ? paint : darkDoor ? mats().soft : mats()[n] || dress(name, o.material, grey);
     if (isAmb && !mat) { const c = n === 'amb' ? AMBIENT_PRESETS[0][0] : AMBIENT_PRESETS[0][1]; mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(c).multiplyScalar(.2), emissive: c, emissiveIntensity: 1, roughness: .12, metalness: 0, toneMapped: false, side: THREE.DoubleSide }); ambM.set(n, mat); (n === 'amb' ? out.amb : out.amb2).push(mat); }
-    const m = new THREE.Mesh(o.geometry, mat); m.matrixAutoUpdate = false; m.matrix.copy(o.matrixWorld); if (off) m.matrix.premultiply(new THREE.Matrix4().makeTranslation(-off[0], -off[1], -off[2]));
+    let geo = o.geometry;
+    if (darkDoor && geo.attributes.color && !geo.userData._darkDoor) {
+      geo = geo.clone(); const C = geo.attributes.color, a = new Float32Array(C.count * C.itemSize);
+      // Match the F-150 door panel's soft vertex color (~0.013 linear) so blocks blend in as dark charcoal trim.
+      for (let i = 0; i < C.count; i++) { a[i * C.itemSize] = 0.013; a[i * C.itemSize + 1] = 0.013; a[i * C.itemSize + 2] = 0.014; if (C.itemSize === 4) a[i * 4 + 3] = 1; }
+      geo.setAttribute('color', new THREE.BufferAttribute(a, C.itemSize)); geo.userData._darkDoor = 1;
+    }
+    // F-150 floating passenger sun-visor tip sticking horizontally past the A-pillar (soft + tex_27).
+    if (name === 'f150' && (n === 'soft' || n === 'tex_27') && geo.index && !geo.userData._noVisorTip) {
+      geo = geo.clone(); const P = geo.attributes.position, I = geo.index, keep = [], mw = o.matrixWorld.elements;
+      const vx = i => mw[0] * P.getX(i) + mw[4] * P.getY(i) + mw[8] * P.getZ(i) + mw[12];
+      const vy = i => mw[1] * P.getX(i) + mw[5] * P.getY(i) + mw[9] * P.getZ(i) + mw[13];
+      const vz = i => mw[2] * P.getX(i) + mw[6] * P.getY(i) + mw[10] * P.getZ(i) + mw[14];
+      for (let i = 0; i < I.count; i += 3) {
+        const a = I.getX(i), b = I.getX(i + 1), c = I.getX(i + 2);
+        const cx = (vx(a) + vx(b) + vx(c)) / 3, cy = (vy(a) + vy(b) + vy(c)) / 3, cz = (vz(a) + vz(b) + vz(c)) / 3;
+        if (n === 'soft' && cx < -0.61 && cx > -0.97 && cy > 0.13 && cy < 0.185 && cz > 0.435 && cz < 0.505) continue;
+        if (n === 'tex_27' && cx < -0.64 && cx > -0.96 && cy > 0.13 && cy < 0.18 && cz > 0.495) continue;
+        keep.push(a, b, c);
+      }
+      if (keep.length !== I.count) geo.setIndex(keep);
+      geo.userData._noVisorTip = 1;
+    }
+    const m = new THREE.Mesh(geo, mat); m.matrixAutoUpdate = false; m.matrix.copy(o.matrixWorld); if (off) m.matrix.premultiply(new THREE.Matrix4().makeTranslation(-off[0], -off[1], -off[2]));
     m.userData.shared = m.userData.keep = 1; m.receiveShadow = !isAmb; to.add(m); if (n.startsWith('emi')) out.lit.push(m.material); return m;
   };
   t.traverse(o => {
