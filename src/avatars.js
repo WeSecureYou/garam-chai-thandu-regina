@@ -25,7 +25,7 @@ const turn = f => new Promise((ok, no) => { line.push(() => f().then(ok, no)); n
 const loader = leanLoad(new GLTFLoader());
 // Dark hair and wool should not mirror the sky; add warm skin SSS wrap and winter cloth rim sheen.
 const STILL = new THREE.Vector4();
-const matte = function (sh) {
+export const matte = function (sh) {
   // long hair swings from the head: every body material carries the same code, only long hair is given a push
   sh.uniforms.sway = { value: this.userData.sway || STILL }; sh.vertexShader = 'uniform vec4 sway;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.xz += sway.xy * (1. - smoothstep(sway.z, 1.6, position.y));');
   const D = this.userData.dyes; if (D) { sh.uniforms.dyeTop = { value: D[0] }; sh.uniforms.dyeLeg = { value: D[1] }; sh.vertexShader = 'attribute float dyeZone; varying float vZone;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = dyeZone;'); sh.fragmentShader = 'uniform vec4 dyeTop; uniform vec4 dyeLeg; varying float vZone;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
