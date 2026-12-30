@@ -71,7 +71,8 @@ void main(){
   c=mix(c,c*c*(3.-2.*c),mix(.34,.22,uN));
   c=c*(1.-.012)+vec3(.012)*(1.-.5*uN);
   c*=1.-r2*mix(.46,.40,uN);
-  c+=(fract(sin(dot(v+uT,vec2(12.9898,78.233)))*43758.5453)-.5)*.013;
+  // a screen has 256 steps and a smooth sky shows each as a line: noise of one step hides them, more would only be grain (after DeerRT, src/main.ts, MIT)
+  c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy+floor(uT*24.)*5.588,vec2(.06711056,.00583715))))-.5)/255.;
   gl_FragColor=vec4(c,1.);
 }` });
     this.quad = new FullScreenQuad(this.material);
