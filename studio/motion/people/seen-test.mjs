@@ -15,6 +15,30 @@ async function world(seed) {
 }
 const toe = q => ['L', 'R'].map(s => q.av.bones.get(`Bip01_${s}_Foot`).getWorldPosition(new THREE.Vector3()));
 const step = (W, r) => { W.scene.updateMatrixWorld(true); const h = hip(W.q); if (r.h) { const d = h.distanceTo(r.h); if (d > r.max) { r.max = d; r.at = r.t; } } r.h = h; r.t += DT; };
+{ // ----- nearby friends leave prints where their own feet touched the street
+  const { G, o, q } = await world(2), marks = [];
+  G.snowTracks = { active: true, footprint: (...a) => marks.push(a) };
+  o.dist = 19;
+  for (let i = 0; i < 120; i++) {
+    o.c.group.position.z += 1.6 * DT;
+    o.c.update(DT, { state: 'walk', speed: 1.6 });
+    S.friendSteps(G, o);
+    S.friendSteps(G, o);
+  }
+  say(marks.length >= 3 && marks.some(m => m[3] === 0) && marks.some(m => m[3] === 1), 'both feet print on the street within 20 m');
+  const av = q.av, feet = av.feet.f;
+  Object.assign(feet[0], { x: 5, z: 3, yaw: Math.PI / 2, on: true });
+  feet[1].on = false; av.touch = 3; marks.length = 0;
+  S.friendSteps(G, o); S.friendSteps(G, o);
+  say(marks.length === 1 && marks[0][0] === 4.92 && marks[0][1] === 3 && marks[0][3] === 0, 'one print behind the planted toe, none for the raised foot');
+  marks.length = 0;
+  for (const [obj, key, value] of [[o, 'dist', 20], [G, 'inside', {}], [G.snowTracks, 'active', false],
+    [o, 'v', {}], [o, 'in', {}], [o.d, 'o', 'host'], [o.d, 'wm', 1], [o, 'rag', {}], [o, 'y', .5], [G.entry, 'has', () => true]]) {
+    const old = obj[key]; obj[key] = value; av.touch = 1;
+    S.friendSteps(G, o); obj[key] = old; S.friendSteps(G, o);
+  }
+  say(!marks.length, 'no delayed prints after distance, water, a jump, a fall, a ride or a door animation');
+}
 { // ----- the driver climbs out
   const W = await world(1), { G, M, o, c, spec } = W, f = W.car(3, 5, .7), sd = Math.sign(spec.driver.x), n = f.r + .55; f.v.group.add(c.group); c.group.position.set(spec.driver.x, spec.driver.y, spec.driver.z); for (let i = 0; i < 20; i++) c.update(DT, { state: 'drive', speed: 0 });
   o.v = f.v; o.f = f; const r = { max: 0, t: 0 }; step(W, r); Object.assign(o.d, { x: f.x + Math.cos(f.yaw) * n * sd, z: f.z - Math.sin(f.yaw) * n * sd }); say(S.climbsOut(M, 'a', o), 'the driver climbs out'); let pk = null, shown = 9, two = 0, end = 0;

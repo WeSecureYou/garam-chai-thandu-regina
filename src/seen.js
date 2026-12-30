@@ -18,6 +18,22 @@ export function fallOf(o, dt) {
   const k = 1 - exp(-dt * 20); r.t += dt; r.a += (q[1] - r.a) * k; r.e += (q[2] - r.e) * k; r.up += (q[3] - r.up) * k; r.roll += (q[4] - r.roll) * k; r.limp = !!q[5]; if (r.up < .004) r.up = 0; return r;
 }
 
+// Only the drawn feet know where a remote stride lands after interpolation.
+// Consume contacts even outside the snow so they cannot print later.
+export function friendSteps(G, o) {
+  const av = o.c._avatar, touch = av?.touch;
+  if (!touch) return;
+  av.touch = 0;
+  if (!(touch & 3) || o.dist >= 20 || !G.snowTracks?.active || G.inside || o.d.wm || o.y > .06 ||
+      o.v || o.in || o.d.o || o.rag || G.entry.has(o.c)) return;
+  for (let i = 0; i < 2; i++) {
+    const foot = av.feet?.f[i];
+    if (touch & (1 << i) && foot?.on) {
+      G.snowTracks.footprint(foot.x - sin(foot.yaw) * .08, foot.z - cos(foot.yaw) * .08, foot.yaw, i, .85);
+    }
+  }
+}
+
 // ----- into the driver's seat. What we draw is a moment old, so the place still slides from beside the car into it while the
 // message already says they drive: a car that stands is put where it stands, not on top of the person beside it.
 export function inPlace(o) {
