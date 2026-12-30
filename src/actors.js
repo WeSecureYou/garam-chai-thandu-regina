@@ -669,6 +669,7 @@ export class Peds {
     let nx = p.x - HIT.x, nz = p.z - HIT.z, l = Math.hypot(nx, nz); if (l < .2) { nx = -HIT.dz; nz = HIT.dx; l = Math.hypot(nx, nz) || 1; } p.wd = (p.wd || 0) + .25; p.out = true; p.kx = HIT.x + nx / l * (HIT.w / 2 + 1.2); p.kz = HIT.z + nz / l * (HIT.w / 2 + 1.2); p.path = null; p.lead = null; p.xc = null;
   }
   update(dt) {
+    this._pedStamps = 0;
     const G = this.G, F = G.focus, P = G.player; this.t -= dt; if (!P.car && !P.ride && G.me) this.breathe(P, G.me, P.x, P.y, P.z, P.yaw, P.vx || 0, P.vz || 0, dt); if (this.t < 0) { this.t = .35; if (Math.hypot(F.x - (this._cx ?? 1e9), F.z - (this._cz ?? 1e9)) > 20) { this._cx = F.x; this._cz = F.z; this._cap = this.localCap(F.x, F.z); } if (this.list.length < this._cap) this.spawn(45, 110); }
     for (let i = this.list.length - 1; i >= 0; i--) { const p = this.list[i], d = Math.hypot(p.x - F.x, p.z - F.z); p.near = d < 60; p.dist = d; if (d > 140 || p.wd > 2 && d > 80) { this.remove(i); continue; }
       if (G.entry?.has(p.c)) continue; p.t -= dt; let st = 'idle', sp = 0, rag = null, look = d < 5 ? G.headPos : undefined; if (p.st === 'fall') { const was = p.rag; rag = was && tumble(p, dt, G.walls, G.surface(p.x, p.z).grip); if (p.rag?.thud) { p.rag.thud = 0; if (d < 40) G.sfx('step_snow', p); for (let k = 0; k < 5; k++) G.fx.emit(p.x + rnd(.6, -.6), .06, p.z + rnd(.6, -.6), rnd(.7, -.7), rnd(.6, .1), rnd(.7, -.7), .4, .8, .2, G.fx.dirt, 1.4); } st = rag ? 'tumble' : 'idle'; look = undefined; if (!rag) { p.st = 'flee'; p.t = rnd(6, 3); p.vx = p.vz = 0; p.path = null; p.kT = 0; if (was && !was.soft) p.limp = clamp(was.v * 3, 9, 30); G.fight.risen(p); } }
@@ -707,6 +708,17 @@ export class Peds {
       if (p.phone && p.st !== 'fall' && p.st !== 'fight' && p.st !== 'talk' && !p.cross && d < 45) look = p.eye.set(p.x + Math.sin(p.yaw) * .45, .85, p.z + Math.cos(p.yaw) * .45);
       if (d < 30 && p.st !== 'fall') this.breathe(p, p.c, p.x, p.y, p.z, p.yaw, p.vx, p.vz, dt);
       const g = p.c.group; g.visible = d < 120; g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw; p.skip = (p.skip || 0) + dt; if (d < 45 || (p.f = !p.f)) { p.c.update(p.skip, { speed: sp, state: st, talking: p.st === 'talk' && G.talk?.who === 'npc', look, rag, fight: p.fi, hurt: st === 'fight' ? 0 : limpOf(p) }); this.walkers.update(p, G); p.skip = 0; } else if (p.c._avatar) { p.c._avatar.root.userData.skipBones = 1; }
+      if (d < 20 && G.snowTracks?.active && !G.inside && this._pedStamps < 6) {
+        const av = p.c._avatar, t = av?.touch || 0;
+        if (t) {
+          av.touch = 0;
+          for (const f of [0, 1]) if ((t & (1 << f)) && av.feet?.f?.[f]?.on && this._pedStamps < 6) {
+            const pf = av.feet.f[f];
+            G.snowTracks.footprint(pf.x - Math.sin(pf.yaw) * .08, pf.z - Math.cos(pf.yaw) * .08, pf.yaw, f, .85);
+            this._pedStamps++;
+          }
+        }
+      }
       if (d < 7 && st === 'walk' && !P.car && !p.said && Math.random() < dt * .045) { p.said = 1; setTimeout(() => p.said = 0, 40000 + Math.random() * 60000); G.bark(p, G.lines.pick('street', { f: p.c?.look?.gender === 'f' })); }
     }
   }
