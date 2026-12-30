@@ -490,7 +490,7 @@ export class Clutter {
     this.under = contactShadow(64); this.group.add(this.under);
     // Each kind has two meshes: `car_` for the few close to the camera and `far_` for the rest (see showCars)
     const NC = this.tier === 2 ? 100 : this.tier === 1 ? 62 : 32, one = (geo, mat, n, sh) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = sh; m.receiveShadow = !sh; if (mat === vmCar) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); this.group.add(m); return m; };
-    this.lots = {}; for (const id in cars) this.lots[id] = { max: NC, n: 0, m: new Float32Array(NC * 16), c: new Float32Array(NC * 3), top: new Uint8Array(NC), near: one(cars[id].body, vmCar, NC, this.tier === 2), far: one(cars[id].body, vmCar, NC, this.tier === 2), snow: one(cars[id].snow, snowMat, NC, false), fsnow: one(cars[id].snow, snowMat, NC, false) };
+    this.lots = {}; for (const id in cars) this.lots[id] = { max: NC, n: 0, m: new Float32Array(NC * 16), c: new Float32Array(NC * 3), top: new Uint8Array(NC), cl: new Uint8Array(NC), next: null, near: one(cars[id].body, vmCar, NC, this.tier === 2), far: one(cars[id].body, vmCar, NC, this.tier === 2), snow: one(cars[id].snow, snowMat, NC, false), fsnow: one(cars[id].snow, snowMat, NC, false) };
     for (const id in cars) Promise.all([skinShape(id), skinShape(id, 2), skinCoat(id)]).then(([a, b, m]) => { const L = this.lots[id]; L.near.geometry = a; L.far.geometry = b; L.near.material = L.far.material = m; L.snow.geometry = snowFrom(a, this.tier === 2 ? .075 : .14); L.fsnow.geometry = snowFrom(b, this.tier === 2 ? .18 : .32); }, () => {});
     // and a third one for the few you can walk up to: the real car, with glass, seats and round wheels
     this.nClose = [4, 8, 12][this.tier]; for (const id in cars) parkedClose(id).then(P => { if (!P) return; const n = this.nClose, im = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16), ic = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); this.lots[id].close = P.map(p => { const m = new THREE.InstancedMesh(p.g, p.m, n); m.instanceMatrix = im; if (p.k === 'paint') m.instanceColor = ic; m.count = 0; m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = this.tier > 0 && (p.k === 'paint' || p.k === 'trim'); m.receiveShadow = p.k !== 'glass'; if (p.k === 'glass') m.renderOrder = 2; this.group.add(m); return m; }); this.lots[id].im = im; this.lots[id].ic = ic; }, () => {});
@@ -1049,7 +1049,6 @@ export class Clutter {
 
   // Every frame: only cars the camera can see, detailed ones close by and light ones beyond
   showCars() {
-    if (this.job?.list) return; // the list of parked cars is being written afresh
     const cam = this.G.cam, e = cam.matrixWorld.elements, X = e[12], Z = e[14], fx = -e[8], fz = -e[10], l = Math.hypot(fx, fz), side = l > .5 ? -.12 * l : -2, all = !!this.G.cockpit?._rt && this.G.cockpit._on, near = this.tier === 2 ? 40 : 14, D = this.tier === 2 ? 34 : this.tier === 1 ? 26 : 17;
     const invL = l > 1e-4 ? 1 / l : 0, nfx = fx * invL, nfz = fz * invL;
     const sc = this._sc;
@@ -1057,22 +1056,35 @@ export class Clutter {
     this._carsDirty = false;
     this._sc = sc || (this._sc = { X: 0, Z: 0, fx: 0, fz: 0, all: false });
     this._sc.X = X; this._sc.Z = Z; this._sc.fx = nfx; this._sc.fz = nfz; this._sc.all = all;
-    const C = this._cl ||= [], R = [13, 22, 28][this.tier]; C.length = 0; for (const id in this.lots) { const L = this.lots[id]; L.on = 0; (L.cl ||= new Uint8Array(L.max)).fill(0); if (L.close) for (let i = 0; i < L.n; i++) { const d = Math.hypot(L.m[i * 16 + 12] - X, L.m[i * 16 + 14] - Z); if (d < R) C.push({ d, L, i }); } }
+    const C = this._cl ||= [], R = [13, 22, 28][this.tier]; C.length = 0; for (const id in this.lots) { const L = this.lots[id]; L.on = 0; L.cl.fill(0); if (L.close) for (let i = 0; i < L.n; i++) { const d = Math.hypot(L.m[i * 16 + 12] - X, L.m[i * 16 + 14] - Z); if (d < R) C.push({ d, L, i }); } }
     if (C.length > this.nClose) C.sort((a, b) => a.d - b.d); for (let q = 0; q < C.length && q < this.nClose; q++) { const { L, i } = C[q]; L.cl[i] = 1; L.im.array.set(L.m.subarray(i * 16, i * 16 + 16), L.on * 16); L.ic.array.set(L.c.subarray(i * 3, i * 3 + 3), L.on * 3); L.on++; }
     let shade = 0; const U = this.under; for (const id in this.lots) { const L = this.lots[id], wide = id === 'pickup' ? 1.0 : id === 'suv' ? .96 : .92, long = id === 'pickup' ? 1.0 : .86; for (let i = 0; i < L.n && shade < 64; i++) { const k = i * 16; if (Math.hypot(L.m[k + 12] - X, L.m[k + 14] - Z) > 45) continue; const a = U.instanceMatrix.array, o = shade++ * 16; a.set(L.m.subarray(k, k + 16), o); a[o + 0] *= wide; a[o + 2] *= wide; a[o + 8] *= long; a[o + 10] *= long; } } U.count = shade; U.instanceMatrix.needsUpdate = true;
     for (const id in this.lots) {
       const L = this.lots[id], K = [L.near, L.far, L.snow, L.fsnow], n = [0, 0, 0, 0]; if (L.close) { for (const m of L.close) m.count = L.on; if (L.on) L.im.needsUpdate = L.ic.needsUpdate = true; }
+      const far = this.carReach(L, X, Z, fx, fz, side, near, all);
       const put = (k, i) => { K[k].instanceMatrix.array.set(L.m.subarray(i * 16, i * 16 + 16), n[k]++ * 16); };
       for (let i = 0; i < L.n; i++) {
-        const dx = L.m[i * 16 + 12] - X, dz = L.m[i * 16 + 14] - Z, d = Math.hypot(dx, dz); if (L.cl[i]) { if (L.top[i]) put(2, i); continue; } if (!all && d > near && dx * fx + dz * fz < side * d) continue;
+        const dx = L.m[i * 16 + 12] - X, dz = L.m[i * 16 + 14] - Z, d = Math.hypot(dx, dz); if (L.cl[i]) { if (L.top[i]) put(2, i); continue; } if (d > far || !all && d > near && dx * fx + dz * fz < side * d || n[0] >= L.max || n[1] >= L.max) continue;
         const k = d < D ? 0 : 1; for (let q = 0; q < 3; q++) K[k].instanceColor.array[n[k] * 3 + q] = L.c[i * 3 + q]; put(k, i); if (L.top[i]) put(k + 2, i);
       }
       K.forEach((m, k) => { m.count = n[k]; if (!n[k]) return; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, n[k] * 16); m.instanceMatrix.needsUpdate = true; if (k < 2) { m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, n[k] * 3); m.instanceColor.needsUpdate = true; } });
     }
   }
+  // How far out parked cars can be drawn with the places there are. Every one of them is solid, so it is the far ones that must
+  // give way when a street is full, never one in front of the bumper.
+  carReach(L, X, Z, fx, fz, side, near, all) {
+    if (L.n <= L.max) return 1e9; const H = this._far ||= new Uint16Array(128); H.fill(0);
+    for (let i = 0; i < L.n; i++) { if (L.cl[i]) continue; const dx = L.m[i * 16 + 12] - X, dz = L.m[i * 16 + 14] - Z, d = Math.hypot(dx, dz); if (!all && d > near && dx * fx + dz * fz < side * d) continue; H[Math.min(127, d / 6 | 0)]++; }
+    let n = 0; for (let b = 0; b < 128; b++) { n += H[b]; if (n > L.max) return Math.max(6, b * 6); } return 1e9;
+  }
+  // put a block's parked cars at the end of a list, which grows when a street is full
+  listCars(to, list) {
+    const need = to.n + list.length; if (need * 16 > to.m.length) { const k = Math.ceil(need * 1.5), grow = (a, n) => { const b = new a.constructor(n); b.set(a); return b; }; to.m = grow(to.m, k * 16); to.c = grow(to.c, k * 3); to.top = grow(to.top, k); to.cl = grow(to.cl, k); }
+    for (const it of list) { const n = to.n++; M4.compose(V.set(it.x, it.y, it.z), Q.setFromAxisAngle(UP, it.ry), S.setScalar(1)).toArray(to.m, n * 16); COL.set(it.col).toArray(to.c, n * 3); to.top[n] = it.top ? 1 : 0; }
+  }
   // written over several frames; what is on screen changes only at the end
   *rebuildVisible(x, z) {
-    for (const id in this.lots) this.lots[id].n = 0;
+    for (const id in this.lots) { const L = this.lots[id]; L.next ||= { n: 0, m: new Float32Array(L.m.length), c: new Float32Array(L.c.length), top: new Uint8Array(L.top.length), cl: new Uint8Array(L.cl.length) }; L.next.n = 0; }
     const cx = Math.floor(x / TILE), cz = Math.floor(z / TILE);
     const R = this.tier === 2 ? 2 : 1;
     const counters = {};
@@ -1115,7 +1127,7 @@ export class Clutter {
           }
           continue;
         }
-        if (type.startsWith('car_')) { const L = this.lots[type.slice(4)]; for (const it of list) { if (L.n >= L.max) break; const n = L.n++; M4.compose(V.set(it.x, it.y, it.z), Q.setFromAxisAngle(UP, it.ry), S.setScalar(1)).toArray(L.m, n * 16); COL.set(it.col).toArray(L.c, n * 3); L.top[n] = it.top ? 1 : 0; } continue; }
+        if (type.startsWith('car_')) { this.listCars(this.lots[type.slice(4)].next, list); continue; }
         const mesh = this.meshes[type];
         if (!mesh) continue;
         const max = mesh.instanceMatrix.count;
@@ -1195,6 +1207,7 @@ export class Clutter {
     this.wireMesh.geometry.dispose();
     this.wireMesh.geometry = wg;
 
+    for (const id in this.lots) { const L = this.lots[id], N = L.next; for (const k of ['n', 'm', 'c', 'top', 'cl']) { const o = L[k]; L[k] = N[k]; N[k] = o; } }
     this.sAnchors = plumes.slice(0, 64); this._carsDirty = true;
   }
 
@@ -1286,7 +1299,7 @@ export class Clutter {
         else if (this.queue.length) { const [, tk] = this.queue.shift(); this.job = { tk, it: this.genTile(tk) }; } else break;
       }
       const j = this.job, r = j.it.next();
-      if (r.done) { this.job = null; if (j.tk) { this.tiles.set(j.tk, r.value); this.dress.add(r.value.items.planter || []); this.wireDirty ||= true; this.fresh = (this.fresh || 0) + 1; } } else if (r.value) break;
+      if (r.done) { this.job = null; if (j.tk) { this.tiles.set(j.tk, r.value); for (const id in this.lots) if (r.value.items['car_' + id]) this.listCars(this.lots[id], r.value.items['car_' + id]); this._carsDirty = true; /* solid from now on, so seen from now on */ this.dress.add(r.value.items.planter || []); this.wireDirty ||= true; this.fresh = (this.fresh || 0) + 1; } } else if (r.value) break;
     } while (performance.now() < end);
   }
 }
