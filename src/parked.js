@@ -72,15 +72,95 @@ export function snowFrom(src, cell = .075) {
     }
     T = o;
   }
-  const pos = [], lie = [], idx = [], id = new Int32Array(W * D).fill(-1);
-  // Stay slightly above the surface (+0.004) so no skirt vertex ever dips below the roof metal into the cabin
-  const vert = k => { if (id[k] < 0) { const i = k % W, j = (k / W) | 0, x = bb.min.x + i * cell, z = bb.min.z + j * cell, t = T[k], lump = Math.sin(x * 9.1 + z * 4.3) * Math.sin(z * 7.7 - x * 3.1), crumb = Math.sin(x * 23.3 - z * 17.9) * Math.sin(z * 29.1 + x * 11.7); id[k] = pos.length / 3; pos.push(x, H[k] + .004 + t * (.115 + .028 * lump + .008 * crumb), z); lie.push(1 + t); } return id[k]; };
-  const maxStep = Math.max(.10, cell * 1.35);
+  // Build safe quads first so we know the exact topological boundary ring of the emitted pillow.
+  // Pinning every boundary vertex to T=0 guarantees the snow meets the metal on all sides with zero gap.
+  const active = [], maxStep = Math.max(.085, cell * 1.15);
   for (let j = 0; j + 1 < D; j++) for (let i = 0; i + 1 < W; i++) {
     const k = j * W + i, c = [k, k + W, k + 1, k + W + 1];
     if (c.some(v => H[v] < floor || sideDrop[v])) continue;
     const hs = c.map(v => H[v]); if (Math.max(...hs) - Math.min(...hs) > maxStep || Math.max(...c.map(v => T[v])) < .08) continue;
-    const [a, b, d, e] = c.map(vert); idx.push(a, b, d, d, b, e);
+    active.push(c);
+  }
+  const edgeCnt = new Map(), ek = (u, v) => u < v ? u * W * D + v : v * W * D + u;
+  const nbrs = new Map(), addNbr = (u, v) => { let s = nbrs.get(u); if (!s) nbrs.set(u, s = new Set()); s.add(v); };
+  for (const [a, b, d, e] of active) {
+    for (const [u, v] of [[a, b], [b, d], [d, a], [d, b], [b, e], [e, d]]) {
+      const key = ek(u, v);
+      edgeCnt.set(key, (edgeCnt.get(key) || 0) + 1);
+      addNbr(u, v); addNbr(v, u);
+    }
+  }
+  const isBound = new Uint8Array(W * D), bNbr = new Map();
+  for (const [key, cnt] of edgeCnt) {
+    if (cnt !== 1) continue;
+    const u = Math.floor(key / (W * D)), v = key % (W * D);
+    isBound[u] = isBound[v] = 1;
+    let su = bNbr.get(u); if (!su) bNbr.set(u, su = []); su.push(v);
+    let sv = bNbr.get(v); if (!sv) bNbr.set(v, sv = []); sv.push(u);
+  }
+  // Drop isolated tiny spike quads that leave degenerate boundary vertices, keeping only real pillows.
+  for (let k = 0; k < W * D; k++) if (isBound[k]) T[k] = 0;
+  // Soften the slope just inside the pinned rim so the pillow rounds smoothly down to zero like real snow.
+  const used = new Uint8Array(W * D);
+  for (const c of active) for (const v of c) used[v] = 1;
+  for (let pass = 0; pass < 2; pass++) {
+    const o = T.slice();
+    for (let k = 0; k < W * D; k++) {
+      if (!used[k] || isBound[k]) continue;
+      const ns = nbrs.get(k); if (!ns) continue;
+      let sum = T[k] * 2, w = 2;
+      for (const n of ns) { sum += T[n]; w += 1; }
+      o[k] = sum / w;
+    }
+    T = o;
+  }
+  // Smooth the outer rim curve tangentially (never expanding onto side glass) and resample H so it stays flush on the metal.
+  const vx = new Float32Array(W * D), vz = new Float32Array(W * D), vh = new Float32Array(W * D);
+  for (let k = 0; k < W * D; k++) {
+    const i = k % W, j = (k / W) | 0;
+    vx[k] = bb.min.x + i * cell; vz[k] = bb.min.z + j * cell; vh[k] = H[k];
+  }
+  const sampleH = (x, z, fallback) => {
+    const fx = (x - bb.min.x) / cell, fz = (z - bb.min.z) / cell;
+    const i0 = Math.floor(fx), j0 = Math.floor(fz), tx = fx - i0, tz = fz - j0;
+    if (i0 < 0 || j0 < 0 || i0 + 1 >= W || j0 + 1 >= D) return fallback;
+    const h00 = H[j0 * W + i0], h10 = H[j0 * W + i0 + 1], h01 = H[(j0 + 1) * W + i0], h11 = H[(j0 + 1) * W + i0 + 1];
+    if (h00 < floor || h10 < floor || h01 < floor || h11 < floor) return fallback;
+    return (h00 * (1 - tx) + h10 * tx) * (1 - tz) + (h01 * (1 - tx) + h11 * tx) * tz;
+  };
+  for (let pass = 0; pass < (cell < 0.12 ? 2 : 0); pass++) {
+    const nx = vx.slice(), nz = vz.slice();
+    for (const [k, bs] of bNbr) {
+      if (bs.length !== 2) continue;
+      const [u, v] = bs;
+      const cx = (vx[u] + vx[v]) * 0.5, cz = (vz[u] + vz[v]) * 0.5;
+      // Blend toward midpoint only when moving slightly inward/tangentially (no outward flare past the roof rail)
+      const mx = vx[k] * 0.5 + cx * 0.5, mz = vz[k] * 0.5 + cz * 0.5;
+      if (Math.abs(mx) > Math.abs(vx[k]) + 0.002) continue;
+      const nh = sampleH(mx, mz, -1e9);
+      if (nh < floor || Math.abs(nh - H[k]) > maxStep * 0.5) continue;
+      nx[k] = mx; nz[k] = mz; vh[k] = nh;
+    }
+    vx.set(nx); vz.set(nz);
+  }
+  const pos = [], lie = [], idx = [], id = new Int32Array(W * D).fill(-1);
+  // Boundary vertices lie right on the metal (slight lift avoids z-fighting and convex far-chord poke-through).
+  const rimLift = cell < 0.12 ? .004 : .008;
+  const vert = k => {
+    if (id[k] < 0) {
+      const x = vx[k], z = vz[k], t = T[k];
+      const lump = Math.sin(x * 9.1 + z * 4.3) * Math.sin(z * 7.7 - x * 3.1);
+      const crumb = Math.sin(x * 23.3 - z * 17.9) * Math.sin(z * 29.1 + x * 11.7);
+      const h = vh[k] + (isBound[k] ? rimLift : rimLift + .002 + t * (.115 + .028 * lump + .008 * crumb));
+      id[k] = pos.length / 3;
+      pos.push(x, h, z);
+      lie.push(1 + t);
+    }
+    return id[k];
+  };
+  for (const c of active) {
+    const [a, b, d, e] = c.map(vert);
+    idx.push(a, b, d, d, b, e);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aLie', new THREE.Float32BufferAttribute(lie, 1)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
