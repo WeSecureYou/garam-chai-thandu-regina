@@ -970,7 +970,7 @@ vec2 pudRip(vec2 p,float t,float pool){
             float inB=w>0.?1.-smoothstep(1.94,2.02,wd+rough*1.2):1.;
             float path=inA*inB;
             float near=1.-smoothstep(16.,34.,gDCam);
-            float g1=texture2D(tN,vW*1.9+.13).g, g2=texture2D(tN,ROT1*vW*5.3).b;
+            float g1=texture2D(tN,vW*.61+.13).g, g2=texture2D(tN,ROT1*vW*1.37).b; // tN repeats: at a finer scale every half metre, which reads as knitted wool
             float wear=n2.r*.50+n3.b*.34+n1.g*.16+(g1-.5)*.16;
             float fresh=uSnow*.85;
             float bare=smoothstep(.505,.565,wear-.05*(1.-smoothstep(.1,.6,abs(wd-1.15))))*path*(1.-fresh);
@@ -1001,7 +1001,7 @@ vec2 pudRip(vec2 p,float t,float pool){
             float lip=(1.-smoothstep(.0,.07,abs(eA-.30)))+(1.-smoothstep(.0,.07,abs(eB-2.07)));
             col*=1.-clamp(wallS,0.,1.)*.24+clamp(lip,0.,1.)*.06;
             vec2 across=-sign(u)*tU;
-            vec2 nn=vec2(g1-texture2D(tN,vW*1.9+vec2(.13+.02,.13)).g, g1-texture2D(tN,vW*1.9+vec2(.13,.13+.02)).g)*(1.-gFar)*near;
+            vec2 nn=vec2(g1-texture2D(tN,vW*.61+vec2(.13+.013,.13)).g, g1-texture2D(tN,vW*.61+vec2(.13,.13+.013)).g)*(1.-gFar)*near;
             vec2 eN=across*(((1.-smoothstep(.0,.16,abs(eA-.40)))-(1.-smoothstep(.0,.16,abs(eB-1.96))))*.9);
             vec2 wn=mix(snN*.7+nn*5.,aN+nn*.6,bare)+eN+mix(driftN*1.6+nn*7.,vec2(0.),path);
             // boot prints of walkers: old half-filled hollows (soft dark cool centre, no bright ring)
@@ -1118,7 +1118,7 @@ vec2 pudRip(vec2 p,float t,float pool){
           float town=l<-.5?smoothstep(.40,.60,texture2D(tTown,(vW-uTown.xy)*uTown.zw).r+(n2.g-.5)*.16):(l==0.||l==5.?0.:1.);
           float lay2=l==5.?smoothstep(.15,1.3,fromRoad+(n3.g-.5)*.9+(n2.r-.5)*.6):1.; // the plough scrapes the near edge of the shoulder
           float near=1.-smoothstep(20.,55.,gDCam);
-          float g1=texture2D(tN,vW*1.9+.13).g, g2=texture2D(tN,ROT1*vW*5.3).b;
+          float g1=texture2D(tN,vW*.41+.13).g, g2=texture2D(tN,ROT1*vW*1.13).b; // tN repeats: at a finer scale every half metre, which reads as knitted wool
           float fresh=uSnow*.85;
           // deep snow: wind drifts, ripples and the shade each drift throws on itself
           const mat2 WIND=mat2(.92,.39,-.39,.92);
@@ -1154,7 +1154,7 @@ vec2 pudRip(vec2 p,float t,float pool){
           city*=.83+.34*smoothstep(.3,.7,n2.r*.7+n3.b*.3);
           vec3 col=mix(deep,city,town);
           vec2 nn=vec2(0.);
-          if(near>0.) nn=vec2(g1-textureGrad(tN,vW*1.9+vec2(.13+.02,.13),wpX*1.9,wpY*1.9).g, g1-textureGrad(tN,vW*1.9+vec2(.13,.13+.02),wpX*1.9,wpY*1.9).g)*near;
+          if(near>0.) nn=vec2(g1-textureGrad(tN,vW*.41+vec2(.13+.012,.13),wpX*.41,wpY*.41).g, g1-textureGrad(tN,vW*.41+vec2(.13,.13+.012),wpX*.41,wpY*.41).g)*near;
           vec2 wn=snN*.8+nn*mix(3.5,5.5,town)+dN*mix(7.,1.5,town)+ripN*(1.-town);
           // trails of old half-filled prints crossing the snow (soft dark hollow, no bright ring)
           if(hi>.25 && gDCam<34.){
