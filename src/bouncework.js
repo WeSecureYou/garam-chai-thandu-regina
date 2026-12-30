@@ -7,8 +7,11 @@ export const FACES = 6, NY = 5, HEIGHT = Array.from({ length: NY }, (_, k) => 2 
 const DIR = Array.from({ length: AZ }, (_, i) => { const a = (i + .5) * 2 * Math.PI / AZ; return [Math.cos(a), Math.sin(a)]; });
 const ELEV = Array.from({ length: EL }, (_, i) => { const s = (i + .5) / EL * 2 - 1, c = Math.sqrt(1 - s * s); return [s, c, s / c]; });
 const pin = (i, n) => i < 0 ? 0 : i >= n ? n - 1 : i;
-// how squarely each ray meets each face
-const MEET = DIR.map(([x, z]) => ELEV.map(([s, c]) => [c * x, -c * x, c * z, -c * z, s, -s]));
+// each ray meets three of the six faces, never the ones turned away: how squarely, and which (times 4, as they lie in E)
+const RAYS = DIR.map(([x, z]) => ELEV.map(([s, c]) => ({ wx: Math.abs(c * x), wz: Math.abs(c * z), wy: Math.abs(s), fx: x > 0 ? 0 : 4, fz: z > 0 ? 8 : 12, fy: s > 0 ? 16 : 20 })));
+// half steps along each way round, in whole points, and how many half steps are safe where nothing solid is nearer than so many points
+const HALF = 256, GOX = DIR.map(([x]) => Int16Array.from({ length: HALF }, (_, s) => Math.round(x * s / 2))), GOZ = DIR.map(([, z]) => Int16Array.from({ length: HALF }, (_, s) => Math.round(z * s / 2)));
+const LEAP = DIR.map(([x, z]) => Int16Array.from({ length: 256 }, (_, d) => d < 3 ? 1 : Math.floor((d - 2) * 2 / Math.max(Math.abs(x), Math.abs(z))) + 1));
 const clamp = x => x < 0 ? 0 : x > 1 ? 1 : x;
 
 // how high the shadow of the buildings stands over each point of the ground: one sweep serves the snow and the walls above it
@@ -27,6 +30,20 @@ function shadows(edges, n, step, sx, sy, sz) {
     }
   }
   return shade;
+}
+
+// how many points away the nearest solid one is, counted like a king's moves: two sweeps
+function clearance(solid, n) {
+  const d = new Uint8Array(n * n);
+  for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
+    if (solid[k]) continue; let v = 254;
+    if (i && d[k - 1] < v) v = d[k - 1]; if (j) { if (d[k - n] < v) v = d[k - n]; if (i && d[k - n - 1] < v) v = d[k - n - 1]; if (i < n - 1 && d[k - n + 1] < v) v = d[k - n + 1]; } d[k] = v + 1;
+  }
+  for (let j = n - 1, k = n * n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--, k--) {
+    if (solid[k]) continue; let v = d[k] - 1;
+    if (i < n - 1 && d[k + 1] < v) v = d[k + 1]; if (j < n - 1) { if (d[k + n] < v) v = d[k + n]; if (i < n - 1 && d[k + n + 1] < v) v = d[k + n + 1]; if (i && d[k + n - 1] < v) v = d[k + n - 1]; } d[k] = v + 1;
+  }
+  return d;
 }
 
 // x, z: middle of the field. sun, sky: light on a surface that faces them. scale: the light that a full byte stands for
@@ -61,14 +78,15 @@ export function bake({ x, z, size, step, buildings, roads, sun, sky, dir, snow, 
 
   // the first wall each way round, and how open the ground is to the sky
   const far = new Float32Array(n * n * AZ).fill(REACH), wall = new Array(n * n * AZ), open = new Float32Array(n * n).fill(1);
+  const near = clearance(solid, n), halves = Math.min(HALF, Math.ceil(REACH / step * 2));
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const k = j * n + i; if (solid[k]) continue;
     let seen = 0;
     for (let a = 0; a < AZ; a++) {
-      const [rx, rz] = DIR[a];
-      for (let t = .5; t * step < REACH; t += .5) {
-        const u = Math.round(i + rx * t), v = Math.round(j + rz * t); if (u < 0 || v < 0 || u >= n || v >= n) break;
-        const id = solid[v * n + u]; if (!id) continue;
+      const [rx, rz] = DIR[a], gox = GOX[a], goz = GOZ[a], leap = LEAP[a];
+      for (let s = leap[near[k]]; s < halves;) { // empty air is crossed in one leap
+        const u = i + gox[s], v = j + goz[s]; if (u < 0 || v < 0 || u >= n || v >= n) break;
+        const c = v * n + u, id = solid[c]; if (!id) { s += leap[near[c]]; continue; } s++;
         let best = REACH, hit = null;
         for (const e of sides[id]) {
           const det = rx * e.dz - rz * e.dx; if (Math.abs(det) < 1e-6) continue;
@@ -90,31 +108,36 @@ export function bake({ x, z, size, step, buildings, roads, sun, sky, dir, snow, 
 
   const W = size * FACES, out = new Uint8Array(W * size * NY * 4), E = new Float32Array(FACES * 4), GAIN = 4 / (AZ * EL), LIFT = 1.5; // LIFT stands for the second and third bounce, which are not traced
   const air = new Uint8Array(size * size);
+  // where a ray that looks down meets the ground: the same for every point of a layer
+  const fall = HEIGHT.map(y => ELEV.map(([sn, , tn]) => sn < 0 ? -y / tn : Infinity)), fx = HEIGHT.map((_, l) => DIR.map(([x]) => fall[l].map(t => t < REACH ? Math.round(x * (t / step)) : 0))), fz = HEIGHT.map((_, l) => DIR.map(([, z]) => fall[l].map(t => t < REACH ? Math.round(z * (t / step)) : 0)));
+  const WR = new Float64Array(AZ), WG = new Float64Array(AZ), WB = new Float64Array(AZ), SR = new Float64Array(AZ), SG = new Float64Array(AZ), SB = new Float64Array(AZ), LIT = new Float64Array(AZ), TOP = new Float64Array(AZ);
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
     const gi = i + PAD, gj = j + PAD, k = gj * n + gi; if (solid[k]) continue;
     air[j * size + i] = 1;
+    for (let a = 0; a < AZ; a++) { // the wall in each direction, the same for all heights
+      const e = wall[k * AZ + a]; if (!e) continue; const [rx, rz] = DIR[a], d = far[k * AZ + a];
+      const side = rx * e.nx + rz * e.nz < 0 ? 1 : -1, f = pin(Math.round(gj + (rz * d + e.nz * side * step) / step), n) * n + pin(Math.round(gi + (rx * d + e.nx * side * step) / step), n);
+      const o = solid[f] ? .4 : open[f], foot = 3 * f; TOP[a] = shade[f]; LIT[a] = Math.max(0, (e.nx * sx + e.nz * sz) * side);
+      WR[a] = e.col[0] * (sky[0] * .5 * o + ground[foot] * .4); WG[a] = e.col[1] * (sky[1] * .5 * o + ground[foot + 1] * .4); WB[a] = e.col[2] * (sky[2] * .5 * o + ground[foot + 2] * .4);
+      SR[a] = e.col[0] * sun[0]; SG[a] = e.col[1] * sun[1]; SB[a] = e.col[2] * sun[2];
+    }
     for (let l = 0; l < NY; l++) {
-      const y = HEIGHT[l]; E.fill(0);
+      const y = HEIGHT[l], down = fall[l]; E.fill(0);
       for (let a = 0; a < AZ; a++) {
-        const [rx, rz] = DIR[a], d = far[k * AZ + a], e = wall[k * AZ + a];
-        let wr = 0, wg = 0, wb = 0, lit = 0, top = 0, foot = 0;
-        if (e) {
-          const side = rx * e.nx + rz * e.nz < 0 ? 1 : -1, f = pin(Math.round(gj + (rz * d + e.nz * side * step) / step), n) * n + pin(Math.round(gi + (rx * d + e.nx * side * step) / step), n);
-          const o = solid[f] ? .4 : open[f]; top = shade[f]; foot = 3 * f; lit = Math.max(0, (e.nx * sx + e.nz * sz) * side);
-          wr = e.col[0] * (sky[0] * .5 * o + ground[foot] * .4); wg = e.col[1] * (sky[1] * .5 * o + ground[foot + 1] * .4); wb = e.col[2] * (sky[2] * .5 * o + ground[foot + 2] * .4);
-        }
+        const d = far[k * AZ + a], e = wall[k * AZ + a], rays = RAYS[a], gx = fx[l][a], gz = fz[l][a];
         for (let b = 0; b < EL; b++) {
-          const [sn, , tn] = ELEV[b], wx = MEET[a][b];
-          let r = 0, g = 0, bl = 0, vis = 0;
-          if (sn < 0 && -y / tn < d) { // the ground comes first
-            const t = -y / tn / step, u = pin(Math.round(gi + rx * t), n), v = pin(Math.round(gj + rz * t), n), q = 3 * (v * n + u);
-            r = ground[q]; g = ground[q + 1]; bl = ground[q + 2];
+          const ray = rays[b], { wx, wy, wz } = ray, x = ray.fx, yy = ray.fy, z = ray.fz;
+          let r = 0, g = 0, bl = 0;
+          if (down[b] < d) { // the ground comes first
+            const q = 3 * (pin(gj + gz[b], n) * n + pin(gi + gx[b], n)); r = ground[q]; g = ground[q + 1]; bl = ground[q + 2];
           } else {
-            const hy = y + d * tn, c = e ? clamp((e.h - hy) / (1 + d * .22) + .5) : 0; // the soft top edge keeps the field free of steps
-            if (c) { const s = lit * clamp((hy - top) / (1 + d * .12) + .5); r = c * (wr + e.col[0] * sun[0] * s); g = c * (wg + e.col[1] * sun[1] * s); bl = c * (wb + e.col[2] * sun[2] * s); }
-            if (sn > 0) vis = 1 - c;
+            const sn = ELEV[b][0]; let c = 0;
+            if (e) { const hy = y + d * ELEV[b][2]; c = clamp((e.h - hy) / (1 + d * .22) + .5); // the soft top edge keeps the field free of steps
+              if (c) { const s = LIT[a] * clamp((hy - TOP[a]) / (1 + d * .12) + .5); r = c * (WR[a] + SR[a] * s); g = c * (WG[a] + SG[a] * s); bl = c * (WB[a] + SB[a] * s); } }
+            if (sn > 0) { const vis = 1 - c; if (vis) { E[x + 3] += vis * wx; E[z + 3] += vis * wz; E[yy + 3] += vis * wy; } }
+            if (!c) continue;
           }
-          for (let f = 0; f < FACES; f++) { const w = wx[f]; if (w <= 0) continue; const o = f * 4; E[o] += r * w; E[o + 1] += g * w; E[o + 2] += bl * w; E[o + 3] += vis * w; }
+          E[x] += r * wx; E[x + 1] += g * wx; E[x + 2] += bl * wx; E[z] += r * wz; E[z + 1] += g * wz; E[z + 2] += bl * wz; E[yy] += r * wy; E[yy + 1] += g * wy; E[yy + 2] += bl * wy;
         }
       }
       // a side face sees a quarter of the globe's sky: brought to 0..1
