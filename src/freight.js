@@ -109,17 +109,17 @@ export function trailer(kind) {
   if (!lo) for (let z = -2.2; z < nose - .6; z += .85) L.push(bar(2.4, .09, .05, 0, .955, z, '#2f2e2d', IRON));
   L.push(...wheels(-4.36, seed), ...wheels(-3.08, seed + 1));
   // ----- the back: steel frame, two doors, hinges, lock bars, lamps, bumper, flaps
-  const Z = TAIL, FR = '#6b6a66', doors = new Skin(), dr = lo ? [1.2, 1.9, 3.86] : [1.2, 1.4, 1.8, 2.7, 3.86];
+  const Z = TAIL, FR = '#6b6a66', doors = new Skin(), dr = lo ? [1.15, 1.9, 3.88] : [1.15, 1.4, 1.8, 2.7, 3.86];
   for (const s of [-1, 1]) {
     const xs = lo ? [.012, 1.16] : [.012, .4, .78, 1.16], dc = mix(col, s > 0 ? RGB('#8d8a80') : [0, 0, 0], s > 0 ? .4 : .06);
     for (let i = 0; i + 1 < xs.length; i++) for (let r = 0; r + 1 < dr.length; r++) doors.quad([[s * xs[i], dr[r], Z + .02], [s * xs[i + 1], dr[r], Z + .02], [s * xs[i + 1], dr[r + 1], Z + .02], [s * xs[i], dr[r + 1], Z + .02]], [0, 0, -1], p => film(dc, p[0] * 3 + 90, p[1], seed + 3, 1.15));
-    L.push(bx(.13, 2.9, .12, s * 1.225, 2.56, Z + .01, FR, IRON), bar(.07, 2.66, .02, s * .035, 2.53, Z + .008, '#1c1d1e', PLASTIC));
+    L.push(bx(.13, 2.9, .12, s * 1.225, 2.56, Z + .01, FR, IRON), bar(.03, 2.7, .02, s * .017, 2.52, Z + .008, '#1c1d1e', PLASTIC));
     for (const x of [.3, .86]) {
       L.push(cy(.019, .019, 2.78, s * x, 2.52, Z - .035, '#8b8f91', STEEL, 6));
-      if (!lo) for (const y of [1.24, 2.05, 3.0, 3.8]) L.push(bar(.09, .06, .05, s * x, y, Z - .02, y < 1.5 ? '#6b4a35' : '#7d8082', IRON));
+      if (!lo) for (const y of [1.24, 2.05, 3.0, 3.8]) L.push(bar(.09, .06, .05, s * x, y, Z - .02, y < 1.5 ? '#54402f' : '#7d8082', IRON));
       L.push(bar(.34, .035, .03, s * (x + (x < .5 ? .15 : -.15)), 1.92, Z - .065, '#8b8f91', STEEL));
     }
-    for (const y of lo ? [] : [1.42, 2.1, 2.9, 3.62]) L.push(bar(.22, .055, .035, s * 1.1, y, Z - .02, hash(y, s, seed) < .5 ? '#6b4a35' : '#77797a', IRON), cy(.02, .02, .11, s * 1.19, y, Z - .06, '#55575a', IRON, 6));
+    for (const y of lo ? [] : [1.42, 2.1, 2.9, 3.62]) L.push(bar(.22, .055, .035, s * 1.1, y, Z - .02, hash(y, s, seed) < .5 ? '#54402f' : '#77797a', IRON), cy(.02, .02, .11, s * 1.19, y, Z - .06, '#55575a', IRON, 6));
     L.push(bar(.2, .09, .03, s * .98, 1.1, Z - .075, '#7a1610', PLASTIC), bar(.12, .09, .03, s * .74, 1.1, Z - .075, '#7a1610', PLASTIC), bar(.18, .3, .1, s * .42, 1.02, Z - .1, '#151617', PLASTIC));
     L.push(bar(.07, .5, .07, s * .58, .74, Z + .12, '#4b4a48', IRON), bar(.62, .64, .016, s * .97, .5, -5.0, '#17181a', [.85, 0, 0]), bar(.62, .05, .05, s * .97, .85, -5.0, '#3a3a3a', IRON));
     if (!lo) for (let k = 0; k < 4; k++) L.push(bar(.27, .055, .012, s * (.14 + k * .28), .52, Z + .062, k % 2 ? '#b8b5ad' : '#7d1d16', PLASTIC));

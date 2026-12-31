@@ -418,9 +418,9 @@ export class Clutter {
   }
   // the pavement at the middle of the map is kept open: no parked car within 14 m of it, so nothing walls in whoever stands there
   openSpot() { if (!this.open) { const q = this.G.roads.near(0, 0, e => e.c <= 3, 4), dx = q.e.p[2] - q.e.p[0], dz = q.e.p[3] - q.e.p[1], l = Math.hypot(dx, dz) || 1, o = q.e.w / 2 + 1.4; this.open = { x: q.x + dz / l * o, z: q.z - dx / l * o }; } return this.open; }
-  putCar(items, x, z, ry) {
+  putCar(items, x, z, ry, big = false) {
     const O = this.openSpot(); if (Math.hypot(x - O.x, z - O.z) < 14) return;
-    const h = hash(x, z, 61), id = h < .45 ? 'sedan' : h < .78 ? 'suv' : 'pickup', col = PAINT[Math.floor(hash(z, x, 29) * PAINT.length)], P = this.G.props, sn = Math.sin(ry), cs = Math.cos(ry);
+    const h = hash(x, z, 61), id = big ? (h < .5 ? 'suv' : 'pickup') : h < .45 ? 'sedan' : h < .78 ? 'suv' : 'pickup', col = PAINT[Math.floor(hash(z, x, 29) * PAINT.length)], P = this.G.props, sn = Math.sin(ry), cs = Math.cos(ry);
     const c = { x, y: 0, z, ry, s: 1, col, id, posts: [] }; for (const o of [-1.35, 0, 1.35]) { const q = P?.post?.(x + sn * o, z + cs * o, .92); if (q) c.posts.push(q); }
     (items['car_' + id] ||= []).push(c); if (hash(x, z, 67) < .8) (items['snow_' + id] ||= []).push(c.top = { x, y: 0, z, ry, s: 1 });
     const k = streetKey(x, z); let l = this.cars.get(k); if (!l) this.cars.set(k, l = []); l.push(c); c.items = items;
@@ -1285,7 +1285,7 @@ export class Clutter {
             const [px, pz] = uv(u, cv);
             if (!inLotPad(px, pz, 3.2) || !roadClear(px, pz, 3.0) || hitBld(px, pz, 2.4)) continue;
             if (!uvFree(u, cv, 1.25, 2.55) || !stageFree(px, pz, 1.6) || this.carAt(px, pz, 2.6)) continue;
-            this.putCar(items, px, pz, cry + (hash(px, pz, 71) < 0.35 ? Math.PI : 0));
+            this.putCar(items, px, pz, cry + (hash(px, pz, 71) < 0.35 ? Math.PI : 0), true); // two makes, not three: each one close by costs its own draws
             uvPut(u, cv, 1.25, 2.55);
             carN++;
           }

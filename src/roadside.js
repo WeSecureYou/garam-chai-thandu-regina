@@ -352,8 +352,8 @@ function container(col, dark, seed = 1) {
   ];
   // corrugated vertical side ribs & roof ribs (subtle 3D steel silhouette, zero logos)
   for (let z = -2.62; z <= 2.62; z += .38) {
-    for (const sx of [-1, 1]) L.push(bx(.045, h - .28, .16, sx * (w / 2 - .02), h / 2, z, col, [.52, .45, 0]));
-    L.push(bx(w - .24, .035, .18, 0, h - .02, z, dark, [.58, .38, 0]));
+    for (const sx of [-1, 1]) L.push(bx(.033, h - .28, .16, sx * (w / 2 - .016), h / 2, z, col, [.52, .45, 0]));
+    L.push(bx(w - .24, .033, .18, 0, h - .019, z, dark, [.58, .38, 0]));
   }
   // recessed double rear doors at +z with center seam & vertical steel lock bars
   L.push(bx(.03, h - .30, .04, 0, h / 2, l / 2 - .02, '#1f2326', IRON));
