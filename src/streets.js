@@ -329,7 +329,7 @@ export class Pieces {
 // 6 the torn sheet of water off a moving rear tyre, 7 the same in snow dust (their fraction is their age)
 export class Fx {
   constructor(G) { this.G = G; const N = this.N = LEAN ? 480 : 1700; this.i = 0; this.p = new Float32Array(N * 3); this.a = new Float32Array(N * 4); this.vd = new Float32Array(N * 2); this.d = Array.from({ length: N }, () => ({ t: 1, l: 1, v: [0, 0, 0], g: 0, s: 1, k: 0, al: 1 })); const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('a', new THREE.BufferAttribute(this.a, 4)); g.setAttribute('d', new THREE.BufferAttribute(this.vd, 2)); this.u = { uPx: { value: 500 }, uL: { value: 1 }, uNight: { value: 0 }, uFogC: { value: new THREE.Color('#8090a0') }, uFogD: { value: 0 }, uH: { value: [new THREE.Vector4(), new THREE.Vector4()] } }; const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, vertexShader: `attribute vec4 a;attribute vec2 d;uniform float uPx,uNight;uniform vec4 uH[2];varying vec4 vA;varying vec2 vG,vLit,vDir;varying float vSpd,vZ;
-void main(){vA=a;vLit=vec2(0.);
+void main(){vA=a;vLit=vec2(0.);if(a.y<.004){gl_Position=vec4(0.,0.,2.,1.);gl_PointSize=0.;return;} // gone, or too faint to pass the last test below: not drawn
 // a sheet is red near the tail lamps it left, and white inside the beam of a headlight (yours, or the car behind)
 if(a.z>5.5){float g=1.-fract(a.z);vLit.x=g*uNight;for(int i=0;i<2;i++){vec2 r=position.xz-uH[i].xy;float al=dot(r,uH[i].zw),ac=abs(r.x*uH[i].w-r.y*uH[i].z);vLit.y+=step(.5,al)*smoothstep(28.,6.,al)*smoothstep(1.6+al*.22,.4,ac);}vLit.y=min(1.,vLit.y)*uNight;}
 vec4 v=modelViewMatrix*vec4(position,1.);vZ=-v.z;gl_Position=projectionMatrix*v;float spd=length(d);vSpd=clamp(spd/22.,0.,1.);vec2 dd=vec2(1.,0.);
@@ -337,25 +337,28 @@ if((a.z>5.5||(a.z>3.5&&a.z<4.5))&&spd>.2){vec4 p2=projectionMatrix*(modelViewMat
 vDir=dd;gl_PointSize=min(a.z>5.5?260.:a.z>3.5&&a.z<4.5?190.:340.,uPx*a.x/max(-v.z,.25));vG=vec2(position.y,gl_PointSize*max(-v.z,.25)*1.8/(uPx*projectionMatrix[1][1]));}`, fragmentShader: `varying vec4 vA;varying vec2 vG,vLit,vDir;varying float vSpd,vZ;uniform float uL,uFogD;uniform vec3 uFogC;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-void main(){vec2 q=gl_PointCoord-.5;float d=length(q)*2.,s;vec3 c;
-if(vA.z>.5&&vA.z<1.5){s=smoothstep(1.,.1,d);c=vec3(3.,1.5,.4);}
+// Spots that come out empty whatever the noise says leave first: up to 340 pixels wide and mostly empty, the puffs were a twelfth of a snowy frame.
+void main(){vec2 q=gl_PointCoord-.5;float d=length(q)*2.,s,ll;vec3 c;bool spark=vA.z>.5&&vA.z<1.5;if(!spark&&vG.x-q.y*vG.y<=0.)discard;
+if(spark){if(d>=1.)discard;s=smoothstep(1.,.1,d);c=vec3(3.,1.5,.4);}
 else if(vA.z>3.5&&vA.z<4.5){ // thin torn water droplets like road spray (not round puffs)
 vec2 qp=vec2(dot(q,vDir),dot(q,vec2(-vDir.y,vDir.x)));
+ll=length(vec2(qp.x*2.1,qp.y*5.6));if(ll>1.476&&d>.961)discard;
 vec2 wuv=vec2(qp.x*4.8,qp.y*12.5);float w=n(wuv+vA.w*19.)*.60+n(wuv*vec2(2.4,2.1)+vec2(vA.w*37.,4.1))*.40;
-float streak=smoothstep(1.,.08,length(vec2(qp.x*2.1,qp.y*5.6))+(w-.5)*.95)*smoothstep(.26,.80,w);
+float streak=smoothstep(1.,.08,ll+(w-.5)*.95)*smoothstep(.26,.80,w);
 float speck=smoothstep(.68,.88,n(vec2(qp.x*9.5,qp.y*15.5)+vA.w*43.))*smoothstep(.96,.20,d);
 s=max(streak*.72,speck*.95)*smoothstep(0.,vG.y*.16+.02,vG.x-q.y*vG.y);
 vec3 base=mix(uFogC*.96,vec3(.74,.80,.87)*uL,.34);
 c=base*(.86+.58*speck+.22*w);}
 else if(vA.z>5.5){ // thin, low, speed-stretched torn mist lit like the scene
 vec2 qp=vec2(dot(q,vDir),dot(q,vec2(-vDir.y,vDir.x)));float thin=mix(4.8,7.6,vSpd);
+ll=length(vec2(qp.x*2.02,qp.y*thin));if(ll>1.361||abs(qp.x)>.5)discard;
 vec2 wuv=vec2(qp.x*2.6,qp.y*(thin*1.55));float w=n(wuv+vA.w*17.)*.62+n(wuv*vec2(2.3,2.)+vec2(vA.w*31.,5.3))*.38;
 float tail=smoothstep(-.5,-.08,qp.x)*smoothstep(.5,.24,qp.x);
-s=smoothstep(1.,.06,length(vec2(qp.x*2.02,qp.y*thin))+(w-.5)*.72)*(.30+.70*smoothstep(.24,.82,w))*tail;
+s=smoothstep(1.,.06,ll+(w-.5)*.72)*(.30+.70*smoothstep(.24,.82,w))*tail;
 s*=smoothstep(0.,vG.y*.20+.025,vG.x-q.y*vG.y);
 vec3 base=vA.z<6.95?mix(uFogC*.98,vec3(.70,.75,.81)*uL,.26):mix(uFogC*1.08,vec3(.86,.90,.95)*uL,.40);
 c=base*(.94+.32*w)+vec3(1.15,.07,.025)*vLit.x+vec3(.58,.50,.39)*vLit.y;}
-else{float r=vA.w*6.283,cs=cos(r),sn=sin(r);vec2 p=mat2(cs,sn,-sn,cs)*q*4.+vA.w*37.;float w=n(p)*.62+n(p*2.3+7.)*.38;s=smoothstep(1.,0.,d+(w-.5)*.9)*smoothstep(1.,.75,d)*(.35+w);
+else{if(d>=1.)discard;float r=vA.w*6.283,cs=cos(r),sn=sin(r);vec2 p=mat2(cs,sn,-sn,cs)*q*4.+vA.w*37.;float w=n(p)*.62+n(p*2.3+7.)*.38;s=smoothstep(1.,0.,d+(w-.5)*.9)*smoothstep(1.,.75,d)*(.35+w);
 s*=smoothstep(0.,vG.y*.4+.04,vG.x-q.y*vG.y);c=(vA.z<.5?vec3(.74,.78,.84):vA.z<2.5?vec3(.42,.35,.26):vA.z<3.5?vec3(.5,.5,.52):vA.z<4.5?mix(uFogC*.92,vec3(.64,.70,.76)*uL,.28):vec3(.80,.80,.82))*(vA.z>4.5?max(uL,.42):vA.z>3.5&&vA.z<4.5?1.:uL)*(.8+.35*w);}
 if(vA.y*s<.006)discard;c=mix(c,uFogC,1.-exp(-vZ*vZ*uFogD*uFogD));gl_FragColor=vec4(c,vA.y*s);
 #include <colorspace_fragment>
