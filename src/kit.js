@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { LEAN, leanGeo, leanTex, leanLoad } from './lean.js';
 import { hash, sampleEdge, pip, TILE } from './world.js';
 import { keyOf } from './landmarks.js';
+import { inYard, yardsOn } from './freight.js';
 
 const unpack = g => { for (const k of ['position', 'normal', 'uv']) { const a = g.attributes[k]; if (!a || a.array instanceof Float32Array) continue; const n = a.itemSize, f = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) for (let j = 0; j < n; j++) f[i * n + j] = a.getComponent(i, j); g.setAttribute(k, new THREE.BufferAttribute(f, n)); } };
 const CELL = 40, HI_R = 28, LO_R = LEAN ? 60 : 140, TRI_MAX = LEAN ? 25000 : 350000;
@@ -308,7 +309,7 @@ export class Kit {
         const off = alley ? hw + 0.75 : hw + 1.05;
         const px = q.x + nx * off, pz = q.z + nz * off;
         if (wallD < off + (alley ? 0.6 : 2.1)) continue;
-        if (!freeGround(px, pz, 0.55, 4.5)) continue;
+        if (!freeGround(px, pz, 0.55, 4.5) || yardsOn(G) && inYard(M, px, pz)) continue;
         const pid = DT_GROUND[Math.floor(hash(px, pz, 43) * DT_GROUND.length) % DT_GROUND.length];
         const ry = Math.atan2(nx, nz) + (hash(pz, px, 44) - 0.5) * 0.5;
         const cols = pid === 'elec_box' || pid === 'rubbish_bin' || pid === 'crate_stack' ? addSolidBox(px, pz, ry, 0.45, 0.38, 1.3) : null;

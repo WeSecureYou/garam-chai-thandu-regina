@@ -12,7 +12,8 @@ import { LEAN, leanLoad } from './lean.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { sigState, signalMap, mastPlan, stopSpot, cowSpots, isExpressway } from './actors.js';
-import { Clutter, bigIndPolys } from './clutter.js';
+import { Clutter } from './clutter.js';
+import { inYard, yardsOn } from './freight.js';
 import { bare, grove } from './wascana.js';
 import { dressParts, dressMaterial } from './dressing.js';
 const M4 = new THREE.Matrix4(), TM = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3();
@@ -105,7 +106,7 @@ const breathe = sh => { sh.uniforms.uSway = sway; sh.vertexShader = 'uniform flo
 // the file stores packed integers, which cannot be moved in place
 const unpack = a => { const n = a.itemSize, out = new Float32Array(a.count * n), get = ['getX', 'getY', 'getZ', 'getW']; for (let i = 0; i < a.count; i++) for (let k = 0; k < n; k++) out[i * n + k] = a[get[k]](i); return new THREE.BufferAttribute(out, n); };
 export class Props {
-  constructor(G) { this.G = G; this.tiles = new Map(); this.types = {}; this.posts = new Map(); this.lx = 1e9; this.group = new THREE.Group(); this.group.userData.still = true; G.scene.add(this.group);
+  constructor(G) { this.G = G; this.yards = yardsOn(G); this.tiles = new Map(); this.types = {}; this.posts = new Map(); this.lx = 1e9; this.group = new THREE.Group(); this.group.userData.still = true; G.scene.add(this.group);
     this.streetLights = [];
     this.contacts = new GroundContacts();
     this.group.add(this.contacts);
@@ -137,9 +138,7 @@ export class Props {
   }
   // one square of street furniture, in small steps: the caller decides how many of them fit in a frame
   *gen(k, far = false) { let step = 0; const G = this.G, d = far ? G.city.peek(k) : G.city.T.get(k), out = [], q = {}; if (!d) return out;
-    const indP = bigIndPolys(G.M.areasIn ? G.M.areasIn(k) : G.M.areas, G.M.blds.filter(b => b.k === 5));
-    const inInd = (x, z) => indP.some(ip => x >= ip.bb[0] && x <= ip.bb[2] && z >= ip.bb[1] && z <= ip.bb[3] && pip(x, z, ip.p));
-    const ok = (x, z, r, e, id) => { if ((id === 'elm' || id === 'spruce' || !id) && inInd(x, z)) return false; if (G.occupied(x, z, r + 1)) return false; if (id !== 'streetlight' && (G.onIce(x, z) || (id === 'billboard' && (G.onIce(x + 2.5, z) || G.onIce(x - 2.5, z) || G.onIce(x, z + 2.5) || G.onIce(x, z - 2.5))))) return false; const t = { x, z }; if (G.walls.push(t, r)) return false; if (G.walls.inside(G.M, x, z)) return false; const n = G.roads.near(x, z, null); return !n || n.d > n.e.w / 2 + (n.e === e ? .3 : 2.8); };
+    const ok = (x, z, r, e, id) => { if ((id === 'elm' || id === 'spruce' || !id) && this.yards && inYard(G.M, x, z)) return false; if (G.occupied(x, z, r + 1)) return false; if (id !== 'streetlight' && (G.onIce(x, z) || (id === 'billboard' && (G.onIce(x + 2.5, z) || G.onIce(x - 2.5, z) || G.onIce(x, z + 2.5) || G.onIce(x, z - 2.5))))) return false; const t = { x, z }; if (G.walls.push(t, r)) return false; if (G.walls.inside(G.M, x, z)) return false; const n = G.roads.near(x, z, null); return !n || n.d > n.e.w / 2 + (n.e === e ? .3 : 2.8); };
     for (const [e, s] of d.e) { if (++step % 5 === 0) yield; const hwy = isExpressway(G.M, e), i = Math.round(s / 4), r0 = (G.M.nr[e.a] || 3) + 5, r1 = (G.M.nr[e.b] || 3) + 5; if (s < r0 || s > e.len - r1) continue; for (const sd of [-1, 1]) { const h = hash(e.id * 3.1 + sd, i), h2 = hash(i, e.id * 1.3 + sd); let id = null, o = 0, face = 0; if (e.c <= 2 && i % 9 === (sd > 0 ? 0 : 4)) { id = 'streetlight'; o = .95; } else if (hwy) continue; else if (e.c === 3 && i % 14 === (sd > 0 ? 2 : 9)) { id = 'streetlight'; o = .95; } else if (h < (e.c === 3 ? .82 : .62) && i % 2) { id = h2 < .18 ? 'spruce' : 'elm'; o = (e.c === 3 ? 4.4 : 4.6) + h2 * 1.4; sampleEdge(e, s, q); const ox = q.x - q.dz * sd * (e.w / 2 + 3.4), oz = q.z + q.dx * sd * (e.w / 2 + 3.4); if (paved(ox, oz)) { if (!LEAN && e.c <= 3) id = null; else if (i % 4 !== 1 || h > .5) id = null; else { id = 'elm'; o = .62; } } } else if (h > .985) { id = 'hydrant'; o = 2; } else if (h > .972) { id = 'garbagebin'; o = 2.1; } else if (h > .962 && e.c < 3) { id = 'bench'; o = 2.2; } else if (h > .945 && e.c === 3) { id = 'blockheater'; o = 3.1; } else if (h > .94 && e.c < 3 && e.c > 0) { id = 'busstop'; o = 3.1; } else if (h > .936 && e.c < 2) { id = 'billboard'; o = 8; } if (!id) continue; sampleEdge(e, s, q); const nx = -q.dz * sd, nz = q.dx * sd, x = q.x + nx * (e.w / 2 + o), z = q.z + nz * (e.w / 2 + o); if (far && id !== 'elm' && id !== 'spruce') continue; if (!ok(x, z, id === 'busstop' ? 1.6 : id === 'billboard' ? 3 : id === 'elm' || id === 'spruce' ? 1.8 : .4, e, id)) continue; out.push({ id, x, z, ry: id === 'elm' || id === 'spruce' ? h2 * 6.28 : Math.atan2(-nx, -nz) + (id === 'billboard' ? .5 * sd : 0), s: id === 'elm' ? .8 + h2 * .5 : id === 'spruce' ? .7 + h2 * .8 : 1 }); } }
     // Downtown main street trees: bare winter elms/ashes/aspens in the furnishing strip (0.8-1.2 m from kerb)
     // every 9-14 m with natural gaps, dark iron grate + snow pit, slight lean, and warm string lights on some.

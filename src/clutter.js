@@ -18,6 +18,7 @@ import { AIRFIELD } from './plane.js';
 import { Dressing, dressSpot } from './dressing.js';
 import { placer, roadside } from './roadplace.js';
 import { yards } from './yardplace.js';
+import { freightYards, inYard, polyArea, yardsOn } from './freight.js';
 import { prairie } from './prairie.js';
 import { LEAN } from './lean.js';
 import { LITE } from './power.js';
@@ -116,27 +117,6 @@ function buildAssets() {
       bx(.58, .14, .34, .65, 8.28, 0, '#30343a'),
       bx(.46, .04, .24, -.65, 8.20, 0, '#ffe3b2'),
       bx(.46, .04, .24, .65, 8.20, 0, '#ffe3b2'),
-    ]),
-    trailer: merge([
-      // Weathered muted aluminum dry-van box (zero logos) with vertical ribs, chassis rails, rear door lock bars & DOT reflective strip
-      bx(2.55, 2.75, 11.8, 0, 2.48, 0, '#9fa5ab'),
-      ...Array.from({ length: 12 }, (_, k) => -5.2 + k * 0.94).flatMap(z => [
-        bx(.04, 2.55, .07, -1.29, 2.48, z, '#888f96'),
-        bx(.04, 2.55, .07, 1.29, 2.48, z, '#888f96'),
-      ]),
-      // Lower steel rub rail & red/white DOT conspicuity tape strip on both sides
-      ...[-1.295, 1.295].flatMap(x => [
-        bx(.03, .14, 11.8, x, 1.15, 0, '#4d5359'),
-        bx(.04, .06, 11.2, x, 1.28, 0, '#b5332a'),
-      ]),
-      // Rear double doors + lock bars at -z
-      bx(.04, 2.52, .05, 0, 2.48, -5.91, '#31363c'),
-      ...[-.38, .38].map(x => cy(.022, .022, 2.50, x, 2.48, -5.94, '#6e757c', 6)),
-      bx(2.45, .14, 11.6, 0, 3.89, 0, snow),
-      bx(2.2, .18, 11.2, 0, 1.05, 0, dark),
-      ...[-1.08, 1.08].flatMap(x => [-4.4, -3.3].map(z => cy(.5, .5, .28, x, .5, z, '#222428', 8, 0, Math.PI / 2))),
-      bx(.12, 1.0, .12, -.9, .5, 4.6, dark),
-      bx(.12, 1.0, .12, .9, .5, 4.6, dark),
     ]),
     rock: merge([
       (() => { const g = new THREE.DodecahedronGeometry(.62, 0); g.scale(1.25, .62, 1.0); g.translate(0, .24, 0); const q = normGeo(g, '#747270'), P = q.attributes.position, c = q.attributes.color; for (let i = 0; i < P.count; i++) { const k = .42 + .58 * Math.min(1, Math.max(0, P.getY(i) / .42)); c.setXYZ(i, c.getX(i) * k, c.getY(i) * (k + .03), c.getZ(i) * k); } return q; })(), // damp at the foot
@@ -411,24 +391,8 @@ class SignAtlas {
 
 // things this file places that the roadside kit draws
 const two = (a, b) => (x, z) => hash(x, z, 77) < .5 ? a : b, one = a => () => a;
-const ASKIT = { prairieFence: one('barbed'), fence: one('boards'), shed: two('shedA', 'shedB'), hoop: one('hoop2'), meter: one('meter'), elecBox: one('elecBox'), dumpster: two('dumpA', 'dumpB'), barricade: one('barricade'), wheelie: two('trash', 'recycle'), cart: one('cart') };
-
-// Shared predicate: only large industrial warehouse lots (>= 2500 m2, min side >= 30 m, near k===5) become freight yards.
-// Smaller lots stay ordinary car parks.
-const indPolyArea = p => { let s = 0, n = p.length / 2; for (let i = 0; i < n; i++) { const j = (i + 1) % n; s += p[i * 2] * p[j * 2 + 1] - p[j * 2] * p[i * 2 + 1]; } return Math.abs(s) * 0.5; };
-export function isBigIndLot(a, blds5) {
-  if (a.k !== 'k') return false;
-  a.bb ||= a.p.reduce((b, v, n) => (n % 2 ? (b[1] = Math.min(b[1], v), b[3] = Math.max(b[3], v)) : (b[0] = Math.min(b[0], v), b[2] = Math.max(b[2], v)), b), [1e9, 1e9, -1e9, -1e9]);
-  const b = a.bb, w = b[2] - b[0], d = b[3] - b[1];
-  if (Math.min(w, d) < 30 || w * d < 2500 || indPolyArea(a.p) < 2500) return false;
-  const cx = (b[0] + b[2]) * 0.5, cz = (b[1] + b[3]) * 0.5;
-  return blds5.some(wh => Math.hypot(cx - wh.x, cz - wh.z) < wh.r + 95);
-}
-export function bigIndPolys(AR, blds5) {
-  const out = [];
-  for (const a of AR) if (isBigIndLot(a, blds5)) out.push(a);
-  return out;
-}
+const ASKIT = { prairieFence: one('barbed'), fence: one('boards'), shed: two('shedA', 'shedB'), hoop: one('hoop2'), meter: one('meter'), elecBox: one('elecBox'), dumpster: two('dumpA', 'dumpB'), barricade: one('barricade'), wheelie: two('trash', 'recycle'), cart: one('cart'), trailer: (x, z) => TRAILERS[Math.floor(hash(x, z, 77) * 3)] };
+const TRAILERS = ['trailerA', 'trailerB', 'trailerC'];
 
 const _kc = new THREE.Color(), S1 = new THREE.Vector3();
 export class Clutter {
@@ -554,7 +518,7 @@ export class Clutter {
     const vmLot = vMat(.62, .35);
 
     const cap = this.tier === 2 ? 1.0 : this.tier === 1 ? .62 : .16;
-    const lowSkip = this.tier === 0 ? new Set(['trailer', 'manhole', 'flag']) : null;
+    const lowSkip = this.tier === 0 ? new Set(['manhole', 'flag']) : null;
     const mk = (geo, mat, max, sh = false, key = '') => {
       const m = new THREE.InstancedMesh(geo, mat, lowSkip?.has(key) ? 0 : Math.max(4, Math.round(max * cap)));
       m.count = 0; m.frustumCulled = true; m.matrixAutoUpdate = false; m.castShadow = sh; m.receiveShadow = !sh;
@@ -569,7 +533,6 @@ export class Clutter {
       flag: mk(A.flag, vm, 90, false, 'flag'),
       manhole: mk(A.manhole, wetIron, 220, false, 'manhole'),
       lotPole: mk(A.lotPole, vmLot, 95, false, 'lotPole'),
-      trailer: mk(A.trailer, vm, 84, this.tier >= 1, 'trailer'),
       rock: mk(A.rock, vm, 180, false, 'rock'),
     };
 
@@ -815,10 +778,7 @@ export class Clutter {
   *genTile(k) { let step = 0;
     const G = this.G;
     const d = G.city.T.get(k), AR = G.M.areasIn(k);
-    // Pre-ensure parking lot bounding boxes once & cache big industrial freight yards (shared with streets.js)
-    const blds5 = G.M.blds.filter(b => b.k === 5);
-    const indPolys = bigIndPolys(AR, blds5);
-    const inInd = (x, z) => indPolys.some(a => x >= a.bb[0] && x <= a.bb[2] && z >= a.bb[1] && z <= a.bb[3] && pip(x, z, a.p));
+    const lots = yardsOn(G) ? freightYards(G.M) : [], inInd = (x, z) => lots.length > 0 && inYard(G.M, x, z);
     for (const a of AR) {
       if (a.k === 'k' && !a.bb) {
         a.bb = a.p.reduce((b, v, n) => (n % 2 ? (b[1] = Math.min(b[1], v), b[3] = Math.max(b[3], v)) : (b[0] = Math.min(b[0], v), b[2] = Math.max(b[2], v)), b), [1e9, 1e9, -1e9, -1e9]);
@@ -1086,19 +1046,17 @@ export class Clutter {
 
     // 4. Big empty parking lots & industrial warehouse yards
     const roadClear = (x, z, r) => { const n = G.roads.near(x, z, e => e.c <= 3); return !n || n.d > n.e.w / 2 + r; };
-    const indSet = new Set(indPolys);
     for (const a of AR) {
       if (a.k !== 'k') continue;
       a.bb ||= a.p.reduce((b, v, n) => (n % 2 ? (b[1] = Math.min(b[1], v), b[3] = Math.max(b[3], v)) : (b[0] = Math.min(b[0], v), b[2] = Math.max(b[2], v)), b), [1e9, 1e9, -1e9, -1e9]);
       const b = a.bb;
       if (b[0] > x0 + TILE || b[2] < x0 || b[1] > z0 + TILE || b[3] < z0) continue;
-      if (indSet.has(a)) {
+      if (lots.includes(a)) {
         a.ind = true; // tells roadplace.js to skip shopping-cart corrals & price boards here
         // Dress each big industrial warehouse yard once (in the tile owning its centroid)
         const cx = (b[0] + b[2]) * 0.5, cz = (b[1] + b[3]) * 0.5;
-        if (this.tier === 0 || LEAN || cx < x0 || cx >= x0 + TILE || cz < z0 || cz >= z0 + TILE) continue;
-        const p = a.p, n = p.length / 2, areaM2 = indPolyArea(p);
-        const signed = (() => { let s = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n; s += p[i * 2] * p[j * 2 + 1] - p[j * 2] * p[i * 2 + 1]; } return s; })();
+        if (cx < x0 || cx >= x0 + TILE || cz < z0 || cz >= z0 + TILE) continue;
+        const p = a.p, n = p.length / 2, signed = polyArea(p), areaM2 = Math.abs(signed);
         const edges = [];
         for (let i = 0; i < n; i++) {
           const j = (i + 1) % n, ax = p[i * 2], az = p[i * 2 + 1], bx = p[j * 2], bz = p[j * 2 + 1];
@@ -1115,6 +1073,9 @@ export class Clutter {
         // Gate edges: open a wide 12 m driveway on the 2 longest edges + any street-facing end edge >= 28 m
         const gateEdges = new Set(edges.slice(0, 2).map(e => e.i));
         for (const e of edges) if (e.nearStreet && e.le >= 28 && gateEdges.size < 3) gateEdges.add(e.i);
+        // the trailers back up to the longest edge: where that leaves no room to drive in behind them, the fence runs on instead of a gate
+        const back = edges[0], room = (cx - back.ax) * back.nx + (cz - back.az) * back.nz, behind = room - (room >= 32 ? 33.1 : 18.7);
+        if (gateEdges.size > 1 && behind >= 0 && behind < 8) gateEdges.delete(back.i);
         // Track yard-interior obstacles directly (using OBB-friendly circle checks)
         const staged = [];
         const stageFree = (x, z, r) => !staged.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2] + r);
@@ -1183,10 +1144,14 @@ export class Clutter {
               }
             }
             // Matching tall swung-open industrial gate leaves (inward, clear of 12 m driveway opening)
-            const gLx = e.ax + e.ux * (mid - 4.55) + e.nx * 0.45, gLz = e.az + e.uz * (mid - 4.55) + e.nz * 0.45;
-            const gRx = e.ax + e.ux * (mid + 4.55) + e.nx * 0.45, gRz = e.az + e.uz * (mid + 4.55) + e.nz * 0.45;
-            if (roadClear(gLx, gLz, 1.6)) dress.push({ id: 'indGateL', x: gLx, z: gLz, ry: e.ry });
-            if (roadClear(gRx, gRz, 1.6)) dress.push({ id: 'indGateR', x: gRx, z: gRz, ry: e.ry });
+            // a leaf model has its hinge at local -1.5 (L) or +1.5 (R); local x runs along the edge on lots drawn one way round, against it on the others
+            for (const sgn of [-1, 1]) {
+              const s0 = mid + sgn * 4.55, gx = e.ax + e.ux * s0 + e.nx * 0.45, gz = e.az + e.uz * s0 + e.nz * 0.45, with_ = e.ux * e.nz - e.uz * e.nx > 0;
+              if (!roadClear(gx, gz, 1.6)) continue;
+              dress.push({ id: (sgn < 0) === with_ ? 'indGateL' : 'indGateR', x: gx, z: gz, ry: e.ry });
+              const hx = gx + e.ux * sgn * 1.5, hz = gz + e.uz * sgn * 1.5, co = Math.cos(1.18) * 2.95, si = Math.sin(1.18) * 2.95;
+              dress.walls.push(G.walls.add(hx, hz, hx - e.ux * sgn * co + e.nx * si, hz - e.uz * sgn * co + e.nz * si, 2.3));
+            }
           }
           yield;
         }
@@ -1204,7 +1169,7 @@ export class Clutter {
           }
         }
         // 3. Working freight yard core layout in the lot's primary (u, v) axis frame:
-        //    - row of 5-8 semi trailers side-by-side (3.9 m pitch, v = -12.6 m)
+        //    - row of 5-8 semi trailers side by side (4.1 m pitch, v = -12.6 m), a little uneven, with gaps
         //    - clear 12 m truck lane straight down the center (v = -6.0 .. +6.0 m)
         //    - 2-high stacked container block (8-12 containers, v = +9.2..+12.2 m, base y=0 + upper y=2.59)
         //    - row of 8-12 staff cars (existing putCar) near gate / office side
@@ -1230,16 +1195,18 @@ export class Clutter {
         const placedUV = []; // [u, v, hu, hv] exact yard-axis footprints for tight parallel rows
         const uvFree = (u, v, hu, hv) => !placedUV.some(q => Math.abs(q[0] - u) < q[2] + hu && Math.abs(q[1] - v) < q[3] + hv);
         const uvPut = (u, v, hu, hv) => placedUV.push([u, v, hu, hv]);
+        // nobody parks to the centimetre: each stands a little forward or back and a little askew, and its walls stand with it
         const putTrailer = (u, v, ang = perpRy) => {
+          const s1 = hash(u, v, lotSeed), s2 = hash(v, u, lotSeed + 3), s3 = hash(u, lotSeed, 31); u += (s1 - .5) * .22; v += (s2 - .5) * 1.1; ang += (s3 - .5) * .062;
           const [tx, tz] = uv(u, v);
           if (!inLotPad(tx, tz, 6.2) || !roadClear(tx, tz, 6.2) || hitBld(tx, tz, 5.2)) return false;
           // Check both ends so trailer body never pokes into a road or fence
-          const [fX, fZ] = uv(u, v + 5.2), [bX, bZ] = uv(u, v - 5.2);
+          const [fX, fZ] = uv(u, v + 5.4), [bX, bZ] = uv(u, v - 5.4);
           if (!pip(fX, fZ, p) || !pip(bX, bZ, p) || !roadClear(fX, fZ, 2.0) || !roadClear(bX, bZ, 2.0)) return false;
-          if (!uvFree(u, v, 1.55, 6.0) || !stageFree(tx, tz, 1.5)) return false;
-          push('trailer', tx, tz, ang + (hash(tx, tz, 31) - 0.5) * 0.03);
-          addWallBox(tx, tz, 1.28, 5.90, ang, 3.80);
-          uvPut(u, v, 1.55, 6.0);
+          if (!uvFree(u, v, 1.55, 6.1) || !stageFree(tx, tz, 1.5)) return false;
+          dress.push({ id: TRAILERS[Math.floor(hash(tx, tz, 77) * 3)], x: tx, z: tz, ry: ang });
+          addWallBox(tx, tz, 1.31, 5.92, ang, 4.05);
+          uvPut(u, v, 1.55, 6.1);
           return true;
         };
         const putContainerStack = (u, v, stacked, seedIdx) => {
@@ -1268,10 +1235,14 @@ export class Clutter {
         for (let u = uMin + 12; u <= uMax - 12; u += 4.1) uSlotsTr.push(u);
         // Sort outward from yard center (u = 0) so the first 40 m is always dense!
         uSlotsTr.sort((a1, a2) => Math.abs(a1) - Math.abs(a2));
-        for (const u of uSlotsTr) {
+        // one or two places in the row are empty, and about one in five was driven in nose first
+        const gaps = [2 + Math.floor(hash(lotSeed, 5) * 3), maxTr > 5 ? 6 + Math.floor(hash(lotSeed, 6) * 3) : -1];
+        for (const [i, u] of uSlotsTr.entries()) {
           if (trN >= maxTr) break;
-          if (putTrailer(u, trRowV)) trN++;
+          if (gaps.includes(i)) continue;
+          if (putTrailer(u, trRowV, perpRy + (hash(u, lotSeed, 7) < .2 ? Math.PI : 0))) trN++;
         }
+        yield;
         // B. 2-high stacked container block across the 12 m truck lane (v = +9.2 and parallel v = +12.15 on wider lots)
         const contRows = vSpan >= 40 ? [9.2, 12.15] : [9.2];
         const uContCandidates = [];
@@ -1287,14 +1258,17 @@ export class Clutter {
             if (res) baseConts.push(res);
           }
         }
+        yield;
         // C. On very wide yards (vSpan >= 64 m, e.g. lot1747), add a second row of trailers on the outer margin
         if (vSpan >= 64 && trN < maxTr + 3) {
           let extraTr = 0;
-          for (const u of uSlotsTr) {
+          for (const [i, u] of uSlotsTr.entries()) {
             if (extraTr >= 4) break;
+            if (i === 1 + (lotSeed & 1)) continue;
             if (putTrailer(u, -27.0, perpRy + Math.PI)) { extraTr++; trN++; }
           }
         }
+        yield;
         // D. Staff car row (8-12 cars via putCar) near gate / office side so yard feels alive
         const carRows = [];
         if (vSpan >= 52) carRows.push([21.5, uMin + 12, uMax - 12, perpRy]); // dedicated office row on wide yards
@@ -1330,12 +1304,12 @@ export class Clutter {
         }
         // Protective Jersey barriers at the ends of the primary container block
         if (baseConts.length) {
-          const endU = Math.max(...baseConts.map(c => c[2])) + 4.3;
-          const minU = Math.min(...baseConts.map(c => c[2])) - 4.3;
+          const endU = Math.max(...baseConts.map(c => c[2])) + 3.95;
+          const minU = Math.min(...baseConts.map(c => c[2])) - 3.95;
           for (const bu of [minU, endU]) {
             const [jx, jz] = uv(bu, 9.2);
             if (inLotPad(jx, jz, 1.8) && roadClear(jx, jz, 1.8) && !hitBld(jx, jz, 0.6) && uvFree(bu, 9.2, 0.55, 1.4)) {
-              const jry = alongRy + Math.PI * 0.5;
+              const jry = alongRy;
               dress.push({ id: 'jersey', x: jx, z: jz, ry: jry });
               addWallBox(jx, jz, 1.30, 0.31, jry, 0.85);
               uvPut(bu, 9.2, 0.55, 1.4);
