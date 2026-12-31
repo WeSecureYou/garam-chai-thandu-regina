@@ -175,11 +175,11 @@ function* build(R, o) {
       const x = sin(v) * sin(a) * .165, y = HY + cos(v) * .132 - .015 * sin(v), d = cos(a) > 0 ? .012 : .068 * (1 - .25 * cos(v));
       S.vert(x, y, bz + .014 + sin(v) * cos(a) * d, PARKA, BAFFLE * .5 + (r / NV) * .012, spine); });
     const curve = new THREE.CatmullRomCurve3([[.045, neck + .005, J.Neck.z + collar - .005], [.1, neck + .03, J.Neck.z + .02], [.135, neck - .005, bz + .06], [.085, neck - .055, bz - .045], [0, neck - .075, bz - .062], [-.085, neck - .055, bz - .045], [-.135, neck - .005, bz + .06], [-.1, neck + .03, J.Neck.z + .02], [-.045, neck + .005, J.Neck.z + collar - .005]].map(p => new THREE.Vector3(...p)));
-    const L = q(46, 20, 12), K = q(16, 10, 6), layers = q(4, 3, 2), fr = curve.computeFrenetFrames(L - 1, false), len = curve.getLength();
+    const L = q(46, 20, 12), K = q(16, 10, 6), layers = q(5, 3, 2), fr = curve.computeFrenetFrames(L - 1, false), len = curve.getLength();
     for (let l = 0; l < layers; l++) { const lf = layers > 1 ? l / (layers - 1) : 0;
       yield* S.grid(L, K, (r, c) => { const u = r / (L - 1), p = curve.getPointAt(u), a = c / K * PI * 2, end = smooth(0, .14, u) * smooth(1, .86, u);
-        const tuft = .5 + .5 * sin(u * len * 150. + a * 3.0) * (.55 + .45 * sin(u * len * 62. - a * 1.7));
-        const rad = (.019 + .022 * lf) * (.58 + .42 * end) * (1 + (.18 * tuft - .05) * (.35 + .65 * lf));
+        const tuft = .5 + .5 * sin(u * len * 195. + a * 4.0) * (.55 + .45 * sin(u * len * 72. - a * 2.0));
+        const rad = (.015 + .019 * lf) * (.56 + .44 * end) * (1 + (.16 * tuft - .05) * (.3 + .7 * lf));
         p.addScaledVector(fr.normals[r], cos(a) * rad).addScaledVector(fr.binormals[r], sin(a) * rad);
         S.vert(p.x, p.y, p.z, FUR, lf, p.z > J.Neck.z ? near(p.x, p.y, p.z) : spine); }); }
   }
@@ -322,14 +322,15 @@ float wN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(w
     wH = .0026 * rib * (k == 1 ? 1. : .8) + .0011 * st * fine + .002 * wN(r * 45.); c *= (.68 + .32 * rib) * (.86 + .14 * st) * (.85 + .3 * wN(r * 130.)); wRough = .95;
   } else if (k == 3) {
     vec2 fOff = r.xz + vec2(0., .04); float fLen = length(fOff); vec2 rd = fOff / max(fLen, .001);
-    float tuft = wN(vec3(rd.x * 6.5, r.y * 28. - fLen * 8., rd.y * 6.5));
-    float hair = wN(vec3(rd.x * 16.5 + tuft * .9, r.y * 58. - fLen * 14., rd.y * 16.5 - tuft * .6));
-    float edge = tuft * .64 + hair * .36;
-    if (vQa > .30 && edge < (vQa - .24) * .96) discard;
-    float ao = mix(.72, 1.04, clamp(vQa * .8 + edge * .36, 0., 1.));
-    c *= ao * (.88 + .18 * tuft);
-    wH = (tuft * .0028 + hair * .0014) * (.35 + .65 * vQa);
-    wRough = .93 - .13 * hair;
+    float comb = r.y * 16. - fLen * 9.;
+    float lock = wN(vec3(rd.x * 16., comb, rd.y * 16.));
+    float strand = wN(vec3(rd.x * 48. + lock * 1.4, comb * .85 + r.y * 10., rd.y * 48. - lock * 1.1));
+    float hair = lock * .54 + strand * .46;
+    if (vQa > .06 && hair < .16 + vQa * .68) discard;
+    float combShade = mix(hair, lock * .6 + .4, 1. - fine);
+    c *= mix(.60, 1.12, clamp(vQa * .52 + combShade * .48, 0., 1.)) * (.78 + .34 * lock);
+    wH = (lock * .0036 + strand * .0024 * fine) * (.55 + .45 * vQa);
+    wRough = .88 - .18 * combShade;
   }
   else if (k == 4) { wH = .0009 * wN(r * 230.) + .002 * wN(r * 55.); c *= .85 + .3 * wN(r * 40.); wRough = .45; }
   else if (k == 5) { wH = .0007 * wN(r * 260.) + .0012 * wN(r * 45.); c *= .85 + .3 * wN(r * 30.); wRough = .6; }
