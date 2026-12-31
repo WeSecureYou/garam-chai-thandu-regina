@@ -855,7 +855,7 @@ export class Clutter {
               yield; if ((e.c === 4 && inInd(px, pz)) || !okClear(px, pz, .45, e)) { prev = null; continue; }
               const ry = Math.atan2(q.dx, q.dz);
               push('utilPole', px, pz, ry, e.c === 4 ? .86 : 1);
-              G.props?.post?.(px, pz, .22);
+              post(px, pz, .22);
               const cur = { x: px, z: pz, tx: q.dx, tz: q.dz, nx, nz, h: e.c === 4 ? 7.45 : 8.65 };
               if (prev && Math.hypot(cur.x - prev.x, cur.z - prev.z) < 48) {
                 for (const woff of [-.95, -.35, .45, .95]) {
@@ -880,7 +880,7 @@ export class Clutter {
               const px = q.x + nx * (e.w / 2 + 1.45), pz = q.z + nz * (e.w / 2 + 1.45);
               if (px >= x0 && px < x0 + TILE && pz >= z0 && pz < z0 + TILE && !inInd(px, pz) && okClear(px, pz, 1.1, e)) {
                 push('dumpster', px, pz, Math.atan2(nx, nz));
-                G.props?.post?.(px, pz, .85);
+                post(px, pz, .85);
               }
             }
           }
@@ -940,7 +940,7 @@ export class Clutter {
           if (rad > 0 && !okClear(px, pz, rad, e)) continue;
           const ry = Math.atan2(-nx, -nz) + (id === 'aBoard' ? (h2 - .5) * .6 : 0);
           push(id, px, pz, ry);
-          if (rad > .2) G.props?.post?.(px, pz, rad * .65);
+          if (rad > .2) post(px, pz, rad * .65);
         }
       }
 
@@ -1329,7 +1329,7 @@ export class Clutter {
           // Light pole every other grid cell
           if (Math.floor(lx / 17) % 2 === 0 && Math.floor(lz / 17) % 2 === 0) {
             push('lotPole', cx, cz, 0);
-            G.props?.post?.(cx, cz, .3);
+            post(cx, cz, .3);
           }
           // Snow-covered parked cars aligned to painted stall spacing (2.8m wide)
           for (let stall = 0; stall < 4; stall++) {
