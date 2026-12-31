@@ -289,7 +289,7 @@ export class Dressing {
     for (const [id, [make, far, max, opt = {}]] of Object.entries(ALL)) {
       if (low && !(LOW.has(id) || opt.low)) continue;
       const hi = low ? null : build(make, false), lo = build(make, true);
-      made.push({ id, hi, lo, far: low ? far * .55 : far, max: low ? Math.ceil(max * .4) : max, near: Math.round((opt.near ?? 30) * .6), when: opt.when, shade: opt.shade ?? .5, list: [] });
+      made.push({ id, hi, lo, far: low ? far * .55 : far, max: low ? Math.ceil(max * .4) : max, near: Math.round((opt.near ?? 30) * .6), when: opt.when, shade: opt.shade ?? .5, cast: opt.cast ?? CAST_AT, list: [] });
     }
     const geos = made.flatMap(k => k.hi ? [k.hi, k.lo] : [k.lo]), n = a => geos.reduce((t, g) => t + a(g), 0), cap = low ? 420 : 2600;
     const batch = this.batch = new THREE.BatchedMesh(cap, n(g => g.attributes.position.count), n(g => g.index.count), this.material);
@@ -319,6 +319,7 @@ export class Dressing {
   remove(items) {
     if (this.lists.delete(items)) { this.dirty = true; for (const it of items) if (it.slot !== undefined) this.drop(it); }
     for (const q of items?.posts || []) { const n = q.home.indexOf(q); if (n >= 0) q.home.splice(n, 1); }
+    for (const w of items?.walls || []) this.G.walls?.remove(w);
   }
   drop(it) { this.batch.setVisibleAt(it.slot, false); this.free.push(it.slot); it.slot = undefined; this.held.delete(it); }
   // worked out again when the player has moved on, nearest first so that a full kind drops its farthest.
@@ -351,7 +352,7 @@ export class Dressing {
       } else if (it.gid !== gid) this.batch.setGeometryIdAt(it.slot, it.gid = gid);
     }
     this.quiet.length = 0;
-    for (const it of want) if (it.slot !== undefined && (!this.kinds[it.id].casts || it.d > CAST_AT)) this.quiet.push(it.slot);
+    for (const it of want) if (it.slot !== undefined && (!this.kinds[it.id].casts || it.d > this.kinds[it.id].cast)) this.quiet.push(it.slot);
     near.sort((a, b) => a.d - b.d);
     const U = this.under; let n = 0;
     for (const it of near) {

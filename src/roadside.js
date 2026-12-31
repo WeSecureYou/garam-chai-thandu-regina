@@ -2,6 +2,7 @@
 // things fixed to a wall have the wall at z = 0. Each entry of ROAD_KINDS is [maker, seen up to, how many, options].
 import * as THREE from 'three';
 import { hash } from './world.js';
+import { trailer } from './freight.js';
 import { PAINT, STEEL, IRON, WOOD, PLASTIC, STONE, GLASS, LEAF, LIT, PRINT, SNOW, bx, plank, cy, lathe, tube, ring, ball, rock, decal, snow, sprigs, scatter, bulb, paint, place } from './roadkit.js';
 
 const H = Math.PI / 2, TAU = Math.PI * 2;
@@ -338,10 +339,90 @@ function picnic() {
   return L;
 }
 
+// a 20-ft corrugated steel shipping container (no real logos), doors facing +z
+function container(col, dark, seed = 1) {
+  const w = 2.44, h = 2.59, l = 6.06, L = [
+    bx(w - .08, h - .14, l - .08, 0, h / 2, 0, col, [.55, .42, 0]),
+    // corner posts and top/bottom rail frames
+    ...[-1, 1].flatMap(sx => [-1, 1].map(sz => bx(.13, h, .13, sx * (w / 2 - .065), h / 2, sz * (l / 2 - .065), dark, [.48, .55, 0]))),
+    ...[-1, 1].map(sx => bx(.11, .13, l, sx * (w / 2 - .055), h - .065, 0, dark, [.48, .55, 0])),
+    ...[-1, 1].map(sx => bx(.11, .13, l, sx * (w / 2 - .055), .065, 0, dark, [.48, .55, 0])),
+    ...[-1, 1].map(sz => bx(w, .13, .11, 0, h - .065, sz * (l / 2 - .055), dark, [.48, .55, 0])),
+    ...[-1, 1].map(sz => bx(w, .13, .11, 0, .065, sz * (l / 2 - .055), dark, [.48, .55, 0])),
+  ];
+  // corrugated vertical side ribs & roof ribs (subtle 3D steel silhouette, zero logos)
+  for (let z = -2.62; z <= 2.62; z += .38) {
+    for (const sx of [-1, 1]) L.push(bx(.033, h - .28, .16, sx * (w / 2 - .016), h / 2, z, col, [.52, .45, 0]));
+    L.push(bx(w - .24, .033, .18, 0, h - .019, z, dark, [.58, .38, 0]));
+  }
+  // recessed double rear doors at +z with center seam & vertical steel lock bars
+  L.push(bx(.03, h - .30, .04, 0, h / 2, l / 2 - .02, '#1f2326', IRON));
+  for (const bx0 of [-.36, -.12, .12, .36]) L.push(cy(.018, .018, h - .34, bx0, h / 2, l / 2 + .018, '#8d949a', STEEL, 6));
+  // subtle weathering/wear patches & corner castings
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [.07, h - .07]) L.push(bx(.16, .14, .16, sx * (w / 2 - .06), y, sz * (l / 2 - .06), '#2f3338', IRON));
+  L.push(snow(w - .14, .14, l - .2, 0, h, 0, 0, seed + 1), snow(w + .65, .14, l + .65, 0, 0, 0, 0, seed + 4));
+  return L;
+}
+// precast concrete Jersey barrier (2.6 m along x, sloped profile, forklift slots, reflector tab)
+function jersey(seed = 1) {
+  const c = '#9d988f', cD = '#848078', L = [
+    bx(2.6, .24, .62, 0, .12, 0, cD, STONE),
+    bx(2.6, .34, .40, 0, .41, 0, c, STONE),
+    bx(2.6, .28, .20, 0, .71, 0, c, STONE),
+    ...[-1, 1].map(sx => bx(.06, .08, .22, sx * .92, .72, 0, '#d89c1c', PAINT)),
+    ...[-1, 1].map(sx => bx(.22, .11, .64, sx * .72, .055, 0, '#2a2d30', IRON)),
+    snow(2.5, .09, .24, 0, .85, 0, 0, seed), snow(2.85, .12, .95, 0, 0, 0, 0, seed + 3),
+  ];
+  return L;
+}
+
+// tall industrial galvanized chain-link security fence bay (3.0 m wide x 2.3 m high + angled outrigger arms & 3 wire strands)
+function indFence(seed = 1) {
+  const c = '#737980', w = 3.0, h = 2.30, L = [];
+  for (const x of [-1.5, 1.5]) {
+    L.push(cy(.042, .042, h + .04, x, h / 2, 0, c, STEEL, 8), ball(.052, x, h + .05, 0, c, STEEL));
+    // 45-degree angled top outrigger arm pointing outward (-z)
+    L.push(tube([[x, h - .02, 0], [x, h + .34, -.26]], .024, c, STEEL, 2, 6));
+  }
+  for (const [y, r] of [[.08, .020], [1.18, .022], [h - .02, .028]]) L.push(cy(r, r, w, 0, y, 0, c, STEEL, 8, 0, 0, H));
+  // 3 horizontal tensioned security wires on outrigger arms
+  for (const t of [.36, .68, 1.0]) L.push(cy(.008, .008, w, 0, h - .02 + .36 * t, -.26 * t, '#9aa1a7', STEEL, 5, 0, 0, H));
+  // square-ish industrial diamond mesh panels (4 across x 3 high)
+  for (const y of [.45, 1.17, 1.89]) {
+    for (let k = 0; k < 4; k++) L.push(decal(.75, .73, 'link', -1.125 + k * .75, y, 0, 0, [.45, .65, 0], 0, 0, true));
+  }
+  L.push(snow(w, .12, .46, 0, 0, 0, 0, seed + 5));
+  return L;
+}
+// matching 3.0 m tall industrial chain-link gate leaf swung open inward (+z) so 12 m driveways stay clear
+function indGate(side = 1) {
+  const c = '#697077', h = 2.30, w = 2.95, L = [];
+  // hinge post on edge side
+  L.push(cy(.052, .052, h + .14, side * -1.5, (h + .14) / 2, 0, c, STEEL, 8), ball(.062, side * -1.5, h + .15, 0, c, STEEL));
+  const G = [];
+  const x0 = side * -1.5, x1 = side * (-1.5 + w), xm = (x0 + x1) * .5;
+  for (const x of [x0, x1]) G.push(cy(.028, .028, h - .14, x, h / 2 + .02, 0, c, STEEL, 6));
+  for (const y of [.12, 1.18, h - .06]) G.push(cy(.026, .026, w, xm, y, 0, c, STEEL, 6, 0, 0, H));
+  G.push(tube([[x0, .14, 0], [x1, h - .08, 0]], .018, c, STEEL, 2, 5));
+  for (const y of [.48, 1.18, 1.88]) for (let k = 0; k < 4; k++) G.push(decal(.73, .70, 'link', x0 + side * (.37 + k * .73), y, 0, 0, [.45, .65, 0], 0, 0, true));
+  // pivot inward (+z) around hinge post x0
+  const ang = side * -1.18;
+  for (const g of G.flat()) if (g) L.push(g.translate(-x0, 0, 0).rotateY(ang).translate(x0, 0, 0));
+  return L;
+}
+
 export const ROAD_KINDS = {
+  containerA: [() => container('#7d3e32', '#5b2d24', 1), 200, 48, { near: 42 }],
+  containerB: [() => container('#385561', '#273c45', 3), 200, 48, { near: 42 }],
+  containerC: [() => container('#4e5950', '#38403a', 5), 200, 44, { near: 42 }],
+  trailerA: [() => trailer(0), 420, 40, { near: 40, shade: 0, cast: 90 }], trailerB: [() => trailer(1), 420, 40, { near: 40, shade: 0, cast: 90 }], trailerC: [() => trailer(2), 420, 40, { near: 40, shade: 0, cast: 90 }],
+  jersey: [() => jersey(2), 140, 72, { near: 30 }],
+  indFence: [() => indFence(2), 185, 280, { near: 42, shade: .25 }],
+  indGateL: [() => indGate(1), 185, 16, { near: 42, shade: .25 }],
+  indGateR: [() => indGate(-1), 185, 16, { near: 42, shade: .25 }],
   picnic: [picnic, 150, 30, { low: true }],
   trash: [() => wheelie('#26292d', '#1b1d20', 'G'), 80, 40, { low: true }], recycle: [() => wheelie('#1d4f9c', '#17407f'), 80, 40, { low: true }],
-  dumpA: [() => dumpster('#2f4f3b'), 130, 24, { low: true, near: 36 }], dumpB: [() => dumpster('#5a3a2c'), 130, 16, {}],
+  dumpA: [() => dumpster('#2f4f3b'), 130, 28, { low: true, near: 36 }], dumpB: [() => dumpster('#5a3a2c'), 130, 18, {}],
   paystation: [paystation, 80, 20], posterWall: [() => posterWall(1), 55, 16, { shade: 0 }], posterWall2: [() => posterWall(3), 55, 16, { shade: 0 }], posterPost: [posterPost, 75, 16],
   cone: [() => cone(), 70, 40, { near: 18 }], barrel: [barrel, 100, 24], barricade: [barricade, 90, 16], meshPanel: [meshPanel, 85, 20, { shade: .35 }], closedSign: [closedSign, 70, 6], scaffold: [scaffold, 150, 4, { near: 45 }],
   litterA: [litterA, 30, 45, { near: 16, shade: 0 }], litterB: [litterB, 30, 45, { near: 16, shade: 0 }],
@@ -349,7 +430,7 @@ export const ROAD_KINDS = {
   grit: [() => grit(3), 36, 70, { near: 17, shade: 0, when: 'snow' }], grit2: [() => grit(9), 36, 70, { near: 17, shade: 0, when: 'snow' }],
   patio: [() => patio(0), 80, 10, { when: 'bare' }], patio2: [() => patio(1), 80, 10, { when: 'bare' }],
   flowers: [flowers, 60, 10, { when: 'bare' }], produce: [produce, 60, 10, { when: 'bare' }], firewood: [firewood, 70, 10, { when: 'snow' }], saltBags: [saltBags, 70, 10, { when: 'snow' }], jugs: [jugs, 70, 10, { when: 'snow' }], clothes: [clothesRack, 60, 8, { when: 'bare' }],
-  pallets: [pallets, 90, 20], pallet: [() => pallet(0), 60, 20], boxes: [boxes, 60, 20], crates: [crates, 60, 20], acUnit: [acUnit, 80, 24, { shade: 0 }],
+  pallets: [pallets, 90, 36], pallet: [() => pallet(0), 60, 24], boxes: [boxes, 60, 32], crates: [crates, 60, 32], acUnit: [acUnit, 80, 24, { shade: 0 }],
   propane: [propane, 90, 8], iceBox: [iceBox, 90, 8, { low: true }], vending: [vending, 80, 8], cart: [() => cart(), 70, 30, { near: 22 }], corral: [corral, 110, 8, { near: 26 }], priceBoard: [priceBoard, 220, 6, { low: true, near: 50 }], guard: [guard, 70, 40],
   bikeLean: [() => bike('#1f5f8c', -.2), 60, 14, { shade: .25 }], bikeStand: [() => [bike('#b0342a'), bx(.02, .42, .02, -.12, .19, .14, '#2a2d30', IRON, .62)], 60, 14, { shade: .35 }],
 };
