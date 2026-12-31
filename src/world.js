@@ -2091,24 +2091,28 @@ export function* shape(k, d, nr, allZones, detail) {
   return { g, bk, meta };
 }
 
-// Concrete bridge builder (parapet plinth, balusters, piers, end pylons w/ lanterns, flared wing-walls, expansion joints & Walls collision).
-// Uses facadeMaterial (+0 draw calls, +0 shaders). Pass opts.sides (e.g. [-1, 1] or [-1] for twin divided decks) and optional s0/s1 span.
-function albertBridge(g, e, walls) {
+// General concrete bridge builder (parapet plinth, balusters, piers, end pylons w/ lanterns, flared wing-walls, expansion joints & Walls collision).
+// Uses facadeMaterial (+0 draw calls, +0 shaders). Pass opts.sides (e.g. [-1, 1] or [-1] for twin divided decks) and optional opts.median for joint strip inner extent.
+function buildBridge(g, e, walls, opts = {}) {
   if (!e || e.p.length < 4) return;
   const p = e.p, x0 = p[0], z0 = p[1], x1 = p[p.length - 2], z1 = p[p.length - 1];
   const len = Math.hypot(x1 - x0, z1 - z0); if (len < 10) return;
   const tx = (x1 - x0) / len, tz = (z1 - z0) / len, nx = tz, nz = -tx, ry = Math.atan2(nx, nz);
   const at = (s, d) => [x0 + tx * s + nx * d, z0 + tz * s + nz * d];
-  const hw = e.w / 2 + 2.6; // outer edge of the 2.6 m sidewalks on both sides (10.2 m)
-  const s0 = 0.5, s1 = len - 0.5, midS = (s0 + s1) * 0.5, spanL = s1 - s0;
+  const hw = e.w / 2 + 2.6; // outer edge of the 2.6 m sidewalks
+  const s0 = opts.s0 ?? 0.5, s1 = opts.s1 ?? (len - 0.5), midS = (s0 + s1) * 0.5, spanL = s1 - s0;
+  const bays = opts.bays ?? 5, sides = opts.sides ?? [-1, 1];
+  const jA = sides.includes(-1) ? -hw - 0.1 : -(opts.median ?? hw + 0.1);
+  const jB = sides.includes(1) ? hw + 0.1 : (opts.median ?? hw + 0.1);
+  const jMid = (jA + jB) * 0.5, jW = jB - jA;
   const conc = lin('#beb7aa'), concDark = conc.map(v => v * .70), concLight = conc.map(v => Math.min(1, v * 1.10));
   const lampC = lin('#ffd58a'), jointC = lin('#3a3e44');
-  // Expansion joint strips across the full road + sidewalk width at both deck ends
+  // Expansion joint strips across the road + sidewalk width at both deck ends
   for (const sj of [s0 + 0.45, s1 - 0.45]) {
-    const jp = at(sj, 0);
-    g.box(jp[0], jp[1], 0.22, hw * 2 + 0.2, -0.02, 0.008, ry, jointC, L.plain, jointC, L.plain);
+    const jp = at(sj, jMid);
+    g.box(jp[0], jp[1], 0.22, jW, -0.02, 0.008, ry, jointC, L.plain, jointC, L.plain);
   }
-  for (const sd of [-1, 1]) {
+  for (const sd of sides) {
     // Deep cast-concrete deck edge girder (reaches below lake LEVEL = 0.14) + projecting coping drip lip
     const gp = at(midS, sd * (hw + 0.24));
     g.box(gp[0], gp[1], spanL, 0.48, -0.75, 0.06, ry, concDark, L.slab, conc, L.slab);
@@ -2119,7 +2123,6 @@ function albertBridge(g, e, walls) {
     g.box(pp[0], pp[1], spanL, 0.36, 0.20, 0.44, ry, conc, L.slab, concLight, L.slab);
     g.box(pp[0], pp[1], spanL, 0.34, 1.06, 1.20, ry, concLight, L.slab, SNOW, L.snow);
     // Intermediate square concrete piers (every ~6 m, inner face flush at sd * hw)
-    const bays = 5;
     for (let k = 1; k < bays; k++) {
       const sp = s0 + spanL * (k / bays), qp = at(sp, sd * (hw + 0.25));
       g.box(qp[0], qp[1], 0.48, 0.50, -0.75, 1.26, ry, conc, L.slab, concLight, L.slab);
@@ -2171,6 +2174,14 @@ function albertBridge(g, e, walls) {
   }
 }
 
+const BRIDGES = [
+  // Albert Street Memorial Bridge (4-lane c=0 arterial linking downtown to the Legislature)
+  { c: 0, x0: -414.6, z0: 1302.0, z1: 1333.5, sides: [-1, 1], bays: 5 },
+  // Broad Street Bridge (divided twin one-way c=1 decks; outer parapets only, meeting at median=3.85)
+  { c: 1, x0: 624.3, z0: 1996.4, z1: 2029.0, sides: [-1], bays: 5, median: 3.85 },
+  { c: 1, x0: 645.5, z0: 2026.0, z1: 1993.3, sides: [-1], bays: 5, median: 3.85 },
+];
+
 export class City {
   get view() { return this._view; }
   set view(distance) {
@@ -2185,8 +2196,10 @@ export class City {
     this.ground = new Ground(M, U, opt, this.groundU); this.group.add(this.ground.group); this.walls = opt.walls; this.mat = facadeMaterial(opt.aniso, U, opt.pics); this.mat.shadowSide = THREE.FrontSide;
     this.tiles = new Map(); this.queue = []; const T = new Map(), pend = new Map(), self = this; const tk = (x, z) => Math.floor(x / TILE) + ',' + Math.floor(z / TILE); const at = k => { let t = T.get(k); if (!t) T.set(k, t = { b: [], e: [], s: [] }); return t; }; this.T = { has: k => T.has(k) || pend.has(k) || !!M.outer.b[k] || !!M.outer.s[k], get: k => { self.grow(k); return T.get(k); } }; this.at = at; this.at0 = k => T.get(k); this.pend = pend; const far = new GB();
     for (const b of M.blds) { b.h = HEIGHT[b.name] || HEIGHT[b.i] || b.h; if (b.h > 26 || /Legislative/.test(b.name)) { const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3); if (named(far, b)) continue; block(far, b, r, r2, b.name, null); if (/Legislative|Brandt|Rosary/.test(b.name)) { const big = M.blds.filter(q => q.n === b.n).every(q => q.r <= b.r); if (big) landmark(far, b, b.name); } } else at(tk(b.x, b.z)).b.push(b); }
-    const brEdge = M.edges.find(e => e.c === 0 && e.p.length >= 4 && Math.abs(e.p[0] + 414.6) < 3 && Math.abs(e.p[1] - 1302.0) < 3 && Math.abs(e.p[e.p.length - 1] - 1333.5) < 3);
-    if (brEdge) albertBridge(far, brEdge, this.walls);
+    for (const br of BRIDGES) {
+      const be = M.edges.find(e => e.c === br.c && e.p.length >= 4 && Math.abs(e.p[0] - br.x0) < 3 && Math.abs(e.p[1] - br.z0) < 3 && Math.abs(e.p[e.p.length - 1] - br.z1) < 3);
+      if (be) buildBridge(far, be, this.walls, br);
+    }
     this.lod = new Lod(opt.clusters); this.lod.far = this.detail >= 2 ? 1 : this.detail ? .85 : .7; this.lod.add(far.geo(), this.mat, this.group, 250);
     for (const e of M.edges) if (e.c <= 3) { let l = ''; for (let s = 0; s <= e.len + 19; s += 20) { const q = sampleEdge(e, s), k = tk(q.x, q.z); if (k !== l) { l = k; let a = pend.get(k); if (!a) pend.set(k, a = []); if (a.at(-1) !== e) a.push(e); } } }
     for (const s of M.signs) at(tk(s[0] / 10, s[1] / 10)).s.push(s);
