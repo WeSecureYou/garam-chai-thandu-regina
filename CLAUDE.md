@@ -44,7 +44,7 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 ## Lessons
 - Run builds, captures and speed tests through `sh studio/mac.sh`: one at a time, all threads.
 - Time GPU work by reading back the target you drew into: timer queries and canvas readback gave wrong numbers here.
-- Since the 67 % picture (30 Dec) a High frame on the Mac waits for the main thread, not the graphics chip: 12.5 of 13.5 ms is our JavaScript. Take a processor profile of an unminified build first; shader savings no longer move fps there.
+- The graphics chip sets a High frame, in every weather (30 Dec: chip 8-11 ms cool, our JavaScript 5-7; the older "12.5 of 13.5 ms is JavaScript" counted waiting for the chip). With no limit the Mac heats up and drops from about 120 to 30-60 fps in two minutes: compare builds by turns on a warm Mac, never by one fps number.
 - Editing `src/` during a capture reloads the page and kills it. Take before shots from a second worktree.
 - The first seconds of Play swing with the Mac (one build: 1 to 11 stops): compare builds alternated, in one go.
 - A shader that fails to compile draws nothing (ground: white or black), with no error: capture with `Q='high&shaders'` or set `G.r.debug.checkShaderErrors`.
@@ -74,6 +74,6 @@ Add at most 3 lines of lessons below, delete 2 that did nothing. Keep this file 
 - High and Medium on fine screens draw at 67 % and gather the last frames (`src/gather.js`, `?gather=0` is off). A new thing that moves by itself needs a box in `movers()`, a see-through one a place in the air mask, or it leaves a trail.
 - A paused game draws one frame in six: a test that steps `frame` by hand must set `G.idleF = 0` each time, or its pictures are black.
 - Gather changes texture reads in the shader text when a shader is built: to compare it on and off in one page, dispose every material at the switch.
-- A picture test needs a control that must differ (hide the ground) and one look at the picture: "0 pixels changed" once compared two streets whose shaders had both failed.
+- A picture test needs a control that must differ (hide the ground) and one look at the picture: "0 pixels changed" once compared two streets whose shaders had both failed. City shapes drop their arrays after upload (`src/lean.js`): a test that rebuilds them from `attribute.array` swaps in empty numbers and looks faster. Read them back with `getBufferSubData`.
 - A load is only honest with shaders the Mac has never seen (it keeps built ones across browser profiles: add one unique line to each fragment shader): 19 s where the usual test says 9. Ordered together they are built 4 times faster, so a new thing in the warm-up belongs before `rehearse()` in `src/main.js`.
 - What the city needs to open must be asked for before what it does not: on a 35 Mbit line the people waited 6 s behind 20 MB of spare cars. New textured car material? `node studio/motion/carmix.mjs`.
