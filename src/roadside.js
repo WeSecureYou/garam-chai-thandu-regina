@@ -415,7 +415,7 @@ export const ROAD_KINDS = {
   containerA: [() => container('#7d3e32', '#5b2d24', 1), 200, 48, { near: 42 }],
   containerB: [() => container('#385561', '#273c45', 3), 200, 48, { near: 42 }],
   containerC: [() => container('#4e5950', '#38403a', 5), 200, 44, { near: 42 }],
-  trailerA: [() => trailer(0), 420, 40, { near: 60, shade: 0, cast: 110 }], trailerB: [() => trailer(1), 420, 40, { near: 60, shade: 0, cast: 110 }], trailerC: [() => trailer(2), 420, 40, { near: 60, shade: 0, cast: 110 }],
+  trailerA: [() => trailer(0), 420, 40, { near: 40, shade: 0, cast: 90 }], trailerB: [() => trailer(1), 420, 40, { near: 40, shade: 0, cast: 90 }], trailerC: [() => trailer(2), 420, 40, { near: 40, shade: 0, cast: 90 }],
   jersey: [() => jersey(2), 140, 72, { near: 30 }],
   indFence: [() => indFence(2), 185, 280, { near: 42, shade: .25 }],
   indGateL: [() => indGate(1), 185, 16, { near: 42, shade: .25 }],

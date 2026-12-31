@@ -63,13 +63,13 @@ function wheels(z, seed) {
   const L = [], lo = isLo();
   for (const s of [-1, 1]) {
     const x = s * 1.12;
-    const tyre = lo ? [[.29, -.13], [.5, -.12], [.5, .08], [.45, .13], [.29, .11]] : [[.29, -.13], [.45, -.13], [.5, -.08], [.5, .07], [.465, .125], [.33, .125], [.29, .1]];
-    const rim = lo ? [[.29, .1], [.25, .02], [.12, -.03], [.09, .09], [0, .09]] : [[.295, .1], [.28, .118], [.24, .01], [.13, -.035], [.1, .08], [.075, .1], [0, .1]];
-    L.push(turned(tyre, lo ? 10 : 18, x, z, s, (r, i) => mix(RUBBER, DUST, r > .47 ? .75 : r > .4 ? .25 + .3 * hash(i, seed, 3) : .35), [.92, 0, 0]));
-    L.push(turned(rim, lo ? 10 : 16, x, z, s, (r, i) => r > .27 ? mix(RIM, RUST, .25 * hash(i, seed, 5)) : r > .2 ? mix(RIM, DIRT, .55) : r > .11 ? mix(HUB, RUST, .3 + .4 * hash(i, seed, 6)) : mix(HUB, RUST, .35), [.6, .3, 0]));
+    const tyre = lo ? [[.29, -.13], [.5, -.11], [.49, .1], [.29, .12]] : [[.29, -.13], [.5, -.11], [.5, .07], [.465, .125], [.33, .125], [.29, .1]];
+    const rim = lo ? [[.29, .11], [.24, .0], [.11, .0], [0, .1]] : [[.295, .1], [.28, .118], [.24, .01], [.13, -.035], [.09, .09], [0, .1]];
+    L.push(turned(tyre, lo ? 9 : 16, x, z, s, (r, i) => mix(RUBBER, DUST, r > .47 ? .75 : r > .4 ? .25 + .3 * hash(i, seed, 3) : .35), [.92, 0, 0]));
+    L.push(turned(rim, lo ? 9 : 14, x, z, s, (r, i) => r > .27 ? mix(RIM, RUST, .25 * hash(i, seed, 5)) : r > .2 ? mix(RIM, DIRT, .55) : r > .11 ? mix(HUB, RUST, .3 + .4 * hash(i, seed, 6)) : mix(HUB, RUST, .35), [.6, .3, 0]));
     if (lo) continue;
     // hand holes in the disc, wheel nuts round the hub, and the inner wheel of the pair
-    for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283, h = new THREE.CircleGeometry(.03, 6).rotateY(s * Math.PI / 2).translate(x + s * .008, .5 + Math.sin(a) * .185, z + Math.cos(a) * .185); L.push(paint(h, '#0c0c0d', PLASTIC)); }
+    for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283, h = new THREE.CircleGeometry(.03, 5).rotateY(s * Math.PI / 2).translate(x + s * .008, .5 + Math.sin(a) * .185, z + Math.cos(a) * .185); L.push(paint(h, '#0c0c0d', PLASTIC)); }
     L.push(turned([[.29, -.12], [.5, -.1], [.5, .1], [.29, .12]], 10, s * .8, z, s, r => mix(RUBBER, DUST, r > .4 ? .6 : .2), [.92, 0, 0]));
   }
   L.push(cy(.065, .065, 2.0, 0, .5, z, '#2c2b2a', IRON, 8, 0, 0, Math.PI / 2));
@@ -80,7 +80,7 @@ export function trailer(kind) {
   const lo = isLo(), seed = kind * 17 + 5, L = [], col = RGB(['#a5a297', '#878c8f', '#aeada6'][kind]), skin = [[.5, .12, 0], [.4, .5, 0], [.46, .1, 0]][kind];
   const nose = kind === 2 ? 5.42 : 5.88, step = [.94, .62, 1.2][kind], out = lo ? .012 : [.026, .022, .008][kind], half = [.034, .028, .03][kind];
   // the two long walls: sheets between upright posts
-  const body = new Skin(), rows = lo ? [LOW, 1.7, 2.6, TOP] : [LOW, 1.32, 1.62, 2.15, 2.95, TOP];
+  const body = new Skin(), rows = lo ? [LOW, 1.75, TOP] : [LOW, 1.36, 1.8, 2.7, TOP];
   for (const s of [-1, 1]) {
     const cols = [[TAIL, 0, 0]]; for (let z = TAIL + step * .6; z < nose - .25; z += step) cols.push(...(lo ? [[z - half, 0, 1], [z + half, 0, 0]] : [[z - half - .012, 0, 1], [z - half, out, 1], [z + half, out, 1], [z + half + .012, 0, 0]])); cols.push([nose - .1, 0, 0], [nose, -.1, 0]);
     for (let i = 0; i + 1 < cols.length; i++) {
@@ -98,19 +98,18 @@ export function trailer(kind) {
   const edge = kind === 1 ? '#8d9295' : '#7e817f', long = nose - TAIL, mid = (nose + TAIL) / 2;
   for (const s of [-1, 1]) L.push(bx(.07, .13, long - .06, s * (HW - .01), TOP, mid - .02, edge, STEEL));
   L.push(bx(2.4, .13, .07, 0, TOP, nose - .03, edge, STEEL));
-  const rail = new Skin(), dz = lo ? .6 : .3, X = HW + .035;
+  const rail = new Skin(), dz = lo ? .9 : .3, X = HW + .035;
   for (const s of [-1, 1]) for (let i = 0, z = TAIL; z < nose - .11; i++, z += dz) {
     const z1 = Math.min(nose - .1, z + dz), h = hash(i, seed + s, 21), taped = Math.floor(i * dz / 1.8) % 2 === 0 && h < .93, base = mix(STEELC, RUST, h > .5 ? (h - .5) * 1.5 : 0);
-    for (const [y0, y1, tape] of lo ? [[.98, 1.07], [1.07, 1.16, 1]] : [[.98, 1.055], [1.055, 1.105, 1], [1.105, 1.16]]) rail.quad([[s * X, y0, z], [s * X, y0, z1], [s * X, y1, z1], [s * X, y1, z]], [s, 0, 0], p => mix(tape && taped ? mix(i % 2 ? RED : TAPE, DIRT, .25 + .3 * h) : base, DIRT, p[1] < 1 ? .55 : .2));
-    rail.quad([[s * (X - .06), 1.18, z], [s * (X - .06), 1.18, z1], [s * X, 1.16, z1], [s * X, 1.16, z]], [s * .3, 1, 0], () => mix(base, SLUSH, .4));
+    for (const [y0, y1, tape] of lo ? [[.98, 1.07], [1.07, 1.17, 1]] : [[.98, 1.055], [1.055, 1.105, 1], [1.105, 1.17]]) rail.quad([[s * X, y0, z], [s * X, y0, z1], [s * X, y1, z1], [s * X, y1, z]], [s, 0, 0], p => mix(tape && taped ? mix(i % 2 ? RED : TAPE, DIRT, .25 + .3 * h) : base, DIRT, p[1] < 1 ? .55 : .2));
   }
-  L.push(rail.done(IRON));
+  L.push(rail.done(IRON), bar(2.63, .2, .07, 0, 1.075, nose - .02, '#4d4a46', IRON));
   L.push(bar(2.52, .07, long - .1, 0, 1.03, mid, '#26272a', IRON));
   for (const s of [-1, 1]) L.push(bar(.09, .26, long - 1.2, s * .5, .88, mid - .1, '#2b2a29', IRON), bar(.1, .2, 2.3, s * .5, .66, -3.72, '#33302d', IRON));
   if (!lo) for (let z = -2.2; z < nose - .6; z += .85) L.push(bar(2.4, .09, .05, 0, .955, z, '#2f2e2d', IRON));
   L.push(...wheels(-4.36, seed), ...wheels(-3.08, seed + 1));
   // ----- the back: steel frame, two doors, hinges, lock bars, lamps, bumper, flaps
-  const Z = TAIL, FR = '#6b6a66', doors = new Skin(), dr = lo ? [1.2, 2.2, 3.86] : [1.2, 1.4, 1.75, 2.3, 3.1, 3.86];
+  const Z = TAIL, FR = '#6b6a66', doors = new Skin(), dr = lo ? [1.2, 1.9, 3.86] : [1.2, 1.4, 1.8, 2.7, 3.86];
   for (const s of [-1, 1]) {
     const xs = lo ? [.012, 1.16] : [.012, .4, .78, 1.16], dc = mix(col, s > 0 ? RGB('#8d8a80') : [0, 0, 0], s > 0 ? .4 : .06);
     for (let i = 0; i + 1 < xs.length; i++) for (let r = 0; r + 1 < dr.length; r++) doors.quad([[s * xs[i], dr[r], Z + .02], [s * xs[i + 1], dr[r], Z + .02], [s * xs[i + 1], dr[r + 1], Z + .02], [s * xs[i], dr[r + 1], Z + .02]], [0, 0, -1], p => film(dc, p[0] * 3 + 90, p[1], seed + 3, 1.15));
@@ -141,7 +140,7 @@ export function trailer(kind) {
     L.push(bx(.02, 1.0, .02, .0, 2.55, u + .225, '#5d5e5c', IRON));
   }
   // ----- snow on the roof, thin and blown to one side, and a little round the wheels
-  const cap = new THREE.PlaneGeometry(2.5, long - .1, lo ? 3 : 6, lo ? 6 : 14).rotateX(-Math.PI / 2), p = cap.attributes.position;
+  const cap = new THREE.PlaneGeometry(2.5, long - .1, lo ? 3 : 4, lo ? 4 : 12).rotateX(-Math.PI / 2), p = cap.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), e = Math.min(1, Math.min(1.25 - Math.abs(x), long / 2 - .05 - Math.abs(z)) / .3); p.setXYZ(i, x * (1 - .05 * hash(Math.round(z * 9), seed)), TOP + .052 + e * (.05 + .05 * (1 + Math.sin(z * 1.3 + seed + x)) + .04 * hash(Math.round(x * 9), Math.round(z * 9), seed)), z + mid); }
   cap.computeVertexNormals(); L.push(paint(cap, SNOW, PLASTIC));
   for (const s of [-1, 1]) L.push(snow(.9, .13, 2.7, s * 1.08, 0, -3.7, 0, seed + s));

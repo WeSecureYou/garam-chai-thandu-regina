@@ -1236,11 +1236,12 @@ export class Clutter {
         // Sort outward from yard center (u = 0) so the first 40 m is always dense!
         uSlotsTr.sort((a1, a2) => Math.abs(a1) - Math.abs(a2));
         // one or two places in the row are empty, and about one in five was driven in nose first
-        const gaps = [2 + Math.floor(hash(lotSeed, 5) * 3), maxTr > 5 ? 6 + Math.floor(hash(lotSeed, 6) * 3) : -1];
-        for (const [i, u] of uSlotsTr.entries()) {
-          if (trN >= maxTr) break;
-          if (gaps.includes(i)) continue;
-          if (putTrailer(u, trRowV, perpRy + (hash(u, lotSeed, 7) < .2 ? Math.PI : 0))) trN++;
+        const gaps = maxTr > 5 ? [1 + Math.floor(hash(lotSeed, 5) * 2), 3 + Math.floor(hash(lotSeed, 6) * 3)] : [1 + Math.floor(hash(lotSeed, 5) * 2)];
+        let slot = 0;
+        for (const u of uSlotsTr) {
+          if (slot >= maxTr) break;
+          if (gaps.includes(slot)) { slot++; continue; }
+          if (putTrailer(u, trRowV, perpRy + (hash(u, lotSeed, 7) < .2 ? Math.PI : 0))) { trN++; slot++; }
         }
         yield;
         // B. 2-high stacked container block across the 12 m truck lane (v = +9.2 and parallel v = +12.15 on wider lots)
