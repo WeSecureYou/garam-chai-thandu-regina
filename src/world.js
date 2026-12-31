@@ -1898,14 +1898,34 @@ function curbFolds(a, b, width) {
   return advance <= (width / 2 + 1.5) * turn;
 }
 
-function snowbank(g, e, s, side, A, B, zones) {
+// Check whether a curb point lands inside another c<=3 road's carriageway + gutter pad (flat stride-6 array: [id,w,x0,z0,x1,z1,...]).
+function onOtherRoad(near, eId, x, z, pad = 0.55) {
+  if (!near) return false;
+  for (let i = 0; i < near.length; i += 6) {
+    if (near[i] === eId) continue;
+    const hw = near[i + 1] * 0.5 + pad;
+    const x0 = near[i + 2], z0 = near[i + 3], x1 = near[i + 4], z1 = near[i + 5];
+    if (x < (x0 < x1 ? x0 : x1) - hw || x > (x0 > x1 ? x0 : x1) + hw || z < (z0 < z1 ? z0 : z1) - hw || z > (z0 > z1 ? z0 : z1) + hw) continue;
+    const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz || 1;
+    let t = ((x - x0) * dx + (z - z0) * dz) / l2;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const ex = x - x0 - dx * t, ez = z - z0 - dz * t;
+    if (ex * ex + ez * ez < hw * hw) return true;
+  }
+  return false;
+}
+
+function snowbank(g, e, s, side, A, B, zones, near) {
   const seed = e.id * 1.7 + side;
   const height = (q, t) => {
     if (q.clear) return 0;
+    // Skip banks where the curb or flank lands inside a neighbouring road (e.g. divided twin carriageways, slip lanes).
+    const curb = (e.w / 2 + .38) * side, outer = (e.w / 2 + .90) * side;
+    const kx = q.x - q.dz * curb, kz = q.z + q.dx * curb;
+    if (onOtherRoad(near, e.id, kx, kz) || onOtherRoad(near, e.id, q.x - q.dz * outer, q.z + q.dx * outer, 0.35)) return 0;
     // Leave a shovelled path from the road to each stall and its customers.
-    const curb = (e.w / 2 + .38) * side;
     for (const [x, z, radius] of zones) {
-      if (Math.hypot(q.x - q.dz * curb - x, q.z + q.dx * curb - z) < radius + 2.8) return 0;
+      if (Math.hypot(kx - x, kz - z) < radius + 2.8) return 0;
     }
     const drift = hash(seed, t / 4);
     return drift < .22 ? 0 : .085 + .2 * drift;
@@ -2069,7 +2089,7 @@ function garage(g, b, r, r2, d, detail) {
   }
 }
 
-export function* shape(k, d, nr, allZones, detail) {
+export function* shape(k, d, nr, allZones, detail, near) {
   const g = new GB(), meta = detail >= 2 ? { plumes: [], bulbs: [] } : null; g.plain = detail < 2;
   for (const b of d.b) { yield; const r = hash(b.x, b.z), r2 = hash(b.z, b.x, 3); if (b.k === 0) house(g, b, r, r2, detail >= 1 ? (meta || { plumes: [], bulbs: [] }) : null); else if (b.k === 1) garage(g, b, r, r2, d, detail); else if (!named(g, b)) { block(g, b, r, r2, b.name, detail >= 2 ? meta : null, detail >= 1); landmark(g, b, b.name); } }
   const [tx, tz] = k.split(',').map(Number);
@@ -2086,7 +2106,7 @@ export function* shape(k, d, nr, allZones, detail) {
     if (curbFolds(A, B, e.w)) continue;
     A.clear = s - 4 < start || curbFolds(sampleEdge(e, s - 4, neighbor), A, e.w);
     B.clear = s + 8 > end || curbFolds(B, sampleEdge(e, s + 8, neighbor), e.w);
-    for (const side of [-1, 1]) snowbank(bk, e, s, side, A, B, zones);
+    for (const side of [-1, 1]) snowbank(bk, e, s, side, A, B, zones, near);
   }
   return { g, bk, meta };
 }
@@ -2201,6 +2221,18 @@ export class City {
       if (be) buildBridge(far, be, this.walls, br);
     }
     this.lod = new Lod(opt.clusters); this.lod.far = this.detail >= 2 ? 1 : this.detail ? .85 : .7; this.lod.add(far.geo(), this.mat, this.group, 250);
+    this.roadSegs = new Map();
+    for (const e of M.edges) if (e.c <= 3) {
+      const p = e.p;
+      for (let i = 2; i < p.length; i += 2) {
+        const x0 = p[i - 2], z0 = p[i - 1], x1 = p[i], z1 = p[i + 1], pad = e.w * 0.5 + 32;
+        for (let a = Math.floor((Math.min(x0, x1) - pad) / TILE); a <= Math.floor((Math.max(x0, x1) + pad) / TILE); a++)
+          for (let b = Math.floor((Math.min(z0, z1) - pad) / TILE); b <= Math.floor((Math.max(z0, z1) + pad) / TILE); b++) {
+            const key = a + ',' + b; let arr = this.roadSegs.get(key); if (!arr) this.roadSegs.set(key, arr = []);
+            arr.push(e.id, e.w, x0, z0, x1, z1);
+          }
+      }
+    }
     for (const e of M.edges) if (e.c <= 3) { let l = ''; for (let s = 0; s <= e.len + 19; s += 20) { const q = sampleEdge(e, s), k = tk(q.x, q.z); if (k !== l) { l = k; let a = pend.get(k); if (!a) pend.set(k, a = []); if (a.at(-1) !== e) a.push(e); } } }
     for (const s of M.signs) at(tk(s[0] / 10, s[1] / 10)).s.push(s);
     this.signMat = []; this.view = opt.view || 900; this.gu = opt.gu || {}; this.jobs = []; this.tileMeta = new Map(); this.banks = new Set(); this.beyond = new FarCity(this);
@@ -2221,7 +2253,7 @@ export class City {
   build(k) { const it = this.steps(k); let r; do r = it.next(); while (!r.done); return r.value; }
   // one square of the city, a few houses at a time, so that driving into a new part of town never holds up the picture
   *steps(k) {
-    const d = this.T.get(k), G = new THREE.Group(); if (!d) return G; const { g, bk, meta } = yield* shape(k, d, this.M.nr, this.zones, this.detail);
+    const d = this.T.get(k), G = new THREE.Group(); if (!d) return G; const nearArr = this.roadSegs.get(k); const { g, bk, meta } = yield* shape(k, d, this.M.nr, this.zones, this.detail, nearArr ? new Float32Array(nearArr) : null);
     if (bk.i.length) this.bank(yield* bk.geoSteps(), G);
     yield; if (g.i.length) this.lod.add(yield* g.geoSteps(), this.mat, G, cellFor(g.i.length));
     if (d.s.length) { yield; G.add(this.signs(d.s)); }
@@ -2264,7 +2296,8 @@ export class City {
     const d = this.T.get(k), slim = new Map(), [i, j] = k.split(',').map(Number), cx = (i + .5) * TILE, cz = (j + .5) * TILE;
     const e = d.e.map(([e, s]) => { let q = slim.get(e); if (!q) slim.set(e, q = { id: e.id, a: e.a, b: e.b, w: e.w, len: e.len, p: e.p, cum: e.cum }); return [q, s]; });
     const b = d.b.map(({ i, k, h, f, n, name, p, x, z, r, look }) => ({ i, k, h, f, n, name, p, x, z, r, look }));
-    return { k, b, e, zones: this.zones.filter(([x, z, r]) => Math.max(Math.abs(x - cx), Math.abs(z - cz)) < TILE / 2 + r + 32) };
+    const nearArr = this.roadSegs.get(k);
+    return { k, b, e, near: nearArr ? new Float32Array(nearArr) : null, zones: this.zones.filter(([x, z, r]) => Math.max(Math.abs(x - cx), Math.abs(z - cz)) < TILE / 2 + r + 32) };
   }
   // a finished square: its numbers go to the graphics chip a little per frame, and only then is it shown
   *settle(m, opening) {
