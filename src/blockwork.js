@@ -8,7 +8,7 @@ const pack = q => ({ attr: [['position', q.p], ['normal', q.n], ['color', q.c], 
 onmessage = ({ data: d }) => {
   if (d.nr) { nr = d.nr; detail = d.detail; clusters = d.clusters; return; }
   try {
-    const it = shape(d.k, d, nr, d.zones, detail); let r; do r = it.next(); while (!r.done);
+    const it = shape(d.k, d, nr, d.zones, detail, d.near); let r; do r = it.next(); while (!r.done);
     const { g, bk, meta } = r.value, out = { k: d.k, meta }, send = [];
     if (bk.i.length) {
       const o = out.bk = pack(bk), P = o.attr[0][1], lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; o.ix = new Uint32Array(bk.i);
