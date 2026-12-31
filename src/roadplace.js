@@ -170,7 +170,7 @@ export function* roadside(G, { x0, z0, d, AR, place }) {
 
   // ---- parking lots: trolley bays in empty stalls, a price board by the street
   for (const a of AR) {
-    if (a.k !== 'k' || !a.bb) continue;
+    if (a.k !== 'k' || !a.bb || a.ind) continue;
     const bb = a.bb;
     if (bb[0] > x0 + TILE || bb[2] < x0 || bb[1] > z0 + TILE || bb[3] < z0) continue;
     yield;

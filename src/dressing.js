@@ -319,6 +319,7 @@ export class Dressing {
   remove(items) {
     if (this.lists.delete(items)) { this.dirty = true; for (const it of items) if (it.slot !== undefined) this.drop(it); }
     for (const q of items?.posts || []) { const n = q.home.indexOf(q); if (n >= 0) q.home.splice(n, 1); }
+    for (const w of items?.walls || []) this.G.walls?.remove(w);
   }
   drop(it) { this.batch.setVisibleAt(it.slot, false); this.free.push(it.slot); it.slot = undefined; this.held.delete(it); }
   // worked out again when the player has moved on, nearest first so that a full kind drops its farthest.

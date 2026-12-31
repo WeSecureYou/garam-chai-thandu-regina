@@ -338,7 +338,48 @@ function picnic() {
   return L;
 }
 
+// a 20-ft corrugated steel shipping container (no real logos), doors facing +z
+function container(col, dark, seed = 1) {
+  const w = 2.44, h = 2.59, l = 6.06, L = [
+    bx(w - .08, h - .14, l - .08, 0, h / 2, 0, col, [.55, .42, 0]),
+    // corner posts and top/bottom rail frames
+    ...[-1, 1].flatMap(sx => [-1, 1].map(sz => bx(.13, h, .13, sx * (w / 2 - .065), h / 2, sz * (l / 2 - .065), dark, [.48, .55, 0]))),
+    ...[-1, 1].map(sx => bx(.11, .13, l, sx * (w / 2 - .055), h - .065, 0, dark, [.48, .55, 0])),
+    ...[-1, 1].map(sx => bx(.11, .13, l, sx * (w / 2 - .055), .065, 0, dark, [.48, .55, 0])),
+    ...[-1, 1].map(sz => bx(w, .13, .11, 0, h - .065, sz * (l / 2 - .055), dark, [.48, .55, 0])),
+    ...[-1, 1].map(sz => bx(w, .13, .11, 0, .065, sz * (l / 2 - .055), dark, [.48, .55, 0])),
+  ];
+  // corrugated vertical side ribs & roof ribs (subtle 3D steel silhouette, zero logos)
+  for (let z = -2.62; z <= 2.62; z += .38) {
+    for (const sx of [-1, 1]) L.push(bx(.045, h - .28, .16, sx * (w / 2 - .02), h / 2, z, col, [.52, .45, 0]));
+    L.push(bx(w - .24, .035, .18, 0, h - .02, z, dark, [.58, .38, 0]));
+  }
+  // recessed double rear doors at +z with center seam & vertical steel lock bars
+  L.push(bx(.03, h - .30, .04, 0, h / 2, l / 2 - .02, '#1f2326', IRON));
+  for (const bx0 of [-.36, -.12, .12, .36]) L.push(cy(.018, .018, h - .34, bx0, h / 2, l / 2 + .018, '#8d949a', STEEL, 6));
+  // subtle weathering/wear patches & corner castings
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [.07, h - .07]) L.push(bx(.16, .14, .16, sx * (w / 2 - .06), y, sz * (l / 2 - .06), '#2f3338', IRON));
+  L.push(snow(w - .14, .14, l - .2, 0, h, 0, 0, seed + 1), snow(w + .65, .14, l + .65, 0, 0, 0, 0, seed + 4));
+  return L;
+}
+// precast concrete Jersey barrier (2.6 m along x, sloped profile, forklift slots, reflector tab)
+function jersey(seed = 1) {
+  const c = '#9d988f', cD = '#848078', L = [
+    bx(2.6, .24, .62, 0, .12, 0, cD, STONE),
+    bx(2.6, .34, .40, 0, .41, 0, c, STONE),
+    bx(2.6, .28, .20, 0, .71, 0, c, STONE),
+    ...[-1, 1].map(sx => bx(.06, .08, .22, sx * .92, .72, 0, '#d89c1c', PAINT)),
+    ...[-1, 1].map(sx => bx(.22, .11, .64, sx * .72, .055, 0, '#2a2d30', IRON)),
+    snow(2.5, .09, .24, 0, .85, 0, 0, seed), snow(2.85, .12, .95, 0, 0, 0, 0, seed + 3),
+  ];
+  return L;
+}
+
 export const ROAD_KINDS = {
+  containerA: [() => container('#7d3e32', '#5b2d24', 1), 190, 26, { low: true, near: 42 }],
+  containerB: [() => container('#385561', '#273c45', 3), 190, 26, { low: true, near: 42 }],
+  containerC: [() => container('#4e5950', '#38403a', 5), 190, 22, { low: true, near: 42 }],
+  jersey: [() => jersey(2), 130, 56, { low: true, near: 30 }],
   picnic: [picnic, 150, 30, { low: true }],
   trash: [() => wheelie('#26292d', '#1b1d20', 'G'), 80, 40, { low: true }], recycle: [() => wheelie('#1d4f9c', '#17407f'), 80, 40, { low: true }],
   dumpA: [() => dumpster('#2f4f3b'), 130, 24, { low: true, near: 36 }], dumpB: [() => dumpster('#5a3a2c'), 130, 16, {}],
