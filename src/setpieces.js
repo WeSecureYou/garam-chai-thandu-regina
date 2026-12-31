@@ -1029,7 +1029,8 @@ function buildToranagate(R) {
 let _rinkIceMat = null;
 function getRinkIceMat() {
   if (_rinkIceMat) return _rinkIceMat;
-  const W = 1024, H = 512, hw = RINK.hw - 0.06, hd = RINK.hd - 0.06;
+  // 2048x1024 (~1.95 cm/px on the 40x20 m sheet) so skate-blade cuts read as 1-2 cm thin scratches, not straw.
+  const W = 2048, H = 1024, hw = RINK.hw - 0.06, hd = RINK.hd - 0.06;
   const toX = x => ((x + hw) / (hw * 2)) * W;
   const toY = z => ((z + hd) / (hd * 2)) * H;
   const sx = W / (hw * 2), sy = H / (hd * 2);
@@ -1037,21 +1038,21 @@ function getRinkIceMat() {
   const ctx = colC.getContext('2d');
   const rghC = document.createElement('canvas'); rghC.width = W; rghC.height = H;
   const rtx = rghC.getContext('2d');
-  // Glossy fresh-ice base (dark blue-slate colour, low roughness 0.12 = canvas 31)
+  // Glossy fresh-ice base (dark blue-slate colour, low roughness ~0.13 = canvas 34)
   ctx.fillStyle = '#9bb6c6'; ctx.fillRect(0, 0, W, H);
   rtx.fillStyle = 'rgb(34,34,34)'; rtx.fillRect(0, 0, W, H);
   const rawRng = mulberry32(42), rng = () => { const v = rawRng(); return v < 0 ? v + 1 : v; };
   // Broad cloudy frost variation under & across the sheet (dull patches vs shiny patches)
   for (let i = 0; i < 65; i++) {
-    const cx = rng() * W, cy = rng() * H, rx = 50 + rng() * 140, ry = 30 + rng() * 90;
+    const cx = rng() * W, cy = rng() * H, rx = 100 + rng() * 280, ry = 60 + rng() * 180;
     const dull = rng() < 0.58;
-    const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, rx);
+    const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, rx);
     g.addColorStop(0, dull ? 'rgba(218,229,236,0.22)' : 'rgba(130,162,184,0.18)');
     g.addColorStop(1, 'rgba(180,200,214,0)');
     ctx.save(); ctx.translate(cx, cy); ctx.scale(1, ry / rx); ctx.translate(-cx, -cy);
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, rx, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-    const rg = rtx.createRadialGradient(cx, cy, 4, cx, cy, rx);
+    const rg = rtx.createRadialGradient(cx, cy, 8, cx, cy, rx);
     const rv = dull ? Math.round(135 + rng() * 65) : Math.round(24 + rng() * 20);
     rg.addColorStop(0, `rgba(${rv},${rv},${rv},0.55)`);
     rg.addColorStop(1, `rgba(${rv},${rv},${rv},0)`);
@@ -1063,54 +1064,40 @@ function getRinkIceMat() {
   for (let lane = 0; lane < 5; lane++) {
     const ly = H * (0.14 + lane * 0.18);
     ctx.fillStyle = lane % 2 ? 'rgba(155,186,204,0.10)' : 'rgba(205,220,230,0.08)';
-    ctx.fillRect(0, ly - 32, W, 64);
+    ctx.fillRect(0, ly - 64, W, 128);
     rtx.fillStyle = lane % 2 ? 'rgba(26,26,26,0.28)' : 'rgba(60,60,60,0.18)';
-    rtx.fillRect(0, ly - 30, W, 60);
+    rtx.fillRect(0, ly - 60, W, 120);
   }
   // Painted regulation hockey markings UNDER the ice (goal lines, blue lines, red center line, creases, faceoff circles)
   ctx.save();
-  // Semi-circular blue-painted goal creases (goals stand at x = +/- 17.2)
   for (const sgn of [-1, 1]) {
     const gx = toX(sgn * 17.2), gy = toY(0), cr = 1.85 * sx;
     ctx.fillStyle = 'rgba(72,146,204,0.52)';
     ctx.beginPath();
     ctx.arc(gx, gy, cr, sgn < 0 ? -Math.PI / 2 : Math.PI / 2, sgn < 0 ? Math.PI / 2 : -Math.PI / 2, false);
     ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(182,58,52,0.72)'; ctx.lineWidth = 3.5; ctx.stroke();
+    ctx.strokeStyle = 'rgba(182,58,52,0.72)'; ctx.lineWidth = 7; ctx.stroke();
   }
-  // Red goal lines
   ctx.fillStyle = 'rgba(182,58,52,0.70)';
-  for (const sgn of [-1, 1]) {
-    const lx = toX(sgn * 17.2);
-    ctx.fillRect(lx - 2.5, 0, 5, H);
-  }
-  // Blue zone lines
+  for (const sgn of [-1, 1]) ctx.fillRect(toX(sgn * 17.2) - 5, 0, 10, H);
   ctx.fillStyle = 'rgba(42,92,168,0.72)';
-  for (const sgn of [-1, 1]) {
-    const lx = toX(sgn * 6.8);
-    ctx.fillRect(lx - 4.5, 0, 9, H);
-  }
-  // Red center line (subtle dashed texture inside solid band)
+  for (const sgn of [-1, 1]) ctx.fillRect(toX(sgn * 6.8) - 9, 0, 18, H);
   const cx0 = toX(0);
   ctx.fillStyle = 'rgba(186,56,50,0.74)';
-  ctx.fillRect(cx0 - 4.5, 0, 9, H);
+  ctx.fillRect(cx0 - 9, 0, 18, H);
   ctx.fillStyle = 'rgba(220,232,240,0.45)';
-  for (let y = 14; y < H; y += 32) ctx.fillRect(cx0 - 2, y, 4, 14);
-  // Center blue faceoff circle + red dot
-  ctx.strokeStyle = 'rgba(42,92,168,0.72)'; ctx.lineWidth = 4.5;
+  for (let y = 28; y < H; y += 64) ctx.fillRect(cx0 - 4, y, 8, 28);
+  ctx.strokeStyle = 'rgba(42,92,168,0.72)'; ctx.lineWidth = 9;
   ctx.beginPath(); ctx.ellipse(toX(0), toY(0), 3.1 * sx, 3.1 * sy, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = 'rgba(186,56,50,0.80)';
   ctx.beginPath(); ctx.ellipse(toX(0), toY(0), 0.28 * sx, 0.28 * sy, 0, 0, Math.PI * 2); ctx.fill();
-  // Four red end-zone faceoff circles + dots + hash marks
   for (const sxn of [-1, 1]) for (const szn of [-1, 1]) {
     const fx = toX(sxn * 12.2), fy = toY(szn * 4.5);
-    ctx.strokeStyle = 'rgba(182,58,52,0.68)'; ctx.lineWidth = 3.5;
+    ctx.strokeStyle = 'rgba(182,58,52,0.68)'; ctx.lineWidth = 7;
     ctx.beginPath(); ctx.ellipse(fx, fy, 2.55 * sx, 2.55 * sy, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = 'rgba(182,58,52,0.78)';
     ctx.beginPath(); ctx.ellipse(fx, fy, 0.22 * sx, 0.22 * sy, 0, 0, Math.PI * 2); ctx.fill();
-    for (const hs of [-1, 1]) {
-      ctx.fillRect(fx - 2, fy + hs * 2.55 * sy - (hs > 0 ? 0 : 7), 4, 7);
-    }
+    for (const hs of [-1, 1]) ctx.fillRect(fx - 4, fy + hs * 2.55 * sy - (hs > 0 ? 0 : 14), 8, 14);
   }
   ctx.restore();
   // Translucent ice glaze over the painted lines so markings sit clearly UNDER the ice
@@ -1130,57 +1117,73 @@ function getRinkIceMat() {
     rtx.save(); rtx.translate(cx, cy); rtx.scale(1, ry / rx); rtx.translate(-cx, -cy);
     rtx.fillStyle = rg; rtx.beginPath(); rtx.arc(cx, cy, rx, 0, Math.PI * 2); rtx.fill(); rtx.restore();
   };
-  paintWear(0, 0, 4.4, 3.8, 0.24, 198);
-  paintWear(-16.1, 0, 3.0, 3.4, 0.34, 218);
-  paintWear(16.1, 0, 3.0, 3.4, 0.34, 218);
-  // Main worn skating oval ring (dull scuffed lane around shiny center/corners)
+  paintWear(0, 0, 4.4, 3.8, 0.22, 192);
+  paintWear(-16.1, 0, 3.0, 3.4, 0.30, 212);
+  paintWear(16.1, 0, 3.0, 3.4, 0.30, 212);
   ctx.save();
-  ctx.strokeStyle = 'rgba(226,236,242,0.22)'; ctx.lineWidth = 76;
+  ctx.strokeStyle = 'rgba(226,236,242,0.18)'; ctx.lineWidth = 150;
   ctx.beginPath(); ctx.ellipse(W * 0.5, H * 0.5, W * 0.33, H * 0.31, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.restore();
   rtx.save();
-  rtx.strokeStyle = 'rgba(182,182,182,0.58)'; rtx.lineWidth = 72;
+  rtx.strokeStyle = 'rgba(176,176,176,0.52)'; rtx.lineWidth = 144;
   rtx.beginPath(); rtx.ellipse(W * 0.5, H * 0.5, W * 0.33, H * 0.31, 0, 0, Math.PI * 2); rtx.stroke();
   rtx.restore();
-  // Dense skate-blade scrape arcs & hockey-stop cuts across the ice (visible in BOTH color & roughness/bump!)
+  // Thin, faint 1-2 cm skate-blade carve arcs (0.6-1.0 px at 2048x1024 = 1.2-2.0 cm)
   ctx.lineCap = 'round'; rtx.lineCap = 'round';
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < 620; i++) {
     let x0, z0, dir, len, rad;
-    if (i < 170) {
-      // Sweeping oval crossovers
+    if (i < 260) {
       const a = rng() * Math.PI * 2;
-      const rx = (hw - 2.6) * (0.48 + rng() * 0.42), rz = (hd - 1.6) * (0.45 + rng() * 0.42);
+      const rx = (hw - 2.4) * (0.45 + rng() * 0.45), rz = (hd - 1.5) * (0.42 + rng() * 0.45);
       x0 = Math.cos(a) * rx; z0 = Math.sin(a) * rz;
-      dir = Math.atan2(Math.cos(a) * rz, -Math.sin(a) * rx) + (rng() - 0.5) * 0.45;
-      len = 2.0 + rng() * 4.5; rad = (rng() < 0.5 ? 1 : -1) * (0.14 + rng() * 0.25);
-    } else if (i < 290) {
-      // Goal-crease & slot stop sprays
+      dir = Math.atan2(Math.cos(a) * rz, -Math.sin(a) * rx) + (rng() - 0.5) * 0.42;
+      len = 2.2 + rng() * 5.0; rad = (rng() < 0.5 ? 1 : -1) * (0.14 + rng() * 0.28);
+    } else if (i < 420) {
       const sgn = i % 2 ? 1 : -1;
-      x0 = sgn * (11.5 + rng() * 6.2); z0 = (rng() - 0.5) * 9.0;
-      dir = rng() * Math.PI * 2; len = 0.7 + rng() * 2.1; rad = (rng() - 0.5) * 0.45;
+      x0 = sgn * (11.2 + rng() * 6.4); z0 = (rng() - 0.5) * 9.5;
+      dir = rng() * Math.PI * 2; len = 0.8 + rng() * 2.4; rad = (rng() - 0.5) * 0.45;
     } else {
-      // General scuffs across the neutral zone
-      x0 = (rng() - 0.5) * 32; z0 = (rng() - 0.5) * 16;
-      dir = rng() * Math.PI * 2; len = 1.0 + rng() * 3.0; rad = (rng() - 0.5) * 0.35;
+      x0 = (rng() - 0.5) * 33; z0 = (rng() - 0.5) * 16.5;
+      dir = rng() * Math.PI * 2; len = 1.2 + rng() * 3.4; rad = (rng() - 0.5) * 0.35;
     }
     const px = toX(x0), py = toY(z0);
     const xm = x0 + Math.cos(dir + rad * 0.5) * len * 0.5, zm = z0 + Math.sin(dir + rad * 0.5) * len * 0.5;
     const x1 = x0 + Math.cos(dir + rad) * len, z1 = z0 + Math.sin(dir + rad) * len;
-    const heavy = rng() < 0.28;
-    const aC = heavy ? (0.42 + rng() * 0.22) : (0.18 + rng() * 0.18);
-    ctx.strokeStyle = heavy ? `rgba(240,246,250,${aC})` : `rgba(218,230,238,${aC})`;
-    ctx.lineWidth = heavy ? 1.8 : 1.05;
+    const crisp = rng() < 0.22;
+    const aC = crisp ? (0.16 + rng() * 0.11) : (0.07 + rng() * 0.08);
+    const lw = crisp ? (0.85 + rng() * 0.25) : (0.55 + rng() * 0.30);
+    ctx.strokeStyle = crisp ? `rgba(232,242,248,${aC})` : `rgba(216,230,238,${aC})`;
+    ctx.lineWidth = lw;
     ctx.beginPath(); ctx.moveTo(px, py); ctx.quadraticCurveTo(toX(xm), toY(zm), toX(x1), toY(z1)); ctx.stroke();
-    rtx.strokeStyle = heavy ? 'rgba(225,225,225,0.72)' : 'rgba(175,175,175,0.44)';
-    rtx.lineWidth = heavy ? 2.1 : 1.25;
+    rtx.strokeStyle = crisp ? 'rgba(205,205,205,0.46)' : 'rgba(165,165,165,0.28)';
+    rtx.lineWidth = lw * 1.25;
     rtx.beginPath(); rtx.moveTo(px, py); rtx.quadraticCurveTo(toX(xm), toY(zm), toX(x1), toY(z1)); rtx.stroke();
+  }
+  // A few broader feathered scraped hockey stops (creases, slot & faceoff zones)
+  for (let i = 0; i < 28; i++) {
+    const sgn = i < 20 ? (i % 2 ? 1 : -1) : 0;
+    const x0 = sgn ? sgn * (10.5 + rng() * 6.5) : (rng() - 0.5) * 16;
+    const z0 = sgn ? (rng() - 0.5) * 8.5 : (rng() - 0.5) * 10;
+    const ang = rng() * Math.PI * 2, len = 0.65 + rng() * 1.15;
+    const cx = toX(x0), cy = toY(z0), rx = len * sx * 0.55, ry = (0.12 + rng() * 0.14) * sy;
+    const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, rx);
+    g.addColorStop(0, 'rgba(232,240,246,0.22)');
+    g.addColorStop(0.55, 'rgba(220,232,240,0.12)');
+    g.addColorStop(1, 'rgba(220,232,240,0)');
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang); ctx.scale(1, ry / rx);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    const rg = rtx.createRadialGradient(cx, cy, 2, cx, cy, rx);
+    rg.addColorStop(0, 'rgba(225,225,225,0.58)');
+    rg.addColorStop(1, 'rgba(225,225,225,0)');
+    rtx.save(); rtx.translate(cx, cy); rtx.rotate(ang); rtx.scale(1, ry / rx);
+    rtx.fillStyle = rg; rtx.beginPath(); rtx.arc(0, 0, rx, 0, Math.PI * 2); rtx.fill(); rtx.restore();
   }
   const map = new THREE.CanvasTexture(colC);
   map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 4;
   const rgh = new THREE.CanvasTexture(rghC);
   rgh.flipY = false; rgh.anisotropy = 4;
   _rinkIceMat = new THREE.MeshStandardMaterial({
-    map, roughnessMap: rgh, bumpMap: rgh, bumpScale: 0.005,
+    map, roughnessMap: rgh, bumpMap: rgh, bumpScale: 0.0028,
     roughness: 1.0, metalness: 0.06, envMapIntensity: 1.45,
   });
   return _rinkIceMat;
