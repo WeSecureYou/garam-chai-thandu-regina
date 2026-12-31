@@ -175,9 +175,11 @@ function* build(R, o) {
       const x = sin(v) * sin(a) * .165, y = HY + cos(v) * .132 - .015 * sin(v), d = cos(a) > 0 ? .012 : .068 * (1 - .25 * cos(v));
       S.vert(x, y, bz + .014 + sin(v) * cos(a) * d, PARKA, BAFFLE * .5 + (r / NV) * .012, spine); });
     const curve = new THREE.CatmullRomCurve3([[.045, neck + .005, J.Neck.z + collar - .005], [.1, neck + .03, J.Neck.z + .02], [.135, neck - .005, bz + .06], [.085, neck - .055, bz - .045], [0, neck - .075, bz - .062], [-.085, neck - .055, bz - .045], [-.135, neck - .005, bz + .06], [-.1, neck + .03, J.Neck.z + .02], [-.045, neck + .005, J.Neck.z + collar - .005]].map(p => new THREE.Vector3(...p)));
-    const L = q(46, 20, 10), K = q(14, 8, 6), layers = q(7, 3, 1), fr = curve.computeFrenetFrames(L - 1, false), len = curve.getLength();
+    const L = q(46, 20, 12), K = q(16, 10, 6), layers = q(6, 3, 2), fr = curve.computeFrenetFrames(L - 1, false), len = curve.getLength();
     for (let l = 0; l < layers; l++) { const lf = layers > 1 ? l / (layers - 1) : 0;
-      yield* S.grid(L, K, (r, c) => { const u = r / (L - 1), p = curve.getPointAt(u), a = c / K * PI * 2, end = smooth(0, .14, u) * smooth(1, .86, u), rad = (.017 + .024 * lf) * (.55 + .45 * end) * (1 + .12 * sin(u * len * 140 + c * 2.1) * lf);
+      yield* S.grid(L, K, (r, c) => { const u = r / (L - 1), p = curve.getPointAt(u), a = c / K * PI * 2, end = smooth(0, .14, u) * smooth(1, .86, u);
+        const tuft = .5 + .5 * sin(u * len * 180. + a * 4.0) * (.55 + .45 * sin(u * len * 76. - a * 2.5));
+        const rad = (.009 + .026 * lf) * (.58 + .42 * end) * (1 + (.22 * tuft - .06) * (.25 + .75 * lf));
         p.addScaledVector(fr.normals[r], cos(a) * rad).addScaledVector(fr.binormals[r], sin(a) * rad);
         S.vert(p.x, p.y, p.z, FUR, lf, p.z > J.Neck.z ? near(p.x, p.y, p.z) : spine); }); }
   }
@@ -318,7 +320,17 @@ float wN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(w
     float pk = abs(r.y - (.07 + (ax - .08) * 1.3)); if (r.z > .02 && ax > .075 && ax < .13 && pk < .006) { c = vec3(.04); wH = .002; wRough = .4; }
   } else if (k == 1 || k == 2 || k == 7) { float rib = abs(sin(3.14159 * vQa / .0115)), st = abs(sin(3.14159 * (r.y + abs(fract(vQa / .0115) - .5) * .006) / .0075));
     wH = .0026 * rib * (k == 1 ? 1. : .8) + .0011 * st * fine + .002 * wN(r * 45.); c *= (.68 + .32 * rib) * (.86 + .14 * st) * (.85 + .3 * wN(r * 130.)); wRough = .95;
-  } else if (k == 3) { float strand = wN(r * vec3(520., 260., 520.)); if (vQa > .01 && strand < .22 + vQa * .6) discard; c *= (.45 + .85 * vQa) * (.7 + .6 * wN(r * 55.)); wRough = 1.; }
+  } else if (k == 3) {
+    vec2 fOff = r.xz + vec2(0., .04); float fLen = length(fOff); vec2 rd = fOff / max(fLen, .001);
+    float clump = wN(vec3(rd.x * 13., r.y * 42., rd.y * 13.) + wN(r * 22.) * .9);
+    float strand = wN(vec3(rd.x * 46. + clump * 1.4, r.y * 110. - fLen * 16., rd.y * 46. - clump * 1.1));
+    float hair = clump * .52 + strand * .48;
+    if (vQa > .05 && hair < .12 + vQa * .70) discard;
+    float combShade = mix(hair, clump * .62 + .38, 1. - fine);
+    c *= mix(.54, 1.10, clamp(vQa * .56 + combShade * .44, 0., 1.)) * (.76 + .36 * clump);
+    wH = (clump * .0034 + strand * .0022 * fine) * (.5 + .5 * vQa);
+    wRough = .90 - .18 * combShade;
+  }
   else if (k == 4) { wH = .0009 * wN(r * 230.) + .002 * wN(r * 55.); c *= .85 + .3 * wN(r * 40.); wRough = .45; }
   else if (k == 5) { wH = .0007 * wN(r * 260.) + .0012 * wN(r * 45.); c *= .85 + .3 * wN(r * 30.); wRough = .6; }
   else if (k == 6) { wH = .003 * step(.5, fract(r.z * 70.)); c *= .8 + .4 * wN(r * 90.); wRough = .85; }
